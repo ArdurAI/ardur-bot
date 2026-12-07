@@ -13,7 +13,7 @@
     "@ardurbot/contracts": "workspace:*",
     "@ardurbot/host-runtime": "workspace:*",
     "node-pty": "1.1.0",
-    "ws": "8.21.3",
+    "ws": "8.23.0",
     "zod": "4.6.2"
   },
   "devDependencies": {
