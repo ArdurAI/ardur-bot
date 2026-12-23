@@ -10,7 +10,7 @@
     "test": "vitest run --root ../.. apps/api/src"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.1",
+    "@hono/node-server": "2.1.6",
     "@orpc/server": "1.15.0",
     "@ardurbot/adapter-kit": "workspace:*",
     "@ardurbot/adapters": "workspace:*",
@@ -20,11 +20,11 @@
     "@ardurbot/db": "workspace:*",
     "@ardurbot/logging": "workspace:*",
     "@ardurbot/memory": "workspace:*",
-    "hono": "4.13.7",
-    "node-forge": "1.4.0",
-    "zod": "4.6.2",
+    "hono": "4.13.26",
+    "node-forge": "1.4.4",
+    "zod": "4.6.6",
     "@ardurbot/host-runtime": "workspace:*",
-    "ws": "8.21.3"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",
