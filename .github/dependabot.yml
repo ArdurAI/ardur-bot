@@ -1,0 +1,24 @@
+# Dependabot settings for this pnpm workspace.
+#
+# The workspace has one lockfile at the root. Without this file, security
+# updates were opened once per workspace folder; those sub-folder pull
+# requests changed a package.json but not pnpm-lock.yaml, so every job that
+# runs `pnpm install --frozen-lockfile` failed on them.
+#
+# This file points Dependabot at the root only and groups security fixes
+# into one pull request. Routine version updates stay off
+# (open-pull-requests-limit: 0); security updates are not affected by that
+# limit.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
