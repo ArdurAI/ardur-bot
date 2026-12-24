@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { activeThreadRuns, reduceThreadSnapshot, threadRunError } from "../../lib/thread-events";
 import { ProviderErrorMessage } from "./provider-error-message";
 
 vi.mock("@ardurbot/ui-web", () => ({
@@ -46,6 +47,65 @@ vi.mock("@lingui/react/macro", async () => {
 afterEach(() => {
   i18n.load("en", {});
   i18n.activate("en");
+});
+
+it.each([
+  ["Computer failed to boot", "Open bot settings"],
+  ["Could not start", "Retry"],
+] as const)("replaces a working chat run with %s and offers %s", async (error, action) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  i18n.load("en", {});
+  i18n.activate("en");
+  const event = {
+    id: "start",
+    threadId: "thread",
+    botId: "bot",
+    spaceId: "space",
+    runId: "run",
+    createdAt: "2026-08-16T00:00:00.000Z",
+  };
+  const started = reduceThreadSnapshot(
+    {
+      threadId: event.threadId,
+      botId: event.botId,
+      cursor: 0,
+      messages: [],
+      olderCursor: null,
+      run: null,
+    },
+    { ...event, seq: 1, type: "run.started", payload: { trigger: "user" } },
+  );
+  expect(activeThreadRuns(started)).toHaveLength(1);
+  const failed = reduceThreadSnapshot(started, {
+    ...event,
+    id: "failure",
+    seq: 2,
+    type: "run.failed",
+    payload: { error },
+  });
+  expect(activeThreadRuns(failed)).toEqual([]);
+  expect(threadRunError(failed)).toBe(error);
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  const openComputer = vi.fn();
+  const retry = vi.fn();
+  await act(async () => {
+    root.render(
+      <ProviderErrorMessage
+        text={threadRunError(failed)!}
+        onOpenBotComputer={openComputer}
+        onRetry={retry}
+      />,
+    );
+  });
+  expect(element.textContent).toContain(error);
+  const button = element.querySelector("button");
+  expect(button?.textContent).toBe(action);
+  await act(async () => button?.click());
+  expect(action === "Retry" ? retry : openComputer).toHaveBeenCalledOnce();
+  // A boot that failed for a passing reason can be tried again from the same banner.
+  expect([...element.querySelectorAll("button")].at(-1)?.textContent).toBe("Retry");
+  await act(async () => root.unmount());
 });
 
 it("translates an ordinary runtime timeout in Simplified Chinese", async () => {

@@ -42,6 +42,8 @@ import {
   ChiefPlanStepActionInputSchema,
   ChiefPlanStepOutcomeInputSchema,
   ChiefPlanUpdateInputSchema,
+  COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_STATES,
   ContextBudgetsSchema,
   computerCapabilities,
   computerProfileNote,
@@ -2115,6 +2117,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       let leaseValid = true;
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
+      let provisioningComputer = false;
       let screenRelease: { computer: ComputerRef; context: AdapterContext } | undefined;
       let runAbortController: AbortController | null = new AbortController();
       let detachShutdown: (() => void) | undefined;
@@ -2720,6 +2723,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               },
             },
           });
+        provisioningComputer = true;
         const computer = await provisionComputer(
           deps,
           storedComputer.id,
@@ -2728,6 +2732,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : context,
           "bot",
         );
+        provisioningComputer = false;
         screenRelease = { computer, context };
         if (run.cancelRequestedAt) throw new DispatchStopRequested();
         await scheduleComputerSleep(deps, storedComputer.id);
@@ -7943,14 +7948,27 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ),
           );
         }
-        // A follow-up that cannot start must leave the queue. A stuck queued run blocks
-        // later asks and goal wakes for this room.
-        if (!retryForever && parseAskWakeNonce(run.clientNonce)) {
-          const previousFailures = await deps.prisma.attempt.count({
-            where: { runId, status: "setup_failed" },
-          });
-          if (previousFailures + 1 >= ASK_WAKE_SETUP_ATTEMPTS) {
-            const message = "Could not sum up the answers. Ask again.";
+        if (!retryForever) {
+          // The supervisor streams only the message. A missing engine socket needs operator
+          // action, unlike a refused connection during startup or a missing workspace file.
+          const missingSocket =
+            provisioningComputer &&
+            setupError instanceof Error &&
+            /^connect ENOENT \/(?:.*\/)?(?:docker|podman)\.sock$/.test(setupError.message);
+          // Count errors on the run, since reconciliation can replace a failed queue job.
+          // Busy computers, database capacity waits and restarts leave a null attempt error.
+          if (
+            missingSocket ||
+            (await deps.prisma.attempt.count({
+              where: { runId, status: "setup_failed", error: { not: null } },
+            })) >=
+              RUN_SETUP_ATTEMPTS - 1
+          ) {
+            const message = parseAskWakeNonce(run.clientNonce)
+              ? "Could not sum up the answers. Ask again."
+              : provisioningComputer
+                ? COMPUTER_BOOT_FAILED_MESSAGE
+                : COMPUTER_STATES.error;
             const finalized = await finalizeTurn({
               onCommitted: () =>
                 tracePoint(runId, "terminal.committed", { attempt: fence, outcome: "failed" }),
@@ -7966,7 +7984,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               error: message,
             });
             if (finalized) {
-              if (!finalized.continuationRunId && deps.notifications) {
+              if (finalized.continuationRunId) {
+                await deps.jobs
+                  .enqueue(runContinueJob(finalized.continuationRunId))
+                  .catch((error) => getLogger().error("steering continuation enqueue", error));
+              } else if (deps.notifications) {
                 const bot = await deps.prisma.bot.findUnique({
                   where: { id: run.botId },
                   select: { name: true },
@@ -7979,8 +8001,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   threadId: run.threadId,
                 });
               }
-              return;
             }
+            return;
           }
         }
         const released = await writeComputerRunRequeue(
@@ -8275,8 +8297,8 @@ function computerRetryDelay(fence: number): number {
   return Math.min(10_000, 250 * 2 ** Math.min(Math.max(fence - 1, 0), 5));
 }
 
-/** Setup failures of one ask follow-up. After this many, the run stops so the room can move on. */
-export const ASK_WAKE_SETUP_ATTEMPTS = 3;
+/** Bound setup failures for every run, including ask follow-ups that block a room. */
+const RUN_SETUP_ATTEMPTS = 3;
 
 /**
  * Whether this turn may call ask_members. Leading the room is separate: a coordinator that
