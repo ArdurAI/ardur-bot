@@ -9,6 +9,7 @@ import { rpc } from "./api";
 import { activateUiLocale, t } from "./i18n";
 
 const fixture = vi.hoisted(() => ({
+  botId: "bot",
   bot: {
     id: "bot",
     name: "Fixture",
@@ -48,7 +49,7 @@ vi.mock("./learning", () => ({
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-  useLocalSearchParams: () => ({ botId: "bot" }),
+  useLocalSearchParams: () => ({ botId: fixture.botId }),
 }));
 vi.mock("../components/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../components/context-section", () => ({ ContextSection: () => null }));
@@ -141,6 +142,7 @@ async function choose(kind: string) {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   activateUiLocale("en");
+  fixture.botId = "bot";
   api.mockReset();
   api.mockImplementation(async (procedure) => {
     if (procedure === "bots/get") return fixture.bot;
@@ -158,6 +160,41 @@ afterEach(async () => {
   await act(async () => root.unmount());
   node.remove();
   activateUiLocale("en");
+});
+
+it("keeps the current bot's profile and validation when an earlier load finishes last", async () => {
+  let finish!: (bot: typeof fixture.bot) => void;
+  const previous = new Promise<typeof fixture.bot>((resolve) => {
+    finish = resolve;
+  });
+  const impl = api.getMockImplementation()!;
+  api.mockImplementation(async (procedure, input, options) => {
+    if (procedure === "bots/get" && fixture.botId === "first") return previous;
+    return impl(procedure, input, options);
+  });
+  fixture.botId = "first";
+  await render();
+  fixture.botId = "bot";
+  await render();
+  await act(async () => finish({ ...fixture.bot, id: "first", name: "Previous" }));
+  expect(node.querySelector("input")?.value).toBe("Fixture");
+  expect(api).not.toHaveBeenCalledWith(
+    "models/validatePin",
+    expect.objectContaining({ botId: "first" }),
+  );
+});
+
+it("cannot save the previous bot's draft while the next bot is loading", async () => {
+  await render();
+  await act(async () =>
+    [...node.querySelectorAll("button")].find((b) => b.textContent === "Shared With Team")!.click(),
+  );
+  api.mockImplementation(async () => new Promise(() => {}));
+  fixture.botId = "next";
+  await render();
+  await act(async () => saveButton().click());
+  expect(api.mock.calls.filter(([name]) => name === "bots/setComputer")).toEqual([]);
+  expect(saveButton().disabled).toBe(true);
 });
 
 it.each([

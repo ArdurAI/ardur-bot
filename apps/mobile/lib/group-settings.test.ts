@@ -10,6 +10,7 @@ import { presentMessageActionSheet } from "./message-action-sheet";
 
 let lastOnSaved: ((refreshed: MobileGroup) => void) | undefined;
 let lastSelectedMembers: string[] = [];
+let groupId = "group-1";
 
 vi.mock("./api", () => ({ rpc: vi.fn() }));
 vi.mock("./i18n", () => ({
@@ -31,7 +32,7 @@ vi.mock("./dispatch", () => ({ hasPairedDevice: vi.fn(async () => false) }));
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ back: vi.fn(), replace: vi.fn() }),
-  useLocalSearchParams: () => ({ groupId: "group-1" }),
+  useLocalSearchParams: () => ({ groupId }),
 }));
 vi.mock("../components/context-section", () => ({ ContextSection: () => null }));
 vi.mock("../components/bot-member-picker", () => ({
@@ -125,6 +126,7 @@ const bots = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  groupId = "group-1";
   vi.mocked(hasPairedDevice).mockResolvedValue(false);
   lastOnSaved = undefined;
   lastSelectedMembers = [];
@@ -137,6 +139,35 @@ beforeEach(() => {
     if (route === "groups/update") return refreshedGroup;
     return null;
   });
+});
+
+it("never sends the previous group's coordinator when its request finishes last", async () => {
+  let finish!: (groups: MobileGroup[]) => void;
+  const previous = new Promise<MobileGroup[]>((resolve) => {
+    finish = resolve;
+  });
+  const next = { ...initialGroup, id: "group-2", coordinatorBotId: "bot-b" };
+  const impl = vi.mocked(rpc).getMockImplementation()!;
+  vi.mocked(rpc).mockImplementation(async (route, input, options) => {
+    if (route === "groups/list") return groupId === "group-1" ? previous : [next];
+    return impl(route, input, options);
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  try {
+    await act(async () => root.render(createElement(GroupSettingsScreen)));
+    groupId = next.id;
+    await act(async () => root.render(createElement(GroupSettingsScreen)));
+    await act(async () => finish([{ ...initialGroup, coordinatorBotId: "bot-a" }]));
+    const save = [...node.querySelectorAll("button")].find((b) => b.textContent === "Save")!;
+    await act(async () => save.click());
+    expect(rpc).toHaveBeenCalledWith("groups/update", {
+      groupId: next.id,
+      coordinatorBotId: "bot-b",
+    });
+  } finally {
+    await act(async () => root.unmount());
+  }
 });
 
 it("adopts refreshed name and concurrent member C when untouched, without sending stale removals on save", async () => {

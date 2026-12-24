@@ -238,7 +238,11 @@ export default function ThreadRoute() {
   const tokens = useMobileTokens();
   const { t } = useI18n();
   const router = useRouter();
-  const { spaceId } = useLocalSearchParams<{ spaceId?: string | string[] }>();
+  const { spaceId, botId, groupId } = useLocalSearchParams<{
+    spaceId?: string | string[];
+    botId?: string;
+    groupId?: string;
+  }>();
   const requestedSpaceId = typeof spaceId === "string" && spaceId ? spaceId : null;
   const invalidSpaceId = spaceId !== undefined && requestedSpaceId === null;
   const routeMatchesSelectedSpace =
@@ -271,7 +275,9 @@ export default function ThreadRoute() {
     };
   }, [invalidSpaceId, requestedSpaceId]);
 
-  if (routeState === "ready" && !invalidSpaceId && routeMatchesSelectedSpace) return <Thread />;
+  if (routeState === "ready" && !invalidSpaceId && routeMatchesSelectedSpace) {
+    return <Thread key={groupId ? `group:${groupId}` : `bot:${botId}`} />;
+  }
   return (
     <View
       style={{
@@ -316,6 +322,7 @@ function Thread() {
   const loadingOlderContent = useRef(false);
   const expandedHistoryThread = useRef<string | null>(null);
   const historyEpoch = useRef(0);
+  const refreshRevision = useRef(0);
   const jumpGeneration = useRef(0);
   const pinnedAroundRef = useRef<{
     botId?: string;
@@ -327,9 +334,15 @@ function Thread() {
   } | null>(null);
   const jumpScrollTarget = useRef<string | null>(null);
   const activeBotId = useRef(botId);
-  activeBotId.current = botId;
   const activeGroupId = useRef(groupId);
-  activeGroupId.current = groupId;
+  useLayoutEffect(() => {
+    activeBotId.current = botId;
+    activeGroupId.current = groupId;
+    return () => {
+      activeBotId.current = undefined;
+      activeGroupId.current = undefined;
+    };
+  }, [botId, groupId]);
   const routeName = useRef(name);
   routeName.current = name;
   const mentionBotsRefreshGeneration = useRef(0);
@@ -787,16 +800,20 @@ function Thread() {
     setBotActionsOpen(true);
   }
 
-  async function refresh() {
+  async function refresh(signal?: AbortSignal) {
     if (!botId && !groupId) return;
+    const revision = ++refreshRevision.current;
     const targetBotId = botId;
     const targetGroupId = groupId;
     const epoch = historyEpoch.current;
     const next = await rpc<MobileSnapshot>(
       "threads/get",
       targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
+      { signal },
     );
     if (
+      signal?.aborted ||
+      revision !== refreshRevision.current ||
       !shouldApplyMobileThreadRefresh({
         requestEpoch: epoch,
         currentEpoch: historyEpoch.current,
@@ -816,6 +833,7 @@ function Thread() {
   async function applyMessageJump(target: { botId?: string; groupId?: string; messageId: string }) {
     const threadTarget = target.groupId ? { groupId: target.groupId } : { botId: target.botId! };
     const epoch = historyEpoch.current;
+    refreshRevision.current++;
     jumpGeneration.current += 1;
     const jumpId = jumpGeneration.current;
     const [snap, page] = await Promise.all([
@@ -962,17 +980,16 @@ function Thread() {
     const abort = new AbortController();
     void (async () => {
       // Pending search jumps load the around-page separately; avoid replacing it with latest.
-      const next = messageId
-        ? await rpc<MobileSnapshot>("threads/get", groupId ? { groupId } : { botId: botId! }).catch(
-            (err: Error) => {
-              setError(err.message);
-              return null;
-            },
-          )
-        : await refresh().catch((err: Error) => {
-            setError(err.message);
-            return null;
-          });
+      const request = messageId
+        ? rpc<MobileSnapshot>("threads/get", groupId ? { groupId } : { botId: botId! }, {
+            signal: abort.signal,
+          })
+        : refresh(abort.signal);
+      const revision = refreshRevision.current;
+      const next = await request.catch((err: Error) => {
+        if (!abort.signal.aborted && revision === refreshRevision.current) setError(err.message);
+        return null;
+      });
       if (abort.signal.aborted) return;
       let cursor = next?.cursor ?? -1;
       let retryMs = 250;
@@ -982,6 +999,7 @@ function Thread() {
             groupId ? { groupId } : { botId: botId! },
             cursor,
             (event) => {
+              if (abort.signal.aborted) return;
               cursor = Math.max(cursor, event.seq ?? -1);
               retryMs = 250;
               if (isMobileThreadSnapshotEvent(event)) {
@@ -1007,7 +1025,7 @@ function Thread() {
               ) {
                 void refreshMentionBots();
                 if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
-                  void refresh().catch(() => undefined);
+                  void refresh(abort.signal).catch(() => undefined);
                 }
               }
             },
@@ -1018,7 +1036,7 @@ function Thread() {
         }
         if (abort.signal.aborted) break;
         if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
-          await refresh().catch(() => undefined);
+          await refresh(abort.signal).catch(() => undefined);
         }
         await abortableDelay(retryMs, abort.signal);
         retryMs = Math.min(retryMs * 2, 5_000);
@@ -1031,7 +1049,7 @@ function Thread() {
 
   useEffect(() => {
     if (!botId && !groupId) return;
-    let cancelled = false;
+    const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       if (
@@ -1040,26 +1058,31 @@ function Thread() {
         !jumpScrollTarget.current &&
         !expandedHistoryThread.current
       ) {
-        await refresh().catch(() => undefined);
+        await refresh(abort.signal).catch(() => undefined);
       }
-      if (!cancelled) {
+      if (!abort.signal.aborted) {
         timer = setTimeout(() => void tick(), threadRefreshDelayMs(snap?.run?.status));
       }
     };
     timer = setTimeout(() => void tick(), threadRefreshDelayMs(snap?.run?.status));
     return () => {
-      cancelled = true;
+      abort.abort();
       if (timer !== undefined) clearTimeout(timer);
     };
   }, [botId, groupId, navigation, snap?.run?.status]);
 
   useEffect(() => {
     if ((!botId && !groupId) || !messageId) return;
+    let cancelled = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId }).catch(
       (err) => {
-        setError(err instanceof Error ? err.message : t("Could not open message"));
+        if (!cancelled) setError(err instanceof Error ? err.message : t("Could not open message"));
       },
     );
+    return () => {
+      cancelled = true;
+      jumpGeneration.current += 1;
+    };
   }, [botId, groupId, messageId]);
 
   useEffect(() => {

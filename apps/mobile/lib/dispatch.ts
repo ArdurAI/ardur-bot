@@ -49,6 +49,9 @@ export async function hasPairedDevice() {
   return Boolean(await dispatchClient.loadHome());
 }
 
+// Stop and reply use the cached task IDs. The status banner is shared across threads.
+let latestThreadRead = 0;
+const latestSnapshotRead = new Map<string, number>();
 const snapshots = new Map<
   string,
   {
@@ -68,6 +71,7 @@ export async function deviceRpc<T>(
 ): Promise<T> {
   const body = value as Record<string, unknown>;
   const botId = typeof body.botId === "string" ? body.botId : "";
+  const key = JSON.stringify([home.instanceId, home.grantId, home.spaceId, botId, body.groupId]);
   if (procedure === "botComms/getPolicy") return dispatchClient.request<T>("team-policy", body);
   if (procedure === "botComms/setPaused") {
     if (body.paused !== true) throw new Error("Resume team messages at home.");
@@ -84,7 +88,7 @@ export async function deviceRpc<T>(
   if (procedure === "threads/send") {
     if (body.groupId || (Array.isArray(body.artifactIds) && body.artifactIds.length))
       throw new Error("Send files and group tasks from home.");
-    const snapshot = snapshots.get(botId);
+    const snapshot = snapshots.get(key);
     const message = snapshot?.messages?.find((m) => m.id === body.replyToMessageId);
     const active =
       snapshot?.activeRuns?.find((run) => run.id === message?.runId) ??
@@ -96,7 +100,7 @@ export async function deviceRpc<T>(
     })) as T;
   }
   if (procedure === "threads/stop") {
-    const snapshot = snapshots.get(botId);
+    const snapshot = snapshots.get(key);
     const tasks = new Set(
       [snapshot?.run?.taskId, ...(snapshot?.activeRuns?.map((run) => run.taskId) ?? [])].filter(
         Boolean,
@@ -116,7 +120,7 @@ export async function deviceRpc<T>(
         answer: "remote-retry",
       });
     }
-    const message = snapshots.get(botId)?.messages?.find((m) => m.id === body.messageId);
+    const message = snapshots.get(key)?.messages?.find((m) => m.id === body.messageId);
     const effectId = message?.blocks.find((block) => block.kind === "ask")?.approvalEffectId;
     const bindings = await dispatchClient.request<
       Array<{ effectId: string; nonce: string; requestFingerprint: string }>
@@ -131,25 +135,26 @@ export async function deviceRpc<T>(
       ...binding,
     });
   }
+  const read = procedure === "threads/get" ? ++latestThreadRead : 0;
+  if (read) latestSnapshotRead.set(key, read);
   const result = await dispatchClient.request<T>("rpc", { procedure, input: value });
-  if (procedure === "threads/get") {
-    snapshots.set(botId, result as never);
+  if (read && read === latestSnapshotRead.get(key)) {
+    snapshots.set(key, result as never);
     if (!(await dispatchClient.pending())) {
       const tasks = await dispatchClient.request<DispatchReceipt[]>("tasks");
       const task = tasks.find((receipt) => receipt.botId === botId);
-      setDispatchStatus(task ? dispatchReceiptLabel(task) : null);
+      if (read === latestThreadRead) setDispatchStatus(task ? dispatchReceiptLabel(task) : null);
     }
     const summaries =
       await dispatchClient.request<Array<{ taskId: string; messageId: string | null }>>(
         "summaries",
       );
-    const messages = snapshots.get(botId)?.messages ?? [];
+    if (read !== latestSnapshotRead.get(key)) return result;
+    const messages = snapshots.get(key)?.messages ?? [];
     for (const summary of summaries) {
       if (summary.messageId && messages.some((message) => message.id === summary.messageId))
         await dispatchClient.request("acknowledge", { taskId: summary.taskId });
     }
   }
-  // The paired home owns the selected space; no owner session is involved in these requests.
-  void home;
   return result;
 }
