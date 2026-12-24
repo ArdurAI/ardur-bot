@@ -98,6 +98,29 @@ function fixture(platform = "darwin", mode: "new" | "existing" = "new") {
 }
 
 describe("desktop system rows", () => {
+  it("ignores a failed focus refresh that predates a successful save", async () => {
+    const { state, bridge } = fixture();
+    const page = await render(<SystemPage bridge={bridge} />);
+    let reject!: (error: Error) => void;
+    vi.mocked(bridge.state).mockReturnValueOnce(
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+    );
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    vi.mocked(bridge.set).mockResolvedValueOnce({
+      ...state,
+      preferences: { ...state.preferences, runOnStartup: true },
+    });
+    const toggle = page.querySelector<HTMLButtonElement>("#system-runOnStartup")!;
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await act(async () => reject(new Error("old read")));
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("shows Run setup again only when the shell supplies the method", async () => {
     const older = fixture();
     const oldPage = await render(<SystemPage bridge={older.bridge} />);

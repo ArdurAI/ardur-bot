@@ -110,18 +110,28 @@ export default function PluginsPage({
   }, [busy, onBusyChange]);
   const [failed, setFailed] = useState(false);
   const native = desktopBridge()?.customization;
-  const refresh = useCallback(async () => {
-    await native?.recoverPlugins(selectedSpaceId());
-    const [value, manifest] = await Promise.all([
-      rpc.plugins.list(),
-      rpc.customizationSkills.catalog(),
-    ]);
-    setData(value);
-    setCatalog(manifest);
-    setFailed(false);
-  }, [native]);
+  const refresh = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      await native?.recoverPlugins(selectedSpaceId());
+      const [value, manifest] = await Promise.all([
+        rpc.plugins.list(),
+        rpc.customizationSkills.catalog(),
+      ]);
+      if (!isActive()) return;
+      setData(value);
+      setCatalog(manifest);
+      setFailed(false);
+    },
+    [native],
+  );
   useEffect(() => {
-    void refresh().catch(() => setFailed(true));
+    let active = true;
+    void refresh(() => active).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);

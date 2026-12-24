@@ -64,7 +64,8 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
           if (active && requestRevision === revision.current) setState(value);
         })
         .catch(() => {
-          if (active) setError(t`Could not read system settings; try again.`);
+          if (active && requestRevision === revision.current)
+            setError(t`Could not read system settings; try again.`);
         });
     };
     refresh();
