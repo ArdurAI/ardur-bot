@@ -181,6 +181,18 @@ it("does not replace a newer snapshot with a slow initial load of the same bot",
   expect(stop()).toBeUndefined();
 });
 
+it("shows a load that finishes while a newer refresh is still pending", async () => {
+  const first = deferredSnapshot();
+  get.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+  await render();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs(undefined));
+  });
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve(running));
+  expect(stop()).toBeDefined();
+});
+
 it("keeps a live request for input when an idle poll finishes after cleanup", async () => {
   const poll = deferredSnapshot();
   get.mockResolvedValueOnce(stopped).mockReturnValueOnce(poll.promise);

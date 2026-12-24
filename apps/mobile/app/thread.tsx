@@ -323,6 +323,9 @@ function Thread() {
   const expandedHistoryThread = useRef<string | null>(null);
   const historyEpoch = useRef(0);
   const refreshRevision = useRef(0);
+  // The newest refresh whose answer was applied. Overlapping refreshes of one thread are
+  // normal while a run streams, so an answer is dropped only when a newer one already landed.
+  const appliedRefresh = useRef(0);
   const jumpGeneration = useRef(0);
   const pinnedAroundRef = useRef<{
     botId?: string;
@@ -813,7 +816,7 @@ function Thread() {
     );
     if (
       signal?.aborted ||
-      revision !== refreshRevision.current ||
+      revision <= appliedRefresh.current ||
       !shouldApplyMobileThreadRefresh({
         requestEpoch: epoch,
         currentEpoch: historyEpoch.current,
@@ -824,6 +827,7 @@ function Thread() {
       })
     )
       return next;
+    appliedRefresh.current = revision;
     setSnap((prev) =>
       mergeMobileSnapshot(prev, next, expandedHistoryThread.current === next.threadId),
     );
@@ -833,7 +837,8 @@ function Thread() {
   async function applyMessageJump(target: { botId?: string; groupId?: string; messageId: string }) {
     const threadTarget = target.groupId ? { groupId: target.groupId } : { botId: target.botId! };
     const epoch = historyEpoch.current;
-    refreshRevision.current++;
+    // A jump replaces the page, so every refresh already in flight is out of date.
+    appliedRefresh.current = ++refreshRevision.current;
     jumpGeneration.current += 1;
     const jumpId = jumpGeneration.current;
     const [snap, page] = await Promise.all([
