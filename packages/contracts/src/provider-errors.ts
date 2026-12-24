@@ -13,4 +13,5 @@ export const RunFailurePayloadSchema = z.object({
 export type RunFailurePayload = z.infer<typeof RunFailurePayloadSchema>;
 
 /** Fixed safe copy shared by the worker and failure banners. */
+export const COMPUTER_BOOT_FAILED_MESSAGE = "Computer failed to boot";
 export const RUN_STALLED_MESSAGE = "The bot stopped responding. Retry the run.";

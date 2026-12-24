@@ -36,7 +36,11 @@ import { BoardService } from "./board/service.js";
 import { commandComputerFingerprint } from "./command-replay.js";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
-import { acquireComputerExecutionLease, provisionComputer } from "./computer-lifecycle.js";
+import {
+  acquireComputerExecutionLease,
+  ComputerBusyError,
+  provisionComputer,
+} from "./computer-lifecycle.js";
 import type * as ComputerWorkspaceModule from "./computer-workspace.js";
 import { checkpointRunComputerWorkspace } from "./computer-workspace.js";
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
@@ -1738,6 +1742,97 @@ it("posts the coordinator's combined reply on the follow-up and keeps the person
     .find((input) => input.outcome === "completed");
   expect(JSON.stringify(completed ?? {})).toContain("Ada researches languages.");
 });
+
+it("fails chat immediately when the computer's engine socket is missing", async () => {
+  const f = fixture();
+  f.computer.kind = "docker";
+  vi.mocked(provisionComputer).mockRejectedValueOnce(
+    new Error("connect ENOENT /var/run/docker.sock"),
+  );
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({
+      runId: f.runRecord.id,
+      attemptId: "attempt-1",
+      leaseOwner: "worker-1",
+      leaseFence: 1,
+      outcome: "failed",
+      error: "Computer failed to boot",
+    }),
+  );
+  expect(f.prisma.attempt.update).not.toHaveBeenCalled();
+  expect(continueJobsFor(f, f.runRecord.id)).toEqual([]);
+  expect(f.runtimeRun).not.toHaveBeenCalled();
+});
+
+it.each([
+  [0, "connect ECONNREFUSED /var/run/docker.sock"],
+  [1, "ENOENT: no such file or directory, open '/workspace/config'"],
+] as const)("retries a temporary setup failure (%i prior, %s)", async (previous, error) => {
+  const f = fixture();
+  f.prisma.attempt.count.mockResolvedValue(previous);
+  vi.mocked(provisionComputer).mockRejectedValueOnce(new Error(error));
+
+  await expect(f.executor.continueRun(f.runRecord.id, "worker-1")).rejects.toThrow(
+    "Run setup failed; retrying",
+  );
+
+  expect(f.prisma.attempt.count).toHaveBeenCalledWith({
+    where: { runId: f.runRecord.id, status: "setup_failed", error: { not: null } },
+  });
+  expect(f.runRecord).toMatchObject({ status: "queued", leaseOwner: null, leaseExpiresAt: null });
+  expect(f.prisma.attempt.update).toHaveBeenCalledWith({
+    where: { id: "attempt-1" },
+    data: expect.objectContaining({ status: "setup_failed", error: "Run setup failed; retrying" }),
+  });
+  expect(f.finalizeRun).not.toHaveBeenCalled();
+});
+
+it("ends repeated setup failures with a safe error and releases the chat", async () => {
+  const f = fixture();
+  f.prisma.attempt.count.mockResolvedValue(2);
+  vi.mocked(provisionComputer).mockRejectedValueOnce(new Error("private boot diagnostic"));
+  f.finalizeRun.mockResolvedValueOnce({ continuationRunId: "next-run" });
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({ outcome: "failed", error: "Computer failed to boot" }),
+  );
+  expect(f.prisma.attempt.update).not.toHaveBeenCalled();
+  expect(continueJobsFor(f, f.runRecord.id)).toEqual([]);
+  expect(continueJobsFor(f, "next-run")).toHaveLength(1);
+});
+
+it("does not blame the computer or expose diagnostics for other exhausted setup errors", async () => {
+  const f = fixture();
+  f.prisma.attempt.count.mockResolvedValue(2);
+  f.prisma.thread.findUniqueOrThrow.mockRejectedValueOnce(new Error("private diagnostic"));
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({ outcome: "failed", error: "Could not start" }),
+  );
+  expect(f.runtimeRun).not.toHaveBeenCalled();
+});
+
+it.each([new ComputerBusyError(), Object.assign(new Error("busy"), { code: "53300" })])(
+  "keeps capacity waits outside the setup failure limit (%s)",
+  async (error) => {
+    const f = fixture();
+    f.prisma.attempt.count.mockResolvedValue(2);
+    vi.mocked(provisionComputer).mockRejectedValueOnce(error);
+
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+    expect(f.finalizeRun).not.toHaveBeenCalled();
+    expect(f.runRecord).toMatchObject({ status: "queued", error: null });
+    expect(continueJobsFor(f, f.runRecord.id)).toHaveLength(1);
+  },
+);
 
 it("stops an ask follow-up after repeated setup failures so the room can continue", async () => {
   const f = fixture("ask-wake-stop");

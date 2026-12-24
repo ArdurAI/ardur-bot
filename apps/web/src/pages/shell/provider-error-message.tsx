@@ -5,6 +5,8 @@ import type {
   RuntimeProblem,
 } from "@ardurbot/contracts";
 import {
+  COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_STATES,
   FailureCategoryIdSchema,
   failureCategory,
   failureCategoryFromText,
@@ -56,11 +58,32 @@ export function ProviderErrorMessage({
   onOpenSpaceModels?: () => void;
 }) {
   const { t, i18n } = useLingui();
-  if (text === RUN_STALLED_MESSAGE) {
+  if (text === COMPUTER_BOOT_FAILED_MESSAGE) {
+    return (
+      <>
+        <span className="min-w-0 flex-1">{t`Computer failed to boot`}</span>
+        {onOpenBotComputer ? (
+          <Button variant="link" size="xs" onClick={onOpenBotComputer}>
+            <Trans>Open bot settings</Trans>
+          </Button>
+        ) : null}
+        {onRetry ? (
+          <Button variant="link" size="xs" onClick={onRetry}>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+  if (text === RUN_STALLED_MESSAGE || text === COMPUTER_STATES.error) {
     return (
       <>
         <span className="min-w-0 flex-1">
-          <Trans>The bot stopped responding. Retry the run.</Trans>
+          {text === COMPUTER_STATES.error ? (
+            t`Could not start`
+          ) : (
+            <Trans>The bot stopped responding. Retry the run.</Trans>
+          )}
         </span>
         {onRetry ? (
           <Button variant="link" size="xs" onClick={onRetry}>
