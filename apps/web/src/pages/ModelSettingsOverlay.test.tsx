@@ -3,7 +3,7 @@
 import type { ModelCatalogEntry } from "@ardurbot/contracts";
 import { MODEL_ID_MAX_LENGTH } from "@ardurbot/contracts";
 import type { ComponentProps, ReactNode } from "react";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -696,6 +696,36 @@ it("keeps custom model entry selected while entering a free-form endpoint id", a
   });
   expect(picker().textContent).toBe("Custom model id");
 });
+
+it.each(["success", "failure"])(
+  "ignores a stale catalog %s while the current load is pending",
+  async (outcome) => {
+    if (outcome === "success") api.list.mockResolvedValueOnce(catalog);
+    else api.list.mockRejectedValueOnce(new Error("Stale catalog error"));
+    let finish!: (entries: ModelCatalogEntry[]) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <ModelSettingsOverlay embedded onClose={() => undefined} />
+        </StrictMode>,
+      ),
+    );
+
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(picker().matches(":disabled")).toBe(true);
+    expect(container.textContent).not.toContain("Stale catalog error");
+
+    await act(async () => finish(catalog));
+    expect(picker().matches(":disabled")).toBe(false);
+    await act(async () => picker().click());
+    expect(document.querySelector('[aria-label="Search models"]')).not.toBeNull();
+  },
+);
 
 it("waits for saved custom models before allowing a search and reuses the demo connection", async () => {
   let finishCredentials!: (credentials: unknown[]) => void;
