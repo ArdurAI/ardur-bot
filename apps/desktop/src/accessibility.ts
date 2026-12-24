@@ -10,8 +10,9 @@ export function desktopAccessibilityRequested(): boolean {
 }
 
 /**
- * Switches that exist in Electron 44.3.0 (Chromium 152.0.7977.78). Append
- * before `app.ready`; Chromium ignores them afterwards.
+ * Switches verified on Electron 44.3.0 (Chromium 152.0.7977.78); recheck them
+ * when the Electron major changes. Append before `app.ready`; Chromium ignores
+ * them afterwards.
  *
  * `disable-backgrounding-occluded-windows` keeps an occluded window visible
  * (content/public/common/content_switches.cc, used by WebContentsImpl).

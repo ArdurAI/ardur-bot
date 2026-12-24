@@ -470,9 +470,9 @@ The loader provides koffi's `sizeof` helper using the raw addon's `type(spec).si
 it does not change the NT policy. The ESM source host runner has no packaged addon;
 use the compiled bundle for Windows bridge writes.
 
-The new manifests declare cached **ws 8.21.3 (MIT)** and **esbuild 0.28.2 (MIT)**.
-Both versions already existed in the workspace store. esbuild is a build dependency.
-The existing MCP SDK 1.30.0 and Zod 4.6.2 are reused. An install with network access
+The manifests declare **ws (MIT)** and **esbuild (MIT)** at the exact versions pinned
+in `apps/host-service/package.json`. esbuild is a build dependency. The MCP SDK and
+Zod versions the workspace already uses are reused. An install with network access
 must update the lockfile and normal workspace links before a frozen-lockfile build.
 No package version was downloaded for this implementation.
 
