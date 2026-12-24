@@ -14,7 +14,7 @@ import {
 } from "@ardurbot/contracts/fleet";
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
-import { Prisma } from "@ardurbot/db";
+import { Prisma, scopedLookup } from "@ardurbot/db";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { ORPCError } from "@orpc/server";
 import type { HostBridge } from "./host-bridge.js";
@@ -215,9 +215,11 @@ export async function fleetBotPreference(
   input: { botId: string; moveAutomatically?: boolean; decision?: "accept" | "decline" },
 ) {
   const runIds = await deps.prisma.$transaction(async (tx) => {
-    const bot = await tx.bot.findFirstOrThrow({
-      where: { id: input.botId, spaceId: context.spaceId, userId: context.userId },
-    });
+    const bot = await scopedLookup(
+      tx.bot.findFirstOrThrow({
+        where: { id: input.botId, spaceId: context.spaceId, userId: context.userId },
+      }),
+    );
     if (bot.computerId)
       await tx.$queryRaw`SELECT id FROM computers WHERE id = ${bot.computerId} FOR UPDATE`;
     await tx.bot.update({
@@ -275,6 +277,17 @@ export async function fleetBotPreference(
   for (const runId of runIds) await deps.jobs.enqueue(runContinueJob(runId));
   return { ok: true as const };
 }
+export function getOwnedFleetConnection(
+  prisma: Pick<PrismaClient, "connection">,
+  context: AdapterContext,
+  id: string,
+) {
+  return scopedLookup(
+    prisma.connection.findFirstOrThrow({
+      where: { id, spaceId: context.spaceId, userId: context.userId, connectorId: "computer" },
+    }),
+  );
+}
 export async function testFleetTarget(
   deps: RouterDeps,
   context: AdapterContext,
@@ -303,14 +316,7 @@ export async function testFleetTarget(
       targets: (await fleetCatalog(deps).list(context)).targets,
     };
   }
-  const row = await deps.prisma.connection.findFirstOrThrow({
-    where: {
-      id: connectionId,
-      userId: context.userId,
-      spaceId: context.spaceId,
-      connectorId: "computer",
-    },
-  });
+  const row = await getOwnedFleetConnection(deps.prisma, context, connectionId);
   const settings = ComputerConnectionSettingsSchema.parse(row.metadata);
   const provider = await fleetCatalog(deps).connections.resolve(connectionId, context);
   const checkedAt = new Date().toISOString();
@@ -367,9 +373,7 @@ export async function fleetConnectionDetails(
   context: AdapterContext,
   id: string,
 ) {
-  const row = await deps.prisma.connection.findFirstOrThrow({
-    where: { id, spaceId: context.spaceId, userId: context.userId, connectorId: "computer" },
-  });
+  const row = await getOwnedFleetConnection(deps.prisma, context, id);
   const settings = ComputerConnectionSettingsSchema.parse(row.metadata);
   const { hostSecretId: _hostSecretId, ...visibleSettings } = settings;
   const secret = row.secretId
@@ -405,9 +409,7 @@ export async function removeFleetTarget(deps: RouterDeps, context: AdapterContex
   const hostSecretId = await deps.prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM connections WHERE id = ${id} AND "spaceId" = ${context.spaceId} AND "userId" = ${context.userId} AND "connectorId" = 'computer' FOR UPDATE`;
-      const row = await tx.connection.findFirstOrThrow({
-        where: { id, spaceId: context.spaceId, userId: context.userId, connectorId: "computer" },
-      });
+      const row = await getOwnedFleetConnection(tx, context, id);
       const pinned = await tx.bot.findMany({
         where: { spaceId: context.spaceId, userId: context.userId, computer: { connectionId: id } },
         select: { name: true },

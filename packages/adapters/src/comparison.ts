@@ -26,6 +26,7 @@ import {
   deviceDigest,
   lockDelegationRoot,
   readComparison,
+  scopedLookup,
   withTransactionRetry,
 } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
@@ -48,10 +49,12 @@ export async function comparisonParticipants(
 ) {
   return Promise.all(
     ids.map(async (id) => {
-      const bot = await deps.prisma.bot.findFirstOrThrow({
-        where: { id, ...scope, archivedAt: null },
-        include: { computer: true },
-      });
+      const bot = await scopedLookup(
+        deps.prisma.bot.findFirstOrThrow({
+          where: { id, ...scope, archivedAt: null },
+          include: { computer: true },
+        }),
+      );
       const modelBinding = await delegationModelBinding(
         deps.prisma,
         scope,
@@ -98,10 +101,12 @@ async function queueComparisonRun(
   },
   target: PreparedDelegationTarget,
 ) {
-  const bot = await tx.bot.findFirstOrThrow({
-    where: { id: input.participant.botId, ...scope, archivedAt: null },
-    include: { thread: true },
-  });
+  const bot = await scopedLookup(
+    tx.bot.findFirstOrThrow({
+      where: { id: input.participant.botId, ...scope, archivedAt: null },
+      include: { thread: true },
+    }),
+  );
   if (!bot.thread) throw new Error("This bot has no conversation; open it and try again.");
   const admitted = await prepareDelegation(
     tx,
@@ -199,7 +204,9 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
         return { id: replay.id, runIds: [] };
       }
       const source = input.delegationId
-        ? await tx.delegation.findFirstOrThrow({ where: { id: input.delegationId, ...scope } })
+        ? await scopedLookup(
+            tx.delegation.findFirstOrThrow({ where: { id: input.delegationId, ...scope } }),
+          )
         : null;
       const sourceCard = source ? TaskCardSchema.parse(source.card) : null;
       const card = sourceCard
@@ -224,24 +231,28 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
       ];
       const artifacts = await Promise.all(
         artifactIds.map((id) =>
-          tx.artifact.findFirstOrThrow({
-            where: { id, ...scope },
-            select: { id: true, name: true, mimeType: true, hash: true },
-          }),
+          scopedLookup(
+            tx.artifact.findFirstOrThrow({
+              where: { id, ...scope },
+              select: { id: true, name: true, mimeType: true, hash: true },
+            }),
+          ),
         ),
       );
       const documents = await Promise.all(
         card.inputs
           .flatMap((item) => (item.type === "document" ? [item] : []))
           .map(async (item) => {
-            const revision = await tx.memoryRevision.findFirstOrThrow({
-              where: {
-                documentId: item.documentId,
-                revision: item.revision,
-                deletedAt: null,
-                document: scope,
-              },
-            });
+            const revision = await scopedLookup(
+              tx.memoryRevision.findFirstOrThrow({
+                where: {
+                  documentId: item.documentId,
+                  revision: item.revision,
+                  deletedAt: null,
+                  document: scope,
+                },
+              }),
+            );
             return {
               documentId: item.documentId,
               revision: item.revision,
@@ -361,7 +372,9 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
     throw new Error("The merge pin changed; review the preview again.");
   const runIds = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx) => {
-      const row = await tx.comparison.findFirstOrThrow({ where: { id: input.id, ...scope } });
+      const row = await scopedLookup(
+        tx.comparison.findFirstOrThrow({ where: { id: input.id, ...scope } }),
+      );
       await lockDelegationRoot(tx, row.rootTaskId);
       const comparison = await readComparison(tx, scope, row.id);
       if (comparison.merge) {

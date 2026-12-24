@@ -35,12 +35,21 @@ describe.skipIf(!enabled)("QA fixes through persisted RPCs", () => {
       encryptionKey: "offline-qa-fixture-encryption-key",
     });
   }
-  async function rpc<T>(procedure: string, input: unknown = {}): Promise<T> {
-    const response = await handles.app.request(`/rpc/${procedure}`, {
+  function request(procedure: string, input: unknown, spaceId?: string, signal?: AbortSignal) {
+    return handles.app.request(`/rpc/${procedure}`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin, cookie },
+      signal,
+      headers: {
+        "content-type": "application/json",
+        origin,
+        cookie,
+        ...(spaceId && { "x-ardurbot-space-id": spaceId }),
+      },
       body: JSON.stringify({ json: input }),
     });
+  }
+  async function rpc<T>(procedure: string, input: unknown = {}): Promise<T> {
+    const response = await request(procedure, input);
     const body = (await response.json()) as { json: T };
     expect(response.status, `${procedure}: ${JSON.stringify(body)}`).toBe(200);
     return body.json;
@@ -71,6 +80,127 @@ describe.skipIf(!enabled)("QA fixes through persisted RPCs", () => {
   afterAll(async () => {
     await handles?.stop();
     if (dataDir) await rm(dataDir, { recursive: true, force: true });
+  });
+
+  it("still opens an event stream for an owned thread", async () => {
+    const { id: botId } = await bot("Subscribed bot");
+    const controller = new AbortController();
+    const response = await request(
+      "threads/subscribe",
+      { botId, cursor: -1 },
+      undefined,
+      controller.signal,
+    );
+    controller.abort();
+    await response.body?.cancel();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+  });
+
+  it("returns the same not-found response for missing and out-of-space resources", async () => {
+    const owned = await bot("Private bot");
+    const other = await rpc<{ id: string }>("spaces/create", { name: "Other space" });
+    const headers = { origin, cookie, "x-ardurbot-space-id": other.id };
+    const missing = randomUUID();
+    const expected = {
+      json: { defined: false, code: "NOT_FOUND", status: 404, message: "Not Found" },
+    };
+
+    for (const botId of [owned.id, missing]) {
+      const cases: Record<string, unknown> = {
+        "bots/get": { botId },
+        "threads/head": { botId },
+        "threads/subscribe": { botId, cursor: -1 },
+        "botSections/create": { botId, name: "Section" },
+        "workspace/tasks": { botId },
+        "ide/target": { botId, rootId: "root", computerId: "computer", generation: 0 },
+        "terminal/available": { botId, computerId: "computer" },
+        "aiConsent/status": { botId },
+        "runtimes/availability": { botId, runtimeKind: "hermes" },
+        "models/validatePin": {
+          botId,
+          provider: null,
+          modelId: null,
+          effort: null,
+          credentialId: null,
+        },
+        "metrics/context": { botId },
+        "briefs/list": { botId },
+        "context/settings": { botId },
+        "fleet/bot": { botId, moveAutomatically: false },
+        "computer/takeover": { botId },
+        "memory/remember": { botId, text: "Test", nonce: "test" },
+        "routines/list": { botId },
+        "scratchpad/list": { botId },
+        "skills/list": { botId },
+        "integrations/available": { botId },
+        "mcp/assignments/list": { botId },
+        "onboarding/start": { botId },
+        "approvalRules/set": {
+          botId,
+          effect: "require_approval",
+          matchKind: "tool",
+          matchValue: "test",
+        },
+        "artifacts/list": { botId },
+        "export/bot": { botId },
+        "delegations/policy": { botId },
+      };
+      for (const [path, input] of Object.entries(cases)) {
+        const response = await request(path, input, other.id);
+        expect.soft(response.status, path).toBe(404);
+        if (response.status === 404) expect.soft(await response.json(), path).toEqual(expected);
+        else await response.body?.cancel();
+      }
+      const archive = await handles.app.request(
+        `/api/exports/bot?spaceId=${other.id}&botId=${botId}`,
+        {
+          headers,
+        },
+      );
+      expect.soft(archive.status).toBe(404);
+      if (archive.status === 404)
+        expect(await archive.json()).toEqual({ error: "Resource not found" });
+    }
+  });
+
+  it.each([
+    ["groups/get", { groupId: "missing" }],
+    ["commands/list", { runId: "missing" }],
+    ["customizationSkills/get", { id: "missing", kind: "file" }],
+    ["developer/logs", { serverId: "missing" }],
+    ["plugins/files", { previewId: "missing" }],
+    ["localImport/credentials", { serverId: "missing", env: {}, headers: {} }],
+    ["learning/proposal", { proposalId: "missing" }],
+    ["agentSkills/get", { skillId: "missing" }],
+    ["mcp/servers/remove", { id: "missing" }],
+    ["connections/complete", { connectionId: "missing" }],
+    [
+      "externalConversations/updatePolicy",
+      {
+        externalConversationId: "missing",
+        teamChatAmbientEnabled: null,
+        teamChatRules: null,
+        automatedSenderPolicies: {},
+      },
+    ],
+    ["botComms/getPolicy", { groupId: "missing" }],
+    ["goals/stop", { goalId: "missing" }],
+    ["voice/prepare", { botId: "missing", text: "Test" }],
+    ["fleet/details", { connectionId: "missing" }],
+    ["models/submitOAuthCode", { loginId: "missing", code: "test" }],
+    ["runtimes/connectStatus", { loginId: "missing" }],
+    ["computer/engine", { connectionId: "missing" }],
+    ["comparisons/get", { id: "missing" }],
+    ["delegations/accept", { id: "missing" }],
+    ["delegations/cancel", { rootTaskId: "missing" }],
+    ["devices/rename", { id: "missing", deviceName: "Test" }],
+    ["pairing/confirm", { id: "missing", allow: false }],
+    ["channelPairing/start", { installationId: "missing" }],
+  ] as const)("returns a typed error for a missing resource in %s", async (path, input) => {
+    const response = await request(path, input);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ json: { code: "NOT_FOUND" } });
   });
 
   it("exports and accepts a bot's seeded memory after its first edit", async () => {

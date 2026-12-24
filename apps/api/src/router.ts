@@ -804,6 +804,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   });
   const importOwner = ({ spaceId, userId }: Actor) => ({ spaceId, userId });
 
+  // Apply to the assembled router, including procedures built with their own auth middleware.
+  const api = os.use(async ({ next }) => {
+    try {
+      return await next();
+    } catch (error) {
+      if (error instanceof ORPCError) throw error;
+      if (error instanceof IsolationError) throw new ORPCError("NOT_FOUND");
+      throw error;
+    }
+  });
   const authed = os.use(async ({ context, next }) => {
     if (!context.actor) throw new ORPCError("UNAUTHORIZED");
     try {
@@ -829,7 +839,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   const workspaceFiles = createWorkspaceFiles(deps);
   const workspaceGit = createWorkspaceGit({ sandbox: deps.sandbox, files: workspaceFiles });
   const ideChanges = createIdeChanges(deps, ide);
-  return os.router({
+  return api.router({
     ...createCustomizationRoutes(deps),
     ...createRuntimeConfigRoutes(deps),
     account: {
@@ -2416,17 +2426,20 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           input.includePeerReceipts,
         );
       }),
-      subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
+      subscribe: authed.threads.subscribe.handler(async ({ context, input }) => {
+        // Resolve access before the iterator commits a successful streaming response.
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRunCache = new Map<string, Promise<boolean>>();
-        for await (const event of deps.events.follow(
-          target.threadId,
-          input.cursor,
-          context.signal,
-        )) {
-          if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
-          yield event;
-        }
+        return (async function* () {
+          const peerRunCache = new Map<string, Promise<boolean>>();
+          for await (const event of deps.events.follow(
+            target.threadId,
+            input.cursor,
+            context.signal,
+          )) {
+            if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
+            yield event;
+          }
+        })();
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
         if ((await modelSetup(deps, context.actor)).needsModel) {

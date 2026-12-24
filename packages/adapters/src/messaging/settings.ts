@@ -3,7 +3,7 @@ import type { AdapterContext } from "@ardurbot/adapter-kit";
 import type { ChatInstallationInput } from "@ardurbot/contracts";
 import { ChatInstallationInputSchema } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
-import { DeviceRequestError } from "@ardurbot/db";
+import { DeviceRequestError, IsolationError } from "@ardurbot/db";
 import { createChatTransport } from "../messaging-platforms.js";
 import type { EncryptedSecretStore } from "../secrets.js";
 
@@ -33,7 +33,7 @@ export class MessagingInstallationSettings {
         archivedAt: null,
       },
     });
-    if (!bot) throw new DeviceRequestError("Choose an available bot.");
+    if (!bot) throw new IsolationError();
     let verified: { accountId: string; workspaceId?: string };
     try {
       verified = await createChatTransport(config).verify(context.signal);
@@ -51,7 +51,7 @@ export class MessagingInstallationSettings {
         existing.spaceId !== context.spaceId ||
         existing.workspaceId !== config.workspaceId)
     )
-      throw new DeviceRequestError("This bot is already connected to another space or workspace.");
+      throw new IsolationError();
     const id = existing?.id ?? randomUUID();
     const secret = await this.secrets.put(
       JSON.stringify(config),

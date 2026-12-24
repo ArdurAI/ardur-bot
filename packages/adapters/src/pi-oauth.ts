@@ -7,6 +7,7 @@ import {
   type ThinkingLevel,
   ThinkingLevelSchema,
 } from "@ardurbot/contracts";
+import { IsolationError } from "@ardurbot/db";
 import type {
   AuthInteraction,
   Credential,
@@ -454,7 +455,7 @@ export class PiOAuthLogins {
   submit(loginId: string, actor: { userId: string; spaceId: string }, code: string): { ok: true } {
     const session = this.pending.get(loginId);
     if (!session || session.userId !== actor.userId || session.spaceId !== actor.spaceId) {
-      throw new Error("Sign-in session not found. Start sign-in again.");
+      throw new IsolationError();
     }
     if (session.error) throw new Error(session.error);
     const normalizedCode = code.trim();

@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  BoardService,
   COMPUTER_SCREEN_UNAVAILABLE,
   ComputerScreenUnavailableError,
   defaultCatalogModelId,
@@ -11,6 +12,7 @@ import type { Actor } from "@ardurbot/contracts";
 import { MODEL_ID_MAX_LENGTH, REPLY_QUOTE_MAX_LENGTH } from "@ardurbot/contracts";
 import { openScreenCapability } from "@ardurbot/core/node/screen-capability";
 import type { PrismaClient } from "@ardurbot/db";
+import { IsolationError, Prisma } from "@ardurbot/db";
 import {
   HERMES_SOURCE_PIN,
   HERMES_SOURCE_TREE,
@@ -18,10 +20,107 @@ import {
 import { createLogger, createTestSink, installLogger } from "@ardurbot/logging";
 import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deviceReadResponse } from "./device-read-response.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
 vi.mock("../../../packages/host-runtime/python/hermes_sources.json", () => ({ default: {} }));
+
+describe("RPC isolation", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const actor = {
+    spaceId: "space",
+    userId: "user",
+    email: "user@example.test",
+    isDeploymentOwner: true,
+  };
+  async function call(path: string, input: unknown, failure: Error) {
+    const reject = vi.fn().mockRejectedValue(failure);
+    const deps = {
+      env: { sandboxProvider: "fake", agentRuntime: "scripted" },
+      prisma: {
+        space: { findUnique: async () => null },
+        run: { findFirst: async () => null },
+        taughtSkill: { findFirst: async () => null },
+        spaceModelPreference: { findFirst: async () => null },
+        deploymentSettings: { findUnique: async () => null },
+        user: { findUniqueOrThrow: async () => actor },
+        bot: {
+          findMany: async () => [],
+          findFirst: path === "board/send" ? async () => null : reject,
+        },
+        connection: { findFirstOrThrow: reject },
+        chatGroup: { findMany: async () => [] },
+        mcpServer: { findMany: async () => [] },
+        deviceGrant: { findMany: async () => [] },
+        messagingIdentity: { findMany: async () => [] },
+      },
+      integrationConnections: { list: reject },
+    } as unknown as RouterDeps;
+    const handler = new RPCHandler(createRouter(deps));
+    const { response } = await handler.handle(
+      new Request(`http://fixture.test/rpc/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: input }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+    expect(response).toBeDefined();
+    return response!;
+  }
+
+  it.each([
+    ["spaces/list", {}],
+    ["bootstrap", {}],
+    ["dashboard/connections", {}],
+    ["board/send", { workspaceId: "board", id: "work-1", botId: "bot", clientNonce: "test" }],
+    ["threads/head", { botId: "bot" }],
+  ] as const)("hides lost access in %s", async (path, input) => {
+    if (path === "board/send") {
+      // The bot disappears after board access succeeds, before the thread is resolved.
+      vi.spyOn(BoardService.prototype, "actor").mockResolvedValue("bot:Builder");
+      vi.spyOn(BoardService.prototype, "workspace").mockResolvedValue({ id: "board" } as never);
+      vi.spyOn(BoardService.prototype, "provider").mockResolvedValue({
+        show: async () => ({ status: "open" }),
+      } as never);
+    }
+    const response = await call(path, input, new IsolationError("private detail"));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      json: { defined: false, code: "NOT_FOUND", status: 404, message: "Not Found" },
+    });
+  });
+
+  it.each(["threads/head", "briefs/list"])(
+    "keeps the device's opaque denial for %s",
+    async (path) => {
+      const response = await call(path, { botId: "bot" }, new IsolationError("private detail"));
+      await expect(deviceReadResponse(response, path)).rejects.toBeInstanceOf(IsolationError);
+    },
+  );
+
+  it.each([
+    ["threads/head", { botId: "bot" }, new Error("Resource not found")],
+    [
+      "threads/head",
+      { botId: "bot" },
+      new Prisma.PrismaClientKnownRequestError("Unrelated write", {
+        code: "P2025",
+        clientVersion: "test",
+      }),
+    ],
+    [
+      "fleet/details",
+      { connectionId: "connection" },
+      new Prisma.PrismaClientKnownRequestError("Timeout", { code: "P2024", clientVersion: "test" }),
+    ],
+  ] as const)("keeps unexpected failures in %s as server errors", async (path, input, error) => {
+    const response = await call(path, input, error);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ json: { code: "INTERNAL_SERVER_ERROR" } });
+  });
+});
 
 describe("Hermes availability", () => {
   beforeEach(() => {
