@@ -11,11 +11,11 @@
     "test": "vitest run --root ../.. infra/updater/src"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.1",
+    "@hono/node-server": "2.1.6",
     "@ardurbot/contracts": "workspace:*",
     "@ardurbot/core": "workspace:*",
     "@ardurbot/logging": "workspace:*",
-    "hono": "4.13.7",
+    "hono": "4.13.26",
     "tsx": "4.23.13"
   },
   "devDependencies": {

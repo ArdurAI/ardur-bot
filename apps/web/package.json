@@ -41,11 +41,11 @@
     "@lingui/react": "6.6.0",
     "@orpc/client": "1.15.0",
     "@orpc/contract": "1.15.0",
-    "better-auth": "1.7.4",
+    "better-auth": "1.7.16",
     "lucide-react": "1.44.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-router-dom": "7.18.3",
+    "react-router-dom": "7.18.5",
     "toqr": "0.1.1"
   },
   "devDependencies": {
@@ -65,7 +65,7 @@
     "cross-env": "10.1.0",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
-    "vite": "8.3.0",
+    "vite": "8.3.7",
     "vitest": "4.1.11"
   }
 }
