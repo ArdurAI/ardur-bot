@@ -103,6 +103,9 @@ const systemTree: TreeOperations = {
 // Schedule after completion so slow lookups cannot pile up under load.
 const POLL_MS = 500;
 const LOOKUP_TIMEOUT_MS = 2000;
+const SESSION_LEADER_RETRY_MS = [5, 15, 30];
+const SESSION_LEADER_DEADLINE_MS = 100;
+const SESSION_LEADER_REFUSAL = "Terminal shell is not a session leader.";
 const CLEANUP_RETRY_MS = 100;
 const TERM_GRACE_MS = 1500;
 // Finish before the provider's outer deadline so rejection retains the closing session.
@@ -183,6 +186,7 @@ class PosixTree {
   private readonly owned = new Map<number, string>();
   private rootSeen = false;
   private cleanup?: Promise<void>;
+  shellExited = false;
   constructor(
     private readonly root: number,
     private readonly operations: TreeOperations,
@@ -193,17 +197,43 @@ class PosixTree {
   async start() {
     // A background snapshot may have started before this shell was spawned.
     const initial = await processSnapshot(this.operations, LOOKUP_TIMEOUT_MS);
-    const root = initial.find((row) => row.pid === this.root);
-    if (
-      this.operations.requireSessionLeader &&
-      root &&
-      (root.session !== this.root || root.group !== this.root)
-    )
-      throw new Error("Terminal shell is not a session leader.");
-    this.observe(initial);
+    const rows = this.operations.requireSessionLeader
+      ? await this.sessionLeaderSnapshot(initial)
+      : initial;
+    this.observe(rows);
     // A shell that already exited must not be adopted later through PID reuse.
     this.rootSeen = true;
     this.poller.add(this);
+  }
+  private async sessionLeaderSnapshot(initial: ProcessIdentity[]) {
+    // Linux forkpty can return to the parent before the child calls setsid.
+    // Pin the first birth tick and only adopt descendants from a confirmed snapshot.
+    const deadline = performance.now() + SESSION_LEADER_DEADLINE_MS;
+    let rows = initial;
+    let root = rows.find((row) => row.pid === this.root);
+    const birth = root?.birth;
+    for (let retry = 0; ; retry++) {
+      if (!root || root.zombie || root.birth !== birth) {
+        // node-pty's kill targets the numeric PID, which may now belong to someone else.
+        this.shellExited = true;
+        break;
+      }
+      if (this.shellExited || performance.now() >= deadline) break;
+      if (root.session === this.root && root.group === this.root) return rows;
+
+      const delay = SESSION_LEADER_RETRY_MS[retry];
+      if (delay === undefined || performance.now() + delay >= deadline) break;
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      const remaining = Math.floor(deadline - performance.now());
+      if (this.shellExited || remaining <= 0) break;
+      try {
+        rows = await processSnapshot(this.operations, remaining);
+      } catch (cause) {
+        throw new Error(SESSION_LEADER_REFUSAL, { cause });
+      }
+      root = rows.find((row) => row.pid === this.root);
+    }
+    throw new Error(SESSION_LEADER_REFUSAL);
   }
   observe(rows: ProcessIdentity[]) {
     const root = rows.find((row) => row.pid === this.root);
@@ -305,20 +335,19 @@ class PosixTree {
 /** Register listeners before the first asynchronous ancestry lookup. */
 export async function trackedPosixTerminal(child: IPty, operations: TreeOperations) {
   const tree = new PosixTree(child.pid, operations);
-  let exited = false;
   const terminal = terminalProcess(
     child,
     () => tree.killTree(),
     undefined,
     () => {
-      exited = true;
+      tree.shellExited = true;
     },
   );
   try {
     await tree.start();
   } catch (error) {
     try {
-      if (!exited) child.kill("SIGKILL");
+      if (!tree.shellExited) child.kill("SIGKILL");
     } catch (killError) {
       if ((killError as NodeJS.ErrnoException).code !== "ESRCH") throw killError;
     }

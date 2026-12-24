@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { IPty } from "node-pty";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   linuxHostTerminalFactory,
   linuxProcessSnapshot,
@@ -45,19 +45,108 @@ it("reads only stat metadata, ignores vanished entries and refuses malformed or 
     await rm(root, { recursive: true, force: true });
   }
 });
-it("refuses a shell that did not become a session leader and kills only its PTY", async () => {
-  const child = { pid: 100, pause: vi.fn(), onExit: vi.fn(), kill: vi.fn() };
-  const operations = {
-    requireSessionLeader: true,
-    snapshot: vi.fn(async () => [{ ...parseLinuxProcessStat(stat()), session: 99 }]),
-    signal: vi.fn(),
-  };
-  const factory = linuxHostTerminalFactory({ spawn: () => child as unknown as IPty }, operations);
-  await expect(
-    factory({ paths: [], ports: [], sockets: [] }).spawn("/bin/sh", "/fixture", {}, 80, 24),
-  ).rejects.toThrow("not a session leader");
-  expect(child.kill).toHaveBeenCalledExactlyOnceWith("SIGKILL");
-  expect(operations.signal).not.toHaveBeenCalled();
+
+describe("Linux terminal session leadership", () => {
+  const leader = parseLinuxProcessStat(stat());
+  const inherited = { ...leader, session: 99, group: 99 };
+  const refusal = new Error("Terminal shell is not a session leader.");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function fixture() {
+    const child = { pid: 100, pause: vi.fn(), onExit: vi.fn(), kill: vi.fn() };
+    const snapshot = vi.fn(async () => [leader]);
+    const signal = vi.fn();
+    const factory = linuxHostTerminalFactory(
+      { spawn: () => child as unknown as IPty },
+      { requireSessionLeader: true, snapshot, signal },
+    );
+    const open = () =>
+      factory({ paths: [], ports: [], sockets: [] }).spawn("/bin/sh", "/fixture", {}, 80, 24);
+    return { child, snapshot, signal, open };
+  }
+
+  it("waits for the same shell to lead both its session and its group", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    const early = { ...inherited, pid: 101, parent: 100, birth: "11" };
+    const member = { ...leader, pid: 102, group: 102, birth: "12" };
+    snapshot
+      .mockResolvedValueOnce([inherited, early])
+      .mockResolvedValueOnce([{ ...leader, group: 99 }])
+      .mockResolvedValueOnce([leader, member]);
+    const [terminal] = await Promise.all([open(), vi.advanceTimersByTimeAsync(100)]);
+    expect(snapshot).toHaveBeenCalledTimes(3);
+    expect(child.kill).not.toHaveBeenCalled();
+
+    // After shell exit, only the member from the confirmed snapshot is owned.
+    snapshot.mockResolvedValueOnce([{ ...early, parent: 1 }, member]).mockResolvedValue([]);
+    await Promise.all([terminal.killTree(), vi.advanceTimersByTimeAsync(100)]);
+    expect(signal).toHaveBeenCalledExactlyOnceWith(102, "SIGTERM");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds retries for a non-leader and kills only its PTY", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    snapshot.mockResolvedValue([{ ...leader, session: 99 }]);
+    const rejected = expect(open()).rejects.toEqual(refusal);
+    await vi.advanceTimersByTimeAsync(100);
+    await rejected;
+    expect(snapshot).toHaveBeenCalledTimes(4);
+    expect(child.kill).toHaveBeenCalledExactlyOnceWith("SIGKILL");
+    expect(signal).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("limits a stalled recheck to the remaining time", async () => {
+    const { snapshot, signal, open } = fixture();
+    snapshot.mockResolvedValueOnce([inherited]).mockReturnValueOnce(new Promise(() => {}));
+    const rejected = expect(open()).rejects.toMatchObject({
+      message: refusal.message,
+      cause: new Error("Terminal process lookup timed out."),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await rejected;
+    expect(snapshot).toHaveBeenCalledTimes(2);
+    expect(signal).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops on PTY exit even if the next snapshot would show a leader", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    snapshot.mockResolvedValueOnce([inherited]);
+    const rejected = expect(open()).rejects.toEqual(refusal);
+    await vi.advanceTimersByTimeAsync(1);
+    child.onExit.mock.calls[0]![0]();
+    await vi.advanceTimersByTimeAsync(100);
+    await rejected;
+    expect(snapshot).toHaveBeenCalledOnce();
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(signal).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    { reason: "an absent initial shell", snapshots: [[]] },
+    { reason: "PID reuse", snapshots: [[inherited], [{ ...leader, birth: "1234567890124" }]] },
+    { reason: "a different PID", snapshots: [[inherited], [{ ...leader, pid: 101 }]] },
+    { reason: "shell disappearance", snapshots: [[inherited], []] },
+    { reason: "a zombie shell", snapshots: [[inherited], [{ ...leader, zombie: true }]] },
+  ])("stops immediately without signaling on $reason", async ({ snapshots }) => {
+    const { child, snapshot, signal, open } = fixture();
+    for (const rows of snapshots) snapshot.mockResolvedValueOnce(rows);
+    const rejected = expect(open()).rejects.toEqual(refusal);
+    await vi.advanceTimersByTimeAsync(100);
+    await rejected;
+    expect(snapshot).toHaveBeenCalledTimes(snapshots.length);
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(signal).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 it("tracks reparented members of the original session without adopting another session", async () => {
