@@ -22,35 +22,40 @@ export function MemoryControls() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const ticket = useRef(0);
-  const locked = useRef(false);
+  const saving = useRef<Promise<SpaceLearningConfig> | null>(null);
   useFocusEffect(
     useCallback(() => {
       const current = ++ticket.current;
-      void loadLearningSettings()
-        .then((value) => {
-          if (ticket.current === current) setSettings(value);
-        })
-        .catch(() => {
-          if (ticket.current === current) setError(true);
-        });
+      const load = async () => {
+        if (saving.current) await saving.current.catch(() => undefined);
+        if (ticket.current !== current) return;
+        const value = await loadLearningSettings();
+        if (ticket.current === current) {
+          setSettings(value);
+          setError(false);
+        }
+      };
+      void load().catch(() => {
+        if (ticket.current === current) setError(true);
+      });
       return () => {
         ticket.current++;
       };
     }, []),
   );
   async function change(enabled: boolean) {
-    if (!settings?.canConfigure || locked.current) return;
-    locked.current = true;
+    if (!settings?.canConfigure || saving.current) return;
     setBusy(true);
     setError(false);
-    const current = ticket.current;
+    const current = ++ticket.current;
     try {
-      const result = await setMemoryGeneration(settings, enabled);
+      saving.current = setMemoryGeneration(settings, enabled);
+      const result = await saving.current;
       if (ticket.current === current) setSettings(result);
     } catch {
       if (ticket.current === current) setError(true);
     } finally {
-      locked.current = false;
+      saving.current = null;
       setBusy(false);
     }
   }

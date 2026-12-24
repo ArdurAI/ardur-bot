@@ -2,7 +2,7 @@ import type { IntegrationCatalogList } from "@ardurbot/contracts";
 import { integrationToolsNeedReview, McpServerSchema } from "@ardurbot/contracts";
 import type { ConnectorRow } from "@ardurbot/core";
 import { connectorRows } from "@ardurbot/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -15,12 +15,15 @@ export function IntegrationCatalog() {
   const [data, setData] = useState<IntegrationCatalogList>();
   const [rows, setRows] = useState<ConnectorRow[]>([]);
   const [error, setError] = useState(false);
+  const revision = useRef(0);
   async function load() {
+    const current = ++revision.current;
     try {
       const [catalog, servers] = await Promise.all([
         loadIntegrationCatalog(rpc),
         rpc("mcp/servers/list"),
       ]);
+      if (current !== revision.current) return;
       setRows(
         connectorRows({
           ...catalog,
@@ -31,7 +34,7 @@ export function IntegrationCatalog() {
       setData(catalog);
       setError(false);
     } catch {
-      setError(true);
+      if (current === revision.current) setError(true);
     }
   }
   useEffect(() => {
@@ -39,7 +42,10 @@ export function IntegrationCatalog() {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") void load();
     });
-    return () => listener.remove();
+    return () => {
+      revision.current++;
+      listener.remove();
+    };
   }, []);
   return (
     <View style={styles.list}>

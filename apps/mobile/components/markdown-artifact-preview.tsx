@@ -1,5 +1,5 @@
 import { ChatMarkdown } from "@ardurbot/chat-ui/native";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
 import {
@@ -37,8 +37,9 @@ export function MarkdownArtifactPreview({
   const targetBotId = "botId" in threadTarget ? threadTarget.botId : undefined;
   const targetGroupId = "groupId" in threadTarget ? threadTarget.groupId : undefined;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let cancelled = false;
+    setState({ status: "loading" });
     const requestTarget: MobileArtifactTarget =
       targetBotId !== undefined ? { botId: targetBotId } : { groupId: targetGroupId! };
     void readMobileArtifactText(requestTarget, target.artifactId, target.mimeType)
