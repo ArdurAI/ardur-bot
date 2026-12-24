@@ -117,12 +117,13 @@ export function McpServersOverlay({
     [],
   );
 
-  async function refresh(): Promise<McpServer[]> {
+  async function refresh(signal?: AbortSignal): Promise<McpServer[]> {
     const [nextServers, nextBots, assignments] = await Promise.all([
-      rpc.mcp.servers.list(),
-      rpc.bots.list(),
-      rpc.mcp.assignments.all(),
+      rpc.mcp.servers.list(undefined, { signal }),
+      rpc.bots.list(undefined, { signal }),
+      rpc.mcp.assignments.all(undefined, { signal }),
     ]);
+    if (signal?.aborted) return nextServers;
     const activeBots = nextBots.filter((bot) => !bot.archivedAt);
     setServers(nextServers.filter((server) => !server.catalogId));
     setBots(activeBots);
@@ -138,9 +139,12 @@ export function McpServersOverlay({
   }
 
   useEffect(() => {
-    void refresh().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : t`Could not load MCP servers`),
-    );
+    const controller = new AbortController();
+    void refresh(controller.signal).catch((err: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(err instanceof Error ? err.message : t`Could not load MCP servers`);
+    });
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     if (!focusRequest || appliedFocus.current === focusRequest) return;

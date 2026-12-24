@@ -55,16 +55,19 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const desktop = window.ardurbotDesktop?.devices;
-  async function refresh() {
-    const state = await rpc.devices.list();
+  async function refresh(signal?: AbortSignal) {
+    const state = await rpc.devices.list(undefined, { signal });
+    if (signal?.aborted) return;
     setDevices(state.devices);
     setPending(state.pending);
     setFingerprint(state.fingerprint);
     setServerListener(state.listener);
     if (desktop) {
       try {
-        setListener(await desktop.state());
+        const next = await desktop.state();
+        if (!signal?.aborted) setListener(next);
       } catch {
+        if (signal?.aborted) return;
         if (!state.listener.enabled) setError(t`Restart the desktop app to update it.`);
       }
     }
@@ -102,11 +105,17 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
   }
   useEffect(() => {
     if (!owner) return;
-    void refresh().catch(() => setError(t`Devices are unavailable; reconnect to your home.`));
+    const controller = new AbortController();
+    void refresh(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setError(t`Devices are unavailable; reconnect to your home.`);
+    });
     const timer = setInterval(() => {
-      void refresh().catch(() => undefined);
+      void refresh(controller.signal).catch(() => undefined);
     }, 5_000);
-    return () => clearInterval(timer);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
   }, [owner, desktop, t]);
   if (!owner) return <p>{t`Manage devices from the home owner account.`}</p>;
   return (

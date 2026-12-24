@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ArdurBotDesktop } from "@ardurbot/contracts";
 import type { ComponentProps } from "react";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -139,6 +139,56 @@ it("keeps device management with the owner", async () => {
   await act(async () => root.render(<DevicesSettings owner={false} />));
   expect(api.list).not.toHaveBeenCalled();
   expect(container.textContent).toContain("home owner account");
+});
+
+it("confirms only the current pairing request when an abandoned device list arrives last", async () => {
+  let finish!: () => void;
+  const old = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  api.list.mockImplementationOnce(async () => {
+    await old;
+    return {
+      listener: { enabled: true, hints: [] },
+      fingerprint: "old",
+      devices: [],
+      pending: [{ id: "old", deviceName: "Old phone", publicKeyFingerprint: "old" }],
+    };
+  });
+  await act(async () =>
+    root.render(
+      <StrictMode>
+        <DevicesSettings owner />
+      </StrictMode>,
+    ),
+  );
+  expect(container.textContent).toContain("Pending phone");
+  await act(async () => finish());
+  await click("Allow device");
+  expect(api.confirm).toHaveBeenCalledExactlyOnceWith({ id: "pending", allow: true });
+});
+
+it("ignores a late desktop listener result after returning to owner settings", async () => {
+  const state = await api.list();
+  api.list.mockResolvedValue({ ...state, listener: { enabled: false, hints: [] } });
+  let finish!: () => void;
+  const old = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const listener = { available: true, enabled: false, hints: [] };
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(old.then(() => ({ ...listener, enabled: true })))
+    .mockResolvedValueOnce(listener);
+  window.ardurbotDesktop = {
+    devices: { state: read, setEnabled: vi.fn() },
+  } as unknown as ArdurBotDesktop;
+  await act(async () => root.render(<DevicesSettings owner />));
+  await act(async () => root.render(<DevicesSettings owner={false} />));
+  await act(async () => root.render(<DevicesSettings owner />));
+  expect(read).toHaveBeenCalledTimes(2);
+  await act(async () => finish());
+  expect(container.querySelector<HTMLInputElement>("#lan-listener")?.checked).toBe(false);
 });
 
 it("reveals chat pairing only when requested and shares the device list", async () => {
