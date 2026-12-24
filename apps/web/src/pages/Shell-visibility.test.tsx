@@ -1446,6 +1446,56 @@ it("waits for the current voice status before offering playback", async () => {
 });
 
 it.each(["/app/bot-1", "/app/g/group-1"])(
+  "does not restart a pending message jump in %s when an unrelated query changes",
+  async (path) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    addGroupConversation();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const pages = vi.spyOn(rpc.threads, "messages").mockImplementation(async (input) => {
+      if (input.around) await pending;
+      return {
+        threadId: `thread-${input.groupId ?? input.botId}`,
+        messages: [],
+        olderCursor: null,
+      };
+    });
+    function LocationProbe() {
+      return (
+        <Link to="?m=first&keep=1" data-jump>
+          {useLocation().search}
+        </Link>
+      );
+    }
+    const link = () => host.querySelector("a[data-jump]")!;
+    const jumps = () => pages.mock.calls.filter(([input]) => input.around).length;
+    try {
+      await act(async () =>
+        root.render(
+          <MemoryRouter initialEntries={[`${path}?m=first`]}>
+            <LocationProbe />
+            <Routes>
+              <Route path="/app/:botId" element={<ShellPage />} />
+              <Route path="/app/g/:groupId" element={<ShellPage />} />
+            </Routes>
+          </MemoryRouter>,
+        ),
+      );
+      expect(jumps()).toBe(1);
+      await act(async () => click(link()));
+      expect(jumps()).toBe(1);
+      await act(async () => finish());
+      expect(link().textContent).toBe("?keep=1");
+    } finally {
+      pages.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it.each(["/app/bot-1", "/app/g/group-1"])(
   "keeps the newer message jump in %s until its own page arrives",
   async (path) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

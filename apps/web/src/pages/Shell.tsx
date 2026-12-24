@@ -930,6 +930,16 @@ export function ShellPage({
   const expandedHistoryThread = useRef<string | null>(null);
   const historyEpoch = useRef(0);
   const jumpGeneration = useRef(0);
+  const urlJump = useRef<{ key: string; abort: AbortController } | null>(null);
+  const latestSearch = useRef({ params: searchParams, set: setSearchParams });
+  latestSearch.current = { params: searchParams, set: setSearchParams };
+  useEffect(
+    () => () => {
+      urlJump.current?.abort.abort();
+      urlJump.current = null;
+    },
+    [],
+  );
   const initiallyScrolledThread = useRef<string | null>(null);
   const messageScroll = useRef<HTMLDivElement>(null);
   const pinnedAroundRef = useRef<{
@@ -2127,17 +2137,34 @@ export function ShellPage({
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
+    // This effect also re-runs for routines and unrelated query changes. Only a different
+    // jump target may cancel a jump in flight, or slow jumps would be restarted over and over.
+    const wanted =
+      inGroup && groupId && messageId
+        ? { groupId, messageId }
+        : !inGroup && active && messageId && botId && active.id === botId
+          ? { botId, messageId }
+          : null;
+    const wantedKey = wanted ? JSON.stringify(wanted) : null;
+    if (urlJump.current && urlJump.current.key !== wantedKey) {
+      urlJump.current.abort.abort();
+      urlJump.current = null;
+    }
     const jumpFromUrl = (target: Parameters<typeof jumpToMessage>[0]) => {
+      if (urlJump.current) return;
       const abort = new AbortController();
+      const jump = { key: JSON.stringify(target), abort };
+      urlJump.current = jump;
       const finish = () => {
         if (abort.signal.aborted) return;
+        if (urlJump.current === jump) urlJump.current = null;
         // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-        const next = new URLSearchParams(searchParams);
+        // The jump can outlive the render that started it, so read the query as it is now.
+        const next = new URLSearchParams(latestSearch.current.params);
         next.delete("m");
-        setSearchParams(next, { replace: true });
+        latestSearch.current.set(next, { replace: true });
       };
       void jumpToMessage(target, abort.signal).then(finish, finish);
-      return () => abort.abort();
     };
     if (inGroup && groupId && messageId) return jumpFromUrl({ groupId, messageId });
     if (!active) return;
