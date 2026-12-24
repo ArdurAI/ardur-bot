@@ -15,7 +15,7 @@ import type {
 import type { ReactNode } from "react";
 import { act, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const computerFor = (botId: string, graphical: boolean): ComputerStatus => ({
@@ -1411,6 +1411,94 @@ const groupRow = () =>
     (button) =>
       button.textContent?.includes("Review group") && button.textContent?.includes("Group reply"),
   );
+
+it("waits for the current voice status before offering playback", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  addGroupConversation();
+  state.bootstrapBotId = "bot-2";
+  const finish: Array<() => void> = [];
+  const status = vi.spyOn(rpc.voice, "status").mockImplementation(async () => {
+    await new Promise<void>((resolve) => finish.push(resolve));
+    return { configured: true, ready: true, transcribe: false, provider: "voice", voiceId: "v" };
+  });
+  try {
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <MemoryRouter initialEntries={["/app/bot-2"]}>
+            <Routes>
+              <Route path="/app/:botId" element={<ShellPage />} />
+            </Routes>
+          </MemoryRouter>
+        </StrictMode>,
+      ),
+    );
+    expect(finish).toHaveLength(2);
+    expect(host.textContent).toContain("Direct reply");
+    await act(async () => finish[0]!());
+    expect(host.querySelector('[aria-label="Speak this reply"]')).toBeNull();
+    await act(async () => finish[1]!());
+    expect(host.querySelector('[aria-label="Speak this reply"]')).not.toBeNull();
+  } finally {
+    status.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["/app/bot-1", "/app/g/group-1"])(
+  "keeps the newer message jump in %s until its own page arrives",
+  async (path) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    addGroupConversation();
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    const first = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const second = new Promise<void>((resolve) => {
+      finishSecond = resolve;
+    });
+    const pages = vi.spyOn(rpc.threads, "messages").mockImplementation(async (input) => {
+      await (input.around?.messageId === "first" ? first : second);
+      return {
+        threadId: `thread-${input.groupId ?? input.botId}`,
+        messages: [],
+        olderCursor: null,
+      };
+    });
+    function LocationProbe() {
+      return (
+        <Link to="?m=second&keep=1" data-jump>
+          {useLocation().search}
+        </Link>
+      );
+    }
+    const link = () => host.querySelector("a[data-jump]")!;
+    try {
+      await act(async () =>
+        root.render(
+          <MemoryRouter initialEntries={[`${path}?m=first`]}>
+            <LocationProbe />
+            <Routes>
+              <Route path="/app/:botId" element={<ShellPage />} />
+              <Route path="/app/g/:groupId" element={<ShellPage />} />
+            </Routes>
+          </MemoryRouter>,
+        ),
+      );
+      expect(pages.mock.lastCall?.[0].around?.messageId).toBe("first");
+      await act(async () => click(link()));
+      expect(pages.mock.lastCall?.[0].around?.messageId).toBe("second");
+      await act(async () => finishFirst());
+      expect(link().textContent).toBe("?m=second&keep=1");
+      await act(async () => finishSecond());
+      expect(link().textContent).toBe("?keep=1");
+    } finally {
+      pages.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it("renders both sides of a group conversation after group → bot → group", async () => {
   addGroupConversation();
