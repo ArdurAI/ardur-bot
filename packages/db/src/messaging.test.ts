@@ -60,6 +60,7 @@ describe("provisionMessagingIdentity", () => {
       prisma as unknown as PrismaClient,
       { provider: "sendblue", address: "+15551234567" },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
 
     expect(result).toEqual({
@@ -85,6 +86,7 @@ describe("provisionMessagingIdentity", () => {
           prisma as unknown as PrismaClient,
           { provider: "sendblue", address: bad },
           { signupsEnabled: undefined, signupAllowlist: undefined },
+          { sandboxProvider: "fake" },
         ),
       ).rejects.toThrow(/Invalid messaging address/);
     }
@@ -115,6 +117,7 @@ describe("provisionMessagingIdentity", () => {
         prisma as unknown as PrismaClient,
         { provider: "sendblue", address: "+15551234567" },
         { signupsEnabled: undefined, signupAllowlist: undefined },
+        { sandboxProvider: "fake" },
       ),
     ).rejects.toThrow(/thread/i);
   });
@@ -158,6 +161,7 @@ describe("provisionMessagingIdentity create race", () => {
       prisma as unknown as PrismaClient,
       { provider: "sendblue", address: "+15551234567" },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
 
     expect(result).toEqual({
@@ -251,6 +255,7 @@ describe("messaging identity isolation", () => {
         prisma as unknown as PrismaClient,
         { provider, address },
         { signupsEnabled: "true", signupAllowlist: "" },
+        { sandboxProvider: "fake" },
       );
     return { prisma, users, provision };
   }

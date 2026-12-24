@@ -32,6 +32,7 @@ describe.skipIf(!enabled).sequential("signed Stage 5 run event windows", () => {
       db.prisma,
       { provider: "sendblue", address: `fixture-${randomUUID()}` },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     const scope = { userId: mine.userId, spaceId: mine.spaceId };
     await db.prisma.instanceIdentity.upsert({
@@ -208,6 +209,7 @@ describe.skipIf(!enabled).sequential("signed Stage 5 run event windows", () => {
             db.prisma,
             { provider: "sendblue", address: `fixture-${randomUUID()}` },
             { signupsEnabled: undefined, signupAllowlist: undefined },
+            { sandboxProvider: "fake" },
           );
           await db.prisma.bot.update({ where: { id: f.bot.id }, data: { userId: other.userId } });
         }
@@ -287,6 +289,7 @@ describe.skipIf(!enabled).sequential("signed Stage 5 run event windows", () => {
         db.prisma,
         { provider: "sendblue", address: `fixture-${randomUUID()}` },
         { signupsEnabled: undefined, signupAllowlist: undefined },
+        { sandboxProvider: "fake" },
       );
       await db.prisma.run.update({
         where: { id: f.run.id },

@@ -29,11 +29,13 @@ describePostgres("bot presence activity query (PostgreSQL)", () => {
       db.prisma,
       { provider: "sendblue", address: "+15550002221" },
       signup,
+      { sandboxProvider: "fake" },
     );
     const other = await provisionMessagingIdentity(
       db.prisma,
       { provider: "sendblue", address: "+15550002222" },
       signup,
+      { sandboxProvider: "fake" },
     );
     const active = await db.prisma.bot.findUniqueOrThrow({ where: { id: mine.botId } });
     const quiet = await db.prisma.bot.create({
@@ -85,11 +87,13 @@ describePostgres("bot presence activity query (PostgreSQL)", () => {
       db.prisma,
       { provider: "sendblue", address: "+15550002223" },
       signup,
+      { sandboxProvider: "fake" },
     );
     const other = await provisionMessagingIdentity(
       db.prisma,
       { provider: "sendblue", address: "+15550002224" },
       signup,
+      { sandboxProvider: "fake" },
     );
     // Each excluded thread differs from the scope in only one way, so each filter is needed.
     // A thread needs exactly one owner, so each gets its own helper bot.

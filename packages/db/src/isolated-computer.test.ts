@@ -1,5 +1,5 @@
 import type { Actor } from "@ardurbot/contracts";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Prisma, PrismaClient } from "./client.js";
 import { createRepos } from "./repos.js";
 
@@ -13,7 +13,7 @@ const input = {
   notifyOnFinish: false,
   computerMode: "dedicated" as const,
 };
-function fixture(metadata?: unknown) {
+function fixture(sandboxProvider: string, metadata?: unknown) {
   const upsert = vi.fn(async (_args: Prisma.ComputerUpsertArgs) => ({ id: "computer" }));
   const create = vi.fn(async ({ data }) => ({ id: "bot", ...data }));
   const connection = vi.fn(async () => (metadata ? { metadata } : null));
@@ -44,12 +44,11 @@ function fixture(metadata?: unknown) {
     deploymentSettings: { findUnique: vi.fn(async () => ({ computerHost: "this-mac" })) },
     $transaction: vi.fn(async (work) => work(tx)),
   };
-  return { repos: createRepos(prisma as unknown as PrismaClient), upsert, create, connection };
+  const repos = createRepos(prisma as unknown as PrismaClient, { sandboxProvider });
+  return { repos, upsert, create, connection };
 }
-afterEach(() => vi.unstubAllEnvs());
 it("pins new isolated work to dedicated deployment Docker even when the Team computer is the host", async () => {
-  vi.stubEnv("SANDBOX_PROVIDER", "docker");
-  const f = fixture();
+  const f = fixture("docker");
   await f.repos.createBot(actor, { ...input, isolatedComputer: { connectionId: null } });
   expect(f.upsert).toHaveBeenCalledOnce();
   expect(f.upsert.mock.calls[0]?.[0]).toMatchObject({
@@ -60,8 +59,7 @@ it("pins new isolated work to dedicated deployment Docker even when the Team com
 it.each(["docker", "podman", "kubernetes"])(
   "pins an owned saved %s connection without touching the Team computer",
   async (engine) => {
-    vi.stubEnv("SANDBOX_PROVIDER", "desktop");
-    const f = fixture({ engine });
+    const f = fixture("desktop", { engine });
     await f.repos.createBot(actor, { ...input, isolatedComputer: { connectionId: "saved" } });
     expect(f.connection).toHaveBeenCalledWith({
       where: { id: "saved", spaceId: "space", connectorId: "computer" },
@@ -80,8 +78,7 @@ it.each(["docker", "podman", "kubernetes"])(
 it.each([undefined, { engine: "ssh" }, { engine: "vm" }])(
   "refuses missing, foreign, remote-account or unknown connections before creating rows (%j)",
   async (metadata) => {
-    vi.stubEnv("SANDBOX_PROVIDER", "desktop");
-    const f = fixture(metadata);
+    const f = fixture("desktop", metadata);
     await expect(
       f.repos.createBot(actor, { ...input, isolatedComputer: { connectionId: "unavailable" } }),
     ).rejects.toThrow("Set up a container for isolated work.");
@@ -90,8 +87,7 @@ it.each([undefined, { engine: "ssh" }, { engine: "vm" }])(
   },
 );
 it.each(["desktop", "none", "fake", "ssh"])("never silently falls back to %s", async (provider) => {
-  vi.stubEnv("SANDBOX_PROVIDER", provider);
-  const f = fixture();
+  const f = fixture(provider);
   await expect(
     f.repos.createBot(actor, { ...input, isolatedComputer: { connectionId: null } }),
   ).rejects.toThrow("Set up a container for isolated work.");
@@ -100,8 +96,7 @@ it.each(["desktop", "none", "fake", "ssh"])("never silently falls back to %s", a
 it.each(["hermes", "codex-app-server"])(
   "refuses a host-only runtime %s for new isolated work",
   async (runtimeKind) => {
-    vi.stubEnv("SANDBOX_PROVIDER", "docker");
-    const f = fixture();
+    const f = fixture("docker");
     await expect(
       f.repos.createBot(actor, { ...input, runtimeKind, isolatedComputer: { connectionId: null } }),
     ).rejects.toThrow("Set up a container for isolated work.");

@@ -1,6 +1,6 @@
 import type { Actor } from "@ardurbot/contracts";
 import { HERMES_RUNTIME_V2_DEFAULTS } from "@ardurbot/contracts/runtime-config";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Prisma, type PrismaClient } from "./client.js";
 import { createRepos } from "./repos.js";
 import { IsolationError } from "./scope.js";
@@ -476,7 +476,16 @@ describe("createRepos.reorderBots", () => {
 });
 
 describe("createRepos.createBot computer kind", () => {
-  async function createdComputer(computerHost: string | null, runtimeKind?: string) {
+  it("rejects creation without a resolved sandbox provider", async () => {
+    const repos = createRepos({} as PrismaClient);
+    await expect(repos.createBot(actor, baseBot)).rejects.toThrow("resolved sandbox provider");
+  });
+
+  async function createdComputer(
+    sandboxProvider: string,
+    computerHost: string | null,
+    runtimeKind?: string,
+  ) {
     const upsert = vi.fn(
       async (args: {
         where: { scopeKey: string };
@@ -509,6 +518,7 @@ describe("createRepos.createBot computer kind", () => {
       $transaction: vi.fn((work: (client: typeof tx) => Promise<unknown>) => work(tx)),
     };
     await createRepos(prisma as unknown as PrismaClient, {
+      sandboxProvider,
       hostAvailable: async () => true,
     }).createBot(
       { ...actor, isDeploymentOwner: true },
@@ -528,8 +538,6 @@ describe("createRepos.createBot computer kind", () => {
     };
   }
 
-  afterEach(() => vi.unstubAllEnvs());
-
   // All runtimes use the same owner/paired-host policy; saved rows are never rewritten.
   it.each([
     ["desktop", null, undefined, "team", "desktop"],
@@ -542,8 +550,7 @@ describe("createRepos.createBot computer kind", () => {
   ])(
     "on a %s deployment with host choice %s and runtime %s starts a %s computer on %s",
     async (provider, computerHost, runtimeKind, scope, kind) => {
-      vi.stubEnv("SANDBOX_PROVIDER", provider);
-      const { upserts } = await createdComputer(computerHost, runtimeKind);
+      const { upserts } = await createdComputer(provider, computerHost, runtimeKind);
       expect(upserts).toHaveLength(1);
       expect(upserts[0]!.create.scope).toBe(scope);
       expect(upserts[0]!.create.kind).toBe(kind);
@@ -552,8 +559,7 @@ describe("createRepos.createBot computer kind", () => {
   );
 
   it("gives a new built-in bot the paired host without rewriting existing rows", async () => {
-    vi.stubEnv("SANDBOX_PROVIDER", "docker");
-    const { upserts, bot } = await createdComputer("this-mac", "pi");
+    const { upserts, bot } = await createdComputer("docker", "this-mac", "pi");
     expect(upserts).toHaveLength(1);
     expect(upserts[0]!.where.scopeKey).toBe("team:ws-1");
     expect(upserts[0]!.create.kind).toBe("desktop");
@@ -562,8 +568,7 @@ describe("createRepos.createBot computer kind", () => {
   });
 
   it("keeps a native-runtime bot on the Team computer even when it is the host", async () => {
-    vi.stubEnv("SANDBOX_PROVIDER", "docker");
-    const { upserts, bot } = await createdComputer("this-mac", "hermes");
+    const { upserts, bot } = await createdComputer("docker", "this-mac", "hermes");
     expect(upserts).toHaveLength(1);
     expect(upserts[0]!.where.scopeKey).toBe("team:ws-1");
     expect(upserts[0]!.create.kind).toBe("desktop");
@@ -596,7 +601,8 @@ describe("Shared With Team placement", () => {
           update,
         },
       } as unknown as PrismaClient;
-      const result = await createRepos(prisma).setBotComputer(actor, baseBot.id, "team");
+      const repos = createRepos(prisma, { sandboxProvider: "fake" });
+      const result = await repos.setBotComputer(actor, baseBot.id, "team");
       expect(result.computerMode).toBe("team");
       expect(findFirst).toHaveBeenCalledWith({
         where: { spaceId: actor.spaceId, scope: "team" },
@@ -610,9 +616,14 @@ describe("Shared With Team placement", () => {
       });
     },
   );
-  it.each(["team", "dedicated"] as const)(
-    "creates %s only when needed and preserves the source connection",
-    async (mode) => {
+  it.each([
+    ["team", "remote-docker", "source-engine", "fake"],
+    ["dedicated", "remote-docker", "source-engine", "fake"],
+    ["team", "desktop", null, "fake"],
+    ["dedicated", "docker", null, "desktop"],
+  ] as const)(
+    "creates %s without changing the %s connection or host boundary",
+    async (mode, kind, connectionId, sandboxProvider) => {
       const findFirst = vi.fn(async () => null);
       const upsert = vi.fn(async () => ({ id: "new-computer", scope: mode }));
       const update = vi.fn(async () => ({ ...baseBot, computer: { scope: mode } }));
@@ -621,17 +632,18 @@ describe("Shared With Team placement", () => {
         bot: {
           findFirst: vi.fn(async () => ({
             ...baseBot,
-            computer: { kind: "remote-docker", connectionId: "source-engine", scope: "dedicated" },
+            computer: { kind, connectionId, scope: mode === "team" ? "dedicated" : "team" },
           })),
           update,
         },
       } as unknown as PrismaClient;
-      await createRepos(prisma).setBotComputer(actor, baseBot.id, mode);
+      const repos = createRepos(prisma, { sandboxProvider });
+      await repos.setBotComputer(actor, baseBot.id, mode);
       expect(upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: expect.objectContaining({
-            kind: "remote-docker",
-            connectionId: "source-engine",
+            kind,
+            connectionId,
             scope: mode,
           }),
           update: {},
