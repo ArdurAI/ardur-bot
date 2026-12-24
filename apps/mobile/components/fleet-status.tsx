@@ -15,18 +15,21 @@ export function FleetStatus() {
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
+    let issued = 0;
+    let received = 0;
+    const refresh = () => {
+      const request = ++issued;
       void rpc<{ targets: FleetTarget[]; hostLabel?: HostLabel }>("fleet/list", {})
+        .catch(() => null)
         .then((value) => {
-          if (active) {
-            setTargets(value.targets);
-            setHostLabel(value.hostLabel);
-            setError(false);
-          }
-        })
-        .catch(() => {
-          if (active) setError(true);
+          if (!active || request < received) return;
+          received = request;
+          setError(!value);
+          if (!value) return;
+          setTargets(value.targets);
+          setHostLabel(value.hostLabel);
         });
+    };
     refresh();
     const timer = setInterval(refresh, 30000);
     return () => {

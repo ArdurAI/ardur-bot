@@ -1,12 +1,16 @@
 import type { ModelOAuthBegin, RuntimeAvailability, RuntimeKind } from "@ardurbot/contracts";
 import { nativeRuntimeProviders, runtimeLabels } from "@ardurbot/contracts";
 import { modelPinOptionKey, parseModelPinOptionKey } from "@ardurbot/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, Switch, Text, View } from "react-native";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
+
+function cancelConnect(loginId: string) {
+  void rpc("runtimes/cancelConnect", { loginId }).catch(() => undefined);
+}
 
 export function RuntimeSettings({
   kind,
@@ -42,6 +46,13 @@ export function RuntimeSettings({
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [experimentalAdjusted, setExperimentalAdjusted] = useState(false);
+  const connectRequest = useRef(0);
+  useEffect(() => {
+    setLogin(null);
+    return () => {
+      connectRequest.current++;
+    };
+  }, [kind, botId, allowConnect]);
   useEffect(() => {
     setAvailability(null);
     setError(null);
@@ -53,7 +64,12 @@ export function RuntimeSettings({
       refresh: refresh > 0,
     })
       .then((value) => {
-        if (active) setAvailability(value);
+        if (!active) return;
+        setAvailability(value);
+        if (value.signedIn) {
+          setLogin(null);
+          setError(null);
+        }
       })
       .catch(() => {
         if (active) setError(t("Runtime availability could not be checked."));
@@ -65,12 +81,16 @@ export function RuntimeSettings({
   useEffect(() => {
     if (!login) return;
     let active = true;
+    let issued = 0;
+    let received = 0;
     const timer = setInterval(() => {
+      const check = ++issued;
       void rpc<{ status: string; error?: string }>("runtimes/connectStatus", {
         loginId: login.loginId,
       })
         .then((result) => {
-          if (!active) return;
+          if (!active || check < received) return;
+          received = check;
           if (result.status === "ready") {
             setLogin(null);
             setRefresh((value) => value + 1);
@@ -81,7 +101,8 @@ export function RuntimeSettings({
           }
         })
         .catch(() => {
-          if (!active) return;
+          if (!active || check < received) return;
+          received = check;
           setError(t("Sign-in expired. Connect Codex again."));
           setLogin(null);
         });
@@ -89,7 +110,7 @@ export function RuntimeSettings({
     return () => {
       clearInterval(timer);
       active = false;
-      void rpc("runtimes/cancelConnect", { loginId: login.loginId }).catch(() => undefined);
+      cancelConnect(login.loginId);
     };
   }, [login]);
   const model = availability?.models.find(
@@ -197,7 +218,13 @@ export function RuntimeSettings({
               {error}
             </Text>
           ) : null}
-          <Pressable accessibilityRole="button" onPress={() => setRefresh((value) => value + 1)}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              connectRequest.current++;
+              setRefresh((value) => value + 1);
+            }}
+          >
             <Text style={{ color: tokens.foreground }}>{t("Check again")}</Text>
           </Pressable>
           {allowConnect &&
@@ -207,9 +234,16 @@ export function RuntimeSettings({
             <Pressable
               accessibilityRole="button"
               onPress={() => {
+                const request = ++connectRequest.current;
                 void rpc<ModelOAuthBegin>("runtimes/connectCodex")
-                  .then(setLogin)
-                  .catch(() => setError(t("Codex app-server unavailable")));
+                  .then((result) => {
+                    if (request !== connectRequest.current) cancelConnect(result.loginId);
+                    else setLogin(result);
+                  })
+                  .catch(() => {
+                    if (request === connectRequest.current)
+                      setError(t("Codex app-server unavailable"));
+                  });
               }}
             >
               <Text style={{ color: tokens.foreground }}>{t("Connect")}</Text>
