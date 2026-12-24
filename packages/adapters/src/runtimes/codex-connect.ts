@@ -1,6 +1,6 @@
 import type { ModelOAuthBegin } from "@ardurbot/contracts";
 import { ModelOAuthBeginSchema } from "@ardurbot/contracts";
-import { IsolationError } from "@ardurbot/db";
+import { DeviceRequestError } from "@ardurbot/db";
 import type { CodexRpc } from "./codex-app-server-runtime.js";
 import { openCodex } from "./codex-app-server-runtime.js";
 
@@ -65,7 +65,8 @@ export class CodexConnections {
   }
   status(owner: string, id: string) {
     const login = this.logins.get(id);
-    if (!login || login.owner !== owner) throw new IsolationError();
+    if (!login || login.owner !== owner)
+      throw new DeviceRequestError("Sign-in expired. Connect Codex again.", 404);
     return login.status === "error"
       ? { status: "error" as const, error: "Codex sign-in did not finish. Connect again." }
       : { status: login.status };

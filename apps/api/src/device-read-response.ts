@@ -20,7 +20,7 @@ export async function deviceReadResponse(response: Response | undefined, procedu
         });
     }
     // Use the same opaque denial as direct device reads, without forwarding RPC details.
-    if (response.status === 404 || response.status === 403) throw new IsolationError();
+    if (response.status === 404) throw new IsolationError();
     throw new Error("This view is unavailable from this device.");
   }
   return result.json;

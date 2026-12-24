@@ -12,12 +12,12 @@ import type { Actor } from "@ardurbot/contracts";
 import { MODEL_ID_MAX_LENGTH, REPLY_QUOTE_MAX_LENGTH } from "@ardurbot/contracts";
 import { openScreenCapability } from "@ardurbot/core/node/screen-capability";
 import type { PrismaClient } from "@ardurbot/db";
-import { IsolationError, Prisma } from "@ardurbot/db";
+import { DeviceRequestError, IsolationError, Prisma } from "@ardurbot/db";
 import {
   HERMES_SOURCE_PIN,
   HERMES_SOURCE_TREE,
 } from "@ardurbot/host-runtime/runtimes/hermes-install";
-import { createLogger, createTestSink, installLogger } from "@ardurbot/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@ardurbot/logging";
 import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceReadResponse } from "./device-read-response.js";
@@ -34,7 +34,7 @@ describe("RPC isolation", () => {
     email: "user@example.test",
     isDeploymentOwner: true,
   };
-  async function call(path: string, input: unknown, failure: Error) {
+  async function call(path: string, input: unknown, failure?: Error, caller = actor) {
     const reject = vi.fn().mockRejectedValue(failure);
     const deps = {
       env: { sandboxProvider: "fake", agentRuntime: "scripted" },
@@ -64,7 +64,7 @@ describe("RPC isolation", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ json: input }),
       }),
-      { prefix: "/rpc", context: { actor } },
+      { prefix: "/rpc", context: { actor: caller } },
     );
     expect(response).toBeDefined();
     return response!;
@@ -92,6 +92,53 @@ describe("RPC isolation", () => {
     });
   });
 
+  it("logs only the procedure for an isolation failure, even with request context", async () => {
+    const previous = getLogger();
+    const sink = createTestSink();
+    const logger = createLogger({ service: "api", level: "debug", sinks: [sink] });
+    installLogger(logger);
+    try {
+      await logger.withContext(
+        { "user.id": "private-user", "space.id": "private-space", "request.id": "private-id" },
+        () => call("threads/head", { botId: "private-bot" }, new IsolationError("private detail")),
+      );
+      expect(sink.events).toEqual([
+        {
+          timestamp: expect.any(String),
+          "service.name": "api",
+          level: "debug",
+          message: "rpc threads/head not found",
+        },
+      ]);
+    } finally {
+      installLogger(previous);
+    }
+  });
+
+  it.each([
+    ["channelPairing/installations", "Pair and manage chat accounts at home."],
+    ["devices/list", "Pair and manage devices from the home owner account."],
+  ])("explains the owner requirement for %s", async (path, message) => {
+    const response = await call(path, {}, undefined, { ...actor, isDeploymentOwner: false });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ json: { code: "FORBIDDEN", message } });
+  });
+
+  it.each([
+    [400, "BAD_REQUEST"],
+    [401, "UNAUTHORIZED"],
+    [403, "FORBIDDEN"],
+    [404, "NOT_FOUND"],
+    [409, "CONFLICT"],
+  ] as const)("forwards only the public message for status %i", async (status, code) => {
+    const error = new DeviceRequestError("Try again.", status, { detail: "private" });
+    const response = await call("threads/head", { botId: "bot" }, error);
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({
+      json: { defined: false, code, status, message: error.message },
+    });
+  });
+
   it.each(["threads/head", "briefs/list"])(
     "keeps the device's opaque denial for %s",
     async (path) => {
@@ -100,7 +147,16 @@ describe("RPC isolation", () => {
     },
   );
 
+  it("keeps a non-board 403 distinct from an isolated device read", async () => {
+    const response = await call("threads/head", { botId: "bot" }, new DeviceRequestError("Denied"));
+    expect(response.status).toBe(403);
+    await expect(deviceReadResponse(response, "threads/head")).rejects.toThrow(
+      "This view is unavailable from this device.",
+    );
+  });
+
   it.each([
+    ["threads/head", { botId: "bot" }, new DeviceRequestError("private detail", 429)],
     ["threads/head", { botId: "bot" }, new Error("Resource not found")],
     [
       "threads/head",

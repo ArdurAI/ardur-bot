@@ -66,7 +66,7 @@ export interface RemoteDevicesDeps {
 }
 function owner(actor: Actor) {
   if (!actor.isDeploymentOwner)
-    throw new IsolationError("Pair and manage devices from the home owner account.");
+    throw new DeviceRequestError("Pair and manage devices from the home owner account.");
 }
 export function createRemoteDevices(deps: RemoteDevicesDeps) {
   const { prisma } = deps;
@@ -152,7 +152,7 @@ export function createRemoteDevices(deps: RemoteDevicesDeps) {
         where: { id: input.id, userId: actor.userId, spaceId: actor.spaceId, revokedAt: null },
         data: { deviceName: input.deviceName },
       });
-      if (!changed.count) throw new IsolationError();
+      if (!changed.count) throw new DeviceRequestError("This device is no longer available.");
       return { ok: true as const };
     },
     async revoke(actor: Actor, input: { id: string }) {

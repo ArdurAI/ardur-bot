@@ -10,7 +10,7 @@ import type {
   RunActivityRow,
   ThreadSnapshot,
 } from "@ardurbot/contracts";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.js";
 import { sessionCookieHeader } from "./index.js";
 
@@ -48,20 +48,18 @@ describe.skipIf(!enabled)("QA fixes through persisted RPCs", () => {
       body: JSON.stringify({ json: input }),
     });
   }
-  async function rpc<T>(procedure: string, input: unknown = {}): Promise<T> {
-    const response = await request(procedure, input);
+  async function rpc<T>(procedure: string, input: unknown = {}, spaceId?: string): Promise<T> {
+    const response = await request(procedure, input, spaceId);
     const body = (await response.json()) as { json: T };
     expect(response.status, `${procedure}: ${JSON.stringify(body)}`).toBe(200);
     return body.json;
   }
-  const bot = (name: string) =>
-    rpc<{ id: string }>("bots/create", {
-      name,
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+  const bot = (name: string, spaceId?: string) =>
+    rpc<{ id: string }>(
+      "bots/create",
+      { name, title: "", description: "", instructions: "", notifyOnFinish: false },
+      spaceId,
+    );
   beforeAll(async () => {
     dataDir = await mkdtemp(path.join(tmpdir(), "qa-regressions-"));
     await start();
@@ -188,19 +186,117 @@ describe.skipIf(!enabled)("QA fixes through persisted RPCs", () => {
     ["goals/stop", { goalId: "missing" }],
     ["voice/prepare", { botId: "missing", text: "Test" }],
     ["fleet/details", { connectionId: "missing" }],
-    ["models/submitOAuthCode", { loginId: "missing", code: "test" }],
-    ["runtimes/connectStatus", { loginId: "missing" }],
     ["computer/engine", { connectionId: "missing" }],
     ["comparisons/get", { id: "missing" }],
     ["delegations/accept", { id: "missing" }],
     ["delegations/cancel", { rootTaskId: "missing" }],
-    ["devices/rename", { id: "missing", deviceName: "Test" }],
-    ["pairing/confirm", { id: "missing", allow: false }],
-    ["channelPairing/start", { installationId: "missing" }],
   ] as const)("returns a typed error for a missing resource in %s", async (path, input) => {
     const response = await request(path, input);
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ json: { code: "NOT_FOUND" } });
+  });
+
+  const pairingMessage = "This pairing code is unavailable; start pairing again at home.";
+  it.each([
+    [
+      "models/submitOAuthCode",
+      { loginId: "missing", code: "test" },
+      404,
+      "NOT_FOUND",
+      "Sign-in session not found. Start sign-in again.",
+    ],
+    [
+      "runtimes/connectStatus",
+      { loginId: "missing" },
+      404,
+      "NOT_FOUND",
+      "Sign-in expired. Connect Codex again.",
+    ],
+    [
+      "devices/rename",
+      { id: "missing", deviceName: "Test" },
+      403,
+      "FORBIDDEN",
+      "This device is no longer available.",
+    ],
+    ["pairing/confirm", { id: "missing", allow: false }, 401, "UNAUTHORIZED", pairingMessage],
+    [
+      "channelPairing/start",
+      { installationId: "missing" },
+      403,
+      "FORBIDDEN",
+      "Connect a chat bot in Settings first.",
+    ],
+  ] as const)("explains how to recover in %s", async (path, input, status, code, message) => {
+    const response = await request(path, input);
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ json: { defined: false, code, status, message } });
+  });
+
+  it.each(["/device/code", "/device/pair"])("keeps the pairing failure on %s", async (path) => {
+    const response = await handles.app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        instanceId: "other",
+        challenge: "unavailable",
+        deviceName: "Phone",
+        devicePublicKey: "fixture",
+        presencePublicKey: "fixture",
+        signature: "fixture",
+      }),
+    });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ message: pairingMessage });
+  });
+
+  const chat = { provider: "telegram", workspaceId: "telegram", botToken: "fixture" };
+  async function connectedChat(name: string) {
+    const { id: botId } = await bot(name);
+    const other = await rpc<{ id: string }>("spaces/create", { name });
+    const foreign = await bot(name, other.id);
+    const accountId = randomUUID();
+    const verify = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ ok: true, result: { id: accountId } }));
+    onTestFinished(() => verify.mockRestore());
+    const installation = await rpc<{ id: string }>("channelPairing/configure", { ...chat, botId });
+    return { installationId: installation.id, foreign, other };
+  }
+
+  it("gives the same bot choice prompt for archived, foreign and missing bots", async () => {
+    const { installationId, foreign } = await connectedChat("Connected bot");
+    const archived = await bot("Archived chat bot");
+    await rpc("bots/archive", { botId: archived.id });
+    const message = "Choose an available bot.";
+    for (const botId of [archived.id, foreign.id, "missing"]) {
+      for (const [path, input] of [
+        ["channelPairing/start", { installationId, botId }],
+        ["channelPairing/configure", { ...chat, botId }],
+      ] as const) {
+        const response = await request(path, input);
+        expect(response.status, path).toBe(403);
+        expect(await response.json()).toEqual({
+          json: { defined: false, code: "FORBIDDEN", status: 403, message },
+        });
+      }
+    }
+  });
+
+  it("explains when the verified chat account is already connected elsewhere", async () => {
+    const { foreign, other } = await connectedChat("Chat conflict");
+    const response = await request(
+      "channelPairing/configure",
+      { ...chat, botId: foreign.id },
+      other.id,
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      json: {
+        code: "FORBIDDEN",
+        message: "This bot is already connected to another space or workspace.",
+      },
+    });
   });
 
   it("exports and accepts a bot's seeded memory after its first edit", async () => {

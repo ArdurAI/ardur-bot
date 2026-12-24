@@ -2,14 +2,13 @@ import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import type { DeviceProof, DeviceScope } from "@ardurbot/contracts";
 import { deviceSignedText, pairingSignedText } from "@ardurbot/contracts";
 import type { DeviceGrant, Prisma, PrismaClient } from "./client.js";
-import { IsolationError } from "./scope.js";
 
 export const PAIRING_TTL_MS = 5 * 60_000;
 export const REQUEST_TTL_MS = 60_000;
 export class DeviceRequestError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 409 | 429 = 403,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 429 = 403,
     readonly problem?: unknown,
   ) {
     super(message);
@@ -240,7 +239,7 @@ export async function confirmShortCodePairing(
         expiresAt: { gt: now },
       },
     });
-    if (!pending) throw new IsolationError();
+    if (!pending) throw pairingFailure();
     if (!allow) {
       await tx.pendingDevicePairing.update({ where: { id }, data: { deniedAt: now } });
       return;

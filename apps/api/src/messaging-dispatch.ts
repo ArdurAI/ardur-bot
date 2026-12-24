@@ -9,7 +9,7 @@ import {
 import type { Actor, ChatInstallationInput } from "@ardurbot/contracts";
 import { ChatProviderSchema } from "@ardurbot/contracts";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
-import { deviceDigest, IsolationError, startChannelPairing } from "@ardurbot/db";
+import { DeviceRequestError, deviceDigest, startChannelPairing } from "@ardurbot/db";
 import type { Hono } from "hono";
 import { requestBodyLimit } from "./request-body-limit.js";
 
@@ -20,7 +20,8 @@ type Deps = {
   events: ThreadEvents;
 };
 function owner(actor: Actor) {
-  if (!actor.isDeploymentOwner) throw new IsolationError();
+  if (!actor.isDeploymentOwner)
+    throw new DeviceRequestError("Pair and manage chat accounts at home.");
 }
 export function createChannelPairing(deps: Deps) {
   const settings = new MessagingInstallationSettings(deps.prisma, deps.secrets);
@@ -57,7 +58,7 @@ export function createChannelPairing(deps: Deps) {
           enabled: true,
         },
       });
-      if (!row) throw new IsolationError();
+      if (!row) throw new DeviceRequestError("Connect a chat bot in Settings first.");
       if (input.botId && input.botId !== row.botId) {
         const bot = await deps.prisma.bot.findFirst({
           where: {
@@ -67,7 +68,7 @@ export function createChannelPairing(deps: Deps) {
             archivedAt: null,
           },
         });
-        if (!bot) throw new IsolationError();
+        if (!bot) throw new DeviceRequestError("Choose an available bot.");
         await deps.prisma.$transaction(async (tx) => {
           await tx.chatInstallation.update({
             where: { id: row.id },
