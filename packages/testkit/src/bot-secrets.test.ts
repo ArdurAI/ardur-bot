@@ -2,9 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRuntimeEvent } from "@ardurbot/adapter-kit";
-import { ScriptedAgentRuntime } from "@ardurbot/adapters";
-import { answerRunInput } from "@ardurbot/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  createRunSecretWriter,
+  EncryptedSecretStore,
+  ScriptedAgentRuntime,
+} from "@ardurbot/adapters";
+import { answerRunInput, createPool, createThreadMessage } from "@ardurbot/db";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
 
 const hasDb = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
@@ -12,7 +16,7 @@ const describeIntegration = hasDb ? describe : describe.skip;
 const destination = {
   name: "example_api",
   origin: "https://api.example.test",
-  auth: { type: "bearer" },
+  auth: { type: "bearer" as const },
 };
 const key = "fake-reusable-api-key";
 
@@ -338,6 +342,48 @@ describeIntegration("reusable credential lifecycle", () => {
       }
     },
   );
+
+  it("blocks a brief claim on the bot before the credential writer runs", async () => {
+    const { bot, thread, run, me } = await seedRun("brief-claim", "Save the API credential", {
+      status: "waiting_input",
+    });
+    const message = await createThreadMessage(handles.prisma, {
+      threadId: thread.id,
+      botId: bot.id,
+      runId: run.id,
+      role: "bot",
+      blocks: [{ kind: "ask", text: "API key", input: "secret", credential: destination }],
+    });
+    const brief = createPool(process.env.DATABASE_URL!, { poolMax: 1 });
+    onTestFinished(() => brief.end());
+    const writer = createRunSecretWriter(new EncryptedSecretStore("test-only-encryption-key"));
+    const answered = await answerRunInput(
+      handles.prisma,
+      {
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: message.id,
+        answeredByUserId: me.userId,
+        answer: key,
+      },
+      undefined,
+      {
+        async store(input) {
+          // The answer holds the thread here. Use a second connection to try the
+          // brief's first lock without waiting for PostgreSQL to detect a deadlock.
+          const claimable = await brief.query(
+            "SELECT 1 FROM bots WHERE id = $1 FOR UPDATE SKIP LOCKED",
+            [bot.id],
+          );
+          expect(claimable.rowCount).toBe(0);
+          await writer.store(input);
+        },
+      },
+    );
+    expect(answered).toBe(true);
+    expect(await handles.prisma.botSecret.count({ where: { botId: bot.id } })).toBe(1);
+  });
 
   async function seedRun(
     label: string,
