@@ -225,8 +225,10 @@ class PosixTree {
         }
         break;
       }
-      if (this.shellExited || performance.now() >= deadline) break;
+      // A snapshot that confirms the pinned shell as leader stays valid for cleanup even if
+      // the exit callback fired while it was being read.
       if (leader) return rows;
+      if (this.shellExited || performance.now() >= deadline) break;
 
       const delay = SESSION_LEADER_RETRY_MS[retry];
       if (delay === undefined || performance.now() + delay >= deadline) break;

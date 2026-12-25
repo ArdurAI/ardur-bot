@@ -149,6 +149,23 @@ describe("Linux terminal session leadership", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("keeps a confirmed leader when the shell exits while the first snapshot is read", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    let finish!: (rows: (typeof leader)[]) => void;
+    snapshot.mockReturnValueOnce(
+      new Promise<(typeof leader)[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const opened = open();
+    await vi.advanceTimersByTimeAsync(0);
+    child.onExit.mock.calls[0]![0]();
+    finish([leader, worker]);
+    await expect(opened).resolves.toBeDefined();
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(signal).not.toHaveBeenCalledWith(leader.pid, expect.anything());
+  });
+
   it("stops on PTY exit even if the next snapshot would show a leader", async () => {
     const { child, snapshot, signal, open } = fixture();
     snapshot.mockResolvedValueOnce([inherited]);
