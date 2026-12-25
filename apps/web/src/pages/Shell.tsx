@@ -911,7 +911,6 @@ export function ShellPage({
     records?: number;
     runCount?: number;
   } | null>(null);
-  // Owned here so the menu survives the DashboardPage remount when bootstrap resolves its space.
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const routineSavePending = useRef(false);
   const webhookSecretProvisionRef = useRef(new Map<string, Promise<string>>());
@@ -3846,8 +3845,8 @@ export function ShellPage({
       >
         {dashboard ? (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* Key only the board and panels by space so bootstrap can't replace a pressed button. */}
             <DashboardPage
-              key={bootstrapMe?.spaceId}
               scope={bootstrapMe ? `${userId}:${bootstrapMe.spaceId}` : ""}
               spaceId={bootstrapMe?.spaceId}
               account={{

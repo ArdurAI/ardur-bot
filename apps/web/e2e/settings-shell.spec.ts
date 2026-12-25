@@ -11,8 +11,21 @@ test("settings shell is two-pane and deep-links Models Memory Voice Usage", asyn
   await completeOnboarding(page);
 
   const botPath = new URL(page.url()).pathname;
+  // Let bootstrap finish mid-press. Replacing the trigger before mouseup loses the click.
+  const pressed = Promise.withResolvers<void>();
+  await page.route("**/rpc/bootstrap", async (route) => {
+    await pressed.promise;
+    await route.continue();
+  });
   await page.goto("/app?view=dashboard");
-  await page.getByTestId("user-menu-trigger").click();
+  await page.getByTestId("user-menu-trigger").hover();
+  await page.mouse.down();
+  // The Now panel only starts loading once React has committed the space.
+  const loadingPanel = page.waitForRequest("**/rpc/dashboard/now");
+  pressed.resolve();
+  await loadingPanel;
+  await page.mouse.up();
+  await page.unroute("**/rpc/bootstrap");
   const menu = page.locator('[data-slot="popover-content"]');
   await expect(menu.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Usage", exact: true })).toBeVisible();
