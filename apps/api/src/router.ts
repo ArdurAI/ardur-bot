@@ -37,6 +37,7 @@ import {
   archiveBot,
   assertLocalImportOwner,
   autoReviewConfigurationWarning,
+  BotSecretInputError,
   buildMcpCredentialBlob,
   buildModelConnectPlaintext,
   bumpMcpServerRevision,
@@ -2633,15 +2634,25 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       answer: authed.threads.answer.handler(async ({ context, input }) => {
-        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const answered = await deps.events.answerRunInput({
-          spaceId: context.actor.spaceId,
-          threadId: target.threadId,
-          runId: input.runId,
-          messageId: input.messageId,
-          answeredByUserId: context.actor.userId,
-          answer: input.answer,
-        });
+        let answered: boolean;
+        try {
+          const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+          answered = await deps.events.answerRunInput({
+            spaceId: context.actor.spaceId,
+            threadId: target.threadId,
+            runId: input.runId,
+            messageId: input.messageId,
+            answeredByUserId: context.actor.userId,
+            answer: input.answer,
+          });
+        } catch (error) {
+          if (error instanceof IsolationError) throw new ORPCError("NOT_FOUND");
+          if (error instanceof BotSecretInputError) {
+            const code = error.reason === "destinationConflict" ? "CONFLICT" : "BAD_REQUEST";
+            throw new ORPCError(code, { message: error.message });
+          }
+          throw error;
+        }
         if (!answered) {
           throw new ORPCError("CONFLICT", {
             message: "This prompt is no longer awaiting an answer",

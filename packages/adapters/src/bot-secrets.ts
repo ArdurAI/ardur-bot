@@ -13,6 +13,21 @@ function scopeFields({ userId, spaceId, botId }: BotSecretScope): BotSecretScope
 
 const metadata = { name: true, origin: true, auth: true } as const;
 
+// These messages go to the caller. Never carry the submitted value or a native Headers error.
+const inputErrors = {
+  invalidLength: "Invalid credential length",
+  invalidHeader: "Credential cannot be used with this authentication method",
+  destinationConflict: "Remove the existing credential before changing its destination",
+  limitReached: "Credential limit reached",
+};
+
+export class BotSecretInputError extends Error {
+  constructor(readonly reason: keyof typeof inputErrors) {
+    super(inputErrors[reason]);
+    this.name = "BotSecretInputError";
+  }
+}
+
 function credentialHeader(destination: BotSecretDestination, plaintext: string) {
   const name = destination.auth.type === "header" ? destination.auth.name : "Authorization";
   const value =
@@ -25,7 +40,7 @@ function credentialHeader(destination: BotSecretDestination, plaintext: string) 
     const headers = new Headers({ [name]: value });
     if (headers.get(name) !== value) throw new Error("Header value was normalized");
   } catch {
-    throw new Error("Credential cannot be used with this authentication method");
+    throw new BotSecretInputError("invalidHeader");
   }
   return { name, value };
 }
@@ -62,7 +77,7 @@ export async function storeBotSecret(input: {
   plaintext: string;
 }): Promise<void> {
   const { tx, secretStore, scope, plaintext } = input;
-  if (!plaintext || plaintext.length > 16_384) throw new Error("Invalid credential length");
+  if (!plaintext || plaintext.length > 16_384) throw new BotSecretInputError("invalidLength");
   const destination = normalizeSecretDestination(input.destination);
   credentialHeader(destination, plaintext);
   // Serialize credential updates and deletions for a bot, including concurrent first saves.
@@ -71,10 +86,10 @@ export async function storeBotSecret(input: {
     where: { ...scopeFields(scope), name: destination.name },
   });
   if (existing && !sameSecretDestination(normalizeSecretDestination(existing), destination)) {
-    throw new Error("Remove the existing credential before changing its destination");
+    throw new BotSecretInputError("destinationConflict");
   }
   if (!existing && (await tx.botSecret.count({ where: scopeFields(scope) })) >= 100) {
-    throw new Error("Credential limit reached");
+    throw new BotSecretInputError("limitReached");
   }
   const id = existing?.id ?? randomBytes(12).toString("hex");
   const encrypted = await secretStore.put(
