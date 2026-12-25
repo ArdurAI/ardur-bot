@@ -1,4 +1,5 @@
 import type { JobPublisher } from "@ardurbot/adapter-kit";
+import { runContinueJob } from "@ardurbot/adapter-kit";
 import type { ChatEvent } from "@ardurbot/contracts";
 import { CHAT_COPY } from "@ardurbot/contracts";
 import type { ChatInstallation, PrismaClient, ThreadEvents } from "@ardurbot/db";
@@ -103,6 +104,7 @@ function fixture() {
     },
     externalEffect: { findUnique: vi.fn(async () => ({ id: "effect", request: {} })) },
     run: {
+      findMany: vi.fn(async (): Promise<{ id: string }[]> => []),
       findUnique: vi.fn(async () => ({
         id: "run",
         status: "waiting_input",
@@ -177,10 +179,22 @@ describe("chat Dispatch actions", () => {
     calls.replyTask.mockResolvedValue({ taskId: "task", runId: "run" });
     await f.dispatch.consume(installation, { ...event, replyTo: "receipt", text: "stop" });
     expect(calls.stop).toHaveBeenCalledWith(expect.anything(), expect.anything(), "task");
+    expect(f.jobs.enqueue).toHaveBeenCalledExactlyOnceWith(runContinueJob("run"));
     expect(calls.enqueue.mock.calls[0]?.[1].card.text).toBe("Stop requested.");
     f.tx.dispatchSummary.findUnique.mockResolvedValue({ state: "stopped", messageId: "result" });
     await f.dispatch.notifications(installation);
     expect(calls.enqueue.mock.calls.at(-1)?.[1].card.text).toBe(CHAT_COPY.stopped);
+  });
+  it("wakes waiting descendants on chat stop even if one publish fails", async () => {
+    const f = fixture();
+    calls.replyTask.mockResolvedValue({ taskId: "task", runId: "run" });
+    f.tx.run.findMany.mockResolvedValue([{ id: "run" }, { id: "child" }]);
+    f.jobs.enqueue.mockRejectedValueOnce(new Error("Queue unavailable"));
+    await f.dispatch.consume(installation, { ...event, replyTo: "receipt", text: "stop" });
+    expect(f.jobs.enqueue).toHaveBeenCalledTimes(2);
+    expect(f.jobs.enqueue).toHaveBeenCalledWith(runContinueJob("run"));
+    expect(f.jobs.enqueue).toHaveBeenCalledWith(runContinueJob("child"));
+    expect(calls.enqueue.mock.calls[0]?.[1].card.text).toBe("Stop requested.");
   });
   it("refuses consequential approval with the exact sentence", async () => {
     const f = fixture();

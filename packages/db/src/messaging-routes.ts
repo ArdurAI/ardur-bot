@@ -18,9 +18,8 @@ export async function enqueueChat(
     card: ChatCard;
   },
 ): Promise<void> {
-  const client = tx as PrismaClient;
-  if (typeof client.$transaction === "function")
-    return client.$transaction((transaction) => enqueueChat(transaction, input));
+  // Transaction clients also expose $transaction for savepoints. Only the root can connect.
+  if ("$connect" in tx) return tx.$transaction((transaction) => enqueueChat(transaction, input));
   await tx.$queryRaw`SELECT id FROM chat_installations WHERE id = ${input.installationId} FOR UPDATE`;
   const existing = await tx.chatOutbox.findUnique({ where: { key: input.key } });
   if (existing) return;

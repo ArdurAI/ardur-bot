@@ -1,5 +1,6 @@
 import type { BackgroundJob, BackgroundJobHandlers, JobPublisher } from "@ardurbot/adapter-kit";
 import type { Pool, PrismaClient, ThreadEvents } from "@ardurbot/db";
+import * as db from "@ardurbot/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { returnBotMessageOutcome } from "./bot-messages.js";
 import { wakeCoordinatorAfterAsk } from "./group-ask.js";
@@ -44,6 +45,44 @@ function fakePrisma(
 }
 
 describe("createJobReconciler", () => {
+  it("wakes a waiting child in the pass that exhausts its goal", async () => {
+    const goal = {
+      id: "goal",
+      rootTaskId: "root",
+      spaceId: "space",
+      userId: "user",
+      untilAt: new Date(0),
+    };
+    let committed = false;
+    const exhaust = vi.spyOn(db, "reconcileGoalExhaustion").mockImplementation(async () => {
+      committed = true;
+      return "deadline";
+    });
+    const prisma = {
+      ...fakePrisma(),
+      teamGoal: { findMany: async () => [goal] },
+      delegationRoot: { findMany: async () => [] },
+      delegation: { findMany: async () => [] },
+      run: {
+        findMany: async ({ where }: { where: { trigger?: string } }) => {
+          if (where.trigger) return [];
+          const ids = committed ? ["parent", "child"] : ["parent"];
+          return ids.map((id) => ({ id, updatedAt: new Date() }));
+        },
+      },
+    } as unknown as PrismaClient;
+    const { jobs, enqueue } = publisher();
+    try {
+      await createJobReconciler({ prisma, jobs }).reconcileOnce();
+      expect(enqueue.mock.calls.map(([job]) => job.replaceKey).sort()).toEqual([
+        "run:child",
+        "run:parent",
+      ]);
+    } finally {
+      exhaust.mockRestore();
+    }
+  });
+
   it("redelivers an expired saved turn under the same run key without changing progress", async () => {
     const saved = {
       id: "saved-turn",
