@@ -185,6 +185,7 @@ function sharedPoller(operations: TreeOperations) {
 class PosixTree {
   private readonly owned = new Map<number, string>();
   private rootSeen = false;
+  private initialZombieBirth?: bigint;
   private cleanup?: Promise<void>;
   shellExited = false;
   constructor(
@@ -213,13 +214,19 @@ class PosixTree {
     let root = rows.find((row) => row.pid === this.root);
     const birth = root?.birth;
     for (let retry = 0; ; retry++) {
+      const leader = root?.session === this.root && root.group === this.root;
       if (!root || root.zombie || root.birth !== birth) {
         // node-pty's kill targets the numeric PID, which may now belong to someone else.
         this.shellExited = true;
+        // A leader already dead at first sight still identifies its session for exit cleanup.
+        if (retry === 0 && root?.zombie && leader) {
+          this.initialZombieBirth = BigInt(root.birth);
+          return rows;
+        }
         break;
       }
       if (this.shellExited || performance.now() >= deadline) break;
-      if (root.session === this.root && root.group === this.root) return rows;
+      if (leader) return rows;
 
       const delay = SESSION_LEADER_RETRY_MS[retry];
       if (delay === undefined || performance.now() + delay >= deadline) break;
@@ -258,6 +265,8 @@ class PosixTree {
       for (const row of rows) {
         if (row.pid <= 1 || live.has(row.pid)) continue;
         if (!live.has(row.parent) && !(ownSession && row.session === this.root)) continue;
+        if (this.initialZombieBirth !== undefined && BigInt(row.birth) < this.initialZombieBirth)
+          continue;
         if (this.owned.has(row.pid) && this.owned.get(row.pid) !== row.birth) continue;
         if (this.owned.size >= 4096)
           throw new Error("Terminal process tree exceeds tracking limit.");

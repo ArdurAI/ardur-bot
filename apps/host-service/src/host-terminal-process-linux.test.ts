@@ -49,6 +49,8 @@ it("reads only stat metadata, ignores vanished entries and refuses malformed or 
 describe("Linux terminal session leadership", () => {
   const leader = parseLinuxProcessStat(stat());
   const inherited = { ...leader, session: 99, group: 99 };
+  const zombie = { ...leader, zombie: true };
+  const worker = { ...leader, pid: 101, parent: 1, group: 101, birth: "1234567890125" };
   const refusal = new Error("Terminal shell is not a session leader.");
 
   beforeEach(() => {
@@ -87,6 +89,37 @@ describe("Linux terminal session leadership", () => {
     snapshot.mockResolvedValueOnce([{ ...early, parent: 1 }, member]).mockResolvedValue([]);
     await Promise.all([terminal.killTree(), vi.advanceTimersByTimeAsync(100)]);
     expect(signal).toHaveBeenCalledExactlyOnceWith(102, "SIGTERM");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps a zombie leader's reparented worker for exit cleanup", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    snapshot
+      .mockResolvedValueOnce([zombie, worker])
+      .mockResolvedValueOnce([worker])
+      .mockResolvedValue([]);
+    const terminal = await open();
+    child.onExit.mock.calls[0]![0]();
+    const cleanup = new Promise<void>((resolve) => {
+      terminal.onExit(() => resolve(terminal.killTree()));
+    });
+    await Promise.all([cleanup, vi.advanceTimersByTimeAsync(100)]);
+    expect(signal).toHaveBeenCalledExactlyOnceWith(worker.pid, "SIGTERM");
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not adopt older session members or signal a reused worker PID", async () => {
+    const { child, snapshot, signal, open } = fixture();
+    const older = { ...worker, pid: 102, group: 102, birth: "1234567890122" };
+    snapshot
+      .mockResolvedValueOnce([zombie, worker, older])
+      .mockResolvedValueOnce([zombie, { ...worker, birth: "1234567890126" }, older])
+      .mockResolvedValue([]);
+    const terminal = await open();
+    await Promise.all([terminal.killTree(), vi.advanceTimersByTimeAsync(100)]);
+    expect(signal).not.toHaveBeenCalled();
+    expect(child.kill).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -131,8 +164,13 @@ describe("Linux terminal session leadership", () => {
   });
 
   it.each([
-    { reason: "an absent initial shell", snapshots: [[]] },
-    { reason: "PID reuse", snapshots: [[inherited], [{ ...leader, birth: "1234567890124" }]] },
+    { reason: "an absent initial shell", snapshots: [[worker]] },
+    { reason: "a zombie outside its own group", snapshots: [[{ ...zombie, group: 99 }, worker]] },
+    { reason: "a zombie with another session", snapshots: [[{ ...zombie, session: 99 }, worker]] },
+    {
+      reason: "PID reuse",
+      snapshots: [[inherited], [{ ...leader, birth: "1234567890124" }, worker]],
+    },
     { reason: "a different PID", snapshots: [[inherited], [{ ...leader, pid: 101 }]] },
     { reason: "shell disappearance", snapshots: [[inherited], []] },
     { reason: "a zombie shell", snapshots: [[inherited], [{ ...leader, zombie: true }]] },
