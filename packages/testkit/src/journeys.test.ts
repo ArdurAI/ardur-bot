@@ -622,6 +622,70 @@ describeJourneys("required product journeys", () => {
     }
   });
 
+  it("uses the resolved sandbox for onboarding and a later dedicated bot", async () => {
+    const cookie = await signup(app, `first-bot-${stamp}@example.test`, "Owner");
+    const { spaceId } = await rpc<Me>(app, cookie, "me");
+    expect(await prisma.computer.count({ where: { spaceId } })).toBe(0);
+    vi.stubEnv("SANDBOX_PROVIDER", "docker");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const profile = { title: "", description: "", instructions: "", notifyOnFinish: true };
+    const chief = await rpc<Bot>(app, cookie, "bots/create", {
+      ...profile,
+      name: "Chief",
+      spawnKey: "onboarding:first",
+    });
+    await rpc(app, cookie, "onboarding/start", { botId: chief.id });
+    await rpc(app, cookie, "onboarding/promptFocus", { botId: chief.id });
+    await rpc(app, cookie, "bots/create", {
+      ...profile,
+      name: "Builder",
+      computerMode: "dedicated",
+      computerLocation: "sandbox",
+    });
+    expect(
+      await prisma.computer.findMany({
+        where: { spaceId },
+        select: { scope: true, kind: true },
+        orderBy: { scope: "asc" },
+      }),
+    ).toEqual([
+      { scope: "dedicated", kind: "fake" },
+      { scope: "team", kind: "fake" },
+    ]);
+  });
+
+  it.each(["team", "dedicated"] as const)(
+    "uses the resolved sandbox for a new %s computer and reuses the saved source",
+    async (mode) => {
+      const cookie = await signup(app, `switch-${mode}-${stamp}@example.test`, "Owner");
+      const computerMode = mode === "team" ? "dedicated" : "team";
+      const bot = await rpc<Bot>(app, cookie, "bots/create", {
+        name: "Builder",
+        title: "",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+        computerMode,
+      });
+      const where = { bots: { some: { id: bot.id } } };
+      const source = await prisma.computer.findFirstOrThrow({ where });
+      // Simulate a saved computer from a previous deployment default.
+      await prisma.computer.update({ where: { id: source.id }, data: { kind: "docker" } });
+      await rpc(app, cookie, "bots/setComputer", { botId: bot.id, mode });
+      expect(await prisma.computer.findFirstOrThrow({ where })).toMatchObject({
+        scope: mode,
+        kind: "fake",
+      });
+      await rpc(app, cookie, "bots/setComputer", { botId: bot.id, mode: computerMode });
+      expect(await prisma.computer.findFirstOrThrow({ where })).toMatchObject({
+        id: source.id,
+        kind: "docker",
+      });
+    },
+  );
+
   it("1+2: users are isolated and workspace bots share the Team Computer", async () => {
     const ada = await signup(app, `ada-j-${stamp}@example.test`, "Ada Journey");
     const bob = await signup(app, `bob-j-${stamp}@example.test`, "Bob Journey");

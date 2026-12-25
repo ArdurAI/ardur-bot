@@ -44,7 +44,7 @@ export async function spawnBot(
   deps: {
     prisma: PrismaClient;
     jobs: JobPublisher;
-    sandbox?: Pick<SandboxProvider, "describe">;
+    sandbox: Pick<SandboxProvider, "describe">;
   },
   input: {
     spawnedBy: {
@@ -76,7 +76,7 @@ export async function spawnBot(
   let created: Pick<Bot, "id" | "name" | "title" | "threadId">;
   try {
     created = await createRepos(deps.prisma, {
-      ...(deps.sandbox ? { sandboxProvider: deps.sandbox.describe().kind ?? "none" } : {}),
+      sandboxProvider: deps.sandbox.describe().kind ?? "none",
     }).createBot(actor, {
       name,
       title: (input.title ?? "").trim(),

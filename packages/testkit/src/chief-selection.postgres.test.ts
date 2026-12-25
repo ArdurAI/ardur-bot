@@ -32,6 +32,7 @@ describe.skipIf(!enabled).sequential("chief selection database facts", () => {
       db.prisma,
       { provider: "sendblue", address: `fixture-${randomUUID()}` },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     const scope = { spaceId: mine.spaceId, userId: mine.userId };
     const chief = await db.prisma.bot.findUniqueOrThrow({ where: { id: mine.botId } });

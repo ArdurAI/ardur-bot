@@ -48,7 +48,7 @@ export async function provisionMessagingIdentity(
   prisma: PrismaClient,
   request: MessagingIdentityRequest,
   env: SignupPolicyEnv,
-  options: { sandboxProvider?: string } = {},
+  options: { sandboxProvider: string },
 ): Promise<ProvisionedMessagingIdentity> {
   const { provider, address } = request;
   if (!ADDRESS_PATTERN.test(address)) {
