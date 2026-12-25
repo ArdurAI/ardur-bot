@@ -1356,8 +1356,10 @@ describeIntegration("run executor lifecycle", () => {
           restore();
         }
         expect(await runStatus(next.runId!)).toBe("completed");
-        expect(requests).toHaveLength(1);
-        expect(requests[0]!.prompt.split(MID_RUN_TEXT)).toHaveLength(claimed ? 1 : 2);
+        // The capture sees every runtime call in the process; count only this run's.
+        const own = requests.filter((request) => request.runId === next.runId);
+        expect(own).toHaveLength(1);
+        expect(own[0]!.prompt.split(MID_RUN_TEXT)).toHaveLength(claimed ? 1 : 2);
         expect(await handles.prisma.steeringMessage.count({ where: { messageId } })).toBe(
           claimed ? 1 : 0,
         );
