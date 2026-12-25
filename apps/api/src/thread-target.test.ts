@@ -1945,25 +1945,35 @@ describe("sendThreadMessage", () => {
       vi.useRealTimers();
     });
 
-    it.each(["queued", "waiting_takeover"] as const)(
-      "returns the saved reply before retrying the same %s run",
-      async (status) => {
-        const { tx, enqueue, send } = steeringSend(status);
-        const log = vi.spyOn(getLogger(), "error");
-        enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+    it("returns the saved reply before retrying the wake of a held run", async () => {
+      const { tx, enqueue, send } = steeringSend("waiting_takeover");
+      const log = vi.spyOn(getLogger(), "error");
+      enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
 
-        await expect(send()).resolves.toEqual(steeringResult);
-        expect(enqueue).toHaveBeenCalledExactlyOnceWith(job);
-        await vi.advanceTimersByTimeAsync(249);
-        expect(enqueue).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(1);
-        expect(enqueue).toHaveBeenNthCalledWith(2, retry);
-        expect(enqueue).toHaveBeenCalledTimes(2);
-        expect(tx.steeringMessage.create).toHaveBeenCalledTimes(1);
-        expect(log).not.toHaveBeenCalled();
-        expect(vi.getTimerCount()).toBe(0);
-      },
-    );
+      await expect(send()).resolves.toEqual(steeringResult);
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith(job);
+      await vi.advanceTimersByTimeAsync(249);
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(enqueue).toHaveBeenNthCalledWith(2, retry);
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      expect(tx.steeringMessage.create).toHaveBeenCalledTimes(1);
+      expect(log).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves a queued run's missed wake to the sweep, which keeps a provider retry time", async () => {
+      const { enqueue, send } = steeringSend("queued");
+      const log = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
+      const error = new Error("queue unavailable");
+      enqueue.mockRejectedValueOnce(error);
+
+      await expect(send()).resolves.toEqual(steeringResult);
+      expect(log).toHaveBeenCalledExactlyOnceWith("thread send enqueue", error);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith(job);
+    });
 
     it("stops after two rejected retries and logs only the final failure", async () => {
       const { enqueue, send } = steeringSend("waiting_takeover");

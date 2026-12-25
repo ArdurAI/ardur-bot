@@ -170,6 +170,12 @@ async function enqueueRunsNeedingContinue(
     try {
       await jobs.enqueue(job);
     } catch (error) {
+      if (status !== "waiting_takeover") {
+        // The queued run is durable; the reconciler repairs a missed immediate wake
+        // and honours a recorded provider retry time, which a retry here would not.
+        getLogger().error("thread send enqueue", error);
+        return;
+      }
       void retrySteeringWake(error).catch((failure) =>
         getLogger().error("thread send enqueue", failure),
       );
@@ -189,7 +195,6 @@ async function enqueueRunsNeedingContinue(
             where: { messageId, runId, claimedAt: null, run: { status, cancelRequestedAt: null } },
             select: { id: true },
           });
-          // Other sends keep their single enqueue error and rely on the queued-run sweep.
           if (!pending) break;
           await jobs.enqueue(retry);
           return;
