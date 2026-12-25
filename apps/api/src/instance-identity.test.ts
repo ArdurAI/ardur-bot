@@ -55,3 +55,45 @@ it("persists a verifiable home certificate with only an encrypted private key", 
   ).toBe(true);
   expect(prisma.instanceIdentity.upsert).toHaveBeenCalledOnce();
 });
+
+it("uses the identity another process created first on a fresh database", async () => {
+  const secrets = new EncryptedSecretStore(randomBytes(32).toString("base64"));
+  let winner: Awaited<ReturnType<typeof ensureInstanceIdentity>> | null = null;
+  const first = {
+    instanceIdentity: {
+      findUnique: vi.fn(async () => null),
+      upsert: vi.fn(async ({ create }) => {
+        winner = create;
+        return winner;
+      }),
+    },
+  } as unknown as PrismaClient;
+  const created = await ensureInstanceIdentity(first, secrets);
+
+  // The second process read before the first one's insert committed.
+  const findUnique = vi.fn(async () => winner);
+  findUnique.mockResolvedValueOnce(null);
+  const second = {
+    instanceIdentity: {
+      findUnique,
+      upsert: vi.fn(async () => {
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }),
+    },
+  } as unknown as PrismaClient;
+  await expect(ensureInstanceIdentity(second, secrets)).resolves.toEqual(created);
+});
+
+it("still reports other failures while saving the identity", async () => {
+  const prisma = {
+    instanceIdentity: {
+      findUnique: vi.fn(async () => null),
+      upsert: vi.fn(async () => {
+        throw new Error("connection lost");
+      }),
+    },
+  } as unknown as PrismaClient;
+  await expect(
+    ensureInstanceIdentity(prisma, new EncryptedSecretStore(randomBytes(32).toString("base64"))),
+  ).rejects.toThrow("connection lost");
+});
