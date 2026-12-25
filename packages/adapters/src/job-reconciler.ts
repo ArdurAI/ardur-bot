@@ -12,7 +12,6 @@ import {
   reconcileGoalExhaustion,
   reconcileQuietBotMessageClaims,
   unsettledGroupAskDelegations,
-  wakeStoppedRuns,
 } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import type { PoolClient } from "pg";
@@ -373,14 +372,7 @@ export function createJobReconciler(
     if (deps.prisma.teamGoal && deps.prisma.delegation) {
       const goals = await deps.prisma.teamGoal.findMany({
         where: { status: "running" },
-        select: {
-          id: true,
-          rootTaskId: true,
-          spaceId: true,
-          userId: true,
-          untilAt: true,
-          tokenLimit: true,
-        },
+        select: { id: true, rootTaskId: true, untilAt: true, tokenLimit: true },
       });
       if (goals.length) {
         const roots = await deps.prisma.delegationRoot.findMany({
@@ -396,9 +388,7 @@ export function createJobReconciler(
         const byRoot = new Map(roots.map((root) => [root.rootTaskId, root]));
         for (const goal of goals) {
           if (!goalExhaustionReason(goal, byRoot.get(goal.rootTaskId) ?? null, now)) continue;
-          // Exhaustion can flag waits after this pass took its run snapshot.
-          if (await reconcileGoalExhaustion(deps.prisma, goal.id))
-            await wakeStoppedRuns(deps, goal, { rootTaskId: goal.rootTaskId }, runs);
+          await reconcileGoalExhaustion(deps.prisma, goal.id);
         }
         const liveRoots = goals
           .filter((goal) => !goalExhaustionReason(goal, byRoot.get(goal.rootTaskId) ?? null, now))

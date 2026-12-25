@@ -493,7 +493,6 @@ export async function wakeStoppedRuns(
   { prisma, jobs }: { prisma: PrismaClient; jobs: JobPublisher },
   { spaceId, userId }: Pick<DeviceGrant, "spaceId" | "userId">,
   target: { rootTaskId: string } | { taskId: string; runId?: string },
-  scheduled: readonly { id: string }[] = [],
 ) {
   const waiting = { status: { in: ["waiting_input", "waiting_takeover"] } };
   const filter =
@@ -518,7 +517,6 @@ export async function wakeStoppedRuns(
   });
   const ids = new Set(runs.map((run) => run.id));
   if ("runId" in target && target.runId) ids.add(target.runId);
-  for (const run of scheduled) ids.delete(run.id);
   const results = await Promise.allSettled(
     [...ids].map(async (id) => jobs.enqueue(runContinueJob(id))),
   );
