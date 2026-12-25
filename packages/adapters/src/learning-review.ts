@@ -624,6 +624,8 @@ export async function reviewLearning(
               status: "skipped",
               reason: "The source history changed.",
               completedAt: new Date(),
+              // The reviewer already ran, so settle the reservation to what it used.
+              ...(usageSeen ? { tokens, reservedTokens: tokens } : {}),
             },
           });
           return;
