@@ -8,7 +8,8 @@ import { historyCompactJob } from "@ardurbot/adapter-kit";
 import type { MessageBlock, RuntimeProblem } from "@ardurbot/contracts";
 import { RECEIPT_FILTERED_SUMMARY_MARKER } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
-import { describe, expect, it, vi } from "vitest";
+import { getLogger } from "@ardurbot/logging";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   compactHistory,
   formatCompactedSummary,
@@ -17,6 +18,7 @@ import {
   MAX_COMPACTED_SUMMARY_CHARS,
   MAX_TRANSCRIPT_CHARS,
   nextCompactionBatchRange,
+  scheduleCompactionAfterTurn,
   selectCompactedHistory,
   shouldEnqueueCompaction,
 } from "./history-compaction.js";
@@ -351,6 +353,7 @@ function compactionHarness(
       findFirst: vi.fn(async () => (options.wasCleared ? { seq: 0 } : null)),
     },
     run: {
+      findUnique: vi.fn(async () => ({ status: "completed", comparisonId: null, thread })),
       findMany: vi.fn(async () => (options.heldReplySeqs ?? []).map((replySeq) => ({ replySeq }))),
     },
     message: {
@@ -463,6 +466,59 @@ function compactionHarness(
     deps,
   };
 }
+
+describe("scheduleCompactionAfterTurn", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("rejects immediately and retries the original job only if its key is absent", async () => {
+    vi.useFakeTimers();
+    const logged = vi.spyOn(getLogger(), "error");
+    const { deps, jobs } = compactionHarness();
+    const failure = new Error("publish failed");
+    jobs.enqueue.mockRejectedValueOnce(failure);
+    const job = historyCompactJob("thread-1", "run-a");
+
+    const scheduled = scheduleCompactionAfterTurn(deps.prisma, deps.jobs, "run-a");
+    await expect(scheduled).rejects.toBe(failure);
+    expect(jobs.enqueue.mock.calls).toEqual([[job]]);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(jobs.enqueue).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(jobs.enqueue.mock.calls).toEqual([[job], [{ ...job, ifAbsent: true }]]);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("unrefs both retries and logs only the last failure after exhausting them", async () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    const logged = vi.spyOn(getLogger(), "error");
+    const { deps, jobs } = compactionHarness();
+    const first = new Error("initial failure");
+    const last = new Error("last failure");
+    jobs.enqueue
+      .mockRejectedValueOnce(first)
+      .mockRejectedValueOnce(new Error("first retry"))
+      .mockRejectedValue(last);
+    const job = historyCompactJob("thread-1", "run-a");
+    const retry = { ...job, ifAbsent: true };
+
+    await expect(scheduleCompactionAfterTurn(deps.prisma, deps.jobs, "run-a")).rejects.toBe(first);
+    expect(timers.mock.results[0]!.value.hasRef()).toBe(false);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(timers.mock.results[1]!.value.hasRef()).toBe(false);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(jobs.enqueue.mock.calls).toEqual([[job], [retry]]);
+    expect(logged).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(jobs.enqueue.mock.calls).toEqual([[job], [retry], [retry]]);
+    expect(logged.mock.calls).toEqual([["history.compact enqueue retries exhausted", last]]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
 
 describe("compactHistory", () => {
   it("records summary usage against its scoped source even when generation changes", async () => {

@@ -83,6 +83,26 @@ it("debounces insight passes by keeping a pending job's run time", async () => {
   await publisher.close();
 });
 
+it("uses atomic deduplication only with a key, even when preserving the run time", async () => {
+  const addJob = vi.fn();
+  makeWorkerUtils.mockResolvedValueOnce({ addJob, release: vi.fn() });
+  const publisher = new GraphileJobPublisher({} as Pool);
+  const job = {
+    name: "history.compact" as const,
+    payload: { threadId: "thread", sourceRunId: "run" },
+    preserveRunAt: true,
+    ifAbsent: true,
+  };
+  await publisher.enqueue({ ...job, replaceKey: "history.compact:thread" });
+  await publisher.enqueue(job);
+  expect(addJob.mock.calls[0]![2]).toMatchObject({
+    jobKey: "history.compact:thread",
+    jobKeyMode: "unsafe_dedupe",
+  });
+  expect(addJob.mock.calls[1]![2]).not.toHaveProperty("jobKeyMode");
+  await publisher.close();
+});
+
 it("runs an import request once because its answer has already been delivered", async () => {
   const addJob = vi.fn(async () => undefined);
   makeWorkerUtils.mockResolvedValueOnce({ addJob, release: vi.fn() });
