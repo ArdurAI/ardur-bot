@@ -221,7 +221,7 @@ export type FinalizeRunInput = FinalizeRunBase &
         blocks: MessageBlock[];
         markUnread?: boolean;
       }
-    | ({ outcome: "failed"; error: string } & RunFailurePayload)
+    | ({ outcome: "failed"; error: string; releaseUnclaimedSteering?: boolean } & RunFailurePayload)
   );
 
 export interface PauseRunForInput {
@@ -2142,9 +2142,8 @@ async function finalizeRunOnce(
         isSteeringContinuationClientNonce(failing.clientNonce) && failing.sourceMessage
           ? failing.sourceMessage.seq
           : null;
-      // A follow-up keeps the batch it was created with. Every other waiting row it
-      // holds, including one it took over from a failed run, is released so a later
-      // run can answer it. A run that is not a follow-up releases every row.
+      // Keep a follow-up's original batch out of the next continuation. Release
+      // newer messages and adopted rows. An ordinary run releases every row.
       await tx.steeringMessage.updateMany({
         where: {
           runId: input.runId,
@@ -2161,6 +2160,15 @@ async function finalizeRunOnce(
       peerSettlement.continuationRunId || (input.outcome === "failed" && input.runtimeProblem)
         ? null
         : await createSteeringContinuation(tx, input);
+    if (input.outcome === "failed" && input.releaseUnclaimedSteering) {
+      // Only fresh work can queue another follow-up. Give it the untouched batch
+      // too, or leave the batch unassigned if none was queued. Keeping the batches
+      // together prevents them from requeuing each other on repeated boot failures.
+      await tx.steeringMessage.updateMany({
+        where: { runId: input.runId, claimedAt: null },
+        data: { runId: steeringContinuationRunId },
+      });
+    }
     const continuationRunId = peerSettlement.continuationRunId ?? steeringContinuationRunId;
     await tx.bot.update({ where: { id: input.botId }, data: { updatedAt: now } });
     coordinationUpdates.push(...peerSettlement.updatedThreads, ...quietUpdates);
@@ -2182,9 +2190,8 @@ async function finalizeRunOnce(
 
 /**
  * Runs created by createSteeringContinuation carry this clientNonce prefix so a
- * failed follow-up can be told from an ordinary run. The follow-up keeps the
- * batch it was created with; rows it took over, and messages that arrived
- * later, are released for a later run.
+ * failed follow-up can be told from an ordinary run. Its original batch alone
+ * must never trigger another continuation.
  */
 export const STEERING_CONTINUATION_CLIENT_NONCE_PREFIX = "steering-continuation:";
 
