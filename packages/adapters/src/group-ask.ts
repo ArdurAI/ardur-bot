@@ -442,13 +442,15 @@ export async function recordGroupAskProgress(
   run: AskRun,
   input: { nonce: string; note: string },
 ): Promise<boolean> {
-  const recorded = await deps.prisma.$transaction((tx) =>
-    recordGroupAskUpdateInTransaction(tx, {
-      spaceId: run.spaceId,
-      threadId: run.threadId,
-      nonce: input.nonce,
-      note: input.note,
-    }),
+  const recorded = await withTransactionRetry(() =>
+    deps.prisma.$transaction((tx) =>
+      recordGroupAskUpdateInTransaction(tx, {
+        spaceId: run.spaceId,
+        threadId: run.threadId,
+        nonce: input.nonce,
+        note: input.note,
+      }),
+    ),
   );
   if (!recorded) return false;
   await deps.events.notify(recorded.threadId, recorded.seq).catch((error) => {
