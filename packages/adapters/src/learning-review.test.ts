@@ -235,6 +235,23 @@ function fixture() {
 }
 
 describe("proposal-only learning review", () => {
+  it("retries a conflicted save and checks grants once after the review commits", async () => {
+    const f = fixture();
+    f.db.proposalEvidence.upsert.mockRejectedValueOnce(
+      Object.assign(new Error("write conflict"), { code: "P2034" }),
+    );
+    await reviewLearning(f.deps, await f.payload());
+
+    expect(f.runtimeRun).toHaveBeenCalledOnce();
+    expect(f.db.thread.updateMany).toHaveBeenCalledTimes(2);
+    expect(f.records.evidence).toHaveLength(1);
+    expect(f.records.proposals).toHaveLength(1);
+    expect(f.records.reviews).toMatchObject([
+      { status: "proposed", proposalIds: [f.records.proposals[0]!.id], tokens: 50 },
+    ]);
+    expect(f.db.learningGrant.findFirst).toHaveBeenCalledOnce();
+  });
+
   it("records detached review spend separately without changing reviewer pin or reservation behavior", async () => {
     const f = fixture();
     const recordUsage = vi.fn(async () => {

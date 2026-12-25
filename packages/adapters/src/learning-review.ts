@@ -16,6 +16,7 @@ import type {
 import { LearningCandidateSchema, ProposalEvidenceSchema } from "@ardurbot/contracts";
 import { learningEligibility, parseSkillMd, redactLearningText } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
+import { withTransactionRetry } from "@ardurbot/db";
 import type { MemoryService } from "@ardurbot/memory";
 import { z } from "zod";
 import type { BoardService } from "./board/service.js";
@@ -603,74 +604,77 @@ export async function reviewLearning(
       });
       fingerprints.add(proposalFingerprint(candidate));
     }
-    await deps.prisma.$transaction(async (tx) => {
-      // Same thread lock as clear/delete. The source cannot disappear between CAS and persistence.
-      const current = await tx.thread.updateMany({
-        where: {
-          id: run.threadId,
-          spaceId: run.spaceId,
-          historyCompactionGeneration: payload.historyGeneration,
-          nextEventSeq: freshSource.run.thread.nextEventSeq,
-        },
-        data: { historyCompactionGeneration: payload.historyGeneration },
-      });
-      if (current.count !== 1) {
+    await withTransactionRetry(() =>
+      deps.prisma.$transaction(async (tx) => {
+        // Same thread lock as clear/delete. The source cannot disappear between CAS
+        // and persistence.
+        const current = await tx.thread.updateMany({
+          where: {
+            id: run.threadId,
+            spaceId: run.spaceId,
+            historyCompactionGeneration: payload.historyGeneration,
+            nextEventSeq: freshSource.run.thread.nextEventSeq,
+          },
+          data: { historyCompactionGeneration: payload.historyGeneration },
+        });
+        if (current.count !== 1) {
+          await tx.reviewExecution.update({
+            where: { idempotencyKey },
+            data: {
+              status: "skipped",
+              reason: "The source history changed.",
+              completedAt: new Date(),
+            },
+          });
+          return;
+        }
+        const concurrent = await tx.learningProposal.findMany({
+          where: { ...scope, status: { in: ["pending", "rejected"] } },
+          select: { fingerprint: true },
+        });
+        const duplicates = new Set(concurrent.map((item) => item.fingerprint));
+        const accepted = proposals.filter((item) => !duplicates.has(proposalFingerprint(item)));
+        const used = new Set(accepted.flatMap((item) => item.evidenceIds));
+        for (const item of evidence.filter((item) => used.has(item.id)))
+          await tx.proposalEvidence.upsert({
+            where: { id: item.id },
+            create: {
+              id: item.id,
+              spaceId: run.spaceId,
+              userId: run.userId,
+              runId: run.id,
+              threadId: run.threadId,
+              historyGeneration: payload.historyGeneration,
+              body: item as Prisma.InputJsonValue,
+            },
+            update: { body: item as Prisma.InputJsonValue },
+          });
+        for (const proposal of accepted)
+          await tx.learningProposal.create({
+            data: {
+              id: proposal.id,
+              ...scope,
+              runId: run.id,
+              threadId: run.threadId,
+              historyGeneration: payload.historyGeneration,
+              fingerprint: proposalFingerprint(proposal),
+              status: proposal.status,
+              expiresAt: new Date(proposal.expiresAt),
+              body: { ...proposal, evidenceWatermark: source.watermark } as Prisma.InputJsonValue,
+            },
+          });
         await tx.reviewExecution.update({
           where: { idempotencyKey },
           data: {
-            status: "skipped",
-            reason: "The source history changed.",
+            status: accepted.length ? "proposed" : "no-change",
+            reason: null,
+            proposalIds: accepted.map((item) => item.id),
             completedAt: new Date(),
+            ...(usageSeen ? { tokens, reservedTokens: tokens } : {}),
           },
         });
-        return;
-      }
-      const concurrent = await tx.learningProposal.findMany({
-        where: { ...scope, status: { in: ["pending", "rejected"] } },
-        select: { fingerprint: true },
-      });
-      const duplicates = new Set(concurrent.map((item) => item.fingerprint));
-      const accepted = proposals.filter((item) => !duplicates.has(proposalFingerprint(item)));
-      const used = new Set(accepted.flatMap((item) => item.evidenceIds));
-      for (const item of evidence.filter((item) => used.has(item.id)))
-        await tx.proposalEvidence.upsert({
-          where: { id: item.id },
-          create: {
-            id: item.id,
-            spaceId: run.spaceId,
-            userId: run.userId,
-            runId: run.id,
-            threadId: run.threadId,
-            historyGeneration: payload.historyGeneration,
-            body: item as Prisma.InputJsonValue,
-          },
-          update: { body: item as Prisma.InputJsonValue },
-        });
-      for (const proposal of accepted)
-        await tx.learningProposal.create({
-          data: {
-            id: proposal.id,
-            ...scope,
-            runId: run.id,
-            threadId: run.threadId,
-            historyGeneration: payload.historyGeneration,
-            fingerprint: proposalFingerprint(proposal),
-            status: proposal.status,
-            expiresAt: new Date(proposal.expiresAt),
-            body: { ...proposal, evidenceWatermark: source.watermark } as Prisma.InputJsonValue,
-          },
-        });
-      await tx.reviewExecution.update({
-        where: { idempotencyKey },
-        data: {
-          status: accepted.length ? "proposed" : "no-change",
-          reason: null,
-          proposalIds: accepted.map((item) => item.id),
-          completedAt: new Date(),
-          ...(usageSeen ? { tokens, reservedTokens: tokens } : {}),
-        },
-      });
-    });
+      }),
+    );
     await applyGrantedLearning(deps, run.id);
   } catch {
     // Provider exceptions and invalid output may contain secrets. Persist no exception text.

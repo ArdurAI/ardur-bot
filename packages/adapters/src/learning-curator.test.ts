@@ -91,72 +91,66 @@ it("only suggests a read-classified tool after five distinct human approvals for
   expect(policySuppressed(new Date("2026-09-01Z"), now)).toBe(true);
   expect(policySuppressed(new Date("2026-08-24Z"), now)).toBe(false);
 });
-it("proposal persistence has no knowledge writer or approval-rule dependency", async () => {
-  const create = vi.fn();
+function curatorProposalFixture() {
   const tx = {
     $queryRaw: vi.fn(),
     spaceMember: { findUnique: async () => ({ role: "owner" }) },
     bot: { findFirst: async () => ({ id: "b" }) },
-    thread: { updateMany: async () => ({ count: 1 }) },
+    thread: { updateMany: vi.fn(async () => ({ count: 1 })) },
     learningSuppression: { findUnique: async () => null },
-    learningProposal: { findMany: async () => [], create },
+    learningProposal: { findMany: vi.fn(async () => []), create: vi.fn() },
     proposalEvidence: { create: vi.fn() },
     reviewExecution: { create: vi.fn() },
     learningAudit: { create: vi.fn() },
   };
-  await saveCuratorProposal(
-    { $transaction: (action: (tx: unknown) => unknown) => action(tx) } as never,
-    {
-      proposal: {
-        id: "p",
-        type: "memory",
-        operation: "revert-suggestion",
-        scope: { spaceId: "s", userId: "u", botId: "b" },
-        target: { documentId: "d" },
-        proposedContent: "",
-        evidenceIds: ["e"],
-        expiresAt: "2026-10-01T00:00:00Z",
-        provenance: { reviewerPin: {} },
-      } as never,
-      runId: "r",
-      threadId: "t",
-      historyGeneration: 0,
-    },
-    now,
-  );
-  expect(create).toHaveBeenCalledWith(
+  const transaction = vi.fn(async (action: (client: typeof tx) => unknown) => action(tx));
+  const input = {
+    proposal: {
+      id: "p",
+      type: "memory",
+      operation: "revert-suggestion",
+      scope: { spaceId: "s", userId: "u", botId: "b" },
+      target: { documentId: "d" },
+      proposedContent: "",
+      evidenceIds: ["e"],
+      expiresAt: "2026-10-01T00:00:00Z",
+      provenance: { reviewerPin: {} },
+    } as never,
+    runId: "r",
+    threadId: "t",
+    historyGeneration: 0,
+  };
+  const save = () => saveCuratorProposal({ $transaction: transaction } as never, input, now);
+  return { tx, transaction, save };
+}
+
+it("proposal persistence has no knowledge writer or approval-rule dependency", async () => {
+  const { tx, save } = curatorProposalFixture();
+  await save();
+  expect(tx.learningProposal.create).toHaveBeenCalledWith(
     expect.objectContaining({ data: expect.objectContaining({ status: "pending" }) }),
   );
 });
 
-it("does not persist a curator proposal after its source generation was cleared", async () => {
-  const create = vi.fn();
-  const tx = {
-    $queryRaw: vi.fn(),
-    spaceMember: { findUnique: async () => ({ role: "owner" }) },
-    bot: { findFirst: async () => ({ id: "b" }) },
-    thread: { updateMany: async () => ({ count: 0 }) },
-    learningProposal: { create },
-  };
-  const persisted = await saveCuratorProposal(
-    { $transaction: (action: (tx: unknown) => unknown) => action(tx) } as never,
-    {
-      proposal: {
-        id: "p",
-        type: "memory",
-        scope: { spaceId: "s", userId: "u", botId: "b" },
-        target: {},
-        proposedContent: "",
-        evidenceIds: ["e"],
-      } as never,
-      runId: "r",
-      threadId: "t",
-      historyGeneration: 0,
-    },
-    now,
+it("retries a conflicted curator save and records the proposal and audit once", async () => {
+  const { tx, transaction, save } = curatorProposalFixture();
+  tx.learningProposal.findMany.mockRejectedValueOnce(
+    Object.assign(new Error("write conflict"), { code: "P2034" }),
   );
-  expect(persisted).toBe(false);
-  expect(create).not.toHaveBeenCalled();
+  expect(await save()).toBe(true);
+  expect(transaction).toHaveBeenCalledTimes(2);
+  expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+  expect(tx.learningProposal.create).toHaveBeenCalledOnce();
+  expect(tx.proposalEvidence.create).toHaveBeenCalledOnce();
+  expect(tx.reviewExecution.create).toHaveBeenCalledOnce();
+  expect(tx.learningAudit.create).toHaveBeenCalledOnce();
+});
+
+it("does not persist a curator proposal after its source generation was cleared", async () => {
+  const { tx, save } = curatorProposalFixture();
+  tx.thread.updateMany.mockResolvedValue({ count: 0 });
+  expect(await save()).toBe(false);
+  expect(tx.learningProposal.create).not.toHaveBeenCalled();
 });
 
 it("a deterministic pass records a content-free report and never touches the model", async () => {
