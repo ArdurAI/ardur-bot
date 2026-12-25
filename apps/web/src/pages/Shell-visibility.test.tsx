@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { act, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const computerFor = (botId: string, graphical: boolean): ComputerStatus => ({
   botId,
@@ -117,6 +117,11 @@ const bus = vi.hoisted(() => {
   const waiting: Array<() => void> = [];
   let seq = 0;
   return {
+    reset() {
+      queue.length = 0;
+      waiting.length = 0;
+      seq = 0;
+    },
     nextSeq() {
       return seq + 1;
     },
@@ -1549,6 +1554,153 @@ it.each(["/app/bot-1", "/app/g/group-1"])(
     }
   },
 );
+
+describe("opening a message link", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.useFakeTimers();
+    addGroupConversation();
+    state.bootstrapBotId = "bot-2";
+  });
+
+  afterEach(() => {
+    bus.reset();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function LocationProbe() {
+    return (
+      <Link to="/app/bot-1?m=target&keep=1" data-query>
+        {useLocation().search}
+      </Link>
+    );
+  }
+  const link = () => host.querySelector("[data-query]")!;
+  const message = (id: string) => host.querySelector(`[data-message-id="${id}"]`);
+
+  async function openLink(path: string) {
+    let bootstrap!: () => void;
+    state.bootstrapGate = new Promise<void>((resolve) => {
+      bootstrap = resolve;
+    });
+    const pages: Array<(text: string | null) => void> = [];
+    vi.spyOn(rpc.routines, "list").mockResolvedValue([]);
+    vi.spyOn(rpc.threads, "messages").mockImplementation(async (input) => {
+      const threadId = `thread-${input.groupId ?? input.botId}`;
+      const text = await new Promise<string | null>((resolve) => pages.push(resolve));
+      if (!text) return { threadId, messages: [], olderCursor: null };
+      const message: ThreadMessage = {
+        threadId,
+        id: input.around!.messageId!,
+        role: "user",
+        seq: 0,
+        createdAt: "2026-09-28T00:00:00Z",
+        blocks: [{ kind: "text", text }],
+      };
+      return { threadId, messages: [message], olderCursor: null };
+    });
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={[`${path}?m=target&keep=1`]}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/app/:botId" element={<ShellPage />} />
+            <Route path="/app/g/:groupId" element={<ShellPage />} />
+          </Routes>
+        </MemoryRouter>,
+      ),
+    );
+    expect(count("threads.subscribe")).toBe(0);
+    expect.soft(pages).toHaveLength(0);
+    await act(async () => bootstrap());
+    expect(count("threads.subscribe")).toBe(1);
+    expect(pages).toHaveLength(1);
+    return pages;
+  }
+
+  it.each([
+    ["/app/g/group-1", "group-reply"],
+    ["/app/bot-2", "dm-reply"],
+  ])("renders the linked message in %s after bootstrap and a late page", async (path, latest) => {
+    const pages = await openLink(path);
+    // A missing group snapshot triggers a latest-page refresh while the jump is pending.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(message(latest)).not.toBeNull();
+    expect(pages).toHaveLength(1);
+    await act(async () => pages[0]!("Linked message"));
+    expect(message("target")?.textContent).toContain("Linked message");
+    expect(link().textContent).toBe("?keep=1");
+    expect(pages).toHaveLength(1);
+  });
+
+  it("ignores the previous bot's page after switching bots with the same message ID", async () => {
+    const pages = await openLink("/app/bot-2");
+    await act(async () => click(link()));
+    await act(async () => pages[0]!("Previous bot"));
+    expect(message("target")).toBeNull();
+    expect(link().textContent).toBe("?m=target&keep=1");
+    expect(pages).toHaveLength(2);
+    await act(async () => pages[1]!("Current bot"));
+    expect(message("target")?.textContent).toContain("Current bot");
+    expect(link().textContent).toBe("?keep=1");
+    expect(pages).toHaveLength(2);
+  });
+
+  it("lands on the fresh page when a bot restart preserves the linked message", async () => {
+    const pages = await openLink("/app/bot-2");
+    await act(async () => bus.push("bot-2", "thread.cleared"));
+    await act(async () => pages[0]!("Stale message"));
+    expect(message("target")).toBeNull();
+    expect(link().textContent).toBe("?m=target&keep=1");
+    await act(async () => pages[1]!("Fresh message"));
+    expect(message("target")?.textContent).toContain("Fresh message");
+    expect(link().textContent).toBe("?keep=1");
+    expect(pages).toHaveLength(2);
+  });
+
+  it.each([
+    ["/app/bot-2", "bot-2", "dm-reply"],
+    ["/app/g/group-1", "group-1", "group-reply"],
+  ])("does not restore deleted messages after a clear in %s", async (path, id, latest) => {
+    state.threads[id]!.cursor = 0;
+    const pages = await openLink(path);
+    state.threads[id] = { ...state.threads[id]!, cursor: bus.nextSeq(), messages: [] };
+    await act(async () => bus.push(id, "thread.cleared"));
+    await act(async () => pages[0]!("Deleted message"));
+    expect(message("target")).toBeNull();
+    expect(pages).toHaveLength(2);
+    await act(async () => pages[1]!(null));
+    expect(message(latest)).toBeNull();
+    expect(link().textContent).toBe("?keep=1");
+  });
+
+  it("stops after one retry if history changes again", async () => {
+    const pages = await openLink("/app/bot-2");
+    for (const attempt of [0, 1]) {
+      await act(async () => bus.push("bot-2", "thread.cleared"));
+      await act(async () => pages[attempt]!("Stale message"));
+    }
+    expect(pages).toHaveLength(2);
+    expect(message("target")).toBeNull();
+    expect(link().textContent).toBe("?keep=1");
+  });
+
+  it("leaves a newer reply jump in control when the URL page arrives last", async () => {
+    state.threads["bot-2"]!.messages[0]!.replyToMessageId = "parent";
+    const pages = await openLink("/app/bot-2");
+    await act(async () => click(host.querySelector('[data-testid="reply-parent-preview"]')));
+    expect(pages).toHaveLength(2);
+    await act(async () => pages[1]!("Parent message"));
+    await act(async () => pages[0]!("Old message"));
+    expect(message("parent")?.textContent).toContain("Parent message");
+    expect(link().textContent).toBe("?keep=1");
+    expect(pages).toHaveLength(2);
+  });
+});
 
 it("renders both sides of a group conversation after group → bot → group", async () => {
   addGroupConversation();

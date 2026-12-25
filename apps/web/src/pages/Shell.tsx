@@ -1453,6 +1453,12 @@ export function ShellPage({
     });
   }
 
+  function invalidateHistory() {
+    expandedHistoryThread.current = null;
+    pinnedAroundRef.current = null;
+    historyEpoch.current += 1;
+  }
+
   async function loadOlderMessages() {
     const targetBotId = inGroup ? undefined : active?.id;
     const targetGroupId = inGroup ? groupId : undefined;
@@ -1737,11 +1743,7 @@ export function ShellPage({
       applyEvent: (event) =>
         applyThreadEvent(event, commitSnapshot, commitComputer, snapshotRef, computerRef),
       onEvent: (event) => {
-        if (event.type === "thread.cleared") {
-          expandedHistoryThread.current = null;
-          pinnedAroundRef.current = null;
-          historyEpoch.current += 1;
-        }
+        if (event.type === "thread.cleared") invalidateHistory();
         if (event.type === "bot.archived") {
           void refreshBots(true).catch(() => undefined);
         } else if (
@@ -1838,6 +1840,7 @@ export function ShellPage({
           computerRef,
         ),
       onEvent: (event) => {
+        if (event.type === "thread.cleared") invalidateHistory();
         if (isGroupMemberModelPinEvent(event)) {
           void refreshBots().catch(() => undefined);
         }
@@ -2063,7 +2066,7 @@ export function ShellPage({
   async function jumpToMessage(
     target: { botId?: string; groupId?: string; messageId: string },
     signal?: AbortSignal,
-  ) {
+  ): Promise<"applied" | "superseded" | "stale"> {
     const threadTarget = searchHitThreadTarget(target);
     const epoch = historyEpoch.current;
     jumpGeneration.current += 1;
@@ -2075,13 +2078,11 @@ export function ShellPage({
         { signal },
       ),
     ]);
-    // The epoch check drops a jump that raced a conversation clear (or a bot switch): applying
-    // the fetched page would pin deleted messages that every later refresh keeps restoring.
-    // jumpId drops an older jump that finished after a newer click.
-    if (signal?.aborted || epoch !== historyEpoch.current || jumpId !== jumpGeneration.current)
-      return;
-    if (target.groupId && activeGroupId.current !== target.groupId) return;
-    if (target.botId && activeBotId.current !== target.botId) return;
+    if (signal?.aborted || jumpId !== jumpGeneration.current) return "superseded";
+    if (target.groupId && activeGroupId.current !== target.groupId) return "superseded";
+    if (target.botId && activeBotId.current !== target.botId) return "superseded";
+    // Never pin a page fetched before a clear. Only a still-current jump can retry.
+    if (epoch !== historyEpoch.current) return "stale";
     const targetInPage = userVisibleMessages(page.messages, { includePeerReceipts: true }).some(
       (message) => message.id === target.messageId,
     );
@@ -2132,41 +2133,46 @@ export function ShellPage({
         .querySelector(`[data-message-id="${target.messageId}"]`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
+    return "applied";
   }
 
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
-    // This effect also re-runs for routines and unrelated query changes. Only a different
-    // jump target may cancel a jump in flight, or slow jumps would be restarted over and over.
+    // Wait for the subscription to initialize history before fetching the page.
+    // Routines and unrelated query changes must not restart the same jump.
     const wanted =
-      inGroup && groupId && messageId
-        ? { groupId, messageId }
-        : !inGroup && active && messageId && botId && active.id === botId
+      activeGroup && messageId
+        ? { groupId: activeGroup.id, messageId }
+        : messageId && botId && active?.id === botId
           ? { botId, messageId }
           : null;
-    const wantedKey = wanted ? JSON.stringify(wanted) : null;
+    const wantedKey = JSON.stringify(wanted);
     if (urlJump.current && urlJump.current.key !== wantedKey) {
       urlJump.current.abort.abort();
       urlJump.current = null;
     }
-    const jumpFromUrl = (target: Parameters<typeof jumpToMessage>[0]) => {
-      if (urlJump.current) return;
-      const abort = new AbortController();
-      const jump = { key: JSON.stringify(target), abort };
+    if (wanted && !urlJump.current) {
+      const jump = { key: wantedKey, abort: new AbortController() };
       urlJump.current = jump;
-      const finish = () => {
-        if (abort.signal.aborted) return;
-        if (urlJump.current === jump) urlJump.current = null;
-        // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-        // The jump can outlive the render that started it, so read the query as it is now.
-        const next = new URLSearchParams(latestSearch.current.params);
-        next.delete("m");
-        latestSearch.current.set(next, { replace: true });
+      const jumpFromUrl = async () => {
+        // Retry once if history changed. Keep the key until the URL changes, even
+        // if routines update before the router commits the replacement.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const result = await jumpToMessage(wanted, jump.abort.signal).catch(() => null);
+          const { params, set } = latestSearch.current;
+          if (urlJump.current !== jump || params.get("m") !== wanted.messageId) return;
+          if (result === "stale" && attempt === 0) continue;
+          // As before, a finished jump consumes only the jump parameter, whether its page was
+          // committed, a newer in-page jump took over, the request failed or the retry ran out.
+          const next = new URLSearchParams(params);
+          next.delete("m");
+          set(next, { replace: true });
+          return;
+        }
       };
-      void jumpToMessage(target, abort.signal).then(finish, finish);
-    };
-    if (inGroup && groupId && messageId) return jumpFromUrl({ groupId, messageId });
+      void jumpFromUrl();
+    }
     if (!active) return;
     if (routineId && routinesBotId === active.id) {
       const routine = routines.find((item) => item.id === routineId);
@@ -2183,8 +2189,7 @@ export function ShellPage({
       next.delete("routine");
       setSearchParams(next, { replace: true });
     }
-    if (messageId && botId && active.id === botId) return jumpFromUrl({ botId, messageId });
-  }, [active?.id, botId, groupId, inGroup, routines, routinesBotId, searchParams, setSearchParams]);
+  }, [active?.id, activeGroup?.id, botId, routines, routinesBotId, searchParams, setSearchParams]);
   const activeSnapshot = inGroup
     ? snapshot?.groupId === groupId
       ? snapshot
@@ -5147,9 +5152,7 @@ export function ShellPage({
                   (clearTarget.kind === "bot" && active?.id === clearTarget.chat.id) ||
                   (clearTarget.kind === "group" && activeGroup?.id === clearTarget.chat.id)
                 ) {
-                  expandedHistoryThread.current = null;
-                  pinnedAroundRef.current = null;
-                  historyEpoch.current += 1;
+                  invalidateHistory();
                   updateSnapshot((current) =>
                     current ? { ...current, messages: [], olderCursor: null, run: null } : current,
                   );
