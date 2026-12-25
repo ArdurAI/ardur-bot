@@ -161,18 +161,50 @@ function sendRunClientNonce(
 }
 
 async function enqueueRunsNeedingContinue(
-  jobs: JobPublisher,
+  { prisma, jobs }: { prisma: PrismaClient; jobs: JobPublisher },
+  messageId: string,
   runs: Array<{ id: string; status: string }>,
 ) {
+  async function wake(runId: string, status: string) {
+    const job = runContinueJob(runId);
+    try {
+      await jobs.enqueue(job);
+    } catch (error) {
+      void retrySteeringWake(error).catch((failure) =>
+        getLogger().error("thread send enqueue", failure),
+      );
+    }
+
+    async function retrySteeringWake(firstError: unknown) {
+      const retry = { ...job, preserveRunAt: true };
+      let lastError = firstError;
+      for (const delayMs of [250, 1_000]) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, delayMs).unref();
+        });
+        try {
+          // A takeover can wait without a control lease to expire. Only wake this
+          // pending reply, since the run may have moved on to a new ask or hold.
+          const pending = await prisma.steeringMessage.findFirst({
+            where: { messageId, runId, claimedAt: null, run: { status, cancelRequestedAt: null } },
+            select: { id: true },
+          });
+          // Other sends keep their single enqueue error and rely on the queued-run sweep.
+          if (!pending) break;
+          await jobs.enqueue(retry);
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError;
+    }
+  }
+
   await Promise.all(
     runs
       .filter((run) => RUNS_NEEDING_CONTINUE.has(run.status))
-      .map((run) =>
-        jobs.enqueue(runContinueJob(run.id)).catch((error) => {
-          // The queued run is durable; the reconciler repairs a missed immediate wake.
-          getLogger().error("thread send enqueue", error);
-        }),
-      ),
+      .map((run) => wake(run.id, run.status)),
   );
 }
 
@@ -221,8 +253,8 @@ async function replayExistingSend(
     : message.sourceRuns.length
       ? message.sourceRuns
       : [linkedRun!];
-  if (chiefReceipt) void enqueueRunsNeedingContinue(deps.jobs, runs);
-  else await enqueueRunsNeedingContinue(deps.jobs, runs);
+  if (chiefReceipt) void enqueueRunsNeedingContinue(deps, message.id, runs);
+  else await enqueueRunsNeedingContinue(deps, message.id, runs);
   const latestEvent = await deps.prisma.event.findFirst({
     where: { threadId },
     orderBy: { seq: "desc" },
@@ -1443,14 +1475,13 @@ export async function sendThreadMessage(
         .catch((error) => getLogger().error("chief selective stop enqueue", error));
     }
   }
-  // Durable runs and events are reconciled after a missed publication; a slow wake
-  // must not hold the accepted chief receipt behind runtime scheduling.
+  // A slow wake must not hold the accepted chief receipt behind runtime scheduling.
   if (receipt) {
     void publication;
-    void enqueueRunsNeedingContinue(deps.jobs, committed.runs);
+    void enqueueRunsNeedingContinue(deps, committed.message.id, committed.runs);
   } else {
     await publication;
-    await enqueueRunsNeedingContinue(deps.jobs, committed.runs);
+    await enqueueRunsNeedingContinue(deps, committed.message.id, committed.runs);
   }
   return sendResult(committed.message, committed.runs, receipt);
 }
