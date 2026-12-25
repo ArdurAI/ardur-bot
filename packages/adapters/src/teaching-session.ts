@@ -22,7 +22,7 @@ import {
   type PrismaClient,
   type ThreadEvents,
 } from "@ardurbot/db";
-import { revokeScreenControl } from "./computer-control.js";
+import { enqueueTakeoverContinuation, revokeScreenControl } from "./computer-control.js";
 import { scheduleComputerSleep } from "./computer-idle.js";
 import { toComputerRef } from "./computer-support.js";
 
@@ -319,7 +319,7 @@ async function releaseTeachingComputerControl(
     );
   }
   await deps.jobs.cancel(computerControlExpireJobKey(computer.id, leaseId));
-  await deps.events.finalizeComputerControlRelease({
+  const released = await deps.events.finalizeComputerControlRelease({
     spaceId: actor.spaceId,
     computerId: computer.id,
     botId: bot.id,
@@ -328,6 +328,7 @@ async function releaseTeachingComputerControl(
     holder: "bot",
     reason: "released",
   });
+  await enqueueTakeoverContinuation(deps.jobs, released ? released.runId : null);
   await scheduleComputerSleep(deps, computer.id);
 }
 

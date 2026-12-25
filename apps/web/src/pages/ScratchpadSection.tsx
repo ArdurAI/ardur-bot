@@ -37,12 +37,18 @@ function NewWorkItemDialog({
   const [snapshotItems, setSnapshotItems] = useState<WorkItem[]>([]);
 
   useEffect(() => {
-    if (open && workspaceId) {
-      void rpc.board
-        .snapshot({ workspaceId })
-        .then((s) => setSnapshotItems(s.items))
-        .catch(() => setSnapshotItems([]));
-    }
+    if (!open || !workspaceId) return;
+    let cancelled = false;
+    setSnapshotItems([]);
+    void rpc.board
+      .snapshot({ workspaceId })
+      .then((s) => {
+        if (!cancelled) setSnapshotItems(s.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [workspaceId, open]);
 
   const save = async (data: any) => {
@@ -114,16 +120,20 @@ function AddFromBoardDialog({
   const [existingLinkedIds, setExistingLinkedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    let cancelled = false;
     if (open && workspaceId) {
+      setSnapshotItems([]);
       void rpc.board
         .snapshot({ workspaceId, search })
-        .then((s) =>
-          setSnapshotItems(s.items.filter((i) => i.status !== "closed" && i.status !== "done")),
-        )
-        .catch(() => setSnapshotItems([]));
+        .then((s) => {
+          if (cancelled) return;
+          setSnapshotItems(s.items.filter((i) => i.status !== "closed" && i.status !== "done"));
+        })
+        .catch(() => undefined);
       void rpc.scratchpad
         .list({ botId })
         .then((items) => {
+          if (cancelled) return;
           setExistingLinkedIds(
             new Set(
               items
@@ -132,8 +142,13 @@ function AddFromBoardDialog({
             ),
           );
         })
-        .catch(console.error);
+        .catch((error) => {
+          if (!cancelled) console.error(error);
+        });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [workspaceId, search, open, botId]);
 
   const add = async () => {
@@ -163,7 +178,11 @@ function AddFromBoardDialog({
           <NativeSelect
             id="add-item-board-select"
             value={workspaceId}
-            onChange={(e) => setWorkspaceId(e.target.value)}
+            onChange={(e) => {
+              setWorkspaceId(e.target.value);
+              setSelectedIds(new Set());
+              setExistingLinkedIds(new Set());
+            }}
           >
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
@@ -241,15 +260,26 @@ export function ScratchpadSection({ botId }: { botId: string }) {
   const [newWorkItemOpen, setNewWorkItemOpen] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     void refresh();
-    void rpc.board.view({}).then((v) => {
-      setBots(v.bots);
-      setWorkspaces(
-        v.workspaces.filter(
-          (w) => w.enabled && (w.allowAllBots || w.allowedBotIds.includes(botId)),
-        ),
-      );
-    });
+    void rpc.board
+      .view({})
+      .then((v) => {
+        if (cancelled) return;
+        setBots(v.bots);
+        setWorkspaces(
+          v.workspaces.filter(
+            (w) => w.enabled && (w.allowAllBots || w.allowedBotIds.includes(botId)),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setWorkspaces([]);
+      });
+    return () => {
+      cancelled = true;
+      listGeneration.current++;
+    };
   }, [botId]);
 
   async function refresh() {
