@@ -25,6 +25,7 @@ import {
   delegationModelBinding,
   finishDelegation,
   inheritedRemoteOrigin,
+  withTransactionRetry,
 } from "@ardurbot/db";
 import { selectRunPinSource } from "./group-model-pin.js";
 import { destinationForModel } from "./model-locality.js";
@@ -273,6 +274,8 @@ export async function completeHelper(
   result: string,
   events?: Pick<ThreadEvents, "notify">,
 ) {
-  const event = await prisma.$transaction((tx) => finishDelegation(tx, id, status, result, null));
+  const event = await withTransactionRetry(() =>
+    prisma.$transaction((tx) => finishDelegation(tx, id, status, result, null)),
+  );
   if (event) await events?.notify(event.threadId, event.seq);
 }
