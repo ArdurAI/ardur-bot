@@ -655,6 +655,58 @@ it("keeps the insight switch unless it is sent, and lets only the owner change i
   expect(row).toMatchObject({ insightsEnabled: true });
 });
 
+it.each(["commit", "rollback", "publish failure"])(
+  "refreshes insights only after the setting is visible on %s",
+  async (outcome) => {
+    const actor = { spaceId: "space", userId: "owner" } as Actor;
+    let visible = { insightsEnabled: false };
+    const findUnique = async () => visible;
+    const prisma = {
+      spaceMember: { findUnique: async () => ({ role: "owner" }) },
+      spaceModelPreference: { findFirst: async () => null },
+      spaceLearningConfig: { findUnique },
+      async $transaction<T>(fn: (tx: unknown) => Promise<T>) {
+        let pending = visible;
+        const result = await fn({
+          $queryRaw: vi.fn(),
+          spaceLearningConfig: {
+            findUnique,
+            upsert: async ({ update }: { update: typeof visible }) => {
+              pending = { insightsEnabled: update.insightsEnabled };
+            },
+          },
+        });
+        if (outcome === "rollback") throw new Error("commit failed");
+        visible = pending;
+        return result;
+      },
+    };
+    const observed: boolean[] = [];
+    const enqueue = vi.fn(async () => {
+      observed.push((await findUnique()).insightsEnabled);
+      if (outcome === "publish failure") throw new Error("queue unavailable");
+    });
+    const service = createLearningService({ prisma: prisma as never, jobs: { enqueue } as never });
+    const saved = service.configure(actor, { insightsEnabled: true });
+    if (outcome === "rollback") {
+      await expect(saved).rejects.toThrow("commit failed");
+      expect(enqueue).not.toHaveBeenCalled();
+      expect(visible.insightsEnabled).toBe(false);
+      return;
+    }
+    const settings = await saved;
+    expect({ observed, returned: settings.insightsEnabled }).toEqual({
+      observed: [true],
+      returned: true,
+    });
+    expect(enqueue).toHaveBeenCalledWith({
+      name: "learning.insights",
+      payload: { spaceId: "space" },
+      replaceKey: "learning.insights:space",
+    });
+  },
+);
+
 it("saves Always allow only for a read tool, re-checked on the server", async () => {
   const actor = { spaceId: "space", userId: "user" } as Actor;
   let action: Record<string, unknown> = {

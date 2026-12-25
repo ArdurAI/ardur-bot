@@ -28,6 +28,7 @@ import {
 import { learningJourney } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { IsolationError, Prisma } from "@ardurbot/db";
+import { getLogger } from "@ardurbot/logging";
 import type { MemoryService } from "@ardurbot/memory";
 import { ORPCError } from "@orpc/server";
 import { attachHermesSettingsSnapshot } from "./group-model-pin.js";
@@ -372,7 +373,7 @@ export function createLearningService(deps: {
       await requireSpaceOwner(deps.prisma, actor);
       const config = SpaceLearningConfigInput.parse(input);
 
-      return deps.prisma.$transaction(async (tx) => {
+      const refreshInsights = await deps.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "Space" WHERE id = ${actor.spaceId} FOR UPDATE`;
         const previous = await tx.spaceLearningConfig.findUnique({
           where: { spaceId: actor.spaceId },
@@ -444,9 +445,7 @@ export function createLearningService(deps: {
           previous.maxOutputTokens === data.maxOutputTokens &&
           previous.maxOutputChars === data.maxOutputChars;
 
-        if (same) {
-          return settings(actor);
-        }
+        if (same) return false;
 
         await tx.spaceLearningConfig.upsert({
           where: { spaceId: actor.spaceId },
@@ -454,14 +453,20 @@ export function createLearningService(deps: {
           update: data,
         });
 
-        if (config.insightsEnabled && previous?.insightsEnabled === false)
+        return insights && previous?.insightsEnabled === false;
+      });
+      if (refreshInsights) {
+        try {
           await deps.jobs.enqueue({
             name: "learning.insights",
             payload: { spaceId: actor.spaceId },
             replaceKey: `learning.insights:${actor.spaceId}`,
           });
-        return settings(actor);
-      });
+        } catch (error) {
+          getLogger().error("learning.insights enqueue error", error);
+        }
+      }
+      return settings(actor);
     },
     async list(actor: Actor, botId?: string) {
       await learningMember(deps.prisma, { spaceId: actor.spaceId, userId: actor.userId }, botId);
