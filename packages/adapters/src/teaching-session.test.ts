@@ -1,3 +1,4 @@
+import { runContinueJob } from "@ardurbot/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import {
@@ -135,7 +136,7 @@ describe("expireTaughtSkillTeaching", () => {
     expect(deps.jobs.cancel).not.toHaveBeenCalled();
   });
 
-  it("retries leftover computer release after the session is already a draft", async () => {
+  it("resumes the released run before sleep when retrying a draft's computer release", async () => {
     const { deps, tx } = recordingDeps(
       skillRow({
         status: "draft",
@@ -154,11 +155,17 @@ describe("expireTaughtSkillTeaching", () => {
         controlHolder: "user",
         controlBotId: "bot-1",
         controlLeaseId: "lease-1",
+        controlRunId: "run-1",
       },
     };
     deps.prisma.bot.findUnique = vi.fn().mockResolvedValue(bot);
+    deps.events.finalizeComputerControlRelease.mockResolvedValue({ runId: "run-1" });
     await expireTaughtSkillTeaching(deps as never, "skill-1");
     expect(deps.jobs.cancel).toHaveBeenCalledWith("computer.control-expire:computer-1:lease-1");
+    expect(deps.jobs.enqueue.mock.calls).toEqual([
+      [runContinueJob("run-1")],
+      [expect.objectContaining({ name: "computer.sleep" })],
+    ]);
     expect(tx.event.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -197,15 +204,20 @@ describe("expireTaughtSkillTeaching", () => {
         controlHolder: "user",
         controlBotId: "bot-1",
         controlLeaseId: "lease-1",
+        controlRunId: "run-1",
       },
     };
     deps.prisma.bot.findUnique = vi.fn().mockResolvedValue(bot);
+    deps.events.finalizeComputerControlRelease.mockResolvedValue({ runId: null });
     deps.sandbox.setScreenControl = vi
       .fn()
       .mockRejectedValue(new MissingComputerProviderError("e2b"));
     await expireTaughtSkillTeaching(deps as never, "skill-1");
     expect(deps.jobs.cancel).toHaveBeenCalledWith("computer.control-expire:computer-1:lease-1");
     expect(deps.events.finalizeComputerControlRelease).toHaveBeenCalled();
+    expect(deps.jobs.enqueue.mock.calls).toEqual([
+      [expect.objectContaining({ name: "computer.sleep" })],
+    ]);
     expect(tx.event.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -239,6 +251,7 @@ describe("expireTaughtSkillTeaching", () => {
     await expireTaughtSkillTeaching(deps as never, "skill-1");
     expect(deps.jobs.cancel).not.toHaveBeenCalled();
     expect(deps.events.finalizeComputerControlRelease).not.toHaveBeenCalled();
+    expect(deps.jobs.enqueue).not.toHaveBeenCalled();
   });
 
   it("does not republish draft events once they already exist", async () => {
