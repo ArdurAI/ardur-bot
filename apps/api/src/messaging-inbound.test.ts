@@ -1,3 +1,10 @@
+import { messagingDeliverJob } from "@ardurbot/adapter-kit";
+import {
+  ChatSdkMessagingSurface,
+  createEmulatedSendbluePlatform,
+  MESSAGING_DM_OUTBOUND_CAP,
+  SendBlueEmulator,
+} from "@ardurbot/adapters";
 import { describe, expect, it, vi } from "vitest";
 import {
   createMessagingInboundHandler,
@@ -565,6 +572,35 @@ describe("createMessagingInboundHandler DM routing", () => {
       }),
     );
     expect(deps.sendUserMessage).not.toHaveBeenCalled();
+    expect(deps.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("drains held DMs after a content-free Sendblue reply lifts the cap without waking the bot", async () => {
+    const deps = createDeps({
+      identity: {
+        id: "mi-1",
+        provider: "sendblue",
+        address: dmEvent.from,
+        outboundSinceInbound: MESSAGING_DM_OUTBOUND_CAP,
+      },
+    });
+    const emulator = new SendBlueEmulator();
+    const surface = new ChatSdkMessagingSurface([createEmulatedSendbluePlatform(emulator)]);
+    const handle = createMessagingInboundHandler(deps);
+    surface.onInbound(async (event) => {
+      if (event.type === "message") await handle(event);
+    });
+    const response = await surface.handleWebhook(
+      "sendblue",
+      emulator.buildInboundRequest({ fromNumber: dmEvent.from, content: "", handle: "tapback" }),
+    );
+    expect(response?.status).toBe(200);
+    expect(deps.prisma.messagingIdentity.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ outboundSinceInbound: 0 }) }),
+    );
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+    expect(deps.enqueue).toHaveBeenCalledExactlyOnceWith(messagingDeliverJob());
+    expect(deps.prisma.messagingIdentity.update).toHaveBeenCalledBefore(deps.enqueue);
   });
 
   it("does not enqueue when the message created no run", async () => {

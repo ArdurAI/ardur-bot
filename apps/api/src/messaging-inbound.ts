@@ -1,5 +1,6 @@
 import type { JobPublisher, MessagingInboundMessage } from "@ardurbot/adapter-kit";
 import { messagingDeliverJob, runContinueJob } from "@ardurbot/adapter-kit";
+import { MESSAGING_DM_OUTBOUND_CAP } from "@ardurbot/adapters";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { parseMessagingCommand, sanitizeMessagingLabel } from "@ardurbot/core";
 import type {
@@ -93,6 +94,11 @@ async function handleDirectEvent(
       where: { id: existing.id },
       data: { outboundSinceInbound: 0, lastInboundAt: new Date(), dmThreadId: event.threadId },
     });
+    if (
+      existing.provider === "sendblue" &&
+      existing.outboundSinceInbound >= MESSAGING_DM_OUTBOUND_CAP
+    )
+      await enqueueDeliverJob(deps);
     if (!text) return;
     // Owner commands are only parsed in the verified 1:1 conversation.
     const command = parseMessagingCommand(event.content);
@@ -452,7 +458,7 @@ async function writeConfirmation(
 
 async function enqueueDeliverJob(deps: MessagingInboundDeps): Promise<void> {
   await deps.jobs.enqueue(messagingDeliverJob()).catch((error) => {
-    getLogger().error("messaging confirmation enqueue error", error);
+    getLogger().error("messaging delivery enqueue error", error);
   });
 }
 

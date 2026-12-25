@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
+const updateGoalPlan = vi.hoisted(() => vi.fn());
 const settleGoalPlanStep = vi.hoisted(() => vi.fn());
 const recordGoalPlanStepOutcome = vi.hoisted(() => vi.fn());
 vi.mock("@ardurbot/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ardurbot/db")>()),
+  updateGoalPlan,
   settleGoalPlanStep,
   recordGoalPlanStepOutcome,
 }));
@@ -36,28 +38,34 @@ const goal = {
   untilAt: "2030-01-02T00:00:00.000Z",
   createdAt: "2030-01-01T00:00:00.000Z",
   stoppedAt: null,
-  plan: { revision: 4, steps: [] },
+  plan: { revision: 5, steps: [] },
 };
 
-describe("goal plan step RPCs", () => {
+describe("goal plan RPCs", () => {
   beforeEach(() => {
+    updateGoalPlan.mockReset();
     settleGoalPlanStep.mockReset();
     recordGoalPlanStepOutcome.mockReset();
   });
 
   it.each([
-    [
-      "planStep",
-      "cancel",
-      { goalId: "goal-1", stepId: "step-a", baseRevision: 3, action: "cancel" },
-    ],
-    ["planOutcome", "done", { goalId: "goal-1", stepId: "step-a", baseRevision: 3, support: [] }],
+    ["planUpdate", { goalId: "goal-1", baseRevision: 1, steps: [] }],
+    ["planStep", { goalId: "goal-1", stepId: "step-a", baseRevision: 3, action: "cancel" }],
+    ["planOutcome", { goalId: "goal-1", stepId: "step-a", baseRevision: 3, support: [] }],
   ] as const)(
-    "enqueues the coordinator wake after the owner marks a step %s",
-    async (operation, _action, input) => {
-      settleGoalPlanStep.mockResolvedValue(goal);
-      recordGoalPlanStepOutcome.mockResolvedValue(goal);
-      const findUnique = vi.fn(async () => ({ id: "wake-run", status: "queued" }));
+    "%s publishes its own wake even when the reloaded plan is empty or newer",
+    async (operation, input) => {
+      const reloaded = operation === "planUpdate" ? { ...goal, plan: null } : goal;
+      updateGoalPlan.mockResolvedValue(reloaded);
+      settleGoalPlanStep.mockResolvedValue(reloaded);
+      recordGoalPlanStepOutcome.mockResolvedValue(reloaded);
+      const writtenNonce = operation === "planUpdate" ? "goal-plan:goal-1:2" : "goal-plan:goal-1:4";
+      const findUnique = vi.fn(async ({ where }) => {
+        const { clientNonce } = where.spaceId_clientNonce;
+        if (clientNonce === writtenNonce) return { id: "wake-run", status: "queued" };
+        if (clientNonce === "goal-plan:goal-1:5") return { id: "later-wake", status: "queued" };
+        return null;
+      });
       const enqueue = vi.fn(async () => undefined);
       const router = createRouter({
         prisma: { run: { findUnique } },
@@ -83,14 +91,16 @@ describe("goal plan step RPCs", () => {
         { prefix: "/rpc", context },
       );
       expect(response?.status).toBe(200);
+      expect(await response?.json()).toEqual({ json: reloaded });
+      expect(enqueue).toHaveBeenCalledOnce();
+      expect(enqueue).toHaveBeenCalledWith(runContinueJob("wake-run"));
       expect(findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            spaceId_clientNonce: { spaceId: "space-1", clientNonce: "goal-plan:goal-1:4" },
+            spaceId_clientNonce: { spaceId: "space-1", clientNonce: writtenNonce },
           },
         }),
       );
-      expect(enqueue).toHaveBeenCalledWith(runContinueJob("wake-run"));
     },
   );
 });

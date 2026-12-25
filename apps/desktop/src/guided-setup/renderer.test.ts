@@ -104,6 +104,31 @@ async function mount(bridge: ArdurBotSetup) {
 }
 
 describe("guided setup document", () => {
+  it("does not report a failed first read once a change event has delivered the state", async () => {
+    const fake = fakeBridge(snapshot("running"));
+    const read = Promise.withResolvers<SetupSnapshot>();
+    fake.guided.snapshot.mockReturnValueOnce(read.promise);
+    const view = await mount(fake.bridge);
+    try {
+      await act(async () => fake.publish({ ...snapshot("running"), sequence: 2 }));
+      await act(async () => read.reject(new Error("gone")));
+      expect(view.host.textContent).not.toContain("Could not load setup");
+    } finally {
+      await view.cleanup();
+    }
+  });
+
+  it("reports a failed first read when nothing else has arrived", async () => {
+    const fake = fakeBridge(snapshot("running"));
+    fake.guided.snapshot.mockRejectedValueOnce(new Error("gone"));
+    const view = await mount(fake.bridge);
+    try {
+      expect(view.host.textContent).toContain("Could not load setup");
+    } finally {
+      await view.cleanup();
+    }
+  });
+
   it("initializes the startup choice from the enabled native preference", async () => {
     const initial = snapshot("succeeded");
     initial.currentStep = "services";
