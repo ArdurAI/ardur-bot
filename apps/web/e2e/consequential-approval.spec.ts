@@ -59,21 +59,26 @@ test("actions run by default while optional confirmations live in advanced user 
   const allowOnce = page.getByRole("button", { name: "Allow once", exact: true });
   const alwaysAllow = page.getByRole("button", { name: "Always allow this tool", exact: true });
   const deny = page.getByRole("button", { name: "Deny", exact: true });
+  await expect(allowOnce).toBeVisible();
   await expect(alwaysAllow).toBeVisible();
   await expect(deny).toBeVisible();
-  const allowBox = await allowOnce.boundingBox();
-  const alwaysBox = await alwaysAllow.boundingBox();
-  const denyBox = await deny.boundingBox();
-  expect(allowBox).toBeTruthy();
-  expect(alwaysBox).toBeTruthy();
-  expect(denyBox).toBeTruthy();
-  expect(alwaysBox!.y).toBeGreaterThan(allowBox!.y + allowBox!.height - 2);
-  expect(denyBox!.y).toBeGreaterThan(alwaysBox!.y + alwaysBox!.height - 2);
+  const optionList = allowOnce.locator("..");
+  await expect(optionList.locator("button")).toHaveText([
+    "Allow once",
+    "Always allow this tool",
+    "Deny",
+  ]);
+
+  // A progress row can scroll the transcript between reads. Measure the whole list in one frame.
+  const { boxes, listWidth } = await optionList.evaluate((list) => ({
+    boxes: Array.from(list.querySelectorAll("button"), (button) => button.getBoundingClientRect()),
+    listWidth: list.getBoundingClientRect().width,
+  }));
+  const [allowBox, alwaysBox, denyBox] = boxes;
+  expect(alwaysBox!.top).toBeGreaterThan(allowBox!.bottom - 2);
+  expect(denyBox!.top).toBeGreaterThan(alwaysBox!.bottom - 2);
   expect(Math.abs(allowBox!.x - alwaysBox!.x)).toBeLessThan(2);
-  const optionList = allowOnce.locator("xpath=ancestor::div[contains(@class,'space-y-1.5')][1]");
-  const listBox = await optionList.boundingBox();
-  expect(listBox).toBeTruthy();
-  expect(Math.abs(allowBox!.width - listBox!.width)).toBeLessThan(2);
+  expect(Math.abs(allowBox!.width - listWidth)).toBeLessThan(2);
   await captureScreenshot(page, testInfo, "53-action-confirmation-pending");
 
   await page.getByRole("button", { name: "Deny", exact: true }).click();
