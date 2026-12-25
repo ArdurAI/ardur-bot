@@ -8,7 +8,7 @@ import type {
 import { integrationToolsNeedReview } from "@ardurbot/contracts";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../../lib/rpc";
 import { ToolPermissions } from "../manage/ToolPermissions";
 import { BotToolReview } from "./BotToolReview";
@@ -47,14 +47,18 @@ export function McpToolReview({
   const [reviewBotId, setReviewBotId] = useState<string>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const loadRevision = useRef(0);
   const load = async () => {
+    const revision = ++loadRevision.current;
     setError(false);
     setManifest(null);
     try {
       const manifest = await rpc.mcp.servers.tools({ serverId: server.id });
+      if (revision !== loadRevision.current) return;
       const current = (await rpc.mcp.assignments.all()).filter(
         (entry) => entry.serverId === server.id,
       );
+      if (revision !== loadRevision.current) return;
       setOverrides(
         current.map((entry) => ({
           botId: entry.botId,
@@ -64,16 +68,20 @@ export function McpToolReview({
         })),
       );
       const latest = (await rpc.mcp.servers.list()).find((entry) => entry.id === server.id);
+      if (revision !== loadRevision.current) return;
       setToolIds(latest?.spaceAllowedTools ?? []);
       setSpaceToolPolicies(latest?.spaceToolPolicies ?? {});
       setSavedPolicies(latest?.spaceToolPolicies ?? {});
       setManifest(manifest);
     } catch {
-      setError(true);
+      if (revision === loadRevision.current) setError(true);
     }
   };
   useEffect(() => {
     void load();
+    return () => {
+      loadRevision.current += 1;
+    };
   }, [server.id]);
   async function save() {
     setBusy(true);

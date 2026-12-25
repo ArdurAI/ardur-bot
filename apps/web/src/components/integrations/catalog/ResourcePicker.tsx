@@ -5,7 +5,7 @@ import type {
 } from "@ardurbot/contracts";
 import { Button, Input } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../../lib/rpc";
 
 export function ResourcePicker({
@@ -26,31 +26,55 @@ export function ResourcePicker({
   const [error, setError] = useState(false);
   const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState("");
+  const revision = useRef(0);
+  function selectTool(id: string) {
+    revision.current += 1;
+    setSelected(id);
+    setArgs({});
+    setChoices([]);
+    setSearched(false);
+    setBusy(false);
+    setError(false);
+  }
   async function load() {
+    const mine = revision.current;
     try {
-      setTools(await rpc.integrations.resourceTools({ connectionId, kind }));
+      const next = await rpc.integrations.resourceTools({ connectionId, kind });
+      if (mine !== revision.current) return;
+      setTools(next);
       setError(false);
     } catch {
-      setError(true);
+      if (mine === revision.current) setError(true);
     }
   }
   useEffect(() => {
+    setTools([]);
+    selectTool("");
     void load();
+    return () => {
+      revision.current += 1;
+    };
   }, [connectionId, kind]);
   const tool = tools.find((entry) => entry.id === selected) ?? tools[0];
   async function search() {
     if (!tool) return;
+    const mine = revision.current;
     setBusy(true);
     setError(false);
     try {
-      setChoices(
-        await rpc.integrations.searchResources({ connectionId, kind, toolId: tool.id, args }),
-      );
+      const results = await rpc.integrations.searchResources({
+        connectionId,
+        kind,
+        toolId: tool.id,
+        args,
+      });
+      if (mine !== revision.current) return;
+      setChoices(results);
       setSearched(true);
     } catch {
-      setError(true);
+      if (mine === revision.current) setError(true);
     } finally {
-      setBusy(false);
+      if (mine === revision.current) setBusy(false);
     }
   }
   return (
@@ -76,12 +100,7 @@ export function ResourcePicker({
                     key={entry.id}
                     variant="outline"
                     aria-pressed={tool.id === entry.id}
-                    onClick={() => {
-                      setSelected(entry.id);
-                      setArgs({});
-                      setChoices([]);
-                      setSearched(false);
-                    }}
+                    onClick={() => selectTool(entry.id)}
                   >
                     {entry.id}
                   </Button>
