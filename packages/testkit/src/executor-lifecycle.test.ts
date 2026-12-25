@@ -1407,8 +1407,10 @@ describeIntegration("run executor lifecycle", () => {
       },
     );
 
-    it("does not alternate two steering batches when a fresh follow-up also fails to boot", async () => {
-      const { seeded, continuationRunId } = await seedBusyRunWithMidRunMessage("boot-fresh");
+    it.each(bootFailures)("enqueues one job across two failed boots ($label)", async (failure) => {
+      const { seeded, continuationRunId } = await seedBusyRunWithMidRunMessage(
+        `boot-fresh-${failure.label}`,
+      );
       const fresh = await sendUserText(seeded, "Check this too");
       expect(fresh.runId).toBe(continuationRunId);
 
@@ -1425,13 +1427,17 @@ describeIntegration("run executor lifecycle", () => {
         if (!own) return enqueue(job);
         runIds.push(runId);
       });
-      const provision = failProvision(runIds, new Error("connect ENOENT /var/run/docker.sock"));
+      const provision = failProvision(runIds, failure.error);
       try {
         await handles.executor.continueRun(continuationRunId, "boot-worker");
         expect(await runStatus(continuationRunId)).toBe("failed");
-        expect(runIds).toHaveLength(2);
-        await handles.executor.continueRun(runIds[1]!, "fresh-worker");
-        expect(await runStatus(runIds[1]!)).toBe("failed");
+        const next = await handles.prisma.run.findFirstOrThrow({
+          where: { botId: seeded.bot.id, sourceMessageId: fresh.messageId, status: "queued" },
+          select: { id: true },
+        });
+        expect(runIds).toEqual([continuationRunId, next.id]);
+        await handles.executor.continueRun(next.id, "fresh-worker");
+        expect(await runStatus(next.id)).toBe("failed");
         expect(runIds).toHaveLength(2);
         expect(provision.attempts).toEqual(runIds);
         expect(await handles.prisma.run.count({ where: { botId: seeded.bot.id } })).toBe(3);
