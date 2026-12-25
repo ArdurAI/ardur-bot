@@ -1,6 +1,7 @@
 import {
   type AdapterContext,
   type AgentHomeStore,
+  type BackgroundJob,
   type ComputerRef,
   computerSleepJob,
   type JobPublisher,
@@ -18,6 +19,7 @@ import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
 
 export const DEFAULT_SANDBOX_IDLE_MS = 10 * 60 * 1000;
+const SLEEP_PUBLISH_RETRY_MS = [250, 1_000] as const;
 const BACKGROUND_WORK_IDLE_SENTINEL = "ardurbot-background-idle";
 // The launcher, cancel, and idle probe must share one directory. TMPDIR is not that
 // directory: a shell can see a different TMPDIR than the probe.
@@ -213,17 +215,28 @@ export async function scheduleComputerSleep(
   computerId: string,
 ): Promise<void> {
   if (!computerId) return;
-  try {
+  const logError = (error: unknown) => getLogger().error("computer sleep scheduling", error);
+  async function publish(attempt: number, retryJob?: BackgroundJob): Promise<void> {
     const computer = await deps.prisma.computer.findUnique({
       where: { id: computerId },
       select: { sleepFailureReason: true },
     });
     if (!computer || computer.sleepFailureReason) return;
-    await deps.jobs.enqueue(computerSleepJob(computerId, new Date(Date.now() + sandboxIdleMs())));
-  } catch (error) {
-    // Scheduling is upkeep, not part of the foreground computer operation.
-    getLogger().error("computer sleep scheduling", error);
+    const job = retryJob ?? computerSleepJob(computerId, new Date(Date.now() + sandboxIdleMs()));
+    try {
+      await deps.jobs.enqueue(job);
+    } catch (error) {
+      const delay = SLEEP_PUBLISH_RETRY_MS[attempt];
+      if (delay === undefined) throw error;
+      // Fill a missing timer without replacing one set by newer activity during backoff.
+      const timer = setTimeout(() => {
+        void publish(attempt + 1, { ...job, preserveRunAt: true }).catch(logError);
+      }, delay);
+      timer.unref?.();
+    }
   }
+
+  await publish(0).catch(logError);
 }
 
 export async function touchRunningComputer(
