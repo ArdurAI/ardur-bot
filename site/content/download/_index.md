@@ -63,7 +63,7 @@ how each release updates the cask.
 
 ## Build from source
 
-You need Node.js 22.22.2+ (22.x line), Node.js 24.x, or Node.js 26+; pnpm 9; and Docker.
+You need Node.js 22.23.4+ (22.x line), Node.js 24.x, or Node.js 26+; pnpm 9; and Docker.
 
 ```sh
 git clone {{ .Site.Params.repoURL }}.git

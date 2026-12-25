@@ -172,7 +172,7 @@ The install script removes the app's download quarantine flag after copying it. 
 
 <!-- site-facts:from-source:start -->
 <!-- Generated from site/data/product.json by pnpm site:facts; edit that file. -->
-You need Node.js 22.22.2 or newer in the 22.x line,
+You need Node.js 22.23.4 or newer in the 22.x line,
 Node.js 24.x, or Node.js 26+; pnpm 9; and Docker. Node.js 23.x and 25.x are not supported.
 
 ```sh

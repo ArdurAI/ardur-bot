@@ -12,7 +12,7 @@ then use the same Devices scopes and revocation as a phone. No separate token or
 ## Build and install
 
 The CLI is currently built from source, not published as a registry package.
-Use the repository's supported Node version (22.22.2 or newer) and pnpm:
+Use the repository's supported Node version (22.23.4 or newer) and pnpm:
 
 ```sh
 pnpm install --frozen-lockfile
