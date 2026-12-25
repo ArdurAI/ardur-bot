@@ -34,23 +34,27 @@ function MemoryPageContent({
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++generation.current;
-    const [page, settings, inbox] = await Promise.all([
-      rpc.memory.list({ scope: "user" }, { context: { spaceId } }),
-      rpc.learning.settings(undefined, { context: { spaceId } }),
-      rpc.learning.list({}, { context: { spaceId } }),
-    ]);
-    if (current !== generation.current) return;
-    setDocuments(page.items);
-    setCursor(page.nextCursor);
-    setSettings(settings);
-    setProposals(inbox.proposals.filter((proposal) => proposal.type === "memory"));
-    setError(false);
+    try {
+      const [page, settings, inbox] = await Promise.all([
+        rpc.memory.list({ scope: "user" }, { context: { spaceId } }),
+        rpc.learning.settings(undefined, { context: { spaceId } }),
+        rpc.learning.list({}, { context: { spaceId } }),
+      ]);
+      if (current !== generation.current) return;
+      setDocuments(page.items);
+      setCursor(page.nextCursor);
+      setSettings(settings);
+      setProposals(inbox.proposals.filter((proposal) => proposal.type === "memory"));
+      setError(false);
+    } catch {
+      if (current === generation.current) setError(true);
+    }
   }, [spaceId]);
   useEffect(() => {
     setSettings(null);
     setDocuments([]);
     setProposals([]);
-    void refresh().catch(() => setError(true));
+    void refresh();
     return () => {
       generation.current++;
     };
@@ -84,7 +88,7 @@ function MemoryPageContent({
       {error ? (
         <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
           <Trans>Could not load memory.</Trans>
-          <Button variant="outline" onClick={() => void refresh().catch(() => setError(true))}>
+          <Button variant="outline" onClick={() => void refresh()}>
             <Trans>Retry</Trans>
           </Button>
         </div>
@@ -112,8 +116,7 @@ function MemoryPageContent({
             setProposals((current) =>
               current.map((item) => (item.id === updated.id ? updated : item)),
             );
-            if (updated.status === "applied" || updated.status === "reverted")
-              void refresh().catch(() => setError(true));
+            if (updated.status === "applied" || updated.status === "reverted") void refresh();
           }}
         />
         <MemoryComposer propose={proposeEdit} onProposals={receive} />

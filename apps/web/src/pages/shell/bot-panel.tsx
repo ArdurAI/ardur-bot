@@ -536,10 +536,16 @@ export function BotSettings({
     }) => Promise<void>
   >(async () => undefined);
   useEffect(() => {
+    let cancelled = false;
     void rpc.voice
       .voices({})
-      .then(setVoices)
-      .catch(() => setVoices([]));
+      .catch(() => [])
+      .then((voices) => {
+        if (!cancelled) setVoices(voices);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const effectiveProvider = modelKey

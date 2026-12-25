@@ -74,6 +74,29 @@ it("shows the generic warning on other platforms", async () => {
   await act(async () => root.unmount());
 });
 
+it("ignores a late account read after the saved host choice arrives", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let resolve!: (value: Me) => void;
+  api.me.mockReturnValueOnce(
+    new Promise<Me>((done) => {
+      resolve = done;
+    }),
+  );
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  try {
+    await act(async () => root.render(<HostComputerPrompt />));
+    await act(async () =>
+      root.render(<HostComputerPrompt initialMe={{ ...me, computerHost: "docker" }} />),
+    );
+    await act(async () => resolve(me));
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("stays closed when the choice was already made", async () => {
   const { element, root } = await (async () => {
     const element = document.createElement("div");
