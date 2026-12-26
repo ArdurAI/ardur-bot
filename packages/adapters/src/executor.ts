@@ -7916,7 +7916,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ? { runtimeProblem: setupError.problem.code }
                 : {}),
             });
-          if (finalized && !finalized.continuationRunId && deps.notifications) {
+          if (finalized !== false && finalized.continuationRunId) {
+            await deps.jobs
+              .enqueue(runContinueJob(finalized.continuationRunId))
+              .catch((error) => getLogger().error("steering continuation enqueue", error));
+          } else if (finalized && deps.notifications) {
             const bot = await deps.prisma.bot.findUnique({
               where: { id: run.botId },
               select: { name: true },
