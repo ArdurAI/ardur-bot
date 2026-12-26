@@ -1,5 +1,5 @@
 import type { JobPublisher } from "@ardurbot/adapter-kit";
-import { evidenceSealJob } from "@ardurbot/adapter-kit";
+import { evidenceSealJob, runContinueJob } from "@ardurbot/adapter-kit";
 import type { DispatchInput, DispatchState, DispatchReceipt as Receipt } from "@ardurbot/contracts";
 import {
   ALL_DEVICE_SCOPES,
@@ -422,6 +422,11 @@ export async function admitDispatch(
     }),
   );
 }
+
+function dispatchStopTargets(taskId: string) {
+  return [{ taskId }, { remoteRootTaskId: taskId }, { delegationRootTaskId: taskId }];
+}
+
 export async function requestDispatchStop(
   prisma: PrismaClient,
   grant: DeviceGrant,
@@ -471,7 +476,7 @@ export async function requestDispatchStop(
     });
     await tx.run.updateMany({
       where: {
-        OR: [{ taskId }, { remoteRootTaskId: taskId }, { delegationRootTaskId: taskId }],
+        OR: dispatchStopTargets(taskId),
         spaceId: grant.spaceId,
         userId: grant.userId,
         status: { in: ACTIVE },
@@ -482,6 +487,43 @@ export async function requestDispatchStop(
     return { cancelRequested: true as const };
   });
 }
+
+/** After commit, wake idle waits as well as the original device or chat target. */
+export async function wakeStoppedRuns(
+  { prisma, jobs }: { prisma: PrismaClient; jobs: JobPublisher },
+  { spaceId, userId }: Pick<DeviceGrant, "spaceId" | "userId">,
+  target: { rootTaskId: string } | { taskId: string; runId?: string },
+) {
+  const waiting = { status: { in: ["waiting_input", "waiting_takeover"] } };
+  const filter =
+    "rootTaskId" in target
+      ? {
+          OR: [{ taskId: target.rootTaskId }, { delegationRootTaskId: target.rootTaskId }],
+          ...waiting,
+        }
+      : {
+          OR: dispatchStopTargets(target.taskId),
+          AND: target.runId ? waiting : { OR: [{ taskId: target.taskId }, waiting] },
+        };
+  const runs = await prisma.run.findMany({
+    where: {
+      spaceId,
+      userId,
+      cancelRequestedAt: { not: null },
+      cancelConfirmedAt: null,
+      ...filter,
+    },
+    select: { id: true },
+  });
+  const ids = new Set(runs.map((run) => run.id));
+  if ("runId" in target && target.runId) ids.add(target.runId);
+  const results = await Promise.allSettled(
+    [...ids].map(async (id) => jobs.enqueue(runContinueJob(id))),
+  );
+  for (const result of results)
+    if (result.status === "rejected") getLogger().error("stop wake enqueue", result.reason);
+}
+
 /** Only the executor calls this after its active work has unwound. */
 export async function confirmDispatchStop(
   prisma: PrismaClient,

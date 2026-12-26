@@ -35,10 +35,29 @@ function fixture() {
     },
     messagingTaskOrigin: { findFirst: vi.fn(async () => ({ taskId: "task" })) },
   };
-  const db = { ...tx, $transaction: vi.fn(async (fn) => fn(tx)) } as unknown as PrismaClient;
+  const db = {
+    ...tx,
+    $connect: vi.fn(),
+    $transaction: vi.fn(async (fn) => fn(tx)),
+  } as unknown as PrismaClient;
   return { db, tx };
 }
 describe("durable chat ingress and routes", () => {
+  it("queues the stop receipt once when the transaction also supports nested transactions", async () => {
+    const f = fixture();
+    const nested = vi.fn().mockRejectedValue(new Error("Unexpected nested transaction"));
+    Object.assign(f.tx, { $transaction: nested });
+    await enqueueChat(f.db, {
+      key: "stop-reply",
+      installationId: "installation",
+      destination: event,
+      card: { text: "Stop requested." },
+    });
+    expect(f.db.$transaction).toHaveBeenCalledOnce();
+    expect(nested).not.toHaveBeenCalled();
+    expect(f.tx.chatOutbox.upsert).toHaveBeenCalledOnce();
+  });
+
   it("deduplicates provider events across receiver restarts and rejects changed payloads", async () => {
     const f = fixture();
     await acceptChatEvent(f.db, "installation", event);

@@ -19,6 +19,7 @@ import {
   redeemChannelPairing,
   requestDispatchStop,
   requireDispatchEnabled,
+  wakeStoppedRuns,
 } from "@ardurbot/db";
 import { approvalRequestRoute, validateDeviceApproval } from "../remote-execution.js";
 import { admitRoutedDispatch as admitDispatch } from "../routing/dispatch.js";
@@ -168,7 +169,7 @@ export function createMessagingDispatch(deps: {
         const target = await findChatReplyTask(prisma, installation.id, grant.id, event);
         if (event.text.trim().toLowerCase() === "stop" && target) {
           await requestDispatchStop(prisma, grant, target.taskId);
-          await deps.jobs.enqueue(runContinueJob(target.runId)).catch(() => undefined);
+          await wakeStoppedRuns(deps, grant, target);
           // Only the executor's confirmed DispatchSummary may say Stopped.
           await reply(installation, event, "Stop requested.");
           return;
