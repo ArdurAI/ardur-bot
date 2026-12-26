@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Prisma } from "./client.js";
+import type { Prisma, PrismaClient } from "./client.js";
 import { appendEventInTransaction } from "./events.js";
 import type { CreateThreadMessageInput } from "./messages.js";
-import { createThreadMessageInTransaction } from "./messages.js";
+import { createThreadMessage, createThreadMessageInTransaction } from "./messages.js";
 
 function transaction() {
   return {
@@ -103,8 +103,31 @@ function replyPlaceStore(run: { status?: string; threadId?: string } = {}) {
     );
   const save = (input: Omit<CreateThreadMessageInput, "threadId">) =>
     transaction((tx) => createThreadMessageInTransaction(tx, { threadId: "thread-1", ...input }));
-  return { state, streamText, save, lastClient: () => last! };
+  return { state, transaction, streamText, save, lastClient: () => last! };
 }
+
+describe("createThreadMessage", () => {
+  it("allocates a fresh position and saves one message after a write conflict", async () => {
+    const failed = transaction();
+    failed.message.create.mockRejectedValueOnce(
+      Object.assign(new Error("write conflict"), { code: "P2034" }),
+    );
+    const store = replyPlaceStore();
+    const $transaction = vi
+      .fn(store.transaction)
+      .mockImplementationOnce((work) => work(failed as unknown as Prisma.TransactionClient));
+    const prisma = { $transaction } as unknown as PrismaClient;
+    const message = await createThreadMessage(prisma, {
+      threadId: "thread-1",
+      role: "system",
+      blocks: [{ kind: "meta", text: "Group invitation" }],
+    });
+    expect($transaction).toHaveBeenCalledTimes(2);
+    expect(message.seq).toBe(5);
+    expect(store.state.seqs).toEqual([5]);
+    expect(store.state.nextMessageSeq).toBe(6);
+  });
+});
 
 describe("createThreadMessageInTransaction", () => {
   it("allows an automated bot message to opt out of unread without changing the default", async () => {
