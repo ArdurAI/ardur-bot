@@ -27,6 +27,7 @@ export default function WorkspaceTasksScreen() {
   const [steering, setSteering] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const currentBot = useRef(botId);
+  const requestId = useRef(0);
   currentBot.current = botId;
   useEffect(() => {
     setSnapshot(null);
@@ -34,10 +35,11 @@ export default function WorkspaceTasksScreen() {
     setStopping(new Set());
   }, [botId]);
   const refresh = useCallback(async () => {
-    if (!botId) return;
+    if (!botId || currentBot.current !== botId) return;
+    const current = ++requestId.current;
     try {
       const result = await rpc<WorkspaceTasks>("workspace/tasks", { botId });
-      if (currentBot.current === botId) {
+      if (current === requestId.current && currentBot.current === botId) {
         setSnapshot(result);
         setStopping(
           (current) => new Set([...current].filter((id) => workspaceStopStillPending(result, id))),
@@ -45,7 +47,7 @@ export default function WorkspaceTasksScreen() {
         setError(false);
       }
     } catch {
-      if (currentBot.current === botId) setError(true);
+      if (current === requestId.current && currentBot.current === botId) setError(true);
     }
   }, [botId]);
   useFocusEffect(
@@ -59,6 +61,7 @@ export default function WorkspaceTasksScreen() {
       void tick();
       return () => {
         stopped = true;
+        requestId.current++;
         if (timer) clearTimeout(timer);
       };
     }, [refresh]),

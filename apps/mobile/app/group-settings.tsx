@@ -29,11 +29,15 @@ import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 
 export default function GroupSettingsScreen() {
+  const { groupId } = useLocalSearchParams<{ groupId: string }>();
+  return <GroupSettings key={groupId} groupId={groupId} />;
+}
+
+function GroupSettings({ groupId }: { groupId: string }) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
   const router = useRouter();
-  const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const [group, setGroup] = useState<MobileGroup | null>(null);
   // The last group the drafts were reconciled against. It advances synchronously wherever the
   // group is set, so two saves that finish before a render each compare against the previous one.
@@ -117,6 +121,7 @@ export default function GroupSettingsScreen() {
 
   useEffect(() => {
     if (!groupId) return;
+    let active = true;
     void Promise.all([
       rpc<MobileGroup[]>("groups/list").then(
         (groups) => groups.find((row) => row.id === groupId) ?? null,
@@ -124,6 +129,7 @@ export default function GroupSettingsScreen() {
       rpc<MobileBot[]>("bots/list"),
     ])
       .then(([nextGroup, nextBots]) => {
+        if (!active) return;
         if (!nextGroup) throw new Error(t("Group not found"));
         baseline.current = nextGroup;
         setGroup(nextGroup);
@@ -133,7 +139,12 @@ export default function GroupSettingsScreen() {
         setMaxConcurrentRuns(parseRoomPolicy(nextGroup.roomPolicy).maxConcurrentRuns);
         setBots(nextBots.filter((bot) => !bot.archivedAt));
       })
-      .catch((err) => setError(err instanceof Error ? err.message : t("Could not load group")));
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : t("Could not load group"));
+      });
+    return () => {
+      active = false;
+    };
   }, [groupId]);
 
   useEffect(() => {

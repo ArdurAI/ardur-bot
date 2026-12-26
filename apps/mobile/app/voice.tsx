@@ -56,13 +56,17 @@ export default function VoiceSettings() {
   const [notice, setNotice] = useState<string | null>(null);
   const deviceVoiceRevision = useRef(0);
   const deviceVoiceSaveInFlight = useRef(false);
+  const loadRevision = useRef(0);
 
   const load = useCallback(async (nextProvider?: string) => {
+    const revision = ++loadRevision.current;
+    if (nextProvider) setLoading(false);
     const [nextCatalog, nextCredentials, nextStatus] = await Promise.all([
       rpc<VoiceCatalogEntry[]>("voice/catalog"),
       rpc<VoiceCredential[]>("voice/credentials"),
       rpc<VoiceStatus>("voice/status"),
     ]);
+    if (revision !== loadRevision.current) return;
     const selected = nextProvider || nextStatus.provider || nextCatalog[0]?.id || "";
     setCatalog(nextCatalog);
     setCredentials(nextCredentials);
@@ -70,16 +74,16 @@ export default function VoiceSettings() {
     setProvider(selected);
     const cred = nextCredentials.find((entry) => entry.provider === selected);
     setVoiceId(cred?.voiceId ?? "");
-    if (cred) {
-      setVoices(await rpc<VoiceInfo[]>("voice/voices", { provider: selected }));
-    } else {
-      setVoices([]);
-    }
+    setVoices([]);
+    if (!cred) return;
+    const list = await rpc<VoiceInfo[]>("voice/voices", { provider: selected });
+    if (revision === loadRevision.current) setVoices(list);
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
+      setError(null);
       const revision = ++deviceVoiceRevision.current;
       void loadDeviceVoiceEnabled()
         .then((value) => {
@@ -94,11 +98,20 @@ export default function VoiceSettings() {
           setDeviceVoiceReady(true);
           setError(err instanceof Error ? err.message : t("Could not load voice settings"));
         });
-      void load()
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : t("Could not load voice settings")),
-        )
-        .finally(() => setLoading(false));
+      const request = load();
+      const current = loadRevision.current;
+      void request
+        .catch((err: unknown) => {
+          if (current === loadRevision.current)
+            setError(err instanceof Error ? err.message : t("Could not load voice settings"));
+        })
+        .finally(() => {
+          if (current === loadRevision.current) setLoading(false);
+        });
+      return () => {
+        deviceVoiceRevision.current++;
+        loadRevision.current++;
+      };
     }, [load, t]),
   );
 
@@ -218,6 +231,12 @@ export default function VoiceSettings() {
               key={entry.id}
               disabled={pending !== null}
               onPress={() => {
+                setError(null);
+                if (provider !== entry.id) {
+                  setVoices([]);
+                  setVoiceId("");
+                  setApiKey("");
+                }
                 setProvider(entry.id);
                 setPending("voice");
                 void load(entry.id)

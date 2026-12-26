@@ -44,8 +44,12 @@ import { loadLearningInsights } from "../lib/learning-insights";
 import { native, useThemedStyles } from "../lib/native";
 
 export default function Learning() {
-  const { t } = useI18n();
   const { botId } = useLocalSearchParams<{ botId?: string }>();
+  return <LearningInbox key={botId} botId={botId} />;
+}
+
+function LearningInbox({ botId }: { botId?: string }) {
+  const { t } = useI18n();
   const styles = useThemedStyles(createStyles);
   const [timeline, setTimeline] = useState<LearningJourneyEntry[] | null>(null);
   const [selectedRevision, setSelectedRevision] = useState<LearningJourneyEntry | null>(null);
@@ -64,13 +68,16 @@ export default function Learning() {
   const [evidence, setEvidence] = useState<ProposalEvidence | null>(null);
   const [conflict, setConflict] =
     useState<Awaited<ReturnType<typeof learningAction>>["conflict"]>();
+  const loadRevision = useRef(0);
   const load = useCallback(async () => {
+    const revision = ++loadRevision.current;
     const [inbox, config, proposal, found] = await Promise.all([
       loadLearning(botId),
       loadLearningSettings(),
       selectedId ? loadLearningProposal(selectedId) : null,
       loadLearningInsights(botId).catch(() => []),
     ]);
+    if (revision !== loadRevision.current) return;
     setInsights(found);
     setItems(inbox.proposals);
     setSelected(proposal);
@@ -80,11 +87,18 @@ export default function Learning() {
   }, [botId, selectedId]);
   useFocusEffect(
     useCallback(() => {
-      void load().catch(() => setError(t("Could not update learning. Try again.")));
+      const request = load();
+      const revision = loadRevision.current;
+      void request.catch(() => {
+        if (revision === loadRevision.current) setError(t("Could not update learning. Try again."));
+      });
       const timer = setInterval(() => {
         if (!busyRef.current) void load().catch(() => undefined);
       }, 15000);
-      return () => clearInterval(timer);
+      return () => {
+        loadRevision.current++;
+        clearInterval(timer);
+      };
     }, [load]),
   );
   /** Shows a close that Reject or Undo left running at once; the reload that follows confirms it. */
@@ -96,11 +110,12 @@ export default function Learning() {
   }
   async function change(action: () => Promise<unknown>) {
     if (busy) return;
+    const revision = ++loadRevision.current;
     setBusy(true);
     setError(null);
     try {
       await action();
-      await load();
+      if (revision === loadRevision.current) await load();
     } catch (caught) {
       setError(actionMessage(caught, t("Could not update learning. Try again.")));
     } finally {
@@ -223,6 +238,11 @@ export default function Learning() {
                     title={t("Proposal")}
                     onPress={() => {
                       setTimeline(null);
+                      if (entry.proposalId !== selectedId) {
+                        setSelected(null);
+                        setEvidence(null);
+                        setConflict(undefined);
+                      }
                       setSelectedId(entry.proposalId!);
                       setOpen(entry.proposalId!);
                     }}
