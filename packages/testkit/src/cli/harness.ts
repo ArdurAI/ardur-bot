@@ -178,6 +178,7 @@ async function main() {
         "apps/api/src/evidence.postgres.test.ts",
         "apps/api/src/device-runs.postgres.test.ts",
         "apps/api/src/scratchpad.postgres.test.ts",
+        "packages/testkit/src/takeover-release-pause.postgres.test.ts",
       ];
       // Each app reconciles all durable work in its database, including intentionally
       // unfinished fixture runs. Clone the pristine migrated schema so one suite
