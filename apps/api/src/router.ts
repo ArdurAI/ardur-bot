@@ -179,6 +179,7 @@ import {
   createRepos,
   createSpaceForMember,
   createThreadMessageInTransaction,
+  DeviceRequestError,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
   findBoundModelCredential,
@@ -243,7 +244,7 @@ import {
   HERMES_INSTALL_BRIDGE,
   HERMES_INSTALL_RUNNING,
 } from "@ardurbot/host-runtime/runtimes/hermes-installer";
-import { getLogger } from "@ardurbot/logging";
+import { getLogContext, getLogger } from "@ardurbot/logging";
 import type { MemoryService } from "@ardurbot/memory";
 import { MemoryRedactionError } from "@ardurbot/memory";
 import type { Router } from "@orpc/server";
@@ -734,6 +735,14 @@ async function goalLinkOrRefuse(
   }
 }
 
+const deviceErrorCodes = new Map([
+  [400, "BAD_REQUEST"],
+  [401, "UNAUTHORIZED"],
+  [403, "FORBIDDEN"],
+  [404, "NOT_FOUND"],
+  [409, "CONFLICT"],
+]);
+
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const board = createBoard(deps);
   const comparisons = createComparisons({
@@ -806,6 +815,27 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   });
   const importOwner = ({ spaceId, userId }: Actor) => ({ spaceId, userId });
 
+  // Apply to the assembled router, including procedures built with their own auth middleware.
+  const api = os.use(async ({ next, path }) => {
+    try {
+      return await next();
+    } catch (error) {
+      if (error instanceof ORPCError) throw error;
+      if (error instanceof IsolationError) {
+        // Override the logger's inherited request and actor identifiers for this event only.
+        getLogger().debug(
+          `rpc ${path.join("/")} not found`,
+          Object.fromEntries(Object.keys(getLogContext()).map((key) => [key, undefined])),
+        );
+        throw new ORPCError("NOT_FOUND");
+      }
+      if (error instanceof DeviceRequestError) {
+        const code = deviceErrorCodes.get(error.status);
+        if (code) throw new ORPCError(code, { message: error.message });
+      }
+      throw error;
+    }
+  });
   const authed = os.use(async ({ context, next }) => {
     if (!context.actor) throw new ORPCError("UNAUTHORIZED");
     try {
@@ -831,7 +861,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   const workspaceFiles = createWorkspaceFiles(deps);
   const workspaceGit = createWorkspaceGit({ sandbox: deps.sandbox, files: workspaceFiles });
   const ideChanges = createIdeChanges(deps, ide);
-  return os.router({
+  return api.router({
     ...createCustomizationRoutes(deps),
     ...createRuntimeConfigRoutes(deps),
     account: {
@@ -2418,17 +2448,20 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           input.includePeerReceipts,
         );
       }),
-      subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
+      subscribe: authed.threads.subscribe.handler(async ({ context, input }) => {
+        // Resolve access before the iterator commits a successful streaming response.
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRunCache = new Map<string, Promise<boolean>>();
-        for await (const event of deps.events.follow(
-          target.threadId,
-          input.cursor,
-          context.signal,
-        )) {
-          if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
-          yield event;
-        }
+        return (async function* () {
+          const peerRunCache = new Map<string, Promise<boolean>>();
+          for await (const event of deps.events.follow(
+            target.threadId,
+            input.cursor,
+            context.signal,
+          )) {
+            if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
+            yield event;
+          }
+        })();
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
         if ((await modelSetup(deps, context.actor)).needsModel) {

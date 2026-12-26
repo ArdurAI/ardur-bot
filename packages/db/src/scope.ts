@@ -1,10 +1,22 @@
 import type { Actor } from "@ardurbot/contracts";
 import type { PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 
 export class IsolationError extends Error {
   constructor(message = "Resource not found") {
     super(message);
     this.name = "IsolationError";
+  }
+}
+
+/** Use only for a caller-scoped read. Writes and internal lookups must retain their own errors. */
+export async function scopedLookup<T>(query: Prisma.PrismaPromise<T>): Promise<T> {
+  try {
+    return await query;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
+      throw new IsolationError();
+    throw error;
   }
 }
 

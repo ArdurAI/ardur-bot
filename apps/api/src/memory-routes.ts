@@ -9,6 +9,7 @@ import {
   MODEL_LOCALITY_DENIED_MESSAGE,
   RuntimePinError,
 } from "@ardurbot/contracts";
+import { IsolationError } from "@ardurbot/db";
 import { MemoryRedactionError } from "@ardurbot/memory";
 import { ORPCError } from "@orpc/server";
 
@@ -25,7 +26,7 @@ export async function memoryRpc<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {
-    if (error instanceof ORPCError) throw error;
+    if (error instanceof ORPCError || error instanceof IsolationError) throw error;
     if (error instanceof RuntimePinError && error.problem.code === "locality-denied")
       throw new ORPCError("FORBIDDEN", {
         message: MODEL_LOCALITY_DENIED_MESSAGE,

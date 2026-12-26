@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import type { HomeArchiveFile } from "@ardurbot/adapter-kit";
 import type { Actor, ExportManifest } from "@ardurbot/contracts";
 import { AccountExportSchema } from "@ardurbot/contracts";
-import { createRepos, getUserPreferences } from "@ardurbot/db";
+import { createRepos, getUserPreferences, IsolationError } from "@ardurbot/db";
 import type { Context, Hono } from "hono";
 import { archiveFile, gzipArchive } from "./export-archive.js";
 import { memoryContext } from "./memory-routes.js";
@@ -250,12 +250,18 @@ export function mountExportRoutes(
     const botId = c.req.query("botId");
     if (!["account", "bot"].includes(kind) || (kind === "bot" && !botId))
       return c.json({ error: "Invalid export request." }, 400);
-    const stream = await exportArchive(
-      deps,
-      actor,
-      kind === "bot" ? botId : undefined,
-      c.req.raw.signal,
-    );
+    let stream: Readable;
+    try {
+      stream = await exportArchive(
+        deps,
+        actor,
+        kind === "bot" ? botId : undefined,
+        c.req.raw.signal,
+      );
+    } catch (error) {
+      if (error instanceof IsolationError) return c.json({ error: "Resource not found" }, 404);
+      throw error;
+    }
     return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
       headers: {
         "content-type": "application/gzip",
