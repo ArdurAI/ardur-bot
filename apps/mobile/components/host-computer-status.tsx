@@ -12,12 +12,18 @@ export function HostComputerStatus() {
   const [status, setStatus] = useState<HostStatus | null>(null);
   useEffect(() => {
     let active = true;
-    const refresh = () =>
+    let issued = 0;
+    let received = 0;
+    const refresh = () => {
+      const request = ++issued;
       void rpc<HostStatus>("host/status", {})
+        .catch(() => null)
         .then((value) => {
-          if (active) setStatus(value);
-        })
-        .catch(() => undefined);
+          if (!active || request < received) return;
+          received = request;
+          if (value) setStatus(value);
+        });
+    };
     refresh();
     const timer = setInterval(refresh, 5000);
     return () => {

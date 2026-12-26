@@ -150,9 +150,12 @@ export function RuntimeConfigAdvanced({
   // advancing lastSyncValue so a later fix cannot silently replace an
   // intervening change.
   const lastSyncValue = useRef(value);
+  const incomingDraft =
+    localError === null &&
+    lastSyncValue.current !== value &&
+    JSON.stringify(lastSyncValue.current) !== JSON.stringify(value);
   useEffect(() => {
-    if (localError !== null) return;
-    if (JSON.stringify(lastSyncValue.current) === JSON.stringify(value)) return;
+    if (!incomingDraft) return;
     lastSyncValue.current = value;
     setText(JSON.stringify(value, null, 2));
     // The replaced text was never previewed by this editor, and a stale
@@ -164,18 +167,25 @@ export function RuntimeConfigAdvanced({
     // fetchPreview is stable; it reads the pin and locale through refs.
   }, [value, localError, fetchPreview]);
 
-  // Initial preview fetch, and again when the pin changes.
+  // A simultaneous draft change already previews the new pin above. The
+  // editor text still belongs to the old draft for this render.
   useEffect(() => {
-    const parsed = parseRuntimeConfigText(text);
-    if (parsed.success) {
-      void fetchPreview(parsed.document);
+    if (!incomingDraft) {
+      const parsed = parseRuntimeConfigText(text);
+      if (parsed.success) void fetchPreview(parsed.document);
     }
+    return () => {
+      latestRequestId.current++;
+    };
   }, [pin?.provider, pin?.modelId, pin?.credentialId, pin?.effort, fetchPreview]);
 
   const handleTextChange = (newText: string) => {
     setText(newText);
     const parsed = parseRuntimeConfigText(newText);
     if (!parsed.success) {
+      latestRequestId.current++;
+      setPreviewLoading(false);
+      setPreviewError(null);
       const msg = runtimeConfigIssueMessage(parsed.issues[0]!, t);
       setIssues(parsed.issues);
       setLocalError(msg);

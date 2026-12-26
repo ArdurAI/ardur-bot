@@ -28,15 +28,22 @@ export default function IntegrationSetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    let active = true;
     void rpc<IntegrationSetupState>("integrationSetup/get")
       .then((setup) => {
+        if (!active) return;
         if (!setup.canConfigure) {
           router.replace("/integrations");
           return;
         }
         setState(setup);
       })
-      .catch(() => setError(t("Could not load integrations")));
+      .catch(() => {
+        if (active) setError(t("Could not load integrations"));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   const choices = [
     { id: "direct", label: t("Direct MCP") },

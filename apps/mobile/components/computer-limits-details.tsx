@@ -15,14 +15,18 @@ export function ComputerLimitsDetails({ bot }: { bot: { id: string; name: string
     setStatus(null);
     if (!open) return;
     let active = true;
-    const refresh = () =>
+    let issued = 0;
+    let received = 0;
+    const refresh = () => {
+      const request = ++issued;
       void rpc<ComputerStatus>("computer/status", { botId: bot.id, includeLimits: true })
+        .catch(() => null)
         .then((value) => {
-          if (active) setStatus(value);
-        })
-        .catch(() => {
-          if (active) setStatus(null);
+          if (!active || request < received) return;
+          received = request;
+          setStatus(value);
         });
+    };
     refresh();
     const timer = setInterval(refresh, 30_000);
     return () => {
