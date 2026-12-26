@@ -1278,65 +1278,69 @@ export async function expireHeldBotMessages(prisma: PrismaClient, now = new Date
     select: { id: true, senderThreadId: true, recipientThreadId: true },
   });
   let expired = 0;
-  for (const row of stale)
-    await prisma.$transaction(async (tx) => {
-      for (const threadId of [
-        row.senderThreadId,
-        ...[row.recipientThreadId].filter((id) => id !== row.senderThreadId),
-      ])
-        await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
-      const delivery = await tx.botMessageDelivery.findUnique({ where: { id: row.id } });
-      if (delivery?.state !== "held" || delivery.expiresAt > now) return;
-      await tx.botMessageDelivery.update({
-        where: { id: delivery.id },
-        data: { state: "expired", outcome: "expired" },
-      });
-      await appendBotMessageAuditInTransaction(tx, delivery, "expired");
-      await projectDeliveryState(tx, delivery.id, "expired");
-      if (delivery.approvalEffectId)
-        await tx.externalEffect.updateMany({
-          where: { id: delivery.approvalEffectId, status: "intended" },
-          data: { status: "failed", result: { reason: "peer-delivery-expired" } },
+  for (const row of stale) {
+    const didExpire = await withTransactionRetry(() =>
+      prisma.$transaction(async (tx) => {
+        for (const threadId of [
+          row.senderThreadId,
+          ...[row.recipientThreadId].filter((id) => id !== row.senderThreadId),
+        ])
+          await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+        const delivery = await tx.botMessageDelivery.findUnique({ where: { id: row.id } });
+        if (delivery?.state !== "held" || delivery.expiresAt > now) return false;
+        await tx.botMessageDelivery.update({
+          where: { id: delivery.id },
+          data: { state: "expired", outcome: "expired" },
         });
-      if (delivery.delegationId) {
-        const run = await tx.run.findFirst({
-          where: { delegationId: delivery.delegationId, status: "waiting_input" },
-          select: { id: true, taskId: true },
-        });
-        if (run) {
-          await finishDelegation(tx, delivery.delegationId, "cancelled", "Peer request expired.");
-          await tx.run.update({
-            where: { id: run.id },
-            data: { status: "cancelled", completedAt: now },
+        await appendBotMessageAuditInTransaction(tx, delivery, "expired");
+        await projectDeliveryState(tx, delivery.id, "expired");
+        if (delivery.approvalEffectId)
+          await tx.externalEffect.updateMany({
+            where: { id: delivery.approvalEffectId, status: "intended" },
+            data: { status: "failed", result: { reason: "peer-delivery-expired" } },
           });
-          await tx.task.update({ where: { id: run.taskId }, data: { status: "cancelled" } });
-          const ask = await tx.message.findUnique({
-            where: {
-              threadId_clientNonce: {
-                threadId: delivery.senderThreadId,
-                clientNonce: `peer-hold:${delivery.idempotencyKey}`,
-              },
-            },
+        if (delivery.delegationId) {
+          const run = await tx.run.findFirst({
+            where: { delegationId: delivery.delegationId, status: "waiting_input" },
+            select: { id: true, taskId: true },
           });
-          if (ask) {
-            const blocks = (ask.blocks as MessageBlock[]).map((block) =>
-              block.kind === "ask" && block.approvalEffectId === delivery.approvalEffectId
-                ? { ...block, status: "answered" as const, answer: "expired" }
-                : block,
-            );
-            await tx.message.update({ where: { id: ask.id }, data: { blocks } });
-            await appendEventInTransaction(tx, {
-              spaceId: delivery.spaceId,
-              threadId: ask.threadId,
-              botId: delivery.senderBotId,
-              type: "thread.message.updated",
-              payload: { messageId: ask.id, role: "bot", blocks },
+          if (run) {
+            await finishDelegation(tx, delivery.delegationId, "cancelled", "Peer request expired.");
+            await tx.run.update({
+              where: { id: run.id },
+              data: { status: "cancelled", completedAt: now },
             });
+            await tx.task.update({ where: { id: run.taskId }, data: { status: "cancelled" } });
+            const ask = await tx.message.findUnique({
+              where: {
+                threadId_clientNonce: {
+                  threadId: delivery.senderThreadId,
+                  clientNonce: `peer-hold:${delivery.idempotencyKey}`,
+                },
+              },
+            });
+            if (ask) {
+              const blocks = (ask.blocks as MessageBlock[]).map((block) =>
+                block.kind === "ask" && block.approvalEffectId === delivery.approvalEffectId
+                  ? { ...block, status: "answered" as const, answer: "expired" }
+                  : block,
+              );
+              await tx.message.update({ where: { id: ask.id }, data: { blocks } });
+              await appendEventInTransaction(tx, {
+                spaceId: delivery.spaceId,
+                threadId: ask.threadId,
+                botId: delivery.senderBotId,
+                type: "thread.message.updated",
+                payload: { messageId: ask.id, role: "bot", blocks },
+              });
+            }
           }
         }
-      }
-      expired++;
-    });
+        return true;
+      }),
+    );
+    if (didExpire) expired++;
+  }
 
   // An approved exact write that was never claimed expires with the delivery TTL.
   // The atomic approved-to-failed update loses to a live claim, so a run that is
@@ -1347,49 +1351,53 @@ export async function expireHeldBotMessages(prisma: PrismaClient, now = new Date
     take: limit,
     select: { id: true, senderThreadId: true, recipientThreadId: true },
   });
-  for (const row of unclaimed)
-    await prisma.$transaction(async (tx) => {
-      for (const threadId of [
-        row.senderThreadId,
-        ...[row.recipientThreadId].filter((id) => id !== row.senderThreadId),
-      ])
-        await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
-      const delivery = await tx.botMessageDelivery.findUnique({ where: { id: row.id } });
-      if (delivery?.state !== "delivered" || delivery.expiresAt > now) return;
-      if (!delivery.approvalEffectId || !delivery.delegationId) return;
-      const hold = await tx.externalEffect.findUnique({
-        where: { id: delivery.approvalEffectId },
-        select: { status: true, request: true },
-      });
-      if (parsePeerHoldRequest(hold?.request)?.preparationOnly !== false) return;
-      const failed = await tx.externalEffect.updateMany({
-        where: { id: delivery.approvalEffectId, status: "approved" },
-        data: { status: "failed", result: { reason: "peer-delivery-expired" } },
-      });
-      if (failed.count !== 1) return;
-      const run = await tx.run.findFirst({
-        where: {
-          delegationId: delivery.delegationId,
-          status: { in: ["queued", "peer_ready", "peer_paused"] },
-        },
-        select: { id: true, taskId: true },
-      });
-      if (run) {
-        await finishDelegation(tx, delivery.delegationId, "cancelled", "Peer request expired.");
-        await tx.run.update({
-          where: { id: run.id },
-          data: { status: "cancelled", completedAt: now },
+  for (const row of unclaimed) {
+    const didExpire = await withTransactionRetry(() =>
+      prisma.$transaction(async (tx) => {
+        for (const threadId of [
+          row.senderThreadId,
+          ...[row.recipientThreadId].filter((id) => id !== row.senderThreadId),
+        ])
+          await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+        const delivery = await tx.botMessageDelivery.findUnique({ where: { id: row.id } });
+        if (delivery?.state !== "delivered" || delivery.expiresAt > now) return false;
+        if (!delivery.approvalEffectId || !delivery.delegationId) return false;
+        const hold = await tx.externalEffect.findUnique({
+          where: { id: delivery.approvalEffectId },
+          select: { status: true, request: true },
         });
-        await tx.task.update({ where: { id: run.taskId }, data: { status: "cancelled" } });
-      }
-      await tx.botMessageDelivery.update({
-        where: { id: delivery.id },
-        data: { state: "expired", outcome: "expired" },
-      });
-      await appendBotMessageAuditInTransaction(tx, delivery, "expired");
-      await projectDeliveryState(tx, delivery.id, "expired");
-      expired++;
-    });
+        if (parsePeerHoldRequest(hold?.request)?.preparationOnly !== false) return false;
+        const failed = await tx.externalEffect.updateMany({
+          where: { id: delivery.approvalEffectId, status: "approved" },
+          data: { status: "failed", result: { reason: "peer-delivery-expired" } },
+        });
+        if (failed.count !== 1) return false;
+        const run = await tx.run.findFirst({
+          where: {
+            delegationId: delivery.delegationId,
+            status: { in: ["queued", "peer_ready", "peer_paused"] },
+          },
+          select: { id: true, taskId: true },
+        });
+        if (run) {
+          await finishDelegation(tx, delivery.delegationId, "cancelled", "Peer request expired.");
+          await tx.run.update({
+            where: { id: run.id },
+            data: { status: "cancelled", completedAt: now },
+          });
+          await tx.task.update({ where: { id: run.taskId }, data: { status: "cancelled" } });
+        }
+        await tx.botMessageDelivery.update({
+          where: { id: delivery.id },
+          data: { state: "expired", outcome: "expired" },
+        });
+        await appendBotMessageAuditInTransaction(tx, delivery, "expired");
+        await projectDeliveryState(tx, delivery.id, "expired");
+        return true;
+      }),
+    );
+    if (didExpire) expired++;
+  }
   return expired;
 }
 
