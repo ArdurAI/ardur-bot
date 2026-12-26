@@ -29,41 +29,44 @@ export default function Capabilities() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ticket = useRef(0);
-  const locked = useRef(false);
+  const saving = useRef<Promise<unknown> | null>(null);
   useFocusEffect(
     useCallback(() => {
       const current = ++ticket.current;
-      void loadCapabilitySettings()
-        .then((value) => {
-          if (ticket.current === current) {
-            setData(value);
-            setError(null);
-          }
-        })
-        .catch(() => {
-          if (ticket.current === current) setError(t("Could not save capabilities. Try again."));
-        });
+      const load = async () => {
+        if (saving.current) await saving.current.catch(() => undefined);
+        if (ticket.current !== current) return;
+        const value = await loadCapabilitySettings();
+        if (ticket.current === current) {
+          setData(value);
+          setError(null);
+        }
+      };
+      void load().catch(() => {
+        if (ticket.current === current) setError(t("Could not save capabilities. Try again."));
+      });
       return () => {
         ticket.current++;
       };
     }, [t]),
   );
   async function change(work: () => Promise<unknown>) {
-    if (locked.current || !data?.canConfigure) return;
-    locked.current = true;
+    if (saving.current || !data?.canConfigure) return;
     setBusy(true);
     setError(null);
-    const current = ticket.current;
+    const current = ++ticket.current;
     try {
-      await work();
+      saving.current = work();
+      await saving.current;
+      if (ticket.current !== current) return;
       const value = await loadCapabilitySettings();
       if (ticket.current === current) setData(value);
     } catch (caught) {
       if (ticket.current === current)
         setError(computerRefusalMessage(caught, t("Could not save capabilities. Try again.")));
     } finally {
-      locked.current = false;
-      if (ticket.current === current) setBusy(false);
+      saving.current = null;
+      setBusy(false);
     }
   }
   const disabled = busy || !data?.canConfigure;

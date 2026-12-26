@@ -1,6 +1,6 @@
 import type { Routine } from "@ardurbot/contracts";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -19,7 +19,9 @@ export default function RoutineDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setRoutine(null);
+    setError(null);
     if (!botId || !routineId) {
       setError(t("Routine link is incomplete"));
       setLoading(false);

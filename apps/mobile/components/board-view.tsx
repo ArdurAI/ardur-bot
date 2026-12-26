@@ -2,7 +2,7 @@ import type { BoardPatch, BoardView, WorkItem } from "@ardurbot/contracts/board"
 import { BoardPatchSchema, BoardViewSchema, boardColumn } from "@ardurbot/contracts/board";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -29,6 +29,8 @@ const columns = [
   { id: "deferred", status: "deferred", label: "Deferred" },
   { id: "done", status: "closed", label: "Done" },
 ] as const;
+const emptyFilters = { text: "", label: "", assignee: "", bot: "" };
+
 export function MobileBoard() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -42,8 +44,8 @@ export function MobileBoard() {
   const [retry, setRetry] = useState(0);
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
-  const [filters, setFilters] = useState({ text: "", label: "", assignee: "", bot: "" });
-  const [filtersReady, setFiltersReady] = useState(false);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [loadedFilterKey, setLoadedFilterKey] = useState<string | null>(null);
   const [undo, setUndo] = useState<{
     workspaceId: string;
     id: string;
@@ -53,8 +55,24 @@ export function MobileBoard() {
   const mutation = useRef(false);
   const selection = useRef(0);
   const key = `ardurbot.board-filters.${selectedSpaceId() ?? "default"}`;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (key === loadedFilterKey && params.workspace === data?.workspaceId) return;
+    setData(null);
+    setTitle("");
+    setUndo(null);
+  }, [key, params.workspace]);
+  useLayoutEffect(() => {
+    setData((current) =>
+      current ? { ...current, selected: null, selectionProblem: null } : current,
+    );
+    setComment("");
+    setError(false);
+  }, [key, params.workspace, params.item]);
+  useLayoutEffect(() => {
     let active = true;
+    setLoadedFilterKey(null);
+    setFilters(emptyFilters);
+    setReadOnly(true);
     void hasPairedDevice().then((paired) => {
       if (active) setReadOnly(paired);
     });
@@ -71,16 +89,16 @@ export function MobileBoard() {
       })
       .catch(() => undefined)
       .finally(() => {
-        if (active) setFiltersReady(true);
+        if (active) setLoadedFilterKey(key);
       });
     return () => {
       active = false;
     };
   }, [key]);
   useEffect(() => {
-    if (filtersReady)
+    if (loadedFilterKey === key)
       void SecureStore.setItemAsync(key, JSON.stringify(filters)).catch(() => undefined);
-  }, [key, filters, filtersReady]);
+  }, [key, filters, loadedFilterKey]);
   useFocusEffect(
     useCallback(() => {
       const abort = new AbortController();
@@ -122,7 +140,7 @@ export function MobileBoard() {
         abort.abort();
         clearInterval(timer);
       };
-    }, [params.workspace, params.item, retry]),
+    }, [key, params.workspace, params.item, retry]),
   );
   const selected = data?.selected;
   const workspaceId = data?.workspaceId;

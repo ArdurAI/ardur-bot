@@ -1,6 +1,6 @@
 import type { AiConsentStatus } from "@ardurbot/contracts";
 import { AI_DATA_DISCLOSURES, AI_PRIVACY_URL } from "@ardurbot/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { promptAiConsent } from "../lib/ai-consent";
 import { rpc } from "../lib/api";
@@ -9,6 +9,7 @@ import { mobileTokens } from "../lib/appearance";
 export default function AiDataSharing() {
   const [status, setStatus] = useState<AiConsentStatus | null>(null);
   const [pending, setPending] = useState(false);
+  const initialLoad = useRef<AbortController | null>(null);
   const tokens = mobileTokens();
   const error = (cause: unknown) =>
     Alert.alert(
@@ -16,7 +17,17 @@ export default function AiDataSharing() {
       cause instanceof Error ? cause.message : "Could not load permissions.",
     );
   useEffect(() => {
-    void rpc<AiConsentStatus>("aiConsent/status").then(setStatus).catch(error);
+    const controller = new AbortController();
+    initialLoad.current = controller;
+    const { signal } = controller;
+    void rpc<AiConsentStatus>("aiConsent/status", {}, { signal })
+      .then((value) => {
+        if (!signal.aborted) setStatus(value);
+      })
+      .catch((cause) => {
+        if (!signal.aborted) error(cause);
+      });
+    return () => controller.abort();
   }, []);
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -72,7 +83,10 @@ export default function AiDataSharing() {
         onPress={() => {
           setPending(true);
           void rpc<AiConsentStatus>("aiConsent/revoke", { key: null })
-            .then(setStatus)
+            .then((value) => {
+              initialLoad.current?.abort();
+              setStatus(value);
+            })
             .catch(error)
             .finally(() => setPending(false));
         }}

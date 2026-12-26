@@ -267,6 +267,54 @@ it.each([false, true])("unlocks generation after focus changes and failure=%s", 
   });
 });
 
+it("keeps memory generation off when an earlier focus read completes after disabling it", async () => {
+  const settings = SpaceLearningConfigSchema.parse({
+    enabled: true,
+    canConfigure: true,
+    destination: null,
+  });
+  const refresh = pendingRequest();
+  request
+    .mockResolvedValueOnce(settings)
+    .mockReturnValueOnce(refresh.promise)
+    .mockResolvedValueOnce({ ...settings, enabled: false });
+  await mounted(createElement(MemoryControls), async (container) => {
+    const toggle = container.querySelector('[role="switch"]') as HTMLButtonElement;
+    await act(async () => focus.leave?.());
+    await act(async () => focus.enter?.());
+    await act(async () => toggle.click());
+    expect(request).toHaveBeenLastCalledWith(
+      "learning/configure",
+      expect.objectContaining({ enabled: false }),
+    );
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await act(async () => refresh.resolve(settings));
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+});
+
+it("reads the committed memory setting when returning during a save", async () => {
+  const settings = SpaceLearningConfigSchema.parse({
+    enabled: true,
+    canConfigure: true,
+    destination: null,
+  });
+  const save = pendingRequest();
+  let enabled = true;
+  request.mockImplementation(async (path) =>
+    path === "learning/configure" ? save.promise : { ...settings, enabled },
+  );
+  await mounted(createElement(MemoryControls), async (container) => {
+    const toggle = container.querySelector('[role="switch"]') as HTMLButtonElement;
+    await act(async () => toggle.click());
+    await act(async () => focus.leave?.());
+    await act(async () => focus.enter?.());
+    enabled = false;
+    await act(async () => save.resolve({ ...settings, enabled }));
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+});
+
 it("uses the native switch to change generation consent without granting automatic approval", async () => {
   const settings = SpaceLearningConfigSchema.parse({
     enabled: true,
