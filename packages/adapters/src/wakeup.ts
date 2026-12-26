@@ -43,6 +43,7 @@ export class GraphileJobPublisher implements JobPublisher {
       ...(job.name === "local-import.run" ? { maxAttempts: 1 } : {}),
       // A second click replaces a waiting install. A running one is refused by the lock.
       ...(job.name === "hermes.install" ? { maxAttempts: 1, jobKeyMode: "replace" as const } : {}),
+      ...(job.ifAbsent && job.replaceKey ? { jobKeyMode: "unsafe_dedupe" as const } : {}),
       ...(["memory.deliver", "memory.git-push"].includes(job.name)
         ? { queueName: memoryDeliveryQueue(job) }
         : {}),
@@ -250,7 +251,6 @@ interface QueuedJob {
   payload: unknown;
   availableAt?: Date;
   replaceKey?: string;
-  preserveRunAt?: boolean;
   queueName?: string;
 }
 
@@ -260,7 +260,6 @@ function toQueuedJob(job: BackgroundJob): QueuedJob {
     payload: wrapJobPayload(job.payload),
     availableAt: job.availableAt,
     replaceKey: job.replaceKey,
-    preserveRunAt: job.preserveRunAt,
     queueName: memoryDeliveryQueue(job),
   };
 }
@@ -272,6 +271,7 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly scheduled = new Map<ReturnType<typeof setTimeout>, QueuedJob>();
   private readonly keyed = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly dispatched = new Map<string, QueuedJob>();
   private readonly active = new Set<Promise<void>>();
   private readonly serial = new Map<string, Promise<void>>();
   private readonly closingJobs: QueuedJob[] = [];
@@ -283,47 +283,58 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
   private closeRequested = false;
 
   async enqueue(job: BackgroundJob): Promise<void> {
-    const stored = toQueuedJob(job);
     if (this.closed) throw new Error("Background job publisher is closed");
     if (this.stopped) throw new Error("Background job publisher is stopped");
+    const key = job.replaceKey;
+    if (
+      key &&
+      job.ifAbsent &&
+      (this.keyed.has(key) ||
+        this.dispatched.has(key) ||
+        this.pausedJobs.some((queued) => queued.replaceKey === key) ||
+        this.closingJobs.some((queued) => queued.replaceKey === key))
+    )
+      return;
+    const stored = toQueuedJob(job);
     if (this.closing) {
       this.enqueueWhileClosing(stored);
       return;
     }
-    // A pending debounced job keeps its time; this trigger joins it.
-    if (stored.replaceKey && stored.preserveRunAt && this.keyed.has(stored.replaceKey)) return;
-    if (stored.replaceKey) {
-      await this.cancel(stored.replaceKey);
+    // An ifAbsent publish must go from checking the key to setting it without yielding.
+    if (key && !job.ifAbsent) {
+      if (job.preserveRunAt && this.keyed.has(key)) return;
+      await this.cancel(key);
       if (this.closed) throw new Error("Background job publisher is closed");
       if (this.stopped) throw new Error("Background job publisher is stopped");
       if (this.closing) {
         this.enqueueWhileClosing(stored);
         return;
       }
+      // A retry could have filled the gap while we awaited cancellation.
+      this.cancelTimer(key);
     }
     const delay = stored.availableAt ? Math.max(0, stored.availableAt.getTime() - Date.now()) : 0;
     const timer = setTimeout(() => {
       this.timers.delete(timer);
       this.scheduled.delete(timer);
-      if (stored.replaceKey && this.keyed.get(stored.replaceKey) === timer) {
-        this.keyed.delete(stored.replaceKey);
-      }
+      if (key && this.keyed.get(key) === timer) this.keyed.delete(key);
       const handlers = this.handlers;
       if (!handlers) return;
-      if (this.admissionClosed) {
-        this.pausedJobs.push(stored);
-        return;
-      }
-      void this.dispatch(handlers, stored);
+      this.dispatch(handlers, [stored]);
     }, delay);
     this.timers.add(timer);
     this.scheduled.set(timer, stored);
-    if (stored.replaceKey) this.keyed.set(stored.replaceKey, timer);
+    if (key) this.keyed.set(key, timer);
   }
 
   async cancel(replaceKey: string): Promise<void> {
     const closing = this.closingJobs.findIndex((job) => job.replaceKey === replaceKey);
     if (closing >= 0) this.closingJobs.splice(closing, 1);
+    this.dispatched.delete(replaceKey);
+    this.cancelTimer(replaceKey);
+  }
+
+  private cancelTimer(replaceKey: string): void {
     const timer = this.keyed.get(replaceKey);
     if (!timer) return;
     clearTimeout(timer);
@@ -345,18 +356,25 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
   resume(): void {
     this.admissionClosed = false;
     const handlers = this.handlers;
-    if (handlers) for (const job of this.pausedJobs.splice(0)) void this.dispatch(handlers, job);
+    if (handlers) this.dispatch(handlers, this.pausedJobs.splice(0));
   }
 
   async stop(): Promise<void> {
     await this.flushClosing();
   }
 
-  private dispatch(handlers: BackgroundJobHandlers, job: QueuedJob): Promise<void> {
-    if (this.admissionClosed) {
-      this.pausedJobs.push(job);
-      return Promise.resolve();
+  private dispatch(handlers: BackgroundJobHandlers, jobs: QueuedJob[]): void {
+    // A handler can synchronously enqueue for another key in the same drain or resume batch.
+    for (const job of jobs) {
+      if (job.replaceKey) this.dispatched.set(job.replaceKey, job);
     }
+    for (const job of jobs) {
+      if (this.admissionClosed) this.pausedJobs.push(job);
+      else this.startJob(handlers, job);
+    }
+  }
+
+  private startJob(handlers: BackgroundJobHandlers, job: QueuedJob): void {
     const unpacked = unwrapJobPayload(job.payload);
     const runJob = () =>
       runCorrelatedJob({
@@ -371,10 +389,11 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
     this.active.add(active);
     void active.finally(() => {
       this.active.delete(active);
+      if (job.replaceKey && this.dispatched.get(job.replaceKey) === job)
+        this.dispatched.delete(job.replaceKey);
       if (job.queueName && this.serial.get(job.queueName) === active)
         this.serial.delete(job.queueName);
     });
-    return active;
   }
 
   async close(): Promise<void> {
@@ -426,9 +445,7 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
     if (!handlers && closingJobs.length > 0) {
       throw new Error("Background job publisher is closing");
     }
-    if (handlers) {
-      for (const job of closingJobs) void this.dispatch(handlers, job);
-    }
+    if (handlers) this.dispatch(handlers, closingJobs);
     await Promise.all(this.active);
     this.handlers = undefined;
     this.closed = this.closeRequested;

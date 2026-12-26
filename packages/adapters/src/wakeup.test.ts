@@ -1,4 +1,5 @@
 import type { BackgroundJobHandlers } from "@ardurbot/adapter-kit";
+import { historyCompactJob } from "@ardurbot/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryJobQueue } from "./wakeup.js";
 
@@ -114,6 +115,106 @@ describe("InMemoryJobQueue", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(target["computer.sleep"]).toHaveBeenCalledTimes(1);
     await queue.close();
+  });
+
+  it("fills an absent key once without changing its payload or deadline", async () => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const target = handlers();
+    await queue.start(target);
+    const pending = historyCompactJob("thread", "newer");
+    const retry = historyCompactJob("thread", "older");
+    await Promise.all([
+      queue.enqueue({ ...pending, ifAbsent: true, availableAt: new Date(Date.now() + 1_000) }),
+      queue.enqueue({ ...retry, ifAbsent: true }),
+    ]);
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(target["history.compact"]).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(target["history.compact"]).toHaveBeenCalledExactlyOnceWith(pending.payload);
+    await queue.close();
+  });
+
+  it("keeps only the normal publish when a retry races its cancellation", async () => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const target = handlers();
+    await queue.start(target);
+    const newer = historyCompactJob("thread", "newer");
+    await Promise.all([
+      queue.enqueue(newer),
+      queue.enqueue({ ...historyCompactJob("thread", "older"), ifAbsent: true }),
+    ]);
+
+    await vi.runAllTimersAsync();
+    expect(target["history.compact"]).toHaveBeenCalledExactlyOnceWith(newer.payload);
+    await queue.close();
+  });
+
+  it("skips a retry while running but accepts a normal follow-up", async () => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const job = historyCompactJob("thread", "newer");
+    const retry = { ...historyCompactJob("thread", "older"), ifAbsent: true };
+    let finish!: () => void;
+    const running = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const compact = vi
+      .fn<BackgroundJobHandlers["history.compact"]>()
+      .mockResolvedValue(undefined)
+      .mockReturnValueOnce(running);
+    await queue.start({ ...handlers(), "history.compact": compact });
+
+    await queue.enqueue(job);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(compact).toHaveBeenCalledOnce();
+    await queue.enqueue(retry);
+    expect(vi.getTimerCount()).toBe(0);
+    await queue.enqueue(job);
+    finish();
+    await vi.runAllTimersAsync();
+    expect(compact.mock.calls).toEqual([[job.payload], [job.payload]]);
+    await queue.close();
+  });
+
+  it("releases the key after failure because memory has no retry queue", async () => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const compact = vi.fn(async () => undefined).mockRejectedValueOnce(new Error("failed"));
+    await queue.start({ ...handlers(), "history.compact": compact });
+    const job = historyCompactJob("thread", "newer");
+    const retry = historyCompactJob("thread", "older");
+    await queue.enqueue(job);
+    await vi.runAllTimersAsync();
+    await queue.enqueue({ ...retry, ifAbsent: true });
+    await vi.runAllTimersAsync();
+    expect(compact.mock.calls).toEqual([[job.payload], [retry.payload]]);
+    await queue.close();
+  });
+
+  it.each(["paused", "closing"])("keeps a %s job's key through batch dispatch", async (state) => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const target = handlers();
+    const retry = { ...historyCompactJob("thread", "older"), ifAbsent: true };
+    const publishFromHandler = vi.fn(() => queue.enqueue(retry));
+    target["run.continue"] = publishFromHandler;
+    await queue.start(target);
+    const pending = historyCompactJob("thread", "newer");
+    await queue.enqueue({ name: "run.continue", payload: { runId: "first" } });
+    await queue.enqueue(pending);
+    if (state === "paused") {
+      await queue.drain(100);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    const closing = state === "closing" ? queue.close() : undefined;
+    await queue.enqueue(retry);
+    if (state === "paused") queue.resume();
+    await (closing ?? queue.close());
+    expect(publishFromHandler).toHaveResolvedTimes(1);
+    expect(target["history.compact"]).toHaveBeenCalledExactlyOnceWith(pending.payload);
   });
 
   it("lets a later trigger join a pending debounced job instead of delaying it", async () => {
