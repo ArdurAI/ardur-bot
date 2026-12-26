@@ -289,6 +289,24 @@ describe("completeTeachingSession", () => {
     await completeTeachingSession(deps as never, actor, "skill-1", "stopped");
     expect(stoppedEvents()).toHaveLength(1);
   });
+
+  it("retries finalization after a write conflict instead of failing the stop", async () => {
+    const { deps, tx, current } = recordingDeps(skillRow());
+    const bot = { id: "bot-1", thread: { id: "thread-1" }, computer: null };
+    deps.prisma.bot.findUnique = vi.fn().mockResolvedValue(bot);
+    tx.bot.findUnique = vi.fn().mockResolvedValue(bot);
+    const actor = { spaceId: "workspace-1", userId: "user-1" } as never;
+    const conflict = Object.assign(new Error("write conflict"), { code: "P2034" });
+    vi.mocked(deps.prisma.$transaction).mockRejectedValueOnce(conflict);
+
+    await completeTeachingSession(deps as never, actor, "skill-1", "stopped");
+    expect(current().status).toBe("draft");
+    expect(
+      tx.event.create.mock.calls.filter(
+        (call) => (call[0] as { data: { type: string } }).data.type === "skill.teaching.stopped",
+      ),
+    ).toHaveLength(1);
+  });
 });
 
 describe("recordTeachingInputEvent", () => {

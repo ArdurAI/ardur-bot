@@ -2772,6 +2772,58 @@ describe("computer replacement", () => {
     expect(prisma.computer.updateMany).not.toHaveBeenCalled();
   });
 
+  it("retries a restoration notice and notifies only for the committed event", async () => {
+    const { root, row, deps } = await freshBootHarness({
+      kind: "desktop",
+      state: "running",
+      providerRef: "host:old",
+    });
+    try {
+      const restore = vi.spyOn(deps.sandbox, "importWorkspace");
+      const sandbox = new HostAwareSandbox(
+        deps.sandbox,
+        new FakeSandboxProvider(),
+        async () => false,
+      );
+      const noticeTx = (messageId: string, nextEventSeq: number) => ({
+        thread: { update: vi.fn().mockResolvedValue({ nextMessageSeq: 2, nextEventSeq }) },
+        message: { create: vi.fn().mockResolvedValue({ id: messageId }) },
+        event: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data) },
+      });
+      const rolledBack = noticeTx("discarded", 4);
+      const committed = noticeTx("notice", 5);
+      const transaction = vi
+        .fn(async (work: (tx: typeof committed) => Promise<unknown>) => work(committed))
+        .mockImplementationOnce(async (work) => {
+          await work(rolledBack);
+          throw Object.assign(new Error("write conflict"), { code: "P2034" });
+        });
+      const prisma = {
+        ...deps.prisma,
+        thread: { findFirst: vi.fn(async () => ({ id: "thread-1" })) },
+        $transaction: transaction,
+      } as unknown as PrismaClient;
+      const notify = vi.fn().mockResolvedValue(undefined);
+      const events = { notify } as unknown as ThreadEvents;
+
+      await replaceComputer({ ...deps, prisma, sandbox, events }, row.id, "reset", context);
+
+      expect(restore).toHaveBeenCalledOnce();
+      expect(transaction).toHaveBeenCalledTimes(2);
+      expect(rolledBack.event.create).toHaveBeenCalledOnce();
+      expect(committed.message.create).toHaveBeenCalledOnce();
+      expect(committed.event.create).toHaveBeenCalledOnce();
+      expect(committed.event.create.mock.calls[0]![0].data).toMatchObject({
+        type: "thread.message.created",
+        payload: { messageId: "notice", role: "system" },
+        seq: 4,
+      });
+      expect(notify.mock.calls).toEqual([["thread-1", 4]]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("releases an expired control lease and resets a host computer once This Mac is off", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-host-release-reset-"));
     try {

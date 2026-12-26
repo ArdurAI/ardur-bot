@@ -2930,8 +2930,11 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     const rootBefore = await prisma.delegationRoot.findUniqueOrThrow({
       where: { rootTaskId: f.rootTask.id },
     });
-    await prisma.instanceIdentity.create({
-      data: {
+    // The home identity is one row per database. Reuse one another suite or run already
+    // made, since changing it would break that suite's device grants.
+    await prisma.instanceIdentity.upsert({
+      where: { id: "home" },
+      create: {
         id: "home",
         instanceId: `s4-home-${f.goal.id}`,
         publicKey: "fixture",
@@ -2941,6 +2944,7 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
         privateKeyCiphertext: "fixture",
         scopes: [],
       },
+      update: {},
     });
     const pin = {
       runtimeKind: "pi" as const,

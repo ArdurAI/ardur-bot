@@ -55,6 +55,7 @@ function fixture(status = "queued") {
   };
   const computer = {
     updateMany: vi.fn(async () => ({ count: 1 })),
+    findUnique: vi.fn(async () => ({ sleepFailureReason: null })),
     findUniqueOrThrow: vi.fn(async () => row.computer),
   };
   const computerUpdate = {
@@ -191,6 +192,30 @@ describe("background computer maintenance", () => {
     },
   );
 
+  it("retries a conflicted reservation and publishes only the committed update", async () => {
+    const { row, computer, computerUpdate, deps, jobs } = fixture();
+    const transaction = vi.mocked(deps.prisma.$transaction);
+    transaction.mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
+
+    await expect(queueComputerUpdate(deps, row.computerId, row.botId)).resolves.toMatchObject({
+      id: row.id,
+      status: "queued",
+    });
+
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(computerUpdate.create).toHaveBeenCalledOnce();
+    expect(computer.updateMany).toHaveBeenCalledOnce();
+    expect(computer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { maintenanceId: row.id } }),
+    );
+    expect(jobs.enqueue).toHaveBeenCalledOnce();
+    expect(jobs.enqueue).toHaveBeenCalledWith({
+      name: "computer.update",
+      payload: { updateId: row.id },
+      replaceKey: `computer.update:${row.id}`,
+    });
+  });
+
   it("includes the computer identity so shared bots can find their interrupted update", () => {
     const { row } = fixture("interrupted");
     expect(computerUpdateView(row, true)).toMatchObject({
@@ -213,6 +238,30 @@ describe("background computer maintenance", () => {
     });
     await performComputerUpdate(deps, row.id);
     expect(replacement).toHaveBeenCalledOnce();
+  });
+  it("retries completion without repeating replacement or recording a failure", async () => {
+    const { row, computer, computerUpdate, deps, jobs } = fixture();
+    const transaction = vi.mocked(deps.prisma.$transaction);
+    transaction.mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
+
+    await performComputerUpdate(deps, row.id);
+
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(replacement).toHaveBeenCalledOnce();
+    expect(row.status).toBe("completed");
+    expect(computerUpdate.updateMany.mock.calls.map(([{ data }]) => data.status)).toEqual([
+      "running",
+      "completed",
+    ]);
+    expect(computer.updateMany).toHaveBeenCalledOnce();
+    expect(computer.updateMany).toHaveBeenCalledWith({
+      where: { id: row.computerId, maintenanceId: row.id },
+      data: { maintenanceId: null },
+    });
+    expect(jobs.enqueue).toHaveBeenCalledOnce();
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "computer.sleep", payload: { computerId: row.computerId } }),
+    );
   });
   it("records a failure without exposing the provider error or replaying replacement", async () => {
     const { row, deps } = fixture();

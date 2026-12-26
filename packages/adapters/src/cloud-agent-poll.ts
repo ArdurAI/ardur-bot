@@ -7,7 +7,12 @@ import type {
 import { CloudAgentRequestRejected, runContinueJob } from "@ardurbot/adapter-kit";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { cloudAgentHttpsUrl } from "@ardurbot/core";
-import { appendEventInTransaction, type CloudAgent, Prisma } from "@ardurbot/db";
+import {
+  appendEventInTransaction,
+  type CloudAgent,
+  Prisma,
+  withTransactionRetry,
+} from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { cloudAgentsEnabled } from "./cloud-agent-factory.js";
 import { type CloudAgentDeps, cloudAgentBlock, enqueueCloudAgent } from "./cloud-agent-service.js";
@@ -226,106 +231,113 @@ async function finishPoll(
   data: Prisma.CloudAgentUpdateManyMutationInput,
   abandoned = false,
 ) {
-  const committed = await deps.prisma.$transaction(async (tx) => {
-    // Same lock order as clearing chat: thread first, then message/run changes.
-    const thread = await tx.thread.updateMany({
-      where: {
-        id: agent.threadId,
-        spaceId: agent.spaceId,
-        userId: agent.userId,
-      },
-      data: { nextEventSeq: { increment: 0 } },
-    });
-    const message = thread.count
-      ? await tx.message.findFirst({
-          where: {
-            id: agent.messageId ?? "",
-            threadId: agent.threadId,
-          },
-        })
-      : null;
-    const [member, bot] = await Promise.all([
-      tx.spaceMember.findUnique({
-        where: { spaceId_userId: { spaceId: agent.spaceId, userId: agent.userId } },
-        select: { id: true },
-      }),
-      tx.bot.findFirst({
-        where: { id: agent.botId, spaceId: agent.spaceId, userId: agent.userId, archivedAt: null },
-        select: { id: true },
-      }),
-    ]);
-    const detached = abandoned || !message || !member || !bot;
-    const status = typeof data.status === "string" ? data.status : agent.status;
-    const terminal = status !== "running";
-    const cancelRequested =
-      !terminal && (detached || data.cancelRequested === true || agent.cancelRequested);
-    const nextPollAt = terminal ? null : new Date(Date.now() + 5_000);
-    const updated = await tx.cloudAgent.updateMany({
-      where: fence(agent),
-      data: {
-        ...data,
-        cancelRequested,
-        nextPollAt,
-        errorCount: 0,
-        leaseToken: null,
-        leaseExpiresAt: null,
-        version: { increment: 1 },
-      },
-    });
-    if (!updated.count) return null;
-    const saved = await tx.cloudAgent.findUniqueOrThrow({ where: { id: agent.id } });
-    let seq: number | undefined;
-    let wakeRunId: string | undefined;
-    if (message && !detached) {
-      const nextBlock = cloudAgentBlock(saved);
-      const blocks = (message.blocks as MessageBlock[]).map((block) =>
-        block.kind === "cloud_agent" && block.agentId === agent.id ? nextBlock : block,
-      );
-      if (JSON.stringify(blocks) !== JSON.stringify(message.blocks)) {
-        await tx.message.update({ where: { id: message.id }, data: { blocks } });
-        const event = await appendEventInTransaction(tx, {
+  const committed = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx) => {
+      // Same lock order as clearing chat: thread first, then message/run changes.
+      const thread = await tx.thread.updateMany({
+        where: {
+          id: agent.threadId,
           spaceId: agent.spaceId,
-          threadId: agent.threadId,
-          botId: agent.botId,
-          type: "thread.cloud_agent",
-          payload: { messageId: message.id, ...nextBlock },
-        });
-        seq = event.seq;
-      }
-      if (terminal && saved.wakeGeneration < saved.generation) {
-        // Provider text is untrusted. Wake with local identity and status only.
-        const summary = `Cloud agent ${agent.id} is ${status}. Use cloud_agent_status to inspect its result.`;
-        const task = await tx.task.create({
-          data: {
+          userId: agent.userId,
+        },
+        data: { nextEventSeq: { increment: 0 } },
+      });
+      const message = thread.count
+        ? await tx.message.findFirst({
+            where: {
+              id: agent.messageId ?? "",
+              threadId: agent.threadId,
+            },
+          })
+        : null;
+      const [member, bot] = await Promise.all([
+        tx.spaceMember.findUnique({
+          where: { spaceId_userId: { spaceId: agent.spaceId, userId: agent.userId } },
+          select: { id: true },
+        }),
+        tx.bot.findFirst({
+          where: {
+            id: agent.botId,
             spaceId: agent.spaceId,
-            botId: agent.botId,
-            threadId: agent.threadId,
             userId: agent.userId,
-            prompt: summary,
-            status: "queued",
+            archivedAt: null,
           },
-        });
-        const run = await tx.run.create({
-          data: {
+          select: { id: true },
+        }),
+      ]);
+      const detached = abandoned || !message || !member || !bot;
+      const status = typeof data.status === "string" ? data.status : agent.status;
+      const terminal = status !== "running";
+      const cancelRequested =
+        !terminal && (detached || data.cancelRequested === true || agent.cancelRequested);
+      const nextPollAt = terminal ? null : new Date(Date.now() + 5_000);
+      const updated = await tx.cloudAgent.updateMany({
+        where: fence(agent),
+        data: {
+          ...data,
+          cancelRequested,
+          nextPollAt,
+          errorCount: 0,
+          leaseToken: null,
+          leaseExpiresAt: null,
+          version: { increment: 1 },
+        },
+      });
+      if (!updated.count) return null;
+      const saved = await tx.cloudAgent.findUniqueOrThrow({ where: { id: agent.id } });
+      let seq: number | undefined;
+      let wakeRunId: string | undefined;
+      if (message && !detached) {
+        const nextBlock = cloudAgentBlock(saved);
+        const blocks = (message.blocks as MessageBlock[]).map((block) =>
+          block.kind === "cloud_agent" && block.agentId === agent.id ? nextBlock : block,
+        );
+        if (JSON.stringify(blocks) !== JSON.stringify(message.blocks)) {
+          await tx.message.update({ where: { id: message.id }, data: { blocks } });
+          const event = await appendEventInTransaction(tx, {
             spaceId: agent.spaceId,
-            botId: agent.botId,
             threadId: agent.threadId,
-            userId: agent.userId,
-            taskId: task.id,
-            status: "queued",
-            trigger: "cloud_agent",
-            clientNonce: `cloud-agent-wake-run:${agent.id}:${saved.generation}`,
-          },
-        });
-        await tx.cloudAgent.update({
-          where: { id: agent.id },
-          data: { wakeGeneration: saved.generation },
-        });
-        wakeRunId = run.id;
+            botId: agent.botId,
+            type: "thread.cloud_agent",
+            payload: { messageId: message.id, ...nextBlock },
+          });
+          seq = event.seq;
+        }
+        if (terminal && saved.wakeGeneration < saved.generation) {
+          // Provider text is untrusted. Wake with local identity and status only.
+          const summary = `Cloud agent ${agent.id} is ${status}. Use cloud_agent_status to inspect its result.`;
+          const task = await tx.task.create({
+            data: {
+              spaceId: agent.spaceId,
+              botId: agent.botId,
+              threadId: agent.threadId,
+              userId: agent.userId,
+              prompt: summary,
+              status: "queued",
+            },
+          });
+          const run = await tx.run.create({
+            data: {
+              spaceId: agent.spaceId,
+              botId: agent.botId,
+              threadId: agent.threadId,
+              userId: agent.userId,
+              taskId: task.id,
+              status: "queued",
+              trigger: "cloud_agent",
+              clientNonce: `cloud-agent-wake-run:${agent.id}:${saved.generation}`,
+            },
+          });
+          await tx.cloudAgent.update({
+            where: { id: agent.id },
+            data: { wakeGeneration: saved.generation },
+          });
+          wakeRunId = run.id;
+        }
       }
-    }
-    return { seq, wakeRunId, nextPollAt };
-  });
+      return { seq, wakeRunId, nextPollAt };
+    }),
+  );
   if (!committed) return;
   if (committed.seq !== undefined)
     await deps.events.notify(agent.threadId, committed.seq).catch(() => undefined);

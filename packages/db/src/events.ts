@@ -1498,76 +1498,78 @@ export async function finalizeComputerControlRelease(
   input: FinalizeComputerControlReleaseInput,
   realtime?: RealtimeFanout,
 ): Promise<FinalizeComputerControlReleaseResult | false> {
-  const committed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const cleared = await tx.computer.updateMany({
-      where: {
-        id: input.computerId,
-        spaceId: input.spaceId,
-        controlBotId: input.botId,
-        controlLeaseId: input.leaseId,
-        controlRunId: input.runId,
-      },
-      data: {
-        controlHolder: input.holder,
-        controlLeaseId: null,
-        controlLeaseExpiresAt: null,
-        controlBotId: null,
-        controlRunId: null,
-      },
-    });
-    if (cleared.count !== 1) return null;
+  const committed = await withTransactionRetry(() =>
+    prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const cleared = await tx.computer.updateMany({
+        where: {
+          id: input.computerId,
+          spaceId: input.spaceId,
+          controlBotId: input.botId,
+          controlLeaseId: input.leaseId,
+          controlRunId: input.runId,
+        },
+        data: {
+          controlHolder: input.holder,
+          controlLeaseId: null,
+          controlLeaseExpiresAt: null,
+          controlBotId: null,
+          controlRunId: null,
+        },
+      });
+      if (cleared.count !== 1) return null;
 
-    const checkpoint =
-      input.reason === "skipped" || input.reason === "expired" ? "takeover-skipped" : "takeover";
-    const resumed = input.runId
-      ? await tx.run.updateMany({
-          where: {
-            id: input.runId,
-            spaceId: input.spaceId,
-            botId: input.botId,
-            status: "waiting_takeover",
-          },
-          data: {
-            status: "queued",
-            checkpoint,
-          },
-        })
-      : { count: 0 };
-    // A steered continue may already hold the run as leased/running. Stamp the
-    // checkpoint without stealing the lease so the worker can restore tools.
-    const stamped =
-      input.runId && resumed.count !== 1
+      const checkpoint =
+        input.reason === "skipped" || input.reason === "expired" ? "takeover-skipped" : "takeover";
+      const resumed = input.runId
         ? await tx.run.updateMany({
             where: {
               id: input.runId,
               spaceId: input.spaceId,
               botId: input.botId,
-              status: { in: ["leased", "running"] },
+              status: "waiting_takeover",
             },
-            data: { checkpoint },
+            data: {
+              status: "queued",
+              checkpoint,
+            },
           })
         : { count: 0 };
-    const runId = resumed.count === 1 || stamped.count === 1 ? input.runId : null;
+      // A steered continue may already hold the run as leased/running. Stamp the
+      // checkpoint without stealing the lease so the worker can restore tools.
+      const stamped =
+        input.runId && resumed.count !== 1
+          ? await tx.run.updateMany({
+              where: {
+                id: input.runId,
+                spaceId: input.spaceId,
+                botId: input.botId,
+                status: { in: ["leased", "running"] },
+              },
+              data: { checkpoint },
+            })
+          : { count: 0 };
+      const runId = resumed.count === 1 || stamped.count === 1 ? input.runId : null;
 
-    const bot = await tx.bot.findFirst({
-      where: { id: input.botId, spaceId: input.spaceId },
-      select: { thread: { select: { id: true } } },
-    });
-    if (!bot?.thread) return { threadId: null, seq: null, runId };
-    const event = await appendEventInTransaction(tx, {
-      spaceId: input.spaceId,
-      threadId: bot.thread.id,
-      botId: input.botId,
-      runId: runId ?? undefined,
-      type: "computer.takeover.released",
-      payload: {
-        holder: input.holder,
-        leaseId: input.leaseId,
-        reason: input.reason,
-      },
-    });
-    return { threadId: event.threadId, seq: event.seq, runId };
-  });
+      const bot = await tx.bot.findFirst({
+        where: { id: input.botId, spaceId: input.spaceId },
+        select: { thread: { select: { id: true } } },
+      });
+      if (!bot?.thread) return { threadId: null, seq: null, runId };
+      const event = await appendEventInTransaction(tx, {
+        spaceId: input.spaceId,
+        threadId: bot.thread.id,
+        botId: input.botId,
+        runId: runId ?? undefined,
+        type: "computer.takeover.released",
+        payload: {
+          holder: input.holder,
+          leaseId: input.leaseId,
+          reason: input.reason,
+        },
+      });
+      return { threadId: event.threadId, seq: event.seq, runId };
+    }),
+  );
 
   if (!committed) return false;
   if (committed.threadId && committed.seq !== null) {
