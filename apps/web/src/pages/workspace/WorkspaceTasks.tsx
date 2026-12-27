@@ -9,7 +9,7 @@ import {
 } from "@ardurbot/core";
 import { Button, Textarea } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import { statusLabel } from "../../lib/run-status-label";
 import { ChatTaskReview } from "../ChatTaskReview";
@@ -39,16 +39,19 @@ export function WorkspaceTasks({
   const [pending, setPending] = useState<string | null>(null);
   const [stopping, setStopping] = useState<Set<string>>(new Set());
   const [review, setReview] = useState<RunActivityRow | null>(null);
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const revision = ++request.current;
     try {
       const result = await rpc.workspace.tasks({ botId });
+      if (revision !== request.current) return;
       setSnapshot(result);
       setStopping(
         (current) => new Set([...current].filter((id) => workspaceStopStillPending(result, id))),
       );
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (revision === request.current) setFailed(true);
     }
   }, [botId]);
   useEffect(() => {
@@ -62,6 +65,7 @@ export function WorkspaceTasks({
     void tick();
     return () => {
       stopped = true;
+      request.current++;
       if (timer) window.clearTimeout(timer);
     };
   }, [refresh, visible]);

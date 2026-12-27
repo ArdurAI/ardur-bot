@@ -183,6 +183,7 @@ const dispatchDeps = (prisma: PrismaClient) =>
 
 describe("dispatch revalidation under concurrent plan edits", () => {
   function dispatchFixture(options: { outside: StepRow[]; inside: StepRow[] }) {
+    const runs: Record<string, unknown>[] = [];
     const tx = {
       $queryRaw: vi.fn(async () => [{ id: goal.groupId }]),
       thread: {
@@ -213,10 +214,11 @@ describe("dispatch revalidation under concurrent plan edits", () => {
           replySeq: null,
         })),
         update: vi.fn(async () => ({ id: chiefRun.id })),
-        create: vi.fn(async (args: { data: Record<string, unknown> }) => ({
-          id: "run-worker",
-          ...args.data,
-        })),
+        create: vi.fn(async (args: { data: Record<string, unknown> }) => {
+          const row = { id: "run-worker", ...args.data };
+          runs.push(row);
+          return row;
+        }),
       },
       goalPlanStep: {
         findMany: vi.fn(async () => options.inside),
@@ -261,10 +263,19 @@ describe("dispatch revalidation under concurrent plan edits", () => {
         })),
       },
       goalPlanStep: { findMany: vi.fn(async () => options.outside) },
-      $transaction: (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+      $transaction: async (fn: (client: typeof tx) => Promise<unknown>) => {
+        const runCount = runs.length;
+        try {
+          return await fn(tx);
+        } catch (error) {
+          runs.length = runCount;
+          throw error;
+        }
+      },
     };
     return {
       tx,
+      runs,
       prisma: prisma as unknown as PrismaClient,
     };
   }
@@ -283,12 +294,35 @@ describe("dispatch revalidation under concurrent plan edits", () => {
       goal.id,
     );
     expect(result.dispatched).toBe(1);
+    expect(fixture.runs).toMatchObject([{ id: "run-worker", status: "queued" }]);
     expect(prepareDelegation).toHaveBeenCalledTimes(1);
     const task = vi.mocked(fixture.tx.task.create).mock.calls[0]?.[0] as {
       data: { botId: string; prompt: string };
     };
     expect(task.data.botId).toBe("bot-writer");
     expect(task.data.prompt).toContain("Step a");
+  });
+
+  it("rolls back the queued run without publishing when the dispatch claim loses", async () => {
+    const ready = stepRow({ clientId: "a" });
+    const { tx, prisma, runs } = dispatchFixture({ outside: [ready], inside: [ready] });
+    const deps = dispatchDeps(prisma);
+    prepareDelegation.mockResolvedValueOnce({
+      ok: true,
+      record: { id: "delegation-1" },
+      runData: {},
+    });
+    tx.goalPlanStep.updateMany.mockImplementationOnce(async ({ data }) => {
+      expect(runs).toMatchObject([{ id: data.dispatchRunId, status: "queued" }]);
+      return { count: 0 };
+    });
+
+    expect(await dispatchReadyGoalPlanSteps(deps, chiefRun, goal.id)).toEqual({ dispatched: 0 });
+    expect(tx.goalPlanStep.updateMany).toHaveBeenCalledOnce();
+    expect(runs).toEqual([]);
+    expect(tx.event.create).not.toHaveBeenCalled();
+    expect(deps.events.notify).not.toHaveBeenCalled();
+    expect(deps.jobs.enqueue).not.toHaveBeenCalled();
   });
 
   it("does not deadlock dispatch against worker finalization", async () => {

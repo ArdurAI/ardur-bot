@@ -665,17 +665,18 @@ function hermesLocalInstallOffer(
   return undefined;
 }
 
-/** Enqueues the coordinator wake a plan change queued (same wake for every plan RPC). */
+/** Enqueues the coordinator wake a plan change queued, keyed by the revision that change wrote. */
 async function enqueueGoalPlanWake(
   deps: Pick<RouterDeps, "prisma" | "jobs">,
   spaceId: string,
-  goal: { id: string; plan?: { revision: number; steps: unknown[] } | null },
+  goalId: string,
+  revision: number,
 ) {
   const wake = await deps.prisma.run.findUnique({
     where: {
       spaceId_clientNonce: {
         spaceId,
-        clientNonce: `goal-plan:${goal.id}:${goal.plan?.revision ?? 0}`,
+        clientNonce: `goal-plan:${goalId}:${revision}`,
       },
     },
     select: { id: true, status: true },
@@ -6667,7 +6668,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           updateGoalPlan(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        // A successful edit writes baseRevision + 1. The reload can show no plan or a later edit.
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       planStep: authed.goals.planStep.handler(async ({ context, input }) => {
@@ -6676,7 +6678,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           settleGoalPlanStep(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       planOutcome: authed.goals.planOutcome.handler(async ({ context, input }) => {
@@ -6685,7 +6687,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           recordGoalPlanStepOutcome(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       start: authed.goals.start.handler(async ({ context, input }) => {

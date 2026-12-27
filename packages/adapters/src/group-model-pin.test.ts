@@ -233,6 +233,26 @@ describe("fenced run pin capture", () => {
     );
   });
 
+  it("rechecks membership after a write conflict and captures the pin once", async () => {
+    const f = fixture();
+    f.tx.run.findUnique.mockRejectedValueOnce(
+      Object.assign(new Error("write conflict"), { code: "P2034" }),
+    );
+    const captured = await captureRunModelPin({
+      prisma: f.prisma,
+      scope,
+      runId: "run",
+      workerId: "worker",
+      fence: 7,
+      candidate: f.candidate,
+      pin,
+    });
+    expect(f.prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(f.tx.chatGroupMember.findUnique).toHaveBeenCalledTimes(2);
+    expect(f.updateMany).toHaveBeenCalledOnce();
+    expect(captured).toMatchObject({ pin, usageGroupId: "group" });
+  });
+
   it("reselects a stale member before a write", async () => {
     const f = fixture(3);
     expect(

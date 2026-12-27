@@ -1,8 +1,8 @@
 import type * as Database from "@ardurbot/db";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
-import { admitDelegation, requestCancel, updateWorkerTask } from "@ardurbot/db";
+import { admitDelegation, finishDelegation, requestCancel, updateWorkerTask } from "@ardurbot/db";
 import { expect, it, vi } from "vitest";
-import { prepareDelegation, resolveDelegationTarget } from "./delegation.js";
+import { completeHelper, prepareDelegation, resolveDelegationTarget } from "./delegation.js";
 import { checkDelegationExecution } from "./delegation-execution.js";
 import { piModelLimits } from "./pi-models.js";
 
@@ -14,6 +14,7 @@ vi.mock("@ardurbot/db", async (importOriginal) => ({
     snapshot: input.snapshot,
     differences: [],
   })),
+  finishDelegation: vi.fn(async () => ({ threadId: "thread", seq: 7 })),
   requestCancel: vi.fn(async () => ({ cancelRequested: true })),
   updateWorkerTask: vi.fn(async () => ({ ok: true })),
   reconcileGoalExhaustion: vi.fn(async () => undefined),
@@ -392,7 +393,26 @@ it.each(["board_ready", "board_show"])(
   },
 );
 
-it("records a blocked card when a peer run forges a hidden tool call", async () => {
+it("retries helper settlement on conflict and notifies once after commit", async () => {
+  const tx = {};
+  const notify = vi.fn(async () => undefined);
+  const transaction = vi
+    .fn(async (callback) => {
+      const event = await callback(tx);
+      expect(notify).not.toHaveBeenCalled();
+      return event;
+    })
+    .mockRejectedValueOnce(Object.assign(new Error("write conflict"), { code: "P2034" }));
+  const prisma = { $transaction: transaction } as unknown as PrismaClient;
+  await completeHelper(prisma, "helper", "completed", "Done", { notify });
+  expect(transaction).toHaveBeenCalledTimes(2);
+  expect(finishDelegation).toHaveBeenCalledOnce();
+  expect(finishDelegation).toHaveBeenCalledWith(tx, "helper", "completed", "Done", null);
+  expect(notify).toHaveBeenCalledOnce();
+  expect(notify).toHaveBeenCalledWith("thread", 7);
+});
+
+function peerRunFixture() {
   const card = {
     peerMode: "read-only",
     goal: "Check the fixture",
@@ -436,6 +456,10 @@ it("records a blocked card when a peer run forges a hidden tool call", async () 
     delegation: { findUniqueOrThrow: vi.fn(async () => ({ card })) },
     $transaction: vi.fn(async (callback) => callback(tx)),
   } as unknown as PrismaClient;
+  return { prisma, tx };
+}
+it("records a blocked card when a peer run forges a hidden tool call", async () => {
+  const { prisma, tx } = peerRunFixture();
   expect(await checkDelegationExecution(prisma, "peer-run", "shell")).toContain("read-only");
   expect(updateWorkerTask).toHaveBeenCalledWith(
     tx,
@@ -443,6 +467,23 @@ it("records a blocked card when a peer run forges a hidden tool call", async () 
       runId: "peer-run",
       executionId: "peer-block:peer-run",
       tool: "report_progress",
+      args: expect.objectContaining({ state: "blocked" }),
+    }),
+  );
+});
+it("retries a write conflict and records the blocked peer action once", async () => {
+  const { prisma, tx } = peerRunFixture();
+  vi.mocked(updateWorkerTask).mockClear();
+  vi.mocked(prisma.$transaction).mockRejectedValueOnce(
+    Object.assign(new Error("write conflict"), { code: "P2034" }),
+  );
+  expect(await checkDelegationExecution(prisma, "peer-run", "shell")).toContain("read-only");
+  expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  expect(updateWorkerTask).toHaveBeenCalledOnce();
+  expect(updateWorkerTask).toHaveBeenCalledWith(
+    tx,
+    expect.objectContaining({
+      executionId: "peer-block:peer-run",
       args: expect.objectContaining({ state: "blocked" }),
     }),
   );
