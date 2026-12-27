@@ -1819,20 +1819,29 @@ it("does not blame the computer or expose diagnostics for other exhausted setup 
   expect(f.runtimeRun).not.toHaveBeenCalled();
 });
 
-it.each([new ComputerBusyError(), Object.assign(new Error("busy"), { code: "53300" })])(
-  "keeps capacity waits outside the setup failure limit (%s)",
-  async (error) => {
-    const f = fixture();
-    f.prisma.attempt.count.mockResolvedValue(2);
-    vi.mocked(provisionComputer).mockRejectedValueOnce(error);
+it.each([
+  new ComputerBusyError(),
+  Object.assign(new Error("busy"), { code: "53300" }),
+  new AggregateError(
+    [new Error("provision failed"), Object.assign(new Error("record failed"), { code: "P2037" })],
+    "Computer provisioning failed and its failure could not be recorded",
+  ),
+])("keeps capacity waits outside the setup failure limit (%s)", async (error) => {
+  const f = fixture();
+  f.prisma.attempt.count.mockResolvedValue(2);
+  vi.mocked(provisionComputer).mockRejectedValueOnce(error);
 
-    await f.executor.continueRun(f.runRecord.id, "worker-1");
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
 
-    expect(f.finalizeRun).not.toHaveBeenCalled();
-    expect(f.runRecord).toMatchObject({ status: "queued", error: null });
-    expect(continueJobsFor(f, f.runRecord.id)).toHaveLength(1);
-  },
-);
+  expect(f.finalizeRun).not.toHaveBeenCalled();
+  expect(f.prisma.attempt.count).not.toHaveBeenCalled();
+  expect(f.prisma.attempt.update).toHaveBeenCalledWith({
+    where: { id: "attempt-1" },
+    data: expect.objectContaining({ status: "setup_failed", error: null }),
+  });
+  expect(f.runRecord).toMatchObject({ status: "queued", error: null });
+  expect(continueJobsFor(f, f.runRecord.id)).toHaveLength(1);
+});
 
 it("stops an ask follow-up after repeated setup failures so the room can continue", async () => {
   const f = fixture("ask-wake-stop");

@@ -26,16 +26,20 @@ export function SetupDocument({ setupBridge = bridge }: { setupBridge?: ArdurBot
     const guided = bridge?.guidedSetup;
     if (!guided) return;
     let mounted = true;
+    let received = false;
     const unsubscribe = guided.onChange((next) => {
+      received = true;
       if (mounted) setSnapshot((old) => (old && old.sequence > next.sequence ? old : next));
     });
     void guided
       .snapshot()
       .then((next) => {
+        received = true;
         if (mounted) setSnapshot((old) => (old && old.sequence > next.sequence ? old : next));
       })
       .catch(() => {
-        if (mounted) setStatus(guidedSetupText.loadFailed);
+        // A change event may already have delivered the state this read was for.
+        if (mounted && !received) setStatus(guidedSetupText.loadFailed);
       });
     if (bridge?.platform === "darwin" || bridge?.platform === "win32") {
       void guided

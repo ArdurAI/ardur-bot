@@ -749,6 +749,15 @@ export type BackgroundJob = {
     replaceKey?: string;
     /** With replaceKey: a pending job keeps its run time, so repeated triggers debounce. */
     preserveRunAt?: boolean;
+    /**
+     * Enqueue only if no job holds replaceKey. Ignored without a nonempty key.
+     * Takes precedence over preserveRunAt. A queued or running job keeps its payload,
+     * run time and attempts. The publish resolves without scheduling a follow-up.
+     * Graphile also keeps failed jobs (retrying or exhausted) and updates only
+     * revision and updated_at on conflict. The in-memory queue drops failed jobs,
+     * so their keys become available again.
+     */
+    ifAbsent?: boolean;
   };
 }[BackgroundJobName];
 

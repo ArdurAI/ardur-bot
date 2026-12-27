@@ -6,6 +6,7 @@ import {
 } from "@ardurbot/contracts";
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
+import { withTransactionRetry } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import { scheduleComputerSleep } from "./computer-idle.js";
@@ -64,47 +65,51 @@ export async function queueComputerUpdate(
 ) {
   if (configuration && !configuration.confirmed)
     throw new Error("This replaces the computer's files. Continue?");
-  const update = await deps.prisma.$transaction(async (tx) => {
-    // Mode switches lock this same row before marking a bot as switching.
-    // The following statement then observes their committed reservation.
-    await tx.$queryRaw`SELECT id FROM computers WHERE id = ${computerId} FOR UPDATE`;
-    const computer = await tx.computer.findUniqueOrThrow({ where: { id: computerId } });
-    if (action === "update" && !configuration && !computerSupportsUpdate(computer))
-      throw new Error("Computer update is not available on this device");
-    const update = await tx.computerUpdate.create({
-      data: { computerId, botId, action, ...(configuration ? { configuration } : {}) },
-    });
-    const claimed = await tx.computer.updateMany({
-      where: {
-        id: computerId,
-        maintenanceId: null,
-        state: { notIn: ["booting", "suspending"] },
-        controlHolder: { not: "user" },
-        executionLeases: { none: { expiresAt: { gt: new Date() } } },
-        bots: {
-          some: { id: botId, archivedAt: null },
-          none: {
-            OR: [
-              { computerSwitching: true },
-              { runs: { some: { status: { in: [...ACTIVE_RUN_STATUSES] } } } },
-            ],
+  const update = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx) => {
+      // Mode switches lock this same row before marking a bot as switching.
+      // The following statement then observes their committed reservation.
+      await tx.$queryRaw`SELECT id FROM computers WHERE id = ${computerId} FOR UPDATE`;
+      const computer = await tx.computer.findUniqueOrThrow({ where: { id: computerId } });
+      if (action === "update" && !configuration && !computerSupportsUpdate(computer))
+        throw new Error("Computer update is not available on this device");
+      const update = await tx.computerUpdate.create({
+        data: { computerId, botId, action, ...(configuration ? { configuration } : {}) },
+      });
+      const claimed = await tx.computer.updateMany({
+        where: {
+          id: computerId,
+          maintenanceId: null,
+          state: { notIn: ["booting", "suspending"] },
+          controlHolder: { not: "user" },
+          executionLeases: { none: { expiresAt: { gt: new Date() } } },
+          bots: {
+            some: { id: botId, archivedAt: null },
+            none: {
+              OR: [
+                { computerSwitching: true },
+                { runs: { some: { status: { in: [...ACTIVE_RUN_STATUSES] } } } },
+              ],
+            },
           },
         },
-      },
-      data: { maintenanceId: update.id },
-    });
-    if (claimed.count !== 1) throw new ComputerBusyError();
-    await tx.computerUpdate.updateMany({
-      where: { computerId, status: "failed" },
-      data: { status: "dismissed" },
-    });
-    return tx.computerUpdate.findUniqueOrThrow({
-      where: { id: update.id },
-      include: {
-        computer: { include: { bots: { where: { id: botId }, select: { id: true, name: true } } } },
-      },
-    });
-  });
+        data: { maintenanceId: update.id },
+      });
+      if (claimed.count !== 1) throw new ComputerBusyError();
+      await tx.computerUpdate.updateMany({
+        where: { computerId, status: "failed" },
+        data: { status: "dismissed" },
+      });
+      return tx.computerUpdate.findUniqueOrThrow({
+        where: { id: update.id },
+        include: {
+          computer: {
+            include: { bots: { where: { id: botId }, select: { id: true, name: true } } },
+          },
+        },
+      });
+    }),
+  );
   // The reconciler republishes durable queued intent if publishing fails.
   await deps.jobs
     .enqueue({
@@ -212,17 +217,19 @@ async function finishUpdate(
   status: "completed" | "failed",
   failureReason?: string,
 ) {
-  await prisma.$transaction(async (tx) => {
-    const finished = await tx.computerUpdate.updateMany({
-      where: { id, status: { in: ["running", "interrupted"] } },
-      data: { status, ...(failureReason ? { failureReason } : {}) },
-    });
-    if (finished.count !== 1) return;
-    await tx.computer.updateMany({
-      where: { id: computerId, maintenanceId: id },
-      data: { maintenanceId: null },
-    });
-  });
+  await withTransactionRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const finished = await tx.computerUpdate.updateMany({
+        where: { id, status: { in: ["running", "interrupted"] } },
+        data: { status, ...(failureReason ? { failureReason } : {}) },
+      });
+      if (finished.count !== 1) return;
+      await tx.computer.updateMany({
+        where: { id: computerId, maintenanceId: id },
+        data: { maintenanceId: null },
+      });
+    }),
+  );
 }
 
 export async function reconcileComputerUpdates(deps: Pick<Deps, "prisma" | "jobs">) {

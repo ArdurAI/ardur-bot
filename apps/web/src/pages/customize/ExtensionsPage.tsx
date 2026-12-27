@@ -43,17 +43,26 @@ export default function ExtensionsPage({
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
-  const refresh = useCallback(async () => {
-    if (!bridge) return;
-    try {
-      setItems(await bridge.list(selectedSpaceId()));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [bridge]);
+  const refresh = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      if (!bridge) return;
+      try {
+        const items = await bridge.list(selectedSpaceId());
+        if (!isActive()) return;
+        setItems(items);
+        setFailed(false);
+      } catch {
+        if (isActive()) setFailed(true);
+      }
+    },
+    [bridge],
+  );
   useEffect(() => {
-    void refresh();
+    let active = true;
+    void refresh(() => active);
+    return () => {
+      active = false;
+    };
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);

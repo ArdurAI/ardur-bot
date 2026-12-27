@@ -54,6 +54,7 @@ describe.skipIf(!enabled).sequential("chief correction cross-run Postgres journe
       db.prisma,
       { provider: "sendblue", address: `fixture-${randomUUID()}` },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     const scope = { spaceId: mine.spaceId, userId: mine.userId };
     const chief = await db.prisma.bot.findUniqueOrThrow({ where: { id: mine.botId } });
@@ -946,6 +947,7 @@ describe.skipIf(!enabled).sequential("chief correction cross-run Postgres journe
       db.prisma,
       { provider: "sendblue", address: `fixture-${randomUUID()}` },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     const space = await db.prisma.space.findUniqueOrThrow({ where: { id: f.scope.spaceId } });
     await db.prisma.member.create({

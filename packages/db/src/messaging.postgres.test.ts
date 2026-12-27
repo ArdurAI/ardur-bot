@@ -34,6 +34,7 @@ describePostgres("provisionMessagingIdentity (PostgreSQL)", () => {
       prisma,
       { provider, address },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     provisioned = result;
 
@@ -109,6 +110,7 @@ describePostgres("provisionMessagingIdentity (PostgreSQL)", () => {
       prisma,
       { provider, address },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
 
     expect(again.created).toBe(false);
@@ -141,6 +143,7 @@ describePostgres("provisionMessagingIdentity (PostgreSQL)", () => {
         prisma,
         { provider, address: partialAddress },
         { signupsEnabled: undefined, signupAllowlist: undefined },
+        { sandboxProvider: "fake" },
       );
 
       expect(result.created).toBe(true);
@@ -169,6 +172,7 @@ describePostgres("provisionMessagingIdentity (PostgreSQL)", () => {
       prisma,
       { provider, address: partialAddress },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     await prisma.messagingIdentity.deleteMany({ where: { provider, address: partialAddress } });
     try {
@@ -176,6 +180,7 @@ describePostgres("provisionMessagingIdentity (PostgreSQL)", () => {
         prisma,
         { provider, address: partialAddress },
         { signupsEnabled: undefined, signupAllowlist: undefined },
+        { sandboxProvider: "fake" },
       );
 
       expect(second.userId).toBe(first.userId);

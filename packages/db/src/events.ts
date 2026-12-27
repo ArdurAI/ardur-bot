@@ -221,7 +221,7 @@ export type FinalizeRunInput = FinalizeRunBase &
         blocks: MessageBlock[];
         markUnread?: boolean;
       }
-    | ({ outcome: "failed"; error: string } & RunFailurePayload)
+    | ({ outcome: "failed"; error: string; releaseUnclaimedSteering?: boolean } & RunFailurePayload)
   );
 
 export interface PauseRunForInput {
@@ -1498,76 +1498,78 @@ export async function finalizeComputerControlRelease(
   input: FinalizeComputerControlReleaseInput,
   realtime?: RealtimeFanout,
 ): Promise<FinalizeComputerControlReleaseResult | false> {
-  const committed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const cleared = await tx.computer.updateMany({
-      where: {
-        id: input.computerId,
-        spaceId: input.spaceId,
-        controlBotId: input.botId,
-        controlLeaseId: input.leaseId,
-        controlRunId: input.runId,
-      },
-      data: {
-        controlHolder: input.holder,
-        controlLeaseId: null,
-        controlLeaseExpiresAt: null,
-        controlBotId: null,
-        controlRunId: null,
-      },
-    });
-    if (cleared.count !== 1) return null;
+  const committed = await withTransactionRetry(() =>
+    prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const cleared = await tx.computer.updateMany({
+        where: {
+          id: input.computerId,
+          spaceId: input.spaceId,
+          controlBotId: input.botId,
+          controlLeaseId: input.leaseId,
+          controlRunId: input.runId,
+        },
+        data: {
+          controlHolder: input.holder,
+          controlLeaseId: null,
+          controlLeaseExpiresAt: null,
+          controlBotId: null,
+          controlRunId: null,
+        },
+      });
+      if (cleared.count !== 1) return null;
 
-    const checkpoint =
-      input.reason === "skipped" || input.reason === "expired" ? "takeover-skipped" : "takeover";
-    const resumed = input.runId
-      ? await tx.run.updateMany({
-          where: {
-            id: input.runId,
-            spaceId: input.spaceId,
-            botId: input.botId,
-            status: "waiting_takeover",
-          },
-          data: {
-            status: "queued",
-            checkpoint,
-          },
-        })
-      : { count: 0 };
-    // A steered continue may already hold the run as leased/running. Stamp the
-    // checkpoint without stealing the lease so the worker can restore tools.
-    const stamped =
-      input.runId && resumed.count !== 1
+      const checkpoint =
+        input.reason === "skipped" || input.reason === "expired" ? "takeover-skipped" : "takeover";
+      const resumed = input.runId
         ? await tx.run.updateMany({
             where: {
               id: input.runId,
               spaceId: input.spaceId,
               botId: input.botId,
-              status: { in: ["leased", "running"] },
+              status: "waiting_takeover",
             },
-            data: { checkpoint },
+            data: {
+              status: "queued",
+              checkpoint,
+            },
           })
         : { count: 0 };
-    const runId = resumed.count === 1 || stamped.count === 1 ? input.runId : null;
+      // A steered continue may already hold the run as leased/running. Stamp the
+      // checkpoint without stealing the lease so the worker can restore tools.
+      const stamped =
+        input.runId && resumed.count !== 1
+          ? await tx.run.updateMany({
+              where: {
+                id: input.runId,
+                spaceId: input.spaceId,
+                botId: input.botId,
+                status: { in: ["leased", "running"] },
+              },
+              data: { checkpoint },
+            })
+          : { count: 0 };
+      const runId = resumed.count === 1 || stamped.count === 1 ? input.runId : null;
 
-    const bot = await tx.bot.findFirst({
-      where: { id: input.botId, spaceId: input.spaceId },
-      select: { thread: { select: { id: true } } },
-    });
-    if (!bot?.thread) return { threadId: null, seq: null, runId };
-    const event = await appendEventInTransaction(tx, {
-      spaceId: input.spaceId,
-      threadId: bot.thread.id,
-      botId: input.botId,
-      runId: runId ?? undefined,
-      type: "computer.takeover.released",
-      payload: {
-        holder: input.holder,
-        leaseId: input.leaseId,
-        reason: input.reason,
-      },
-    });
-    return { threadId: event.threadId, seq: event.seq, runId };
-  });
+      const bot = await tx.bot.findFirst({
+        where: { id: input.botId, spaceId: input.spaceId },
+        select: { thread: { select: { id: true } } },
+      });
+      if (!bot?.thread) return { threadId: null, seq: null, runId };
+      const event = await appendEventInTransaction(tx, {
+        spaceId: input.spaceId,
+        threadId: bot.thread.id,
+        botId: input.botId,
+        runId: runId ?? undefined,
+        type: "computer.takeover.released",
+        payload: {
+          holder: input.holder,
+          leaseId: input.leaseId,
+          reason: input.reason,
+        },
+      });
+      return { threadId: event.threadId, seq: event.seq, runId };
+    }),
+  );
 
   if (!committed) return false;
   if (committed.threadId && committed.seq !== null) {
@@ -2142,9 +2144,8 @@ async function finalizeRunOnce(
         isSteeringContinuationClientNonce(failing.clientNonce) && failing.sourceMessage
           ? failing.sourceMessage.seq
           : null;
-      // A follow-up keeps the batch it was created with. Every other waiting row it
-      // holds, including one it took over from a failed run, is released so a later
-      // run can answer it. A run that is not a follow-up releases every row.
+      // Keep a follow-up's original batch out of the next continuation. Release
+      // newer messages and adopted rows. An ordinary run releases every row.
       await tx.steeringMessage.updateMany({
         where: {
           runId: input.runId,
@@ -2161,6 +2162,15 @@ async function finalizeRunOnce(
       peerSettlement.continuationRunId || (input.outcome === "failed" && input.runtimeProblem)
         ? null
         : await createSteeringContinuation(tx, input);
+    if (input.outcome === "failed" && input.releaseUnclaimedSteering) {
+      // Only fresh work can queue another follow-up. Give it the untouched batch
+      // too, or leave the batch unassigned if none was queued. Keeping the batches
+      // together prevents them from requeuing each other on repeated boot failures.
+      await tx.steeringMessage.updateMany({
+        where: { runId: input.runId, claimedAt: null },
+        data: { runId: steeringContinuationRunId },
+      });
+    }
     const continuationRunId = peerSettlement.continuationRunId ?? steeringContinuationRunId;
     await tx.bot.update({ where: { id: input.botId }, data: { updatedAt: now } });
     coordinationUpdates.push(...peerSettlement.updatedThreads, ...quietUpdates);
@@ -2182,9 +2192,8 @@ async function finalizeRunOnce(
 
 /**
  * Runs created by createSteeringContinuation carry this clientNonce prefix so a
- * failed follow-up can be told from an ordinary run. The follow-up keeps the
- * batch it was created with; rows it took over, and messages that arrived
- * later, are released for a later run.
+ * failed follow-up can be told from an ordinary run. Its original batch alone
+ * must never trigger another continuation.
  */
 export const STEERING_CONTINUATION_CLIENT_NONCE_PREFIX = "steering-continuation:";
 

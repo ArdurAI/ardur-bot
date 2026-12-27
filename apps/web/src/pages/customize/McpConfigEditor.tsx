@@ -20,9 +20,18 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void rpc.developer
-      .config()
-      .then(setConfig, () => setError(t`Could not load the server configuration.`));
+    let cancelled = false;
+    void rpc.developer.config().then(
+      (value) => {
+        if (!cancelled) setConfig(value);
+      },
+      () => {
+        if (!cancelled) setError(t`Could not load the server configuration.`);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [t]);
   async function save() {
     setBusy(true);

@@ -7,6 +7,7 @@ import {
   createThreadMessageInTransaction,
   type PrismaClient,
   type ThreadEvents,
+  withTransactionRetry,
 } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { type CloudAgentConnection, cloudAgentsEnabled } from "./cloud-agent-factory.js";
@@ -38,59 +39,61 @@ export async function executeCloudAgentTool(
   let agent: CloudAgent;
   if (name === "cloud_agent_launch") {
     const request = cloudAgentLaunchSchema.parse(args);
-    const result = await deps.prisma.$transaction(async (tx) => {
-      // Serialize with clearThread before creating either the intent or its card.
-      await tx.thread.update({
-        where: { id: run.threadId, userId: context.userId, spaceId: context.spaceId },
-        data: { unread: false },
-      });
-      const existing = await tx.cloudAgent.findUnique({
-        where: { operationKey: context.operationId },
-      });
-      if (existing) {
-        if (
-          existing.spaceId !== context.spaceId ||
-          existing.userId !== context.userId ||
-          existing.providerKey !== connection.key
-        ) {
-          throw new Error("Cloud agent operation scope changed");
+    const result = await withTransactionRetry(() =>
+      deps.prisma.$transaction(async (tx) => {
+        // Serialize with clearThread before creating either the intent or its card.
+        await tx.thread.update({
+          where: { id: run.threadId, userId: context.userId, spaceId: context.spaceId },
+          data: { unread: false },
+        });
+        const existing = await tx.cloudAgent.findUnique({
+          where: { operationKey: context.operationId },
+        });
+        if (existing) {
+          if (
+            existing.spaceId !== context.spaceId ||
+            existing.userId !== context.userId ||
+            existing.providerKey !== connection.key
+          ) {
+            throw new Error("Cloud agent operation scope changed");
+          }
+          return { agent: existing };
         }
-        return { agent: existing };
-      }
-      const created = await tx.cloudAgent.create({
-        data: {
-          operationKey: context.operationId,
-          providerKey: connection.key,
-          spaceId: context.spaceId,
-          userId: context.userId,
-          botId: context.botId,
+        const created = await tx.cloudAgent.create({
+          data: {
+            operationKey: context.operationId,
+            providerKey: connection.key,
+            spaceId: context.spaceId,
+            userId: context.userId,
+            botId: context.botId,
+            threadId: run.threadId,
+            title: request.prompt.split(/\r?\n/, 1)[0]!.slice(0, 80),
+            launchRequest: request,
+          },
+        });
+        const blocks = [cloudAgentBlock(created)];
+        const message = await createThreadMessageInTransaction(tx, {
           threadId: run.threadId,
-          title: request.prompt.split(/\r?\n/, 1)[0]!.slice(0, 80),
-          launchRequest: request,
-        },
-      });
-      const blocks = [cloudAgentBlock(created)];
-      const message = await createThreadMessageInTransaction(tx, {
-        threadId: run.threadId,
-        botId: context.botId,
-        runId: run.id,
-        role: "bot",
-        blocks,
-      });
-      const saved = await tx.cloudAgent.update({
-        where: { id: created.id },
-        data: { messageId: message.id },
-      });
-      const event = await appendEventInTransaction(tx, {
-        spaceId: context.spaceId,
-        threadId: run.threadId,
-        botId: context.botId,
-        runId: run.id,
-        type: "thread.message.created",
-        payload: { messageId: message.id, role: "bot", blocks },
-      });
-      return { agent: saved, seq: event.seq };
-    });
+          botId: context.botId,
+          runId: run.id,
+          role: "bot",
+          blocks,
+        });
+        const saved = await tx.cloudAgent.update({
+          where: { id: created.id },
+          data: { messageId: message.id },
+        });
+        const event = await appendEventInTransaction(tx, {
+          spaceId: context.spaceId,
+          threadId: run.threadId,
+          botId: context.botId,
+          runId: run.id,
+          type: "thread.message.created",
+          payload: { messageId: message.id, role: "bot", blocks },
+        });
+        return { agent: saved, seq: event.seq };
+      }),
+    );
     agent = result.agent;
     if (result.seq !== undefined)
       await deps.events.notify(run.threadId, result.seq).catch(() => undefined);

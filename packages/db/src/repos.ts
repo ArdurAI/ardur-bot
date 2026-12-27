@@ -28,7 +28,7 @@ import { decodeHistoricalHermesRuntimeConfig } from "@ardurbot/core/runtime-conf
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 import type { ComputerMode } from "./computers.js";
-import { ensureComputerRecord, parseComputerMode } from "./computers.js";
+import { ensureComputerRecord, newSharingComputerKind, parseComputerMode } from "./computers.js";
 import { DELEGATION_ADMISSION_TRANSACTION } from "./delegation.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
@@ -158,8 +158,14 @@ function mapBot(
 
 export function createRepos(
   prisma: PrismaClient,
-  options: { hostAvailable?: (actor: Actor) => Promise<boolean>; sandboxProvider?: string } = {},
+  options?: { hostAvailable?: (actor: Actor) => Promise<boolean>; sandboxProvider: string },
 ) {
+  function deploymentProvider() {
+    if (!options?.sandboxProvider)
+      throw new Error("Creating a computer requires a resolved sandbox provider.");
+    return options.sandboxProvider;
+  }
+
   async function listBotSectionsForSpaces(
     actor: Actor,
     spaceIds: string[],
@@ -476,6 +482,7 @@ export function createRepos(
         };
       },
     ): Promise<Bot> {
+      const provider = deploymentProvider();
       let color = input.color;
       if (color === undefined) {
         const count = await prisma.bot.count({
@@ -515,11 +522,10 @@ export function createRepos(
         if (thinkingLevel == null) thinkingLevel = parent.thinkingLevel ?? null;
       }
       const settings = await prisma.deploymentSettings.findUnique({ where: { id: "default" } });
-      const provider = options.sandboxProvider ?? process.env.SANDBOX_PROVIDER ?? "docker";
       const hostAvailable = Boolean(
         actor.isDeploymentOwner &&
           settings?.ownerUserId === actor.userId &&
-          (await options.hostAvailable?.(actor)),
+          (await options?.hostAvailable?.(actor)),
       );
       const delegatedCreation = Boolean(input.parentBotId && input.spawnKey && input.onCreated);
       let computerMode = input.computerMode;
@@ -826,7 +832,7 @@ export function createRepos(
         spaceId: actor.spaceId,
         userId: actor.userId,
         botId,
-        kind: bot.computer.kind,
+        kind: newSharingComputerKind(bot.computer, deploymentProvider()),
         connectionId: bot.computer.connectionId,
       });
       const updated = await prisma.bot.update({

@@ -20,6 +20,7 @@ import {
   reconcileGoalExhaustion,
   requestCancel,
   updateWorkerTask,
+  withTransactionRetry,
 } from "@ardurbot/db";
 import { chiefVerificationRead } from "./chief-control.js";
 import { grantedMcpTools, mcpGrantForBot } from "./integration-access.js";
@@ -188,20 +189,22 @@ export async function checkDelegationExecution(
       (tool && !peerEffectBoundToolAllowed(tool, bound?.effect)) ||
       (route && route.connectorId !== "builtin" && !boundRouteAllowed)
     ) {
-      await prisma.$transaction((tx) =>
-        updateWorkerTask(tx, {
-          runId: run.id,
-          spaceId: run.spaceId,
-          userId: run.userId,
-          botId: run.botId,
-          executionId: `peer-block:${run.id}`,
-          tool: "report_progress",
-          args: {
-            state: "blocked",
-            text: "This desk request needs an action outside its approved card.",
-            action: "Bring the request to the owner for review.",
-          },
-        }),
+      await withTransactionRetry(() =>
+        prisma.$transaction((tx) =>
+          updateWorkerTask(tx, {
+            runId: run.id,
+            spaceId: run.spaceId,
+            userId: run.userId,
+            botId: run.botId,
+            executionId: `peer-block:${run.id}`,
+            tool: "report_progress",
+            args: {
+              state: "blocked",
+              text: "This desk request needs an action outside its approved card.",
+              action: "Bring the request to the owner for review.",
+            },
+          }),
+        ),
       );
       return "This peer task is read-only. Ask the coordinator to bring blocked work to the owner.";
     }

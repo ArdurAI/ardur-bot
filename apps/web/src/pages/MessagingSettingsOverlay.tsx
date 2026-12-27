@@ -34,7 +34,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
   const [linkCode, setLinkCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function refresh() {
+  async function refresh(isActive = () => true) {
     const [nextStatus, nextChannels, nextConnections, nextBots, navigation] = await Promise.all([
       rpc.messaging.status(),
       rpc.messaging.channels.list(),
@@ -42,6 +42,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
       rpc.bots.list(),
       rpc.spaces.list(),
     ]);
+    if (!isActive()) return;
     setStatus(nextStatus);
     setChannels(nextChannels);
     setConnections(nextConnections);
@@ -50,7 +51,13 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
   }
 
   useEffect(() => {
-    void refresh().catch(() => setError(t`Couldn't load messaging settings`));
+    let active = true;
+    void refresh(() => active).catch(() => {
+      if (active) setError(t`Couldn't load messaging settings`);
+    });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

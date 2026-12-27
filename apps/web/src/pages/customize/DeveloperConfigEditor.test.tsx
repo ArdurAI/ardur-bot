@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ComponentProps, ReactNode } from "react";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
@@ -38,6 +38,45 @@ vi.mock("@ardurbot/ui-web", () => {
 });
 
 import { McpConfigEditor } from "./McpConfigEditor";
+
+it("reviews the edited JSON with its current revision after an older config arrives", async () => {
+  let resolve!: (value: { json: string; revision: string }) => void;
+  calls.config.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  try {
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <McpConfigEditor onClose={vi.fn()} onApplied={vi.fn()} />
+        </StrictMode>,
+      ),
+    );
+    const input = element.querySelector("textarea")!;
+    const json = '{"mcpServers":{"edited":{"command":"example"}}}';
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        input,
+        json,
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => resolve({ json: "{}", revision: "previous" }));
+    const review = [...element.querySelectorAll("button")].find(
+      (button) => button.textContent === "Review changes",
+    )!;
+    await act(async () => review.click());
+    expect(calls.preview).toHaveBeenLastCalledWith({ json, revision: "fixture" });
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
 
 it("requires a validated diff before the native apply boundary", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
