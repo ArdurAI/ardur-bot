@@ -242,6 +242,29 @@ describe("InMemoryJobQueue", () => {
     await queue.close();
   });
 
+  it("keeps an immediate job when a debounced one for the same key starts in the same tick", async () => {
+    vi.useFakeTimers();
+    const queue = new InMemoryJobQueue();
+    const insights = vi.fn(async () => undefined);
+    await queue.start({ ...handlers(), "learning.insights": insights });
+    const immediate = {
+      name: "learning.insights" as const,
+      payload: { spaceId: "space", userId: "user" },
+      replaceKey: "learning.insights:space:user",
+    };
+    await Promise.all([
+      queue.enqueue(immediate),
+      queue.enqueue({
+        ...immediate,
+        preserveRunAt: true,
+        availableAt: new Date(Date.now() + 900_000),
+      }),
+    ]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(insights).toHaveBeenCalledTimes(1);
+    await queue.close();
+  });
+
   it.each([
     ["stop", "stop"],
     ["close", "close"],

@@ -310,6 +310,8 @@ export class InMemoryJobQueue implements JobPublisher, JobWorkerHost {
         this.enqueueWhileClosing(stored);
         return;
       }
+      // A publish that started in the same tick may have scheduled this key meanwhile.
+      if (job.preserveRunAt && this.keyed.has(key)) return;
       // A retry could have filled the gap while we awaited cancellation.
       this.cancelTimer(key);
     }
