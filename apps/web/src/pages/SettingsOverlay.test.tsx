@@ -271,6 +271,23 @@ it("loads usage when the section is opened from the settings list", async () => 
   expect(fake.usage).toHaveBeenCalledTimes(1);
 });
 
+it("says so when usage cannot be loaded, and clears the line once it loads", async () => {
+  fake.usage.mockRejectedValueOnce(new Error("offline"));
+  const container = await render();
+  const open = (id: string) =>
+    act(async () =>
+      container.querySelector<HTMLButtonElement>(`[data-testid="settings-nav-${id}"]`)!.click(),
+    );
+  await open("usage");
+  await waitForSection(() => container.querySelector('[role="alert"]') !== null);
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not load");
+  // Leaving and coming back asks again; a good answer removes the line.
+  await open("general");
+  await open("usage");
+  await waitForSection(() => container.textContent!.includes("Usage content 6 records"));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("gives every settings nav group an accessible name free of id whitespace", async () => {
   const container = await render(true);
   const groups = [...container.querySelectorAll<HTMLDivElement>('nav div[role="group"]')];
