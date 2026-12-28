@@ -98,6 +98,7 @@ export function Board({
   const pending = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mutation = useRef(false);
+  const loadFailed = useRef(false);
   useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify({ filter, search, botId: botFilter }));
@@ -161,11 +162,16 @@ export function Board({
         setFollowingIds(result.followingIds);
         setBots(result.bots);
         setProblem(result.problem);
-        setError("");
+        // A background refresh clears only its own load error. An action's
+        // error stays until the next action, or the person would lose it
+        // within one polling interval.
+        if (loadFailed.current) setError("");
+        loadFailed.current = false;
         setLoaded(true);
       })
       .catch(() => {
         if (!abort.signal.aborted && ticket === epoch.current) {
+          loadFailed.current = true;
           setError(t`Could not load Board; retry.`);
           setLoaded(true);
         }
@@ -257,6 +263,7 @@ export function Board({
         });
       await reload();
     } catch {
+      loadFailed.current = false;
       setError(t`Could not update this item.`);
       if (ticket !== epoch.current) await reload();
     } finally {
@@ -275,6 +282,7 @@ export function Board({
       await work();
       await reload();
     } catch (e) {
+      loadFailed.current = false;
       setError(e instanceof Error ? e.message : t`Could not update this item.`);
       if (ticket !== epoch.current) await reload();
     } finally {

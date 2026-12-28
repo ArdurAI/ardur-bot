@@ -289,6 +289,46 @@ it("moves immediately on drop and rolls back on command rejection", async () => 
     "Could not update this item.",
   );
 });
+it("keeps an action's error through background refreshes and clears a load error", async () => {
+  vi.useFakeTimers();
+  calls.update.mockRejectedValue(new Error("command refused"));
+  const node = await render(<Board />);
+  const drop = () => {
+    const event = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { getData: () => "ready" } });
+    return act(async () =>
+      node.querySelector('[data-board-column="in_progress"]')!.dispatchEvent(event),
+    );
+  };
+  await drop();
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+  const before = calls.view.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(31_000));
+  expect(calls.view.mock.calls.length).toBeGreaterThan(before);
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+
+  // A failed refresh shows its own error, and the next good refresh removes it.
+  calls.view.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain("Could not load Board");
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // An action that fails after a failed refresh still keeps its own error.
+  calls.view.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain("Could not load Board");
+  await drop();
+  await act(async () => vi.advanceTimersByTimeAsync(31_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+  vi.useRealTimers();
+});
 it("undoes a successful drop through the same authorized update", async () => {
   let current = item("ready");
   calls.view.mockImplementation(async () => view([current]));
