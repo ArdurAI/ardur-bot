@@ -172,21 +172,60 @@ describe("computer home ownership", () => {
     ).rejects.toThrow(/chown -R/);
   });
 
-  it("still rejects the user's own directory that the user cannot enter or write", async () => {
+  async function homeWithFolder(mode: number) {
     const parent = await mkdtemp(path.join(tmpdir(), "ardurbot-home-owner-mode-"));
     roots.push(parent);
     const home = path.join(parent, "home");
-    const locked = path.join(home, "locked");
-    await mkdir(locked, { recursive: true });
-    await chmod(locked, 0o500);
+    const folder = path.join(home, "cache", "module");
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, "file"), "x");
+    await chmod(folder, mode);
+    const stat = await lstat(folder);
+    return { home, folder, uid: stat.uid, gid: stat.gid };
+  }
 
-    const stat = await lstat(locked);
+  it("accepts the user's own read-only folder below the home, as a module cache leaves them", async () => {
+    const { home, folder, uid, gid } = await homeWithFolder(0o555);
+    try {
+      await expect(assertComputerHomeWritable(home, uid, gid)).resolves.toBeUndefined();
+    } finally {
+      await chmod(folder, 0o700);
+    }
+  });
+
+  it("rejects the user's own folder that cannot be entered", async () => {
+    const { home, folder, uid, gid } = await homeWithFolder(0o600);
+    try {
+      await expect(assertComputerHomeWritable(home, uid, gid)).rejects.toThrow(/chown -R/);
+    } finally {
+      await chmod(folder, 0o700);
+    }
+  });
+
+  it("rejects a read-only home itself", async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), "ardurbot-home-owner-mode-"));
+    roots.push(parent);
+    const home = path.join(parent, "home");
+    await mkdir(home);
+    await chmod(home, 0o555);
+    const stat = await lstat(home);
     try {
       await expect(assertComputerHomeWritable(home, stat.uid, stat.gid)).rejects.toThrow(
         /chown -R/,
       );
     } finally {
-      await chmod(locked, 0o700);
+      await chmod(home, 0o700);
+    }
+  });
+
+  it("rejects someone else's read-only folder below the home", async () => {
+    const { home, folder, uid, gid } = await homeWithFolder(0o555);
+    try {
+      await expect(
+        assertComputerHomeWritable(home, uid + 1, gid + 1, async () => false, 0),
+      ).rejects.toThrow(/chown -R/);
+    } finally {
+      await chmod(folder, 0o700);
     }
   });
 
