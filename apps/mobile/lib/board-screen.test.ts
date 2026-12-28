@@ -13,6 +13,8 @@ import { MobileBoard } from "../components/board-view";
 import { rpc } from "./api";
 
 const fakes = vi.hoisted(() => ({
+  space: "space",
+  read: vi.fn(),
   params: {} as Record<string, string>,
   setParams: vi.fn(),
   push: vi.fn(),
@@ -22,14 +24,14 @@ const fakes = vi.hoisted(() => ({
   alert: vi.fn(),
   save: vi.fn(),
 }));
-vi.mock("./api", () => ({ rpc: vi.fn(), selectedSpaceId: () => "space" }));
+vi.mock("./api", () => ({ rpc: vi.fn(), selectedSpaceId: () => fakes.space }));
 vi.mock("./dispatch", () => ({ hasPairedDevice: () => fakes.pairing() }));
 vi.mock("./learning", () => ({
   loadLearningSettings: async () => ({ enabled: false, canConfigure: true }),
   enableLearningReview: vi.fn(),
 }));
 vi.mock("expo-secure-store", () => ({
-  getItemAsync: async () => null,
+  getItemAsync: fakes.read,
   setItemAsync: fakes.save.mockResolvedValue(undefined),
 }));
 const translate = (text: string) => text;
@@ -158,7 +160,10 @@ const board = BoardViewSchema.parse({
 let node: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
+  fakes.space = "space";
+  fakes.read.mockReset().mockResolvedValue(null);
   fakes.params = {};
   fakes.paired = false;
   fakes.pairing.mockReset().mockImplementation(async () => fakes.paired);
@@ -182,6 +187,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   node.remove();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 const button = (title: string) =>
@@ -291,6 +297,71 @@ it("quick-adds in the chosen column and persists local filters without fetching 
   );
   expect(rpc).toHaveBeenCalledTimes(count);
 });
+it("never saves one space's filters under another space while its storage read is pending", async () => {
+  await act(async () => root.render(h(MobileBoard)));
+  await type("Search", "private");
+  let finish!: (value: null) => void;
+  fakes.read.mockReturnValueOnce(
+    new Promise<null>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  fakes.space = "next";
+  await act(async () => root.render(h(MobileBoard)));
+  expect(fakes.save).not.toHaveBeenCalledWith("ardurbot.board-filters.next", expect.anything());
+  await act(async () => finish(null));
+  expect(node.querySelector<HTMLInputElement>('[aria-label="Search"]')!.value).toBe("");
+  expect(button("Ready work")).toBeDefined();
+});
+
+it("checks the space again when polling a mounted board", async () => {
+  vi.useFakeTimers();
+  await act(async () => root.render(h(MobileBoard)));
+  await type("Search", "private");
+  fakes.space = "next";
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(fakes.read).toHaveBeenLastCalledWith("ardurbot.board-filters.next");
+  expect(fakes.save).not.toHaveBeenCalledWith(
+    "ardurbot.board-filters.next",
+    expect.stringContaining("private"),
+  );
+  expect(button("Ready work")).toBeDefined();
+});
+
+it("hides a previous selection and drops its draft when a different item opens", async () => {
+  fakes.params = { workspace: "workspace", item: item.id };
+  let finish!: (view: unknown) => void;
+  vi.mocked(rpc)
+    .mockResolvedValueOnce({ ...board, selected: item })
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+  await act(async () => root.render(h(MobileBoard)));
+  await type("Comment", "Only for the first item");
+  fakes.params = { workspace: "workspace", item: "work-b" };
+  await act(async () => root.render(h(MobileBoard)));
+  expect(button("Follow")).toBeUndefined();
+  await act(async () => finish({ ...board, selected: { ...item, id: "work-b", title: "Next" } }));
+  expect(button("Follow")).toBeDefined();
+  expect(node.querySelector<HTMLInputElement>('[aria-label="Comment"]')!.value).toBe("");
+});
+
+it("does not offer the previous workspace's actions after a failed switch", async () => {
+  fakes.params = { workspace: "workspace", item: item.id };
+  vi.mocked(rpc)
+    .mockResolvedValueOnce({ ...board, selected: item })
+    .mockRejectedValue(new Error("offline"));
+  await act(async () => root.render(h(MobileBoard)));
+  expect(button("Follow")).toBeDefined();
+  fakes.params = { workspace: "other", item: item.id };
+  await act(async () => root.render(h(MobileBoard)));
+  expect(node.textContent).toContain("Could not load Board");
+  expect(button("Follow")).toBeUndefined();
+  expect(button("Add")).toBeUndefined();
+});
+
 it("rolls back a failed status change and posts comments through the shared service", async () => {
   vi.mocked(rpc).mockImplementation(async (procedure) => {
     if (procedure === "board/update") throw new Error("unavailable");

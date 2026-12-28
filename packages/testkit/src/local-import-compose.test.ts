@@ -16,6 +16,8 @@ describe.runIf(composeAvailable)("Compose routing (requires Docker Compose CLI)"
     mkdirSync(path.join(root, "infra/compose"), { recursive: true });
     const env = [
       "POSTGRES_PASSWORD=offline-compose-password",
+      "BETTER_AUTH_SECRET=offline-compose-auth-secret",
+      "ENCRYPTION_KEY=offline-compose-encryption-key",
       "SCREEN_PROXY_SECRET=offline-compose-screen-secret",
       "SANDBOX_SUPERVISOR_TOKEN=offline-compose-supervisor-token",
       "HTTP_PROXY=http://proxy.example.test:3128",

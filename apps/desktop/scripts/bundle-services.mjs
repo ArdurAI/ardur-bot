@@ -33,6 +33,20 @@ const PRISMA_CLIENT_FILES = [
   "runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs",
 ];
 
+/** Runs before each service entry, so sign-in flows are in the bundle and registered. */
+export const SERVICE_PRELUDE = "packages/adapters/src/bundled-oauth-flows.ts";
+
+/** What the prelude must pull into a bundle; a missing one fails there at run time. */
+const PRELUDE_INPUTS = [
+  ["/pi-ai/dist/auth/oauth/openai-codex.js", "the sign-in flows; sign-in would fail"],
+  ["/pi-ai/dist/api/bedrock-converse-stream.js", "Amazon Bedrock; its replies would fail"],
+];
+
+/** The module each service bundle starts from: the prelude, then the service itself. */
+export function serviceEntrySource(entry) {
+  return `import "./${SERVICE_PRELUDE}";\nimport "./${entry}";\n`;
+}
+
 export function serviceBundlePlan() {
   return {
     entries: ["api.mjs", "worker.mjs"],
@@ -230,7 +244,12 @@ export async function bundleServices() {
   for (const [entry, outfile] of entries) {
     const result = await build({
       absWorkingDir: repoRoot,
-      entryPoints: [entry],
+      stdin: {
+        contents: serviceEntrySource(entry),
+        resolveDir: repoRoot,
+        sourcefile: `${outfile}.entry.ts`,
+        loader: "ts",
+      },
       outfile: path.join(servicesDir, outfile),
       bundle: true,
       format: plan.format,
@@ -259,6 +278,12 @@ export async function bundleServices() {
       ],
       logLevel: "warning",
     });
+    const inputs = Object.keys(result.metafile.inputs);
+    for (const [suffix, consequence] of PRELUDE_INPUTS) {
+      if (!inputs.some((input) => input.endsWith(suffix))) {
+        throw new Error(`${outfile} does not contain ${consequence}.`);
+      }
+    }
     for (const output of Object.values(result.metafile.outputs)) {
       for (const imported of output.imports) {
         if (!imported.external) continue;

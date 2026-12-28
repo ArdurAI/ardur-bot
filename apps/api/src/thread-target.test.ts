@@ -3,7 +3,8 @@ import { startScoreboardTrace } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ThreadSnapshotSchema } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { getLogger } from "@ardurbot/logging";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelSupersededQueuedRuns,
   reactToThreadMessage,
@@ -1838,8 +1839,7 @@ describe("sendThreadMessage", () => {
     expect(tx.steeringMessage.create).not.toHaveBeenCalled();
   });
 
-  it("steers a waiting-takeover run instead of refusing the message", async () => {
-    trace = startScoreboardTrace();
+  function steeringSend(status: "queued" | "waiting_takeover") {
     const tx = {
       thread: {
         update: vi
@@ -1862,19 +1862,19 @@ describe("sendThreadMessage", () => {
         update: vi.fn(),
       },
       run: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ id: "run-waiting", taskId: "task-1", status: "waiting_takeover" }]),
+        findMany: vi.fn().mockResolvedValue([{ id: "run-waiting", taskId: "task-1", status }]),
         findUnique: vi.fn().mockResolvedValue({
-          status: "waiting_takeover",
-          startedAt: new Date(),
+          status,
+          startedAt: status === "queued" ? null : new Date(),
         }),
       },
       steeringMessage: { create: vi.fn() },
       event: { create: vi.fn().mockResolvedValue({ seq: 2 }) },
       task: { create: vi.fn() },
     };
+    const findPending = vi.fn().mockResolvedValue({ id: "steering-1" });
     const prisma = {
+      steeringMessage: { findFirst: findPending },
       message: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     } as unknown as PrismaClient;
@@ -1887,7 +1887,7 @@ describe("sendThreadMessage", () => {
     } as ThreadTarget;
     const enqueue = vi.fn().mockResolvedValue(undefined);
 
-    await expect(
+    const send = () =>
       sendThreadMessage(
         {
           prisma,
@@ -1900,13 +1900,22 @@ describe("sendThreadMessage", () => {
           text: "skip that",
           clientNonce: "nonce-takeover",
         },
-      ),
-    ).resolves.toMatchObject({
-      runId: "run-waiting",
-      taskId: "task-1",
-      seq: 1,
-      runIds: ["run-waiting"],
-    });
+      );
+    return { tx, enqueue, findPending, send };
+  }
+
+  const steeringResult = {
+    kind: "work",
+    runId: "run-waiting",
+    taskId: "task-1",
+    seq: 1,
+    runIds: ["run-waiting"],
+  };
+
+  it("steers a waiting-takeover run instead of refusing the message", async () => {
+    trace = startScoreboardTrace();
+    const { tx, enqueue, send } = steeringSend("waiting_takeover");
+    await expect(send()).resolves.toEqual(steeringResult);
     expect(tx.steeringMessage.create).toHaveBeenCalledWith({
       data: {
         messageId: "msg-1",
@@ -1919,6 +1928,95 @@ describe("sendThreadMessage", () => {
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ name: "run.continue" }));
     expect(trace.snapshot().points).toEqual([]);
   });
+
+  describe("rejected steering wakes", () => {
+    const job = {
+      name: "run.continue",
+      payload: { runId: "run-waiting" },
+      replaceKey: "run:run-waiting",
+    };
+    const retry = { ...job, preserveRunAt: true };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it("returns the saved reply before retrying the wake of a held run", async () => {
+      const { tx, enqueue, send } = steeringSend("waiting_takeover");
+      const log = vi.spyOn(getLogger(), "error");
+      enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+
+      await expect(send()).resolves.toEqual(steeringResult);
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith(job);
+      await vi.advanceTimersByTimeAsync(249);
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(enqueue).toHaveBeenNthCalledWith(2, retry);
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      expect(tx.steeringMessage.create).toHaveBeenCalledTimes(1);
+      expect(log).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves a queued run's missed wake to the sweep, which keeps a provider retry time", async () => {
+      const { enqueue, send } = steeringSend("queued");
+      const log = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
+      const error = new Error("queue unavailable");
+      enqueue.mockRejectedValueOnce(error);
+
+      await expect(send()).resolves.toEqual(steeringResult);
+      expect(log).toHaveBeenCalledExactlyOnceWith("thread send enqueue", error);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith(job);
+    });
+
+    it("stops after two rejected retries and logs only the final failure", async () => {
+      const { enqueue, send } = steeringSend("waiting_takeover");
+      const log = vi.spyOn(getLogger(), "error");
+      const lastError = new Error("still unavailable");
+      enqueue
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockRejectedValueOnce(new Error("retry failed"))
+        .mockRejectedValue(lastError);
+
+      await expect(send()).resolves.toEqual(steeringResult);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      expect(log).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(enqueue.mock.calls).toEqual([[job], [retry], [retry]]);
+      expect(log).toHaveBeenCalledExactlyOnceWith("thread send enqueue", lastError);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("skips a stale retry when the steering message no longer needs a wake", async () => {
+      const { enqueue, findPending, send } = steeringSend("waiting_takeover");
+      enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+      findPending.mockResolvedValue(null);
+
+      await expect(send()).resolves.toEqual(steeringResult);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(findPending).toHaveBeenCalledWith({
+        where: {
+          messageId: "msg-1",
+          runId: "run-waiting",
+          claimedAt: null,
+          run: { status: "waiting_takeover", cancelRequestedAt: null },
+        },
+        select: { id: true },
+      });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it("rejects a quote excerpt without a reply target", async () => {
     const prisma = {
       message: { findUnique: vi.fn().mockResolvedValue(null) },

@@ -30,10 +30,11 @@ import {
 } from "@ardurbot/contracts";
 import { ACTIVE_RUN_STATUSES, sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
+import { IsolationError } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { ORPCError } from "@orpc/server";
 import type { z } from "zod";
-import { cleanupFleetSecret, importFleetSecret } from "./fleet.js";
+import { cleanupFleetSecret, getOwnedFleetConnection, importFleetSecret } from "./fleet.js";
 import type { HostBridge } from "./host-bridge.js";
 
 /** Pairing is owner-scoped; no process probes or engine access are needed for this policy. */
@@ -210,14 +211,7 @@ export async function updateComputerConnection(
 ) {
   const input = ComputerConnectionInputSchema.parse(raw);
   delete input.settings.hostSecretId;
-  const previous = await deps.prisma.connection.findFirstOrThrow({
-    where: {
-      id: connectionId,
-      spaceId: context.spaceId,
-      userId: context.userId,
-      connectorId: "computer",
-    },
-  });
+  const previous = await getOwnedFleetConnection(deps.prisma, context, connectionId);
   if (previous.updatedAt.toISOString() !== revision)
     throw new ORPCError("CONFLICT", { message: "This computer changed. Reload and try again." });
   const oldSettings = ComputerConnectionSettingsSchema.parse(previous.metadata);
@@ -230,14 +224,7 @@ export async function updateComputerConnection(
   if (!changed) {
     const saved = await deps.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM connections WHERE id = ${connectionId} AND "spaceId" = ${context.spaceId} AND "userId" = ${context.userId} AND "connectorId" = 'computer' FOR UPDATE`;
-      const current = await tx.connection.findFirstOrThrow({
-        where: {
-          id: connectionId,
-          spaceId: context.spaceId,
-          userId: context.userId,
-          connectorId: "computer",
-        },
-      });
+      const current = await getOwnedFleetConnection(tx, context, connectionId);
       if (current.updatedAt.toISOString() !== revision)
         throw new ORPCError("CONFLICT", {
           message: "This computer changed. Reload and try again.",
@@ -363,14 +350,7 @@ export async function updateComputerConnection(
 
     const saved = await deps.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM connections WHERE id = ${connectionId} AND "spaceId" = ${context.spaceId} AND "userId" = ${context.userId} AND "connectorId" = 'computer' FOR UPDATE`;
-      const current = await tx.connection.findFirstOrThrow({
-        where: {
-          id: connectionId,
-          spaceId: context.spaceId,
-          userId: context.userId,
-          connectorId: "computer",
-        },
-      });
+      const current = await getOwnedFleetConnection(tx, context, connectionId);
       if (current.updatedAt.toISOString() !== revision)
         throw new ORPCError("CONFLICT", {
           message: "This computer changed. Reload and try again.",
@@ -571,7 +551,7 @@ export async function computerEngineInfo(
         where: { id: connectionId, spaceId: context.spaceId, connectorId: "computer" },
       })
     : null;
-  if (connectionId && !row) throw new Error("Computer connection is unavailable.");
+  if (connectionId && !row) throw new IsolationError();
   const settings = row ? ComputerConnectionSettingsSchema.parse(row.metadata) : undefined;
   if (settings?.engine === "ssh") return { name: "ssh" as const, rootless: false };
   if (settings?.engine === "kubernetes") return { name: "kubernetes" as const, rootless: false };

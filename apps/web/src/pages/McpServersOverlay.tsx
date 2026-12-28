@@ -433,7 +433,7 @@ export function McpServersOverlay({
                       id="mcp-name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Mobbin"
+                      placeholder="e.g. Docs search"
                     />
                   </Field>
                   <Tabs
@@ -485,7 +485,7 @@ export function McpServersOverlay({
                         id="mcp-endpoint"
                         value={endpoint}
                         onChange={(e) => setEndpoint(e.target.value)}
-                        placeholder="https://api.mobbin.com/mcp"
+                        placeholder="https://example.com/mcp"
                       />
                     </Field>
                   )}

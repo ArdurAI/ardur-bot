@@ -1,7 +1,7 @@
 import type { Goal, GoalPlanStep } from "@ardurbot/contracts";
 import { GOAL_FINAL_REVIEW_DESCRIPTION } from "@ardurbot/contracts";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { MobileGroup } from "../lib/api";
 import { rpc } from "../lib/api";
@@ -26,6 +26,10 @@ const PLAN_RANK: Record<string, number> = {
 
 /** Owner home sessions only; paired-device grants retain their existing restrictions. */
 export function GoalBudgetDetails({ groupId }: { groupId: string }) {
+  return <GroupGoal key={groupId} groupId={groupId} />;
+}
+
+function GroupGoal({ groupId }: { groupId: string }) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
@@ -35,6 +39,7 @@ export function GoalBudgetDetails({ groupId }: { groupId: string }) {
   const [settling, setSettling] = useState<string | null>(null);
   const [boardError, setBoardError] = useState(false);
   const [planError, setPlanError] = useState(false);
+  const revision = useRef(0);
   useEffect(() => {
     let active = true;
     rpc<MobileGroup[]>("groups/list")
@@ -55,11 +60,12 @@ export function GoalBudgetDetails({ groupId }: { groupId: string }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     setGoal(null);
     async function refresh() {
+      const current = revision.current;
       try {
         const next = await rpc<Goal | null>("goals/get", { groupId });
-        if (active) setGoal(next);
+        if (active && current === revision.current) setGoal(next);
       } catch {
-        if (active) setGoal(null);
+        if (active && current === revision.current) setGoal(null);
       } finally {
         if (active) timer = setTimeout(() => void refresh(), expanded ? 5_000 : 30_000);
       }
@@ -92,6 +98,7 @@ export function GoalBudgetDetails({ groupId }: { groupId: string }) {
       if (fresh !== undefined) setGoal(fresh);
       if (reason !== "revision-changed" && reason !== "not-awaiting") setBoardError(true);
     } finally {
+      revision.current++;
       setSettling(null);
     }
   };
@@ -136,6 +143,7 @@ export function GoalBudgetDetails({ groupId }: { groupId: string }) {
       if (fresh !== undefined) setGoal(fresh);
       if (reason !== "revision-changed") setPlanError(true);
     } finally {
+      revision.current++;
       setSettling(null);
     }
   };

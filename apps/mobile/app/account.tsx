@@ -49,6 +49,8 @@ import { native, useResolvedAppearance, useThemedStyles } from "../lib/native";
 import { registerPushToken } from "../lib/push";
 import type { AccountUiLocale } from "../lib/ui-locale";
 import { ACCOUNT_UI_LOCALES, UI_LOCALE_LABELS } from "../lib/ui-locale";
+import type { MobileUsage } from "../lib/usage-summary";
+import { usageRunCount } from "../lib/usage-summary";
 
 /** Render account settings, including the entry point for voice configuration. */
 export default function Account() {
@@ -71,11 +73,7 @@ export default function Account() {
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [archivedBots, setArchivedBots] = useState<MobileBot[]>([]);
-  const [usage, setUsage] = useState<{
-    runs: number;
-    inputTokens: number;
-    outputTokens: number;
-  } | null>(null);
+  const [usage, setUsage] = useState<MobileUsage | null>(null);
   const { avatarStyle, updateAvatarStyle } = useAvatarStyle();
   const styles = useThemedStyles(createAccountStyles);
   const versionInfo = getAppVersionInfo();
@@ -89,7 +87,7 @@ export default function Account() {
     void rpc<MobileBot[]>("bots/listArchived")
       .then(setArchivedBots)
       .catch(() => undefined);
-    void rpc<{ runs: number; inputTokens: number; outputTokens: number }>("usage/summary")
+    void rpc<MobileUsage>("usage/summary")
       .then(setUsage)
       .catch(() => undefined);
     if (Platform.OS === "android") {
@@ -106,7 +104,7 @@ export default function Account() {
       {usage ? (
         <Text style={styles.email}>
           {t("{runs} runs · {tokens} tokens", {
-            runs: usage.runs,
+            runs: usageRunCount(usage),
             tokens: usage.inputTokens + usage.outputTokens,
           })}
         </Text>

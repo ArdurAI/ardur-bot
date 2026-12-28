@@ -10,6 +10,7 @@ import type {
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
+import { getLogger } from "@ardurbot/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import {
@@ -867,16 +868,70 @@ it("clearing the configuration mark allows scheduling again", async () => {
   expect(h.jobs.enqueue).toHaveBeenCalledOnce();
 });
 
-it.each(["status", "queue"])(
-  "sleep scheduling failure at %s does not fail foreground work",
-  async (stage) => {
-    const h = idleHarness();
-    if (stage === "status")
-      h.prisma.computer.findUnique.mockRejectedValueOnce(new Error("status unavailable"));
-    else h.jobs.enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+it("a failed status lookup skips sleep scheduling without failing foreground work", async () => {
+  vi.useFakeTimers();
+  const h = idleHarness();
+  h.prisma.computer.findUnique.mockRejectedValueOnce(new Error("status unavailable"));
+  await expect(scheduleComputerSleep(h.deps, h.computer.id)).resolves.toBeUndefined();
+  expect(h.jobs.enqueue).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("retries a sleep publish in the background with the original key and deadline", async () => {
+  vi.useFakeTimers();
+  const h = idleHarness();
+  const job = {
+    name: "computer.sleep",
+    payload: { computerId: h.computer.id },
+    replaceKey: `computer.sleep:${h.computer.id}`,
+    availableAt: new Date(Date.now() + sandboxIdleMs()),
+  };
+  h.jobs.enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+
+  await expect(scheduleComputerSleep(h.deps, h.computer.id)).resolves.toBeUndefined();
+  expect(h.jobs.enqueue).toHaveBeenCalledExactlyOnceWith(job);
+  await vi.advanceTimersByTimeAsync(249);
+  expect(h.jobs.enqueue).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(h.jobs.enqueue).toHaveBeenCalledTimes(2);
+  expect(h.jobs.enqueue).toHaveBeenNthCalledWith(2, { ...job, preserveRunAt: true });
+  expect(h.jobs.enqueue).toHaveResolvedTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("logs once when sleep publishes exhaust both background retries", async () => {
+  vi.useFakeTimers();
+  const h = idleHarness();
+  const error = new Error("queue unavailable");
+  const logged = vi.spyOn(getLogger(), "error").mockImplementation(() => {});
+  h.jobs.enqueue.mockRejectedValue(error);
+  try {
     await expect(scheduleComputerSleep(h.deps, h.computer.id)).resolves.toBeUndefined();
-  },
-);
+    expect(h.jobs.enqueue).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(h.jobs.enqueue).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(h.jobs.enqueue).toHaveBeenCalledTimes(2);
+    expect(logged).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.jobs.enqueue).toHaveBeenCalledTimes(3);
+    expect(logged).toHaveBeenCalledExactlyOnceWith("computer sleep scheduling", error);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    logged.mockRestore();
+  }
+});
+
+it("skips a pending publish retry if a sleep failure was stored during backoff", async () => {
+  vi.useFakeTimers();
+  const h = idleHarness();
+  h.jobs.enqueue.mockRejectedValueOnce(new Error("queue unavailable"));
+  await scheduleComputerSleep(h.deps, h.computer.id);
+  Object.assign(h.computer, { sleepFailureReason: "Missing engine" });
+  await vi.advanceTimersByTimeAsync(250);
+  expect(h.jobs.enqueue).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it.each(["probe", "checkpoint", "stop"])(
   "a connection save fences out a late missing-engine mark at %s",

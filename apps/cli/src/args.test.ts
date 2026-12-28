@@ -4,6 +4,11 @@ import { parseArgs } from "./args.js";
 it.each([
   [[], { kind: "help" }],
   [["--help"], { kind: "help" }],
+  [["send", "--help"], { kind: "help" }],
+  [["runs", "list", "-h"], { kind: "help" }],
+  [["--version"], { kind: "version" }],
+  [["-v"], { kind: "version" }],
+  [["version"], { kind: "version" }],
   [["pair", "code"], { kind: "pair", code: "code", json: false }],
   [["bots", "--json"], { kind: "bots", json: true }],
   [["send", "Review"], { kind: "send", text: "Review", wait: false }],
@@ -13,6 +18,7 @@ it.each([
   ],
   [["send", "builder", "--file", "brief.md"], { kind: "send", bot: "builder", file: "brief.md" }],
   [["send", "--", "--literal"], { kind: "send", text: "--literal" }],
+  [["send", "--", "--help"], { kind: "send", text: "--help" }],
   [["stop", "task"], { kind: "stop", taskId: "task" }],
   [["status"], { kind: "status" }],
 ] as const)("parses %j", (args, result) => expect(parseArgs([...args])).toMatchObject(result));

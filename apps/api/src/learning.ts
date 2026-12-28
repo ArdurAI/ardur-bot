@@ -310,7 +310,7 @@ export function createLearningService(deps: {
     async setReviewer(actor: Actor, target: SetLearningReviewerInput) {
       await requireSpaceOwner(deps.prisma, actor);
       return deps.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Space" WHERE id = ${actor.spaceId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${actor.spaceId} FOR UPDATE`;
         const config = await tx.spaceLearningConfig.findUnique({
           where: { spaceId: actor.spaceId },
         });
@@ -368,13 +368,16 @@ export function createLearningService(deps: {
     async configure(
       actor: Actor,
       input: unknown,
-      validateModelPin?: (pin: RuntimePin) => Promise<Omit<RuntimePin, "revision">>,
+      validateModelPin?: (
+        pin: RuntimePin,
+        options: { placeholderEffort: boolean },
+      ) => Promise<Omit<RuntimePin, "revision">>,
     ) {
       await requireSpaceOwner(deps.prisma, actor);
       const config = SpaceLearningConfigInput.parse(input);
 
       const refreshInsights = await deps.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Space" WHERE id = ${actor.spaceId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${actor.spaceId} FOR UPDATE`;
         const previous = await tx.spaceLearningConfig.findUnique({
           where: { spaceId: actor.spaceId },
         });
@@ -392,7 +395,11 @@ export function createLearningService(deps: {
         } else if (storedPin && pin.revision <= storedPin.revision) {
           pin = storedPin;
         } else if (validateModelPin) {
-          const validated = await validateModelPin(pin);
+          // Until a reviewer is saved, the pin is the default destination, whose effort
+          // nobody chose. A model that does not offer it must not block the setting.
+          const validated = await validateModelPin(pin, {
+            placeholderEffort: storedPin === null && pin.revision === 0,
+          });
           pin = RuntimePinSchema.parse({ ...validated, revision: pin.revision });
         }
 

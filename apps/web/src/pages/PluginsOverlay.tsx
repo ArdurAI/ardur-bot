@@ -96,6 +96,12 @@ export function PluginsOverlay({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [sourceHint, setSourceHint] = useState<string | null>(null);
+  const credentialLabel =
+    sourceKind === "treg"
+      ? t`Treg token`
+      : sourceKind === "executor"
+        ? t`Executor token`
+        : t`Credential`;
   const [catalogFeedEnabled, setCatalogFeedEnabled] = useState(false);
   const [catalogFeedQuery, setCatalogFeedQuery] = useState("");
   const [catalogFeedResults, setCatalogFeedResults] = useState<IntegrationCatalogResult[]>([]);
@@ -1021,12 +1027,14 @@ export function PluginsOverlay({
                         <Input
                           value={sourceName}
                           onChange={(event) => setSourceName(event.target.value)}
+                          aria-label={t`Display name`}
                           placeholder={t`Display name`}
                         />
                         {sourceKind !== "treg" ? (
                           <Input
                             value={sourceUrl}
                             onChange={(event) => setSourceUrl(event.target.value)}
+                            aria-label={t`Server URL`}
                             placeholder={
                               sourceKind === "mcp"
                                 ? "https://example.com/mcp"
@@ -1041,6 +1049,7 @@ export function PluginsOverlay({
                         {sourceKind !== "treg" && sourceKind !== "executor" ? (
                           <NativeSelect
                             className="w-full"
+                            aria-label={t`Authentication`}
                             value={authType}
                             onChange={(event) => setAuthType(event.target.value as typeof authType)}
                           >
@@ -1061,6 +1070,7 @@ export function PluginsOverlay({
                           <Input
                             value={authName}
                             onChange={(event) => setAuthName(event.target.value)}
+                            aria-label={t`Header name`}
                             placeholder={t`Header name`}
                           />
                         ) : null}
@@ -1072,13 +1082,8 @@ export function PluginsOverlay({
                             autoComplete="new-password"
                             value={credential}
                             onChange={(event) => setCredential(event.target.value)}
-                            placeholder={
-                              sourceKind === "treg"
-                                ? t`Treg token`
-                                : sourceKind === "executor"
-                                  ? t`Executor token`
-                                  : t`Credential`
-                            }
+                            aria-label={credentialLabel}
+                            placeholder={credentialLabel}
                           />
                         ) : null}
                         <p className="text-xs leading-5 text-muted-foreground">

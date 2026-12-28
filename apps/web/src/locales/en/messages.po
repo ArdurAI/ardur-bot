@@ -1290,6 +1290,7 @@ msgid "Attachment"
 msgstr "Attachment"
 
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr "Authentication"
 
@@ -2298,6 +2299,7 @@ msgid "Computer engine is unavailable."
 msgstr "Computer engine is unavailable."
 
 #: src/pages/Shell.tsx
+#: src/pages/shell/provider-error-message.tsx
 msgid "Computer failed to boot"
 msgstr "Computer failed to boot"
 
@@ -3396,6 +3398,7 @@ msgid "Could not show the menu bar item; try again."
 msgstr "Could not show the menu bar item; try again."
 
 #: src/lib/computer-state-labels.ts
+#: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
 msgstr "Could not start"
 
@@ -4182,8 +4185,8 @@ msgid "Duration"
 msgstr "Duration"
 
 #: src/pages/shell/bot-panel.tsx
-msgid "e.g. Hivenet Agent, Presales, Timesheets bot"
-msgstr "e.g. Hivenet Agent, Presales, Timesheets bot"
+msgid "e.g. Support agent, Presales, Timesheets bot"
+msgstr "e.g. Support agent, Presales, Timesheets bot"
 
 #: src/pages/Shell.tsx
 msgid "Earlier message"
@@ -6452,6 +6455,10 @@ msgstr "No destinations found."
 msgid "No embedding service is configured."
 msgstr "No embedding service is configured."
 
+#: src/pages/board/Board.tsx
+msgid "No epics yet."
+msgstr "No epics yet."
+
 #: src/components/RunEvidence.tsx
 msgid "No expected key given; self-consistent only"
 msgstr "No expected key given; self-consistent only"
@@ -8696,6 +8703,7 @@ msgstr "Server name"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "Server URL"
 
@@ -8960,11 +8968,6 @@ msgstr "Skip"
 #: src/lib/localized-provider-hint.ts
 msgid "Skip or deploy key"
 msgstr "Skip or deploy key"
-
-#. placeholder {0}: skipped.join(", ")
-#: src/pages/Shell.tsx
-msgid "Skipped {0}"
-msgstr "Skipped {0}"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -10118,6 +10121,7 @@ msgid "Unsupported"
 msgstr "Unsupported"
 
 #. placeholder {0}: pending.file.name
+#. placeholder {0}: skipped.join(", ")
 #: src/pages/Shell.tsx
 msgid "Unsupported file type: {0}"
 msgstr "Unsupported file type: {0}"

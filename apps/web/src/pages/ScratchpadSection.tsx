@@ -177,6 +177,7 @@ function AddFromBoardDialog({
         <div className="flex gap-2 pt-2 shrink-0">
           <NativeSelect
             id="add-item-board-select"
+            aria-label={t`Board`}
             value={workspaceId}
             onChange={(e) => {
               setWorkspaceId(e.target.value);
@@ -191,6 +192,7 @@ function AddFromBoardDialog({
             ))}
           </NativeSelect>
           <Input
+            aria-label={t`Search`}
             placeholder={t`Search`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}

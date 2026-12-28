@@ -40,6 +40,7 @@ import { deviceDigest } from "./device-grants.js";
 import { loadRemoteAuthority } from "./dispatch.js";
 import { appendEventInTransaction } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import { scopedLookup } from "./scope.js";
 import { appendTaskEvent, validateTaskReferences } from "./task-cards.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
@@ -670,8 +671,13 @@ export async function requestCancelInTransaction(
   now = new Date(),
   reason: DelegationStopReason = "stopped",
 ) {
-  await lockDelegationRoot(tx, rootTaskId);
-  const root = await tx.delegationRoot.findFirstOrThrow({ where: { rootTaskId, ...scope } });
+  // Check ownership before locking, then read the latest cancellation state under the lock.
+  const where = { rootTaskId, spaceId: scope.spaceId, userId: scope.userId };
+  const target = await scopedLookup(
+    tx.delegationRoot.findUniqueOrThrow({ where, select: { coordinatorThreadId: true } }),
+  );
+  await lockThreadThenRootTask(tx, target.coordinatorThreadId, rootTaskId);
+  const root = await scopedLookup(tx.delegationRoot.findFirstOrThrow({ where }));
   await tx.delegationRoot.update({
     where: { rootTaskId: root.rootTaskId },
     data: { cancelRequestedAt: root.cancelRequestedAt ?? now },

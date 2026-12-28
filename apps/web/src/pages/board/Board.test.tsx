@@ -289,6 +289,28 @@ it("moves immediately on drop and rolls back on command rejection", async () => 
     "Could not update this item.",
   );
 });
+it("shows comment times in local form and says when there are no epics", async () => {
+  const commented = {
+    ...item("ready"),
+    comments: [{ id: "c1", author: "Owner", text: "note", createdAt: "2026-12-28T21:41:21Z" }],
+    history: [{ id: "h1", author: "Owner", message: "created", createdAt: "not a date" }],
+  } satisfies WorkItem;
+  calls.view.mockResolvedValue({ ...view([commented]), selected: commented });
+  const node = await render(<Board />);
+  const time = node.querySelector('[role="dialog"] time');
+  expect(time?.getAttribute("datetime")).toBe("2026-12-28T21:41:21Z");
+  expect(time?.textContent).toBe(new Date("2026-12-28T21:41:21Z").toLocaleString());
+  expect(node.querySelector('[role="dialog"]')?.textContent).toContain("created · not a date");
+
+  const viewSelect = [...node.querySelectorAll("select")].find((select) =>
+    [...select.options].some((option) => option.value === "epics"),
+  )!;
+  await act(async () => {
+    viewSelect.value = "epics";
+    viewSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(node.textContent).toContain("No epics yet.");
+});
 it("undoes a successful drop through the same authorized update", async () => {
   let current = item("ready");
   calls.view.mockImplementation(async () => view([current]));

@@ -41,9 +41,10 @@ vi.mock("./native", () => ({
   useThemedStyles: (fn: () => unknown) => fn(),
 }));
 const push = vi.hoisted(() => vi.fn());
+const params = vi.hoisted(() => ({ botId: "bot" }));
 vi.mock("expo-router", () => ({
   useRouter: () => ({ push }),
-  useLocalSearchParams: () => ({ botId: "bot" }),
+  useLocalSearchParams: () => params,
   useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
 }));
 vi.mock("react-native-safe-area-context", () => ({
@@ -124,10 +125,117 @@ const proposal = {
   status: "pending",
 };
 afterEach(() => {
+  params.botId = "bot";
+  vi.useRealTimers();
   i18n.locale = "en";
   i18n.messages = {};
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("only approves the new bot's proposal after a late inbox response", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const next = { ...proposal, id: "next", scope: { ...proposal.scope, botId: "second" } };
+  const inbox = { reviews: [], proposals: [proposal], pendingCount: 1, appliedThisWeek: 0 };
+  let finish!: (value: typeof inbox) => void;
+  const previous = new Promise<typeof inbox>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementation(async (path, input) => {
+    if (path === "learning/settings")
+      return { enabled: true, reviewerPin: null, destination: null, budgets: {} };
+    if (path === "learning/insights") return { insights: [] };
+    if (path === "learning/approve") return { proposal: next };
+    return input.botId === "bot" ? previous : { ...inbox, proposals: [next] };
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  try {
+    await act(async () => root.render(createElement(Learning)));
+    params.botId = "second";
+    await act(async () => root.render(createElement(Learning)));
+    await act(async () => finish(inbox));
+    const approve = [...node.querySelectorAll("button")].find((b) => b.textContent === "Approve");
+    await act(async () => approve!.click());
+    expect(request).toHaveBeenCalledWith("learning/approve", { proposalId: "next" });
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it("hides a timeline proposal while opening a different one outside the inbox", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  request.mockImplementation(async (path, input) => {
+    if (path === "learning/settings")
+      return { enabled: true, reviewerPin: null, destination: null, budgets: {} };
+    if (path === "learning/insights") return { insights: [] };
+    if (path === "learning/journey")
+      return [proposal.id, "next"].map((id) => ({
+        id,
+        proposalId: id,
+        at: "2026-09-10T00:00:00.000Z",
+        action: "proposed",
+      }));
+    if (path === "learning/proposal")
+      return input.proposalId === proposal.id ? proposal : new Promise(() => {});
+    return { reviews: [], proposals: [], pendingCount: 0, appliedThisWeek: 0 };
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const button = (text: string, index = 0) =>
+    [...node.querySelectorAll("button")].filter((b) => b.textContent === text)[index];
+  try {
+    await act(async () => root.render(createElement(Learning)));
+    await act(async () => button("Timeline")!.click());
+    await act(async () => button("Proposal")!.click());
+    expect(button("Approve")).toBeDefined();
+    await act(async () => button("Timeline")!.click());
+    await act(async () => button("Proposal", 1)!.click());
+    expect(request).toHaveBeenCalledWith("learning/proposal", { proposalId: "next" });
+    expect(button("Approve")).toBeUndefined();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+it("does not restore an approval from a poll that started before it was approved", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const inbox = { reviews: [], proposals: [proposal], pendingCount: 1, appliedThisWeek: 0 };
+  let finish!: (value: typeof inbox) => void;
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce(inbox)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValue({ ...inbox, proposals: [], pendingCount: 0 });
+  request.mockImplementation(async (path) => {
+    if (path === "learning/settings")
+      return { enabled: true, reviewerPin: null, destination: null, budgets: {} };
+    if (path === "learning/insights") return { insights: [] };
+    if (path === "learning/approve") return { proposal: { ...proposal, status: "applied" } };
+    return list();
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const approve = () =>
+    [...node.querySelectorAll("button")].find((b) => b.textContent === "Approve");
+  try {
+    await act(async () => root.render(createElement(Learning)));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(list).toHaveBeenCalledTimes(2);
+    await act(async () => approve()!.click());
+    expect(approve()).toBeUndefined();
+    await act(async () => finish(inbox));
+    expect(approve()).toBeUndefined();
+  } finally {
+    await act(async () => root.unmount());
+  }
 });
 
 it("shows the bot's insights on the Learning screen, dismisses one and opens its model setting", async () => {

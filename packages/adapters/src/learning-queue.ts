@@ -1,5 +1,6 @@
-import type { JobPublisher } from "@ardurbot/adapter-kit";
+import type { BackgroundJob, JobPublisher } from "@ardurbot/adapter-kit";
 import type { PrismaClient } from "@ardurbot/db";
+import { getLogger } from "@ardurbot/logging";
 import { LEARNING_POLICY_VERSION, loadLearningRecords } from "./learning-records.js";
 
 export async function enqueueLearningReview(
@@ -35,16 +36,33 @@ export const INSIGHTS_DEBOUNCE_MS = 15 * 60_000;
  * clear or a bot deletion the pass runs now instead, so removed requests stop being quoted.
  */
 export async function enqueueLearningInsights(
-  deps: { jobs: JobPublisher },
+  { jobs }: { jobs: JobPublisher },
   identity: { spaceId: string; userId: string },
   options: { immediate?: boolean } = {},
 ) {
-  await deps.jobs.enqueue({
+  const job: BackgroundJob = {
     name: "learning.insights",
-    payload: identity,
+    payload: { ...identity },
     replaceKey: `learning.insights:${identity.spaceId}:${identity.userId}`,
     ...(options.immediate
       ? {}
       : { preserveRunAt: true, availableAt: new Date(Date.now() + INSIGHTS_DEBOUNCE_MS) }),
-  });
+  };
+  try {
+    await jobs.enqueue(job);
+  } catch (firstError) {
+    // Retry the same job: a debounced pass keeps its original deadline and an
+    // immediate pass still runs now, so removed requests stop being quoted.
+    const retry = async (delayMs: number) => {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, delayMs);
+        timer.unref?.();
+      });
+      await jobs.enqueue(job);
+    };
+    void retry(250)
+      .catch(() => retry(1_000))
+      .catch((error) => getLogger().error("learning.insights enqueue retries exhausted", error));
+    throw firstError;
+  }
 }

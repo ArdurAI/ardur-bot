@@ -21,6 +21,7 @@ import {
   type Prisma,
   type PrismaClient,
   type ThreadEvents,
+  withTransactionRetry,
 } from "@ardurbot/db";
 import { enqueueTakeoverContinuation, revokeScreenControl } from "./computer-control.js";
 import { scheduleComputerSleep } from "./computer-idle.js";
@@ -200,53 +201,61 @@ async function finalizeTeachingRecording(
   reason: "stopped" | "expired",
   stopSnapshot?: TeachSnapshot,
 ): Promise<{ skill: TaughtSkillRow; stopped: { threadId: string; seq: number } | null }> {
-  return deps.prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skillId} FOR UPDATE`;
-    const skill = await tx.taughtSkill.findUniqueOrThrow({ where: { id: skillId } });
-    if (skill.status === "draft" || skill.status === "saved") {
-      return { skill, stopped: null };
-    }
-    if (skill.status !== "recording" && skill.status !== "drafting") {
-      throw new Error("Teaching session is not active");
-    }
-    const recording = parseRecording(skill.recording);
-    if (stopSnapshot) {
-      recording.snapshots.push(stopSnapshot);
-      recording.events.push({
-        at: stopSnapshot.at,
-        kind: "snapshot",
-        summary: stopSnapshot.summary,
+  // Both writes re-read the recording under its row lock, so a write conflict
+  // with the cancelled run's own cleanup on the same thread is safe to retry.
+  return withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skillId} FOR UPDATE`;
+      const skill = await tx.taughtSkill.findUniqueOrThrow({ where: { id: skillId } });
+      if (skill.status === "draft" || skill.status === "saved") {
+        return { skill, stopped: null };
+      }
+      if (skill.status !== "recording" && skill.status !== "drafting") {
+        throw new Error("Teaching session is not active");
+      }
+      const recording = parseRecording(skill.recording);
+      if (stopSnapshot) {
+        recording.snapshots.push(stopSnapshot);
+        recording.events.push({
+          at: stopSnapshot.at,
+          kind: "snapshot",
+          summary: stopSnapshot.summary,
+        });
+      }
+      const playbook = buildPlaybookFromRecording(
+        skill.goal,
+        recording.events,
+        recording.snapshots,
+      );
+      const updated = await tx.taughtSkill.update({
+        where: { id: skillId },
+        data: {
+          status: "draft",
+          recording: recording as never,
+          playbook: playbook as never,
+          stoppedAt: new Date(),
+        },
       });
-    }
-    const playbook = buildPlaybookFromRecording(skill.goal, recording.events, recording.snapshots);
-    const updated = await tx.taughtSkill.update({
-      where: { id: skillId },
-      data: {
-        status: "draft",
-        recording: recording as never,
-        playbook: playbook as never,
-        stoppedAt: new Date(),
-      },
-    });
-    // The stopped event must commit with the status flip; appended afterwards it is lost for
-    // good when the process dies in between, because retries see a draft and skip it.
-    const bot = await tx.bot.findUnique({
-      where: { id: skill.botId },
-      include: { thread: true },
-    });
-    let stopped: { threadId: string; seq: number } | null = null;
-    if (bot?.thread) {
-      const event = await appendEventInTransaction(tx, {
-        spaceId: actor.spaceId,
-        threadId: bot.thread.id,
-        botId: skill.botId,
-        type: "skill.teaching.stopped",
-        payload: { skillId: skill.id, reason },
+      // The stopped event must commit with the status flip; appended afterwards it is lost for
+      // good when the process dies in between, because retries see a draft and skip it.
+      const bot = await tx.bot.findUnique({
+        where: { id: skill.botId },
+        include: { thread: true },
       });
-      stopped = { threadId: bot.thread.id, seq: event.seq };
-    }
-    return { skill: updated, stopped };
-  });
+      let stopped: { threadId: string; seq: number } | null = null;
+      if (bot?.thread) {
+        const event = await appendEventInTransaction(tx, {
+          spaceId: actor.spaceId,
+          threadId: bot.thread.id,
+          botId: skill.botId,
+          type: "skill.teaching.stopped",
+          payload: { skillId: skill.id, reason },
+        });
+        stopped = { threadId: bot.thread.id, seq: event.seq };
+      }
+      return { skill: updated, stopped };
+    }),
+  );
 }
 
 export async function appendRecordingEvent(
@@ -397,35 +406,37 @@ async function emitSkillDraftMessages(
 ): Promise<void> {
   if (skill.status !== "draft" || !bot.thread) return;
   const threadId = bot.thread.id;
-  const published = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skill.id} FOR UPDATE`;
-    let created = await findSkillDraftMessage(tx, threadId, skill.id);
-    if (!created) {
-      const blocks = skillDraftBlocks(skill);
-      const message = await createThreadMessageInTransaction(tx, {
+  const published = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.$executeRaw`SELECT id FROM taught_skills WHERE id = ${skill.id} FOR UPDATE`;
+      let created = await findSkillDraftMessage(tx, threadId, skill.id);
+      if (!created) {
+        const blocks = skillDraftBlocks(skill);
+        const message = await createThreadMessageInTransaction(tx, {
+          threadId,
+          role: "bot",
+          blocks,
+        });
+        created = { id: message.id, blocks };
+      }
+      if (await hasSkillDraftCreatedEvent(tx, threadId, skill.id)) return null;
+      await appendEventInTransaction(tx, {
+        spaceId: actor.spaceId,
         threadId,
-        role: "bot",
-        blocks,
+        botId: bot.id,
+        type: "thread.message.created",
+        payload: { messageId: created.id, role: "bot", blocks: created.blocks },
       });
-      created = { id: message.id, blocks };
-    }
-    if (await hasSkillDraftCreatedEvent(tx, threadId, skill.id)) return null;
-    await appendEventInTransaction(tx, {
-      spaceId: actor.spaceId,
-      threadId,
-      botId: bot.id,
-      type: "thread.message.created",
-      payload: { messageId: created.id, role: "bot", blocks: created.blocks },
-    });
-    const draftEvent = await appendEventInTransaction(tx, {
-      spaceId: actor.spaceId,
-      threadId,
-      botId: bot.id,
-      type: "skill.draft.created",
-      payload: { skillId: skill.id, name: skill.name || skill.goal.slice(0, 80) },
-    });
-    return draftEvent.seq;
-  });
+      const draftEvent = await appendEventInTransaction(tx, {
+        spaceId: actor.spaceId,
+        threadId,
+        botId: bot.id,
+        type: "skill.draft.created",
+        payload: { skillId: skill.id, name: skill.name || skill.goal.slice(0, 80) },
+      });
+      return draftEvent.seq;
+    }),
+  );
   if (published != null) await deps.events.notify(threadId, published);
 }
 

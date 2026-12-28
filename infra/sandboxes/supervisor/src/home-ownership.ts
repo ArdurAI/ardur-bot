@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { constants, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
@@ -7,6 +8,25 @@ const DIRECTORY_OPEN_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | consta
 function hasPermissions(stat: Stats, uid: number, gid: number, required: number): boolean {
   const shift = stat.uid === uid ? 6 : stat.gid === gid ? 3 : 0;
   return ((stat.mode >> shift) & required) === required;
+}
+
+/**
+ * A file passes when the user owns it, whatever its mode. Tools make their own files
+ * read-only on purpose (git stores every object as 0444), and the owner can change the
+ * mode again, so such a file is no sign that the home belongs to someone else.
+ */
+function fileUsableBy(stat: Stats, uid: number, gid: number): boolean {
+  return stat.uid === uid || hasPermissions(stat, uid, gid, 0b010);
+}
+
+/**
+ * The home itself must be fully writable. A folder below it also passes when the user
+ * owns it and can list and enter it: tools lock their own folders too (a module cache,
+ * for example), and the check has to be able to walk into them.
+ */
+function directoryUsableBy(stat: Stats, uid: number, gid: number, isRoot: boolean): boolean {
+  if (hasPermissions(stat, uid, gid, 0b111)) return true;
+  return !isRoot && stat.uid === uid && hasPermissions(stat, uid, gid, 0b101);
 }
 
 function isMissingOrNotDirectory(error: unknown): boolean {
@@ -34,8 +54,11 @@ async function assertFdBeneathRoot(handle: FileHandle, rootPath: string): Promis
   }
 }
 
+/** File metadata says the computer's user cannot write an entry of the home. */
+class HomeNotWritableError extends Error {}
+
 function writabilityError(target: string, root: string, uid: number, gid: number): Error {
-  return new Error(
+  return new HomeNotWritableError(
     `computer home entry ${target} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
   );
 }
@@ -66,8 +89,10 @@ async function assertWritableEntry(
     throw new Error(`computer home ${root} must be a directory`);
   }
 
-  const required = stat.isDirectory() ? 0b111 : 0b010;
-  if (!hasPermissions(stat, uid, gid, required)) {
+  const usable = stat.isDirectory()
+    ? directoryUsableBy(stat, uid, gid, isRoot)
+    : fileUsableBy(stat, uid, gid);
+  if (!usable) {
     throw writabilityError(target, root, uid, gid);
   }
   if (!stat.isDirectory()) return;
@@ -84,11 +109,12 @@ async function assertWritableDirectory(
   root: string,
   uid: number,
   gid: number,
+  isRoot = false,
 ): Promise<void> {
   await assertFdBeneathRoot(handle, rootPath);
   const stat = await handle.stat();
   const displayPath = await resolveFdPath(handle.fd);
-  if (!hasPermissions(stat, uid, gid, 0b111)) {
+  if (!directoryUsableBy(stat, uid, gid, isRoot)) {
     throw writabilityError(displayPath, root, uid, gid);
   }
 
@@ -123,7 +149,7 @@ async function assertWritableDirectory(
     if (childStat.isDirectory()) {
       throw new Error(`computer home ${root} changed during validation; retry the request`);
     }
-    if (!hasPermissions(childStat, uid, gid, 0b010)) {
+    if (!fileUsableBy(childStat, uid, gid)) {
       throw writabilityError(path.join(displayPath, entry.name), root, uid, gid);
     }
   }
@@ -160,23 +186,99 @@ async function assertWritableLinux(root: string, uid: number, gid: number): Prom
   }
   try {
     const rootPath = await resolveFdPath(handle.fd);
-    await assertWritableDirectory(handle, rootPath, root, uid, gid);
+    await assertWritableDirectory(handle, rootPath, root, uid, gid, true);
   } finally {
     await handle.close();
   }
 }
 
-/** Validate without privileged mutation before a computer receives the home bind mount. */
+/**
+ * Walks the home as the computer's own user and asks the kernel what that user may
+ * use. Symbolic links are skipped and nothing is created or changed. Exits 0 when every
+ * entry passes the same rules as the metadata walk.
+ *
+ * On a folder shared from macOS or Windows this user appears as the owner of every
+ * entry, so the ownership rules pass everything there and only access itself decides.
+ */
+const PROBE_SOURCE = `
+const fs = require("node:fs");
+const path = require("node:path");
+const check = (target, isRoot) => {
+  const stat = fs.lstatSync(target);
+  if (stat.isSymbolicLink()) return;
+  if (!stat.isDirectory()) {
+    // The user's own read-only file is fine; see fileUsableBy.
+    if (stat.uid === process.getuid()) return;
+    return fs.accessSync(target, fs.constants.W_OK);
+  }
+  // The user's own folder below the home only has to be listable; see directoryUsableBy.
+  const own = !isRoot && stat.uid === process.getuid();
+  fs.accessSync(target, fs.constants.R_OK | fs.constants.X_OK | (own ? 0 : fs.constants.W_OK));
+  for (const name of fs.readdirSync(target)) walk(path.join(target, name));
+};
+// A running computer may delete an entry between the listing and the check.
+const walk = (target) => {
+  try {
+    check(target);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+};
+try {
+  const root = process.argv[1];
+  if (!fs.lstatSync(root).isDirectory()) process.exit(1);
+  check(root, true);
+} catch {
+  process.exit(1);
+}
+`;
+
+/** Whether `uid:gid` can really write everything under `root`. Needs a root caller. */
+export type HomeWriteProbe = (root: string, uid: number, gid: number) => Promise<boolean>;
+
+const probeAsComputerUser: HomeWriteProbe = (root, uid, gid) =>
+  new Promise((resolve) => {
+    try {
+      // Without the capability to change user, spawn throws here; the home stays refused.
+      const child = spawn(process.execPath, ["-e", PROBE_SOURCE, root], {
+        uid,
+        gid,
+        env: {},
+        stdio: "ignore",
+      });
+      child.once("error", () => resolve(false));
+      child.once("exit", (code) => resolve(code === 0));
+    } catch {
+      resolve(false);
+    }
+  });
+
+/**
+ * Validate without privileged mutation before a computer receives the home bind mount.
+ *
+ * Ownership is read from file metadata first. Folders shared from a macOS or Windows
+ * host report the reading process as the owner of everything, so a root supervisor sees
+ * root-owned files that the computer's user can in fact write. When the metadata check
+ * fails and the supervisor is root, the same question is asked as that user. A home the
+ * user truly cannot write still fails.
+ */
 export async function assertComputerHomeWritable(
   root: string,
   uid: number,
   gid: number,
+  probe: HomeWriteProbe = probeAsComputerUser,
+  supervisorUid: number | undefined = process.getuid?.(),
 ): Promise<void> {
-  if (process.platform === "linux") {
-    await assertWritableLinux(root, uid, gid);
-    return;
+  try {
+    if (process.platform === "linux") {
+      await assertWritableLinux(root, uid, gid);
+      return;
+    }
+    await assertWritableEntry(root, root, uid, gid, true);
+  } catch (error) {
+    if (!(error instanceof HomeNotWritableError) || supervisorUid !== 0 || uid === 0) throw error;
+    if (!(await probe(root, uid, gid))) throw error;
   }
-  await assertWritableEntry(root, root, uid, gid, true);
 }
 
 /** Exported for regression coverage of the moved-directory escape check. */
