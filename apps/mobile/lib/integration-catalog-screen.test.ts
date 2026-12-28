@@ -2,12 +2,15 @@
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { IntegrationCatalog } from "../components/integration-catalog";
 import { rpc } from "./api";
 import { RU_MESSAGES } from "./locales/ru";
 import { ZH_MESSAGES } from "./locales/zh";
 
+const listen = vi.hoisted(() =>
+  vi.fn((_event: string, _listener: (state: string) => void) => ({ remove() {} })),
+);
 vi.mock("./api", () => ({ rpc: vi.fn() }));
 vi.mock("./i18n", () => ({
   useI18n: () => ({
@@ -34,12 +37,12 @@ vi.mock("react-native", () => ({
       children,
     ),
   StyleSheet: { create: (value: unknown) => value },
-  AppState: { addEventListener: () => ({ remove() {} }) },
+  AppState: { addEventListener: listen },
   Linking: { openURL: vi.fn() },
 }));
 
-it("renders host and expired sign-in states with web management links and no grant mutations", async () => {
-  const catalog = {
+function catalogFixture() {
+  return {
     catalog: [
       {
         id: "github",
@@ -82,6 +85,16 @@ it("renders host and expired sign-in states with web management links and no gra
     ],
     webUrl: "https://app.example.test/",
   };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.clearAllMocks();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it("renders host and expired sign-in states with web management links and no grant mutations", async () => {
+  const catalog = catalogFixture();
   vi.mocked(rpc).mockImplementation(async (path) => (path === "mcp/servers/list" ? [] : catalog));
   const node = document.createElement("div");
   const root = createRoot(node);
@@ -96,6 +109,31 @@ it("renders host and expired sign-in states with web management links and no gra
       .mock.calls.map(([path]) => path)
       .sort(),
   ).toEqual(["integrations/list", "mcp/servers/list"]);
+  await act(async () => root.unmount());
+});
+
+it("does not restore an old account after a newer foreground refresh", async () => {
+  const catalog = catalogFixture();
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  let finish!: (value: unknown) => void;
+  vi.mocked(rpc)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockImplementation(async (path) =>
+      path === "mcp/servers/list" ? [] : { ...catalog, hostSignIns: [], connections: [] },
+    );
+  await act(async () => root.render(createElement(IntegrationCatalog)));
+  const activate = listen.mock.calls[0]![1];
+  await act(async () => activate("active"));
+  expect(node.textContent).toContain("Connect on web");
+  expect(node.textContent).not.toContain("test-account");
+  await act(async () => finish(catalog));
+  expect(node.textContent).not.toContain("test-account");
+  expect(node.textContent).toContain("Connect on web");
   await act(async () => root.unmount());
 });
 

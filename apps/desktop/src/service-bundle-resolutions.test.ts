@@ -133,4 +133,6 @@ it("starts each service bundle from the sign-in prelude, then the service", asyn
   const text = await readFile(prelude, "utf8");
   expect(text).toContain('from "@earendil-works/pi-ai/bun-oauth"');
   expect(text).toContain("registerBunOAuthFlows();");
+  expect(text).toContain('from "@earendil-works/pi-ai/bedrock-provider"');
+  expect(text).toContain("setBedrockProviderModule(bedrockProviderModule);");
 });

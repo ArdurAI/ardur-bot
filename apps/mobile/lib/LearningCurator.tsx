@@ -22,18 +22,20 @@ export function LearningCurator({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const load = () =>
+    let issued = 0;
+    let received = 0;
+    const load = () => {
+      const request = ++issued;
       void rpc("learning/curator", {})
-        .then((data) => {
-          const reports = CuratorReportSchema.array().parse((data as { reports: unknown }).reports);
-          if (active) {
-            setLast(reports[0] ?? null);
-            setError(false);
-          }
-        })
-        .catch(() => {
-          if (active) setError(true);
+        .then((data) => CuratorReportSchema.array().parse((data as { reports: unknown }).reports))
+        .catch(() => null)
+        .then((reports) => {
+          if (!active || request < received) return;
+          received = request;
+          setError(!reports);
+          if (reports) setLast(reports[0] ?? null);
         });
+    };
     load();
     const timer = setInterval(load, 15000);
     return () => {

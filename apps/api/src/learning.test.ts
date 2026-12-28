@@ -1220,3 +1220,42 @@ it("admits a Hermes reviewer saved through setReviewer", async () => {
   expect(admitted.pin.effectiveRuntimeConfigHash).toMatch(/^[a-f0-9]{64}$/);
   expect(admitted.pin.effectiveRuntimeConfig?.profile.profile).toBe("hermes-ardur-v2");
 });
+
+it.each([
+  { revision: 0, placeholderEffort: true },
+  { revision: 1, placeholderEffort: false },
+])(
+  "tells the validator whether the effort was chosen (revision $revision)",
+  async ({ revision, placeholderEffort }) => {
+    const actor = { spaceId: "space", userId: "owner" } as Actor;
+    const prisma = {
+      spaceMember: { findUnique: vi.fn(async () => ({ role: "owner" })) },
+      spaceLearningConfig: {
+        findUnique: vi.fn(async () => ({ spaceId: "space", enabled: false, reviewerPin: null })),
+        upsert: vi.fn(async () => ({})),
+      },
+      spaceModelPreference: { findFirst: vi.fn(async () => null) },
+    };
+    const validateModelPin = vi.fn(async (pin: RuntimePin) => ({ ...pin, effort: "off" }));
+    const service = createLearningService({
+      prisma: learningDb(prisma) as never,
+      jobs: {} as never,
+    });
+    await service.configure(
+      actor,
+      {
+        enabled: true,
+        reviewerPin: {
+          runtimeKind: "pi",
+          provider: "openai-compatible",
+          modelId: "local-model",
+          credentialId: "connection",
+          effort: "medium",
+          revision,
+        },
+      },
+      validateModelPin,
+    );
+    expect(validateModelPin).toHaveBeenCalledWith(expect.anything(), { placeholderEffort });
+  },
+);

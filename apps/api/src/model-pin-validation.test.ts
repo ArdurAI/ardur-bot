@@ -146,3 +146,31 @@ it("accepts an unknown compatible model using the honest unsaved default", async
   const deps = fixture(false, "off", null);
   expect((await checkPin(deps, choice)).status).toBe(200);
 });
+
+const placeholder = { ...choice, runtimeKind: "pi" as const, effort: "medium" };
+
+it("refuses an effort the model does not offer when the person chose it", async () => {
+  const deps = fixture(false, "off");
+  await expect(validateModelPinSelection(deps, actor, placeholder)).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    message: "Thinking level must be one of: off",
+  });
+});
+
+it("replaces a placeholder effort the model does not offer with the model's own", async () => {
+  const deps = fixture(false, "off");
+  expect(
+    await validateModelPinSelection(deps, actor, placeholder, undefined, {
+      placeholderEffort: true,
+    }),
+  ).toMatchObject({ provider: "openai-compatible", modelId: "fixture-model", effort: "off" });
+});
+
+it("keeps a placeholder effort the model offers", async () => {
+  const deps = fixture(true, "high");
+  expect(
+    await validateModelPinSelection(deps, actor, { ...placeholder, effort: "high" }, undefined, {
+      placeholderEffort: true,
+    }),
+  ).toMatchObject({ effort: "high" });
+});
