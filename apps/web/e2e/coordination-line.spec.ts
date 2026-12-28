@@ -90,15 +90,15 @@ test("a member that could not answer shows one plain line with a fix link", asyn
   await page.setViewportSize(viewports[0]);
   await page.goto("/e2e/fixtures/coordination-line.html?failed=1");
   const failure = page.getByTestId("coordination-failure");
-  await expect(failure).toHaveText("Radiant couldn't answer: its model account needs attentionFix");
+  await expect(failure).toHaveText("Scout couldn't answer: its model account needs attentionFix");
   await expect(page.getByTestId("coordination-line-summary")).toHaveText(
     "Asked 3 bots · 2 answered",
   );
   // The fix link goes to the failed member's own chat.
   await Promise.all([
-    page.waitForURL(/\/app\/radiant$/),
+    page.waitForURL(/\/app\/scout$/),
     failure.getByRole("button", { name: "Fix" }).click(),
   ]);
-  await expect(page).toHaveURL(/\/app\/radiant$/);
+  await expect(page).toHaveURL(/\/app\/scout$/);
   await captureScreenshot(page, testInfo, "failure-line");
 });

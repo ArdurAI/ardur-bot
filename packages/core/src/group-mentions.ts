@@ -21,7 +21,7 @@ export function hasMentionToken(text: string, name: string): boolean {
 /**
  * Words that can open a message before the addressed name ("hey Chief ...").
  * Without one of these, an "@" or punctuation must close the address clause so
- * a name used as a subject ("Radiant said Chief was wrong") never reroutes.
+ * a name used as a subject ("Scout said Chief was wrong") never reroutes.
  */
 const ADDRESS_OPENERS = new Set(["hey", "hi", "hello", "yo", "ok", "okay", "so"]);
 

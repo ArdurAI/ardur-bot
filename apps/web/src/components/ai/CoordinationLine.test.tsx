@@ -32,7 +32,7 @@ function block(patch: Partial<CoordinationBlock> = {}): CoordinationBlock {
     text: "Say hello to your teammates.",
     updates: [],
     members: [
-      { botId: "radiant", name: "Radiant", outcome: "answered" },
+      { botId: "scout", name: "Scout", outcome: "answered" },
       { botId: "test", name: "test", outcome: "answered" },
       { botId: "zai", name: "zai-bot", outcome: "answered" },
     ],
@@ -231,7 +231,7 @@ describe("CoordinationLine", () => {
     );
     const members = [...container.querySelectorAll('[data-testid="coordination-member"]')];
     expect(members).toHaveLength(3);
-    expect(members[0]?.textContent).toContain("Radiant");
+    expect(members[0]?.textContent).toContain("Scout");
     expect(members[0]?.textContent).toContain("answered");
   });
 
@@ -330,7 +330,7 @@ describe("CoordinationLine", () => {
         <CoordinationLine
           block={block({
             members: [
-              { botId: "radiant", name: "Radiant", outcome: "answered" },
+              { botId: "scout", name: "Scout", outcome: "answered" },
               {
                 botId: "zai",
                 name: "zai-bot",
