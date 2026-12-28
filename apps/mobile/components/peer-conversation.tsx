@@ -1,7 +1,7 @@
 import { ChatMarkdown } from "@ardurbot/chat-ui/native";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { selectPeerTranscript } from "@ardurbot/core";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Button, ScrollView, Text, View } from "react-native";
 import type { MobileMessage, MobileMessagePage } from "../lib/api";
 import { rpc } from "../lib/api";
@@ -36,14 +36,15 @@ export function PeerConversation({
   const tokens = mobileTokens();
   const { t } = useI18n();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setFailed(false);
+    setLoading(Boolean(botId || groupId));
     if (!botId && !groupId) {
       setMessages(fallbackBlock ? [{ id: "current", role: "bot", blocks: [fallbackBlock] }] : []);
       return;
     }
     let active = true;
-    setLoading(true);
-    setFailed(false);
+    setMessages([]);
     const load = async () => {
       let before: number | undefined;
       let collected: MobileMessage[] = [];

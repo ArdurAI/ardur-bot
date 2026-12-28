@@ -51,11 +51,15 @@ type PickerChoice = {
 };
 
 export default function BotSettingsScreen() {
+  const { botId, focus } = useLocalSearchParams<{ botId: string; focus?: string }>();
+  return <BotSettings key={botId} botId={botId} focus={focus} />;
+}
+
+function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
   const { t } = useI18n();
   const router = useRouter();
-  const { botId, focus } = useLocalSearchParams<{ botId: string; focus?: string }>();
   const scrollRef = useRef<ScrollView>(null);
   const [bot, setBot] = useState<BotSettingsRecord | null>(null);
   const [name, setName] = useState("");
@@ -96,8 +100,10 @@ export default function BotSettingsScreen() {
 
   useEffect(() => {
     if (!botId) return;
+    let active = true;
     void rpc<BotSettingsRecord>("bots/get", { botId })
       .then((next) => {
+        if (!active) return;
         setBot(next);
         setRuntimeKind(next.runtimeKind ?? "pi");
         setRuntimeConfig(effectiveHermesRuntimeConfigV2(next.runtimeConfig));
@@ -115,16 +121,23 @@ export default function BotSettingsScreen() {
         );
         setThinkingLevel(next.thinkingLevel ?? "");
       })
-      .catch((err) => setError(err instanceof Error ? err.message : t("Could not load bot")));
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : t("Could not load bot"));
+      });
+    return () => {
+      active = false;
+    };
   }, [botId]);
 
   useEffect(() => {
+    let active = true;
     void Promise.all([
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
     ])
       .then(([nextMe, nextCatalog, nextCredentials]) => {
+        if (!active) return;
         setMe(nextMe);
         setCatalog(nextCatalog);
         setCredentials(nextCredentials);
@@ -132,9 +145,13 @@ export default function BotSettingsScreen() {
         setModelMetaReady(true);
       })
       .catch((err) => {
+        if (!active) return;
         setModelMetaReady(false);
         setModelMetaError(err instanceof Error ? err.message : t("Could not load model settings"));
       });
+    return () => {
+      active = false;
+    };
   }, [t]);
 
   const connectedOptions = useMemo(() => {

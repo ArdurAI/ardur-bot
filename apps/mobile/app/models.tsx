@@ -75,10 +75,11 @@ type ModelSelection = {
 };
 
 export default function Models() {
-  const { provider: requestedProvider, botId } = useLocalSearchParams<{
-    provider?: string;
-    botId?: string;
-  }>();
+  const { provider, botId } = useLocalSearchParams<{ provider?: string; botId?: string }>();
+  return <ModelForm key={provider} provider={provider} botId={botId} />;
+}
+
+function ModelForm({ provider: requestedProvider, botId }: { provider?: string; botId?: string }) {
   const router = useRouter();
   const styles = useThemedStyles(createModelsStyles);
   const { t } = useI18n();
@@ -130,13 +131,16 @@ export default function Models() {
     if (loginId) void rpc("models/cancelOAuth", { loginId }).catch(() => undefined);
   }, []);
 
+  const loadRevision = useRef(0);
   const load = useCallback(async (preferred: ModelSelection = {}) => {
+    const revision = ++loadRevision.current;
     setError(null);
     const [nextMe, nextCatalog, nextCredentials] = await Promise.all([
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
     ]);
+    if (revision !== loadRevision.current) return;
     const nextProvider =
       (preferred.provider && nextCatalog.some((entry) => entry.provider === preferred.provider)
         ? preferred.provider
@@ -162,6 +166,7 @@ export default function Models() {
           nextCatalog.find((entry) => entry.provider === nextProvider)?.id ??
           "");
     const ollamaState = await rpc<OllamaStatus>("models/ollama");
+    if (revision !== loadRevision.current) return;
     setOllama(ollamaState);
     setMe(nextMe);
     setCatalog(nextCatalog);
@@ -188,12 +193,18 @@ export default function Models() {
 
   useFocusEffect(
     useCallback(() => {
-      void load({ provider: requestedProvider })
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : t("Could not load model settings")),
-        )
-        .finally(() => setLoading(false));
+      const request = load({ provider: requestedProvider });
+      const revision = loadRevision.current;
+      void request
+        .catch((err: unknown) => {
+          if (revision === loadRevision.current)
+            setError(err instanceof Error ? err.message : t("Could not load model settings"));
+        })
+        .finally(() => {
+          if (revision === loadRevision.current) setLoading(false);
+        });
       return () => {
+        loadRevision.current++;
         modelProbe.invalidate();
         cancelOAuth();
       };
@@ -240,6 +251,7 @@ export default function Models() {
   }
 
   function chooseProvider(nextProvider: string, nextCredential?: MobileModelCredential) {
+    loadRevision.current++;
     cancelOAuth();
     setProvider(nextProvider);
     setReasoning(nextCredential?.reasoning ?? false);

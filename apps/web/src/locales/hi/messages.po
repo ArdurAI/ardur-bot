@@ -4182,8 +4182,8 @@ msgid "Duration"
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
-msgid "e.g. Hivenet Agent, Presales, Timesheets bot"
-msgstr "उदा. Hivenet Agent, Presales, टाइमशीट बॉट"
+msgid "e.g. Support agent, Presales, Timesheets bot"
+msgstr "उदा. Support agent, Presales, टाइमशीट बॉट"
 
 #: src/pages/Shell.tsx
 msgid "Earlier message"

@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import type { TeamRow } from "@ardurbot/contracts";
+import { TEAM_REFRESH_MS } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import PeerConversationRoute from "../app/peer-conversation";
 import TeamScreen from "../app/team";
+import WorkspaceTasksScreen from "../app/workspace-tasks";
 import { acceptTeamTask, loadTeamRows, stopTeamTask } from "./team";
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), params: {} as Record<string, string> }));
 const threadCalls = vi.hoisted(() => ({ rpc: vi.fn() }));
+let focused = true;
 vi.mock("./api", () => ({ rpc: threadCalls.rpc }));
 vi.mock("@ardurbot/chat-ui/native", () => ({
   ChatMarkdown: ({ children }: { children: ReactNode }) => createElement("article", null, children),
@@ -27,13 +30,19 @@ vi.mock("./team", () => ({
     accept: row.canAccept,
   }),
 }));
-vi.mock("./i18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("./i18n", () => ({
+  t: (text: string) => text,
+  useI18n: () => ({ t: (text: string) => text }),
+}));
 vi.mock("./native", () => ({ useMobileTokens: () => ({}), useResolvedAppearance: () => "light" }));
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => navigation,
   useLocalSearchParams: () => navigation.params,
-  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => void) =>
+    useEffect(() => {
+      if (focused) return effect();
+    }, [effect, focused]),
 }));
 vi.mock("react-native", () => ({
   StyleSheet: { create: (styles: unknown) => styles },
@@ -64,6 +73,14 @@ vi.mock("react-native", () => ({
       data.map((item) => createElement("div", { key: item.botId }, renderItem({ item }))),
     ),
 }));
+
+beforeAll(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
 it("renders the native list and wires both shared task controls", async () => {
   vi.mocked(loadTeamRows).mockResolvedValue({
     rows: [
@@ -82,6 +99,74 @@ it("renders the native list and wires both shared task controls", async () => {
   await act(async () => buttons.find((button) => button.textContent === "Accept")!.click());
   expect(acceptTeamTask).toHaveBeenCalledWith(expect.objectContaining({ botId: "worker" }));
   await act(async () => root.unmount());
+});
+
+it("a poll started before Stop cannot restore the stopped task", async () => {
+  vi.useFakeTimers();
+  const running = {
+    rows: [{ botId: "worker", botName: "Worker", canStop: true }] as TeamRow[],
+    hostLabel: "This Mac" as const,
+  };
+  let finish!: (value: typeof running) => void;
+  vi.mocked(loadTeamRows)
+    .mockResolvedValueOnce(running)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValue({ ...running, rows: [] });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const stop = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Stop");
+  try {
+    await act(async () => root.render(createElement(TeamScreen)));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TEAM_REFRESH_MS);
+    });
+    await act(async () => stop()!.click());
+    expect(stop()).toBeUndefined();
+    await act(async () => finish(running));
+    expect(stop()).toBeUndefined();
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
+
+it("does not restore the old thread's stop control after tasks regain focus", async () => {
+  navigation.params = { botId: "worker" };
+  const empty = { runs: [], routines: [], delegations: [] };
+  let finish!: (value: unknown) => void;
+  threadCalls.rpc
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValue(empty);
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const render = () => act(async () => root.render(createElement(WorkspaceTasksScreen)));
+  try {
+    await render();
+    focused = false;
+    await render();
+    focused = true;
+    await render();
+    expect(node.textContent).toContain("Nothing running or queued");
+    await act(async () =>
+      finish({
+        ...empty,
+        runs: [{ botId: "worker", threadId: "old", runId: "run", status: "running" }],
+      }),
+    );
+    expect(node.textContent).not.toContain("Stop work in this conversation");
+  } finally {
+    focused = true;
+    navigation.params = {};
+    await act(async () => root.unmount());
+  }
 });
 
 it("routes the advertised peer conversation with its participant and room", async () => {

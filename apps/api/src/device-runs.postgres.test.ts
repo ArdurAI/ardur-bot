@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import type { JobPublisher } from "@ardurbot/adapter-kit";
+import { runContinueJob } from "@ardurbot/adapter-kit";
 import { deviceThreadProjection } from "@ardurbot/adapters";
 import { ALL_DEVICE_SCOPES, deviceSignedText } from "@ardurbot/contracts";
 import type { DeviceGrant, PrismaClient, ThreadEvents } from "@ardurbot/db";
@@ -321,6 +322,70 @@ postgres("signed Stage 3 device operations (PostgreSQL)", () => {
       run: { status: "cancelled", state: "stopped", cancelRequested: true, cancelConfirmed: true },
     });
   });
+  it.each(["team-stop", "stop"])(
+    "%s wakes the stopped tree after commit even if the first publish fails",
+    async (operation) => {
+      const shared = { spaceId, userId, botId, threadId };
+      const task = () =>
+        prisma.task.create({ data: { ...shared, prompt: "Stop", status: "running" } });
+      const root = await task();
+      await prisma.delegationRoot.create({
+        data: {
+          rootTaskId: root.id,
+          spaceId,
+          userId,
+          coordinatorBotId: botId,
+          coordinatorThreadId: threadId,
+          deadlineAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const run = { ...shared, trigger: "user", status: "waiting_input" };
+      const parent = await prisma.run.create({ data: { ...run, taskId: root.id } });
+      const child = await prisma.run.create({
+        data: {
+          ...run,
+          taskId: (await task()).id,
+          delegationRootTaskId: root.id,
+          status: "waiting_takeover",
+        },
+      });
+      const remote = await prisma.run.create({
+        data: { ...run, taskId: (await task()).id, remoteRootTaskId: root.id },
+      });
+      // A matching root alone must never wake another owner's already flagged wait.
+      await prisma.run.create({
+        data: {
+          ...run,
+          userId: otherUser.userId,
+          taskId: (await task()).id,
+          delegationRootTaskId: root.id,
+          cancelRequestedAt: new Date(),
+        },
+      });
+      const expected = operation === "stop" ? [parent, child, remote] : [parent, child];
+      const enqueue = vi.mocked(jobs.enqueue).mockReset();
+      let committed = 0;
+      enqueue.mockImplementationOnce(async () => {
+        committed = await prisma.run.count({
+          where: {
+            id: { in: expected.map((row) => row.id) },
+            cancelRequestedAt: { not: null },
+            cancelConfirmedAt: null,
+          },
+        });
+        throw new Error("Queue unavailable");
+      });
+      const body = operation === "stop" ? { taskId: root.id } : { rootTaskId: root.id };
+      const response = await request(operation, body);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ cancelRequested: true });
+      expect(committed).toBe(expected.length);
+      expect(enqueue.mock.calls.map(([job]) => job)).toEqual(
+        expect.arrayContaining(expected.map((row) => runContinueJob(row.id))),
+      );
+      expect(enqueue).toHaveBeenCalledTimes(expected.length);
+    },
+  );
   it("loads safe persisted provider and runtime categories without returning diagnostics", async () => {
     await prisma.run.update({
       where: { id: oldRun },

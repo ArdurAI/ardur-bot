@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { deviceRpc, dispatchClient, dispatchStatus } from "./dispatch";
 import type { NativeDevices, PairedHome } from "./dispatch-client";
 import {
   createDispatchClient,
@@ -7,6 +8,10 @@ import {
   HOME_CHANGED,
   WAITING_FOR_HOME,
 } from "./dispatch-client";
+
+vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("expo-secure-store", () => ({}));
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
 function fixture(platform?: "ios" | "android") {
   const keys = {
@@ -92,6 +97,95 @@ function fixture(platform?: "ios" | "android") {
   };
 }
 describe("mobile Dispatch", () => {
+  it("stops the latest paired task even if the previous snapshot arrives last", async () => {
+    const { home } = fixture();
+    const target = { botId: "worker" };
+    const snapshot = (taskId: string) => ({ run: { id: taskId, taskId }, messages: [] });
+    let finish!: (value: ReturnType<typeof snapshot>) => void;
+    const previous = new Promise<ReturnType<typeof snapshot>>((resolve) => {
+      finish = resolve;
+    });
+    const request = vi
+      .spyOn(dispatchClient, "request")
+      .mockReturnValueOnce(previous)
+      .mockResolvedValueOnce(snapshot("current"))
+      .mockResolvedValue([]);
+    const pending = vi.spyOn(dispatchClient, "pending").mockResolvedValue(null);
+    try {
+      const first = deviceRpc(home, "threads/get", target);
+      await deviceRpc(home, "threads/get", target);
+      finish(snapshot("previous"));
+      await first;
+      await deviceRpc(home, "threads/stop", target);
+      expect
+        .soft(request.mock.calls.filter(([operation]) => operation === "stop"))
+        .toEqual([["stop", { taskId: "current" }]]);
+      request.mockClear();
+      await deviceRpc({ ...home, grantId: "another" }, "threads/stop", target);
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      request.mockRestore();
+      pending.mockRestore();
+    }
+  });
+
+  it("stops the task from a slow first read when the later read fails", async () => {
+    const { home } = fixture();
+    const target = { botId: "slow-worker" };
+    const snapshot = (taskId: string) => ({ run: { id: taskId, taskId }, messages: [] });
+    let finish!: (value: ReturnType<typeof snapshot>) => void;
+    const slow = new Promise<ReturnType<typeof snapshot>>((resolve) => {
+      finish = resolve;
+    });
+    const request = vi
+      .spyOn(dispatchClient, "request")
+      .mockReturnValueOnce(slow)
+      .mockRejectedValueOnce(new Error("home unreachable"))
+      .mockResolvedValue([]);
+    const pending = vi.spyOn(dispatchClient, "pending").mockResolvedValue(null);
+    try {
+      const first = deviceRpc(home, "threads/get", target);
+      await expect(deviceRpc(home, "threads/get", target)).rejects.toThrow("home unreachable");
+      finish(snapshot("shown"));
+      await first;
+      await deviceRpc(home, "threads/stop", target);
+      expect(request.mock.calls.filter(([operation]) => operation === "stop")).toEqual([
+        ["stop", { taskId: "shown" }],
+      ]);
+    } finally {
+      request.mockRestore();
+      pending.mockRestore();
+    }
+  });
+
+  it("keeps the latest bot's dispatch status when an old task lookup finishes last", async () => {
+    const { home } = fixture();
+    let finish!: (value: unknown) => void;
+    const slow = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const tasks = vi
+      .fn()
+      .mockReturnValueOnce(slow)
+      .mockResolvedValue([{ botId: "b", state: "done" }]);
+    const request = vi
+      .spyOn(dispatchClient, "request")
+      .mockImplementation(async (operation) => (operation === "tasks" ? tasks() : []));
+    const pending = vi.spyOn(dispatchClient, "pending").mockResolvedValue(null);
+    try {
+      const previous = deviceRpc(home, "threads/get", { botId: "a" });
+      await vi.waitFor(() => expect(tasks).toHaveBeenCalledOnce());
+      await deviceRpc(home, "threads/get", { botId: "b" });
+      expect(dispatchStatus()).toBe("Done");
+      finish([{ botId: "a", state: "running" }]);
+      await previous;
+      expect(dispatchStatus()).toBe("Done");
+    } finally {
+      request.mockRestore();
+      pending.mockRestore();
+    }
+  });
+
   it("retains the client nonce across an unreachable home and an app restart", async () => {
     const f = fixture();
     f.offline(true);

@@ -104,6 +104,7 @@ export default function Integrations() {
   const [toolsOpen, setToolsOpen] = useState(true);
   const [toolsTick, setToolsTick] = useState(0);
   const connectionAttempt = useRef<AbortController | null>(null);
+  const refreshRevision = useRef(0);
 
   const featuredTiles = useMemo(() => buildFeaturedConnectorTiles(catalog), [catalog]);
   const showFeatured = !query.trim();
@@ -120,11 +121,14 @@ export default function Integrations() {
   }, [catalog, detailKey]);
 
   async function refresh() {
+    const revision = ++refreshRevision.current;
     const catalogResult = await rpc<ConnectionCatalogItem[]>("connections/catalog");
+    if (revision !== refreshRevision.current) return;
     setCatalog(catalogResult);
     setCatalogReady(true);
     try {
       const rows = await rpc<Connection[]>("connections/list");
+      if (revision !== refreshRevision.current) return;
       setConnections(rows);
       setLabelDrafts((current) => {
         const next: Record<string, string> = {};
@@ -136,11 +140,13 @@ export default function Integrations() {
         return next;
       });
     } catch {
+      if (revision !== refreshRevision.current) return;
       setConnections([]);
       setLabelDrafts({});
     }
     try {
       const installs = await rpc<CapabilityInstall[]>("capabilities/list");
+      if (revision !== refreshRevision.current) return;
       setSources(
         installs.filter(
           (item) => item.kind === "mcp" || item.kind === "api" || item.kind === "graphql",
@@ -153,12 +159,25 @@ export default function Integrations() {
 
   useEffect(() => {
     if (!otherOpen) return;
-    void refresh().catch((reason) => {
+    setConnections([]);
+    setCatalog([]);
+    setCatalogReady(false);
+    setCatalogError(null);
+    setLastBotId("");
+    const request = refresh();
+    const revision = refreshRevision.current;
+    void request.catch((reason) => {
+      if (revision !== refreshRevision.current) return;
       setCatalogReady(false);
       setCatalogError(reason instanceof Error ? reason.message : t("Could not load integrations"));
     });
-    void loadLastBotId().then(setLastBotId);
-    return () => connectionAttempt.current?.abort();
+    void loadLastBotId().then((id) => {
+      if (revision === refreshRevision.current) setLastBotId(id);
+    });
+    return () => {
+      refreshRevision.current++;
+      connectionAttempt.current?.abort();
+    };
   }, [otherOpen]);
 
   useEffect(() => {

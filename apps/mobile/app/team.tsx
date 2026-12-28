@@ -1,7 +1,7 @@
 import type { HostLabel, TeamRow } from "@ardurbot/contracts";
 import { runtimeEffortLabel, TEAM_REFRESH_MS, teamDeliveryText } from "@ardurbot/core";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Button, FlatList, StyleSheet, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
@@ -18,23 +18,24 @@ export default function TeamScreen() {
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const revision = useRef(0);
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       let pending = false;
       const refresh = async () => {
         if (pending) return;
         pending = true;
+        const current = ++revision.current;
         try {
           const next = await loadTeamRows();
-          if (active) {
+          if (current === revision.current) {
             setRows(next.rows);
             setHostLabel(next.hostLabel);
             setLoaded(true);
             setError(false);
           }
         } catch {
-          if (active) setError(true);
+          if (current === revision.current) setError(true);
         } finally {
           pending = false;
         }
@@ -44,7 +45,7 @@ export default function TeamScreen() {
       const timer = setInterval(() => void refresh(), TEAM_REFRESH_MS);
       const clock = setInterval(() => setNow(Date.now()), TEAM_REFRESH_MS);
       return () => {
-        active = false;
+        revision.current++;
         clearInterval(timer);
         clearInterval(clock);
       };
@@ -54,7 +55,9 @@ export default function TeamScreen() {
     setBusy(row.botId);
     try {
       await (action === "stop" ? stopTeamTask(row) : acceptTeamTask(row));
+      const current = ++revision.current;
       const next = await loadTeamRows();
+      if (current !== revision.current) return;
       setRows(next.rows);
       setHostLabel(next.hostLabel);
     } catch {
