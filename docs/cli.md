@@ -43,7 +43,8 @@ ardur bots
 
 Quote the whole payload as one argument. The CLI also accepts its base64url-encoded form.
 `pair`, `status` and `bots` accept `--json`. In any command, `--` ends the options, so a
-text that starts with a dash is taken as text. `ardur --version` prints the version of this
+text that starts with a dash is taken as text. `ardur --help`, or `--help` after any command,
+prints the usage. `ardur --version` prints the version of this
 command-line tool; the desktop app installs a separate program with the same name.
 The first home link must be an HTTPS origin reachable from your terminal. For a server or
 source checkout, set `ARDURBOT_DEVICE_LISTENER_ENABLED=true` and

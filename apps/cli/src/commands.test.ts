@@ -347,7 +347,35 @@ it("reads a failed run successfully and keeps list cursors and exact task ids", 
   ]);
   expect(vi.mocked(f.deps.out).mock.calls).toHaveLength(3);
   expect(f.deps.error).not.toHaveBeenCalled();
+  // Each show names both ids, as the documented result does.
+  const [shownRun, shownTask] = vi
+    .mocked(f.deps.out)
+    .mock.calls.slice(0, 2)
+    .map(([line]) => JSON.parse(line));
+  expect(shownRun).toMatchObject({ command: "runs show", runId: "run", taskId: "task" });
+  expect(shownTask).toMatchObject({ command: "tasks show", runId: "run", taskId: "task" });
 });
+it("refuses a show reply for a different run or task", async () => {
+  const f = fixture();
+  f.request
+    .mockResolvedValueOnce({ run: { ...f.run, runId: "other-run" } })
+    .mockResolvedValueOnce({ task: { ...f.run, taskId: "other-task" } });
+  // A reply for another record is a protocol failure, exit 2, as it is while waiting.
+  expect(await runCli(["runs", "show", "run", "--json"], f.deps)).toBe(2);
+  expect(await runCli(["tasks", "show", "task", "--json"], f.deps)).toBe(2);
+  const lines = vi.mocked(f.deps.out).mock.calls.map(([line]) => JSON.parse(line));
+  expect(lines[0].failureReason).toBe("Home returned a different run; check the task at home.");
+  expect(lines[1].failureReason).toBe("Home returned a different task; check the task at home.");
+});
+it.each([[["send", "--help"]], [["runs", "show", "-h"]], [["test", "bot", "--help"]]])(
+  "prints usage with exit 0 for %j",
+  async (args) => {
+    const f = fixture();
+    expect(await runCli(args, f.deps)).toBe(0);
+    expect(vi.mocked(f.deps.out).mock.calls[0]![0]).toContain("ardur pair <pairing-code>");
+    expect(f.request).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["failed", "stopped"])(
   "recovered terminal admission %s is not a completion pass",
