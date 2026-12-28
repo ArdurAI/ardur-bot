@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { act, createElement, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import ThreadRoute from "../app/thread";
+import type * as Api from "./api";
+import { rpc, subscribeThread } from "./api";
+import { threadRefreshDelayMs } from "./refresh";
+
+const route = vi.hoisted(() => ({
+  params: { botId: "first", messageId: undefined as string | undefined },
+  isFocused: () => true,
+  setOptions: vi.fn(),
+  setParams: vi.fn(),
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => route,
+  useNavigation: () => route,
+  useLocalSearchParams: () => route.params,
+  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+}));
+vi.mock("expo-router/react-navigation", () => ({ useHeaderHeight: () => 0 }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAvoidingView: box,
+  useKeyboardState: () => false,
+}));
+function box({ children }: { children: ReactNode }) {
+  return createElement("div", null, children);
+}
+vi.mock("react-native", () => ({
+  AppState: { currentState: "active", addEventListener: () => ({ remove() {} }) },
+  Platform: { OS: "android" },
+  View: box,
+  Text: box,
+  Modal: () => null,
+  TextInput: () => null,
+  FlatList: () => null,
+  Pressable: ({
+    accessibilityLabel,
+    onPress,
+    disabled,
+  }: {
+    accessibilityLabel: string;
+    onPress: () => void;
+    disabled?: boolean;
+  }) => createElement("button", { type: "button", onClick: onPress, disabled }, accessibilityLabel),
+}));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-secure-store", () => ({ setItemAsync: vi.fn(async () => {}) }));
+vi.mock("./dispatch", () => ({}));
+vi.mock("./ai-consent", () => ({}));
+vi.mock("./api", async (original) => ({
+  ...(await original<typeof Api>()),
+  rpc: vi.fn(),
+  subscribeThread: vi.fn(() => new Promise(() => {})),
+}));
+vi.mock("./native", () => ({
+  native: {},
+  useMobileTokens: () => ({}),
+  useResolvedAppearance: () => "light",
+}));
+vi.mock("./live-notifications", () => ({
+  setOpenNotificationThread: vi.fn(async () => {}),
+  dismissThreadNotifications: vi.fn(async () => {}),
+}));
+vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
+vi.mock("./artifact-open", () => ({}));
+vi.mock("./pick-attachments", () => ({}));
+vi.mock("./voice", () => ({}));
+vi.mock("@ardurbot/chat-ui/native", () => ({}));
+vi.mock("../components/AppConnectCard", () => ({}));
+vi.mock("../components/ApprovalPreview", () => ({}));
+vi.mock("../components/AskActions", () => ({}));
+vi.mock("../components/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../components/bot-runtime-label", () => ({}));
+vi.mock("../components/compact-work-record", () => ({}));
+vi.mock("../components/composer-recipients", () => ({}));
+vi.mock("../components/context-section", () => ({}));
+vi.mock("../components/coordination-line", () => ({}));
+vi.mock("../components/DispatchStatus", () => ({ DispatchStatus: () => null }));
+vi.mock("../components/markdown-artifact-preview", () => ({}));
+vi.mock("../components/message-feedback", () => ({}));
+vi.mock("../components/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../components/peer-message-receipt", () => ({}));
+vi.mock("../components/run-evidence", () => ({}));
+
+const running = {
+  threadId: "thread",
+  cursor: 1,
+  run: { id: "run", status: "running" },
+  messages: [],
+  olderCursor: null,
+};
+const stopped = { ...running, cursor: 2, run: null };
+function deferredSnapshot() {
+  let resolve!: (value: typeof running | typeof stopped) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<typeof running | typeof stopped>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+const get = vi.fn();
+let node: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const render = () => act(async () => root.render(createElement(ThreadRoute)));
+const stop = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Stop");
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  route.params = { botId: "first", messageId: undefined };
+  get.mockReset();
+  vi.mocked(rpc)
+    .mockReset()
+    .mockImplementation(async (path) => {
+      if (path === "threads/messages")
+        return { threadId: "thread", messages: [], olderCursor: null };
+      return path === "threads/get" ? get() : [];
+    });
+  node = document.createElement("div");
+  root = createRoot(node);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("does not offer Stop for the last bot while the next snapshot is pending", async () => {
+  get.mockResolvedValueOnce(running).mockReturnValue(new Promise(() => {}));
+  await render();
+  expect(stop()).toBeDefined();
+  route.params.botId = "second";
+  await render();
+  await act(async () => stop()?.click());
+  expect(rpc).not.toHaveBeenCalledWith("threads/stop", { botId: "second" });
+  expect(stop()).toBeUndefined();
+});
+
+it("does not restore Stop when an earlier poll finishes after the stop refresh", async () => {
+  const poll = deferredSnapshot();
+  get
+    .mockResolvedValueOnce(running)
+    .mockReturnValueOnce(poll.promise)
+    .mockResolvedValueOnce(stopped);
+  await render();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs("running"));
+  });
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => stop()!.click());
+  expect(stop()).toBeUndefined();
+  await act(async () => poll.resolve(running));
+  expect(stop()).toBeUndefined();
+});
+
+it("ignores a late load failure from the previous bot", async () => {
+  const first = deferredSnapshot();
+  get.mockReturnValueOnce(first.promise).mockResolvedValue(stopped);
+  await render();
+  route.params.botId = "second";
+  await render();
+  await act(async () => first.reject(new Error("Previous bot failed")));
+  expect(node.textContent).not.toContain("Previous bot failed");
+});
+
+it("does not replace a newer snapshot with a slow initial load of the same bot", async () => {
+  const first = deferredSnapshot();
+  get.mockReturnValueOnce(first.promise).mockResolvedValueOnce(stopped);
+  await render();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs(undefined));
+  });
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve(running));
+  expect(stop()).toBeUndefined();
+});
+
+it("shows a load that finishes while a newer refresh is still pending", async () => {
+  const first = deferredSnapshot();
+  get.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => {}));
+  await render();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs(undefined));
+  });
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve(running));
+  expect(stop()).toBeDefined();
+});
+
+it("keeps a live request for input when an idle poll finishes after cleanup", async () => {
+  const poll = deferredSnapshot();
+  get.mockResolvedValueOnce(stopped).mockReturnValueOnce(poll.promise);
+  await render();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs(undefined));
+  });
+  const event = vi.mocked(subscribeThread).mock.calls.at(-1)![2];
+  await act(async () => event({ type: "run.waiting_input", runId: "new", seq: 3 }));
+  expect(stop()).toBeDefined();
+  await act(async () => poll.resolve(stopped));
+  expect(stop()).toBeDefined();
+});
+
+it("keeps a search result's snapshot when the original thread load finishes last", async () => {
+  const first = deferredSnapshot();
+  get.mockReturnValueOnce(first.promise).mockResolvedValueOnce(stopped);
+  await render();
+  route.params.messageId = "result";
+  await render();
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve(running));
+  expect(stop()).toBeUndefined();
+});
+
+it("ignores a message jump failure after leaving the search result", async () => {
+  const jump = deferredSnapshot();
+  get.mockResolvedValueOnce(stopped).mockReturnValueOnce(jump.promise);
+  await render();
+  route.params.messageId = "result";
+  await render();
+  route.params.messageId = undefined;
+  await render();
+  await act(async () => jump.reject(new Error("Previous result failed")));
+  expect(node.textContent).not.toContain("Previous result failed");
+});
