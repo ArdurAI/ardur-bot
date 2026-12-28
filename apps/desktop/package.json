@@ -114,6 +114,14 @@
       {
         "from": "build/services",
         "to": "services"
+      },
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "../../NOTICE",
+        "to": "NOTICE"
       }
     ],
     "extraMetadata": {
