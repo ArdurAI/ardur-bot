@@ -34,6 +34,17 @@ describeIntegration("run executor lifecycle", () => {
   // Defer sweeps past the test timeout in the insert itself. Another app can see the
   // row as soon as it commits. Explicit jobs still run and claiming clears the delay.
   const deferSweep = () => new Date(Date.now() + 60_000);
+
+  // One-shot steps, keyed by run id, that land a write between two of the executor's own.
+  type RunSteps = Map<string, () => Promise<void>>;
+  const afterAttemptCreated: RunSteps = new Map();
+  const afterTakeoverLeaseHeld: RunSteps = new Map();
+  const runStepOnce = async (steps: RunSteps, runId: unknown) => {
+    if (typeof runId !== "string") return;
+    const step = steps.get(runId);
+    steps.delete(runId);
+    await step?.();
+  };
   beforeAll(async () => {
     db = createDb(process.env.DATABASE_URL!, { poolMax: 4 });
     const prisma = db.prisma.$extends({
@@ -45,6 +56,23 @@ describeIntegration("run executor lifecycle", () => {
               args.data.providerRetryAt ??= deferSweep();
             }
             return query(args);
+          },
+        },
+        attempt: {
+          async create({ args, query }) {
+            const created = await query(args);
+            await runStepOnce(afterAttemptCreated, args.data.runId);
+            return created;
+          },
+        },
+        computerExecutionLease: {
+          async updateMany({ args, query }) {
+            const updated = await query(args);
+            // Only a takeover extends the lease by a day; ordinary renewals are minutes.
+            const { expiresAt } = args.data;
+            if (expiresAt instanceof Date && expiresAt.getTime() > Date.now() + 12 * 3_600_000)
+              await runStepOnce(afterTakeoverLeaseHeld, args.where?.runId);
+            return updated;
           },
         },
       },
@@ -1121,6 +1149,135 @@ describeIntegration("run executor lifecycle", () => {
         },
       });
     }
+  });
+
+  describe("screen release during a turn", () => {
+    /** A run whose bot's screen is held by the person, and a way to release it. */
+    async function seedScreenHeldRun(label: string, status: "waiting_takeover" | "queued") {
+      const seeded = await seedRun(`release-${label}`, "check the screen", {
+        status,
+        leaseFence: 1,
+        startedAt: new Date(),
+      });
+      const { computerId } = await handles.prisma.bot.findUniqueOrThrow({
+        where: { id: seeded.bot.id },
+        select: { computerId: true },
+      });
+      if (!computerId) throw new Error("The seeded bot needs a computer");
+      const leaseId = `release-${label}-${stamp}`;
+      await handles.prisma.computer.update({
+        where: { id: computerId },
+        data: {
+          controlHolder: "user",
+          controlLeaseId: leaseId,
+          controlLeaseExpiresAt: new Date(Date.now() + 300_000),
+          controlBotId: seeded.bot.id,
+          controlRunId: seeded.run.id,
+        },
+      });
+      const release = async (reason: "released" | "skipped") => {
+        const released = await createThreadEvents(handles.prisma).finalizeComputerControlRelease({
+          spaceId: seeded.me.spaceId,
+          computerId,
+          botId: seeded.bot.id,
+          runId: seeded.run.id,
+          leaseId,
+          holder: "bot",
+          reason,
+        });
+        expect(released).not.toBe(false);
+      };
+      return { runId: seeded.run.id, release };
+    }
+
+    /**
+     * Runs the turns until the run reaches `status`. Returns what each turn was told about the
+     * release (null when it was told nothing) and how many screen requests were recorded.
+     */
+    async function runTurns(
+      runId: string,
+      status: "waiting_takeover" | "completed",
+      onTurn: (turn: number) => Promise<"ask" | "finish">,
+    ) {
+      const toldAbout: Array<string | null> = [];
+      const spy = vi
+        .spyOn(ScriptedAgentRuntime.prototype, "run")
+        .mockImplementation(async function* (request) {
+          if (request.runId === runId) {
+            toldAbout.push(request.resumeFromCheckpoint ?? null);
+            if ((await onTurn(toldAbout.length)) === "ask") {
+              yield { type: "takeover" as const, reason: "Look at the screen" };
+              return;
+            }
+          }
+          yield { type: "done" as const, text: "finished" };
+        });
+      try {
+        await handles.executor.continueRun(runId, "screen-release-worker");
+        // A turn ended by a release queues the next one, which the job driver picks up.
+        await vi.waitFor(
+          async () => {
+            const run = await handles.prisma.run.findUniqueOrThrow({ where: { id: runId } });
+            if (run.status !== status)
+              throw new Error(`run ${runId} is ${run.status}: ${run.error ?? "(no error)"}`);
+          },
+          { timeout: 10_000, interval: 100 },
+        );
+      } finally {
+        spy.mockRestore();
+      }
+      const requests = await handles.prisma.event.count({
+        where: { runId, type: "computer.takeover.requested" },
+      });
+      return { toldAbout, requests };
+    }
+
+    it.each([
+      { reason: "released", checkpoint: "takeover" },
+      { reason: "skipped", checkpoint: "takeover-skipped" },
+    ] as const)(
+      "starts the next turn from a $reason screen, which may ask again",
+      async ({ reason, checkpoint }) => {
+        const { runId, release } = await seedScreenHeldRun(reason, "waiting_takeover");
+        const result = await runTurns(runId, "waiting_takeover", async (turn) => {
+          if (turn === 1) await release(reason);
+          return "ask";
+        });
+        expect(result).toEqual({ toldAbout: [null, checkpoint], requests: 1 });
+      },
+    );
+
+    it("does not ask again over a release in a turn that was not held", async () => {
+      const { runId, release } = await seedScreenHeldRun("not-held", "queued");
+      const result = await runTurns(runId, "completed", async (turn) => {
+        if (turn > 1) return "finish";
+        await release("released");
+        return "ask";
+      });
+      expect(result).toEqual({ toldAbout: [null, "takeover"], requests: 0 });
+    });
+
+    it("allows a request from a turn that was told about the release while it started", async () => {
+      const { runId, release } = await seedScreenHeldRun("starting", "waiting_takeover");
+      afterAttemptCreated.set(runId, () => release("skipped"));
+      const result = await runTurns(runId, "waiting_takeover", async () => "ask");
+      expect(result).toEqual({ toldAbout: ["takeover-skipped"], requests: 1 });
+    });
+
+    it("refuses the pause when the release lands just before it", async () => {
+      const { runId, release } = await seedScreenHeldRun("before-pause", "waiting_takeover");
+      afterTakeoverLeaseHeld.set(runId, () => release("released"));
+      const result = await runTurns(runId, "completed", async (turn) =>
+        turn === 1 ? "ask" : "finish",
+      );
+      expect(result).toEqual({ toldAbout: [null, "takeover"], requests: 0 });
+    });
+
+    it("pauses for a request when nothing was released", async () => {
+      const { runId } = await seedScreenHeldRun("no-release", "queued");
+      const result = await runTurns(runId, "waiting_takeover", async () => "ask");
+      expect(result).toEqual({ toldAbout: [null], requests: 1 });
+    });
   });
 
   describe("mid-run message delivery", () => {
