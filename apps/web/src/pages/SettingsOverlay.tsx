@@ -73,16 +73,21 @@ export function SettingsOverlay({
   const Page = active.component;
   // Usage can be opened from the settings list, not only from the entries that preload it.
   const [loadedUsage, setLoadedUsage] = useState<Props["usage"]>();
+  const [usageLoadFailed, setUsageLoadFailed] = useState(false);
   const usageOpen = active.id === "usage";
   useEffect(() => {
     if (!usageOpen) return;
     let current = true;
+    setUsageLoadFailed(false);
     void rpc.usage
       .summary()
       .then((value) => {
         if (current) setLoadedUsage(value);
       })
-      .catch(() => undefined);
+      // Without this the section shows the same empty card as "no usage yet".
+      .catch(() => {
+        if (current) setUsageLoadFailed(true);
+      });
     return () => {
       current = false;
     };
@@ -219,6 +224,11 @@ export function SettingsOverlay({
                 sectionLabel={title}
                 register={search.register}
               >
+                {usageOpen && usageLoadFailed && !(loadedUsage ?? props.usage) ? (
+                  <p role="alert" className="px-6 pt-4 text-sm text-destructive">
+                    {t`Could not load`}
+                  </p>
+                ) : null}
                 <Suspense fallback={<LoadingState label={t`Loading…`} />}>
                   <Page
                     key={active.id}
