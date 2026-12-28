@@ -54,7 +54,7 @@ it.each(["../escape.json", "nested/../../escape.json", ""])(
   },
 );
 it("allows an explicit absolute path without writing outside its parent", async () => {
-  await mkdir(path.join(home, "explicit"));
+  await mkdir(path.join(home, "explicit"), { mode: 0o700 });
   const target = path.join(home, "explicit", "check.json");
   const file = await prepareTranscript(target, path.join(home, "other-home"));
   await file.write({ verdict: "pass" });

@@ -9,6 +9,8 @@ import type {
   ThreadSendResult,
 } from "@ardurbot/contracts";
 import {
+  COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_STATES,
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
@@ -1515,6 +1517,13 @@ function Thread() {
     snap?.run?.runtimeProblem && RUNTIME_REFUSAL_IDS.has(snap.run.runtimeProblem.reasonId ?? "")
       ? (memberName(snap?.members, snap.run.botId) ?? name ?? t("This bot"))
       : null;
+  const failureMessage = snap?.run?.error;
+  const bootBotId =
+    failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ? (snap?.run?.botId ?? botId) : null;
+  const retryableError =
+    failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
+    failureMessage === COMPUTER_STATES.error ||
+    failureMessage === RUN_STALLED_MESSAGE;
   const runError =
     snap?.run?.status === "failed" && !refusalRunDismissed(dismissedRefusalRunIds, snap.run.id)
       ? snap.run.runtimeProblem
@@ -1532,8 +1541,8 @@ function Thread() {
                 ? antigravityProblemMessage(snap.run.runtimeProblem)
                 : runtimeProblemText(snap.run.runtimeProblem)
               : runtimePinMessage(snap.run.runtimeProblem.pin)
-        : snap.run.error === RUN_STALLED_MESSAGE
-          ? t(RUN_STALLED_MESSAGE)
+        : retryableError
+          ? t(failureMessage)
           : (snap.run.error ?? null)
       : null;
   const liveMessages = useMemo(() => [...visibleMessages].reverse(), [visibleMessages]);
@@ -1893,8 +1902,18 @@ function Thread() {
       {runError ? (
         <View style={{ marginTop: 12 }}>
           <Text style={{ color: tokens.destructive }}>{runError}</Text>
-          {snap?.run?.error === RUN_STALLED_MESSAGE ||
-          snap?.run?.runtimeProblem?.actions.includes("retry") ? (
+          {bootBotId ? (
+            <Text
+              accessibilityRole="button"
+              style={{ color: tokens.destructive, marginTop: 8 }}
+              onPress={() =>
+                router.push({ pathname: "/bot-settings", params: { botId: bootBotId } })
+              }
+            >
+              {t("Open bot settings")}
+            </Text>
+          ) : null}
+          {snap?.run && (retryableError || snap.run.runtimeProblem?.actions.includes("retry")) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("Retry")}

@@ -985,19 +985,19 @@ describe("HermesRuntime M0 ACP seam", () => {
   });
 
   it("keeps held text across an ordinary tool event", async () => {
-    const events = await collect(
-      runtime("tool-held-text-complete"),
-      request({
-        tools: [{ name: "fixture_echo", description: "Echo", inputSchema: { type: "object" } }],
-        executeTool: async () => ({ echoed: "hello" }),
-      }),
-    );
+    const run = request({
+      tools: [{ name: "fixture_echo", description: "Echo", inputSchema: { type: "object" } }],
+      executeTool: async () => ({ echoed: "hello" }),
+    });
+    // Always hold both f's in "diff". The random hex relay key can match "ff" but never "iff".
+    run.model.apiKey = "ff-fixture-provider-key-123";
+    const events = await collect(runtime("tool-held-text-complete"), run);
     const textAndTool = events.filter((event) => event.type === "text" || event.type === "tool");
     expect(textAndTool.map((event) => event.type)).toEqual(["text", "tool", "text"]);
-    expect(textAndTool[0]).toMatchObject({ type: "text", text: "Please approve the dif" });
-    expect(textAndTool.at(-1)).toMatchObject({ type: "text", text: "f after tool" });
+    expect(textAndTool[0]).toMatchObject({ type: "text", text: "Please approve the di" });
+    expect(textAndTool.at(-1)).toMatchObject({ type: "text", text: "ff after tool" });
     expect(events.map((event) => (event.type === "text" ? event.text : "")).join("")).not.toContain(
-      "fixture-provider-key-123",
+      run.model.apiKey,
     );
     expect(events.at(-1)).toEqual({ type: "done" });
   });

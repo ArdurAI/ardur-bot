@@ -15,7 +15,7 @@ import {
 } from "@ardurbot/contracts";
 import { Button, Checkbox, Input } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../../lib/rpc";
 import { changedMcpCredentialFlags, McpCredentialFields } from "../McpCredentialFields";
 import { ToolPermissions as ToolPicker } from "../manage/ToolPermissions";
@@ -62,7 +62,9 @@ export function IntegrationManage({
   const [saved, setSaved] = useState(false);
   const [reviewBotId, setReviewBotId] = useState<string>();
   const [reviewSpace, setReviewSpace] = useState(false);
+  const loadRevision = useRef(0);
   const load = async () => {
+    const revision = ++loadRevision.current;
     setError(false);
     setLoading(true);
     try {
@@ -72,6 +74,7 @@ export function IntegrationManage({
         connection.transport === "host-cli" ? rpc.computer.list() : Promise.resolve([]),
         rpc.mcp.servers.list().catch(() => []),
       ]);
+      if (revision !== loadRevision.current) return;
       setCredentialServer(servers.find((server) => server.id === connection.id) ?? null);
       const localBots = new Set(
         computers
@@ -92,13 +95,16 @@ export function IntegrationManage({
           [],
       );
     } catch {
-      setError(true);
+      if (revision === loadRevision.current) setError(true);
     } finally {
-      setLoading(false);
+      if (revision === loadRevision.current) setLoading(false);
     }
   };
   useEffect(() => {
     void load();
+    return () => {
+      loadRevision.current++;
+    };
   }, [connection.id]);
 
   async function setEntrySecret(

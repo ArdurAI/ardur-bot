@@ -58,12 +58,13 @@ export function VoiceSettingsOverlay({
     onBusyChange?.(next !== null);
   }
 
-  async function refresh(nextProvider?: string) {
+  async function refresh(nextProvider?: string, signal?: AbortSignal) {
     const [nextCatalog, nextCredentials, nextStatus] = await Promise.all([
-      rpc.voice.catalog(),
-      rpc.voice.credentials(),
-      rpc.voice.status(),
+      rpc.voice.catalog(undefined, { signal }),
+      rpc.voice.credentials(undefined, { signal }),
+      rpc.voice.status(undefined, { signal }),
     ]);
+    if (signal?.aborted) return;
     const selected = nextProvider || provider || nextStatus.provider || nextCatalog[0]?.id || "";
     setCatalog(nextCatalog);
     setCredentials(nextCredentials);
@@ -73,7 +74,8 @@ export function VoiceSettingsOverlay({
     const activeVoice = cred?.voiceId ?? "";
     setVoiceId(activeVoice);
     if (cred) {
-      const listed = await rpc.voice.voices({ provider: selected });
+      const listed = await rpc.voice.voices({ provider: selected }, { signal });
+      if (signal?.aborted) return;
       setVoices(listed);
       if (!activeVoice && listed[0]) setVoiceId(listed[0].id);
     } else {
@@ -82,11 +84,17 @@ export function VoiceSettingsOverlay({
   }
 
   useEffect(() => {
-    void refresh()
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t`Could not load voice settings`),
-      )
-      .finally(() => setLoading(false));
+    const abort = new AbortController();
+    void refresh(undefined, abort.signal)
+      .catch((err: unknown) => {
+        if (!abort.signal.aborted) {
+          setError(err instanceof Error ? err.message : t`Could not load voice settings`);
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLoading(false);
+      });
+    return () => abort.abort();
   }, []);
 
   const selected = catalog.find((entry) => entry.id === provider) ?? catalog[0];

@@ -1,7 +1,7 @@
 import type { HostStatus } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 
 export function HostComputerSettings() {
@@ -22,8 +22,10 @@ export function HostComputerSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const desktop = window.ardurbotDesktop;
-  async function refresh() {
+  const revision = useRef(0);
+  async function refresh(current: number) {
     const [remote, host] = await Promise.all([rpc.host.status(), desktop?.host?.state()]);
+    if (current !== revision.current) return;
     const owned = !!host?.configured || !!host?.local;
     setStatus(remote);
     setRoots(owned && host ? host.roots : remote.roots);
@@ -33,14 +35,16 @@ export function HostComputerSettings() {
     setLoaded(true);
   }
   useEffect(() => {
-    let active = true;
     const poll = () => {
-      if (active) void refresh().catch(() => setError(t`Could not check this computer.`));
+      const current = revision.current;
+      void refresh(current).catch(() => {
+        if (current === revision.current) setError(t`Could not check this computer.`);
+      });
     };
     poll();
     const timer = setInterval(poll, 5000);
     return () => {
-      active = false;
+      revision.current++;
       clearInterval(timer);
     };
   }, [t]);
@@ -49,7 +53,7 @@ export function HostComputerSettings() {
     setError("");
     try {
       await action();
-      await refresh();
+      await refresh(++revision.current);
     } catch {
       setError(t`Could not update this computer. Try again.`);
     } finally {

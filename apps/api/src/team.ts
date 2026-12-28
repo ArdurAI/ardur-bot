@@ -15,7 +15,7 @@ import {
 import { ENGINE_LABELS } from "@ardurbot/contracts/fleet";
 import { redactTaskValue } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
-import { acceptDelegation, delegationView, loadBotPresence } from "@ardurbot/db";
+import { acceptDelegation, delegationView, loadBotPresence, scopedLookup } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 
 async function requireMember(prisma: PrismaClient, actor: Actor) {
@@ -428,9 +428,11 @@ export async function teamBoard(
 }
 export async function acceptTeamTask(prisma: PrismaClient, actor: Actor, id: string) {
   await requireMember(prisma, actor);
-  const row = await prisma.delegation.findFirstOrThrow({
-    where: { id, spaceId: actor.spaceId, userId: actor.userId },
-  });
+  const row = await scopedLookup(
+    prisma.delegation.findFirstOrThrow({
+      where: { id, spaceId: actor.spaceId, userId: actor.userId },
+    }),
+  );
   const root = await prisma.delegationRoot.findFirstOrThrow({
     where: { rootTaskId: row.rootTaskId, spaceId: actor.spaceId, userId: actor.userId },
   });

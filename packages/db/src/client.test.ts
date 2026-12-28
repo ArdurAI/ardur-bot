@@ -123,6 +123,27 @@ describe("isTooManyDatabaseConnections", () => {
       true,
     );
   });
+
+  it.each([
+    { code: "P2037" },
+    { code: "53300" },
+    new Error("Too many database connections opened"),
+    new Error("sorry, too many clients already"),
+  ])("finds capacity errors inside nested aggregate members (%s)", (error) => {
+    const failure = new AggregateError([
+      new Error("provision failed"),
+      new Error("record failed", { cause: new AggregateError([error]) }),
+    ]);
+    expect(isTooManyDatabaseConnections(new Error("setup", { cause: failure }))).toBe(true);
+  });
+
+  it("skips cycles without skipping other aggregate members", () => {
+    const failure = new AggregateError([]);
+    failure.errors.push(new Error("rollback", { cause: failure }), failure);
+    expect(isTooManyDatabaseConnections(failure)).toBe(false);
+    failure.errors.unshift({ code: "53300" });
+    expect(isTooManyDatabaseConnections(failure)).toBe(true);
+  });
 });
 
 describe("retryOnTooManyConnections", () => {

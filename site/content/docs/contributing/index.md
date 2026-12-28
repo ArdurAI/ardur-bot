@@ -38,6 +38,32 @@ you touch that area.
 
 When running web E2E locally (`pnpm --filter @ardurbot/web e2e`), Playwright starts its own web server and fails fast if the web port is already in use, preventing test signups (`@example.test`) from polluting a running developer database. To opt in to reusing a running dev server, set `PLAYWRIGHT_REUSE_SERVER=1`.
 
+## Unit tests in a Linux container
+
+Use `node:24-bookworm` with Git, Bash, `ps`, Ruby, `jq`, and the Docker CLI with the Compose
+plugin. Compose only renders configuration. Leave the Docker socket unmounted. Start with
+`--init` so orphaned test processes get reaped. Run `corepack enable` as root, then use the
+`node` user for setup and tests in a writable volume.
+
+Clone into the volume so the source checks can read the Git index. For a local branch, stream
+`git bundle create - HEAD "$(git symbolic-ref HEAD)"` into a file in the volume and run
+`git clone -b <branch> <bundle> repo`. Overlay any local changes, excluding `node_modules`.
+Keep the pnpm store outside the checkout and its Docker build context.
+
+Run these commands from the clone on Linux arm64. On other architectures, substitute the
+matching embedded Postgres package.
+
+```sh
+umask 022
+corepack prepare pnpm@9.15.0 --activate
+pnpm install --frozen-lockfile --ignore-scripts --store-dir=../store
+npm_config_nodedir=/usr/local pnpm --store-dir=../store -r rebuild \
+  @embedded-postgres/linux-arm64 node-pty
+node apps/desktop/node_modules/electron/install.js
+pnpm db:generate
+CI=true NO_COLOR=1 pnpm test
+```
+
 ## Changes from upstream
 
 Ardur does not sync with its upstream project automatically. To bring in an upstream change,

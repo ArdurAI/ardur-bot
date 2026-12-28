@@ -911,7 +911,6 @@ export function ShellPage({
     records?: number;
     runCount?: number;
   } | null>(null);
-  // Owned here so the menu survives the DashboardPage remount when bootstrap resolves its space.
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const routineSavePending = useRef(false);
   const webhookSecretProvisionRef = useRef(new Map<string, Promise<string>>());
@@ -930,6 +929,16 @@ export function ShellPage({
   const expandedHistoryThread = useRef<string | null>(null);
   const historyEpoch = useRef(0);
   const jumpGeneration = useRef(0);
+  const urlJump = useRef<{ key: string; abort: AbortController } | null>(null);
+  const latestSearch = useRef({ params: searchParams, set: setSearchParams });
+  latestSearch.current = { params: searchParams, set: setSearchParams };
+  useEffect(
+    () => () => {
+      urlJump.current?.abort.abort();
+      urlJump.current = null;
+    },
+    [],
+  );
   const initiallyScrolledThread = useRef<string | null>(null);
   const messageScroll = useRef<HTMLDivElement>(null);
   const pinnedAroundRef = useRef<{
@@ -1443,6 +1452,12 @@ export function ShellPage({
     });
   }
 
+  function invalidateHistory() {
+    expandedHistoryThread.current = null;
+    pinnedAroundRef.current = null;
+    historyEpoch.current += 1;
+  }
+
   async function loadOlderMessages() {
     const targetBotId = inGroup ? undefined : active?.id;
     const targetGroupId = inGroup ? groupId : undefined;
@@ -1615,16 +1630,23 @@ export function ShellPage({
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     void rpc.voice
       .status()
-      .then(setVoiceStatus)
+      .then((status) => {
+        if (!cancelled) setVoiceStatus(status);
+      })
       .catch(() => undefined);
     // Mirrors playback state for message rows without loading the speaker module.
-    return whenSpeakerReady((speaker) =>
+    const unsubscribe = whenSpeakerReady((speaker) =>
       speaker.subscribe((state) => {
         setSpeakingMessageId(state.status === "idle" ? null : (state.messageId ?? null));
       }),
     );
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -1720,11 +1742,7 @@ export function ShellPage({
       applyEvent: (event) =>
         applyThreadEvent(event, commitSnapshot, commitComputer, snapshotRef, computerRef),
       onEvent: (event) => {
-        if (event.type === "thread.cleared") {
-          expandedHistoryThread.current = null;
-          pinnedAroundRef.current = null;
-          historyEpoch.current += 1;
-        }
+        if (event.type === "thread.cleared") invalidateHistory();
         if (event.type === "bot.archived") {
           void refreshBots(true).catch(() => undefined);
         } else if (
@@ -1821,6 +1839,7 @@ export function ShellPage({
           computerRef,
         ),
       onEvent: (event) => {
+        if (event.type === "thread.cleared") invalidateHistory();
         if (isGroupMemberModelPinEvent(event)) {
           void refreshBots().catch(() => undefined);
         }
@@ -2043,21 +2062,26 @@ export function ShellPage({
     });
   }
 
-  async function jumpToMessage(target: { botId?: string; groupId?: string; messageId: string }) {
+  async function jumpToMessage(
+    target: { botId?: string; groupId?: string; messageId: string },
+    signal?: AbortSignal,
+  ): Promise<"applied" | "superseded" | "stale"> {
     const threadTarget = searchHitThreadTarget(target);
     const epoch = historyEpoch.current;
     jumpGeneration.current += 1;
     const jumpId = jumpGeneration.current;
     const [snap, page] = await Promise.all([
-      rpc.threads.get(threadTarget),
-      rpc.threads.messages({ ...threadTarget, around: { messageId: target.messageId } }),
+      rpc.threads.get(threadTarget, { signal }),
+      rpc.threads.messages(
+        { ...threadTarget, around: { messageId: target.messageId } },
+        { signal },
+      ),
     ]);
-    // The epoch check drops a jump that raced a conversation clear (or a bot switch): applying
-    // the fetched page would pin deleted messages that every later refresh keeps restoring.
-    // jumpId drops an older jump that finished after a newer click.
-    if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-    if (target.groupId && activeGroupId.current !== target.groupId) return;
-    if (target.botId && activeBotId.current !== target.botId) return;
+    if (signal?.aborted || jumpId !== jumpGeneration.current) return "superseded";
+    if (target.groupId && activeGroupId.current !== target.groupId) return "superseded";
+    if (target.botId && activeBotId.current !== target.botId) return "superseded";
+    // Never pin a page fetched before a clear. Only a still-current jump can retry.
+    if (epoch !== historyEpoch.current) return "stale";
     const targetInPage = userVisibleMessages(page.messages, { includePeerReceipts: true }).some(
       (message) => message.id === target.messageId,
     );
@@ -2108,19 +2132,45 @@ export function ShellPage({
         .querySelector(`[data-message-id="${target.messageId}"]`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
+    return "applied";
   }
 
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
-    if (inGroup && groupId && messageId) {
-      void jumpToMessage({ groupId, messageId }).finally(() => {
-        // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true });
-      });
-      return;
+    // Wait for the subscription to initialize history before fetching the page.
+    // Routines and unrelated query changes must not restart the same jump.
+    const wanted =
+      activeGroup && messageId
+        ? { groupId: activeGroup.id, messageId }
+        : messageId && botId && active?.id === botId
+          ? { botId, messageId }
+          : null;
+    const wantedKey = JSON.stringify(wanted);
+    if (urlJump.current && urlJump.current.key !== wantedKey) {
+      urlJump.current.abort.abort();
+      urlJump.current = null;
+    }
+    if (wanted && !urlJump.current) {
+      const jump = { key: wantedKey, abort: new AbortController() };
+      urlJump.current = jump;
+      const jumpFromUrl = async () => {
+        // Retry once if history changed. Keep the key until the URL changes, even
+        // if routines update before the router commits the replacement.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const result = await jumpToMessage(wanted, jump.abort.signal).catch(() => null);
+          const { params, set } = latestSearch.current;
+          if (urlJump.current !== jump || params.get("m") !== wanted.messageId) return;
+          if (result === "stale" && attempt === 0) continue;
+          // As before, a finished jump consumes only the jump parameter, whether its page was
+          // committed, a newer in-page jump took over, the request failed or the retry ran out.
+          const next = new URLSearchParams(params);
+          next.delete("m");
+          set(next, { replace: true });
+          return;
+        }
+      };
+      void jumpFromUrl();
     }
     if (!active) return;
     if (routineId && routinesBotId === active.id) {
@@ -2138,14 +2188,7 @@ export function ShellPage({
       next.delete("routine");
       setSearchParams(next, { replace: true });
     }
-    if (messageId && botId && active.id === botId) {
-      void jumpToMessage({ botId, messageId }).finally(() => {
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true });
-      });
-    }
-  }, [active?.id, botId, groupId, inGroup, routines, routinesBotId, searchParams, setSearchParams]);
+  }, [active?.id, activeGroup?.id, botId, routines, routinesBotId, searchParams, setSearchParams]);
   const activeSnapshot = inGroup
     ? snapshot?.groupId === groupId
       ? snapshot
@@ -3802,8 +3845,8 @@ export function ShellPage({
       >
         {dashboard ? (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* Key only the board and panels by space so bootstrap can't replace a pressed button. */}
             <DashboardPage
-              key={bootstrapMe?.spaceId}
               scope={bootstrapMe ? `${userId}:${bootstrapMe.spaceId}` : ""}
               spaceId={bootstrapMe?.spaceId}
               account={{
@@ -5108,9 +5151,7 @@ export function ShellPage({
                   (clearTarget.kind === "bot" && active?.id === clearTarget.chat.id) ||
                   (clearTarget.kind === "group" && activeGroup?.id === clearTarget.chat.id)
                 ) {
-                  expandedHistoryThread.current = null;
-                  pinnedAroundRef.current = null;
-                  historyEpoch.current += 1;
+                  invalidateHistory();
                   updateSnapshot((current) =>
                     current ? { ...current, messages: [], olderCursor: null, run: null } : current,
                   );

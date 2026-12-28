@@ -20,6 +20,16 @@ export function computerHomeKey(mode: ComputerMode, spaceId: string, botId?: str
   return botId;
 }
 
+/** A sharing change keeps explicit connections and never moves a bot onto or off the host. */
+export function newSharingComputerKind(
+  source: { kind: string; connectionId?: string | null },
+  sandboxProvider: string,
+) {
+  if (source.connectionId != null || source.kind === "desktop" || sandboxProvider === "desktop")
+    return source.kind;
+  return sandboxProvider;
+}
+
 type ComputerDb = Pick<PrismaClient, "computer">;
 type ExecutionLeaseDb = Pick<PrismaClient, "computerExecutionLease">;
 

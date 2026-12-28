@@ -112,7 +112,7 @@ export async function scheduleCompactionAfterTurn(
   )
     return;
   if (
-    shouldEnqueueCompaction(
+    !shouldEnqueueCompaction(
       await countEligibleMessages(
         prisma,
         run.thread.id,
@@ -123,7 +123,26 @@ export async function scheduleCompactionAfterTurn(
       COMPACTION_BATCH_SIZE,
     )
   )
-    await jobs.enqueue(historyCompactJob(run.thread.id, runId));
+    return;
+
+  const job = historyCompactJob(run.thread.id, runId);
+  try {
+    await jobs.enqueue(job);
+  } catch (error) {
+    // A later turn may already own the key and the usage attribution for this thread.
+    const retry = async (delayMs: number) => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, delayMs).unref?.();
+      });
+      await jobs.enqueue({ ...job, ifAbsent: true });
+    };
+    void retry(250)
+      .catch(() => retry(1_000))
+      .catch((retryError) =>
+        getLogger().error("history.compact enqueue retries exhausted", retryError),
+      );
+    throw error;
+  }
 }
 
 export type CompactedHistoryMessage = {

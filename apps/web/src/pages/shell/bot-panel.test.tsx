@@ -9,10 +9,11 @@ import type {
   ModelCatalogEntry,
   ModelCredential,
   RuntimeAvailability,
+  VoiceInfo,
 } from "@ardurbot/contracts";
 import { failureCategoryMessage, HERMES_CONTEXT_LIMIT_MESSAGE } from "@ardurbot/contracts";
 import type { ComponentProps, ReactNode } from "react";
-import { act, useState } from "react";
+import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { rpc } from "../../lib/rpc";
@@ -26,6 +27,7 @@ const api = vi.hoisted(() => ({
   connections: vi.fn(),
   computers: vi.fn(),
   status: vi.fn(),
+  voices: vi.fn<() => Promise<VoiceInfo[]>>(async () => []),
   creationOptions: vi.fn(
     async (): Promise<Awaited<ReturnType<typeof rpc.computer.creationOptions>>> => ({
       defaultLocation: "sandbox",
@@ -50,7 +52,7 @@ vi.mock("../../lib/rpc", () => ({
       updates: async () => [],
       creationOptions: api.creationOptions,
     },
-    voice: { voices: async () => [] },
+    voice: { voices: api.voices },
   },
 }));
 vi.mock("./avatar-studio-popover", () => ({ AvatarStudioPopover: () => null }));
@@ -241,6 +243,30 @@ async function save() {
   if (!button) throw new Error("Missing Save button");
   await act(async () => button.click());
 }
+
+it.each(["resolves", "rejects"])(
+  "keeps the selected voice when an abandoned request %s",
+  async (outcome) => {
+    let finish!: () => void;
+    api.voices
+      .mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () => (outcome === "rejects" ? reject(new Error("old read")) : resolve([]));
+        }),
+      )
+      .mockResolvedValueOnce([{ id: "current", label: "Current" }]);
+    await act(async () => root.render(<StrictMode>{settings()}</StrictMode>));
+    const voice = () => container.querySelector<HTMLSelectElement>('select[id$="-voice"]');
+    await act(async () => {
+      voice()!.value = "current";
+      voice()!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => finish());
+    expect(voice()?.value).toBe("current");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ voiceId: "current" }));
+  },
+);
 
 describe("bot model settings", () => {
   it("pluralizes group choices and links to each group", async () => {
