@@ -40,6 +40,7 @@ import {
   setBotCommunicationPaused,
   startDevicePairing,
   verifyDeviceSignature,
+  wakeStoppedRuns,
 } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 import { Hono } from "hono";
@@ -479,7 +480,10 @@ export function mountRemoteDevices(
       case "team-stop": {
         requireScope("stop");
         const body = z.object({ rootTaskId: z.string() }).parse(input.body);
-        return c.json(await requestCancel(deps.prisma, grant, body.rootTaskId));
+        const scope = { spaceId: grant.spaceId, userId: grant.userId };
+        const result = await requestCancel(deps.prisma, scope, body.rootTaskId);
+        await wakeStoppedRuns(deps, scope, body);
+        return c.json(result);
       }
       case "team-accept": {
         requireScope("consequential");
@@ -506,11 +510,7 @@ export function mountRemoteDevices(
         requireScope("stop");
         const body = z.object({ taskId: z.string() }).parse(input.body);
         const result = await requestDispatchStop(deps.prisma, grant, body.taskId);
-        const runs = await deps.prisma.run.findMany({
-          where: { taskId: body.taskId, cancelRequestedAt: { not: null }, cancelConfirmedAt: null },
-        });
-        for (const run of runs)
-          await deps.jobs.enqueue(runContinueJob(run.id)).catch(() => undefined);
+        await wakeStoppedRuns(deps, grant, body);
         return c.json(result);
       }
 
