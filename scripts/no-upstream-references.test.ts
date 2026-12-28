@@ -16,18 +16,9 @@ type Term = { label: string; value: string };
 type Reference = { path: string; line: number | null; label: string };
 type AllowlistEntry = { card: string; path: string; label: string; lines: number };
 
-// Temporary, card B16-1: the marketing website still links the upstream maintainer's company
-// until the owner confirms who operates the site. Each entry allows exactly this many matching
-// lines in one file; remove it together with the fix.
-const temporaryAllowlist: AllowlistEntry[] = [
-  { card: "B16-1", path: "apps/www/src/site.ts", label: "upstream maintainer site", lines: 1 },
-  {
-    card: "B16-1",
-    path: "apps/www/src/components/HomePage.astro",
-    label: "upstream maintainer site",
-    lines: 1,
-  },
-];
+// Nothing is allowed at present. An entry permits exactly its number of matching lines in one
+// file and names the card that tracks its removal; delete it together with the fix.
+const temporaryAllowlist: AllowlistEntry[] = [];
 
 function readText(path: string): string {
   return readFileSync(resolve(root, path), "utf8");

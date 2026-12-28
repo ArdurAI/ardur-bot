@@ -6,11 +6,6 @@ files=(
   "apps/web/public/apple-touch-icon.png"
   "apps/web/public/icon-192.png"
   "apps/web/public/icon-512.png"
-  "apps/www/public/favicon-16x16.png"
-  "apps/www/public/favicon-32x32.png"
-  "apps/www/public/apple-touch-icon.png"
-  "apps/www/public/icon-192.png"
-  "apps/www/public/icon-512.png"
   "apps/desktop/assets/icon.png"
   "apps/desktop/assets/trayTemplate.png"
   "apps/desktop/assets/tray-32.png"
@@ -24,9 +19,7 @@ files=(
   "apps/mobile/assets/favicon.png"
   "apps/mobile/assets/notification-icon.png"
   "apps/web/public/favicon.ico"
-  "apps/www/public/favicon.ico"
   "apps/web/public/favicon.svg"
-  "apps/www/public/favicon.svg"
 )
 for f in "${files[@]}"; do
   if [ ! -f "$f" ]; then

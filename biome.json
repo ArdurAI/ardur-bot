@@ -22,7 +22,6 @@
       "!**/verify-report",
       "!**/data",
       "!**/*.astro",
-      "!**/apps/www",
       "!**/site/public",
       "!**/site/resources",
       "!**/site/layouts/**/*.html"

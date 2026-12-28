@@ -147,16 +147,10 @@ async function main() {
 
     await snap("apps/web/public/favicon-16x16.png", "#favicon-16");
     await snap("apps/web/public/favicon-32x32.png", "#favicon-32");
-    await snap("apps/www/public/favicon-16x16.png", "#favicon-16");
-    await snap("apps/www/public/favicon-32x32.png", "#favicon-32");
 
     await snap("apps/web/public/apple-touch-icon.png", "#icon-180");
     await snap("apps/web/public/icon-192.png", "#icon-192");
     await snap("apps/web/public/icon-512.png", "#icon-512");
-
-    await snap("apps/www/public/apple-touch-icon.png", "#icon-180");
-    await snap("apps/www/public/icon-192.png", "#icon-192");
-    await snap("apps/www/public/icon-512.png", "#icon-512");
 
     await snap("apps/desktop/assets/icon.png", "#icon-1024");
     await snap("apps/desktop/assets/icon-macos.png", "#icon-1024");
@@ -204,12 +198,6 @@ async function main() {
     writeIco(
       path.join(root, "apps/web/public/favicon.ico"),
       ["apps/web/public/favicon-16x16.png", "apps/web/public/favicon-32x32.png"].map((file) =>
-        rendered.get(file),
-      ),
-    );
-    writeIco(
-      path.join(root, "apps/www/public/favicon.ico"),
-      ["apps/www/public/favicon-16x16.png", "apps/www/public/favicon-32x32.png"].map((file) =>
         rendered.get(file),
       ),
     );
