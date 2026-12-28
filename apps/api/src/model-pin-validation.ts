@@ -243,7 +243,7 @@ export async function normalizeModelPinUpdate(
       : (input.thinkingLevel ?? suggested);
   if (!levels.includes(effort as (typeof levels)[number]))
     throw new ORPCError("BAD_REQUEST", {
-      message: `Thinking level must be one of: ${levels.join(", ")}`,
+      message: `${UNSUPPORTED_THINKING_LEVEL}: ${levels.join(", ")}`,
     });
   if (runtimeKind === "hermes") {
     // Hermes refuses sign-in connections; detect them from the stored secret so
@@ -301,6 +301,16 @@ export async function normalizeModelPinUpdate(
 }
 
 /** A validated choice with every required field bound: the shape setReviewer accepts. */
+const UNSUPPORTED_THINKING_LEVEL = "Thinking level must be one of";
+
+function isUnsupportedThinkingLevel(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    error.code === "BAD_REQUEST" &&
+    error.message.startsWith(UNSUPPORTED_THINKING_LEVEL)
+  );
+}
+
 export type ValidatedModelPinChoice = {
   runtimeKind: RuntimeKind;
   provider: string;
@@ -315,6 +325,13 @@ export async function validateModelPinSelection(
   actor: Actor,
   choice: Omit<RuntimePin, "revision">,
   policies?: Pick<Parameters<typeof canBotRun>[0], "botPolicy" | "spacePolicy">,
+  options: {
+    /**
+     * The effort was filled in for the person, not chosen by them. If this model does not
+     * offer it, use the model's own suggested effort instead of refusing the choice.
+     */
+    placeholderEffort?: boolean;
+  } = {},
 ): Promise<ValidatedModelPinChoice> {
   const checked = RuntimePinSchema.omit({ revision: true }).parse(choice);
   if (
@@ -339,26 +356,37 @@ export async function validateModelPinSelection(
       credentialId: "scripted",
       effort: "off",
     };
-  const update = await normalizeModelPinUpdate(
-    deps,
-    actor,
-    {
-      runtimeKind: "pi",
-      modelProvider: null,
-      modelId: null,
-      thinkingLevel: null,
-      modelCredentialId: null,
-    },
-    {
-      botId: "validation",
-      runtimeKind: checked.runtimeKind,
-      modelProvider: checked.provider,
-      modelId: checked.modelId,
-      thinkingLevel: checked.effort === null ? null : ThinkingLevelSchema.parse(checked.effort),
-      modelCredentialId: checked.credentialId,
-    },
-    policies,
-  );
+  const normalize = (
+    thinkingLevel: ReturnType<typeof ThinkingLevelSchema.parse> | null | undefined,
+  ) =>
+    normalizeModelPinUpdate(
+      deps,
+      actor,
+      {
+        runtimeKind: "pi",
+        modelProvider: null,
+        modelId: null,
+        thinkingLevel: null,
+        modelCredentialId: null,
+      },
+      {
+        botId: "validation",
+        runtimeKind: checked.runtimeKind,
+        modelProvider: checked.provider,
+        modelId: checked.modelId,
+        thinkingLevel,
+        modelCredentialId: checked.credentialId,
+      },
+      policies,
+    );
+  const chosen = checked.effort === null ? null : ThinkingLevelSchema.parse(checked.effort);
+  let update: Awaited<ReturnType<typeof normalize>>;
+  try {
+    update = await normalize(chosen);
+  } catch (error) {
+    if (!options.placeholderEffort || !isUnsupportedThinkingLevel(error)) throw error;
+    update = await normalize(undefined);
+  }
   return {
     runtimeKind: checked.runtimeKind,
     provider: update.modelProvider as string,

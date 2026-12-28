@@ -368,7 +368,10 @@ export function createLearningService(deps: {
     async configure(
       actor: Actor,
       input: unknown,
-      validateModelPin?: (pin: RuntimePin) => Promise<Omit<RuntimePin, "revision">>,
+      validateModelPin?: (
+        pin: RuntimePin,
+        options: { placeholderEffort: boolean },
+      ) => Promise<Omit<RuntimePin, "revision">>,
     ) {
       await requireSpaceOwner(deps.prisma, actor);
       const config = SpaceLearningConfigInput.parse(input);
@@ -392,7 +395,11 @@ export function createLearningService(deps: {
         } else if (storedPin && pin.revision <= storedPin.revision) {
           pin = storedPin;
         } else if (validateModelPin) {
-          const validated = await validateModelPin(pin);
+          // Until a reviewer is saved, the pin is the default destination, whose effort
+          // nobody chose. A model that does not offer it must not block the setting.
+          const validated = await validateModelPin(pin, {
+            placeholderEffort: storedPin === null && pin.revision === 0,
+          });
           pin = RuntimePinSchema.parse({ ...validated, revision: pin.revision });
         }
 

@@ -4169,8 +4169,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       settings: authed.learning.settings.handler(({ context }) => learning.settings(context.actor)),
       configure: authed.learning.configure.handler(({ context, input }) =>
-        learning.configure(context.actor, input, (pin) =>
-          validateModelPinSelection(deps, context.actor, pin),
+        learning.configure(context.actor, input, (pin, options) =>
+          validateModelPinSelection(deps, context.actor, pin, undefined, options),
         ),
       ),
       setReviewer: authed.learning.setReviewer.handler(async ({ context, input }) =>
