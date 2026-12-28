@@ -1290,6 +1290,7 @@ msgid "Attachment"
 msgstr "附件"
 
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -2298,6 +2299,7 @@ msgid "Computer engine is unavailable."
 msgstr ""
 
 #: src/pages/Shell.tsx
+#: src/pages/shell/provider-error-message.tsx
 msgid "Computer failed to boot"
 msgstr "计算机启动失败"
 
@@ -3396,6 +3398,7 @@ msgid "Could not show the menu bar item; try again."
 msgstr ""
 
 #: src/lib/computer-state-labels.ts
+#: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
 msgstr "无法启动"
 
@@ -8696,6 +8699,7 @@ msgstr "服务器名称"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "服务器 URL"
 
@@ -8960,11 +8964,6 @@ msgstr "跳过"
 #: src/lib/localized-provider-hint.ts
 msgid "Skip or deploy key"
 msgstr "跳过或使用部署密钥"
-
-#. placeholder {0}: skipped.join(", ")
-#: src/pages/Shell.tsx
-msgid "Skipped {0}"
-msgstr "已跳过 {0}"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -10118,6 +10117,7 @@ msgid "Unsupported"
 msgstr "不支持"
 
 #. placeholder {0}: pending.file.name
+#. placeholder {0}: skipped.join(", ")
 #: src/pages/Shell.tsx
 msgid "Unsupported file type: {0}"
 msgstr "不支持的文件类型：{0}"
