@@ -20,11 +20,14 @@ const DEDICATED_SECRET_PLACEHOLDERS = new Set([
 ]);
 
 /**
- * The values `.env.example` ships with. Everyone can read them, and that file also sets
- * `NODE_ENV=development`, so they are refused in every mode, unlike the `dev-` fallbacks
- * that only local development and tests may use.
+ * The values `.env.example` and the self-host guide ship with. Everyone can read them,
+ * and `.env.example` also sets `NODE_ENV=development`, so they are refused in every
+ * mode, unlike the `dev-` fallbacks that only local development and tests may use.
  */
+export const EXAMPLE_UPDATER_TOKEN_PLACEHOLDER = "replace-with-32-plus-character-updater-token";
+
 const EXAMPLE_FILE_VALUES = new Set([
+  EXAMPLE_UPDATER_TOKEN_PLACEHOLDER,
   EXAMPLE_AUTH_SECRET_PLACEHOLDER,
   EXAMPLE_ENCRYPTION_KEY_PLACEHOLDER,
   EXAMPLE_SUPERVISOR_TOKEN_PLACEHOLDER,
@@ -34,7 +37,7 @@ const EXAMPLE_FILE_VALUES = new Set([
 function refuseExampleFileValue(name: string, value: string): void {
   if (EXAMPLE_FILE_VALUES.has(value.trim())) {
     throw new Error(
-      `${name} still has the value from .env.example. Replace it with a long random string.`,
+      `${name} still has the example value from the documentation. Replace it with a long random string.`,
     );
   }
 }

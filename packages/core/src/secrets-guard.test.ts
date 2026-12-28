@@ -31,24 +31,39 @@ describe("secrets-guard", () => {
       const real = "a".repeat(64);
       expect(() =>
         resolveAuthSecret({ NODE_ENV, BETTER_AUTH_SECRET: exampleFileValue("BETTER_AUTH_SECRET") }),
-      ).toThrow(/BETTER_AUTH_SECRET still has the value from \.env\.example/);
+      ).toThrow(/BETTER_AUTH_SECRET still has the example value/);
       expect(() =>
         resolveEncryptionKey({ NODE_ENV, ENCRYPTION_KEY: exampleFileValue("ENCRYPTION_KEY") }),
-      ).toThrow(/ENCRYPTION_KEY still has the value from \.env\.example/);
+      ).toThrow(/ENCRYPTION_KEY still has the example value/);
       expect(() =>
         resolveSupervisorToken({
           NODE_ENV,
           BETTER_AUTH_SECRET: real,
           SANDBOX_SUPERVISOR_TOKEN: exampleFileValue("SANDBOX_SUPERVISOR_TOKEN"),
         }),
-      ).toThrow(/SANDBOX_SUPERVISOR_TOKEN still has the value from \.env\.example/);
+      ).toThrow(/SANDBOX_SUPERVISOR_TOKEN still has the example value/);
       expect(() =>
         resolveScreenProxySecret({
           NODE_ENV,
           BETTER_AUTH_SECRET: real,
           SCREEN_PROXY_SECRET: exampleFileValue("SCREEN_PROXY_SECRET"),
         }),
-      ).toThrow(/SCREEN_PROXY_SECRET still has the value from \.env\.example/);
+      ).toThrow(/SCREEN_PROXY_SECRET still has the example value/);
+    },
+  );
+
+  it.each(["development", "test", "production"])(
+    "refuses the updater token shown in the self-host guide in %s mode",
+    (NODE_ENV) => {
+      const guide = readFileSync(
+        fileURLToPath(new URL("../../../docs/self-host.md", import.meta.url)),
+        "utf8",
+      );
+      const shown = /^# ARDURBOT_UPDATER_TOKEN=(\S+)$/m.exec(guide)?.[1];
+      expect(shown).toBeTruthy();
+      expect(() =>
+        resolveUpdaterToken({ NODE_ENV, ARDURBOT_UPDATER_TOKEN: shown as string }),
+      ).toThrow(/ARDURBOT_UPDATER_TOKEN still has the example value/);
     },
   );
 
