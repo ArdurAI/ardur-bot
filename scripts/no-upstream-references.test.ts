@@ -63,8 +63,17 @@ function datedChangelogEntry(upstream: Upstream): string {
   return `- Forked from ${upstream.name} commit \`${fork.commit}\` (${fork.date}) under Apache-2.0. See \`NOTICE\`.`;
 }
 
+// The attribution files, and the copies the computer image is built with. A separate test,
+// computer-image-licence.test.ts, keeps those copies identical to the originals.
+const attributionFiles = new Set([
+  "LICENSE",
+  "NOTICE",
+  "infra/sandboxes/computer/LICENSE",
+  "infra/sandboxes/computer/NOTICE",
+]);
+
 function findReferences(path: string, body: Buffer, upstream: Upstream): Reference[] {
-  if (path === "LICENSE" || path === "NOTICE") return [];
+  if (attributionFiles.has(path)) return [];
   const terms = forbiddenTerms(upstream);
   const found: Reference[] = terms
     .filter((term) => path.toLowerCase().includes(term.value))
