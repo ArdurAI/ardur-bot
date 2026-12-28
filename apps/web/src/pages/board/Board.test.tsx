@@ -289,6 +289,64 @@ it("moves immediately on drop and rolls back on command rejection", async () => 
     "Could not update this item.",
   );
 });
+it("keeps an action's error through background refreshes and clears a load error", async () => {
+  vi.useFakeTimers();
+  calls.update.mockRejectedValue(new Error("command refused"));
+  const node = await render(<Board />);
+  const drop = () => {
+    const event = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { getData: () => "ready" } });
+    return act(async () =>
+      node.querySelector('[data-board-column="in_progress"]')!.dispatchEvent(event),
+    );
+  };
+  await drop();
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+  const before = calls.view.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(31_000));
+  expect(calls.view.mock.calls.length).toBeGreaterThan(before);
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+
+  // A failed refresh shows its own error, and the next good refresh removes it.
+  calls.view.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain("Could not load Board");
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // An action that fails after a failed refresh still keeps its own error.
+  calls.view.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain("Could not load Board");
+  await drop();
+  await act(async () => vi.advanceTimersByTimeAsync(31_000));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not update this item.",
+  );
+  vi.useRealTimers();
+});
+it("drops an action's error when another item is opened", async () => {
+  calls.update.mockRejectedValue(new Error("command refused"));
+  calls.view.mockResolvedValue(view([item("ready"), item("other")]));
+  // With the board already in the address, opening an item changes only the item.
+  const node = await render(<Board />, "/app/board?workspace=workspace");
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: { getData: () => "ready" } });
+  await act(async () =>
+    node.querySelector('[data-board-column="in_progress"]')!.dispatchEvent(event),
+  );
+  expect(node.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () =>
+    node
+      .querySelector<HTMLElement>('[data-board-item="other"] button, [data-board-item="other"]')!
+      .click(),
+  );
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+});
 it("shows comment times in local form and says when there are no epics", async () => {
   const commented = {
     ...item("ready"),
@@ -696,4 +754,96 @@ it("reaches virtualized items with the keyboard", async () => {
   );
   expect(document.activeElement?.getAttribute("data-board-item")).toBe("task-999");
   expect(node.querySelectorAll("[data-board-item]").length).toBeLessThanOrEqual(12);
+});
+const boardErrors = {
+  alert: (n: HTMLElement) =>
+    [...n.querySelectorAll('[role="alert"]')].map((a) => a.textContent).join(" | "),
+  tick: (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms)),
+  drop: (n: HTMLElement, id = "ready") => {
+    const event = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { getData: () => id } });
+    return act(async () =>
+      n.querySelector('[data-board-column="in_progress"]')!.dispatchEvent(event),
+    );
+  },
+  click: (n: HTMLElement, text: string) =>
+    act(async () =>
+      [...n.querySelectorAll("button")].find((b) => b.textContent!.trim() === text)!.click(),
+    ),
+};
+const MSG = "Could not update this item.";
+it("clears an older action error after a successful New item save", async () => {
+  vi.useFakeTimers();
+  try {
+    calls.update.mockRejectedValue(new Error("refused"));
+    calls.create.mockResolvedValue(item("new"));
+    const n = await render(<Board />);
+    await boardErrors.drop(n);
+    await boardErrors.click(n, "New item");
+    const f = n.querySelector<HTMLFormElement>('[role="dialog"] form')!;
+    f.querySelector<HTMLInputElement>('[name="title"]')!.value = "New";
+    await act(async () =>
+      f.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+    );
+    expect(calls.create).toHaveBeenCalledOnce();
+    await boardErrors.tick(61_000);
+    expect(boardErrors.alert(n)).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("clears an older action error after a successful Edit save of the same item", async () => {
+  vi.useFakeTimers();
+  try {
+    calls.view.mockImplementation(async ({ itemId }) => ({
+      ...view(),
+      selected: itemId ? item(itemId) : null,
+    }));
+    calls.update.mockRejectedValueOnce(new Error("refused")).mockResolvedValue(item("ready"));
+    const n = await render(<Board />, "/app/board?workspace=workspace&item=ready");
+    await boardErrors.drop(n);
+    expect(boardErrors.alert(n)).toContain(MSG);
+    await boardErrors.click(n, "Edit");
+    await act(async () =>
+      n
+        .querySelector('[role="dialog"] form')!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+    );
+    expect(calls.update).toHaveBeenCalledTimes(2);
+    await boardErrors.tick(61_000);
+    expect(boardErrors.alert(n)).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("does not show a late failure from the board just left", async () => {
+  vi.useFakeTimers();
+  try {
+    const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+    calls.view.mockImplementation(async ({ workspaceId }) => ({
+      ...view([item(workspaceId === "folder" ? "folder-item" : "ready")]),
+      workspaces,
+      workspaceId: workspaceId ?? "workspace",
+    }));
+    let fail!: () => void;
+    calls.update.mockImplementationOnce(
+      () =>
+        new Promise((_r, reject) => {
+          fail = () => reject(new Error("refused"));
+        }),
+    );
+    const n = await render(<Board />);
+    await boardErrors.drop(n);
+    await act(async () => {
+      const s = n.querySelector<HTMLSelectElement>('select[aria-label="Board"]')!;
+      s.value = "folder";
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => fail());
+    await boardErrors.tick(61_000);
+    expect(n.querySelector('[data-board-item="folder-item"]')).not.toBeNull();
+    expect(boardErrors.alert(n)).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
 });
