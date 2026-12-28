@@ -50,7 +50,7 @@ function block(patch: Partial<CoordinationBlock> = {}): CoordinationBlock {
     text: "Say hello to your teammates.",
     updates: [],
     members: [
-      { botId: "radiant", name: "Radiant", outcome: "answered" },
+      { botId: "scout", name: "Scout", outcome: "answered" },
       { botId: "zai", name: "zai-bot", outcome: "failed", reasonCode: "auth" },
     ],
     ...patch,

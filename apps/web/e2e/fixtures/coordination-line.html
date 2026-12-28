@@ -47,15 +47,15 @@
       };
 
       // One ask round: three members asked. Without a failure, all three
-      // answered; with one, Radiant could not use its model account.
+      // answered; with one, Scout could not use its model account.
       const members = failed
         ? [
-            { botId: "radiant", name: "Radiant", outcome: "failed", reasonCode: "auth" },
+            { botId: "scout", name: "Scout", outcome: "failed", reasonCode: "auth" },
             { botId: "test", name: "test", outcome: "answered" },
             { botId: "zai", name: "zai-bot", outcome: "answered" },
           ]
         : [
-            { botId: "radiant", name: "Radiant", outcome: "answered" },
+            { botId: "scout", name: "Scout", outcome: "answered" },
             { botId: "test", name: "test", outcome: "answered" },
             { botId: "zai", name: "zai-bot", outcome: "answered" },
           ];
@@ -132,7 +132,7 @@
                       },
                     }),
                   ),
-                  memberBubble("Radiant", "Hello everyone! Glad to be here."),
+                  memberBubble("Scout", "Hello everyone! Glad to be here."),
                   memberBubble("test", "Hi all 👋"),
                   memberBubble("zai-bot", "Hey team, good to meet you."),
                 ]),

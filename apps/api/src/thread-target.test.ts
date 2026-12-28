@@ -2616,7 +2616,7 @@ describe("sendThreadMessage", () => {
           id: "group-1",
           members: [
             { bot: { id: "bot-chief", name: "Chief", color: null } },
-            { bot: { id: "bot-radiant", name: "Radiant", color: null } },
+            { bot: { id: "bot-scout", name: "Scout", color: null } },
           ],
         }),
         update: vi.fn().mockResolvedValue({ id: "group-1" }),
@@ -2633,7 +2633,7 @@ describe("sendThreadMessage", () => {
       groupName: "Group",
       threadId: "thread-1",
       members: [],
-      memberBotIds: ["bot-chief", "bot-radiant"],
+      memberBotIds: ["bot-chief", "bot-scout"],
     } satisfies ThreadTarget;
     const deps = {
       prisma,
@@ -2653,13 +2653,13 @@ describe("sendThreadMessage", () => {
     });
 
     tx.run.create.mockClear();
-    await sendThreadMessage(deps, actor, target, { text: "Chief and Radiant, status?" });
+    await sendThreadMessage(deps, actor, target, { text: "Chief and Scout, status?" });
     expect(tx.run.create).toHaveBeenCalledTimes(2);
     expect(tx.run.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ botId: "bot-chief", routingRule: "mention" }),
     });
     expect(tx.run.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ botId: "bot-radiant", routingRule: "mention" }),
+      data: expect.objectContaining({ botId: "bot-scout", routingRule: "mention" }),
     });
   });
 
@@ -2688,13 +2688,13 @@ describe("sendThreadMessage", () => {
         update: vi.fn(),
       },
       run: {
-        findFirst: vi.fn().mockResolvedValue({ botId: "bot-radiant" }),
+        findFirst: vi.fn().mockResolvedValue({ botId: "bot-scout" }),
         findMany: vi.fn().mockResolvedValue([]),
         findUnique: vi.fn().mockResolvedValue({ status: "queued", startedAt: null }),
         create: vi.fn().mockResolvedValue({
           id: "run-1",
           taskId: "task-1",
-          botId: "bot-radiant",
+          botId: "bot-scout",
           status: "queued",
         }),
       },
@@ -2710,7 +2710,7 @@ describe("sendThreadMessage", () => {
           id: "group-1",
           members: [
             { bot: { id: "bot-chief", name: "Chief", color: null } },
-            { bot: { id: "bot-radiant", name: "Radiant", color: null } },
+            { bot: { id: "bot-scout", name: "Scout", color: null } },
           ],
         }),
         update: vi.fn().mockResolvedValue({ id: "group-1" }),
@@ -2727,7 +2727,7 @@ describe("sendThreadMessage", () => {
       groupName: "Group",
       threadId: "thread-1",
       members: [],
-      memberBotIds: ["bot-chief", "bot-radiant"],
+      memberBotIds: ["bot-chief", "bot-scout"],
     } satisfies ThreadTarget;
     const deps = {
       prisma,
@@ -2737,13 +2737,13 @@ describe("sendThreadMessage", () => {
 
     await sendThreadMessage(deps, actor, target, { text: "ask chief why this happened" });
     expect(tx.run.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ botId: "bot-radiant", routingRule: "last-active-thread" }),
+      data: expect.objectContaining({ botId: "bot-scout", routingRule: "last-active-thread" }),
     });
 
     tx.run.create.mockClear();
-    await sendThreadMessage(deps, actor, target, { text: "Radiant said Chief was wrong" });
+    await sendThreadMessage(deps, actor, target, { text: "Scout said Chief was wrong" });
     expect(tx.run.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ botId: "bot-radiant", routingRule: "last-active-thread" }),
+      data: expect.objectContaining({ botId: "bot-scout", routingRule: "last-active-thread" }),
     });
   });
 });

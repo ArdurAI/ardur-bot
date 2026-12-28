@@ -95,7 +95,7 @@ describe("resolveGroupTargetBotIds", () => {
 describe("resolveAddressedBotIds", () => {
   const group = [
     { id: "chief", name: "Chief" },
-    { id: "radiant", name: "Radiant" },
+    { id: "scout", name: "Scout" },
   ];
 
   it("routes a message that starts by addressing a member by name", () => {
@@ -123,36 +123,35 @@ describe("resolveAddressedBotIds", () => {
   it("addresses several members at the start", () => {
     const trio = [
       { id: "chief", name: "Chief" },
-      { id: "radiant", name: "Radiant" },
+      { id: "scout", name: "Scout" },
       { id: "writer", name: "Writer" },
     ];
-    expect(resolveAddressedBotIds({ text: "Chief and Radiant, status?", members: group })).toEqual([
+    expect(resolveAddressedBotIds({ text: "Chief and Scout, status?", members: group })).toEqual([
       "chief",
-      "radiant",
+      "scout",
     ]);
-    expect(resolveAddressedBotIds({ text: "Chief, and Radiant, status?", members: group })).toEqual(
-      ["chief", "radiant"],
+    expect(resolveAddressedBotIds({ text: "Chief, and Scout, status?", members: group })).toEqual([
+      "chief",
+      "scout",
+    ]);
+    expect(resolveAddressedBotIds({ text: "Chief, Scout: status?", members: group })).toEqual([
+      "chief",
+      "scout",
+    ]);
+    expect(resolveAddressedBotIds({ text: "Chief, Scout, and Writer: go", members: trio })).toEqual(
+      ["chief", "scout", "writer"],
     );
-    expect(resolveAddressedBotIds({ text: "Chief, Radiant: status?", members: group })).toEqual([
-      "chief",
-      "radiant",
-    ]);
-    expect(
-      resolveAddressedBotIds({ text: "Chief, Radiant, and Writer: go", members: trio }),
-    ).toEqual(["chief", "radiant", "writer"]);
   });
 
   it("does not reroute a name used mid-sentence as a subject", () => {
     expect(resolveAddressedBotIds({ text: "Chief is great.", members: group })).toEqual([]);
-    expect(resolveAddressedBotIds({ text: "Radiant light everywhere", members: group })).toEqual(
-      [],
-    );
+    expect(resolveAddressedBotIds({ text: "Scout light everywhere", members: group })).toEqual([]);
     expect(resolveAddressedBotIds({ text: "ask chief why this happened", members: group })).toEqual(
       [],
     );
-    expect(
-      resolveAddressedBotIds({ text: "Radiant said Chief was wrong", members: group }),
-    ).toEqual([]);
+    expect(resolveAddressedBotIds({ text: "Scout said Chief was wrong", members: group })).toEqual(
+      [],
+    );
     expect(
       resolveAddressedBotIds({ text: "why did you answer and why not chief", members: group }),
     ).toEqual([]);

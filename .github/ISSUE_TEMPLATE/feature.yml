@@ -14,4 +14,4 @@ body:
   - type: input
     attributes:
       label: Comparable behaviour elsewhere
-      placeholder: "e.g. how Grok Bot or another tool handles it"
+      placeholder: "e.g. how another tool handles it"
