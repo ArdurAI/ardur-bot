@@ -4,6 +4,9 @@
 
 Email **security@ardur.ai**. Do not open public GitHub issues for security bugs.
 
+You can also use **Report a vulnerability** on this repository's Security tab, which opens a
+private report on GitHub.
+
 Please include:
 
 - Steps to reproduce
