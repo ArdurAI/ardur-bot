@@ -12,6 +12,7 @@ import {
 } from "@ardurbot/contracts";
 import { importedMemoryDrafts, memoryIntentTarget, redactLearningText } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
+import { withTransactionRetry } from "@ardurbot/db";
 import type { MemoryService } from "@ardurbot/memory";
 import { proposalView } from "./learning-apply.js";
 import { learningMember } from "./learning-grants.js";
@@ -265,67 +266,69 @@ export async function proposeMemoryIntent(
         },
       });
     });
-    await deps.prisma.$transaction(async (tx) => {
-      await learningMember(tx, scope, bot.id);
-      const current = await tx.thread.updateMany({
-        where: {
-          id: bot.thread!.id,
-          spaceId: actor.spaceId,
-          userId: actor.userId,
-          historyCompactionGeneration: bot.thread!.historyCompactionGeneration,
-        },
-        data: { historyCompactionGeneration: bot.thread!.historyCompactionGeneration },
-      });
-      if (current.count !== 1)
-        throw new Error("The coordinator history changed. Submit the request again.");
-      await tx.proposalEvidence.create({
-        data: {
-          id: evidenceId,
-          ...scope,
-          runId: idempotencyKey,
-          threadId: bot.thread!.id,
-          historyGeneration: bot.thread!.historyCompactionGeneration,
-          body: {
-            id: evidenceId,
-            kind: "instruction-span",
-            sourceClass: "human-message",
-            actorId: actor.userId,
-            runId: idempotencyKey,
-            threadId: bot.thread!.id,
-            eventIds: [],
-            redactionVersion: 1,
-            excerpt:
-              input.intent === "import"
-                ? "Review the memory I pasted for import."
-                : text.slice(0, 1000),
+    await withTransactionRetry(() =>
+      deps.prisma.$transaction(async (tx) => {
+        await learningMember(tx, scope, bot.id);
+        const current = await tx.thread.updateMany({
+          where: {
+            id: bot.thread!.id,
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            historyCompactionGeneration: bot.thread!.historyCompactionGeneration,
           },
-        },
-      });
-      for (const proposal of proposals)
-        await tx.learningProposal.create({
+          data: { historyCompactionGeneration: bot.thread!.historyCompactionGeneration },
+        });
+        if (current.count !== 1)
+          throw new Error("The coordinator history changed. Submit the request again.");
+        await tx.proposalEvidence.create({
           data: {
-            id: proposal.id,
+            id: evidenceId,
             ...scope,
-            botId: bot.id,
             runId: idempotencyKey,
             threadId: bot.thread!.id,
             historyGeneration: bot.thread!.historyCompactionGeneration,
-            fingerprint: proposalFingerprint(proposal),
-            status: "pending",
-            expiresAt: new Date(proposal.expiresAt),
-            body: proposal as Prisma.InputJsonValue,
+            body: {
+              id: evidenceId,
+              kind: "instruction-span",
+              sourceClass: "human-message",
+              actorId: actor.userId,
+              runId: idempotencyKey,
+              threadId: bot.thread!.id,
+              eventIds: [],
+              redactionVersion: 1,
+              excerpt:
+                input.intent === "import"
+                  ? "Review the memory I pasted for import."
+                  : text.slice(0, 1000),
+            },
           },
         });
-      await tx.reviewExecution.update({
-        where: { idempotencyKey },
-        data: {
-          status: proposals.length ? "proposed" : "no-change",
-          proposalIds: proposals.map((item) => item.id),
-          completedAt: new Date(),
-          ...(usageSeen ? { tokens, reservedTokens: tokens } : {}),
-        },
-      });
-    });
+        for (const proposal of proposals)
+          await tx.learningProposal.create({
+            data: {
+              id: proposal.id,
+              ...scope,
+              botId: bot.id,
+              runId: idempotencyKey,
+              threadId: bot.thread!.id,
+              historyGeneration: bot.thread!.historyCompactionGeneration,
+              fingerprint: proposalFingerprint(proposal),
+              status: "pending",
+              expiresAt: new Date(proposal.expiresAt),
+              body: proposal as Prisma.InputJsonValue,
+            },
+          });
+        await tx.reviewExecution.update({
+          where: { idempotencyKey },
+          data: {
+            status: proposals.length ? "proposed" : "no-change",
+            proposalIds: proposals.map((item) => item.id),
+            completedAt: new Date(),
+            ...(usageSeen ? { tokens, reservedTokens: tokens } : {}),
+          },
+        });
+      }),
+    );
     return proposals;
   } catch {
     await deps.prisma.reviewExecution.update({

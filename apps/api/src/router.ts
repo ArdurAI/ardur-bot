@@ -179,6 +179,7 @@ import {
   createRepos,
   createSpaceForMember,
   createThreadMessageInTransaction,
+  DeviceRequestError,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
   findBoundModelCredential,
@@ -243,7 +244,7 @@ import {
   HERMES_INSTALL_BRIDGE,
   HERMES_INSTALL_RUNNING,
 } from "@ardurbot/host-runtime/runtimes/hermes-installer";
-import { getLogger } from "@ardurbot/logging";
+import { getLogContext, getLogger } from "@ardurbot/logging";
 import type { MemoryService } from "@ardurbot/memory";
 import { MemoryRedactionError } from "@ardurbot/memory";
 import type { Router } from "@orpc/server";
@@ -665,17 +666,18 @@ function hermesLocalInstallOffer(
   return undefined;
 }
 
-/** Enqueues the coordinator wake a plan change queued (same wake for every plan RPC). */
+/** Enqueues the coordinator wake a plan change queued, keyed by the revision that change wrote. */
 async function enqueueGoalPlanWake(
   deps: Pick<RouterDeps, "prisma" | "jobs">,
   spaceId: string,
-  goal: { id: string; plan?: { revision: number; steps: unknown[] } | null },
+  goalId: string,
+  revision: number,
 ) {
   const wake = await deps.prisma.run.findUnique({
     where: {
       spaceId_clientNonce: {
         spaceId,
-        clientNonce: `goal-plan:${goal.id}:${goal.plan?.revision ?? 0}`,
+        clientNonce: `goal-plan:${goalId}:${revision}`,
       },
     },
     select: { id: true, status: true },
@@ -732,6 +734,14 @@ async function goalLinkOrRefuse(
     throw error;
   }
 }
+
+const deviceErrorCodes = new Map([
+  [400, "BAD_REQUEST"],
+  [401, "UNAUTHORIZED"],
+  [403, "FORBIDDEN"],
+  [404, "NOT_FOUND"],
+  [409, "CONFLICT"],
+]);
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const board = createBoard(deps);
@@ -805,6 +815,27 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   });
   const importOwner = ({ spaceId, userId }: Actor) => ({ spaceId, userId });
 
+  // Apply to the assembled router, including procedures built with their own auth middleware.
+  const api = os.use(async ({ next, path }) => {
+    try {
+      return await next();
+    } catch (error) {
+      if (error instanceof ORPCError) throw error;
+      if (error instanceof IsolationError) {
+        // Override the logger's inherited request and actor identifiers for this event only.
+        getLogger().debug(
+          `rpc ${path.join("/")} not found`,
+          Object.fromEntries(Object.keys(getLogContext()).map((key) => [key, undefined])),
+        );
+        throw new ORPCError("NOT_FOUND");
+      }
+      if (error instanceof DeviceRequestError) {
+        const code = deviceErrorCodes.get(error.status);
+        if (code) throw new ORPCError(code, { message: error.message });
+      }
+      throw error;
+    }
+  });
   const authed = os.use(async ({ context, next }) => {
     if (!context.actor) throw new ORPCError("UNAUTHORIZED");
     try {
@@ -830,7 +861,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   const workspaceFiles = createWorkspaceFiles(deps);
   const workspaceGit = createWorkspaceGit({ sandbox: deps.sandbox, files: workspaceFiles });
   const ideChanges = createIdeChanges(deps, ide);
-  return os.router({
+  return api.router({
     ...createCustomizationRoutes(deps),
     ...createRuntimeConfigRoutes(deps),
     account: {
@@ -2417,17 +2448,20 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           input.includePeerReceipts,
         );
       }),
-      subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
+      subscribe: authed.threads.subscribe.handler(async ({ context, input }) => {
+        // Resolve access before the iterator commits a successful streaming response.
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRunCache = new Map<string, Promise<boolean>>();
-        for await (const event of deps.events.follow(
-          target.threadId,
-          input.cursor,
-          context.signal,
-        )) {
-          if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
-          yield event;
-        }
+        return (async function* () {
+          const peerRunCache = new Map<string, Promise<boolean>>();
+          for await (const event of deps.events.follow(
+            target.threadId,
+            input.cursor,
+            context.signal,
+          )) {
+            if (!(await shouldForwardThreadEvent(deps.prisma, event, peerRunCache))) continue;
+            yield event;
+          }
+        })();
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
         if ((await modelSetup(deps, context.actor)).needsModel) {
@@ -6667,7 +6701,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           updateGoalPlan(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        // A successful edit writes baseRevision + 1. The reload can show no plan or a later edit.
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       planStep: authed.goals.planStep.handler(async ({ context, input }) => {
@@ -6676,7 +6711,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           settleGoalPlanStep(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       planOutcome: authed.goals.planOutcome.handler(async ({ context, input }) => {
@@ -6685,7 +6720,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const goal = await goalReviewCall(() =>
           recordGoalPlanStepOutcome(deps.prisma, { actor: context.actor }, input),
         );
-        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal);
+        await enqueueGoalPlanWake(deps, context.actor.spaceId, goal.id, input.baseRevision + 1);
         return goal;
       }),
       start: authed.goals.start.handler(async ({ context, input }) => {

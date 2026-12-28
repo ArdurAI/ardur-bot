@@ -7,6 +7,7 @@ import {
   redactLearningText,
 } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
+import { withTransactionRetry } from "@ardurbot/db";
 import { proposalView } from "./learning-apply.js";
 import { consolidateLearning } from "./learning-consolidation.js";
 import { learningMember } from "./learning-grants.js";
@@ -64,97 +65,101 @@ export async function saveCuratorProposal(
   const { proposal, runId, threadId, historyGeneration } = input;
   const identity = { spaceId: proposal.scope.spaceId, userId: proposal.scope.userId! };
   const fingerprint = proposalFingerprint(proposal);
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${identity.spaceId} FOR UPDATE`;
-    await learningMember(tx, identity, proposal.scope.botId);
-    const locked = await tx.thread.updateMany({
-      where: { id: threadId, ...identity, historyCompactionGeneration: historyGeneration },
-      data: { historyCompactionGeneration: historyGeneration },
-    });
-    if (locked.count !== 1) return false;
-    const suppressed = await tx.learningSuppression.findUnique({
-      where: { spaceId_userId_fingerprint: { ...identity, fingerprint } },
-    });
-    if (
-      suppressed &&
-      (proposal.type !== "policy-suggestion" || policySuppressed(suppressed.createdAt, now))
-    )
-      return false;
-    const existing = await tx.learningProposal.findMany({
-      where: { ...identity, botId: proposal.scope.botId, fingerprint },
-    });
-    if (
-      existing.some((p) => p.status === "applied" || (p.status === "pending" && p.expiresAt > now))
-    )
-      return false;
-    await tx.learningProposal.create({
-      data: {
-        id: proposal.id,
-        ...identity,
-        botId: proposal.scope.botId!,
-        runId,
-        threadId,
-        historyGeneration,
-        fingerprint,
-        status: "pending",
-        body: proposal as Prisma.InputJsonValue,
-        expiresAt: new Date(proposal.expiresAt),
-      },
-    });
-    const evidenceId = proposal.evidenceIds[0]!;
-    await tx.proposalEvidence.create({
-      data: {
-        id: evidenceId,
-        ...identity,
-        runId,
-        threadId,
-        historyGeneration,
-        body: {
-          id: evidenceId,
-          kind: "observed-outcome",
-          sourceClass: proposal.type === "policy-suggestion" ? "approval" : "run",
+  return withTransactionRetry(() =>
+    prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${identity.spaceId} FOR UPDATE`;
+      await learningMember(tx, identity, proposal.scope.botId);
+      const locked = await tx.thread.updateMany({
+        where: { id: threadId, ...identity, historyCompactionGeneration: historyGeneration },
+        data: { historyCompactionGeneration: historyGeneration },
+      });
+      if (locked.count !== 1) return false;
+      const suppressed = await tx.learningSuppression.findUnique({
+        where: { spaceId_userId_fingerprint: { ...identity, fingerprint } },
+      });
+      if (
+        suppressed &&
+        (proposal.type !== "policy-suggestion" || policySuppressed(suppressed.createdAt, now))
+      )
+        return false;
+      const existing = await tx.learningProposal.findMany({
+        where: { ...identity, botId: proposal.scope.botId, fingerprint },
+      });
+      if (
+        existing.some(
+          (p) => p.status === "applied" || (p.status === "pending" && p.expiresAt > now),
+        )
+      )
+        return false;
+      await tx.learningProposal.create({
+        data: {
+          id: proposal.id,
+          ...identity,
+          botId: proposal.scope.botId!,
           runId,
           threadId,
-          eventIds: [],
-          redactionVersion: 1,
-          outcome: { category: "feedback", classification: "unknown" },
+          historyGeneration,
+          fingerprint,
+          status: "pending",
+          body: proposal as Prisma.InputJsonValue,
+          expiresAt: new Date(proposal.expiresAt),
         },
-      },
-    });
-    await tx.reviewExecution.create({
-      data: {
-        idempotencyKey: `curator:${proposal.id}`,
-        ...identity,
-        botId: proposal.scope.botId!,
-        runId,
-        threadId,
-        historyGeneration,
-        evidenceWatermark: evidenceId,
-        policyVersion: "curator-1",
-        status: "proposed",
-        tokens: 0,
-        reviewerPin: proposal.provenance!.reviewerPin,
-        proposalIds: [proposal.id],
-        completedAt: now,
-      },
-    });
-    await tx.learningAudit.create({
-      data: {
-        ...identity,
-        proposalId: proposal.id,
-        action:
-          proposal.operation === "revert-suggestion"
-            ? "curator-regression"
-            : proposal.operation === "consolidation"
-              ? "curator-consolidation"
-              : "curator-policy",
-        category: proposal.type,
-        scopeKey: `bot:${proposal.scope.botId}`,
-        beforeRevisionId: proposal.observation?.revisionId,
-      },
-    });
-    return true;
-  });
+      });
+      const evidenceId = proposal.evidenceIds[0]!;
+      await tx.proposalEvidence.create({
+        data: {
+          id: evidenceId,
+          ...identity,
+          runId,
+          threadId,
+          historyGeneration,
+          body: {
+            id: evidenceId,
+            kind: "observed-outcome",
+            sourceClass: proposal.type === "policy-suggestion" ? "approval" : "run",
+            runId,
+            threadId,
+            eventIds: [],
+            redactionVersion: 1,
+            outcome: { category: "feedback", classification: "unknown" },
+          },
+        },
+      });
+      await tx.reviewExecution.create({
+        data: {
+          idempotencyKey: `curator:${proposal.id}`,
+          ...identity,
+          botId: proposal.scope.botId!,
+          runId,
+          threadId,
+          historyGeneration,
+          evidenceWatermark: evidenceId,
+          policyVersion: "curator-1",
+          status: "proposed",
+          tokens: 0,
+          reviewerPin: proposal.provenance!.reviewerPin,
+          proposalIds: [proposal.id],
+          completedAt: now,
+        },
+      });
+      await tx.learningAudit.create({
+        data: {
+          ...identity,
+          proposalId: proposal.id,
+          action:
+            proposal.operation === "revert-suggestion"
+              ? "curator-regression"
+              : proposal.operation === "consolidation"
+                ? "curator-consolidation"
+                : "curator-policy",
+          category: proposal.type,
+          scopeKey: `bot:${proposal.scope.botId}`,
+          beforeRevisionId: proposal.observation?.revisionId,
+        },
+      });
+      return true;
+    }),
+  );
 }
 export async function runLearningCurator(
   deps: LearningReviewDependencies,

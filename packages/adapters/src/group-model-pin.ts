@@ -5,7 +5,7 @@ import {
   RuntimePinSourceSchema,
   runtimePinProblem,
 } from "@ardurbot/contracts";
-import { lockOwnedGroup, Prisma, type PrismaClient } from "@ardurbot/db";
+import { lockOwnedGroup, Prisma, type PrismaClient, withTransactionRetry } from "@ardurbot/db";
 import type { BotPinFields } from "./pin-resolution.js";
 import { hasBotPin } from "./pin-resolution.js";
 
@@ -122,89 +122,91 @@ export async function captureRunModelPin(input: {
 }): Promise<
   "lost" | "stale" | { pin: RuntimePin; source: RuntimePinSource; usageGroupId: string | null }
 > {
-  return input.prisma.$transaction(async (tx) => {
-    const membership = input.candidate.membership;
-    if (membership) {
-      await lockOwnedGroup(tx, input.scope, membership.groupId);
-      const group = await tx.chatGroup.findFirst({
-        where: { id: membership.groupId, archivedAt: null },
-        select: { thread: { select: { id: true } } },
-      });
-      const member = await tx.chatGroupMember.findUnique({ where: { id: membership.memberId } });
-      const current =
-        member?.runtimePin == null ? null : RuntimePinSchema.safeParse(member.runtimePin).data;
-      if (
-        !group ||
-        !member ||
-        member.groupId !== membership.groupId ||
-        member.botId !== input.candidate.source.botId ||
-        member.modelPinRevision !== membership.revision ||
-        JSON.stringify(current) !== JSON.stringify(membership.pin)
-      )
-        return "stale" as const;
-      const runThread = await tx.run.findUnique({
-        where: { id: input.runId },
-        select: { threadId: true },
-      });
-      if (runThread?.threadId !== group.thread?.id) return "stale" as const;
-    }
-    const updated = await tx.run.updateMany({
-      where: {
-        id: input.runId,
-        status: "running",
-        leaseOwner: input.workerId,
-        leaseFence: input.fence,
-        runtimePin: { equals: Prisma.DbNull },
-      },
-      data: {
-        runtimePin: input.pin,
-        runtimePinSource: input.candidate.source,
-        usageGroupId: input.candidate.usageGroupId,
-        ...(input.destination ? { runtimeDestination: input.destination } : {}),
-        modelProvider: input.pin.provider,
-        modelId: input.pin.modelId,
-      },
-    });
-    const saved = await tx.run.findUnique({
-      where: { id: input.runId },
-      select: {
-        status: true,
-        leaseOwner: true,
-        leaseFence: true,
-        runtimePin: true,
-        runtimePinSource: true,
-        usageGroupId: true,
-      },
-    });
-    if (
-      saved?.status !== "running" ||
-      saved.leaseOwner !== input.workerId ||
-      saved.leaseFence !== input.fence
-    )
-      return "lost" as const;
-    if (!updated.count && saved.runtimePin == null) return "lost" as const;
-    const committedPin = RuntimePinSchema.parse(saved.runtimePin);
-    if (!updated.count) {
-      const metadata = await tx.run.updateMany({
+  return withTransactionRetry(() =>
+    input.prisma.$transaction(async (tx) => {
+      const membership = input.candidate.membership;
+      if (membership) {
+        await lockOwnedGroup(tx, input.scope, membership.groupId);
+        const group = await tx.chatGroup.findFirst({
+          where: { id: membership.groupId, archivedAt: null },
+          select: { thread: { select: { id: true } } },
+        });
+        const member = await tx.chatGroupMember.findUnique({ where: { id: membership.memberId } });
+        const current =
+          member?.runtimePin == null ? null : RuntimePinSchema.safeParse(member.runtimePin).data;
+        if (
+          !group ||
+          !member ||
+          member.groupId !== membership.groupId ||
+          member.botId !== input.candidate.source.botId ||
+          member.modelPinRevision !== membership.revision ||
+          JSON.stringify(current) !== JSON.stringify(membership.pin)
+        )
+          return "stale" as const;
+        const runThread = await tx.run.findUnique({
+          where: { id: input.runId },
+          select: { threadId: true },
+        });
+        if (runThread?.threadId !== group.thread?.id) return "stale" as const;
+      }
+      const updated = await tx.run.updateMany({
         where: {
           id: input.runId,
           status: "running",
           leaseOwner: input.workerId,
           leaseFence: input.fence,
+          runtimePin: { equals: Prisma.DbNull },
         },
         data: {
-          modelProvider: committedPin.provider,
-          modelId: committedPin.modelId,
+          runtimePin: input.pin,
+          runtimePinSource: input.candidate.source,
+          usageGroupId: input.candidate.usageGroupId,
           ...(input.destination ? { runtimeDestination: input.destination } : {}),
+          modelProvider: input.pin.provider,
+          modelId: input.pin.modelId,
         },
       });
-      if (!metadata.count) return "lost" as const;
-    }
-    return {
-      pin: committedPin,
-      source:
-        RuntimePinSourceSchema.safeParse(saved.runtimePinSource).data ?? input.candidate.source,
-      usageGroupId: saved.usageGroupId,
-    };
-  });
+      const saved = await tx.run.findUnique({
+        where: { id: input.runId },
+        select: {
+          status: true,
+          leaseOwner: true,
+          leaseFence: true,
+          runtimePin: true,
+          runtimePinSource: true,
+          usageGroupId: true,
+        },
+      });
+      if (
+        saved?.status !== "running" ||
+        saved.leaseOwner !== input.workerId ||
+        saved.leaseFence !== input.fence
+      )
+        return "lost" as const;
+      if (!updated.count && saved.runtimePin == null) return "lost" as const;
+      const committedPin = RuntimePinSchema.parse(saved.runtimePin);
+      if (!updated.count) {
+        const metadata = await tx.run.updateMany({
+          where: {
+            id: input.runId,
+            status: "running",
+            leaseOwner: input.workerId,
+            leaseFence: input.fence,
+          },
+          data: {
+            modelProvider: committedPin.provider,
+            modelId: committedPin.modelId,
+            ...(input.destination ? { runtimeDestination: input.destination } : {}),
+          },
+        });
+        if (!metadata.count) return "lost" as const;
+      }
+      return {
+        pin: committedPin,
+        source:
+          RuntimePinSourceSchema.safeParse(saved.runtimePinSource).data ?? input.candidate.source,
+        usageGroupId: saved.usageGroupId,
+      };
+    }),
+  );
 }
