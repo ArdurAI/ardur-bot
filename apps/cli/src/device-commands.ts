@@ -75,17 +75,25 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
       );
     } else if (command.kind === "runs-show") {
       result.runId = command.runId;
-      result.data = DeviceRunGetOutputSchema.parse(
+      const shown = DeviceRunGetOutputSchema.parse(
         await client.request("runs/get", DeviceRunGetInputSchema.parse({ runId: command.runId })),
       );
+      if (shown.run.runId !== command.runId)
+        throw new CliError("Home returned a different run; check the task at home.");
+      result.taskId = shown.run.taskId;
+      result.data = shown;
     } else if (command.kind === "tasks-show") {
       result.taskId = command.taskId;
-      result.data = DeviceTaskGetOutputSchema.parse(
+      const shown = DeviceTaskGetOutputSchema.parse(
         await client.request(
           "tasks/get",
           DeviceTaskGetInputSchema.parse({ taskId: command.taskId }),
         ),
       );
+      if (shown.task.taskId !== command.taskId)
+        throw new CliError("Home returned a different task; check the task at home.");
+      result.runId = shown.task.runId;
+      result.data = shown;
     } else if (command.kind === "stop") {
       result.taskId = command.taskId;
       // Stop is a request, not confirmation. Keep the existing device operation and response.
