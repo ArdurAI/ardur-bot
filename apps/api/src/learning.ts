@@ -310,7 +310,7 @@ export function createLearningService(deps: {
     async setReviewer(actor: Actor, target: SetLearningReviewerInput) {
       await requireSpaceOwner(deps.prisma, actor);
       return deps.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Space" WHERE id = ${actor.spaceId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${actor.spaceId} FOR UPDATE`;
         const config = await tx.spaceLearningConfig.findUnique({
           where: { spaceId: actor.spaceId },
         });
@@ -374,7 +374,7 @@ export function createLearningService(deps: {
       const config = SpaceLearningConfigInput.parse(input);
 
       const refreshInsights = await deps.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Space" WHERE id = ${actor.spaceId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM spaces WHERE id = ${actor.spaceId} FOR UPDATE`;
         const previous = await tx.spaceLearningConfig.findUnique({
           where: { spaceId: actor.spaceId },
         });
