@@ -62,14 +62,8 @@ EAS Update channel. The runtime version follows the public app version, so bump
 `expo.version` whenever native code, config plugins, permissions, or native
 dependencies change, then create and submit new store builds.
 
-After the full GitHub Actions test suite passes on `main`, CI publishes a
-production OTA update when the revision only changes the mobile JavaScript,
-TypeScript, or bundled CSS. CI deliberately skips OTA publishing when native
-configuration, modules, dependencies, assets, or the update workflow changed.
-The repository needs an `EXPO_TOKEN` Actions secret with access to the linked
-Expo project.
-
-To publish a compatible update manually from `apps/mobile`:
+No workflow in this repository publishes updates. To publish a compatible update from
+`apps/mobile`:
 
 ```sh
 eas update --platform all --channel production --environment production --message "Short description"
