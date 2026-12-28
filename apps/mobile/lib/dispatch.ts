@@ -51,7 +51,10 @@ export async function hasPairedDevice() {
 
 // Stop and reply use the cached task IDs. The status banner is shared across threads.
 let latestThreadRead = 0;
-const latestSnapshotRead = new Map<string, number>();
+// The newest read whose answer was cached, per thread. A read that started later but has
+// not answered, or failed, must not keep an earlier answer out: the screen shows that
+// earlier answer, and Stop and replies have to act on the same tasks.
+const appliedSnapshotRead = new Map<string, number>();
 const snapshots = new Map<
   string,
   {
@@ -136,9 +139,9 @@ export async function deviceRpc<T>(
     });
   }
   const read = procedure === "threads/get" ? ++latestThreadRead : 0;
-  if (read) latestSnapshotRead.set(key, read);
   const result = await dispatchClient.request<T>("rpc", { procedure, input: value });
-  if (read && read === latestSnapshotRead.get(key)) {
+  if (read && read > (appliedSnapshotRead.get(key) ?? 0)) {
+    appliedSnapshotRead.set(key, read);
     snapshots.set(key, result as never);
     if (!(await dispatchClient.pending())) {
       const tasks = await dispatchClient.request<DispatchReceipt[]>("tasks");
@@ -149,7 +152,8 @@ export async function deviceRpc<T>(
       await dispatchClient.request<Array<{ taskId: string; messageId: string | null }>>(
         "summaries",
       );
-    if (read !== latestSnapshotRead.get(key)) return result;
+    // A newer answer was cached while this one waited; its messages are not these.
+    if (read !== appliedSnapshotRead.get(key)) return result;
     const messages = snapshots.get(key)?.messages ?? [];
     for (const summary of summaries) {
       if (summary.messageId && messages.some((message) => message.id === summary.messageId))

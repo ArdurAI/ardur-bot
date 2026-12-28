@@ -129,6 +129,35 @@ describe("mobile Dispatch", () => {
     }
   });
 
+  it("stops the task from a slow first read when the later read fails", async () => {
+    const { home } = fixture();
+    const target = { botId: "slow-worker" };
+    const snapshot = (taskId: string) => ({ run: { id: taskId, taskId }, messages: [] });
+    let finish!: (value: ReturnType<typeof snapshot>) => void;
+    const slow = new Promise<ReturnType<typeof snapshot>>((resolve) => {
+      finish = resolve;
+    });
+    const request = vi
+      .spyOn(dispatchClient, "request")
+      .mockReturnValueOnce(slow)
+      .mockRejectedValueOnce(new Error("home unreachable"))
+      .mockResolvedValue([]);
+    const pending = vi.spyOn(dispatchClient, "pending").mockResolvedValue(null);
+    try {
+      const first = deviceRpc(home, "threads/get", target);
+      await expect(deviceRpc(home, "threads/get", target)).rejects.toThrow("home unreachable");
+      finish(snapshot("shown"));
+      await first;
+      await deviceRpc(home, "threads/stop", target);
+      expect(request.mock.calls.filter(([operation]) => operation === "stop")).toEqual([
+        ["stop", { taskId: "shown" }],
+      ]);
+    } finally {
+      request.mockRestore();
+      pending.mockRestore();
+    }
+  });
+
   it("keeps the latest bot's dispatch status when an old task lookup finishes last", async () => {
     const { home } = fixture();
     let finish!: (value: unknown) => void;
