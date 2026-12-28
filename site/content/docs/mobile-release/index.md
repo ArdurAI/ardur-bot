@@ -45,6 +45,16 @@ Before submission, verify the production API, account deletion, sign-in,
 notifications, store privacy answers, age rating, screenshots, support page,
 and review account on a physical device.
 
+## Your own Expo project
+
+The repository does not name an Expo project. A release build asks its project for app
+updates and registers push tokens with it, so it must be one you control. Before the
+first preview or production build, run `eas init` in `apps/mobile` with your Expo
+account, and set `updates.url` in `apps/mobile/app.json` to that project's update
+address. A preview or production build stops with an error until both are present.
+Without a project, development builds still run; push notifications and over-the-air
+updates are off.
+
 ## Over-the-air updates
 
 Production and preview builds include `expo-updates` and use the corresponding
@@ -52,14 +62,8 @@ EAS Update channel. The runtime version follows the public app version, so bump
 `expo.version` whenever native code, config plugins, permissions, or native
 dependencies change, then create and submit new store builds.
 
-After the full GitHub Actions test suite passes on `main`, CI publishes a
-production OTA update when the revision only changes the mobile JavaScript,
-TypeScript, or bundled CSS. CI deliberately skips OTA publishing when native
-configuration, modules, dependencies, assets, or the update workflow changed.
-The repository needs an `EXPO_TOKEN` Actions secret with access to the linked
-Expo project.
-
-To publish a compatible update manually from `apps/mobile`:
+No workflow in this repository publishes updates. To publish a compatible update from
+`apps/mobile`:
 
 ```sh
 eas update --platform all --channel production --environment production --message "Short description"

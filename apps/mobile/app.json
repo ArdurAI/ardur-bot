@@ -2,7 +2,6 @@
   "expo": {
     "name": "Ardur",
     "slug": "ardurbot",
-    "owner": "inbox-zero",
     "scheme": "ardurbot",
     "version": "1.0.3",
     "orientation": "portrait",
@@ -76,16 +75,10 @@
     },
     "extra": {
       "router": {},
-      "supportsRTL": true,
-      "eas": {
-        "projectId": "07f7eb04-45e3-47fe-9374-99a2f991131e"
-      }
+      "supportsRTL": true
     },
     "runtimeVersion": {
       "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/07f7eb04-45e3-47fe-9374-99a2f991131e"
     }
   }
 }
