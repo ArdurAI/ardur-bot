@@ -2887,6 +2887,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 { resumeCheckpoint, heldForTakeover, resumeHeldLease, takeoverResume },
                 held,
               ));
+            // This turn now starts from the release, so the marker has been read. Left on the
+            // run it would make the turn's own next request for the screen look unanswered.
+            // A requeue puts resumeCheckpoint back.
+            if (resumeCheckpoint)
+              await deps.prisma.run.updateMany({
+                where: {
+                  id: runId,
+                  leaseOwner: workerId,
+                  leaseFence: fence,
+                  checkpoint: resumeCheckpoint,
+                },
+                data: { checkpoint: null },
+              });
           }
         }
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
@@ -7153,6 +7166,29 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     }
                   },
                 });
+          const endTurnForReleasedHold = async (releasedHold: TakeoverResumeCheckpoint) => {
+            await flushProgressSaves();
+            await requeueComputerRun(deps, runId, workerId, fence, releasedHold, false);
+            leaseValid = false;
+            runAbortController?.abort();
+          };
+          /** True when a release is waiting on the run; the turn has then been ended. */
+          const yieldToReleasedHold = async () => {
+            const current = await deps.prisma.run.findUnique({
+              where: { id: runId },
+              select: { status: true, leaseOwner: true, leaseFence: true, checkpoint: true },
+            });
+            const releasedHold = takeoverCheckpointOf(current?.checkpoint);
+            if (
+              !releasedHold ||
+              current?.status !== "running" ||
+              current.leaseOwner !== workerId ||
+              current.leaseFence !== fence
+            )
+              return false;
+            await endTurnForReleasedHold(releasedHold);
+            return true;
+          };
           for await (const event of withRuntimeCleanup(
             watchRuntimeActivity(accountedEvents, runtimeWatchdog),
             runAbortController,
@@ -7177,10 +7213,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
               const releasedHold = takeoverCheckpointOf(still.checkpoint);
               if (heldForTakeover && releasedHold) {
-                await flushProgressSaves();
-                await requeueComputerRun(deps, runId, workerId, fence, releasedHold, false);
-                leaseValid = false;
-                runAbortController?.abort();
+                await endTurnForReleasedHold(releasedHold);
                 return;
               }
             }
@@ -7318,6 +7351,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               return;
             } else if (event.type === "takeover") {
               if (!(await renewRunLease(deps, runId, workerId, fence))) return;
+              // The person may have released the screen since this turn last looked. The model
+              // asked without knowing that, so end the turn here and let the next one start
+              // from the release instead of asking again straight away.
+              if (await yieldToReleasedHold()) return;
               const safeReason = redactSecrets(event.reason, runSecrets);
               // Publish pending narration as tagged mid-turn progress so reconciliation
               // does not treat pre-takeover text as the delegated final result.
@@ -7362,7 +7399,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 blocks: redactBlocks(messageSegments, runSecrets),
                 computerId: storedComputer.id,
               });
-              if (!paused) return;
+              if (!paused) {
+                // The pause is also refused when a release landed after the check above.
+                await yieldToReleasedHold();
+                return;
+              }
               retainComputerLease = true;
               await notifyRun(deps, run, {
                 kind: "takeover",

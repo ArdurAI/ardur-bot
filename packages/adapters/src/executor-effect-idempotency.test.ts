@@ -2483,6 +2483,26 @@ describe("executor restart journeys without a database", () => {
     return { queued, release };
   }
 
+  it.each(["takeover", "takeover-skipped"] as const)(
+    "ends the turn instead of asking for the screen again after a %s release",
+    async (checkpoint) => {
+      const f = fixture(`release-then-${checkpoint}`);
+      const publish = vi.fn(async () => ({ id: "takeover-notice" }));
+      Object.assign(f.prisma.message, { create: publish });
+      Object.assign(f.events, { notify: vi.fn(async () => undefined) });
+      f.runtimeRun.mockImplementation(async function* () {
+        // The person released the screen while this turn was running; the model does not know yet.
+        Object.assign(f.runRecord, { checkpoint });
+        yield { type: "takeover", reason: "Continue on the computer" };
+      });
+      await f.executor.continueRun(f.runRecord.id, "worker");
+      expect(f.events.pauseRunForTakeover).not.toHaveBeenCalled();
+      expect(f.runRecord).toMatchObject({ status: "queued", checkpoint, leaseOwner: null });
+      expect(JSON.stringify(publish.mock.calls)).not.toContain("Needs you");
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     "shutdown",
     "failure",

@@ -1388,6 +1388,12 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
   });
 }
 
+/**
+ * What a release of the screen leaves on the run until the worker's next turn reads it.
+ * Keep in step with TAKEOVER_RESUME_CHECKPOINTS in packages/adapters/src/takeover-resume.ts.
+ */
+const TAKEOVER_RELEASE_CHECKPOINTS = ["takeover", "takeover-skipped"];
+
 export async function pauseRunForTakeover(
   prisma: PrismaClient,
   input: PauseRunForTakeover,
@@ -1405,6 +1411,11 @@ export async function pauseRunForTakeover(
         status: "running",
         leaseOwner: input.leaseOwner,
         leaseFence: input.leaseFence,
+        // The person has just released the screen (Done, Skip or expiry) and this turn has not
+        // been told yet. Asking again now would erase that decision, so the pause is refused;
+        // the worker requeues and the next turn starts from the release. Spelled as OR because
+        // a bare NOT IN is not true for a null checkpoint.
+        OR: [{ checkpoint: null }, { checkpoint: { notIn: TAKEOVER_RELEASE_CHECKPOINTS } }],
       },
       data: {
         status: "waiting_takeover",
