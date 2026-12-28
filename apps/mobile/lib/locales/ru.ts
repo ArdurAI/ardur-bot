@@ -7,6 +7,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Check key": "Проверить ключ",
   "Signed by the expected key": "Подписано ожидаемым ключом",
   "Signed by a different key": "Подписано другим ключом",
+  "No bot here can reach this board's computer.":
+    "Ни один бот здесь не может подключиться к компьютеру этой доски.",
   "No expected key given; self-consistent only":
     "Ожидаемый ключ не указан; подтверждена только внутренняя согласованность",
   "Key version": "Версия ключа",

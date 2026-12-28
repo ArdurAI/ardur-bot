@@ -252,7 +252,14 @@ export const BoardViewSchema = z.object({
   selected: WorkItemSchema.nullable(),
   selectionProblem: BoardProblemSchema.nullish(),
   followingIds: z.array(z.string()),
-  bots: z.array(z.object({ id: z.string(), name: z.string() })),
+  bots: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      /** False when board work can never be sent to this bot; absent from older homes. */
+      canReachBoard: z.boolean().optional(),
+    }),
+  ),
   problem: BoardProblemSchema.nullable(),
 });
 export type BoardView = z.infer<typeof BoardViewSchema>;

@@ -6406,6 +6406,10 @@ msgstr "无认证"
 msgid "No board"
 msgstr "暂无看板"
 
+#: src/pages/board/Board.tsx
+msgid "No bot here can reach this board's computer."
+msgstr ""
+
 #: src/pages/shell/command-palette.tsx
 msgid "No bots"
 msgstr ""

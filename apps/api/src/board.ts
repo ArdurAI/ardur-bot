@@ -6,6 +6,7 @@ import {
   usesHostBridge,
 } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
+import { computerRunsOnHost } from "@ardurbot/contracts";
 import type {
   BoardFilter,
   BoardProblem,
@@ -133,7 +134,11 @@ export function createBoard(deps: RouterDeps) {
               archivedAt: null,
               ...(!workspace.allowAllBots ? { id: { in: workspace.allowedBotIds } } : {}),
             },
-            select: { id: true, name: true },
+            select: {
+              id: true,
+              name: true,
+              computer: { select: { kind: true, connectionId: true } },
+            },
           }),
         ]);
         await service.attachFilingTargets(actor, [
@@ -147,7 +152,13 @@ export function createBoard(deps: RouterDeps) {
           selected,
           selectionProblem,
           followingIds: follows.map((row) => row.itemId),
-          bots,
+          // The same rule board.send enforces, so the page does not offer a bot that
+          // would always be refused.
+          bots: bots.map((bot) => ({
+            id: bot.id,
+            name: bot.name,
+            canReachBoard: computerRunsOnHost(bot.computer),
+          })),
         };
       } catch (error) {
         if (error instanceof BoardError) return { ...empty, problem: error.problem };
