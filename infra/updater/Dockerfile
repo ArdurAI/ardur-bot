@@ -16,7 +16,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends git ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json LICENSE NOTICE ./
 COPY patches patches
 COPY packages/contracts packages/contracts
 COPY packages/core packages/core
