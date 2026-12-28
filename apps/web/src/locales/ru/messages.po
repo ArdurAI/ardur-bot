@@ -1290,6 +1290,7 @@ msgid "Attachment"
 msgstr "Вложение"
 
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -2298,6 +2299,7 @@ msgid "Computer engine is unavailable."
 msgstr ""
 
 #: src/pages/Shell.tsx
+#: src/pages/shell/provider-error-message.tsx
 msgid "Computer failed to boot"
 msgstr "Не удалось запустить компьютер"
 
@@ -3396,6 +3398,7 @@ msgid "Could not show the menu bar item; try again."
 msgstr ""
 
 #: src/lib/computer-state-labels.ts
+#: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
 msgstr "Не удалось запустить"
 
@@ -6452,6 +6455,10 @@ msgstr ""
 msgid "No embedding service is configured."
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "No epics yet."
+msgstr ""
+
 #: src/components/RunEvidence.tsx
 msgid "No expected key given; self-consistent only"
 msgstr "Ожидаемый ключ не указан; подтверждена только внутренняя согласованность"
@@ -8696,6 +8703,7 @@ msgstr "Имя сервера"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "URL-адрес сервера"
 
@@ -8960,11 +8968,6 @@ msgstr "Пропустить"
 #: src/lib/localized-provider-hint.ts
 msgid "Skip or deploy key"
 msgstr "Пропустить или добавить ключ"
-
-#. placeholder {0}: skipped.join(", ")
-#: src/pages/Shell.tsx
-msgid "Skipped {0}"
-msgstr "Пропущен {0}"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -10118,6 +10121,7 @@ msgid "Unsupported"
 msgstr "Не поддерживается"
 
 #. placeholder {0}: pending.file.name
+#. placeholder {0}: skipped.join(", ")
 #: src/pages/Shell.tsx
 msgid "Unsupported file type: {0}"
 msgstr "Неподдерживаемый тип файла: {0}."

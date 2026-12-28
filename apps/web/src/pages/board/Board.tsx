@@ -38,6 +38,13 @@ import { ItemForm } from "./ItemForm";
 export { BoardColumns } from "./BoardColumns";
 
 const empty: BoardSnapshot = { items: [], readyIds: [], blockedIds: [] };
+/** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
+function LocalTime({ value }: { value: string }) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return <>{value}</>;
+  return <time dateTime={value}>{date.toLocaleString()}</time>;
+}
+
 export function Board({
   navigation,
   bots: initialBots = [],
@@ -512,6 +519,11 @@ export function Board({
             <DependencyGraph graph={currentGraph} onOpen={open} />
           ) : view === "epics" ? (
             <div className="space-y-2">
+              {catalog.some((item) => item.type === "epic") ? null : (
+                <p className="text-muted-foreground">
+                  <Trans>No epics yet.</Trans>
+                </p>
+              )}
               {catalog
                 .filter((item) => item.type === "epic")
                 .map((epic) => {
@@ -791,7 +803,7 @@ export function Board({
                 </summary>
                 {selected.history.map((entry) => (
                   <p key={entry.id}>
-                    {entry.message} · {entry.createdAt}
+                    {entry.message} · <LocalTime value={entry.createdAt} />
                   </p>
                 ))}
               </details>
@@ -799,7 +811,7 @@ export function Board({
                 {selected.comments.map((entry) => (
                   <article key={entry.id} className="rounded-lg border border-border p-2">
                     <p className="text-sm text-muted-foreground">
-                      {entry.author} · {entry.createdAt}
+                      {entry.author} · <LocalTime value={entry.createdAt} />
                     </p>
                     <p className="whitespace-pre-wrap">{entry.text}</p>
                   </article>
