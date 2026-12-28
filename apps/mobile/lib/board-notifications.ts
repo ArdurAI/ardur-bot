@@ -27,22 +27,33 @@ export function useBoardNotifications(ready: boolean) {
     if (!ready) return;
     let active = true;
     let lastId = "";
-    const open = async (response: Notifications.NotificationResponse | null) => {
+    let revision = 0;
+    let selection = Promise.resolve();
+    const open = (response: Notifications.NotificationResponse | null) => {
       if (!response || !active || lastId === response.notification.request.identifier) return;
       lastId = response.notification.request.identifier;
       const target = boardNotificationTarget(response.notification.request.content.data ?? {});
-      if (target && (await selectSpace(target.spaceId)) && active)
-        router.push({
-          pathname: "/overview",
-          params: { view: "board", workspace: target.workspace, item: target.item },
-        });
+      const current = ++revision;
+      if (!target) return;
+      // Space selection persists asynchronously. Only the latest tap may open a board.
+      selection = selection
+        .then(async () => {
+          if (!active || current !== revision) return;
+          if ((await selectSpace(target.spaceId)) && active && current === revision) {
+            router.push({
+              pathname: "/overview",
+              params: { view: "board", workspace: target.workspace, item: target.item },
+            });
+          }
+        })
+        .catch(() => undefined);
     };
     void Notifications.getLastNotificationResponseAsync()
-      .then(open)
+      .then((response) => {
+        if (!lastId) open(response);
+      })
       .catch(() => undefined);
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      void open(response).catch(() => undefined);
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => {
       active = false;
       subscription.remove();

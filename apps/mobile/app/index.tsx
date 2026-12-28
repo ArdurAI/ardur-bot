@@ -109,6 +109,7 @@ export default function Home() {
   });
   const activityRequestId = useRef(0);
   const inboxRequestId = useRef(0);
+  const refreshRequestId = useRef(0);
   const creatingBotRef = useRef(false);
   const spaceActionRef = useRef<{ busy: boolean; recoveryId: string | null }>({
     busy: false,
@@ -155,11 +156,12 @@ export default function Home() {
   }, []);
 
   const refreshBots = useCallback(async () => {
+    const requestId = ++refreshRequestId.current;
     setRefreshing(true);
     try {
       await loadBots();
     } finally {
-      setRefreshing(false);
+      if (requestId === refreshRequestId.current) setRefreshing(false);
     }
   }, [loadBots]);
 
@@ -187,6 +189,9 @@ export default function Home() {
       void tick();
       return () => {
         cancelled = true;
+        inboxRequestId.current++;
+        refreshRequestId.current++;
+        setRefreshing(false);
         if (timer !== undefined) clearTimeout(timer);
       };
     }, [hasSession, loadBots]),
@@ -232,16 +237,16 @@ export default function Home() {
     }, [activityMode, hasSession, loadActivity, query, searching]),
   );
 
-  useEffect(() => {
+  const search = useCallback(() => {
     const trimmed = query.trim();
+    setSearchHits([]);
     if (!searching || !trimmed) {
-      setSearchHits([]);
       setSearchLoading(false);
       return;
     }
+    setSearchLoading(true);
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      setSearchLoading(true);
       void querySpaceSearch(trimmed)
         .then((hits) => {
           if (!abort.signal.aborted) setSearchHits(hits);
@@ -258,6 +263,7 @@ export default function Home() {
       clearTimeout(timer);
     };
   }, [query, searching]);
+  useFocusEffect(search);
 
   const visible = useMemo(() => filterBots(bots, query), [bots, query]);
   const visibleGroups = useMemo(() => {

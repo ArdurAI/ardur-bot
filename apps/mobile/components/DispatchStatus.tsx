@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Button, Text, View } from "react-native";
 import {
   dispatchClient,
@@ -16,9 +16,17 @@ export function DispatchStatus() {
   const [paired, setPaired] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void hasPairedDevice().then(setPaired);
-    void dispatchClient.pending().then((p) => setWaiting(Boolean(p)));
+  useLayoutEffect(() => {
+    let cancelled = false;
+    setWaiting(false);
+    void Promise.all([hasPairedDevice(), dispatchClient.pending()]).then(([paired, pending]) => {
+      if (cancelled) return;
+      setPaired(paired);
+      setWaiting(Boolean(pending));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [status]);
   if (!paired || (!status && !waiting)) return null;
   return (

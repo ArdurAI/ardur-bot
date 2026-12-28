@@ -5,7 +5,12 @@ import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { changeInput, renderSettings, waitForSettings } from "../test/settings-ui";
 
-const fake = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), capabilities: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  get: vi.fn(),
+  update: vi.fn(),
+  capabilities: vi.fn(),
+  usage: vi.fn(),
+}));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     preferences: fake,
@@ -24,12 +29,15 @@ vi.mock("../lib/rpc", () => ({
     },
     host: { status: async () => ({ roots: ["folder"] }) },
     notifications: { capabilities: fake.capabilities },
+    usage: { summary: fake.usage },
   },
   selectedSpaceId: () => "space",
 }));
 vi.mock("./memory/MemoryPage", () => ({ MemoryPage: () => <div>Generate memory from chats</div> }));
 vi.mock("./AccountSettingsOverlay", () => ({
-  UsageSettingsPanel: () => <div>Usage content</div>,
+  UsageSettingsPanel: ({ usage }: { usage?: { runs: number } | null }) => (
+    <div>Usage content {usage ? `${usage.runs} records` : "not loaded"}</div>
+  ),
   ComputerSettingsPanel: () => <div>This computer folders</div>,
   UpdatesSettingsPanel: () => <div>Update content</div>,
 }));
@@ -97,6 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.get.mockResolvedValue(DEFAULT_USER_PREFERENCES);
   fake.capabilities.mockResolvedValue({ dispatchPush: false });
+  fake.usage.mockResolvedValue({ runs: 6, inputTokens: 300, outputTokens: 72 });
   fake.update.mockImplementation(async (patch) => ({
     preferences: {
       ...DEFAULT_USER_PREFERENCES,
@@ -252,6 +261,16 @@ it("loads the registered pages without duplicate navigation", async () => {
   }
   expect(container.querySelector('[data-testid="settings-nav-local-api"]')).toBeNull();
 });
+it("loads usage when the section is opened from the settings list", async () => {
+  const container = await render();
+  expect(fake.usage).not.toHaveBeenCalled();
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[data-testid="settings-nav-usage"]')!.click(),
+  );
+  await waitForSection(() => container.textContent!.includes("Usage content 6 records"));
+  expect(fake.usage).toHaveBeenCalledTimes(1);
+});
+
 it("gives every settings nav group an accessible name free of id whitespace", async () => {
   const container = await render(true);
   const groups = [...container.querySelectorAll<HTMLDivElement>('nav div[role="group"]')];

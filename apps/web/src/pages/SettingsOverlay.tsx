@@ -71,6 +71,22 @@ export function SettingsOverlay({
       (item.id === active.id && search.rowMatch),
   );
   const Page = active.component;
+  // Usage can be opened from the settings list, not only from the entries that preload it.
+  const [loadedUsage, setLoadedUsage] = useState<Props["usage"]>();
+  const usageOpen = active.id === "usage";
+  useEffect(() => {
+    if (!usageOpen) return;
+    let current = true;
+    void rpc.usage
+      .summary()
+      .then((value) => {
+        if (current) setLoadedUsage(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [usageOpen]);
   useEffect(() => setSection(initialSection), [initialSection]);
   const linkedItem = props.initialIntegration;
   useEffect(() => {
@@ -207,6 +223,7 @@ export function SettingsOverlay({
                   <Page
                     key={active.id}
                     {...props}
+                    usage={loadedUsage ?? props.usage}
                     initialIntegration={initialItem}
                     mcpFocusRequest={mcpFocusRequest}
                     onClose={close}
