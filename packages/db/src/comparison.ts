@@ -14,6 +14,7 @@ import {
 } from "@ardurbot/contracts";
 import { redactTaskValue } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "./client.js";
+import { scopedLookup } from "./scope.js";
 
 type Scope = Pick<Actor, "spaceId" | "userId">;
 
@@ -23,10 +24,12 @@ export async function readComparison(
   scope: Scope,
   id: string,
 ): Promise<Comparison> {
-  const row = await prisma.comparison.findFirstOrThrow({
-    where: { id, ...scope },
-    include: { executions: { orderBy: { position: "asc" } } },
-  });
+  const row = await scopedLookup(
+    prisma.comparison.findFirstOrThrow({
+      where: { id, ...scope },
+      include: { executions: { orderBy: { position: "asc" } } },
+    }),
+  );
   const runIds = row.executions.map((execution) => execution.runId);
   const [runs, messages, usage, artifacts, root] = await Promise.all([
     prisma.run.findMany({ where: { ...scope, id: { in: runIds } } }),
