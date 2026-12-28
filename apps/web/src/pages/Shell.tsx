@@ -2491,7 +2491,7 @@ export function ShellPage({
         limitHit
           ? t`Up to 4 files, 10 MB each`
           : skipped.length
-            ? t`Skipped ${skipped.join(", ")}`
+            ? t`Unsupported file type: ${skipped.join(", ")}`
             : null,
       );
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -6412,7 +6412,10 @@ export const Composer = memo(function Composer({
         </div>
       ) : null}
       {attachmentNotice ? (
-        <div className="mb-3 rounded-[14px] border border-warning/40 bg-warning/10 px-4 py-2 text-[13px] text-warning">
+        <div
+          role="status"
+          className="mb-3 rounded-[14px] border border-warning/40 bg-warning/10 px-4 py-2 text-[13px] text-warning"
+        >
           {attachmentNotice}
         </div>
       ) : null}

@@ -1290,6 +1290,7 @@ msgid "Attachment"
 msgstr "Ek"
 
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -2298,6 +2299,7 @@ msgid "Computer engine is unavailable."
 msgstr ""
 
 #: src/pages/Shell.tsx
+#: src/pages/shell/provider-error-message.tsx
 msgid "Computer failed to boot"
 msgstr "Bilgisayar başlatılamadı"
 
@@ -3396,6 +3398,7 @@ msgid "Could not show the menu bar item; try again."
 msgstr ""
 
 #: src/lib/computer-state-labels.ts
+#: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
 msgstr "Başlatılamadı"
 
@@ -8696,6 +8699,7 @@ msgstr "Sunucu adı"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
@@ -8960,11 +8964,6 @@ msgstr "Atla"
 #: src/lib/localized-provider-hint.ts
 msgid "Skip or deploy key"
 msgstr "Atla veya dağıtım anahtarı kullan"
-
-#. placeholder {0}: skipped.join(", ")
-#: src/pages/Shell.tsx
-msgid "Skipped {0}"
-msgstr "{0} atlandı"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -10118,6 +10117,7 @@ msgid "Unsupported"
 msgstr "Desteklenmiyor"
 
 #. placeholder {0}: pending.file.name
+#. placeholder {0}: skipped.join(", ")
 #: src/pages/Shell.tsx
 msgid "Unsupported file type: {0}"
 msgstr "Desteklenmeyen dosya türü: {0}"
