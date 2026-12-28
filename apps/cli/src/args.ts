@@ -1,6 +1,7 @@
 import { CliError } from "./transport.js";
 export type Command =
   | { kind: "help" }
+  | { kind: "version" }
   | {
       kind: "test";
       bot: string;
@@ -27,8 +28,14 @@ export type Command =
       requestId?: string;
       timeoutMs: number;
     };
+declare const __ARDUR_VERSION__: string | undefined;
+/** Set when the command is bundled; a source run has no build step to set it. */
+export const CLI_VERSION =
+  typeof __ARDUR_VERSION__ === "string" ? __ARDUR_VERSION__ : "development";
+
 export const USAGE = [
-  "ardur pair <pairing-code>",
+  "ardur --version",
+  "ardur pair <pairing-code> [--json]",
   "ardur bots [--json]",
   'ardur send [<bot>] "<text>" [--wait] [--json]',
   "ardur send [<bot>] --file <path> [--wait] [--json]",
@@ -47,6 +54,8 @@ const usage = () => {
 export function parseArgs(args: string[]): Command {
   if (args.length === 0 || (args.length === 1 && ["--help", "-h", "help"].includes(args[0]!)))
     return { kind: "help" };
+  if (args.length === 1 && ["--version", "-v", "version"].includes(args[0]!))
+    return { kind: "version" };
   if (args[0] === "test") return parseTestArgs(args.slice(1));
   if (["runs", "tasks", "wait"].includes(args[0]!)) return parseRecordArgs(args);
   const [kind, ...rest] = args;
