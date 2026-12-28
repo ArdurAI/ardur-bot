@@ -45,6 +45,16 @@ Before submission, verify the production API, account deletion, sign-in,
 notifications, store privacy answers, age rating, screenshots, support page,
 and review account on a physical device.
 
+## Your own Expo project
+
+The repository does not name an Expo project. A release build asks its project for app
+updates and registers push tokens with it, so it must be one you control. Before the
+first preview or production build, run `eas init` in `apps/mobile` with your Expo
+account, and set `updates.url` in `apps/mobile/app.json` to that project's update
+address. A preview or production build stops with an error until both are present.
+Without a project, development builds still run; push notifications and over-the-air
+updates are off.
+
 ## Over-the-air updates
 
 Production and preview builds include `expo-updates` and use the corresponding
