@@ -4,6 +4,9 @@ import { parseArgs } from "./args.js";
 it.each([
   [[], { kind: "help" }],
   [["--help"], { kind: "help" }],
+  [["--version"], { kind: "version" }],
+  [["-v"], { kind: "version" }],
+  [["version"], { kind: "version" }],
   [["pair", "code"], { kind: "pair", code: "code", json: false }],
   [["bots", "--json"], { kind: "bots", json: true }],
   [["send", "Review"], { kind: "send", text: "Review", wait: false }],

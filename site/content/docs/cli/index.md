@@ -48,6 +48,9 @@ ardur bots
 ```
 
 Quote the whole payload as one argument. The CLI also accepts its base64url-encoded form.
+`pair`, `status` and `bots` accept `--json`. In any command, `--` ends the options, so a
+text that starts with a dash is taken as text. `ardur --version` prints the version of this
+command-line tool; the desktop app installs a separate program with the same name.
 The first home link must be an HTTPS origin reachable from your terminal. For a server or
 source checkout, set `ARDURBOT_DEVICE_LISTENER_ENABLED=true` and
 `ARDURBOT_DEVICE_LISTENER_ORIGIN=https://127.0.0.1:43119` before starting the API.
@@ -223,7 +226,7 @@ These codes apply to `test bot` and the Stage 3 commands above. Exit 1 is used o
 | 1 | Reply received, but the expectation did not match |
 | 2 | Run failed/stopped, or a home request/protocol failure |
 | 3 | Deadline reached; known admission ids are retained |
-| 4 | Usage, pairing/access, bot selection or transcript error |
+| 4 | Usage, pairing/access, bot selection or transcript error; also a run that stopped to wait for input or approval at home |
 
 A failed or stopped run prints its safe final-message reason when available, otherwise a plain
 fallback. A transcript failure returns 4 even if the bot reply matched; known admission ids remain
@@ -252,7 +255,10 @@ To revoke, open **Settings → Devices**, find the device labelled **Command lin
 | 0 | Command succeeded |
 | 1 | Home unreachable or another request failure |
 | 2 | Access refused, revoked grant, changed identity, or unsafe config permissions |
-| 3 | Invalid arguments, pairing payload or task input |
+| 3 | Invalid arguments or pairing payload |
+
+`send` follows the table under [Test exit codes](#test-exit-codes): a task text that is too long, or
+another problem with its input, exits 4.
 
 A send without `--wait` reports successful admission, not successful task completion.
 A stop reports that cancellation was requested, not that it has finished.

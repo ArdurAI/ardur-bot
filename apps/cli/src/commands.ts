@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { DispatchReceipt, PairingPayload } from "@ardurbot/contracts";
 import { DispatchInputSchema, DispatchReceiptSchema } from "@ardurbot/contracts";
 import type { Command } from "./args.js";
-import { parseArgs, USAGE } from "./args.js";
+import { CLI_VERSION, parseArgs, USAGE } from "./args.js";
 import { createClient, nonce, pairDevice } from "./client.js";
 import type { PairedHome } from "./config.js";
 import { loadHome, saveHome } from "./config.js";
@@ -137,6 +137,10 @@ export async function runCli(
     const command = parseArgs(args);
     if (command.kind === "help") {
       deps.out(`${USAGE}\n`);
+      return 0;
+    }
+    if (command.kind === "version") {
+      deps.out(`${CLI_VERSION}\n`);
       return 0;
     }
     const output = (value: unknown, text: string) =>
