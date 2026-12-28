@@ -202,6 +202,8 @@ export function Board({
       document.removeEventListener("visibilitychange", poll);
     };
   }, [refresh, requestedWorkspace, itemId, spaceId]);
+  // An action's error belongs to the item and space it happened in.
+  useEffect(() => setError(""), [itemId, spaceId]);
   const loadWorkspaces = refresh;
   const reload = async () => {
     await pending.current;
@@ -214,6 +216,7 @@ export function Board({
     const ticket = ++epoch.current;
     try {
       await write();
+      if (ticket === epoch.current) setError("");
     } finally {
       await pending.current;
       if (ticket === epoch.current) await refresh();
@@ -263,9 +266,12 @@ export function Board({
         });
       await reload();
     } catch {
-      loadFailed.current = false;
-      setError(t`Could not update this item.`);
+      // A failure that lands after the selection changed belongs to the old view.
       if (ticket !== epoch.current) await reload();
+      else {
+        loadFailed.current = false;
+        setError(t`Could not update this item.`);
+      }
     } finally {
       setOptimistic(null);
       setBusy(false);
@@ -282,9 +288,11 @@ export function Board({
       await work();
       await reload();
     } catch (e) {
-      loadFailed.current = false;
-      setError(e instanceof Error ? e.message : t`Could not update this item.`);
       if (ticket !== epoch.current) await reload();
+      else {
+        loadFailed.current = false;
+        setError(e instanceof Error ? e.message : t`Could not update this item.`);
+      }
     } finally {
       setBusy(false);
       mutation.current = false;

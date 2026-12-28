@@ -329,6 +329,23 @@ it("keeps an action's error through background refreshes and clears a load error
   );
   vi.useRealTimers();
 });
+it("drops an action's error when another item is opened", async () => {
+  calls.update.mockRejectedValue(new Error("command refused"));
+  calls.view.mockResolvedValue(view([item("ready"), item("other")]));
+  const node = await render(<Board />);
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: { getData: () => "ready" } });
+  await act(async () =>
+    node.querySelector('[data-board-column="in_progress"]')!.dispatchEvent(event),
+  );
+  expect(node.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () =>
+    node
+      .querySelector<HTMLElement>('[data-board-item="other"] button, [data-board-item="other"]')!
+      .click(),
+  );
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+});
 it("undoes a successful drop through the same authorized update", async () => {
   let current = item("ready");
   calls.view.mockImplementation(async () => view([current]));
