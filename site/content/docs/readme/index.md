@@ -12,8 +12,8 @@ Ardur gives you named bots that keep their memory, talk to each other in group c
 run routines on a schedule, use connectors, and ask before doing anything consequential.
 Each bot is pinned to a provider, model and effort level you choose: a review bot that
 always uses your ChatGPT account at `xhigh` effort, a research bot on Kimi, a local bot on
-Ollama. Bots work on computers you control: your machine, Docker, and (planned) Podman and
-Kubernetes.
+Ollama. Bots work on computers you control: your machine, and Docker, Podman, Kubernetes or
+SSH machines you add.
 
 Ardur is an independently maintained fork; see [NOTICE](https://github.com/ArdurAI/ardur-bot/blob/__ARDUR_BOT_SOURCE_REF__/NOTICE) for its upstream origin and
 Apache-2.0 attribution.
@@ -81,7 +81,6 @@ After synchronization, shared notes are Markdown files in the connected reposito
 - Subscription-honest providers: Claude Pro/Max through your own unmodified `claude` CLI,
   Codex through OpenAI's documented integration, Kimi and Z.ai coding plans, Gemini with an
   API key
-- Computers on Podman and kind/Kubernetes
 - Signed macOS releases once release credentials are provisioned
 - A fast, smooth UI on Windows, macOS and Linux
 

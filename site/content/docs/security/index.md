@@ -1,6 +1,6 @@
 ---
 title: "Security"
-description: "Email **security@ardur.ai**. Do not open public GitHub issues for security bugs."
+description: "Email **security@ardur.ai**, or use **Report a vulnerability** on this repository's Security"
 source_path: "SECURITY.md"
 ---
 
@@ -8,7 +8,9 @@ source_path: "SECURITY.md"
 
 ## Reporting vulnerabilities
 
-Email **security@ardur.ai**. Do not open public GitHub issues for security bugs.
+Email **security@ardur.ai**, or use **Report a vulnerability** on this repository's Security
+tab, which opens a private report on GitHub. Do not open public GitHub issues for security
+bugs.
 
 Please include:
 
