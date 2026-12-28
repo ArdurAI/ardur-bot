@@ -2,10 +2,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest } from "@ardurbot/adapter-kit";
-import { ScriptedAgentRuntime } from "@ardurbot/adapters";
+import { MissingComputerProviderError, ScriptedAgentRuntime } from "@ardurbot/adapters";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { approvalEffectKey } from "@ardurbot/core/node/approval-effect-key";
-import { createThreadEvents, createThreadMessage, loadRunHistoryMessages } from "@ardurbot/db";
+import {
+  createDb,
+  createThreadEvents,
+  createThreadMessage,
+  loadRunHistoryMessages,
+} from "@ardurbot/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
 
@@ -21,13 +26,32 @@ const api = hasDb ? await import("../../../apps/api/src/app.ts") : undefined;
 
 describeIntegration("run executor lifecycle", () => {
   let handles: Awaited<ReturnType<typeof createApp>>;
+  let db: ReturnType<typeof createDb>;
   const fixtureSpaceIds = new Set<string>();
   const dataDir = mkdtempSync(path.join(tmpdir(), "ardurbot-executor-lifecycle-"));
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+  // Defer sweeps past the test timeout in the insert itself. Another app can see the
+  // row as soon as it commits. Explicit jobs still run and claiming clears the delay.
+  const deferSweep = () => new Date(Date.now() + 60_000);
   beforeAll(async () => {
+    db = createDb(process.env.DATABASE_URL!, { poolMax: 4 });
+    const prisma = db.prisma.$extends({
+      query: {
+        run: {
+          create({ args, query }) {
+            const { status, spaceId } = args.data;
+            if (status === "queued" && spaceId && fixtureSpaceIds.has(spaceId)) {
+              args.data.providerRetryAt ??= deferSweep();
+            }
+            return query(args);
+          },
+        },
+      },
+    }) as typeof db.prisma;
     handles = await api!.createApp({
       databaseUrl: process.env.DATABASE_URL!,
+      prisma,
       dataDir,
       sandboxProvider: "fake",
       agentRuntime: "scripted",
@@ -52,6 +76,7 @@ describeIntegration("run executor lifecycle", () => {
       for (const run of unfinished) await runtime.abort(run.id);
     }
     await handles?.stop();
+    await db?.pool.end();
     rmSync(dataDir, { recursive: true, force: true });
   });
 
@@ -959,6 +984,59 @@ describeIntegration("run executor lifecycle", () => {
     ).toEqual([source.id, publicSend.messageId].sort());
   });
 
+  const bootFailures = [
+    { label: "socket", error: new Error("connect ENOENT /var/run/docker.sock") },
+    { label: "provider", error: new MissingComputerProviderError("e2b") },
+  ];
+
+  function failProvision(runIds: string[], error: Error, beforeFailure?: () => Promise<void>) {
+    const attempts: string[] = [];
+    const provision = handles.sandbox.provision.bind(handles.sandbox);
+    const spy = vi
+      .spyOn(handles.sandbox, "provision")
+      .mockImplementation(async (request, context) => {
+        if (!context.runId || !runIds.includes(context.runId)) return provision(request, context);
+        attempts.push(context.runId);
+        await beforeFailure?.();
+        throw error;
+      });
+    return { attempts, restore: () => spy.mockRestore() };
+  }
+
+  it.each(bootFailures)(
+    "honors Stop when setup fails before saving a computer ($label)",
+    async ({ label, error }) => {
+      const { run } = await seedRun(`stop-${label}`, "start the analysis");
+      const readRun = () => handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      const provision = failProvision([run.id], error, async () => {
+        // Commit Stop after the worker starts, before its failed finalization can commit.
+        await handles.prisma.run.update({
+          where: { id: run.id, status: "running" },
+          data: { cancelRequestedAt: new Date(), providerRetryAt: deferSweep() },
+        });
+      });
+      try {
+        await expect(handles.executor.continueRun(run.id, "boot-worker")).rejects.toThrow(
+          "Run setup failed; retrying",
+        );
+        expect(await readRun()).toMatchObject({
+          status: "queued",
+          cancelRequestedAt: expect.any(Date),
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        });
+        await handles.executor.continueRun(run.id, "next-worker");
+        expect(await readRun()).toMatchObject({
+          status: "cancelled",
+          cancelConfirmedAt: expect.any(Date),
+        });
+        expect(provision.attempts).toEqual([run.id]);
+      } finally {
+        provision.restore();
+      }
+    },
+  );
+
   it("recovers a computer a crashed worker left booting", async () => {
     const seeded = await seedRun("stale-boot", "write a file that says recovered");
     const bot = await handles.prisma.bot.findUniqueOrThrow({ where: { id: seeded.bot.id } });
@@ -1265,6 +1343,107 @@ describeIntegration("run executor lifecycle", () => {
       // The batch rides the prompt, not the transcript — no duplicate in history.
       const request = requests.find((entry) => entry.runId === continuationRunId);
       expect(JSON.stringify(request?.history)).not.toContain(MID_RUN_TEXT);
+    });
+
+    function sendUserText(seeded: BusyRun["seeded"], text: string) {
+      return createThreadEvents(handles.prisma).sendUserMessage({
+        spaceId: seeded.me.spaceId,
+        threadId: seeded.thread.id,
+        botId: seeded.bot.id,
+        userId: seeded.me.userId,
+        blocks: [{ kind: "text", text }],
+        prompt: text,
+        trigger: "user",
+      });
+    }
+
+    it.each(
+      bootFailures.flatMap((failure) => [false, true].map((claimed) => ({ ...failure, claimed }))),
+    )(
+      "recovers only unclaimed input after a failed boot ($label, claimed: $claimed)",
+      async ({ label, error, claimed }) => {
+        const { seeded, continuationRunId, messageId } = await seedBusyRunWithMidRunMessage(
+          `boot-${label}-${claimed}`,
+        );
+        const where = { messageId_botId: { messageId, botId: seeded.bot.id } };
+        // An earlier attempt may already have handed this batch to the runtime.
+        if (claimed) {
+          await handles.prisma.steeringMessage.update({ where, data: { claimedAt: new Date() } });
+        }
+        const provision = failProvision([continuationRunId], error);
+        try {
+          await handles.executor.continueRun(continuationRunId, "boot-worker");
+          expect(provision.attempts).toEqual([continuationRunId]);
+        } finally {
+          provision.restore();
+        }
+        expect(await runStatus(continuationRunId)).toBe("failed");
+        expect(await handles.prisma.run.count({ where: { botId: seeded.bot.id } })).toBe(2);
+        await expect(
+          handles.prisma.steeringMessage.findUniqueOrThrow({ where, include: { message: true } }),
+        ).resolves.toMatchObject({
+          runId: claimed ? continuationRunId : null,
+          claimedAt: claimed ? expect.any(Date) : null,
+          adopted: false,
+          message: { runId: seeded.run.id },
+        });
+
+        const next = await sendUserText(seeded, "Continue");
+        const runtime = vi.spyOn(handles.runtime, "run");
+        try {
+          await handles.executor.continueRun(next.runId!, "next-worker");
+          const own = runtime.mock.calls
+            .map(([request]) => request)
+            .filter((request) => request.runId === next.runId);
+          expect(own).toHaveLength(1);
+          expect(own[0]!.prompt.split(MID_RUN_TEXT)).toHaveLength(claimed ? 1 : 2);
+        } finally {
+          runtime.mockRestore();
+        }
+        expect(await runStatus(next.runId!)).toBe("completed");
+        expect(await handles.prisma.steeringMessage.findUnique({ where })).toEqual(
+          claimed ? expect.objectContaining({ runId: continuationRunId }) : null,
+        );
+      },
+    );
+
+    it("does not alternate two steering batches when a fresh follow-up also fails to boot", async () => {
+      const { seeded, continuationRunId } = await seedBusyRunWithMidRunMessage("boot-fresh");
+      const fresh = await sendUserText(seeded, "Check this too");
+      expect(fresh.runId).toBe(continuationRunId);
+
+      // Hold the new continuation so both failures happen in a fixed order.
+      const runIds = [continuationRunId];
+      const enqueue = handles.jobs.enqueue.bind(handles.jobs);
+      const queue = vi.spyOn(handles.jobs, "enqueue").mockImplementation(async (job) => {
+        if (job.name !== "run.continue" || job.availableAt) return enqueue(job);
+        const { runId } = job.payload;
+        const own = await handles.prisma.run.findUnique({
+          where: { id: runId, botId: seeded.bot.id },
+          select: { id: true },
+        });
+        if (!own) return enqueue(job);
+        runIds.push(runId);
+      });
+      const provision = failProvision(runIds, new Error("connect ENOENT /var/run/docker.sock"));
+      try {
+        await handles.executor.continueRun(continuationRunId, "boot-worker");
+        expect(await runStatus(continuationRunId)).toBe("failed");
+        expect(runIds).toHaveLength(2);
+        await handles.executor.continueRun(runIds[1]!, "fresh-worker");
+        expect(await runStatus(runIds[1]!)).toBe("failed");
+        expect(runIds).toHaveLength(2);
+        expect(provision.attempts).toEqual(runIds);
+        expect(await handles.prisma.run.count({ where: { botId: seeded.bot.id } })).toBe(3);
+        expect(
+          await handles.prisma.steeringMessage.count({
+            where: { botId: seeded.bot.id, runId: null, claimedAt: null },
+          }),
+        ).toBe(2);
+      } finally {
+        provision.restore();
+        queue.mockRestore();
+      }
     });
 
     it("answers a follow-up once under six rapid triggers and stays quiet after it", async () => {

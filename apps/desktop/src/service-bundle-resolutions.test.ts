@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -120,4 +120,17 @@ it("resolves a shipped package once, without re-entering its own hook", async ()
   expect(value).toBe("solo");
   expect(Number(passes)).toBeGreaterThanOrEqual(1);
   expect(Number(passes)).toBeLessThanOrEqual(2);
+});
+
+it("starts each service bundle from the sign-in prelude, then the service", async () => {
+  const { SERVICE_PRELUDE, serviceEntrySource } = await import("../scripts/bundle-services.mjs");
+  const source = serviceEntrySource("apps/api/src/index.ts");
+  expect(source.split("\n").filter(Boolean)).toEqual([
+    `import "./${SERVICE_PRELUDE}";`,
+    'import "./apps/api/src/index.ts";',
+  ]);
+  const prelude = fileURLToPath(new URL(`../../../${SERVICE_PRELUDE}`, import.meta.url));
+  const text = await readFile(prelude, "utf8");
+  expect(text).toContain('from "@earendil-works/pi-ai/bun-oauth"');
+  expect(text).toContain("registerBunOAuthFlows();");
 });

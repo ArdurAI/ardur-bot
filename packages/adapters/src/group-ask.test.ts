@@ -662,14 +662,21 @@ describe("ask progress notes", () => {
     return { deps, messageUpdate, eventCreate };
   }
 
-  it("marks a coordinator progress update on the round instead of a chat message", async () => {
+  it.each([false, true])("folds one note into the round, conflict=%s", async (conflict) => {
     const h = progressHarness();
+    const transaction = vi.mocked(h.deps.prisma.$transaction);
+    if (conflict)
+      transaction.mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
     const folded = await recordGroupAskProgress(h.deps as never, run, {
       nonce: "group-ask:1:chief-run:call-1",
       note: "Asked all three.",
     });
 
     expect(folded).toBe(true);
+    expect(transaction).toHaveBeenCalledTimes(conflict ? 2 : 1);
+    expect(h.messageUpdate).toHaveBeenCalledOnce();
+    expect(h.eventCreate).toHaveBeenCalledOnce();
+    expect(h.deps.events.notify).toHaveBeenCalledOnce();
     const blocks = h.messageUpdate.mock.calls[0]?.[0].data.blocks;
     expect(blocks?.[0]?.kind).toBe("coordination");
     expect(blocks?.[0]?.updates).toEqual(["Asked all three."]);

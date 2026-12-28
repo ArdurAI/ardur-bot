@@ -119,6 +119,33 @@ function fixture(
   };
 }
 describe("explicit memory intents", () => {
+  it("retries a conflicted proposal save without repeating the edit", async () => {
+    const f = fixture();
+    const transaction = vi.spyOn(f.deps.prisma, "$transaction");
+    f.db.thread.updateMany.mockRejectedValueOnce(
+      Object.assign(new Error("write conflict"), { code: "P2034" }),
+    );
+    const proposals = await proposeMemoryIntent(f.deps, actor, {
+      intent: "edit",
+      text: "Use short answers.",
+      requestId: "conflict-fixture",
+    });
+
+    expect(transaction).toHaveBeenCalledTimes(3); // One reservation and two save attempts.
+    expect(f.db.reviewExecution.create).toHaveBeenCalledOnce();
+    expect(f.runtime.run).toHaveBeenCalledOnce();
+    expect(f.db.thread.updateMany).toHaveBeenCalledTimes(2);
+    expect(f.db.proposalEvidence.create).toHaveBeenCalledOnce();
+    expect(proposals).toHaveLength(1);
+    expect(f.proposals).toMatchObject([{ id: proposals[0]!.id, status: "pending" }]);
+    expect(f.db.reviewExecution.update).toHaveBeenCalledOnce();
+    expect(f.db.reviewExecution.update.mock.calls[0]![0].data).toMatchObject({
+      status: "proposed",
+      proposalIds: [proposals[0]!.id],
+      tokens: 130,
+    });
+  });
+
   it("settles cumulative snapshots and their terminal receipt once", async () => {
     const request = new RequestUsageCollector({
       provider: "fixture",

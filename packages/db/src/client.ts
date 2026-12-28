@@ -80,8 +80,10 @@ export function createFilingLockPool(
 
 export function isTooManyDatabaseConnections(error: unknown): boolean {
   const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
+  const pending = [error];
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
     seen.add(current);
     const code = "code" in current ? current.code : undefined;
     if (code === "P2037" || code === "53300") return true;
@@ -92,7 +94,10 @@ export function isTooManyDatabaseConnections(error: unknown): boolean {
     ) {
       return true;
     }
-    current = current instanceof Error ? current.cause : undefined;
+    if (current instanceof Error) pending.push(current.cause);
+    if (current instanceof AggregateError) {
+      for (const member of current.errors) pending.push(member);
+    }
   }
   return false;
 }

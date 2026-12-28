@@ -181,12 +181,17 @@ export function ModelSettingsOverlay({
   }
 
   useEffect(() => {
+    let cancelled = false;
     void refresh()
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t`Could not load model settings`),
-      )
-      .finally(() => setLoading(false));
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : t`Could not load model settings`);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
+      cancelled = true;
       refreshRevisionRef.current += 1;
       modelProbe.invalidate();
     };

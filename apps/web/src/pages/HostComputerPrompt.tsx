@@ -27,12 +27,16 @@ export function HostComputerPrompt({ initialMe }: { initialMe?: Me }) {
       if (initialMe.canChooseHostComputer && initialMe.computerHost == null) setOpen(true);
       return;
     }
+    let cancelled = false;
     void rpc
       .me()
       .then((me) => {
-        if (me.canChooseHostComputer && me.computerHost == null) setOpen(true);
+        if (!cancelled && me.canChooseHostComputer && me.computerHost == null) setOpen(true);
       })
       .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [desktop, initialMe]);
 
   if (!open) return null;

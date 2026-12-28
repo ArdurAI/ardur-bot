@@ -1,4 +1,5 @@
 import type { BackgroundJobHandlers } from "@ardurbot/adapter-kit";
+import { hermesInstallJob, historyCompactJob } from "@ardurbot/adapter-kit";
 import { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GraphileJobPublisher, GraphileJobWorkerHost } from "./wakeup.js";
@@ -53,7 +54,93 @@ async function waitFor(assertion: () => void, timeoutMs = 10_000): Promise<void>
   await vi.waitFor(assertion, { timeout: timeoutMs, interval: 25 });
 }
 
+async function readKeyedJob(key: string) {
+  // Graphile's public jobs view omits the payload. Ignore revision and updated_at,
+  // which even unsafe_dedupe updates on a conflict.
+  const { rows } = await testPool().query(
+    `select id, payload, run_at, attempts, max_attempts, last_error, locked_at, locked_by
+     from graphile_worker._private_jobs where key = $1`,
+    [key],
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0];
+}
+
 describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
+  it("inserts an absent key and preserves the pending payload and run_at on conflict", async () => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const thread = `contract:pending:${Date.now()}`;
+    const pending = historyCompactJob(thread, "newer");
+    const key = pending.replaceKey!;
+    const availableAt = new Date(Date.now() + 60_000);
+    try {
+      await publisher.enqueue({ ...pending, availableAt, ifAbsent: true });
+      const before = await readKeyedJob(key);
+      expect(before).toMatchObject({ payload: pending.payload, run_at: availableAt, attempts: 0 });
+
+      await publisher.enqueue({ ...historyCompactJob(thread, "older"), ifAbsent: true });
+      expect(await readKeyedJob(key)).toEqual(before);
+    } finally {
+      await publisher.cancel(key);
+      await publisher.close();
+    }
+  });
+
+  it.each(["history.compact", "hermes.install"] as const)(
+    "leaves a running and then failed %s job intact with ifAbsent",
+    async (name) => {
+      const publisher = new GraphileJobPublisher(testPool());
+      const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });
+      const entered = deferred();
+      const release = deferred();
+      // The install has only one attempt, so its failure also covers an exhausted key.
+      const job =
+        name === "history.compact" ? historyCompactJob("thread", "run") : hermesInstallJob();
+      const key = job.replaceKey!;
+      const retry = { ...job, availableAt: new Date(Date.now() + 60_000), ifAbsent: true };
+      const fail = async () => {
+        entered.resolve();
+        await release.promise;
+        throw new Error("intentional failure");
+      };
+
+      try {
+        await host.start(handlers({ [name]: fail }));
+        await publisher.enqueue(job);
+        await entered.promise;
+        const running = await readKeyedJob(key);
+        expect(running.locked_at).not.toBeNull();
+        await publisher.enqueue(retry);
+        expect(await readKeyedJob(key)).toEqual(running);
+
+        release.resolve();
+        // Graphile records failures asynchronously. Observe the unlocked row before
+        // stopping the worker so the retry cannot run during the comparison.
+        const failed = await vi.waitFor(
+          async () => {
+            const row = await readKeyedJob(key);
+            expect(row).toMatchObject({
+              locked_at: null,
+              attempts: 1,
+              last_error: "intentional failure",
+            });
+            return row;
+          },
+          { timeout: 10_000, interval: 25 },
+        );
+        await host.stop();
+        expect(failed.attempts === failed.max_attempts).toBe(name === "hermes.install");
+        await publisher.enqueue(retry);
+        expect(await readKeyedJob(key)).toEqual(failed);
+      } finally {
+        release.resolve();
+        await host.stop();
+        await publisher.cancel(key);
+        await publisher.close();
+      }
+    },
+  );
+
   it("waits for an active handler during graceful shutdown", async () => {
     const publisher = new GraphileJobPublisher(testPool());
     const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });

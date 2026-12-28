@@ -28,6 +28,7 @@ describe.skipIf(!enabled).sequential("Stage 4 home room admission", () => {
       db.prisma,
       { provider: "sendblue", address: `fixture-${randomUUID()}` },
       { signupsEnabled: undefined, signupAllowlist: undefined },
+      { sandboxProvider: "fake" },
     );
     const scope = { userId: mine.userId, spaceId: mine.spaceId };
     await db.prisma.deploymentSettings.upsert({

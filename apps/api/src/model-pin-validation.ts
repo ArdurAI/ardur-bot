@@ -41,6 +41,7 @@ import {
   findDefaultModelCredential,
   findModelCredential,
   IsolationError,
+  newSharingComputerKind,
 } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "./router.js";
@@ -386,16 +387,19 @@ export async function botRunComputerLocation(
   mode?: ComputerMode,
 ): Promise<RuntimeComputerLocation> {
   const currentMode = computer?.scope === "dedicated" ? "dedicated" : "team";
+  if (!mode || mode === currentMode) return runtimeComputerLocation(deps.prisma, computer);
   const destination =
-    mode && mode !== currentMode
-      ? mode === "team"
-        ? await deps.prisma.computer.findFirst({
-            where: { spaceId: actor.spaceId, scope: "team" },
-            orderBy: [{ bots: { _count: "desc" } }, { createdAt: "asc" }, { id: "asc" }],
-          })
-        : await deps.prisma.computer.findUnique({ where: { scopeKey: `bot:${botId}` } })
-      : null;
-  return runtimeComputerLocation(deps.prisma, destination ?? computer);
+    mode === "team"
+      ? await deps.prisma.computer.findFirst({
+          where: { spaceId: actor.spaceId, scope: "team" },
+          orderBy: [{ bots: { _count: "desc" } }, { createdAt: "asc" }, { id: "asc" }],
+        })
+      : await deps.prisma.computer.findUnique({ where: { scopeKey: `bot:${botId}` } });
+  if (destination || !computer) return runtimeComputerLocation(deps.prisma, destination);
+  return runtimeComputerLocation(deps.prisma, {
+    ...computer,
+    kind: newSharingComputerKind(computer, deps.env.sandboxProvider),
+  });
 }
 
 /** Resolve trusted facts once; forms and save endpoints use the same run admission predicates. */
