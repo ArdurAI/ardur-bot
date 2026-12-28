@@ -7,6 +7,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Check key": "检查密钥",
   "Signed by the expected key": "由预期密钥签名",
   "Signed by a different key": "由其他密钥签名",
+  "No bot here can reach this board's computer.": "这里没有机器人能连接到此看板所在的计算机。",
   "No expected key given; self-consistent only": "未提供预期密钥；仅验证内部一致性",
   "Key version": "密钥版本",
   "Share fingerprint": "分享指纹",

@@ -235,6 +235,29 @@ it("follows and changes status through the shared authorized RPCs", async () => 
   });
   expect(node.textContent).toContain("Undo");
 });
+it("offers Send only for bots that can reach the board, and says when none can", async () => {
+  const boxed = { id: "boxed", name: "Boxed", canReachBoard: false };
+  let bots: object[] = [
+    { id: "host", name: "Host", canReachBoard: true },
+    boxed,
+    { id: "older", name: "Older" },
+  ];
+  vi.mocked(rpc).mockImplementation(async (procedure) =>
+    procedure === "board/view" ? { ...board, selected: item, bots } : item,
+  );
+  await act(async () => root.render(h(MobileBoard)));
+  expect(button("Host")).toBeDefined();
+  expect(button("Older")).toBeDefined();
+  expect(button("Boxed")).toBeUndefined();
+  expect(node.textContent).not.toContain("No bot here can reach this board's computer.");
+
+  bots = [boxed];
+  await act(async () => root.unmount());
+  root = createRoot(node);
+  await act(async () => root.render(h(MobileBoard)));
+  expect(button("Boxed")).toBeUndefined();
+  expect(node.textContent).toContain("No bot here can reach this board's computer.");
+});
 it("keeps signed read-only device grants read-only", async () => {
   fakes.paired = true;
   vi.mocked(rpc).mockResolvedValue({ ...board, selected: item });

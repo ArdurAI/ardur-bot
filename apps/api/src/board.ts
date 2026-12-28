@@ -134,7 +134,11 @@ export function createBoard(deps: RouterDeps) {
               archivedAt: null,
               ...(!workspace.allowAllBots ? { id: { in: workspace.allowedBotIds } } : {}),
             },
-            select: { id: true, name: true, computer: true },
+            select: {
+              id: true,
+              name: true,
+              computer: { select: { kind: true, connectionId: true } },
+            },
           }),
         ]);
         await service.attachFilingTargets(actor, [

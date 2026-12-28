@@ -143,6 +143,8 @@ export function MobileBoard() {
     }, [key, params.workspace, params.item, retry]),
   );
   const selected = data?.selected;
+  // An older home does not send the field; its bots are offered as before.
+  const sendableBots = (data?.bots ?? []).filter((bot) => bot.canReachBoard !== false);
   const workspaceId = data?.workspaceId;
   async function work(action: () => Promise<unknown>) {
     if (mutation.current || readOnly) return;
@@ -453,7 +455,12 @@ export function MobileBoard() {
                     }
                   />
                   <Text style={[styles.title, foreground]}>{t("Send to bot")}</Text>
-                  {data?.bots.map((bot) => (
+                  {data?.bots.length && !sendableBots.length ? (
+                    <Text style={foreground}>
+                      {t("No bot here can reach this board's computer.")}
+                    </Text>
+                  ) : null}
+                  {sendableBots.map((bot) => (
                     <Button
                       key={bot.id}
                       title={bot.name}
