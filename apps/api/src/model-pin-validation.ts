@@ -300,7 +300,6 @@ export async function normalizeModelPinUpdate(
   };
 }
 
-/** A validated choice with every required field bound: the shape setReviewer accepts. */
 const UNSUPPORTED_THINKING_LEVEL = "Thinking level must be one of";
 
 function isUnsupportedThinkingLevel(error: unknown): boolean {
@@ -311,6 +310,7 @@ function isUnsupportedThinkingLevel(error: unknown): boolean {
   );
 }
 
+/** A validated choice with every required field bound: the shape setReviewer accepts. */
 export type ValidatedModelPinChoice = {
   runtimeKind: RuntimeKind;
   provider: string;
