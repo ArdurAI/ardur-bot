@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   DEV_AUTH_SECRET_PLACEHOLDER,
@@ -13,7 +15,63 @@ import {
   timingSafeStringEqual,
 } from "./secrets-guard.js";
 
+function exampleFileValue(name: string): string {
+  const file = fileURLToPath(new URL("../../../.env.example", import.meta.url));
+  const text = readFileSync(file, "utf8");
+  const line = text.split(/\r?\n/).find((entry) => entry.startsWith(`${name}=`));
+  if (!line) throw new Error(`.env.example has no ${name}`);
+  return line.slice(name.length + 1);
+}
+
 describe("secrets-guard", () => {
+  // .env.example sets NODE_ENV=development, so its values must be refused there too.
+  it.each(["development", "test", "production"])(
+    "refuses every secret value shipped in .env.example in %s mode",
+    (NODE_ENV) => {
+      const real = "a".repeat(64);
+      expect(() =>
+        resolveAuthSecret({ NODE_ENV, BETTER_AUTH_SECRET: exampleFileValue("BETTER_AUTH_SECRET") }),
+      ).toThrow(/BETTER_AUTH_SECRET still has the example value/);
+      expect(() =>
+        resolveEncryptionKey({ NODE_ENV, ENCRYPTION_KEY: exampleFileValue("ENCRYPTION_KEY") }),
+      ).toThrow(/ENCRYPTION_KEY still has the example value/);
+      expect(() =>
+        resolveSupervisorToken({
+          NODE_ENV,
+          BETTER_AUTH_SECRET: real,
+          SANDBOX_SUPERVISOR_TOKEN: exampleFileValue("SANDBOX_SUPERVISOR_TOKEN"),
+        }),
+      ).toThrow(/SANDBOX_SUPERVISOR_TOKEN still has the example value/);
+      expect(() =>
+        resolveScreenProxySecret({
+          NODE_ENV,
+          BETTER_AUTH_SECRET: real,
+          SCREEN_PROXY_SECRET: exampleFileValue("SCREEN_PROXY_SECRET"),
+        }),
+      ).toThrow(/SCREEN_PROXY_SECRET still has the example value/);
+    },
+  );
+
+  it.each(["development", "test", "production"])(
+    "refuses the updater token shown in the self-host guide in %s mode",
+    (NODE_ENV) => {
+      const guide = readFileSync(
+        fileURLToPath(new URL("../../../docs/self-host.md", import.meta.url)),
+        "utf8",
+      );
+      const shown = /^# ARDURBOT_UPDATER_TOKEN=(\S+)$/m.exec(guide)?.[1];
+      expect(shown).toBeTruthy();
+      expect(() =>
+        resolveUpdaterToken({ NODE_ENV, ARDURBOT_UPDATER_TOKEN: shown as string }),
+      ).toThrow(/ARDURBOT_UPDATER_TOKEN still has the example value/);
+    },
+  );
+
+  it("still lets local development fall back when a secret is not set at all", () => {
+    expect(resolveAuthSecret({ NODE_ENV: "development" })).toBe(DEV_AUTH_SECRET_PLACEHOLDER);
+    expect(resolveEncryptionKey({ NODE_ENV: "development" })).toBe(DEV_ENCRYPTION_KEY_PLACEHOLDER);
+  });
+
   it("allows placeholders in test mode", () => {
     expect(resolveAuthSecret({ NODE_ENV: "test" })).toBe(DEV_AUTH_SECRET_PLACEHOLDER);
     expect(resolveEncryptionKey({ NODE_ENV: "test" })).toBe(DEV_ENCRYPTION_KEY_PLACEHOLDER);

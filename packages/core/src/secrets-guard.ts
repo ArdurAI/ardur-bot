@@ -2,6 +2,8 @@ export const DEV_AUTH_SECRET_PLACEHOLDER = "dev-secret-change-me-please-32chars"
 export const DEV_ENCRYPTION_KEY_PLACEHOLDER = "dev-encryption-key";
 export const DEV_SUPERVISOR_TOKEN_PLACEHOLDER = "dev-supervisor-token-change-me-32chars";
 export const DEV_SCREEN_PROXY_SECRET_PLACEHOLDER = "dev-screen-proxy-secret-change-me-32chars";
+export const EXAMPLE_AUTH_SECRET_PLACEHOLDER = "replace-with-32-plus-character-secret";
+export const EXAMPLE_ENCRYPTION_KEY_PLACEHOLDER = "replace-with-64-random-hex-characters";
 export const EXAMPLE_SUPERVISOR_TOKEN_PLACEHOLDER =
   "replace-with-32-plus-character-supervisor-token";
 export const EXAMPLE_SCREEN_PROXY_SECRET_PLACEHOLDER =
@@ -17,6 +19,29 @@ const DEDICATED_SECRET_PLACEHOLDERS = new Set([
   EXAMPLE_SCREEN_PROXY_SECRET_PLACEHOLDER,
 ]);
 
+/**
+ * The values `.env.example` and the self-host guide ship with. Everyone can read them,
+ * and `.env.example` also sets `NODE_ENV=development`, so they are refused in every
+ * mode, unlike the `dev-` fallbacks that only local development and tests may use.
+ */
+export const EXAMPLE_UPDATER_TOKEN_PLACEHOLDER = "replace-with-32-plus-character-updater-token";
+
+const EXAMPLE_FILE_VALUES = new Set([
+  EXAMPLE_UPDATER_TOKEN_PLACEHOLDER,
+  EXAMPLE_AUTH_SECRET_PLACEHOLDER,
+  EXAMPLE_ENCRYPTION_KEY_PLACEHOLDER,
+  EXAMPLE_SUPERVISOR_TOKEN_PLACEHOLDER,
+  EXAMPLE_SCREEN_PROXY_SECRET_PLACEHOLDER,
+]);
+
+function refuseExampleFileValue(name: string, value: string): void {
+  if (EXAMPLE_FILE_VALUES.has(value.trim())) {
+    throw new Error(
+      `${name} still has the example value from the documentation. Replace it with a long random string.`,
+    );
+  }
+}
+
 export function isDevSecretAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.ARDURBOT_ALLOW_DEV_SECRETS === "1") return true;
   if (env.VITEST === "true" || env.VITEST === "1") return true;
@@ -30,6 +55,7 @@ export function resolveAuthSecret(env: NodeJS.ProcessEnv = process.env): string 
     if (isDevSecretAllowed(env)) return DEV_AUTH_SECRET_PLACEHOLDER;
     throw new Error(RUNTIME_SECRETS_ERROR);
   }
+  refuseExampleFileValue("BETTER_AUTH_SECRET", value);
   const normalized = value.trim();
   if (!isDevSecretAllowed(env) && normalized === DEV_AUTH_SECRET_PLACEHOLDER) {
     throw new Error(RUNTIME_SECRETS_ERROR);
@@ -43,6 +69,7 @@ export function resolveEncryptionKey(env: NodeJS.ProcessEnv = process.env): stri
     if (isDevSecretAllowed(env)) return DEV_ENCRYPTION_KEY_PLACEHOLDER;
     throw new Error(RUNTIME_SECRETS_ERROR);
   }
+  refuseExampleFileValue("ENCRYPTION_KEY", value);
   const normalized = value.trim();
   if (!isDevSecretAllowed(env) && normalized === DEV_ENCRYPTION_KEY_PLACEHOLDER) {
     throw new Error(RUNTIME_SECRETS_ERROR);
@@ -67,6 +94,7 @@ function resolveDedicatedSecret(
     }
     throw new Error(options.missingMessage);
   }
+  refuseExampleFileValue(options.name, value);
   if (!isDevSecretAllowed(env) && DEDICATED_SECRET_PLACEHOLDERS.has(value)) {
     throw new Error(`Replace the ${options.name} placeholder with a dedicated random credential.`);
   }
