@@ -35,8 +35,11 @@ async function assertFdBeneathRoot(handle: FileHandle, rootPath: string): Promis
   }
 }
 
+/** File metadata says the computer's user cannot write an entry of the home. */
+class HomeNotWritableError extends Error {}
+
 function writabilityError(target: string, root: string, uid: number, gid: number): Error {
-  return new Error(
+  return new HomeNotWritableError(
     `computer home entry ${target} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
   );
 }
@@ -175,17 +178,25 @@ async function assertWritableLinux(root: string, uid: number, gid: number): Prom
 const PROBE_SOURCE = `
 const fs = require("node:fs");
 const path = require("node:path");
-const walk = (target) => {
+const check = (target) => {
   const stat = fs.lstatSync(target);
   if (stat.isSymbolicLink()) return;
   if (!stat.isDirectory()) return fs.accessSync(target, fs.constants.W_OK);
   fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
   for (const name of fs.readdirSync(target)) walk(path.join(target, name));
 };
+// A running computer may delete an entry between the listing and the check.
+const walk = (target) => {
+  try {
+    check(target);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+};
 try {
   const root = process.argv[1];
   if (!fs.lstatSync(root).isDirectory()) process.exit(1);
-  walk(root);
+  check(root);
 } catch {
   process.exit(1);
 }
@@ -196,14 +207,19 @@ export type HomeWriteProbe = (root: string, uid: number, gid: number) => Promise
 
 const probeAsComputerUser: HomeWriteProbe = (root, uid, gid) =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, ["-e", PROBE_SOURCE, root], {
-      uid,
-      gid,
-      env: {},
-      stdio: "ignore",
-    });
-    child.once("error", () => resolve(false));
-    child.once("exit", (code) => resolve(code === 0));
+    try {
+      // Without the capability to change user, spawn throws here; the home stays refused.
+      const child = spawn(process.execPath, ["-e", PROBE_SOURCE, root], {
+        uid,
+        gid,
+        env: {},
+        stdio: "ignore",
+      });
+      child.once("error", () => resolve(false));
+      child.once("exit", (code) => resolve(code === 0));
+    } catch {
+      resolve(false);
+    }
   });
 
 /**
@@ -229,8 +245,7 @@ export async function assertComputerHomeWritable(
     }
     await assertWritableEntry(root, root, uid, gid, true);
   } catch (error) {
-    const metadataOnly = error instanceof Error && error.message.includes("is not writable by uid");
-    if (!metadataOnly || supervisorUid !== 0 || uid === 0) throw error;
+    if (!(error instanceof HomeNotWritableError) || supervisorUid !== 0 || uid === 0) throw error;
     if (!(await probe(root, uid, gid))) throw error;
   }
 }
