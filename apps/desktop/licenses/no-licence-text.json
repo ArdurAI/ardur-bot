@@ -1,0 +1,23 @@
+{
+  "note": "Bundled packages known to ship no licence text. The notices file lists them with the licence, author and source from their package.json. A bundled package without a text that is not named here fails the desktop build: check how it may be used, then add its name.",
+  "packages": [
+    "@aws-sdk/credential-provider-http",
+    "@aws-sdk/credential-provider-login",
+    "@aws-sdk/nested-clients",
+    "@bufbuild/protobuf",
+    "@cfworker/json-schema",
+    "@connectrpc/connect",
+    "@connectrpc/connect-web",
+    "@daytona/analytics-api-client",
+    "@daytona/api-client",
+    "@daytona/toolbox-api-client",
+    "@earendil-works/chord",
+    "@earendil-works/pi-agent-core",
+    "@earendil-works/pi-ai",
+    "@earendil-works/pi-telemetry",
+    "chat-adapter-sendblue",
+    "proxy-agent-negotiate",
+    "standardwebhooks",
+    "tr46"
+  ]
+}

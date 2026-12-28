@@ -13,8 +13,33 @@ import path from "node:path";
  * files, and every other fact comes from its package.json.
  */
 
-const LICENCE_FILE = /^(licen[cs]e|copying|unlicense)([-._].*)?$/i;
-const NOTICE_FILE = /^notice([-._].*)?$/i;
+const LICENCE_FILE = /^(licen[cs]e|copying|unlicense|copyright(notice)?)([-._].*)?$/i;
+const NOTICE_FILE = /^(third[-_. ]?party[-_. ]?)?notices?([-._].*)?$/i;
+/** Texts some build tools write beside a file, such as `library.min.js.LICENSE.txt`. */
+const EXTRACTED_LICENCE_FILE = /\.licen[cs]e\.txt$/i;
+const CODE_FILE = /\.([cm]?[jt]s|map|json)$/i;
+/** The full MIT text with its copyright line, which some packages print only in the README. */
+const README_LICENCE =
+  /[^\n]*copyright[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*permission is hereby granted[\s\S]*?dealings\s+in\s+the\s+software\.?/i;
+
+const isLicenceText = (name) =>
+  !CODE_FILE.test(name) &&
+  (LICENCE_FILE.test(name) || NOTICE_FILE.test(name) || EXTRACTED_LICENCE_FILE.test(name));
+
+/** Every licence or notice file of a package, including those of code it carries in subfolders. */
+async function licenceFiles(absolute, relative = "") {
+  const found = [];
+  for (const entry of await readdir(path.join(absolute, relative), { withFileTypes: true })) {
+    const file = path.join(relative, entry.name);
+    if (entry.isDirectory()) {
+      // A nested node_modules holds other packages, which have entries of their own.
+      if (entry.name !== "node_modules") found.push(...(await licenceFiles(absolute, file)));
+    } else if (entry.isFile() && isLicenceText(entry.name)) {
+      found.push(file);
+    }
+  }
+  return found.sort();
+}
 
 /** `node_modules/<name>` or `node_modules/@scope/<name>`, taken from the innermost node_modules. */
 export function packageDirectoryOf(input) {
@@ -78,15 +103,16 @@ function repositoryOf(manifest) {
 async function readPackage(root, directory) {
   const absolute = path.resolve(root, directory);
   const manifest = JSON.parse(await readFile(path.join(absolute, "package.json"), "utf8"));
-  const names = (await readdir(absolute, { withFileTypes: true }))
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .sort();
   const texts = [];
-  for (const name of names) {
-    if (!LICENCE_FILE.test(name) && !NOTICE_FILE.test(name)) continue;
+  for (const name of await licenceFiles(absolute)) {
     const text = (await readFile(path.join(absolute, name), "utf8")).replace(/\r\n/g, "\n").trim();
     if (text) texts.push({ file: name, text });
+  }
+  if (texts.length === 0) {
+    const readme = (await readdir(absolute)).find((name) => /^readme([-._].*)?$/i.test(name));
+    const content = readme ? await readFile(path.join(absolute, readme), "utf8") : "";
+    const text = content.replace(/\r\n/g, "\n").match(README_LICENCE)?.[0].trim();
+    if (text) texts.push({ file: readme, text });
   }
   return {
     name: String(manifest.name ?? path.basename(directory)),
@@ -101,9 +127,11 @@ async function readPackage(root, directory) {
 /**
  * @param {object[]} metafiles esbuild metafiles of the bundles that are shipped
  * @param {string} root the directory the metafile paths are relative to
+ * @param {{ knownWithoutText?: readonly string[] }} [options] package names already known to
+ *   ship no licence text; any other package without one fails, so a new one cannot slip in
  * @returns {Promise<{ text: string, packages: number, withoutLicenceFile: string[] }>}
  */
-export async function thirdPartyNotices(metafiles, root) {
+export async function thirdPartyNotices(metafiles, root, options = {}) {
   const byId = new Map();
   for (const directory of bundledPackageDirectories(metafiles)) {
     const found = await readPackage(root, directory);
@@ -137,6 +165,19 @@ export async function thirdPartyNotices(metafiles, root) {
       const group = groups.get(key) ?? { text, labels: [] };
       if (!group.labels.includes(label)) group.labels.push(label);
       groups.set(key, group);
+    }
+  }
+
+  if (options.knownWithoutText) {
+    const known = new Set(options.knownWithoutText);
+    const unexpected = withoutLicenceFile
+      .filter(({ found }) => !known.has(found.name))
+      .map(({ id }) => id);
+    if (unexpected.length) {
+      throw new Error(
+        `These bundled packages ship no licence text and are not on the known list: ${unexpected.join(", ")}. ` +
+          "Check how each may be used, then add its name to the list.",
+      );
     }
   }
 

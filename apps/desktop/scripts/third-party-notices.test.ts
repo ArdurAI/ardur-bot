@@ -19,6 +19,7 @@ async function fixture(packages: Record<string, Record<string, string>>) {
   for (const [directory, files] of Object.entries(packages)) {
     await mkdir(path.join(root, directory), { recursive: true });
     for (const [name, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, directory, name)), { recursive: true });
       await writeFile(path.join(root, directory, name), text);
     }
   }
@@ -98,6 +99,58 @@ describe("third-party notices", () => {
     expect(result.text).toContain(
       "c@3.0.0\n  Licence: ISC\n  Author: C Author\n  Source: https://example.test/c",
     );
+  });
+
+  it("finds texts in subfolders, under other names and in a README", async () => {
+    const readmeText =
+      "Copyright (c) 2014 R Author\n\nPermission is hereby granted, sample terms.\n\n" +
+      "THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
+    const root = await fixture({
+      "node_modules/a": {
+        "package.json": manifest({ name: "a", version: "1.0.0", license: "MIT" }),
+        LICENSE: "Text of a.",
+        "license.js": "not a text",
+        "src/vendor/LICENSE.md": "Text of code inside a.",
+        "CopyrightNotice.txt": "Copyright notice of a.",
+        "thirdpartynotices.txt": "Third-party notice of a.",
+        "dist/a.min.js.LICENSE.txt": "Extracted text of a.",
+        "node_modules/other/LICENSE": "Text of another package.",
+      },
+      "node_modules/r": {
+        "package.json": manifest({ name: "r", version: "1.0.0", license: "MIT" }),
+        "README.md": `# r\n\nHow to use r.\n\n## License\n\n${readmeText}\n\n## More\n`,
+      },
+    });
+    const result = await thirdPartyNotices(
+      [metafile({ "node_modules/a/index.js": 1, "node_modules/r/index.js": 1 })],
+      root,
+    );
+    for (const text of [
+      "Text of a.",
+      "Text of code inside a.",
+      "Copyright notice of a.",
+      "Third-party notice of a.",
+      "Extracted text of a.",
+      readmeText,
+    ])
+      expect(result.text).toContain(text);
+    for (const text of ["not a text", "Text of another package.", "How to use r.", "## More"])
+      expect(result.text).not.toContain(text);
+    expect(result.withoutLicenceFile).toEqual([]);
+  });
+
+  it("refuses a package without a licence text that is not on the known list", async () => {
+    const root = await fixture({
+      "node_modules/c": {
+        "package.json": manifest({ name: "c", version: "3.0.0", license: "ISC" }),
+      },
+    });
+    const metafiles = [metafile({ "node_modules/c/index.js": 1 })];
+    await expect(thirdPartyNotices(metafiles, root, { knownWithoutText: [] })).rejects.toThrow(
+      "c@3.0.0",
+    );
+    const listed = await thirdPartyNotices(metafiles, root, { knownWithoutText: ["c"] });
+    expect(listed.withoutLicenceFile).toEqual(["c@3.0.0"]);
   });
 
   it("refuses a bundled package with no licence file and no declared licence", async () => {
