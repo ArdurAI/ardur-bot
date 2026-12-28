@@ -7887,11 +7887,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return;
         }
         if (deps.shutdownSignal?.aborted) return;
-        if (
+        const classified =
           setupError instanceof RuntimePinError ||
           setupError instanceof CommandReplayUnavailableError ||
-          setupError instanceof MissingComputerProviderError
-        ) {
+          setupError instanceof MissingComputerProviderError;
+        const releaseUnclaimedSteering = isSteeringContinuationClientNonce(run.clientNonce);
+        if (classified) {
           const finalized = await finalizeTurn({
             onCommitted: () =>
               tracePoint(runId, "terminal.committed", { attempt: fence, outcome: "failed" }),
@@ -7905,6 +7906,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             leaseFence: fence,
             outcome: "failed",
             error: setupError.message,
+            releaseUnclaimedSteering,
             runtimeProblem: setupError instanceof RuntimePinError ? setupError.problem : undefined,
           });
           // Pin and computer failures never reached the runtime's own error path; log the cause.
@@ -7927,11 +7929,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               threadId: run.threadId,
             });
           }
-          return;
+          if (finalized) return;
         }
         const computerBusy = setupError instanceof ComputerBusyError;
         const retryForever = computerBusy || isTooManyDatabaseConnections(setupError);
-        if (!computerBusy) {
+        if (!classified && !computerBusy) {
           // undici collapses every network failure to "fetch failed"; the cause names the
           // host and errno, which is the only part worth paging over.
           const causeMessage =
@@ -7948,7 +7950,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ),
           );
         }
-        if (!retryForever) {
+        if (!classified && !retryForever) {
           // The supervisor streams only the message. A missing engine socket needs operator
           // action, unlike a refused connection during startup or a missing workspace file.
           const missingSocket =
@@ -7982,6 +7984,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseFence: fence,
               outcome: "failed",
               error: message,
+              releaseUnclaimedSteering,
             });
             if (finalized) {
               if (finalized.continuationRunId) {
@@ -8001,10 +8004,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   threadId: run.threadId,
                 });
               }
+              return;
             }
-            return;
           }
         }
+        // Stop can win either finalization before a computer exists to confirm it.
+        // Only the current lease holder may requeue for the queued-stop check.
         const released = await writeComputerRunRequeue(
           deps,
           runId,

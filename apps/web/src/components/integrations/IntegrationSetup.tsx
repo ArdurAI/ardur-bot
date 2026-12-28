@@ -56,10 +56,18 @@ export function IntegrationSetup({
   const configured = state?.providers.find((provider) => provider.id === choice)?.configured;
   useEffect(() => {
     if (!serverSetup || initialState) return;
+    let cancelled = false;
     void rpc.integrationSetup
       .get()
-      .then(setState)
-      .catch(() => setError(t`Could not load integrations`));
+      .then((next) => {
+        if (!cancelled) setState(next);
+      })
+      .catch(() => {
+        if (!cancelled) setError(t`Could not load integrations`);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [serverSetup, initialState]);
 
   async function run(action: () => Promise<void>) {

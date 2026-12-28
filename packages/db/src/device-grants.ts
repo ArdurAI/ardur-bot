@@ -8,7 +8,7 @@ export const REQUEST_TTL_MS = 60_000;
 export class DeviceRequestError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 409 | 429 = 403,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 429 = 403,
     readonly problem?: unknown,
   ) {
     super(message);

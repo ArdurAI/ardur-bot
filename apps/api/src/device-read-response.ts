@@ -1,4 +1,5 @@
 import { BoardProblemSchema, isBoardAccessDenied } from "@ardurbot/contracts/board";
+import { IsolationError } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 
 /** Preserve only the board's validated public problems across the session RPC bridge. */
@@ -18,6 +19,8 @@ export async function deviceReadResponse(response: Response | undefined, procedu
           data: problem.data,
         });
     }
+    // Use the same opaque denial as direct device reads, without forwarding RPC details.
+    if (response.status === 404) throw new IsolationError();
     throw new Error("This view is unavailable from this device.");
   }
   return result.json;

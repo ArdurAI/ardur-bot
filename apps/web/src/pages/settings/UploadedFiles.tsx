@@ -12,22 +12,25 @@ export function UploadedFiles() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState(false);
-  const load = useCallback(async (next?: string) => {
+  const load = useCallback(async (next?: string, signal?: AbortSignal) => {
     setBusy(true);
     setError(false);
     try {
-      const page = await rpc.artifacts.uploaded({ cursor: next });
+      const page = await rpc.artifacts.uploaded({ cursor: next }, { signal });
+      if (signal?.aborted) return;
       setFiles((current) => (next ? [...current, ...page.items] : page.items));
       setCursor(page.cursor);
       setLoaded(true);
     } catch {
-      setError(true);
+      if (!signal?.aborted) setError(true);
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) setBusy(false);
     }
   }, []);
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(undefined, controller.signal);
+    return () => controller.abort();
   }, [load]);
   async function remove(id: string) {
     setBusy(true);

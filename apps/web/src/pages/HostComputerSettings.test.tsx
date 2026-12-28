@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ComponentProps, ReactNode } from "react";
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ afterEach(async () => {
   delete window.ardurbotDesktop;
   vi.unstubAllGlobals();
 });
-async function render() {
+async function render(page = <HostComputerSettings />) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
@@ -35,9 +35,66 @@ async function render() {
     await act(async () => root.unmount());
     container.remove();
   });
-  await act(async () => root.render(<HostComputerSettings />));
+  await act(async () => root.render(page));
   return container;
 }
+it.each(["disconnects", "rejects"])(
+  "keeps current host status when an old poll %s",
+  async (outcome) => {
+    let finish!: () => void;
+    const current = { configured: true, connected: true, health: null, roots: [] };
+    fake.status
+      .mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () =>
+            outcome === "rejects"
+              ? reject(new Error("old poll"))
+              : resolve({ ...current, connected: false });
+        }),
+      )
+      .mockResolvedValue(current);
+    const container = await render(
+      <StrictMode>
+        <HostComputerSettings />
+      </StrictMode>,
+    );
+    expect(container.textContent).toContain("Host service: Connected");
+    await act(async () => finish());
+    expect(container.textContent).toContain("Host service: Connected");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  },
+);
+
+it("keeps the disconnected status when a pre-disconnect poll finishes late", async () => {
+  vi.useFakeTimers();
+  const connected = { configured: true, connected: true, health: null, roots: [] };
+  let finish!: () => void;
+  fake.status
+    .mockResolvedValueOnce(connected)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve(connected);
+      }),
+    )
+    .mockResolvedValue({ ...connected, configured: false, connected: false });
+  try {
+    const container = await render();
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    const disconnect = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Disconnect this computer",
+    )!;
+    await act(async () => disconnect.click());
+    expect(container.textContent).toContain("Not set up");
+    await act(async () => finish());
+    expect(container.textContent).toContain("Not set up");
+  } finally {
+    vi.useRealTimers();
+    fake.disconnect.mockClear();
+  }
+});
+
 it.each([
   [false, "Not set up"],
   [true, "Not running — open the desktop app"],

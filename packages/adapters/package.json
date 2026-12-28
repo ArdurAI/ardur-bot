@@ -56,6 +56,6 @@
     "@types/nodemailer": "8.0.1",
     "@types/pg": "8.23.1",
     "typescript": "7.0.2",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

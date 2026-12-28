@@ -1526,13 +1526,8 @@ async function expectDenied(
   spaceId?: string,
 ) {
   const response = await raw(app, cookie, procedure, body, spaceId);
-  if (procedure === "threads/subscribe" && response.status === 200) {
-    // Streaming transports commit the HTTP 200 before advancing the async iterator. The
-    // ownership error is therefore encoded in the iterator response instead of the status.
-    expect(await response.text(), procedure).toMatch(/error|forbidden|not.found|unauthorized/i);
-    return;
-  }
   expect(response.status, procedure).toBeGreaterThanOrEqual(400);
+  expect(response.status, procedure).toBeLessThan(500);
 }
 
 async function expectForbidden(app: App, cookie: string, procedure: string, body: unknown) {

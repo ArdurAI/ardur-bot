@@ -8,7 +8,7 @@ import { Button } from "@ardurbot/ui-web";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { openInsightAction } from "../lib/insight-actions";
 import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
@@ -331,26 +331,30 @@ export default function LearningInsights({ botId }: { botId?: string }) {
   const [insights, setInsights] = useState<LearningInsight[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(
-    () =>
-      Promise.resolve()
-        .then(() => rpc.learning.insights({ botId }))
-        .then((result) => setInsights(result.insights)),
-    [botId],
-  );
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const current = ++request.current;
+    const result = await rpc.learning.insights({ botId });
+    if (current === request.current) setInsights(result.insights);
+  }, [botId]);
   useEffect(() => {
-    void load().catch(() => undefined);
+    setInsights([]);
     const refresh = () => void load().catch(() => undefined);
+    refresh();
     window.addEventListener("learning-changed", refresh);
-    return () => window.removeEventListener("learning-changed", refresh);
+    return () => {
+      request.current++;
+      window.removeEventListener("learning-changed", refresh);
+    };
   }, [load]);
   async function change(action: () => Promise<unknown>) {
     if (busy) return;
+    const current = request.current;
     setBusy(true);
     setError(null);
     try {
       await action();
-      await load();
+      if (current === request.current) await load();
       window.dispatchEvent(new Event("learning-changed"));
     } catch (failure) {
       setError(actionMessage(failure, t`Could not update learning. Try again.`));

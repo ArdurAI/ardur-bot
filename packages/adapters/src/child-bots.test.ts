@@ -14,6 +14,7 @@ import {
   destroyBot,
   spawnBot,
 } from "./child-bots.js";
+import { FakeSandboxProvider } from "./fake-sandbox.js";
 
 const context = {
   operationId: "test",
@@ -59,6 +60,7 @@ describe("spawned bot creation", () => {
       {
         prisma,
         jobs: { enqueue } as unknown as JobPublisher,
+        sandbox: new FakeSandboxProvider(),
       },
       {
         spawnedBy: {

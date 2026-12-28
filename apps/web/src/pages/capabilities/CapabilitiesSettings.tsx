@@ -24,11 +24,15 @@ function Settings({
   const [showComputers, setShowComputers] = useState(false);
   const [data, setData] = useState<CapabilitySettings | null>(null);
   const [error, setError] = useState(false);
-  const refresh = useCallback(async () => {
-    const result = await rpc.capabilities.settings(undefined, { context: { spaceId } });
-    setData(result);
-    setError(false);
-  }, [spaceId]);
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      const result = await rpc.capabilities.settings(undefined, { context: { spaceId }, signal });
+      if (signal?.aborted) return;
+      setData(result);
+      setError(false);
+    },
+    [spaceId],
+  );
   useEffect(() => {
     let active = true;
     void rpc.capabilities
@@ -45,10 +49,16 @@ function Settings({
   }, [spaceId]);
   useEffect(() => {
     if (!data?.computers.some((computer) => computer.pending)) return;
+    const controller = new AbortController();
     const timer = setInterval(() => {
-      void refresh().catch(() => setError(true));
+      void refresh(controller.signal).catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
     }, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
   }, [data, refresh]);
   if (error && !data)
     return (

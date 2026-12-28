@@ -26,6 +26,7 @@ import {
   type PrismaClient,
   parseComputerMode,
   type ThreadEvents,
+  withTransactionRetry,
 } from "@ardurbot/db";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { MissingComputerProviderError, ownsKind } from "./computer-connections.js";
@@ -800,21 +801,23 @@ async function noteRestoredWorkspace(
       text: "The previous engine was not available, so the last saved workspace was restored.",
     },
   ];
-  const event = await deps.prisma.$transaction(async (tx) => {
-    const message = await createThreadMessageInTransaction(tx, {
-      threadId: thread.id,
-      botId,
-      role: "system",
-      blocks,
-    });
-    return appendEventInTransaction(tx, {
-      spaceId: context.spaceId,
-      threadId: thread.id,
-      botId,
-      type: "thread.message.created",
-      payload: { messageId: message.id, role: "system", blocks },
-    });
-  });
+  const event = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx) => {
+      const message = await createThreadMessageInTransaction(tx, {
+        threadId: thread.id,
+        botId,
+        role: "system",
+        blocks,
+      });
+      return appendEventInTransaction(tx, {
+        spaceId: context.spaceId,
+        threadId: thread.id,
+        botId,
+        type: "thread.message.created",
+        payload: { messageId: message.id, role: "system", blocks },
+      });
+    }),
+  );
   await deps.events.notify(thread.id, event.seq);
 }
 

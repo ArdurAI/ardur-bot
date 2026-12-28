@@ -119,7 +119,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
     (modelSettings?.credentials.length ?? 0) > 0 ||
     Boolean(savedReviewer?.provider && savedReviewer.modelId && savedReviewer.credentialId) ||
     nativeReviewerReady(probes);
-  async function load() {
+  async function load(isActive = () => true) {
     const [result, bots, upkeepResult, learningResult, me, catalog, credentials, nextProbes] =
       await Promise.all([
         rpc.board.workspaces({}),
@@ -131,6 +131,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
         rpc.models.credentials(),
         loadReviewerProbes(),
       ]);
+    if (!isActive()) return;
     setBoards(result.workspaces);
     setProblem(result.problem);
     setBots(bots);
@@ -178,7 +179,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
   }
   useEffect(() => {
     let active = true;
-    void load().catch(() => {
+    void load(() => active).catch(() => {
       if (active) setError(true);
     });
     return () => {
