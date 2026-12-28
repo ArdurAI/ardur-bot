@@ -6406,6 +6406,10 @@ msgstr "No authentication"
 msgid "No board"
 msgstr "No board"
 
+#: src/pages/board/Board.tsx
+msgid "No bot here can reach this board's computer."
+msgstr "No bot here can reach this board's computer."
+
 #: src/pages/shell/command-palette.tsx
 msgid "No bots"
 msgstr "No bots"

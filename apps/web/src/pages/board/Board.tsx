@@ -56,7 +56,7 @@ export function Board({
   openSettings?: () => void;
   scope?: string;
   spaceId?: string;
-  bots?: Pick<Bot, "id" | "name">[];
+  bots?: (Pick<Bot, "id" | "name"> & { canReachBoard?: boolean })[];
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
@@ -307,7 +307,10 @@ export function Board({
   };
   const updateFilter = (key: keyof BoardFilter, value: string) =>
     setFilter((previous) => ({ ...previous, [key]: value || undefined }));
-  const chosenBot = bots.find((bot) => bot.id === botId) ?? bots[0];
+  // Board work goes only to bots that can reach the board's computer. The full list still
+  // feeds the Bot filter and the item form.
+  const sendableBots = bots.filter((bot) => bot.canReachBoard !== false);
+  const chosenBot = sendableBots.find((bot) => bot.id === botId) ?? sendableBots[0];
   const visible: BoardSnapshot = {
     ...snapshot,
     items: snapshot.items
@@ -735,7 +738,7 @@ export function Board({
                     value={chosenBot.id}
                     onChange={(e) => setBotId(e.target.value)}
                   >
-                    {bots.map((bot) => (
+                    {sendableBots.map((bot) => (
                       <option key={bot.id} value={bot.id}>
                         {bot.name}
                       </option>
@@ -758,6 +761,10 @@ export function Board({
                     <Trans>Send to {chosenBot.name}</Trans>
                   </Button>
                 </div>
+              ) : bots.length ? (
+                <p className="text-sm text-muted-foreground">
+                  <Trans>No bot here can reach this board's computer.</Trans>
+                </p>
               ) : null}
               <label htmlFor={closeSwitchId} className="flex items-center gap-2">
                 <Switch

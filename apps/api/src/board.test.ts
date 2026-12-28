@@ -113,13 +113,25 @@ it("serves one whole-board snapshot with at most one selected item and no per-it
     } as never,
   ]);
   Object.assign(prisma, { boardFollow: { findMany: vi.fn(async () => [{ itemId: "board-a" }]) } });
-  Object.assign(prisma.bot, { findMany: vi.fn(async () => [{ id: "builder", name: "Builder" }]) });
+  Object.assign(prisma.bot, {
+    findMany: vi.fn(async () => [
+      { id: "builder", name: "Builder", computer: { kind: "desktop", connectionId: null } },
+      { id: "boxed", name: "Boxed", computer: { kind: "docker", connectionId: null } },
+      { id: "homeless", name: "Homeless", computer: null },
+    ]),
+  });
   provider.list.mockResolvedValue(
     Array.from({ length: 100 }, (_, index) => ({ ...item, id: `item-${index}` })),
   );
   const result = await board.view(actor, { itemId: "board-a" });
   expect(result.snapshot.items).toHaveLength(100);
   expect(result.followingIds).toEqual(["board-a"]);
+  // Only a bot on the host can be sent board work; the page is told which ones.
+  expect(result.bots).toEqual([
+    { id: "builder", name: "Builder", canReachBoard: true },
+    { id: "boxed", name: "Boxed", canReachBoard: false },
+    { id: "homeless", name: "Homeless", canReachBoard: false },
+  ]);
   expect(provider.list).toHaveBeenCalledTimes(1);
   expect(provider.ready).toHaveBeenCalledTimes(1);
   expect(provider.blocked).toHaveBeenCalledTimes(1);

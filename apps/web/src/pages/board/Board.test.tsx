@@ -847,3 +847,30 @@ it("does not show a late failure from the board just left", async () => {
     vi.useRealTimers();
   }
 });
+it("offers Send only for bots that can reach the board, and says when none can", async () => {
+  const bots = [
+    { id: "host", name: "Host", canReachBoard: true },
+    { id: "boxed", name: "Boxed", canReachBoard: false },
+    { id: "older", name: "Older" },
+  ];
+  calls.view.mockResolvedValue({ ...view(), selected: item("ready"), bots });
+  const node = await render(<Board />);
+  const panel = node.querySelector('[role="dialog"]')!;
+  const sendList = [...panel.querySelectorAll("select")].find((select) =>
+    [...select.options].some((option) => option.value === "host"),
+  )!;
+  // A home that does not send the field is treated as before.
+  expect([...sendList.options].map((option) => option.value)).toEqual(["host", "older"]);
+  expect(panel.textContent).toContain("Send to Host");
+  // The Bot filter still lists every bot.
+  const filter = [...node.querySelectorAll("select")].find(
+    (select) => !panel.contains(select) && [...select.options].some((o) => o.value === "boxed"),
+  );
+  expect(filter).toBeDefined();
+
+  calls.view.mockResolvedValue({ ...view(), selected: item("ready"), bots: [bots[1]] });
+  const none = await render(<Board />);
+  const nonePanel = none.querySelector('[role="dialog"]')!;
+  expect(nonePanel.textContent).not.toContain("Send to");
+  expect(nonePanel.textContent).toContain("No bot here can reach this board's computer.");
+});
