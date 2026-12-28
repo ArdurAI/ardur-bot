@@ -9,11 +9,13 @@
 # into one pull request. Routine version updates stay off
 # (open-pull-requests-limit: 0); security updates are not affected by that
 # limit.
+#
+# Do not add target-branch here: an entry that sets it stops applying to
+# security updates, which always use the default branch.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: "/"
-    target-branch: dev
     schedule:
       interval: weekly
     open-pull-requests-limit: 0

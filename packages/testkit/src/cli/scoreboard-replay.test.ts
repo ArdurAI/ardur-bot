@@ -12,6 +12,17 @@ const trial = vi.hoisted(() => ({
   database: vi.fn(async () => {}),
   postgres: vi.fn(async () => {}),
 }));
+// Give the replay a clean revision even when the test runs from a source archive.
+vi.mock("node:child_process", async (original) => ({
+  ...(await original<object>()),
+  execFileSync(command: string, args: string[]) {
+    const call = [command, ...args].join(" ");
+    if (call === "git rev-parse HEAD") return "a".repeat(40);
+    if (call === "git diff --binary HEAD" || call === "git ls-files --others --exclude-standard -z")
+      return "";
+    throw new Error(`Unexpected command: ${call}`);
+  },
+}));
 vi.mock("node:fs/promises", async (original) => {
   const fs = await original<typeof Fs>();
   return {

@@ -7,6 +7,7 @@ import {
   type ThinkingLevel,
   ThinkingLevelSchema,
 } from "@ardurbot/contracts";
+import { DeviceRequestError } from "@ardurbot/db";
 import type {
   AuthInteraction,
   Credential,
@@ -454,7 +455,7 @@ export class PiOAuthLogins {
   submit(loginId: string, actor: { userId: string; spaceId: string }, code: string): { ok: true } {
     const session = this.pending.get(loginId);
     if (!session || session.userId !== actor.userId || session.spaceId !== actor.spaceId) {
-      throw new Error("Sign-in session not found. Start sign-in again.");
+      throw new DeviceRequestError("Sign-in session not found. Start sign-in again.", 404);
     }
     if (session.error) throw new Error(session.error);
     const normalizedCode = code.trim();

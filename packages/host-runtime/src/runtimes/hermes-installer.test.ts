@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import type * as Fs from "node:fs/promises";
 import {
   chmod,
   mkdir,
@@ -36,6 +37,11 @@ import {
   installHermes,
   installManagedHermes,
 } from "./hermes-installer.js";
+
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof Fs>();
+  return { ...fs, writeFile: vi.fn(fs.writeFile) };
+});
 
 const files = [
   { path: "dir/a.txt", data: Buffer.from("alpha\n"), mode: 0o644 },
@@ -1061,14 +1067,15 @@ it("leaves a live installer's status alone when this install fails before the lo
       updatedAt: "2026-01-02T03:04:05.000Z",
     })}\n`,
   );
-  // The lock directory is not writable, so creating the temp lock file fails
-  // the way ENOSPC would. Another live installer holds the lock meanwhile.
-  await chmod(runtimes, 0o555);
+  // Fail the temporary lock write even when the caller can bypass directory permissions.
+  const write = vi.mocked(writeFile).mockClear();
+  write.mockRejectedValueOnce(Object.assign(new Error("Disk full"), { code: "ENOSPC" }));
   const fetchImpl = vi.fn<HermesFetch>();
   try {
     await expect(
       installHermes({ root, fetch: fetchImpl, platform: "linux", arch: "x64" }),
     ).rejects.toThrow(HERMES_INSTALL_FAILED);
+    expect(write.mock.calls[0]?.[0]).toContain(`${hermesInstallLockPath(root)}.`);
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(readHermesInstallStatus(root)).toMatchObject({
       state: "installing",
@@ -1076,7 +1083,7 @@ it("leaves a live installer's status alone when this install fails before the lo
       message: "Downloading.",
     });
   } finally {
-    await chmod(runtimes, 0o755).catch(() => undefined);
+    write.mockReset();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -26,14 +26,22 @@ export function ChannelPairingSettings() {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+    setError(false);
     void Promise.all([rpc.channelPairing.installations(), rpc.bots.list()])
       .then(([rows, list]) => {
+        if (cancelled) return;
         setInstallations(rows);
         setBots(list);
         setBotId(rows[0]?.botId ?? list[0]?.id ?? "");
         setInstallationId(rows[0]?.id ?? "");
       })
-      .catch(() => setError(true));
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
   async function pair() {
     setBusy(true);

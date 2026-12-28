@@ -8,6 +8,7 @@ import {
   type Prisma,
   type PrismaClient,
   type ThreadEvents,
+  withTransactionRetry,
 } from "@ardurbot/db";
 
 /**
@@ -84,42 +85,60 @@ async function post(
   target: { spaceId: string; botId: string; threadId: string },
   blocks: MessageBlock[],
 ): Promise<string> {
-  const committed = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const message = await createThreadMessageInTransaction(tx, {
-      threadId: target.threadId,
-      role: "bot",
-      blocks,
-    });
-    const event = await appendEventInTransaction(tx, {
-      spaceId: target.spaceId,
-      threadId: target.threadId,
-      botId: target.botId,
-      type: "thread.message.created",
-      payload: { messageId: message.id, role: "bot", blocks },
-    });
-    return { message, event };
-  });
+  const committed = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const message = await createThreadMessageInTransaction(tx, {
+        threadId: target.threadId,
+        role: "bot",
+        blocks,
+      });
+      const event = await appendEventInTransaction(tx, {
+        spaceId: target.spaceId,
+        threadId: target.threadId,
+        botId: target.botId,
+        type: "thread.message.created",
+        payload: { messageId: message.id, role: "bot", blocks },
+      });
+      return { message, event };
+    }),
+  );
   await deps.events.notify(target.threadId, committed.event.seq);
   return committed.message.id;
 }
+
+type AppCard = Extract<MessageBlock, { kind: "app_connect" }>;
 
 async function updateBlocks(
   deps: OnboardingDeps,
   target: { spaceId: string; botId: string; threadId: string },
   messageId: string,
-  blocks: MessageBlock[],
+  isPendingApp: (block: MessageBlock) => block is AppCard,
 ): Promise<void> {
-  const event = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.message.update({ where: { id: messageId }, data: { blocks } });
-    return appendEventInTransaction(tx, {
-      spaceId: target.spaceId,
-      threadId: target.threadId,
-      botId: target.botId,
-      type: "thread.message.updated",
-      payload: { messageId, role: "bot", blocks },
-    });
-  });
-  await deps.events.notify(target.threadId, event.seq);
+  const event = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Another provider may have connected since the candidate scan.
+      await tx.$executeRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
+      const message = await tx.message.findFirst({
+        where: { id: messageId, threadId: target.threadId },
+        select: { blocks: true },
+      });
+      if (!message) return null;
+      const current = message.blocks as MessageBlock[];
+      if (!current.some(isPendingApp)) return null;
+      const blocks = current.map((block) =>
+        isPendingApp(block) ? { ...block, status: "connected" as const } : block,
+      );
+      await tx.message.update({ where: { id: messageId }, data: { blocks } });
+      return appendEventInTransaction(tx, {
+        spaceId: target.spaceId,
+        threadId: target.threadId,
+        botId: target.botId,
+        type: "thread.message.updated",
+        payload: { messageId, role: "bot", blocks },
+      });
+    }),
+  );
+  if (event) await deps.events.notify(target.threadId, event.seq);
 }
 
 /** Sentinel answerId for a focus card the user dismissed without choosing. */
@@ -162,30 +181,32 @@ export async function promptFocus(
   ];
   // Check + insert + event in one transaction so concurrent promptFocus calls
   // cannot duplicate cards, and a concurrent user send cannot publish first.
-  const committed = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    // Serialize concurrent promptFocus callers on this thread before the gate check.
-    await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
-    const recent = await tx.message.findMany({
-      where: { threadId: thread.id },
-      select: { role: true, blocks: true },
-      orderBy: { createdAt: "asc" },
-    });
-    if (recent.some((message) => message.role === "user")) return null;
-    if (recent.some((message) => messageHasChoice(message.blocks as MessageBlock[]))) return null;
-    const message = await createThreadMessageInTransaction(tx, {
-      threadId: target.threadId,
-      role: "bot",
-      blocks,
-    });
-    const event = await appendEventInTransaction(tx, {
-      spaceId: target.spaceId,
-      threadId: target.threadId,
-      botId: target.botId,
-      type: "thread.message.created",
-      payload: { messageId: message.id, role: "bot", blocks },
-    });
-    return { message, event };
-  });
+  const committed = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      // Serialize concurrent promptFocus callers on this thread before the gate check.
+      await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
+      const recent = await tx.message.findMany({
+        where: { threadId: thread.id },
+        select: { role: true, blocks: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (recent.some((message) => message.role === "user")) return null;
+      if (recent.some((message) => messageHasChoice(message.blocks as MessageBlock[]))) return null;
+      const message = await createThreadMessageInTransaction(tx, {
+        threadId: target.threadId,
+        role: "bot",
+        blocks,
+      });
+      const event = await appendEventInTransaction(tx, {
+        spaceId: target.spaceId,
+        threadId: target.threadId,
+        botId: target.botId,
+        type: "thread.message.created",
+        payload: { messageId: message.id, role: "bot", blocks },
+      });
+      return { message, event };
+    }),
+  );
   if (!committed) return;
   await deps.events.notify(target.threadId, committed.event.seq);
 }
@@ -197,31 +218,33 @@ export async function dismissFocus(
 ): Promise<void> {
   const { bot, thread } = await requireBotThread(deps, actor, botId);
   const target = { spaceId: actor.spaceId, botId: bot.id, threadId: thread.id };
-  const claimed = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
-    const recent = await tx.message.findMany({
-      where: { threadId: thread.id },
-      orderBy: { createdAt: "asc" },
-    });
-    const pending = recent.find((message) =>
-      messageHasPendingChoice(message.blocks as MessageBlock[]),
-    );
-    if (!pending) return null;
-    const blocks = (pending.blocks as MessageBlock[]).map((block) =>
-      block.kind === "choice" && !block.answerId
-        ? { ...block, answerId: FOCUS_DISMISSED_ANSWER_ID }
-        : block,
-    );
-    await tx.message.update({ where: { id: pending.id }, data: { blocks } });
-    const event = await appendEventInTransaction(tx, {
-      spaceId: target.spaceId,
-      threadId: target.threadId,
-      botId: target.botId,
-      type: "thread.message.updated",
-      payload: { messageId: pending.id, role: "bot", blocks },
-    });
-    return { messageId: pending.id, blocks, event };
-  });
+  const claimed = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
+      const recent = await tx.message.findMany({
+        where: { threadId: thread.id },
+        orderBy: { createdAt: "asc" },
+      });
+      const pending = recent.find((message) =>
+        messageHasPendingChoice(message.blocks as MessageBlock[]),
+      );
+      if (!pending) return null;
+      const blocks = (pending.blocks as MessageBlock[]).map((block) =>
+        block.kind === "choice" && !block.answerId
+          ? { ...block, answerId: FOCUS_DISMISSED_ANSWER_ID }
+          : block,
+      );
+      await tx.message.update({ where: { id: pending.id }, data: { blocks } });
+      const event = await appendEventInTransaction(tx, {
+        spaceId: target.spaceId,
+        threadId: target.threadId,
+        botId: target.botId,
+        type: "thread.message.updated",
+        payload: { messageId: pending.id, role: "bot", blocks },
+      });
+      return { messageId: pending.id, blocks, event };
+    }),
+  );
   if (!claimed) return;
   await deps.events.notify(target.threadId, claimed.event.seq);
 }
@@ -237,29 +260,31 @@ export async function chooseFocus(
   const { bot, thread } = await requireBotThread(deps, actor, botId);
   const target = { spaceId: actor.spaceId, botId: bot.id, threadId: thread.id };
 
-  const claimed = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
-    const recent = await tx.message.findMany({
-      where: { threadId: thread.id },
-      orderBy: { createdAt: "asc" },
-    });
-    const pending = recent.find((message) =>
-      messageHasPendingChoice(message.blocks as MessageBlock[]),
-    );
-    if (!pending) return null;
-    const blocks = (pending.blocks as MessageBlock[]).map((block) =>
-      block.kind === "choice" ? { ...block, answerId: option.id } : block,
-    );
-    await tx.message.update({ where: { id: pending.id }, data: { blocks } });
-    const event = await appendEventInTransaction(tx, {
-      spaceId: target.spaceId,
-      threadId: target.threadId,
-      botId: target.botId,
-      type: "thread.message.updated",
-      payload: { messageId: pending.id, role: "bot", blocks },
-    });
-    return { messageId: pending.id, blocks, event };
-  });
+  const claimed = await withTransactionRetry(() =>
+    deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.$executeRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
+      const recent = await tx.message.findMany({
+        where: { threadId: thread.id },
+        orderBy: { createdAt: "asc" },
+      });
+      const pending = recent.find((message) =>
+        messageHasPendingChoice(message.blocks as MessageBlock[]),
+      );
+      if (!pending) return null;
+      const blocks = (pending.blocks as MessageBlock[]).map((block) =>
+        block.kind === "choice" ? { ...block, answerId: option.id } : block,
+      );
+      await tx.message.update({ where: { id: pending.id }, data: { blocks } });
+      const event = await appendEventInTransaction(tx, {
+        spaceId: target.spaceId,
+        threadId: target.threadId,
+        botId: target.botId,
+        type: "thread.message.updated",
+        payload: { messageId: pending.id, role: "bot", blocks },
+      });
+      return { messageId: pending.id, blocks, event };
+    }),
+  );
   if (!claimed) return;
   await deps.events.notify(target.threadId, claimed.event.seq);
 
@@ -346,26 +371,14 @@ export async function markAppConnected(
     orderBy: { createdAt: "asc" },
     take: 100,
   });
+  const isPendingApp = (block: MessageBlock): block is AppCard =>
+    block.kind === "app_connect" &&
+    (block.connectorId ?? "composio") === connectorId &&
+    featuredConnectorProvidersMatch(block.provider, provider) &&
+    block.status !== "connected";
   for (const message of messages) {
-    const blocks = message.blocks as MessageBlock[];
-    if (
-      !blocks.some(
-        (block) =>
-          block.kind === "app_connect" &&
-          (block.connectorId ?? "composio") === connectorId &&
-          featuredConnectorProvidersMatch(block.provider, provider) &&
-          block.status !== "connected",
-      )
-    )
-      continue;
-    const next = blocks.map((block) =>
-      block.kind === "app_connect" &&
-      (block.connectorId ?? "composio") === connectorId &&
-      featuredConnectorProvidersMatch(block.provider, provider)
-        ? { ...block, status: "connected" as const }
-        : block,
-    );
-    await updateBlocks(deps, target, message.id, next);
+    if (!(message.blocks as MessageBlock[]).some(isPendingApp)) continue;
+    await updateBlocks(deps, target, message.id, isPendingApp);
   }
 }
 

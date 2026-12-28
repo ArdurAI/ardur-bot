@@ -36,27 +36,32 @@ export function ApprovalRulesSettings() {
   const [savingAutoReview, setSavingAutoReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function refresh() {
+  async function refresh(signal: AbortSignal) {
     setLoading(true);
     setError(null);
     try {
       const [nextRules, nextAutoReview] = await Promise.all([
-        rpc.approvalRules.list(),
-        rpc.autoReview.get(),
+        rpc.approvalRules.list(undefined, { signal }),
+        rpc.autoReview.get(undefined, { signal }),
       ]);
-      const bots = await rpc.bots.list();
+      if (signal.aborted) return;
+      const bots = await rpc.bots.list(undefined, { signal });
+      if (signal.aborted) return;
       setBotNames(Object.fromEntries(bots.map((bot) => [bot.id, bot.name])));
       setRules(nextRules);
       setAutoReview(nextAutoReview);
     } catch (err) {
+      if (signal.aborted) return;
       setError(err instanceof Error ? err.message : t`Could not load approval rules`);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }
 
   useEffect(() => {
-    void refresh();
+    const controller = new AbortController();
+    void refresh(controller.signal);
+    return () => controller.abort();
   }, []);
 
   async function setPreset(matchValue: "email" | "purchase") {

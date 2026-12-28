@@ -30,7 +30,7 @@ import {
   NativeSelectOption,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { ComputerLocationPicker } from "./shell/computer-location-picker";
 import { MoveToHost } from "./shell/move-to-host";
@@ -57,24 +57,34 @@ export function ComputerProfilesSettings() {
   const [deploymentDefault, setDeploymentDefault] = useState<string | null>("docker");
   const [hostConnected, setHostConnected] = useState(false);
   const [error, setError] = useState("");
+  const revision = useRef(0);
   async function refresh() {
-    const [computers, connections, me, host] = await Promise.all([
-      rpc.computer.list(),
-      rpc.computer.connections(),
-      rpc.me(),
-      rpc.host.status(),
-    ]);
-    setComputers(computers);
-    setConnections(connections);
-    setDeploymentDefault(deploymentDefaultEngine(me));
-    setHostConnected(host.connected && me.isDeploymentOwner);
+    const current = ++revision.current;
+    try {
+      const [computers, connections, me, host] = await Promise.all([
+        rpc.computer.list(),
+        rpc.computer.connections(),
+        rpc.me(),
+        rpc.host.status(),
+      ]);
+      if (current !== revision.current) return;
+      setComputers(computers);
+      setConnections(connections);
+      setDeploymentDefault(deploymentDefaultEngine(me));
+      setHostConnected(host.connected && me.isDeploymentOwner);
+    } catch (error) {
+      if (current === revision.current) throw error;
+    }
   }
   useEffect(() => {
     const reload = () =>
       void refresh().catch(() => setError(t`Computers are unavailable; reconnect and try again.`));
     reload();
     window.addEventListener("fleet:changed", reload);
-    return () => window.removeEventListener("fleet:changed", reload);
+    return () => {
+      revision.current++;
+      window.removeEventListener("fleet:changed", reload);
+    };
   }, []);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">

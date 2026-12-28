@@ -39,17 +39,24 @@ export default function SkillsPage({
   }, [busy, onBusyChange]);
   const [failed, setFailed] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (isActive: () => boolean = () => true) => {
     const [rows, manifest] = await Promise.all([
       rpc.customizationSkills.list(),
       rpc.customizationSkills.catalog(),
     ]);
+    if (!isActive()) return;
     setSkills(rows);
     setCatalog(manifest);
     setFailed(false);
   }, []);
   useEffect(() => {
-    void refresh().catch(() => setFailed(true));
+    let active = true;
+    void refresh(() => active).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);

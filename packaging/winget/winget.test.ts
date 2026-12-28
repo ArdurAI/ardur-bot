@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
-const require = createRequire(import.meta.url);
-const yaml = require("js-yaml");
+const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
+const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
+const yaml = builderRequire("js-yaml");
 
 describe("winget manifests", () => {
   it("have valid offline schema fields", async () => {

@@ -14,6 +14,7 @@ export * from "./board/service.js";
 export * from "./board/worker.js";
 export * from "./bot-avatar.js";
 export * from "./bot-messages.js";
+export { BotSecretInputError } from "./bot-secrets.js";
 export * from "./box-emulator.js";
 export * from "./box-sandbox.js";
 export * from "./browser-emulator.js";
