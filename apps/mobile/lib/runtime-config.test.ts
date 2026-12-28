@@ -3,7 +3,7 @@ import type { HermesRuntimeConfigV2 } from "@ardurbot/contracts/runtime-config";
 import type { ReactNode } from "react";
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RuntimeConfigAdvanced } from "../components/runtime-config-advanced";
 import { RuntimeConfigPanel } from "../components/runtime-config-panel";
 import { rpc } from "./api";
@@ -104,7 +104,12 @@ const previewResponse = {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 function field(node: HTMLElement, label: string): HTMLTextAreaElement {
@@ -425,6 +430,75 @@ it("ignores a stale preview response that resolves after a newer request", async
   // The newer response (7) wins; the stale one (16 default) is discarded.
   expect(node.textContent).toContain("7");
   await act(async () => root.unmount());
+});
+
+it.each(["unmount", "an invalid edit"])(
+  "does not send a late preview error to the parent after %s",
+  async (change) => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(rpc).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const node = document.createElement("div");
+    const root = createRoot(node);
+    const onError = vi.fn();
+    try {
+      await act(async () =>
+        root.render(
+          createElement(RuntimeConfigAdvanced, {
+            value: defaults,
+            onChange: vi.fn(),
+            onError,
+            onReset: vi.fn(),
+          }),
+        ),
+      );
+      expect(node.textContent).toContain("Loading…");
+      if (change === "unmount") {
+        await act(async () => root.render(null));
+      } else {
+        await typeInto(field(node, "Configuration (JSON)"), "{");
+        expect(onError).toHaveBeenLastCalledWith("Enter valid JSON.");
+      }
+      onError.mockClear();
+      await act(async () =>
+        finish({ issues: [{ code: "managed-tools", path: "tools", reasonId: "managed-tools" }] }),
+      );
+      expect(onError).not.toHaveBeenCalled();
+      expect(node.textContent).not.toContain("Loading…");
+    } finally {
+      await act(async () => root.unmount());
+    }
+  },
+);
+
+it("previews only the incoming draft when the pin and configuration change together", async () => {
+  vi.mocked(rpc).mockResolvedValue(previewResponse);
+  const root = createRoot(document.createElement("div"));
+  const props = { onChange: vi.fn(), onError: vi.fn(), onReset: vi.fn() };
+  const next = { ...defaults, limits: { ...defaults.limits, maxProviderRequests: 8 } };
+  try {
+    await act(async () =>
+      root.render(createElement(RuntimeConfigAdvanced, { ...props, value: defaults })),
+    );
+    vi.mocked(rpc).mockClear();
+    await act(async () =>
+      root.render(
+        createElement(RuntimeConfigAdvanced, { ...props, value: next, pin: { modelId: "new" } }),
+      ),
+    );
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "runtimeConfig/preview",
+      expect.objectContaining({
+        runtimeConfig: next,
+        pin: expect.objectContaining({ modelId: "new" }),
+      }),
+    );
+  } finally {
+    await act(async () => root.unmount());
+  }
 });
 
 it("surfaces server issue messages from the preview endpoint", async () => {
