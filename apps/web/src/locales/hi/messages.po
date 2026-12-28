@@ -6455,6 +6455,10 @@ msgstr ""
 msgid "No embedding service is configured."
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "No epics yet."
+msgstr ""
+
 #: src/components/RunEvidence.tsx
 msgid "No expected key given; self-consistent only"
 msgstr "अपेक्षित कुंजी नहीं दी गई; केवल आंतरिक संगति की पुष्टि"

@@ -6455,6 +6455,10 @@ msgstr "No destinations found."
 msgid "No embedding service is configured."
 msgstr "No embedding service is configured."
 
+#: src/pages/board/Board.tsx
+msgid "No epics yet."
+msgstr "No epics yet."
+
 #: src/components/RunEvidence.tsx
 msgid "No expected key given; self-consistent only"
 msgstr "No expected key given; self-consistent only"
