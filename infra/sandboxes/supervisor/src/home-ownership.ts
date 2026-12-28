@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { constants, type Stats } from "node:fs";
 import { type FileHandle, lstat, open, opendir, readlink } from "node:fs/promises";
 import path from "node:path";
@@ -34,8 +35,11 @@ async function assertFdBeneathRoot(handle: FileHandle, rootPath: string): Promis
   }
 }
 
+/** File metadata says the computer's user cannot write an entry of the home. */
+class HomeNotWritableError extends Error {}
+
 function writabilityError(target: string, root: string, uid: number, gid: number): Error {
-  return new Error(
+  return new HomeNotWritableError(
     `computer home entry ${target} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
   );
 }
@@ -166,17 +170,84 @@ async function assertWritableLinux(root: string, uid: number, gid: number): Prom
   }
 }
 
-/** Validate without privileged mutation before a computer receives the home bind mount. */
+/**
+ * Walks the home as the computer's own user and asks the kernel what that user may
+ * write. Symbolic links are skipped and nothing is created or changed. Exits 0 when
+ * every directory is writable and searchable and every file is writable.
+ */
+const PROBE_SOURCE = `
+const fs = require("node:fs");
+const path = require("node:path");
+const check = (target) => {
+  const stat = fs.lstatSync(target);
+  if (stat.isSymbolicLink()) return;
+  if (!stat.isDirectory()) return fs.accessSync(target, fs.constants.W_OK);
+  fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
+  for (const name of fs.readdirSync(target)) walk(path.join(target, name));
+};
+// A running computer may delete an entry between the listing and the check.
+const walk = (target) => {
+  try {
+    check(target);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+};
+try {
+  const root = process.argv[1];
+  if (!fs.lstatSync(root).isDirectory()) process.exit(1);
+  check(root);
+} catch {
+  process.exit(1);
+}
+`;
+
+/** Whether `uid:gid` can really write everything under `root`. Needs a root caller. */
+export type HomeWriteProbe = (root: string, uid: number, gid: number) => Promise<boolean>;
+
+const probeAsComputerUser: HomeWriteProbe = (root, uid, gid) =>
+  new Promise((resolve) => {
+    try {
+      // Without the capability to change user, spawn throws here; the home stays refused.
+      const child = spawn(process.execPath, ["-e", PROBE_SOURCE, root], {
+        uid,
+        gid,
+        env: {},
+        stdio: "ignore",
+      });
+      child.once("error", () => resolve(false));
+      child.once("exit", (code) => resolve(code === 0));
+    } catch {
+      resolve(false);
+    }
+  });
+
+/**
+ * Validate without privileged mutation before a computer receives the home bind mount.
+ *
+ * Ownership is read from file metadata first. Folders shared from a macOS or Windows
+ * host report the reading process as the owner of everything, so a root supervisor sees
+ * root-owned files that the computer's user can in fact write. When the metadata check
+ * fails and the supervisor is root, the same question is asked as that user. A home the
+ * user truly cannot write still fails.
+ */
 export async function assertComputerHomeWritable(
   root: string,
   uid: number,
   gid: number,
+  probe: HomeWriteProbe = probeAsComputerUser,
+  supervisorUid: number | undefined = process.getuid?.(),
 ): Promise<void> {
-  if (process.platform === "linux") {
-    await assertWritableLinux(root, uid, gid);
-    return;
+  try {
+    if (process.platform === "linux") {
+      await assertWritableLinux(root, uid, gid);
+      return;
+    }
+    await assertWritableEntry(root, root, uid, gid, true);
+  } catch (error) {
+    if (!(error instanceof HomeNotWritableError) || supervisorUid !== 0 || uid === 0) throw error;
+    if (!(await probe(root, uid, gid))) throw error;
   }
-  await assertWritableEntry(root, root, uid, gid, true);
 }
 
 /** Exported for regression coverage of the moved-directory escape check. */

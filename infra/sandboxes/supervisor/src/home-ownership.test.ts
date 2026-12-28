@@ -72,6 +72,76 @@ describe("computer home ownership", () => {
     );
   });
 
+  async function unwritableHome() {
+    const parent = await mkdtemp(path.join(tmpdir(), "ardurbot-home-shared-"));
+    roots.push(parent);
+    const home = path.join(parent, "home");
+    await mkdir(home);
+    await chmod(home, 0o755);
+    const stat = await lstat(home);
+    return { home, uid: stat.uid + 1, gid: stat.gid + 1 };
+  }
+
+  it("accepts a home whose metadata misleads a root supervisor when the user can write it", async () => {
+    const { home, uid, gid } = await unwritableHome();
+    const asked: Array<[string, number, number]> = [];
+    await assertComputerHomeWritable(
+      home,
+      uid,
+      gid,
+      async (...args) => {
+        asked.push(args);
+        return true;
+      },
+      0,
+    );
+    expect(asked).toEqual([[home, uid, gid]]);
+  });
+
+  it("still rejects when the user cannot write the home", async () => {
+    const { home, uid, gid } = await unwritableHome();
+    await expect(assertComputerHomeWritable(home, uid, gid, async () => false, 0)).rejects.toThrow(
+      /chown -R/,
+    );
+  });
+
+  it("does not ask as the user when the supervisor is not root", async () => {
+    const { home, uid, gid } = await unwritableHome();
+    let asked = false;
+    await expect(
+      assertComputerHomeWritable(
+        home,
+        uid,
+        gid,
+        async () => {
+          asked = true;
+          return true;
+        },
+        1000,
+      ),
+    ).rejects.toThrow(/chown -R/);
+    expect(asked).toBe(false);
+  });
+
+  it("does not ask as the user for a symlinked or missing home", async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), "ardurbot-home-shared-"));
+    roots.push(parent);
+    let asked = false;
+    await expect(
+      assertComputerHomeWritable(
+        path.join(parent, "missing"),
+        1000,
+        1000,
+        async () => {
+          asked = true;
+          return true;
+        },
+        0,
+      ),
+    ).rejects.toThrow(/does not exist/);
+    expect(asked).toBe(false);
+  });
+
   it("rejects an owner-owned file that is not writable by that owner", async () => {
     const parent = await mkdtemp(path.join(tmpdir(), "ardurbot-home-owner-mode-"));
     roots.push(parent);
