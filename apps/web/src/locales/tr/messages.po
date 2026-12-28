@@ -1290,6 +1290,7 @@ msgid "Attachment"
 msgstr "Ek"
 
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -2298,6 +2299,7 @@ msgid "Computer engine is unavailable."
 msgstr ""
 
 #: src/pages/Shell.tsx
+#: src/pages/shell/provider-error-message.tsx
 msgid "Computer failed to boot"
 msgstr "Bilgisayar başlatılamadı"
 
@@ -3396,6 +3398,7 @@ msgid "Could not show the menu bar item; try again."
 msgstr ""
 
 #: src/lib/computer-state-labels.ts
+#: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
 msgstr "Başlatılamadı"
 
@@ -6452,6 +6455,10 @@ msgstr ""
 msgid "No embedding service is configured."
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "No epics yet."
+msgstr ""
+
 #: src/components/RunEvidence.tsx
 msgid "No expected key given; self-consistent only"
 msgstr "Beklenen anahtar verilmedi; yalnızca iç tutarlılık doğrulandı"
@@ -8696,6 +8703,7 @@ msgstr "Sunucu adı"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
+#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
