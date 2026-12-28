@@ -141,7 +141,7 @@ describe.skipIf(!enabled).sequential("takeover release during a steered run (Pos
     return { pause, release, assertRunning, readRun, readComputer };
   }
 
-  // Keep setup and evidence checks outside it.fails so unrelated failures still fail the suite.
+  // A release that the running turn has not read yet must survive a new request for the screen.
   for (const reason of ["done", "skipped", "expired"] as const) {
     describe(`release first (${reason})`, () => {
       const checkpoint = reason === "done" ? "takeover" : "takeover-skipped";
@@ -173,6 +173,8 @@ describe.skipIf(!enabled).sequential("takeover release during a steered run (Pos
             leaseFence: pause.leaseFence,
           });
           types.push("computer.takeover.requested");
+        } else {
+          expect(paused).toBe(false);
         }
         expect(events.map((event) => event.type)).toEqual(types);
         expect(events[1]?.payload).toMatchObject({ reason, leaseId: release.leaseId });
@@ -183,8 +185,7 @@ describe.skipIf(!enabled).sequential("takeover release during a steered run (Pos
         });
       });
 
-      // Documents the known loss of a committed release when the worker pauses again.
-      it.fails("keeps the release decision without waiting for the screen again", () => {
+      it("keeps the release decision without waiting for the screen again", () => {
         expect(finalRun).toMatchObject({
           status: expect.not.stringMatching(/^waiting_takeover$/),
           checkpoint,
