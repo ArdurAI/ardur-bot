@@ -49,6 +49,7 @@ ENV HOME=/home/ardurbot
 WORKDIR /home/ardurbot
 # --chmod normalizes modes: a restrictive host umask (e.g. 077 on hardened hosts) would
 # otherwise leave these files unreadable to USER 1000 at runtime.
+COPY --chmod=644 LICENSE NOTICE /usr/share/doc/ardur/
 COPY --chmod=755 start.sh /usr/local/bin/ardurbot-computer
 COPY --chmod=755 control.py /usr/local/bin/ardurbot-computer-control
 COPY --from=capture-builder /build/libardurbot-xcapture.so /usr/local/lib/libardurbot-xcapture.so

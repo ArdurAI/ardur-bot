@@ -1,7 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { ClientRequest, IncomingMessage } from "node:http";
 import http from "node:http";
 import https from "node:https";
+import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
@@ -24,6 +26,28 @@ import {
 } from "./src/screen-proxy.js";
 
 const webPort = Number(process.env.WEB_PORT ?? 5173);
+
+// Fonts come in through CSS, which the bundler's own licence report does not follow.
+const FONT_PACKAGES = [
+  "@fontsource-variable/instrument-sans",
+  "@fontsource/ibm-plex-mono",
+  "@fontsource/instrument-serif",
+];
+
+/** The project's own licence and notice, and the font licences, for `dist/licenses`. */
+function licenceFiles(): Array<{ fileName: string; source: string }> {
+  const root = path.resolve(import.meta.dirname, "../..");
+  const require = createRequire(import.meta.url);
+  const fonts = FONT_PACKAGES.map((name) => {
+    const folder = path.dirname(require.resolve(`${name}/package.json`));
+    return `${name}\n\n${readFileSync(path.join(folder, "LICENSE"), "utf8").trim()}\n`;
+  }).join("\n----------\n\n");
+  return [
+    { fileName: "licenses/LICENSE.txt", source: readFileSync(path.join(root, "LICENSE"), "utf8") },
+    { fileName: "licenses/NOTICE.txt", source: readFileSync(path.join(root, "NOTICE"), "utf8") },
+    { fileName: "licenses/fonts.txt", source: fonts },
+  ];
+}
 const DESKTOP_STACK_PROBE_PATH = "/.well-known/ardurbot-desktop-stack";
 const DESKTOP_STACK_TOKEN_HEADER = "x-ardurbot-desktop-stack-token";
 
@@ -251,6 +275,13 @@ export default defineConfig(({ mode }) => {
       lingui(),
       tailwindcss(),
       {
+        name: "ardurbot-licence-files",
+        apply: "build",
+        generateBundle() {
+          for (const file of licenceFiles()) this.emitFile({ type: "asset", ...file });
+        },
+      },
+      {
         name: "ardurbot-desktop-stack-probe",
         configureServer: (server) => attachDesktopStackProbe(server, desktopStackToken, imageTag),
         configurePreviewServer: (server) =>
@@ -282,6 +313,8 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       manifest: true,
+      // Every package that ends up in the bundle, with its licence text.
+      license: { fileName: "licenses/third-party.md" },
       rolldownOptions: {
         output: {
           codeSplitting: {
