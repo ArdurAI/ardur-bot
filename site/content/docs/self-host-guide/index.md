@@ -6,7 +6,7 @@ source_path: "docs/self-host.md"
 
 > [Source: docs/self-host.md](https://github.com/ArdurAI/ardur-bot/blob/__ARDUR_BOT_SOURCE_REF__/docs/self-host.md). Edit the source file, then run `python3 site/scripts/sync_docs.py` to refresh this page.
 
-The signed-in product is a long-running API, a Graphile Worker, and Postgres. It uses the computer it is installed on by default. Docker, Podman, Kubernetes, and SSH are optional added computers. It is not a static site. The marketing site in `apps/www` can be hosted separately.
+The signed-in product is a long-running API, a Graphile Worker, and Postgres. It uses the computer it is installed on by default. Docker, Podman, Kubernetes, and SSH are optional added computers. It is not a static site.
 
 ## Local (source checkout)
 
@@ -788,7 +788,6 @@ Use the same HTTPS origin for the web app, `/api`, and `/rpc`. Preserve the auth
 proxy routes. Choose a [computer provider](#choosing-a-computer-provider) appropriate to the
 service's trust boundary, and configure `SIGNUPS_ENABLED` and `SIGNUP_ALLOWLIST` before the API's
 first start.
-The optional marketing site in `apps/www` can be hosted separately.
 
 ## Connect mobile clients
 
