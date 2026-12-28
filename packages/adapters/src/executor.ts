@@ -2887,6 +2887,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 { resumeCheckpoint, heldForTakeover, resumeHeldLease, takeoverResume },
                 held,
               ));
+            // This turn now starts from the release, so the marker has been read. Left on the
+            // run it would make the turn's own next request for the screen look unanswered.
+            // A requeue puts resumeCheckpoint back.
+            if (resumeCheckpoint)
+              await deps.prisma.run.updateMany({
+                where: {
+                  id: runId,
+                  leaseOwner: workerId,
+                  leaseFence: fence,
+                  checkpoint: resumeCheckpoint,
+                },
+                data: { checkpoint: null },
+              });
           }
         }
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;

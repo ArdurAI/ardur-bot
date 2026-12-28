@@ -1388,7 +1388,10 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
   });
 }
 
-/** What a release of the screen leaves on the run until the worker's next turn reads it. */
+/**
+ * What a release of the screen leaves on the run until the worker's next turn reads it.
+ * Keep in step with TAKEOVER_RESUME_CHECKPOINTS in packages/adapters/src/takeover-resume.ts.
+ */
 const TAKEOVER_RELEASE_CHECKPOINTS = ["takeover", "takeover-skipped"];
 
 export async function pauseRunForTakeover(
