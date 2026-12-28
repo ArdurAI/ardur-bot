@@ -10,6 +10,25 @@ function hasPermissions(stat: Stats, uid: number, gid: number, required: number)
   return ((stat.mode >> shift) & required) === required;
 }
 
+/**
+ * A file passes when the user owns it, whatever its mode. Tools make their own files
+ * read-only on purpose (git stores every object as 0444), and the owner can change the
+ * mode again, so such a file is no sign that the home belongs to someone else.
+ */
+function fileUsableBy(stat: Stats, uid: number, gid: number): boolean {
+  return stat.uid === uid || hasPermissions(stat, uid, gid, 0b010);
+}
+
+/**
+ * The home itself must be fully writable. A folder below it also passes when the user
+ * owns it and can list and enter it: tools lock their own folders too (a module cache,
+ * for example), and the check has to be able to walk into them.
+ */
+function directoryUsableBy(stat: Stats, uid: number, gid: number, isRoot: boolean): boolean {
+  if (hasPermissions(stat, uid, gid, 0b111)) return true;
+  return !isRoot && stat.uid === uid && hasPermissions(stat, uid, gid, 0b101);
+}
+
 function isMissingOrNotDirectory(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR";
@@ -70,8 +89,10 @@ async function assertWritableEntry(
     throw new Error(`computer home ${root} must be a directory`);
   }
 
-  const required = stat.isDirectory() ? 0b111 : 0b010;
-  if (!hasPermissions(stat, uid, gid, required)) {
+  const usable = stat.isDirectory()
+    ? directoryUsableBy(stat, uid, gid, isRoot)
+    : fileUsableBy(stat, uid, gid);
+  if (!usable) {
     throw writabilityError(target, root, uid, gid);
   }
   if (!stat.isDirectory()) return;
@@ -88,11 +109,12 @@ async function assertWritableDirectory(
   root: string,
   uid: number,
   gid: number,
+  isRoot = false,
 ): Promise<void> {
   await assertFdBeneathRoot(handle, rootPath);
   const stat = await handle.stat();
   const displayPath = await resolveFdPath(handle.fd);
-  if (!hasPermissions(stat, uid, gid, 0b111)) {
+  if (!directoryUsableBy(stat, uid, gid, isRoot)) {
     throw writabilityError(displayPath, root, uid, gid);
   }
 
@@ -127,7 +149,7 @@ async function assertWritableDirectory(
     if (childStat.isDirectory()) {
       throw new Error(`computer home ${root} changed during validation; retry the request`);
     }
-    if (!hasPermissions(childStat, uid, gid, 0b010)) {
+    if (!fileUsableBy(childStat, uid, gid)) {
       throw writabilityError(path.join(displayPath, entry.name), root, uid, gid);
     }
   }
@@ -164,7 +186,7 @@ async function assertWritableLinux(root: string, uid: number, gid: number): Prom
   }
   try {
     const rootPath = await resolveFdPath(handle.fd);
-    await assertWritableDirectory(handle, rootPath, root, uid, gid);
+    await assertWritableDirectory(handle, rootPath, root, uid, gid, true);
   } finally {
     await handle.close();
   }
@@ -172,17 +194,26 @@ async function assertWritableLinux(root: string, uid: number, gid: number): Prom
 
 /**
  * Walks the home as the computer's own user and asks the kernel what that user may
- * write. Symbolic links are skipped and nothing is created or changed. Exits 0 when
- * every directory is writable and searchable and every file is writable.
+ * use. Symbolic links are skipped and nothing is created or changed. Exits 0 when every
+ * entry passes the same rules as the metadata walk.
+ *
+ * On a folder shared from macOS or Windows this user appears as the owner of every
+ * entry, so the ownership rules pass everything there and only access itself decides.
  */
 const PROBE_SOURCE = `
 const fs = require("node:fs");
 const path = require("node:path");
-const check = (target) => {
+const check = (target, isRoot) => {
   const stat = fs.lstatSync(target);
   if (stat.isSymbolicLink()) return;
-  if (!stat.isDirectory()) return fs.accessSync(target, fs.constants.W_OK);
-  fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
+  if (!stat.isDirectory()) {
+    // The user's own read-only file is fine; see fileUsableBy.
+    if (stat.uid === process.getuid()) return;
+    return fs.accessSync(target, fs.constants.W_OK);
+  }
+  // The user's own folder below the home only has to be listable; see directoryUsableBy.
+  const own = !isRoot && stat.uid === process.getuid();
+  fs.accessSync(target, fs.constants.R_OK | fs.constants.X_OK | (own ? 0 : fs.constants.W_OK));
   for (const name of fs.readdirSync(target)) walk(path.join(target, name));
 };
 // A running computer may delete an entry between the listing and the check.
@@ -196,7 +227,7 @@ const walk = (target) => {
 try {
   const root = process.argv[1];
   if (!fs.lstatSync(root).isDirectory()) process.exit(1);
-  check(root);
+  check(root, true);
 } catch {
   process.exit(1);
 }
