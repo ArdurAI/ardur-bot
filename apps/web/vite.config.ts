@@ -27,25 +27,26 @@ import {
 
 const webPort = Number(process.env.WEB_PORT ?? 5173);
 
-// Fonts come in through CSS, which the bundler's own licence report does not follow.
-const FONT_PACKAGES = [
+// These come in through CSS, which the bundler's own licence report does not follow.
+const CSS_PACKAGES = [
   "@fontsource-variable/instrument-sans",
   "@fontsource/ibm-plex-mono",
   "@fontsource/instrument-serif",
+  "tailwindcss",
 ];
 
-/** The project's own licence and notice, and the font licences, for `dist/licenses`. */
+/** The project's own licence and notice, and the CSS packages' licences, for `dist/licenses`. */
 function licenceFiles(): Array<{ fileName: string; source: string }> {
   const root = path.resolve(import.meta.dirname, "../..");
   const require = createRequire(import.meta.url);
-  const fonts = FONT_PACKAGES.map((name) => {
+  const css = CSS_PACKAGES.map((name) => {
     const folder = path.dirname(require.resolve(`${name}/package.json`));
     return `${name}\n\n${readFileSync(path.join(folder, "LICENSE"), "utf8").trim()}\n`;
   }).join("\n----------\n\n");
   return [
     { fileName: "licenses/LICENSE.txt", source: readFileSync(path.join(root, "LICENSE"), "utf8") },
     { fileName: "licenses/NOTICE.txt", source: readFileSync(path.join(root, "NOTICE"), "utf8") },
-    { fileName: "licenses/fonts.txt", source: fonts },
+    { fileName: "licenses/fonts-and-css.txt", source: css },
   ];
 }
 const DESKTOP_STACK_PROBE_PATH = "/.well-known/ardurbot-desktop-stack";

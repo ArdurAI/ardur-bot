@@ -40,7 +40,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --gid 1000 ardurbot \
   && useradd --uid 1000 --gid ardurbot --create-home --shell /bin/bash ardurbot \
-  && mkdir -p /etc/ardurbot/fluxbox \
+  && mkdir -p /etc/ardurbot/fluxbox /usr/share/doc/ardur \
   && printf '%s\n' '#!/bin/sh' 'exec xsetroot -solid "#111113" "$@"' > /usr/bin/fbsetbg \
   && chmod +x /usr/bin/fbsetbg \
   && ln -sfn /bin/true /usr/bin/xmessage
