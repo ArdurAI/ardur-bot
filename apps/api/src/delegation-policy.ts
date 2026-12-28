@@ -2,15 +2,17 @@ import { canBotRun, modelCredentialDto, requestedBotPin } from "@ardurbot/adapte
 import type { Actor, LocalityPolicy, RuntimePin } from "@ardurbot/contracts";
 import { LocalityPolicySchema, RuntimePinSchema } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
-import { findBoundModelCredential, findDefaultModelCredential } from "@ardurbot/db";
+import { findBoundModelCredential, findDefaultModelCredential, scopedLookup } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "./router.js";
 
 export async function getModelDestinations(prisma: PrismaClient, actor: Actor, botId?: string) {
   const row = botId
-    ? await prisma.bot.findFirstOrThrow({
-        where: { id: botId, spaceId: actor.spaceId, userId: actor.userId },
-      })
+    ? await scopedLookup(
+        prisma.bot.findFirstOrThrow({
+          where: { id: botId, spaceId: actor.spaceId, userId: actor.userId },
+        }),
+      )
     : await prisma.space.findUniqueOrThrow({ where: { id: actor.spaceId } });
   return LocalityPolicySchema.parse(row.allowedModelDestinations ?? { mode: "any" });
 }
@@ -34,10 +36,12 @@ export async function setModelDestinations(
   } as const;
   const bots = input.botId
     ? [
-        await prisma.bot.findFirstOrThrow({
-          where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId },
-          include: overrides,
-        }),
+        await scopedLookup(
+          prisma.bot.findFirstOrThrow({
+            where: { id: input.botId, spaceId: actor.spaceId, userId: actor.userId },
+            include: overrides,
+          }),
+        ),
       ]
     : await prisma.bot.findMany({
         where: { spaceId: actor.spaceId, archivedAt: null },

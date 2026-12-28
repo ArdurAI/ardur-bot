@@ -507,7 +507,7 @@ describe("followThreadEvents", () => {
 });
 
 describe("finalizeComputerControlRelease", () => {
-  it("clears the matching lease and appends its release event in one transaction", async () => {
+  it.each([false, true])("releases control and notifies once, conflict=%s", async (conflict) => {
     const fanout = new TestFanout();
     const publish = vi.spyOn(fanout, "publish");
     const tx = {
@@ -531,10 +531,10 @@ describe("finalizeComputerControlRelease", () => {
         }),
       },
     };
-    const prisma = {
-      message: { findUnique: vi.fn().mockResolvedValue(null) },
-      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-    } as unknown as PrismaClient;
+    const transaction = vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx));
+    if (conflict)
+      transaction.mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
+    const prisma = { $transaction: transaction } as unknown as PrismaClient;
 
     await expect(
       finalizeComputerControlRelease(
@@ -552,6 +552,11 @@ describe("finalizeComputerControlRelease", () => {
       ),
     ).resolves.toEqual({ runId: "run-1" });
 
+    expect(transaction).toHaveBeenCalledTimes(conflict ? 2 : 1);
+    expect(tx.computer.updateMany).toHaveBeenCalledOnce();
+    expect(tx.run.updateMany).toHaveBeenCalledOnce();
+    expect(tx.event.create).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledOnce();
     expect(tx.computer.updateMany).toHaveBeenCalledWith({
       where: {
         id: "computer-1",

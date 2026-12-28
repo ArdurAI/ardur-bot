@@ -40,12 +40,13 @@ type PlanDispatchDeps = Pick<ExecutorDeps, "prisma" | "events" | "jobs"> & {
   resolveDelegationPin?: DelegationResolver;
 };
 
+class PlanStepClaimLostError extends Error {}
+
 /**
  * Hands out every ready plan step exactly once. Readiness is recomputed from
  * the stored rows on each call, so a restart simply re-runs this: steps whose
- * dispatch committed are marked and skipped, and a crash between the handoff
- * and the marker is recovered through the message nonce, which names the step
- * and the plan revision it was dispatched under.
+ * dispatch committed are marked and skipped. The message nonce can recover
+ * an existing unmarked handoff for the same step and plan revision.
  */
 export async function dispatchReadyGoalPlanSteps(
   deps: PlanDispatchDeps,
@@ -239,7 +240,8 @@ export async function dispatchReadyGoalPlanSteps(
           delegationId: admitted.record.id,
           at: new Date(),
         });
-        if (!marked) return { skipped: true } as const;
+        // Returning normally would leave the queued run for the reconciler.
+        if (!marked) throw new PlanStepClaimLostError();
         const event = await appendEventInTransaction(tx, {
           spaceId: run.spaceId,
           threadId: run.threadId,
@@ -257,7 +259,10 @@ export async function dispatchReadyGoalPlanSteps(
         await touchGroupUpdatedAt(tx, goal.groupId);
         return { ok: true, runId: nextRun.id, eventSeq: event.seq } as const;
       }, DELEGATION_ADMISSION_TRANSACTION),
-    ).catch(delegationFailure);
+    ).catch((error: unknown) => {
+      if (error instanceof PlanStepClaimLostError) return { skipped: true } as const;
+      return delegationFailure(error);
+    });
     if ("ok" in committed && committed.ok) {
       dispatched += 1;
       await deps.events.notify(run.threadId, committed.eventSeq).catch((error) => {

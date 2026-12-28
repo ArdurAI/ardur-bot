@@ -33,6 +33,17 @@ const PRISMA_CLIENT_FILES = [
   "runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs",
 ];
 
+/** Runs before each service entry, so sign-in flows are in the bundle and registered. */
+export const SERVICE_PRELUDE = "packages/adapters/src/bundled-oauth-flows.ts";
+
+/** A sign-in flow the prelude pulls in; its absence means sign-in would fail in the bundle. */
+const OAUTH_FLOW_INPUT = "/pi-ai/dist/auth/oauth/openai-codex.js";
+
+/** The module each service bundle starts from: the prelude, then the service itself. */
+export function serviceEntrySource(entry) {
+  return `import "./${SERVICE_PRELUDE}";\nimport "./${entry}";\n`;
+}
+
 export function serviceBundlePlan() {
   return {
     entries: ["api.mjs", "worker.mjs"],
@@ -230,7 +241,12 @@ export async function bundleServices() {
   for (const [entry, outfile] of entries) {
     const result = await build({
       absWorkingDir: repoRoot,
-      entryPoints: [entry],
+      stdin: {
+        contents: serviceEntrySource(entry),
+        resolveDir: repoRoot,
+        sourcefile: `${outfile}.entry.ts`,
+        loader: "ts",
+      },
       outfile: path.join(servicesDir, outfile),
       bundle: true,
       format: plan.format,
@@ -259,6 +275,9 @@ export async function bundleServices() {
       ],
       logLevel: "warning",
     });
+    if (!Object.keys(result.metafile.inputs).some((input) => input.endsWith(OAUTH_FLOW_INPUT))) {
+      throw new Error(`${outfile} does not contain the sign-in flows; sign-in would fail.`);
+    }
     for (const output of Object.values(result.metafile.outputs)) {
       for (const imported of output.imports) {
         if (!imported.external) continue;
