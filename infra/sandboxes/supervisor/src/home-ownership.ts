@@ -10,6 +10,15 @@ function hasPermissions(stat: Stats, uid: number, gid: number, required: number)
   return ((stat.mode >> shift) & required) === required;
 }
 
+/**
+ * A file passes when the user owns it, whatever its mode. Tools make their own files
+ * read-only on purpose (git stores every object as 0444), and the owner can change the
+ * mode again, so such a file is no sign that the home belongs to someone else.
+ */
+function fileUsableBy(stat: Stats, uid: number, gid: number): boolean {
+  return stat.uid === uid || hasPermissions(stat, uid, gid, 0b010);
+}
+
 function isMissingOrNotDirectory(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR";
@@ -70,8 +79,10 @@ async function assertWritableEntry(
     throw new Error(`computer home ${root} must be a directory`);
   }
 
-  const required = stat.isDirectory() ? 0b111 : 0b010;
-  if (!hasPermissions(stat, uid, gid, required)) {
+  const usable = stat.isDirectory()
+    ? hasPermissions(stat, uid, gid, 0b111)
+    : fileUsableBy(stat, uid, gid);
+  if (!usable) {
     throw writabilityError(target, root, uid, gid);
   }
   if (!stat.isDirectory()) return;
@@ -127,7 +138,7 @@ async function assertWritableDirectory(
     if (childStat.isDirectory()) {
       throw new Error(`computer home ${root} changed during validation; retry the request`);
     }
-    if (!hasPermissions(childStat, uid, gid, 0b010)) {
+    if (!fileUsableBy(childStat, uid, gid)) {
       throw writabilityError(path.join(displayPath, entry.name), root, uid, gid);
     }
   }
@@ -181,7 +192,11 @@ const path = require("node:path");
 const check = (target) => {
   const stat = fs.lstatSync(target);
   if (stat.isSymbolicLink()) return;
-  if (!stat.isDirectory()) return fs.accessSync(target, fs.constants.W_OK);
+  if (!stat.isDirectory()) {
+    // The user's own read-only file is fine; see fileUsableBy.
+    if (stat.uid === process.getuid()) return;
+    return fs.accessSync(target, fs.constants.W_OK);
+  }
   fs.accessSync(target, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
   for (const name of fs.readdirSync(target)) walk(path.join(target, name));
 };
