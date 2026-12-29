@@ -81,6 +81,9 @@ request numbers are in brackets.
   the bot stopped answering (#477).
 - A bot is no longer stopped after two minutes while its model is still thinking or writing a long
   file. A model on your own computer gets ten minutes to start answering (#478).
+- Slack: without a team bot, the app no longer posts its introduction or an invitation for each
+  message in a channel. Personal bots answer direct messages there (#479).
+- The messaging settings say why a change was refused, and describe groups in words (#480).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
