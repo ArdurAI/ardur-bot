@@ -1272,7 +1272,19 @@ describe("customization service boundaries", () => {
       name: "fixture",
       marketplaceId: (added as Record<string, unknown>).id,
     });
-    expect(missing).toMatchObject({ status: 400, code: "BAD_REQUEST" });
+    expect(missing).toMatchObject({
+      status: 400,
+      message: "The plugin's folder was not found in the marketplace.",
+    });
+    const latin = {
+      ...file("marketplace.json", ""),
+      content: Buffer.from([0xe9]).toString("base64"),
+    };
+    await refused(
+      add,
+      { files: [latin] },
+      "marketplace.json is not UTF-8 text. Save it as UTF-8 and try again.",
+    );
 
     const skills = "customizationSkills/import";
     await refused(

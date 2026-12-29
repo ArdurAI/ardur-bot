@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { GitOperationError, GitTransport, validateGitRemote } from "@ardurbot/adapters";
@@ -15,7 +15,7 @@ export async function fetchMarketplaceGit(
   if (remote.protocol !== "https") throw new Error("Use an HTTPS marketplace repository URL.");
   if (!/^[A-Za-z0-9][A-Za-z0-9_./-]{0,180}$/.test(ref) || ref.includes(".."))
     throw new Error("The plugin reference is invalid.");
-  const root = await mkdtemp(path.join(os.tmpdir(), "ardur-marketplace-"));
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "ardur-marketplace-"));
   const transport = new GitTransport({ root, remote });
   const signal = AbortSignal.timeout(30_000);
   try {

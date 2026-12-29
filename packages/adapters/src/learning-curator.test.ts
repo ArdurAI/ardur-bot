@@ -205,6 +205,7 @@ it("links a routine to the skill it calls, not to a shorter name inside it", () 
   expect(routineUsesSkill("/Fold napkins for six", "Fold", catalog)).toBe(false);
   expect(routineUsesSkill("/Fold the towels", "Fold", catalog)).toBe(true);
   expect(routineUsesSkill("Then @Fold the towels", "Fold", catalog)).toBe(true);
+  expect(routineUsesSkill("Then @Fold napkins", "Fold", catalog)).toBe(false);
 });
 
 it("does not let a skill the bot cannot use hide the one its routine calls", async () => {

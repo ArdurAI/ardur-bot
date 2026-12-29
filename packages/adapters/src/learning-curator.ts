@@ -165,7 +165,7 @@ export async function saveCuratorProposal(
 /** Whether a routine calls this skill. The catalog decides between names that contain each other. */
 export function routineUsesSkill(prompt: string, name: string, catalog: readonly string[]) {
   return [
-    ...extractRoutineSkillMentions(prompt, [name]),
+    ...extractRoutineSkillMentions(prompt, [...catalog, name]),
     extractForcedSkillName(prompt, [...catalog, name])?.name,
   ].some((found) => found?.toLowerCase() === name.trim().toLowerCase());
 }

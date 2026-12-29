@@ -268,6 +268,22 @@ describe("skill prompt helpers", () => {
     expect(extractRoutineSkillMentions("Run @Daily standup, then post to Slack")).toEqual([
       "Daily standup",
     ]);
+    const names = ["Fold", "Fold napkins"];
+    expect(extractRoutineSkillMentions("First @Fold napkins, then greet", names)).toEqual([
+      "Fold napkins",
+    ]);
+    expect(extractRoutineSkillMentions("@Fold napkins and @Fold towels", names)).toEqual([
+      "Fold napkins",
+      "Fold",
+    ]);
+    for (const mark of [":", ";", "!", "?", ")"])
+      expect(extractRoutineSkillMentions(`@Fold napkins${mark} six guests`, names)).toEqual([
+        "Fold napkins",
+      ]);
+    expect(extractForcedSkillName("/Fold: six guests", names)).toEqual({
+      name: "Fold",
+      rest: "six guests",
+    });
     expect(extractRoutineSkillMentions("ping @everyone then @Weekly review")).toEqual([
       "Weekly review",
     ]);

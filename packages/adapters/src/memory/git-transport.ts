@@ -34,7 +34,7 @@ export function validateGitRemote(
     !allowedHosts.includes(url.hostname)
   )
     throw new Error(
-      `Use the address of a repository, such as https://${allowedHosts[0]}/owner/name, without credentials.`,
+      `Use the address of a repository, such as https://${allowedHosts[0] ?? "github.com"}/owner/name, without credentials.`,
     );
   if (url.protocol === "ssh:" && url.username !== "git")
     throw new Error("Use an SSH repository URL starting with ssh://git@.");
