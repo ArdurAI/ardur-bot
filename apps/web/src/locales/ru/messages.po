@@ -2983,6 +2983,7 @@ msgstr "Не удалось связать этот пункт доски."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/SettingsOverlay.tsx
 msgid "Could not load"
 msgstr "Не удалось загрузить"
 
@@ -6552,6 +6553,7 @@ msgid "No reviewer model yet."
 msgstr "Проверяющая модель ещё не выбрана."
 
 #: src/components/composer/RoutinesPanel.tsx
+#: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 msgstr "Пока нет рутин; рутина запускает этого бота по расписанию или при наступлении события."
 

@@ -2983,6 +2983,7 @@ msgstr "해당 보드 항목을 연결할 수 없습니다."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/SettingsOverlay.tsx
 msgid "Could not load"
 msgstr "불러올 수 없음"
 
@@ -6552,6 +6553,7 @@ msgid "No reviewer model yet."
 msgstr ""
 
 #: src/components/composer/RoutinesPanel.tsx
+#: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 msgstr "아직 루틴이 없습니다. 루틴은 일정이나 이벤트가 발생하면 이 봇을 실행합니다."
 

@@ -4420,6 +4420,14 @@ export function ShellPage({
                             setPanel("routine");
                           }}
                         />
+                        {activeRoutines.length === 0 ? (
+                          <p className="px-2.5 text-sm text-muted-foreground">
+                            <Trans>
+                              No routines yet; a routine runs this bot on a schedule or when an
+                              event arrives.
+                            </Trans>
+                          </p>
+                        ) : null}
                         {activeRoutines.map((routine) => (
                           <RoutineListRow
                             key={routine.id}
