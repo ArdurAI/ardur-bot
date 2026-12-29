@@ -1,3 +1,5 @@
+import { lstat, readFile, realpath } from "node:fs/promises";
+import path from "node:path";
 import type { BoardScope } from "@ardurbot/adapters";
 import {
   BoardService,
@@ -77,6 +79,34 @@ export function boardCloseRetry(
     }),
   );
 }
+const BOARD_EXPORT_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/;
+const BOARD_EXPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The text of a board export, so a browser can save it. On a server install the path alone
+ * names a file the person cannot reach. Only a file this space's own export step wrote is read:
+ * a regular file with a generated name, directly inside the space's export folder under the
+ * data directory. Anything else, or a file too large to send, returns nothing and the path
+ * stands on its own, as before.
+ */
+export async function boardExportContent(
+  dataDir: string,
+  spaceId: string,
+  file: string,
+): Promise<string | undefined> {
+  try {
+    if (!BOARD_EXPORT_NAME.test(path.basename(file))) return undefined;
+    const folder = await realpath(path.join(dataDir, "board-exports", spaceId));
+    const resolved = await realpath(file);
+    if (path.dirname(resolved) !== folder) return undefined;
+    const stat = await lstat(resolved);
+    if (!stat.isFile() || stat.size > BOARD_EXPORT_MAX_BYTES) return undefined;
+    return await readFile(resolved, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 export function createBoard(deps: RouterDeps) {
   const pendingSends = new Set<string>();
   const service = new BoardService({

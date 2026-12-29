@@ -4128,8 +4128,10 @@ msgstr "Done when (one per line)"
 msgid "Done: {title}"
 msgstr "Done: {title}"
 
+#. placeholder {0}: exportName(exportPath)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
+#: src/pages/board/Board.tsx
 msgid "Download {0}"
 msgstr "Download {0}"
 

@@ -38,6 +38,17 @@ import { ItemForm } from "./ItemForm";
 export { BoardColumns } from "./BoardColumns";
 
 const empty: BoardSnapshot = { items: [], readyIds: [], blockedIds: [] };
+
+const exportName = (file: string) => file.split(/[\\/]/).pop() ?? "board.jsonl";
+/** A server install's export path is on the server; this saves the same text in the browser. */
+function saveExport(file: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = exportName(file);
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 /** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
 function LocalTime({ value }: { value: string }) {
   const date = new Date(value);
@@ -95,6 +106,7 @@ export function Board({
   const [botId, setBotId] = useState(bots[0]?.id ?? "");
   const [view, setView] = useState("board");
   const [exportPath, setExportPath] = useState("");
+  const [exportContent, setExportContent] = useState<string | undefined>();
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [optimistic, setOptimistic] = useState<WorkItem | null>(null);
   const [undo, setUndo] = useState<{
@@ -144,6 +156,7 @@ export function Board({
     setNewItem(false);
     setEditing(false);
     setExportPath("");
+    setExportContent(undefined);
     setProblem(null);
     setSelectionProblem(null);
     setError("");
@@ -385,7 +398,11 @@ export function Board({
               variant="ghost"
               disabled={busy}
               onClick={() =>
-                void act(async () => setExportPath((await rpc.board.export({ workspaceId })).path))
+                void act(async () => {
+                  const exported = await rpc.board.export({ workspaceId });
+                  setExportPath(exported.path);
+                  setExportContent(exported.content);
+                })
               }
             >
               <Trans>Export</Trans>
@@ -435,7 +452,21 @@ export function Board({
           </Button>
         </div>
       ) : null}
-      {exportPath ? <output className="my-2 block break-all text-sm">{exportPath}</output> : null}
+      {exportPath ? (
+        <output className="my-2 block break-all text-sm">
+          {exportPath}
+          {exportContent !== undefined ? (
+            <>
+              {" "}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveExport(exportPath, exportContent)}
+              >{t`Download ${exportName(exportPath)}`}</Button>
+            </>
+          ) : null}
+        </output>
+      ) : null}
       {loaded && !workspace && !error && !problem ? (
         <div className="space-y-2">
           <p>

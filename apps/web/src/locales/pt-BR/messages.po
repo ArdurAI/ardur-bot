@@ -4128,8 +4128,10 @@ msgstr "Critérios de conclusão (um por linha)"
 msgid "Done: {title}"
 msgstr "Concluído: {title}"
 
+#. placeholder {0}: exportName(exportPath)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
+#: src/pages/board/Board.tsx
 msgid "Download {0}"
 msgstr "Baixar {0}"
 

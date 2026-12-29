@@ -256,7 +256,7 @@ import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-sec
 import { createAgentSkillsService } from "./agent-skills.js";
 import { aiConsentStatus, allowAiConsent } from "./ai-consent.js";
 import { createOwnedArtifact, getOwnedArtifact, getSpaceArtifact } from "./artifacts.js";
-import { boardCall, boardOwnerRun, createBoard } from "./board.js";
+import { boardCall, boardExportContent, boardOwnerRun, createBoard } from "./board.js";
 import { updateOwnerBoardItem } from "./board-update.js";
 import { botModelPinUpdate } from "./bot-model-pin.js";
 import {
@@ -6616,9 +6616,17 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         ),
       ),
       export: authed.board.export.handler(({ context, input }) =>
-        boardCall(async () =>
-          (await board.service.provider(context.actor, input.workspaceId)).export(),
-        ),
+        boardCall(async () => {
+          const exported = await (
+            await board.service.provider(context.actor, input.workspaceId)
+          ).export();
+          const content = await boardExportContent(
+            deps.dataDir,
+            context.actor.spaceId,
+            exported.path,
+          );
+          return content === undefined ? exported : { ...exported, content };
+        }),
       ),
       link: authed.board.link.handler(({ context, input }) =>
         boardCall(async () => {
