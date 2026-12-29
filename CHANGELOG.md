@@ -80,7 +80,7 @@ request numbers are in brackets.
   bot, the message says how to raise it. Before, Ollama silently cut the bot's instructions and
   the bot stopped answering (#477).
 - A bot is no longer stopped after two minutes while its model is still thinking or writing a long
-  file. A model on your own computer gets ten minutes to start answering.
+  file. A model on your own computer gets ten minutes to start answering (#478).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
