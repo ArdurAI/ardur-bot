@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
@@ -16,6 +16,7 @@ import {
   LocalModeController,
   localResetFailure,
   localServiceLaunch,
+  packagedServiceFolder,
   resetMoveFailure,
 } from "./local-mode.js";
 import type { EmbeddedPostgresLike, EmbeddedPostgresOptions } from "./local-postgres.js";
@@ -1146,7 +1147,12 @@ function psDeniedReason(): string | null {
 describe("packaged and unpackaged service launch", () => {
   it("starts packaged services from api.mjs and worker.mjs with the loader and NODE_PATH", async () => {
     const root = await userData();
-    const spawned: { command: string; args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    const spawned: {
+      command: string;
+      args: string[];
+      env: NodeJS.ProcessEnv;
+      cwd: SpawnOptions["cwd"];
+    }[] = [];
     const controller = new LocalModeController(
       harness(root, {
         packaged: true,
@@ -1156,7 +1162,7 @@ describe("packaged and unpackaged service launch", () => {
         portAvailable: async () => true,
         postgresFactory: () => runningPostgres(),
         spawn: (command, args, options) => {
-          spawned.push({ command, args, env: options.env ?? {} });
+          spawned.push({ command, args, env: options.env ?? {}, cwd: options.cwd });
           return fakeChild();
         },
       }),
@@ -1171,7 +1177,16 @@ describe("packaged and unpackaged service launch", () => {
       expect(child?.args).toEqual(["--import", loader, path.join(services, entry)]);
       expect(child?.env.ELECTRON_RUN_AS_NODE).toBe("1");
       expect(child?.env.NODE_PATH).toBe(path.join(services, "modules"));
+      expect(child?.cwd).toBe("/");
     }
+  });
+
+  it("starts packaged services in the system's root folder", () => {
+    for (const platform of ["darwin", "linux"] as const)
+      expect(packagedServiceFolder(platform, {}, "/tmp/.mount_Ardur/ardur")).toBe("/");
+    const installed = "D:\\Apps\\Ardur\\Ardur.exe";
+    expect(packagedServiceFolder("win32", { SystemRoot: "C:\\Windows" }, installed)).toBe("C:\\");
+    expect(packagedServiceFolder("win32", {}, installed)).toBe("D:\\");
   });
 
   it("keeps tsx for an unpackaged checkout", () => {

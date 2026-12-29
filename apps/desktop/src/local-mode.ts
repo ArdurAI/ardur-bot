@@ -147,6 +147,20 @@ export function migrationsDir(input: {
   return path.resolve(input.appPath, "..", "..", "packages", "db", "prisma", "migrations");
 }
 
+/**
+ * Where the packaged services start. They look for `.env` and a job queue config from their
+ * working folder upwards, so it must have no parent that another project or user can write to:
+ * not the folder the app was opened from, and not the app's own, which an AppImage mounts in /tmp.
+ */
+export function packagedServiceFolder(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  execPath: string,
+): string {
+  if (platform !== "win32") return "/";
+  return path.win32.parse(env.SystemRoot || env.WINDIR || execPath).root;
+}
+
 /** `--import` takes a module specifier: a Windows path such as `D:\x` is read as a URL with scheme `d:`. */
 export function localServiceLaunch(input: {
   service: ServiceName;
@@ -733,6 +747,9 @@ export class LocalModeController {
     });
     if (launch.nodePath) env.NODE_PATH = launch.nodePath;
     const child = this.deps.spawn(launch.command, launch.args, {
+      cwd: this.deps.packaged
+        ? packagedServiceFolder(this.deps.platform, this.deps.env, this.deps.execPath)
+        : undefined,
       shell: false,
       windowsHide: true,
       detached: this.deps.platform !== "win32",
