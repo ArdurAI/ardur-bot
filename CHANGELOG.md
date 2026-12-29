@@ -76,6 +76,11 @@ request numbers are in brackets.
 - When a model server cannot be used, the message says why and what to check (#469). The list of
   allowed hosts refuses an entry that would open nothing, and says what an entry looks like
   (#470).
+- Bots on Ollama now use the context length that Ollama really provides. If it is too small for a
+  bot, the message says how to raise it. Before, Ollama silently cut the bot's instructions and
+  the bot stopped answering (#477).
+- A bot is no longer stopped after two minutes while its model is still thinking or writing a long
+  file. A model on your own computer gets ten minutes to start answering.
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
