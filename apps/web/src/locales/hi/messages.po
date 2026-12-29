@@ -2846,6 +2846,7 @@ msgstr ""
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/McpConfigEditor.tsx
+#: src/pages/customize/PluginsPage.tsx
 msgid "Could not complete this action."
 msgstr ""
 
@@ -9580,6 +9581,10 @@ msgstr "कार्यस्थान सहेजा नहीं जा स�
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The workspace is too large to save."
 msgstr "कार्यस्थान सहेजने के लिए बहुत बड़ा है।"
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "The ZIP is too large."
+msgstr ""
 
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx

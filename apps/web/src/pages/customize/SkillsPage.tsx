@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import { FileText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
+import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import { LearningInbox } from "../LearningInbox";
 import type { SettingsPageProps } from "../settings-types";
@@ -37,7 +38,7 @@ export default function SkillsPage({
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ message?: string } | null>(null);
   const upload = useRef<HTMLInputElement>(null);
   const refresh = useCallback(async (isActive: () => boolean = () => true) => {
     const [rows, manifest] = await Promise.all([
@@ -47,12 +48,12 @@ export default function SkillsPage({
     if (!isActive()) return;
     setSkills(rows);
     setCatalog(manifest);
-    setFailed(false);
+    setFailed(null);
   }, []);
   useEffect(() => {
     let active = true;
     void refresh(() => active).catch(() => {
-      if (active) setFailed(true);
+      if (active) setFailed({});
     });
     return () => {
       active = false;
@@ -60,12 +61,12 @@ export default function SkillsPage({
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await run();
       await refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed({ message: actionMessage(error, "") });
     } finally {
       setBusy(false);
     }
@@ -121,9 +122,9 @@ export default function SkillsPage({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file)
+          if (file && file.size > 9_000_000) setFailed({ message: t`The ZIP is too large.` });
+          else if (file)
             void action(async () => {
-              if (file.size > 9_000_000) throw new Error("The ZIP is too large.");
               const bytes = new Uint8Array(await file.arrayBuffer());
               let binary = "";
               for (let offset = 0; offset < bytes.length; offset += 8192)
@@ -132,7 +133,12 @@ export default function SkillsPage({
             });
         }}
       />
-      {failed ? <PageError retry={() => void refresh().catch(() => setFailed(true))} /> : null}
+      {failed ? (
+        <PageError
+          message={failed.message}
+          retry={() => void refresh().catch(() => setFailed({}))}
+        />
+      ) : null}
       {tab === "yours" ? (
         groups.map((group) => {
           const entries = rows.filter((row) => row.kind === group.kind);

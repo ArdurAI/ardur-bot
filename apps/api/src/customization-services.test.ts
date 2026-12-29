@@ -20,6 +20,7 @@ import { createCustomizationRoutes } from "./customization-routes.js";
 import { createCustomizationSkills, customizationCatalog } from "./customization-skills.js";
 import { authorizeHostMcp } from "./host-mcp-authorization.js";
 import { configDiff, createMcpSettings, parseServerConfig } from "./mcp-settings.js";
+import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
@@ -1137,7 +1138,18 @@ describe("customization service boundaries", () => {
       env: { TOKEN: true },
     });
     expect(JSON.stringify(f.tables)).not.toContain("fixture-private-token");
-    await expect(f.plugins.removeMarketplace(actor, marketplace.id)).rejects.toThrow();
+    await expect(f.plugins.removeMarketplace(actor, marketplace.id)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Uninstall this marketplace's plugins first.",
+    });
+    const second = await f.plugins.preview(actor, {
+      name: "fixture",
+      marketplaceId: marketplace.id,
+    });
+    await expect(f.plugins.install(actor, second.id)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "A plugin with that name is already installed.",
+    });
     await f.plugins.uninstall(actor, plugin.id);
     expect(f.tables.mcpServer).toEqual([]);
     await f.plugins.removeMarketplace(actor, marketplace.id);
@@ -1194,5 +1206,99 @@ describe("customization service boundaries", () => {
     expect(f.tables.pluginInstall).toEqual([]);
     expect(f.tables.agentSkill).toEqual([]);
     expect(f.tables.mcpServer).toEqual([]);
+  });
+  it("says why a marketplace, a plugin or a skill could not be added", async () => {
+    const f = await fixture();
+    const handler = new RPCHandler(createCustomizationRoutes(f.deps));
+    const call = async (procedure: string, input: unknown) => {
+      const { response } = await handler.handle(
+        new Request(`https://app.example.test/rpc/${procedure}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ json: input }),
+        }),
+        { prefix: "/rpc", context: { actor } },
+      );
+      const body = (await response!.json()) as { json: Record<string, unknown> };
+      return { status: response!.status, ...body.json };
+    };
+    const file = (path: string, value: unknown) => ({
+      path,
+      content: Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString(
+        "base64",
+      ),
+    });
+    const market = (name: string, source: string) => [
+      file("marketplace.json", {
+        name,
+        owner: { name: "Fixture publisher" },
+        plugins: [{ name: "fixture", source }],
+      }),
+    ];
+    const refused = async (procedure: string, input: unknown, message: string, status = 400) =>
+      expect(await call(procedure, input)).toMatchObject({ status, message });
+
+    const add = "plugins/addMarketplace";
+    await refused(
+      add,
+      { files: [file("notes.txt", "x")] },
+      "Choose a marketplace containing marketplace.json.",
+    );
+    await refused(
+      add,
+      { files: [file("marketplace.json", "{")] },
+      "The plugin manifest is not valid JSON.",
+    );
+    await refused(add, { url: "tea" }, "Enter an HTTPS or SSH repository URL.");
+    await refused(
+      add,
+      { url: "https://example.test/owner/name" },
+      "Use the address of a repository, such as https://github.com/owner/name, without credentials.",
+    );
+    await refused(
+      add,
+      { url: "ssh://git@github.com/owner/name" },
+      "Use an HTTPS marketplace repository URL.",
+    );
+    const added = await call(add, { files: market("fixture-market", "./missing") });
+    expect(added).toMatchObject({ status: 200, name: "fixture-market" });
+    await refused(
+      add,
+      { files: market("fixture-market", "./missing") },
+      "A marketplace with that name is already added.",
+      409,
+    );
+    const missing = await call("plugins/preview", {
+      name: "fixture",
+      marketplaceId: (added as Record<string, unknown>).id,
+    });
+    expect(missing).toMatchObject({ status: 400, code: "BAD_REQUEST" });
+
+    const skills = "customizationSkills/import";
+    await refused(
+      skills,
+      { zip: Buffer.from("not a zip").toString("base64") },
+      "Choose a valid ZIP, MCPB, or DXT bundle.",
+    );
+    await refused(
+      skills,
+      { files: [file("notes.txt", "x")] },
+      "Choose a folder or ZIP containing up to 50 SKILL.md files.",
+    );
+    const skill = [file("SKILL.md", "---\nname: Fold\ndescription: Fold napkins\n---\nFold.")];
+    expect(await call(skills, { files: skill })).toMatchObject({ status: 200 });
+    await refused(skills, { files: skill }, 'A skill with the name "Fold" already exists.', 409);
+  });
+  it("keeps the text of an unexpected failure to itself", async () => {
+    const denied = Object.assign(new Error("EACCES: permission denied, open '/private/data'"), {
+      code: "EACCES",
+    });
+    await expect(
+      readableCheck(() => {
+        throw denied;
+      }),
+    ).rejects.toBe(denied);
+    const internal = new TypeError("undefined is not a function");
+    await expect(readableCheck(() => Promise.reject(internal))).rejects.toBe(internal);
   });
 });
