@@ -41,9 +41,16 @@ export function buildApprovalAskBlock(
         /secret|password|credential|authorization|(?:^|_)(?:api_?key|token)(?:$|_)/i.test(key) &&
         typeof item === "string" &&
         item
+      ) {
+        // A sentence or a command under a secret name must not blank out the same text elsewhere.
+        if (!/\s/.test(item.trim()) && isSecretName(key)) hidden.push(item);
+      } else if (
+        typeof item === "string" &&
+        item.length >= 8 &&
+        !/\s/.test(item) &&
+        isSecretName(key)
       )
         hidden.push(item);
-      else if (typeof item === "string" && item.length >= 8 && isSecretName(key)) hidden.push(item);
       else if (typeof item === "object") collect(item, depth + 1);
     }
   }
@@ -123,7 +130,7 @@ export function buildApprovalAskBlock(
       ),
       MAX_APPROVAL_SUMMARY_LENGTH,
     ),
-    detail: detail || undefined,
+    detail: visible(detail) || undefined,
     ...(arrayDetail ? { preformatted: true } : {}),
     status: "pending",
     actions: preview
@@ -146,8 +153,21 @@ export function buildApprovalAskBlock(
   };
 }
 
+/** Marks that reverse the reading direction can make a file name look like another one. */
+function visible(text: string): string {
+  return text.replace(
+    /[\u202a-\u202e\u2066-\u2069]/g,
+    (mark) => `\\u${mark.charCodeAt(0).toString(16)}`,
+  );
+}
+
 const SECRET_ARGUMENT =
-  /password|passwd|passphrase|passcode|secret|token|credential|authorization|cookie|bearer|jwt|(?:api|access|private|client|ssh|encryption|signing)[_-]?key|(?:^|[_-])(?:pin|otp|pwd|pass|cvv|cvc|auth|sig)(?:$|[_-])/i;
+  /password|passwd|passphrase|passcode|secret(?!ar)|token|credential|authorization|cookie|bearer|jwt|mnemonic|session[_-]?id|(?:recovery|verification|security)[_-]?code|(?:api|access|private|client|ssh|encryption|signing|account)[_-]?key|(?:^|[_-])(?:pin|otp|pwd|pass|cvv|cvc|auth|sig|ssn)(?:$|[_-])/i;
+/** Settings about a secret, and marks for the next page of a list. */
+const ABOUT_A_SECRET =
+  /[_-](?:type|policy|count|required|enabled)$|key[_-]id$|^max[_-]?(?:[a-z]+[_-])?tokens?$|page[_-]?token$/i;
+/** A number under such a name is an amount. */
+const AMOUNT = /(?:tokens|cookies|credentials|secrets)$/i;
 const CARD_NUMBER = /(?:^|[_-])(?:card(?:[_-]?(?:number|num|no))?|pan)$/i;
 
 /** `userPin` and `user_pin` are the same name. */
@@ -156,22 +176,36 @@ function plainName(name: string): string {
 }
 
 function isSecretName(name: string): boolean {
-  return SECRET_ARGUMENT.test(plainName(name));
+  const plain = plainName(name);
+  return SECRET_ARGUMENT.test(plain) && !ABOUT_A_SECRET.test(plain);
 }
 
 /** `{ name: "Authorization", value: "…" }` names its secret beside it. */
 function isSecretEntry(holder: unknown, key: string): boolean {
-  if (isSecretName(key)) return true;
-  if (!/^(?:value|val)$/i.test(key) || !holder || typeof holder !== "object") return false;
+  if (!holder || typeof holder !== "object") return isSecretName(key);
+  if (isSecretName(key))
+    return typeof (holder as Record<string, unknown>)[key] !== "number" || !AMOUNT.test(key);
+  if (!/^(?:value|val)$/i.test(key)) return false;
   const { name, key: label, header } = holder as Record<string, unknown>;
   return [name, label, header].some((item) => typeof item === "string" && isSecretName(item));
 }
 
 function redactApprovalText(value: string, secrets: string[]): string {
   const redacted = redactSecrets(value, secrets)
-    .replace(/(\bauthorization["']?\s*[:=]\s*["']?)[^\n"']+/gi, "$1[redacted]")
+    .replace(
+      /(\bauthorization["']?\s*[:=]\s*["']?)(?:(?:digest|hawk|aws4-hmac-sha256)\b[^\n]*|(?:[\w-]+[ \t]+)?[^\s"']+)/gi,
+      "$1[redacted]",
+    )
+    .replace(/((?<![\w-])x-[\w-]*(?:auth|key)[\w-]*\s*:\s*)[^\s"']+/gi, "$1[redacted]")
+    .replace(
+      /((?<![\w-])(?:[\w-]*[_-])?(?:pass|pwd|pin|otp|accountkey)=)[^\s"';&|]+/gi,
+      "$1[redacted]",
+    )
+    .replace(/(\/bot)\d{6,}:[\w-]{20,}/g, "$1[redacted]")
+    .replace(/\b(?:glpat-|[sr]k_live_|npm_|AIza)[\w-]{10,}/g, "[redacted]")
     .replace(/Bearer\s+\S+/gi, "[redacted]")
-    .replace(/([?&](?:[\w-]*signature|sig|key)=)[^&\s"']+/gi, "$1[redacted]")
+    .replace(/([?&](?:[\w-]*signature|sig)=)[^&\s"']+/gi, "$1[redacted]")
+    .replace(/([?&]key=)[^&\s"']{16,}/gi, "$1[redacted]")
     .replace(
       /(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^\s"']+/gi,
       "$1[redacted]",
@@ -184,11 +218,17 @@ function redactApprovalText(value: string, secrets: string[]): string {
       /(?<![\w-])((?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)/gi,
       "$1[redacted]",
     )
-    .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[redacted]@");
-  return looksLikeChatSecret(redacted.replaceAll("[redacted]", "")) ? "[redacted]" : redacted;
+    .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[redacted]@")
+    .replace(/(:\/\/)[^/\s@:]*:[^/\s@]+@/g, "$1[redacted]@");
+  // Without the names of what is already hidden: the next word is not their value.
+  const rest = redacted
+    .replace(/(?<![\w-])[\w-]+["']?(?:\s*[:=]\s*["']?|\s+|)\[redacted\]/g, "")
+    .replaceAll("[redacted]", "");
+  return looksLikeChatSecret(rest) ? "[redacted]" : redacted;
 }
 
 function redactApprovalArgument(value: string, secrets: string[], previous?: unknown): string {
+  if (/^(?:-u|--user|--proxy-user)$/.test(String(previous)) && isSignIn(value)) return "[redacted]";
   return typeof previous === "string" &&
     /^-/.test(previous) &&
     !previous.includes("=") &&
@@ -200,7 +240,7 @@ function redactApprovalArgument(value: string, secrets: string[], previous?: unk
 /** Without the `;`, `|` or `&` that ends a command, so that two commands do not look like one. */
 const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+?(?=[;|&]{0,2}(?:\s|$)))`;
 const SECRET_FLAG = new RegExp(
-  String.raw`(?<![\w-])(--?(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key))[\w-]+)(?:\s*=\s*|\s+)${VALUE}`,
+  String.raw`(?<![\w-])(--?(?!max-tokens)(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key)|(?:[\w-]*-)?(?:pin|otp|pass|pwd)(?![\w-]))[\w-]+)(?:\s*=\s*|\s+)${VALUE}`,
   "gi",
 );
 const USER_FLAG = new RegExp(
@@ -208,16 +248,21 @@ const USER_FLAG = new RegExp(
   "g",
 );
 const SHORT_PASSWORD_FLAG = new RegExp(
-  String.raw`(\b(?:mysql\w*|mariadb\w*)\b[^|;&\n]{0,400}?\s-p|\bsshpass\s+-p\s*)${VALUE}`,
+  String.raw`(\b(?:mysql\w*|mariadb\w*)\b[^|;&\n]{0,400}?\s-p|\b(?:docker|podman)\s+login\b[^|;&\n]{0,400}?\s-p\s*|\bsshpass\s+-p\s*)${VALUE}`,
   "g",
 );
+
+/** `name:password`, but not the numbers of a user and a group. */
+function isSignIn(value: string): boolean {
+  return value.includes(":") && !/^\d+:\d+$/.test(value);
+}
 
 /** A command is one string here, so a flag's value has no name of its own. */
 function redactCommandFlags(value: string): string {
   return value
     .replace(SECRET_FLAG, "$1 [redacted]")
     .replace(USER_FLAG, (match, flag: string) =>
-      match.slice(flag.length).includes(":") ? `${flag}[redacted]` : match,
+      isSignIn(match.slice(flag.length)) ? `${flag}[redacted]` : match,
     )
     .replace(SHORT_PASSWORD_FLAG, "$1[redacted]");
 }
@@ -270,7 +315,8 @@ function listArguments(
     const cut = clean.length - MAX_ARGUMENT_LENGTH;
     const value =
       cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
-    const name = redactSecrets(path.join("."), secrets).replace(/\s+/g, " ").slice(0, 200);
+    const fullName = redactSecrets(path.join("."), secrets).replace(/\s+/g, " ");
+    const name = fullName.length > 200 ? `${fullName.slice(0, 200)}…` : fullName;
     const line = `${name}: ${value.replaceAll("\n", "\n  ")}`;
     if (length + line.length > MAX_ARGUMENTS_LENGTH) {
       left++;
@@ -346,9 +392,10 @@ function integrationWritePreview(
   const shown = new Set<string>();
   let visited = 0;
   function keep(list: string[], most: number, item: string, preview: string, path: string[]) {
-    if (list.length >= most) return;
+    // A line such as "to: …" would look like an argument, so that text goes to the list instead.
+    if (list.length >= most || !preview || /^\s*[\w.-]+\s*:/m.test(preview)) return;
     list.push(preview);
-    if (preview === unmarked(item)) shown.add(pathId(path));
+    if (preview === item.trim()) shown.add(pathId(path));
   }
   function walk(value: unknown, path: string[] = [], parent = "") {
     if (!value || typeof value !== "object" || path.length > 10 || ++visited > 500) return;
@@ -364,8 +411,9 @@ function integrationWritePreview(
           DESTINATION_KEY.test(key) ||
           (/^(id|key)$/.test(key) && /parent|project|space|channel/.test(parent))
         )
-          keep(destinations, 5, item, plain(item).slice(0, 200), here);
-        if (TITLE_KEY.test(key)) keep(titles, 2, item, plain(item).slice(0, 240), here);
+          keep(destinations, 5, item, plain(item).replace(/\s+/g, " ").slice(0, 200), here);
+        if (TITLE_KEY.test(key))
+          keep(titles, 2, item, plain(item).replace(/\s+/g, " ").slice(0, 240), here);
         else if (CONTENT_KEY.test(key))
           keep(
             content,

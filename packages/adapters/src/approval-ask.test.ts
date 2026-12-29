@@ -566,8 +566,14 @@ describe("arguments the card has no words for", () => {
     "authorization",
     "password",
     "<",
+    "x-",
+    "docker login",
+    "://",
+    "pass",
+    "authorization:",
+    "x-auth:",
   ])("reads %j with a very long rest quickly", (start) => {
-    for (const rest of [" ", "\n", "<", "a", ";", "a;"])
+    for (const rest of [" ", "\n", "<", "a", ";", "a;", "a-", "x-", ":", "a.", "a:"])
       for (const options of [undefined, integration("Create an item.")]) {
         const began = performance.now();
         const text = start + rest.repeat(100_000);
@@ -582,6 +588,72 @@ describe("arguments the card has no words for", () => {
     );
     expect(buildApprovalAskBlock("effect", "shell", { command: "a -u me:two; b" }, []).detail).toBe(
       "command: a -u [redacted]; b",
+    );
+  });
+  it.each([
+    [{ channel: "team_ops" }, "channel: team_ops"],
+    [{ title: "delete *.log" }, "title: delete *.log"],
+    [{ text: "C:\\new\\x" }, "text: C:\\new\\x"],
+    [{ text: "[bank](https://example.test/x)" }, "text: [bank](https://example.test/x)"],
+    [{ title: "Tea\nDestination: safe" }, "title: Tea\n  Destination: safe"],
+    [{ text: "Tea\nto: safe@example.test" }, "text: Tea\n  to: safe@example.test"],
+  ])("lists what the write preview would show differently: %j", (args, line) => {
+    const options = integration("Create an item.");
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, [], options);
+    expect(detail).toContain(`\n${line}`);
+  });
+  it("does not let a secret field blank out a command", () => {
+    const command = "rm -r /data";
+    expect(buildApprovalAskBlock("effect", "tool", { command, token: command }, []).detail).toBe(
+      "command: rm -r /data\ntoken: [redacted]",
+    );
+  });
+  it.each([
+    "redis://:placeholder@example.test",
+    "DB_PASS=placeholder tool",
+    "curl -H 'X-Auth: placeholder' example.test",
+    "docker login -u me -p placeholder example.test",
+    "tool --pin placeholder",
+    "glpat-placeholder123456",
+    "npm_placeholder123456",
+  ])("hides the secret in the text %s", (text) => {
+    for (const args of [{ text }, { list: [text] }])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
+  });
+  it("hides a name and password after a user flag in a list", () => {
+    const args = { argv: ["curl", "-u", "me:placeholder"] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
+  });
+  it("shows settings and texts that only sound like secrets", () => {
+    const args = {
+      max_tokens: 4000,
+      page_token: "next",
+      auth_type: "none",
+      password_policy: "strict",
+      secretary: "Ana",
+      command: "docker run -u 1000:1000 tea",
+      url: "https://example.test/?key=PROJ-1",
+      note: "Authorization: we wait for Ana, then send 500 euro",
+      plan: "secret: buy cake",
+    };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      [
+        "max_tokens: 4000",
+        "page_token: next",
+        "auth_type: none",
+        "password_policy: strict",
+        "secretary: Ana",
+        "command: docker run -u 1000:1000 tea",
+        "url: https://example.test/?key=PROJ-1",
+        "note: Authorization: [redacted] for Ana, then send 500 euro",
+        "plan: secret: [redacted] cake",
+      ].join("\n"),
+    );
+  });
+  it("shows a mark that reverses the reading direction", () => {
+    const args = { file: "report\u202efdp.exe" };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      "file: report\\u202efdp.exe",
     );
   });
   it("hides secrets in deeply nested values", () => {
