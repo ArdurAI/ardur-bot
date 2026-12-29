@@ -179,6 +179,23 @@ describe("Ollama context for a run", () => {
     const larger = server({ before: 40960, loaded: 16384 });
     expect(await resolve(larger.fetch)).toMatchObject({ contextWindow: 16384 });
   });
+  it("finds a model that is loaded under another name, next to one without a length", async () => {
+    const fetch: typeof globalThis.fetch = async (url) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/api/tags")
+        return Response.json({ models: [{ name: "tea:1b", digest: "same" }] });
+      if (path === "/api/show")
+        return Response.json({ model_info: { "tea.context_length": 40960 } });
+      if (path === "/api/generate") return Response.json({ done: true });
+      return Response.json({
+        models: [
+          { name: "speech:1b", digest: "speech", context_length: 0 },
+          { name: "green-tea:1b", digest: "same", context_length: 4096 },
+        ],
+      });
+    };
+    await expect(resolve(fetch)).rejects.toThrow("room for only 4,096 tokens");
+  });
   it("says what to change when the server gives too little room", async () => {
     await expect(resolve(server({ loaded: 4096 }).fetch)).rejects.toThrow(
       "Ollama gives this model room for only 4,096 tokens, and a bot needs at least 16,384.",

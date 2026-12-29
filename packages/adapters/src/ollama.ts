@@ -17,6 +17,7 @@ const tagsSchema = z.object({
     .array(
       z.object({
         name: modelName,
+        digest: z.string().max(200).optional(),
         details: z.object({ parameter_size: z.string().max(80).optional() }).optional(),
       }),
     )
@@ -29,7 +30,14 @@ const showSchema = z.object({
 });
 const loadedSchema = z.object({
   models: z
-    .array(z.object({ name: modelName, context_length: z.number().int().positive().optional() }))
+    .array(
+      z.object({
+        name: modelName,
+        digest: z.string().max(200).optional(),
+        // Zero for models that do not chat.
+        context_length: z.number().int().nonnegative().optional(),
+      }),
+    )
     .max(500),
 });
 /** Loading a large model from disk can take a while. */
@@ -195,6 +203,7 @@ export async function showOllamaModel(
 async function loadedOllamaContext(
   baseUrl: string,
   id: string,
+  digest: string | undefined,
   signal?: AbortSignal,
   fetchImpl?: typeof fetch,
 ): Promise<number | undefined> {
@@ -209,9 +218,14 @@ async function loadedOllamaContext(
       fetchImpl,
     );
     await response.body?.cancel();
-    return loadedSchema
-      .parse(await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)))
-      .models.find((model) => model.name === id)?.context_length;
+    const { models } = loadedSchema.parse(
+      await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)),
+    );
+    // Two names for the same model share one loaded copy, listed under the name that loaded it.
+    const model =
+      models.find((entry) => entry.name === id) ??
+      models.find((entry) => digest !== undefined && entry.digest === digest);
+    return model?.context_length;
   } catch {
     // The chat request reports a server that cannot load the model.
     signal?.throwIfAborted();
@@ -227,7 +241,8 @@ export async function resolveOllamaRunModel(
   fetchImpl?: typeof fetch,
 ): Promise<OllamaModel & { contextWindow: number }> {
   const installed = await listOllamaModels(baseUrl, signal, fetchImpl);
-  if (!installed.some((model) => model.name === id)) throw new Error(OLLAMA_NOT_INSTALLED);
+  const entry = installed.find((model) => model.name === id);
+  if (!entry) throw new Error(OLLAMA_NOT_INSTALLED);
   const model = await showOllamaModel(baseUrl, id, signal, fetchImpl);
   const limit = model.contextWindow;
   if (!limit) throw new Error(OLLAMA_NO_CONTEXT_LENGTH);
@@ -236,7 +251,7 @@ export async function resolveOllamaRunModel(
     throw new Error(
       `This model can read only ${tokens(limit)} tokens at a time, and a bot needs at least ${tokens(OLLAMA_MIN_CONTEXT)}. Choose another model.`,
     );
-  const loaded = await loadedOllamaContext(baseUrl, id, signal, fetchImpl);
+  const loaded = await loadedOllamaContext(baseUrl, id, entry.digest, signal, fetchImpl);
   if (loaded && loaded < OLLAMA_MIN_CONTEXT)
     throw new Error(
       `Ollama gives this model room for only ${tokens(loaded)} tokens, and a bot needs at least ${tokens(OLLAMA_MIN_CONTEXT)}. Raise the context length in Ollama's settings, or start Ollama with OLLAMA_CONTEXT_LENGTH=32768, and try again.`,
