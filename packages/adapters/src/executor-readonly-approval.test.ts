@@ -152,6 +152,7 @@ function fixture({
     },
   };
   const effects: Effect[] = [];
+  const listSecrets = vi.fn(async () => []);
   const results: unknown[] = [];
   const run = {
     createdAt: new Date("2026-09-24T12:00:00Z"),
@@ -292,6 +293,7 @@ function fixture({
     agentSkill: { findMany: vi.fn(async () => []) },
     scratchpadItem: { findMany: vi.fn(async () => []) },
     actionApprovalRule: { findMany: vi.fn(async () => rules) },
+    botSecret: { findMany: listSecrets },
     actionAutoReviewPreference: { findUnique: vi.fn(async () => ({ enabled: autoReview })) },
     event: { findMany: vi.fn(async () => []) },
     externalEffect,
@@ -379,6 +381,7 @@ function fixture({
     evidence,
     deviceApprovalBinding: prisma.deviceApprovalBinding,
     externalEffect,
+    listSecrets,
     grant,
     effects,
     results,
@@ -558,6 +561,60 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(reviewMock).not.toHaveBeenCalled();
     },
   );
+
+  describe("built-in reading tools", () => {
+    const askFirst = (): ActionApprovalRule[] => [
+      { effect: "require_approval", matchKind: "tool", matchValue: "list_secrets" },
+    ];
+
+    it("runs without a card or an effect row when no rule asks for one", async () => {
+      const f = fixture({ name: "list_secrets" });
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.effects).toHaveLength(0);
+      expect(f.pauseRunForInput).not.toHaveBeenCalled();
+    });
+
+    it("asks first when a rule says so, and reads once it is allowed", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      expect(f.listSecrets).not.toHaveBeenCalled();
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+      expect(isApprovalPausedResult(f.results[0])).toBe(true);
+      f.effects[0]!.status = "approved";
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.results.at(-1)).toEqual([]);
+      expect(f.effects).toHaveLength(1);
+      expect(f.effects[0]).toMatchObject({ status: "completed", result: { ok: true } });
+      // A retry of the same run reads again instead of asking again or returning a stub.
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledTimes(2);
+      expect(f.results.at(-1)).toEqual([]);
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    });
+
+    it("does not read after a denial", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      f.effects[0]!.status = "denied";
+      await f.run();
+      expect(f.listSecrets).not.toHaveBeenCalled();
+      expect(f.results.at(-1)).toEqual({ error: "User denied this action." });
+    });
+
+    it("uses up the approval when the owner chooses always allow", async () => {
+      const rules = askFirst();
+      const f = fixture({ name: "list_secrets", rules });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      rules[0]!.effect = "always_allow";
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.effects).toHaveLength(1);
+      expect(f.effects[0]!.status).toBe("completed");
+    });
+  });
 
   describe.each([false, true])("catalog = %s", (catalog) => {
     it.each(["tool", "connector"] as const)(
@@ -767,6 +824,19 @@ describe("connector read-only metadata and approval enforcement", () => {
           botDescription: "Mail: Helper\nUses [redacted]",
         }),
         expect.objectContaining({ runId: "run-1" }),
+      );
+    });
+
+    it("says why it asks when the check gave no clear answer", async () => {
+      reviewMock.mockResolvedValue({ decision: "error", model: "mock" });
+      const f = fixture({ catalog, name: "demo_send_message", autoReview: true });
+      await f.run();
+      const reason = "The check for unexpected actions gave no clear answer.";
+      expect(f.effects[0]).toMatchObject({ reviewDecision: "error", reviewReason: reason });
+      expect(f.pauseRunForInput).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blocks: [expect.objectContaining({ detail: expect.stringContaining(reason) })],
+        }),
       );
     });
 

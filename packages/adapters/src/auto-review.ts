@@ -137,6 +137,14 @@ export function resolveAutoReviewChecker(
   return { provider: deployment.provider, model: deployment.model };
 }
 
+/** Without a deployment override, the check runs on the model the bot itself uses. */
+export function autoReviewUsesBotModel(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    resolveAutoReviewProviderKind(env) === "llm" &&
+    !(env.ARDURBOT_AUTO_REVIEW_PROVIDER?.trim() && env.ARDURBOT_AUTO_REVIEW_MODEL?.trim())
+  );
+}
+
 /**
  * Whether the checker can actually run without a hosted vendor being required for core.
  * Local models count; otherwise the checker provider needs a deployment key or a user key.

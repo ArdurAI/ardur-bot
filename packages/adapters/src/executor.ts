@@ -229,6 +229,7 @@ import {
 } from "./approval-effect.js";
 import {
   autoReviewTimeoutMs,
+  autoReviewUsesBotModel,
   deploymentAutoReviewDefault,
   isAutoReviewCheckerConfigured,
   redactToolArgsForReview,
@@ -3919,12 +3920,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? false
             : await loadAutoReviewPreference();
           const injectedReview = requiresMandatoryApproval ? undefined : deps.autoReview;
-          const reviewUsesRunPin =
-            resolveAutoReviewProviderKind() === "llm" &&
-            !(
-              process.env.ARDURBOT_AUTO_REVIEW_PROVIDER?.trim() &&
-              process.env.ARDURBOT_AUTO_REVIEW_MODEL?.trim()
-            );
+          const reviewUsesRunPin = autoReviewUsesBotModel();
           const checker = requiresMandatoryApproval
             ? undefined
             : reviewUsesRunPin
@@ -3979,8 +3975,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Connector read-only hints must not bypass approval, review, or replay decisions.
           // A peer-bound call needs no second effect row or approval: the owner already
           // approved the peer hold, and the claim below is its single execution.
+          // A built-in read keeps no effect row, unless the owner wants to review it first.
+          const readsOnly = READ_ONLY_AGENT_TOOLS.has(name);
+          const untrackedRead =
+            readsOnly && !nextApprovedTool && approvalResolved.source !== "require_approval";
           const applied =
-            READ_ONLY_AGENT_TOOLS.has(name) || peerBoundCall
+            untrackedRead || peerBoundCall
               ? undefined
               : await recordEffect(
                   deps,
@@ -4067,7 +4067,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
               const judge = await provider.review(reviewRequest, reviewContext);
               if (context.signal.aborted) return;
-              reviewReason = judge.reason;
+              reviewReason =
+                judge.reason ??
+                (judge.decision === "error"
+                  ? "The check for unexpected actions gave no clear answer."
+                  : undefined);
               gateDecision = applyJudgeDecision({
                 decision: judge.decision,
                 consequential: requiresApprovalByDefault,
@@ -4077,7 +4081,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   where: { id: applied.effect.id },
                   data: {
                     reviewDecision: judge.decision,
-                    reviewReason: judge.reason,
+                    reviewReason,
                     reviewModel: judge.model,
                   },
                 });
@@ -4277,7 +4281,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return pauseForApproval();
           };
 
-          if (applied?.duplicate) {
+          const approvedReadAgain =
+            readsOnly &&
+            applied?.duplicate &&
+            (applied.effect.status === "executing" || applied.effect.status === "completed");
+          if (approvedReadAgain) {
+            // Reading the same thing again changes nothing, and its result was not kept.
+          } else if (applied?.duplicate) {
             const gate = resolveDuplicateEffectGate(applied.effect, name);
             if (gate.action === "return") {
               if (name === "request_secret") {
@@ -4343,6 +4353,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const early = await claimOrReturn("intended");
             if (early !== undefined) return early;
           }
+          // The approval is used up here. What the bot reads is not copied into the effect row.
+          if (readsOnly && applied && claimedEffect)
+            await completeEffect(deps, applied.effect.id, "executing", { ok: true });
           if (!(await enforceCeiling())) return pauseForApproval();
           const recordingError = await recordEvidence(allowKind, allowRuleId, allowDecisionId);
           if (recordingError) return recordingError;
@@ -4405,7 +4418,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const persistEffectResult = (result: unknown) =>
             peerBoundClaimed && peerBoundCall
               ? completeEffect(deps, peerBoundCall.effectId, "executing", result)
-              : applied
+              : applied && !readsOnly
                 ? completeEffect(
                     deps,
                     applied.effect.id,

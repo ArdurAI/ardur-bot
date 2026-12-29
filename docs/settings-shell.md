@@ -118,7 +118,9 @@ refresh, provider limitations and manual verification.
 when Jev is selected without a TypeSafe key. `ApprovalRulesSettings`, shared by web
 and desktop, shows “Jev needs a TypeSafe API key.” even when the LLM fallback is
 available or the toggle is off. This appears only for that deployment
-misconfiguration. The API logs the same sentence once per process. The existing
+misconfiguration. The API logs the same sentence once per process. Without a
+deployment override the check runs on the bot's own model, so “Add a model in
+Settings to use this.” appears only when no model is set up. The existing
 fallback checker and Ask-first behavior remain unchanged. Mobile has no Auto Review
 status control.
 

@@ -37,6 +37,7 @@ import {
   archiveBot,
   assertLocalImportOwner,
   autoReviewConfigurationWarning,
+  autoReviewUsesBotModel,
   BotSecretInputError,
   buildMcpCredentialBlob,
   buildModelConnectPlaintext,
@@ -7111,9 +7112,11 @@ function partitionBySpace<T extends { spaceId: string }>(rows: T[]): Map<string,
 
 async function loadAutoReviewSettings(deps: RouterDeps, actor: Actor) {
   const environmentAvailable = isAutoReviewCheckerConfigured({ env: process.env });
-  const checker = environmentAvailable ? null : resolveAutoReviewChecker(process.env);
+  const usesBotModel = autoReviewUsesBotModel(process.env);
+  const checker =
+    environmentAvailable || usesBotModel ? null : resolveAutoReviewChecker(process.env);
   const requiredUserProvider = checker?.provider === "scripted" ? null : checker?.provider;
-  const [preference, credential] = await Promise.all([
+  const [preference, credential, setup] = await Promise.all([
     deps.prisma.actionAutoReviewPreference.findUnique({
       where: {
         spaceId_userId: {
@@ -7129,9 +7132,11 @@ async function loadAutoReviewSettings(deps: RouterDeps, actor: Actor) {
           select: { id: true },
         })
       : Promise.resolve(null),
+    !environmentAvailable && usesBotModel ? modelSetup(deps, actor) : null,
   ]);
   const enabled = preference?.enabled ?? deploymentAutoReviewDefault(process.env);
-  const checkerAvailable = environmentAvailable || Boolean(credential);
+  const checkerAvailable =
+    environmentAvailable || Boolean(credential) || setup?.needsModel === false;
   return {
     enabled,
     checkerAvailable,
