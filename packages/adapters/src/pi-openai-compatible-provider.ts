@@ -452,7 +452,11 @@ export async function probeOpenAiCompatibleModels(
     }
     if (response.status === 401 || response.status === 403) {
       await response.body?.cancel().catch(() => undefined);
-      throw new Error("The model server refused the API key. Check the key and try again.");
+      throw new Error(
+        input.apiKey?.trim()
+          ? "The model server refused the API key. Check the key and try again."
+          : "The model server needs an API key. Enter it and try again.",
+      );
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);

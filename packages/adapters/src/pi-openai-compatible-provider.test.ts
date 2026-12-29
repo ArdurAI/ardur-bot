@@ -384,13 +384,16 @@ describe("openai-compatible provider", () => {
     );
   });
 
-  it("says that the key was refused", async () => {
+  it.each([
+    [undefined, "The model server needs an API key. Enter it and try again."],
+    ["example", "The model server refused the API key. Check the key and try again."],
+  ])("tells a missing key from a refused one (%s)", async (apiKey, message) => {
     await expect(
       probeOpenAiCompatibleModels(
-        { baseUrl: "http://127.0.0.1:8000/v1" },
+        { baseUrl: "http://127.0.0.1:8000/v1", apiKey },
         async () => new Response("secret detail", { status: 401 }),
       ),
-    ).rejects.toThrow("The model server refused the API key. Check the key and try again.");
+    ).rejects.toThrow(message);
   });
 
   it("clarifies probe timeouts with hand-fill hint", async () => {
