@@ -1376,6 +1376,7 @@ msgid "Back to chat"
 msgstr "Вернуться в чат"
 
 #: src/pages/NotFound.tsx
+#: src/pages/SharedCommand.tsx
 msgid "Back to home"
 msgstr ""
 
@@ -8604,6 +8605,10 @@ msgstr "Выберите бота"
 
 #: src/pages/ComparePanel.tsx
 msgid "Select output"
+msgstr ""
+
+#: src/components/ThreadCommandBlock.tsx
+msgid "Select the link to copy it."
 msgstr ""
 
 #: src/components/ThreadCommandBlock.tsx

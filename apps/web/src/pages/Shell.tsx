@@ -90,6 +90,7 @@ import {
   PopoverTrigger,
   SlidingPanel,
 } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -6884,8 +6885,8 @@ function MessageHoverActions({
 
   function copyMessage() {
     const text = copyableMessageText(message);
-    if (!text || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(text).catch(() => undefined);
+    if (!text) return;
+    void copyText(text).catch(() => undefined);
   }
 
   const iconButtonClass =

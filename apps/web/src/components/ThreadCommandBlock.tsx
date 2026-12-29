@@ -1,6 +1,7 @@
 import type { CommandBlock as RecordedCommand } from "@ardurbot/contracts";
 import { commandDisplayError, commandDisplayOutput, commandSummaryDisplay } from "@ardurbot/core";
 import { Button, CommandBlock, Input } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { rpc } from "../lib/rpc";
@@ -8,9 +9,12 @@ import { rpc } from "../lib/rpc";
 export function ThreadCommandBlock({
   block,
   spaceId,
+  fresh = false,
 }: {
   block: RecordedCommand;
   spaceId?: string;
+  /** The block was just read from the server, so it can show open with its actions ready. */
+  fresh?: boolean;
 }) {
   const { t, i18n } = useLingui();
   const displayError = (record: RecordedCommand) =>
@@ -33,12 +37,13 @@ export function ThreadCommandBlock({
       : translated;
   };
   const id = useId();
-  const [current, setCurrent] = useState<RecordedCommand | null>(null);
+  const [current, setCurrent] = useState<RecordedCommand | null>(fresh ? block : null);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<RecordedCommand[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const reference = { runId: block.runId, commandId: block.commandId };
   const options = { context: { spaceId } };
   const act = (work: () => Promise<unknown>) => {
@@ -46,6 +51,7 @@ export function ThreadCommandBlock({
     setBusy(true);
     setError(null);
     setStatus(null);
+    setLink(null);
     void work()
       .catch(() => setError(t`This action could not finish; try again.`))
       .finally(() => setBusy(false));
@@ -83,6 +89,7 @@ export function ThreadCommandBlock({
           incomplete: t`Completion not recorded`,
         }}
         rerunPending={current === null}
+        defaultExpanded={fresh}
         onExpand={() =>
           act(async () => {
             setCurrent(null);
@@ -107,8 +114,14 @@ export function ThreadCommandBlock({
         onShare={() =>
           act(async () => {
             const result = await rpc.commands.share(reference, options);
-            await navigator.clipboard.writeText(new URL(result.path, window.location.origin).href);
-            setStatus(t`Block link copied.`);
+            const href = new URL(result.path, window.location.origin).href;
+            try {
+              await copyText(href);
+              setStatus(t`Block link copied.`);
+            } catch {
+              setStatus(t`Select the link to copy it.`);
+              setLink(href);
+            }
           })
         }
         search={
@@ -159,6 +172,7 @@ export function ThreadCommandBlock({
           {status}
         </p>
       ) : null}
+      {link ? <p className="select-all break-all font-mono text-xs">{link}</p> : null}
     </div>
   );
 }
