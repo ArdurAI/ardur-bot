@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { BUILTIN_AGENT_SKILLS, McpConnector, skillDocumentContext } from "@ardurbot/adapters";
+import {
+  BUILTIN_AGENT_SKILLS,
+  McpConnector,
+  releaseDeletedSkillName,
+  skillDocumentContext,
+} from "@ardurbot/adapters";
 import type { Actor, PluginInstall, PluginSummary } from "@ardurbot/contracts";
 import {
   McpRemoteEndpointSchema,
@@ -409,6 +414,7 @@ export function createCustomizationPlugins(deps: RouterDeps) {
             skillDocumentContext(actor),
           );
           writtenDocuments.push(document.id);
+          await releaseDeletedSkillName(deps.prisma, deps.memoryDocuments, actor, component.name);
           await deps.prisma.agentSkill.create({
             data: {
               id: skillId,

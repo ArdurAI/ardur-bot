@@ -31,7 +31,7 @@ import { proposalDiff, proposalFingerprint } from "./learning-proposal.js";
 import { learningSecrets } from "./learning-redaction.js";
 import { lockMemorySpace } from "./memory/lifecycle.js";
 import type { EncryptedSecretStore } from "./secrets.js";
-import { skillDocumentContext } from "./skill-documents.js";
+import { releaseDeletedSkillName, skillDocumentContext } from "./skill-documents.js";
 
 type Identity = Pick<Actor, "spaceId" | "userId">;
 const BOARD_UNDO_REASON = "Undone from Learning";
@@ -777,7 +777,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
               content: "",
             },
           });
-        else
+        else {
+          await releaseDeletedSkillName(tx, memory(), actor, parsed.name, tx);
           await tx.agentSkill.create({
             data: {
               ...actor,
@@ -791,6 +792,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
               content: "",
             },
           });
+        }
       }
       proposal.status = "applied";
       proposal.documentId = doc.id;

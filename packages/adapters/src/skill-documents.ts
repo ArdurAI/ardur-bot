@@ -4,10 +4,12 @@ import { MemoryAccessError, MemoryConflictError } from "@ardurbot/adapter-kit";
 import type { MemoryDocumentHead } from "@ardurbot/contracts";
 import type { SkillPlaybook, SkillRecord } from "@ardurbot/core";
 import {
+  buildSkillMd,
   extractForcedSkillName,
   extractRoutineSkillMentions,
   findSkillByName,
   formatSkillRunPrompt,
+  parseSkillMd,
   redactSecrets,
 } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
@@ -126,7 +128,7 @@ export async function hydrateAgentSkills<T extends SkillDocumentRow>(
       });
     result.push({
       ...row,
-      content: head.content,
+      ...(await reconcileRestoredSkillName(prisma, owner, row, head.content)),
       documentId: head.id,
       activeRevision: head.revision,
       revisionId: `${head.id}:${head.revision}`,
@@ -134,6 +136,67 @@ export async function hydrateAgentSkills<T extends SkillDocumentRow>(
     });
   }
   return result;
+}
+/**
+ * A deleted skill keeps its row, so that restoring its document brings it back. Without this its
+ * name could never be used again, although no list shows it.
+ */
+export async function releaseDeletedSkillName(
+  prisma: Pick<PrismaClient, "agentSkill">,
+  service: Pick<MemoryService, "read"> | undefined,
+  owner: Pick<SkillDocumentOwner, "spaceId" | "userId">,
+  name: string,
+  /** Reading outside the caller's transaction would wait for a lock which that one holds. */
+  databaseTransaction?: MemoryOperationContext["databaseTransaction"],
+): Promise<void> {
+  const { spaceId, userId } = owner;
+  const row = await prisma.agentSkill.findFirst({
+    where: { spaceId, userId, name: { equals: name, mode: "insensitive" } },
+  });
+  if (!service || !row?.documentId) return;
+  const head = await service.read(row.documentId, {
+    ...skillDocumentContext({ spaceId, userId }),
+    databaseTransaction,
+  });
+  if (!head?.deletedAt) return;
+  await prisma.agentSkill.updateMany({
+    where: { id: row.id, spaceId, userId },
+    data: { name: `${row.name.slice(0, 40)}${deletedSkillSuffix(row.id)}` },
+  });
+}
+function deletedSkillSuffix(id: string) {
+  return ` (deleted ${id.slice(-8)})`;
+}
+/**
+ * A restored skill takes its own name back when nothing else uses it. Otherwise it keeps the longer
+ * one, also in its text, so that an edit does not ask for the name that another skill has now.
+ */
+async function reconcileRestoredSkillName<T extends SkillDocumentRow>(
+  prisma: PrismaClient,
+  owner: SkillDocumentOwner,
+  row: T,
+  content: string,
+): Promise<{ name?: string; content: string }> {
+  const name = (row as { name?: string }).name;
+  if (!name?.endsWith(deletedSkillSuffix(row.id))) return { content };
+  const parsed = parseSkillMd(content);
+  if ("error" in parsed || parsed.name === name) return { content };
+  const scope = { spaceId: owner.spaceId, userId: owner.userId };
+  const taken = await prisma.agentSkill.findFirst({
+    where: { ...scope, name: { equals: parsed.name, mode: "insensitive" }, NOT: { id: row.id } },
+  });
+  if (!taken) {
+    try {
+      await prisma.agentSkill.updateMany({
+        where: { id: row.id, ...scope },
+        data: { name: parsed.name },
+      });
+      return { name: parsed.name, content };
+    } catch {
+      // Another skill took the name in between.
+    }
+  }
+  return { content: buildSkillMd({ ...parsed, name }) };
 }
 export async function commitSkillDocument(
   service: MemoryService | undefined,
