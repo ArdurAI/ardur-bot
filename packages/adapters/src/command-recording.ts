@@ -114,6 +114,17 @@ export function sensitiveFilePath(value: string): boolean {
   return /(?:^|\/)\.env(?:[./]|$)/i.test(portable) || sensitiveCredentialDirectory(portable);
 }
 
+/** Where command-line tools keep a sign-in. Works for a folder as well as for the files in it. */
+export function signInFilePath(value: string): boolean {
+  const portable = value.replaceAll("\\", "/");
+  return (
+    sensitiveCredentialDirectory(`${portable}/`) ||
+    /(?:^|\/)(?:\.azure|\.config\/gcloud|\.pypirc|\.cargo\/credentials(?:\.toml)?|\.codex\/auth\.json|\.claude\/\.credentials\.json)(?:\/|$)/i.test(
+      portable,
+    )
+  );
+}
+
 function sensitiveCredentialDirectory(value: string): boolean {
   return (
     /(?:\.(?:ssh|aws|kube|gnupg)[/\\]|[/\\]proc[/\\][^\s;|&]+[/\\]environ\b)/i.test(value) ||
