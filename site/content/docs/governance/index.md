@@ -129,14 +129,25 @@ The archive is named `ardur-evidence-<runId>.tar.gz` and contains exactly:
 
 ## Check without the app
 
-Obtain the independent [Ardur Evidence checker](https://github.com/ArdurAI/ardur-evidence)
-and follow its installation instructions. Extract the archive to a new folder,
-compare the public key fingerprint with the owner's trusted published fingerprint,
-and run this command from that folder (also included in the bundle's README):
+Install the independent [Ardur Evidence checker](https://github.com/ArdurAI/ardur-evidence).
+It needs Python 3.10 or newer; use a virtual environment if you have one:
+
+```sh
+python3 -m pip install ardur
+```
+
+Extract the archive to a new folder, compare the public key fingerprint with the
+owner's trusted published fingerprint, and run this command from that folder (both
+commands are also in the bundle's README):
 
 ```sh
 ardur verify --chain-only --receipt-public-key evidence-public.pem --seal seal.jwt journal.jsonl
 ```
+
+A bundle that passes prints `VERIFIED_CHAIN_ONLY`. A changed bundle prints
+`"valid": false` with the reason. The [command-line tool](/docs/cli/) that sends tasks to
+your bots is also called `ardur` and has no `verify` command; if that one answers, run
+the checker from the environment you installed it in.
 
 This is the bundle format's `EVIDENCE_CHECK_COMMAND`. The checker runs independently
 of Ardur and checks the downloaded chain and seal; the app's status is not the

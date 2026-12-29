@@ -2,6 +2,8 @@ import { EvidenceFormatError, isNonemptyString, requireClaim } from "./errors.js
 import { loadEvidencePublicKey } from "./keys.js";
 import { verifySeal } from "./verify.js";
 
+/** Installs the separate checker; the command-line tool that sends bot tasks shares its name. */
+export const EVIDENCE_CHECKER_INSTALL = "python3 -m pip install ardur";
 export const EVIDENCE_CHECK_COMMAND =
   "ardur verify --chain-only --receipt-public-key evidence-public.pem --seal seal.jwt journal.jsonl";
 export interface EvidenceBundleFile {
@@ -58,9 +60,15 @@ With the trusted public key, verification detects edits, missing middle records,
 
 These records are self-signed statements about decisions. They do not independently prove that a tool ran, that its results were true, that the rules were correct, or that every real-world event was recorded. Anyone holding the private key can create a different signed history. Arguments are hashed, not included; the caller is responsible for redacting targets and other metadata.
 
-From this folder, run the independent Ardur Evidence checker:
+To check the bundle, use the independent Ardur Evidence checker (https://github.com/ArdurAI/ardur-evidence). It needs Python 3.10 or newer. Install it, in a virtual environment if you have one:
+
+${EVIDENCE_CHECKER_INSTALL}
+
+Then run this from the folder with these files:
 
 ${EVIDENCE_CHECK_COMMAND}
+
+A bundle that passes prints VERIFIED_CHAIN_ONLY. A changed bundle prints "valid": false with the reason. The command-line tool that sends tasks to your bots is also called ardur and has no verify command; if that one answers, run the checker from the environment you installed it in.
 `,
     },
   ];

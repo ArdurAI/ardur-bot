@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { EVIDENCE_STATES } from "../packages/contracts/src/evidence-states";
-import { EVIDENCE_CHECK_COMMAND } from "../packages/evidence/src/bundle";
+import { EVIDENCE_CHECK_COMMAND, EVIDENCE_CHECKER_INSTALL } from "../packages/evidence/src/bundle";
 
 const document = readFileSync(new URL("../docs/governance.md", import.meta.url), "utf8").replace(
   /\s+/g,
   " ",
 );
 it("documents the exact independent bundle check command and every shared state", () => {
+  expect(document).toContain(EVIDENCE_CHECKER_INSTALL);
   expect(document).toContain(EVIDENCE_CHECK_COMMAND);
   for (const entry of Object.values(EVIDENCE_STATES))
     expect(document).toContain(`| ${entry.labelMessageId} |`);
