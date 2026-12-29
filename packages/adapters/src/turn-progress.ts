@@ -64,19 +64,36 @@ export class TurnProgress {
 const IMAGE_LEFT_OUT = "[image data left out]";
 const DATA_LEFT_OUT = "[encoded data left out]";
 const ENCODED_MIN_LENGTH = 2_000;
+/** From here on a part without spaces is too large to keep, whatever it is. */
+const ENCODED_MAX_LENGTH = 20_000;
+/** Encoders break lines at 60, 64 or 76 characters. */
+const ENCODED_LINE_LENGTH = 60;
+
+/** Base64 mixes capitals, small letters and digits. Paths, hashes, names and separators do not. */
+function looksEncoded(data: string): boolean {
+  const capitals = data.match(/[A-Z]/g)?.length ?? 0;
+  return capitals >= data.length * 0.2 && /[a-z]/.test(data) && /\d/.test(data);
+}
 
 /** Encoded files, also inside other text. Long output with ordinary words or short lines stays. */
 function withoutEncodedText(text: string): string {
-  return text.replace(/[\w+/=\r\n-]+/g, (part) => {
+  // Tool results are saved as JSON text, so their line breaks can be written as \n.
+  return text.replace(/(?:[\w+/=\r\n-]|\\+[rn])+/g, (part) => {
     if (part.length < ENCODED_MIN_LENGTH) return part;
-    // Encoders break lines at 76 characters; a list of names or hashes has shorter ones.
-    const lines = part.split(/\r?\n/);
+    // Lines at even places, the breaks between them at odd ones.
+    const pieces = part.split(/(\r?\n|(?:\\+r)?\\+n)/);
+    const lines = pieces.filter((_, index) => index % 2 === 0);
     // Short lines at the start and the end are words next to the data, or the end of the data.
-    const start = lines.findIndex((line) => line.length >= 76);
-    const end = lines.findLastIndex((line) => line.length >= 76) + 1;
+    const start = lines.findIndex((line) => line.length >= ENCODED_LINE_LENGTH);
+    const end = lines.findLastIndex((line) => line.length >= ENCODED_LINE_LENGTH) + 1;
     if (start < 0 || start > 3 || lines.length - end > 3) return part;
-    if (lines.slice(start, end).some((line) => line.length < 76)) return part;
-    return [...lines.slice(0, start), DATA_LEFT_OUT, ...lines.slice(end)].join("\n");
+    const encoded = lines.slice(start, end);
+    if (encoded.some((line) => line.length < ENCODED_LINE_LENGTH)) return part;
+    const data = encoded.join("");
+    if (data.length < ENCODED_MAX_LENGTH && !looksEncoded(data)) return part;
+    const before = pieces.slice(0, start * 2).join("");
+    const after = pieces.slice(end * 2 - 1).join("");
+    return `${before}${DATA_LEFT_OUT}${after}`;
   });
 }
 

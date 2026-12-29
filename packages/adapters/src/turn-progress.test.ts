@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { TurnCheckpoint } from "./turn-progress.js";
 import { resumedTurnHistory } from "./turn-progress.js";
@@ -48,12 +49,25 @@ describe("resumedTurnHistory", () => {
     expect(JSON.stringify(saved.effects)).toContain(picture);
   });
 
+  // Bytes of a real file differ, so its base64 has capitals, small letters and digits.
+  const encoded = Buffer.concat(
+    Array.from({ length: 60 }, (_, index) => createHash("sha512").update(`${index}`).digest()),
+  ).toString("base64");
   const wrapped = picture.replace(/.{76}/g, "$&\n");
   it.each([
     ["a document", { type: "document", source: { media_type: "application/pdf", data: picture } }],
     ["audio", { type: "audio", data: picture, mimeType: "audio/wav" }],
     ["a file inside text", { type: "text", text: `Saved as data:font/woff2;base64,${picture} ok` }],
     ["encoded output with line breaks", { type: "text", text: `Output\n${wrapped}\nDone` }],
+    ["lines of 60", { type: "text", text: encoded.replace(/.{60}/g, "$&\n") }],
+    ["lines of 64", { type: "text", text: encoded.replace(/.{64}/g, "$&\r\n") }],
+    [
+      "a tool result written as JSON",
+      {
+        type: "text",
+        text: JSON.stringify({ stdout: encoded.replace(/.{76}/g, "$&\n"), code: 0 }),
+      },
+    ],
   ])("leaves out the data of %s", (_name, item) => {
     const progress = resumedTurnHistory(
       checkpoint({ runtimeState: [{ role: "user", content: [item] }] }),
@@ -75,6 +89,10 @@ describe("resumedTurnHistory", () => {
     ["words", "The build passed and the page opens. ".repeat(200)],
     ["file names", "packages_adapters_index\n".repeat(200)],
     ["commit ids", `${"0a1b2c3d4e".repeat(4)}\n`.repeat(200)],
+    ["long folder paths", `${"/srv/projects/2026-Reports/shared_files".repeat(3)}\n`.repeat(40)],
+    ["file hashes", `${"0a1b2c3d".repeat(16)}\n`.repeat(40)],
+    ["separators", `${"=".repeat(80)}\n`.repeat(40)],
+    ["digits", "0123456789".repeat(400)],
   ])("keeps long text made of %s", (_name, text) => {
     const progress = resumedTurnHistory(
       checkpoint({ runtimeState: [{ role: "assistant", content: [{ type: "text", text }] }] }),
