@@ -1,5 +1,6 @@
 import { Domain } from "chat-adapter-lark";
 import { describe, expect, it, vi } from "vitest";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import {
   enrichSlackTeamRoom,
   isMessagingEnabled,
@@ -8,7 +9,6 @@ import {
   messagingEnvFromProcess,
   messagingPlatformsFromEnv,
   parseSendblueStatus,
-  withoutSlackBroadcasts,
 } from "./messaging-platforms.js";
 
 // Fake credentials: adapters are constructed offline, never called.

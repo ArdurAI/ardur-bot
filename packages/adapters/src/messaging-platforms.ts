@@ -8,6 +8,7 @@ import { createLarkAdapter, Domain } from "chat-adapter-lark";
 import { createSendblueAdapter } from "chat-adapter-sendblue";
 import type { MessagingPlatform } from "./chat-sdk-surface.js";
 import { discordTransport } from "./messaging/discord.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import { slackSocketTransport } from "./messaging/slack-socket.js";
 import { telegramTransport } from "./messaging/telegram-polling.js";
 import type { ChatCredentials, ChatTransport, TransportIO } from "./messaging/transport.js";
@@ -206,23 +207,6 @@ export function parseSendblueStatus(payload: unknown): MessagingOutboundStatus |
     handle: body.message_handle,
     status: typeof body.status === "string" ? body.status : "",
   };
-}
-
-/** Shown as a plain "@". The Slack library turns "@word" into a mention, also when nobody has that name. */
-const PLAIN_AT = "@\u2060";
-
-/**
- * Slack notifies a whole channel or group for these codes. A bot may only be repeating what
- * somebody wrote, so they are posted as plain words. A mention of one person stays.
- */
-export function withoutSlackBroadcasts(body: string): string {
-  return body
-    .replace(/<!(channel|here|everyone)(?:\|[^>]*)?>/gi, `${PLAIN_AT}$1`)
-    .replace(
-      /<!subteam\^[^>|]*(?:\|@?([^>]*))?>/gi,
-      (_code, name?: string) => `${PLAIN_AT}${name || "group"}`,
-    )
-    .replace(/(?<![<\w])@(channel|here|everyone)\b/gi, `${PLAIN_AT}$1`);
 }
 
 /** Pull Slack team-room fields the Chat SDK does not expose on Message. */

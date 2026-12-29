@@ -1,6 +1,7 @@
 import type { ChatEvent } from "@ardurbot/contracts";
 import { ChatEventSchema } from "@ardurbot/contracts";
 import { fetchChatFile, readChatAttachments } from "./attachments.js";
+import { withoutSlackBroadcasts } from "./slack-broadcasts.js";
 import type { ChatCredentials, ChatTransport, TransportIO } from "./transport.js";
 import {
   chatChunks,
@@ -109,7 +110,7 @@ export function slackSocketTransport(
     },
     async send(destination, card, signal, checkpoint) {
       let first = checkpoint?.firstMessageId ?? "";
-      for (const [index, text] of chatChunks(card.text, 3000).entries()) {
+      for (const [index, text] of chatChunks(withoutSlackBroadcasts(card.text), 3000).entries()) {
         if (index < (checkpoint?.sentChunks ?? 0)) continue;
         const result = await call(
           "chat.postMessage",

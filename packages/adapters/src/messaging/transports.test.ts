@@ -191,6 +191,19 @@ describe("offline transport fixtures", () => {
     await run;
     expect(f.state()).toEqual({});
   });
+  it("shows Slack's channel-wide codes as plain words", async () => {
+    const f = ioFixture();
+    f.fetch.mockResolvedValue(json({ ok: true, ts: "1.1" }));
+    await slackSocketTransport({ ...config, appToken: "placeholder" }, f.io).send(
+      destination,
+      { text: "<!channel> tea is ready" },
+      f.abort.signal,
+    );
+    const sent = String(f.fetch.mock.calls[0]?.[1]?.body);
+    expect(JSON.parse(sent).text.replace("\u2060", "")).toBe("@channel tea is ready");
+    expect(sent).not.toContain("<!");
+  });
+
   it("acknowledges Slack envelopes only after durable admission", async () => {
     const f = ioFixture();
     f.fetch.mockResolvedValue(json({ ok: true, url: "wss://wss-primary.slack.com/link" }));

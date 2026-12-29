@@ -8,7 +8,7 @@ import {
   type MessagingPlatform,
   providerOfThreadId,
 } from "./chat-sdk-surface.js";
-import { withoutSlackBroadcasts } from "./messaging-platforms.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 
 const context: AdapterContext = {
   operationId: "op-1",
