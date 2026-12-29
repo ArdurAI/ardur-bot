@@ -98,6 +98,7 @@ import {
   isReasoningSummaryBlock,
   isTerminal,
   MAX_ASK_ROUNDS,
+  markFailedToolSteps,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -3296,6 +3297,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let assembled = "";
         let currentTextSegment = "";
         let messageSegments: MessageBlock[] = [];
+        const turnToolCalls: { name: string; executionId: string }[] = [];
+        // Providers can reuse a call id within a turn, so every call keeps its own outcome, in order.
+        const toolOutcomes = new Map<string, { failed: boolean }[]>();
+        const toolOutcomeKey = (name: string, executionId: string) =>
+          JSON.stringify([name, executionId]);
+        const startToolOutcome = (name: string, executionId: string) => {
+          const key = toolOutcomeKey(name, executionId);
+          const outcome = { failed: false };
+          toolOutcomes.set(key, [...(toolOutcomes.get(key) ?? []), outcome]);
+          return outcome;
+        };
+        /** What the turn shows so far, with the tool calls that failed marked as such. */
+        const turnSegments = () => {
+          const seen = new Map<string, number>();
+          return markFailedToolSteps(
+            messageSegments,
+            turnToolCalls.map(({ name, executionId }) => {
+              const key = toolOutcomeKey(name, executionId);
+              const index = seen.get(key) ?? 0;
+              seen.set(key, index + 1);
+              return { name, failed: toolOutcomes.get(key)?.[index]?.failed ?? false };
+            }),
+          );
+        };
         // Terminal subagent rows are published as their own messages (not appended to
         // messageSegments). Treat that like tool/step durable activity so we do not invent
         // an empty-run "done." completion afterward.
@@ -3484,7 +3509,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(messageSegments, runSecrets),
+                  ...redactBlocks(turnSegments(), runSecrets),
                   {
                     kind: "ask",
                     text: reason,
@@ -4269,7 +4294,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(messageSegments, runSecrets),
+                ...redactBlocks(turnSegments(), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:
@@ -5461,7 +5486,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(messageSegments, runSecrets),
+                ...redactBlocks(turnSegments(), runSecrets),
                 {
                   kind: "ask",
                   text: String(args.label ?? "Code"),
@@ -6583,6 +6608,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const resumes = resumedCalls.get(executionId);
             const trace = { attempt: fence, operationId: executionId, requestId: resumes };
             tracePoint(runId, "tool.started", trace);
+            const outcome = startToolOutcome(name, executionId);
             let chiefUncertain = true;
             let chiefFailed = false;
             try {
@@ -6598,7 +6624,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       stableJsonValue(args),
                     ),
                   }));
-              if (replay.kind === "completed" && !recordedCommand) return replay.result;
+              if (replay.kind === "completed" && !recordedCommand) {
+                outcome.failed = toolResultError(replay.result) !== undefined;
+                return replay.result;
+              }
               if (replay.kind === "uncertain" && !recordedCommand) {
                 await flushProgressSaves();
                 const paused = await deps.events.pauseRunForInput({
@@ -6636,6 +6665,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 result && typeof result === "object" && "uncertain" in result && result.uncertain,
               );
               chiefFailed = toolResultError(result) !== undefined;
+              outcome.failed = chiefFailed;
               briefToolResults = appendBriefToolResult(briefToolResults, name, result, runSecrets);
               tracePoint(runId, "tool.finished", {
                 ...trace,
@@ -6648,6 +6678,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (isToolPauseResult(result)) tracePoint(runId, "wait.approval", { attempt: fence });
               return result;
             } catch (error) {
+              outcome.failed = true;
               tracePoint(runId, "tool.finished", { ...trace, outcome: "failed" });
               throw error;
             } finally {
@@ -7495,7 +7526,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(messageSegments, runSecrets),
+                  ...redactBlocks(turnSegments(), runSecrets),
                   {
                     kind: "ask",
                     text: safeText,
@@ -7564,7 +7595,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 reason: safeReason,
-                blocks: redactBlocks(messageSegments, runSecrets),
+                blocks: redactBlocks(turnSegments(), runSecrets),
                 computerId: storedComputer.id,
               });
               if (!paused) {
@@ -7593,6 +7624,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               // A tool already running waits for this record, so its card never lands first.
               await recordToolCall(event);
               pendingToolNames.push(event.name);
+              turnToolCalls.push({ name: event.name, executionId: event.executionId });
               tryFlushPendingTools();
               const loopGuard = advanceToolCallLoopGuard(toolCallStreak, event.name, event.args);
               toolCallStreak = loopGuard.streak;
@@ -7601,7 +7633,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 flushPendingTools();
                 if (!(await renewRunLease(deps, runId, workerId, fence))) return;
                 if (messageSegments.length > 0) {
-                  await publishMessage(deps, run, "bot", redactBlocks(messageSegments, runSecrets));
+                  await publishMessage(deps, run, "bot", redactBlocks(turnSegments(), runSecrets));
                 }
                 await runStep("workspace", () => workspaceCheckpoint.flush());
                 terminalCheckpointComplete = true;
@@ -7799,8 +7831,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Only routine runs are instructed to emit NO_RESPONSE. Other
           // allowSilentEmpty wakes (FYI, messaging) may finish truly empty.
           const silentReply = runAllowsSilentEmpty(run.trigger)
-            ? stripNoResponseReply(assembled, messageSegments)
-            : { assembled, blocks: messageSegments };
+            ? stripNoResponseReply(assembled, turnSegments())
+            : { assembled, blocks: turnSegments() };
           let completionBlocks = silentReply.blocks;
           if (!silentReply.assembled) {
             // Mid-turn progress already posted durable chat messages; skip the empty

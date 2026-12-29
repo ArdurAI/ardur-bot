@@ -3410,9 +3410,11 @@ msgid "Could not send reset email"
 msgstr "Не удалось отправить электронное письмо для сброса"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "Не удалось отправить это"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr ""
@@ -4562,10 +4564,6 @@ msgstr ""
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr "Элементы с ошибкой"
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "Не удалось отправить сообщение"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"

@@ -3410,9 +3410,11 @@ msgid "Could not send reset email"
 msgstr "Não foi possível enviar o e-mail de redefinição"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "Não foi possível enviar"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr ""
@@ -4562,10 +4564,6 @@ msgstr ""
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr ""
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "Ocorreu um erro ao enviar a mensagem"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"

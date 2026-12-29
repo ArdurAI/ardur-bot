@@ -3410,9 +3410,11 @@ msgid "Could not send reset email"
 msgstr "无法发送重置邮件"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "无法发送"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr ""
@@ -4562,10 +4564,6 @@ msgstr ""
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr "失败的项目"
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "发送消息失败"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"
