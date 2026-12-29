@@ -67,6 +67,7 @@ function catalogFixture() {
         id: "connection",
         catalogId: "github",
         state: "not-connected",
+        revision: 1,
         manifest: null,
         needsReview: false,
         spaceToolPolicies: {},

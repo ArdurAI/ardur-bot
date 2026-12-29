@@ -77,6 +77,7 @@ describe("integration RPC boundaries", () => {
     const assign = vi.spyOn(IntegrationConnections.prototype, "assign").mockResolvedValue([]);
     const input = {
       serverId: "server",
+      revision: 1,
       botIds: ["bot"],
       toolIds: ["get_item"],
       spaceToolPolicies: { get_item: "ask-first" },
@@ -97,6 +98,7 @@ describe("integration RPC boundaries", () => {
       catalogId: null,
       enabled: true,
       connectionState: "connected",
+      revision: 1,
       manifest: {
         capturedAt: "2026-09-24T00:00:00.000Z",
         serverVersion: null,
@@ -108,6 +110,7 @@ describe("integration RPC boundaries", () => {
     } as never);
     const response = await f.request("mcp/servers/permissions", {
       serverId: "server",
+      revision: 1,
       botIds: [],
       toolIds: ["update_item"],
       spaceToolPolicies: { update_item: "allow" },
@@ -232,6 +235,7 @@ describe("integration RPC boundaries", () => {
       catalogId: "github",
       enabled: true,
       connectionState: "connected",
+      revision: 1,
       manifest: {
         capturedAt: "2026-09-23T00:00:00.000Z",
         serverVersion: null,
@@ -241,6 +245,7 @@ describe("integration RPC boundaries", () => {
     } as never);
     const response = await f.request("integrations/assign", {
       connectionId: "server",
+      revision: 1,
       botIds: [],
       toolIds: [id],
       spaceToolPolicies: { [id]: "allow" },
@@ -255,6 +260,7 @@ describe("integration RPC boundaries", () => {
       (
         await f.request("integrations/assign", {
           connectionId: "server",
+          revision: 1,
           botIds: [],
           toolIds: [],
           spaceToolPolicies: { synthetic_read: "always" },

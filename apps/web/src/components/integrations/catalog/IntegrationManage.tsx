@@ -16,6 +16,7 @@ import {
 import { Button, Checkbox, Input } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
+import { errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
 import { changedMcpCredentialFlags, McpCredentialFields } from "../McpCredentialFields";
 import { ToolPermissions as ToolPicker } from "../manage/ToolPermissions";
@@ -39,6 +40,8 @@ export function IntegrationManage({
   const [grants, setGrants] = useState<IntegrationGrant[]>([]);
   const [overrides, setOverrides] = useState<IntegrationGrant[]>([]);
   const [toolIds, setToolIds] = useState<string[]>(connection.spaceAllowedTools ?? []);
+  /** The revision that the choices in this window belong to. */
+  const [toolRevision, setToolRevision] = useState(connection.revision);
   const [spaceToolPolicies, setSpaceToolPolicies] = useState<SpaceToolPolicies>(
     connection.spaceToolPolicies,
   );
@@ -58,14 +61,14 @@ export function IntegrationManage({
   const [credentialError, setCredentialError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [reviewBotId, setReviewBotId] = useState<string>();
   const [reviewSpace, setReviewSpace] = useState(false);
   const loadRevision = useRef(0);
   const load = async () => {
     const revision = ++loadRevision.current;
-    setError(false);
+    setError(null);
     setLoading(true);
     try {
       const [bots, grants, computers, servers] = await Promise.all([
@@ -94,8 +97,9 @@ export function IntegrationManage({
           connection.spaceAllowedTools ??
           [],
       );
+      setToolRevision(connection.revision);
     } catch {
-      if (revision === loadRevision.current) setError(true);
+      if (revision === loadRevision.current) setError(t`Could not save or load access.`);
     } finally {
       if (revision === loadRevision.current) setLoading(false);
     }
@@ -105,7 +109,8 @@ export function IntegrationManage({
     return () => {
       loadRevision.current++;
     };
-  }, [connection.id]);
+    // A new revision means other tools or choices: show those, not the ones from before.
+  }, [connection.id, connection.revision]);
 
   async function setEntrySecret(
     server: McpServer,
@@ -122,6 +127,7 @@ export function IntegrationManage({
       });
       const servers = await rpc.mcp.servers.list();
       setCredentialServer(servers.find((entry) => entry.id === server.id) ?? null);
+      await onChanged();
     } catch {
       setCredentialError(true);
     } finally {
@@ -131,7 +137,7 @@ export function IntegrationManage({
 
   async function save() {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const resourceConstraints: IntegrationResourceConstraints = {};
       if (descriptor.id === "notion" && parent.trim()) {
@@ -154,6 +160,7 @@ export function IntegrationManage({
       setScopeError(false);
       const updated = await rpc.integrations.assign({
         connectionId: connection.id,
+        revision: toolRevision,
         overrides: overrides
           .filter((override) => bots.some((bot) => bot.id === override.botId))
           .map((override) => ({
@@ -174,21 +181,21 @@ export function IntegrationManage({
       setOverrides(updated.filter((grant) => bots.some((bot) => bot.id === grant.botId)));
       setSaved(true);
       await onChanged();
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setError(errorMessage(cause, t`Could not save or load access.`));
     } finally {
       setBusy(false);
     }
   }
   async function revoke() {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await rpc.integrations.revoke({ connectionId: connection.id });
       await onChanged();
       onBack();
     } catch {
-      setError(true);
+      setError(t`Could not save or load access.`);
     } finally {
       setBusy(false);
     }
@@ -242,8 +249,14 @@ export function IntegrationManage({
       ) : null}
       {error ? (
         <div role="alert" className="space-y-2">
-          <p className="text-sm text-destructive">{t`Could not save or load access.`}</p>
-          <Button variant="outline" onClick={() => void load()}>{t`Try again`}</Button>
+          <p className="text-sm text-destructive">{error}</p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              void load();
+              void onChanged();
+            }}
+          >{t`Try again`}</Button>
         </div>
       ) : null}
       {loading ? (

@@ -64,6 +64,9 @@ const hasDb = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABAS
 const describeJourneys = hasDb ? describe : describe.skip;
 
 describeJourneys("required product journeys", () => {
+  /** The revision a person's window would have read together with the tools. */
+  const toolRevision = async (id: string) =>
+    (await prisma.mcpServer.findUniqueOrThrow({ where: { id } })).revision;
   let app: App;
   let stop: () => Promise<void>;
   let prisma: Awaited<ReturnType<typeof createApp>>["prisma"];
@@ -255,6 +258,7 @@ describeJourneys("required product journeys", () => {
       ]);
       await rpc(app, cookie, "integrations/assign", {
         connectionId: server.id,
+        revision: await toolRevision(server.id),
         toolIds: [tool.name],
         overrides: [{ botId: first.id, access: "none", toolIds: [] }],
       });
@@ -265,6 +269,7 @@ describeJourneys("required product journeys", () => {
       );
       await rpc(app, cookie, "integrations/assign", {
         connectionId: server.id,
+        revision: await toolRevision(server.id),
         toolIds: [tool.name],
         overrides: [],
       });
@@ -278,6 +283,7 @@ describeJourneys("required product journeys", () => {
       ]);
       await rpc(app, cookie, "integrations/assign", {
         connectionId: server.id,
+        revision: await toolRevision(server.id),
         toolIds: [tool.name],
         overrides: [],
       });
@@ -328,6 +334,7 @@ describeJourneys("required product journeys", () => {
     });
     await rpc(app, cookie, "mcp/servers/permissions", {
       serverId: server.id,
+      revision: await toolRevision(server.id),
       toolIds: tools.map((tool) => tool.name),
       overrides: [{ botId: bot.id, access: "custom", toolIds: tools.map((tool) => tool.name) }],
     });
@@ -351,6 +358,7 @@ describeJourneys("required product journeys", () => {
       );
       await rpc(app, cookie, "mcp/servers/permissions", {
         serverId: server.id,
+        revision: await toolRevision(server.id),
         toolIds: [tools[0]!.name],
         overrides: [],
       });

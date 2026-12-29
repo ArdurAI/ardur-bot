@@ -193,6 +193,7 @@ const connected: IntegrationConnection = {
   id: "connection",
   catalogId: "github",
   state: "connected",
+  revision: 4,
   needsReview: false,
   spaceAllowedTools: ["synthetic_read", "synthetic_update"],
   spaceToolPolicies: {},
@@ -404,6 +405,7 @@ describe("Settings integration catalog", () => {
     await click(button("Save"));
     expect(api.assign).toHaveBeenCalledWith({
       connectionId: "connection",
+      revision: 4,
       overrides: [],
       toolIds: ["synthetic_read", "synthetic_update"],
       spaceToolPolicies: { synthetic_update: "ask-first" },
@@ -532,6 +534,7 @@ describe("Settings integration catalog", () => {
     await click(button("Save"));
     expect(api.assign).toHaveBeenCalledWith({
       connectionId: "connection",
+      revision: 4,
       overrides: [{ botId: "bot", access: "custom", toolIds: ["synthetic_read"] }],
       toolIds: ["synthetic_read"],
       spaceToolPolicies: { synthetic_read: "ask-first" },
@@ -539,6 +542,56 @@ describe("Settings integration catalog", () => {
     await click(button("Back"));
     await click(button("Manage"));
     expect(approval().value).toBe("ask");
+  });
+  it("says why an old tool list was refused and shows the new one", async () => {
+    connections = [{ ...connected, spaceAllowedTools: ["synthetic_read"] }];
+    api.grants.mockResolvedValue([]);
+    api.assign.mockImplementationOnce(async () => {
+      connections = [{ ...connected, revision: 5, spaceAllowedTools: [], needsReview: true }];
+      throw new ORPCError("CONFLICT", {
+        message: "Tools changed. Review them again before allowing access.",
+      });
+    });
+    await mount();
+    await click(button("Manage"));
+    await click(button("Save"));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "Tools changed. Review them again before allowing access.",
+    );
+    await click(button("Try again"));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    api.assign.mockResolvedValueOnce([]);
+    const save = [...container.querySelectorAll("button")]
+      .filter((item) => item.textContent === "Review tools")
+      .at(-1)!;
+    await click(save);
+    expect(api.assign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 5, toolIds: [] }),
+    );
+  });
+  it("does not send the choices for old tools as choices for the new ones", async () => {
+    connections = [{ ...connected, spaceAllowedTools: ["synthetic_read"] }];
+    api.grants.mockResolvedValue([]);
+    api.assign.mockImplementation(async () => {
+      connections = [{ ...connected, revision: 5, spaceAllowedTools: [], needsReview: true }];
+      throw new ORPCError("CONFLICT", {
+        message: "Tools changed. Review them again before allowing access.",
+      });
+    });
+    await mount();
+    await click(button("Manage"));
+    await click(button("Save"));
+    // The new choices cannot be read, so the window still has the old ones.
+    api.grants.mockRejectedValue(new Error("offline"));
+    await click(button("Try again"));
+    const save = [...container.querySelectorAll("button")]
+      .filter((item) => item.textContent === "Review tools")
+      .at(-1)!;
+    await click(save);
+    expect(api.assign).toHaveBeenCalledTimes(2);
+    expect(api.assign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 4, toolIds: ["synthetic_read"] }),
+    );
   });
   it("lets an owner correct a catalog connection's field classification", async () => {
     connections = [{ ...connected }];
