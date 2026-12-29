@@ -6,7 +6,7 @@ import {
   RunSchema,
   ThreadSnapshotSchema,
 } from "@ardurbot/contracts";
-import { readComparison } from "@ardurbot/db";
+import { comparisonMergeInput, readComparison } from "@ardurbot/db";
 import { describe, expect, it } from "vitest";
 import { mergeComparison, startComparison } from "./comparison.js";
 import { comparisonFixture, comparisonInput, comparisonScope } from "./comparison-test-fixture.js";
@@ -177,6 +177,16 @@ describe("comparison orchestration through P2 admission", () => {
       reservedTokens: 2 * DELEGATION_LIMITS.reservationTokens,
     });
   });
+  it("shows and merges a whole long answer, without the note about an overspent budget", async () => {
+    const f = comparisonFixture();
+    const comparison = await startComparison(f.deps, comparisonScope, comparisonInput);
+    const answer = `${"A long answer. ".repeat(400)}The end.`;
+    for (const row of f.state().rows) row.usedTokens = 10 * DELEGATION_LIMITS.reservationTokens;
+    for (const { runId } of comparison.results) await f.complete(runId, answer);
+    const result = await readComparison(f.prisma, comparisonScope, comparison.id);
+    expect(result.status).toBe("completed");
+    expect(result.results.map((row) => row.output)).toEqual([answer, answer]);
+  });
   it("merges only selected outputs as a separate pinned run and transfers the reserved budget", async () => {
     const f = comparisonFixture();
     const comparison = await startComparison(f.deps, comparisonScope, comparisonInput);
@@ -191,6 +201,14 @@ describe("comparison orchestration through P2 admission", () => {
     const merged = await mergeComparison(f.deps, comparisonScope, input);
     const execution = f.state().executions.find((row) => row.position === 4);
     expect(execution.input.sources).toHaveLength(1);
+    const source = comparison.participants[0]!;
+    expect(execution.input.sources[0]).toMatchObject({
+      bot: source.name,
+      model: source.executing.pin.modelId,
+      output: "Selected evidence",
+    });
+    expect(Object.keys(execution.input.sources[0])).not.toContain("pin");
+    expect(JSON.stringify(execution.input)).not.toContain("credentialId");
     expect(JSON.stringify(execution.input)).not.toContain("Unselected");
     expect(JSON.stringify(execution.input)).not.toContain(comparisonInput.text);
     expect(execution.input.instruction).toContain("disagreements");
@@ -204,6 +222,18 @@ describe("comparison orchestration through P2 admission", () => {
       merged.merge!.result.runId,
     );
     expect(f.state().root.totalDescendants).toBe(3);
+  });
+  it("numbers the sources of bots that share a name", async () => {
+    const f = comparisonFixture();
+    const { id } = await startComparison(f.deps, comparisonScope, comparisonInput);
+    const { participants, results } = await readComparison(f.prisma, comparisonScope, id);
+    const names = (list: string[]) =>
+      comparisonMergeInput(
+        results,
+        participants.map((participant, index) => ({ ...participant, name: list[index]! })),
+      ).sources.map((source) => source.bot);
+    expect(names(["Twin", "Twin"])).toEqual(["Twin (1)", "Twin (2)"]);
+    expect(names(["Twin", "Other"])).toEqual(["Twin", "Other"]);
   });
   it("releases a legacy 10,000 merge hold when the stored amount is missing", async () => {
     const f = comparisonFixture();

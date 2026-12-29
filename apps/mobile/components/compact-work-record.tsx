@@ -1,6 +1,11 @@
 import { ChatMarkdown } from "@ardurbot/chat-ui/native";
 import type { MessageBlock } from "@ardurbot/contracts";
-import { RESTART_SESSION_MESSAGE, workRecordEntries, workRecordStatus } from "@ardurbot/core";
+import {
+  failedStepsTitle,
+  RESTART_SESSION_MESSAGE,
+  workRecordEntries,
+  workRecordStatus,
+} from "@ardurbot/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
@@ -216,6 +221,7 @@ export function CompactWorkRecord({
                 </View>
               );
             }
+            const failedTools = failedStepsTitle(m.block);
             return (
               <View
                 key={i}
@@ -244,13 +250,17 @@ export function CompactWorkRecord({
                     fontSize: 12,
                     color: tokens.mutedForeground,
                     opacity: 0.7,
+                    maxWidth: "60%",
                   }}
+                  numberOfLines={failedTools ? undefined : 1}
                 >
                   {m.evidence.outcome === "pending"
                     ? t("running")
-                    : m.evidence.durationMs
-                      ? `${(m.evidence.durationMs / 1000).toFixed(1)}s`
-                      : ""}
+                    : failedTools
+                      ? workRecordLabel("failed", failedTools)
+                      : m.evidence.durationMs
+                        ? `${(m.evidence.durationMs / 1000).toFixed(1)}s`
+                        : ""}
                 </Text>
               </View>
             );

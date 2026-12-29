@@ -5,6 +5,7 @@ import {
   commitSkillDocument,
   hydrateAgentSkills,
   hydrateBuiltinSkills,
+  releaseDeletedSkillName,
   skillDocumentContext,
 } from "@ardurbot/adapters";
 import type { Actor, AgentSkill, AgentSkillSource } from "@ardurbot/contracts";
@@ -225,6 +226,7 @@ export function createAgentSkillsService(prisma: PrismaClient, documents?: Memor
       input: { content?: string; name?: string; description?: string; body?: string },
     ): Promise<AgentSkill> {
       const resolved = resolveSkillContent(input);
+      await releaseDeletedSkillName(prisma, documents, actor, resolved.name);
       const clash = await prisma.agentSkill.findFirst({
         where: {
           spaceId: actor.spaceId,
@@ -295,6 +297,7 @@ export function createAgentSkillsService(prisma: PrismaClient, documents?: Memor
       }
       const resolved = resolveSkillContent({ ...input, prior: existing });
       if (!findSkillByName([existing], resolved.name)) {
+        await releaseDeletedSkillName(prisma, documents, actor, resolved.name);
         const clash = await prisma.agentSkill.findFirst({
           where: {
             spaceId: actor.spaceId,

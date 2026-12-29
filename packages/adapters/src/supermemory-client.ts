@@ -62,9 +62,9 @@ function boundedRecallLimit(limit: number): number {
   return Math.min(Math.max(1, Math.floor(limit)), MAX_RECALLED_MEMORIES);
 }
 
-function unreachableError(error: unknown): string {
-  return `Supermemory is unreachable: ${error instanceof Error ? error.message : String(error)}`;
-}
+/** The error itself can repeat part of an answer that is not JSON, so it stays out of the text. */
+const UNREACHABLE =
+  "Supermemory is unreachable. Check the address and that the service is running, then retry.";
 
 function authHeaders(config: SupermemoryConnectionConfig): Record<string, string> {
   return { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" };
@@ -128,7 +128,7 @@ export async function searchSupermemory(
     if (error instanceof Error && error.message === "Supermemory response is too large.") {
       return { ok: false, error: error.message };
     }
-    return { ok: false, error: unreachableError(error) };
+    return { ok: false, error: UNREACHABLE };
   }
 }
 
@@ -210,8 +210,8 @@ export async function deleteSupermemoryContainer(
       return { ok: false, error: `Supermemory container delete failed: ${response.status}` };
     }
     return { ok: true };
-  } catch (error) {
-    return { ok: false, error: unreachableError(error) };
+  } catch {
+    return { ok: false, error: UNREACHABLE };
   }
 }
 
@@ -237,8 +237,8 @@ export async function saveSupermemoryMemory(
       return { ok: false, error: `Supermemory save failed: ${response.status}` };
     }
     return { ok: true };
-  } catch (error) {
-    return { ok: false, error: unreachableError(error) };
+  } catch {
+    return { ok: false, error: UNREACHABLE };
   }
 }
 
@@ -282,7 +282,7 @@ export async function probeSupermemory(
       return { ok: false, error: `Supermemory rejected the connection: ${response.status}` };
     }
     return { ok: true };
-  } catch (error) {
-    return { ok: false, error: unreachableError(error) };
+  } catch {
+    return { ok: false, error: UNREACHABLE };
   }
 }

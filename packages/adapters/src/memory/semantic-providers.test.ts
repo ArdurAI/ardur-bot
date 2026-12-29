@@ -313,4 +313,15 @@ describe("semantic endpoint safety", () => {
       });
     },
   );
+  it("does not speak of indexing when a first connection fails", async () => {
+    const settings = { baseUrl: "http://127.0.0.1:8000" };
+    const network = { fetch: vi.fn(async () => new Response("made-up detail", { status: 500 })) };
+    const owner = { allowPrivateEndpoint: true };
+    const sentence =
+      "The memory service did not answer as expected. Check the address and that the service is running, then retry.";
+    await expect(prepareMem0Connection("mem0-oss", settings, {}, owner, network)).rejects.toThrow(
+      sentence,
+    );
+    await expect(prepareGraphitiConnection(settings, {}, owner, network)).rejects.toThrow(sentence);
+  });
 });

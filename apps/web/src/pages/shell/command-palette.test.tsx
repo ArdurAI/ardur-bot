@@ -89,17 +89,19 @@ function Palette({
   open,
   onOpenChange,
   actions,
+  onSelectBot = () => undefined,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   actions: CommandPaletteAction[];
+  onSelectBot?: (botId: string) => void;
 }) {
   return (
     <CommandPalette
       open={open}
       onOpenChange={onOpenChange}
       bots={[bot]}
-      onSelectBot={() => undefined}
+      onSelectBot={onSelectBot}
       actions={actions}
     />
   );
@@ -124,6 +126,24 @@ for (const [platform, hints] of [
     expect([...container.querySelectorAll("kbd")].map((kbd) => kbd.textContent)).toEqual(hints);
   });
 }
+
+it("picks a bot by its number, also when the number row types another character", async () => {
+  const onSelectBot = vi.fn();
+  const onOpenChange = vi.fn();
+  await act(async () =>
+    root.render(
+      <Palette open onOpenChange={onOpenChange} actions={[]} onSelectBot={onSelectBot} />,
+    ),
+  );
+  for (const init of [{ key: "1" }, { key: "&", code: "Digit1" }]) {
+    await act(async () =>
+      window.dispatchEvent(new KeyboardEvent("keydown", { ...init, ctrlKey: true })),
+    );
+    expect(onSelectBot).toHaveBeenLastCalledWith("chief");
+  }
+  expect(onSelectBot).toHaveBeenCalledTimes(2);
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+});
 
 it("filters commands with the search and runs one after the palette has closed", async () => {
   const settings = vi.fn();

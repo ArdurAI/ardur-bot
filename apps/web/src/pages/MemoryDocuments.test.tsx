@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MemoryDocumentHead } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,7 +22,7 @@ vi.mock("../lib/rpc", () => ({
   rpc: {
     memory: api,
     me: async () => ({ spaceId: "space", userId: "user" }),
-    bots: { list: async () => [] },
+    bots: { list: async () => [{ id: "bot", name: "Scout" }] },
   },
 }));
 vi.mock("../lib/artifact-open", () => ({ downloadArtifactBytes: vi.fn() }));
@@ -132,6 +133,30 @@ describe("memory settings lifecycle views", () => {
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ revision: 3 }));
     });
   });
+  it("names who wrote each revision instead of showing ids", async () => {
+    const revision = { ...doc, runId: null, model: null };
+    api.history.mockResolvedValue({
+      items: [
+        { ...revision, revision: 5, author: { kind: "user", userId: "user" } },
+        { ...revision, revision: 4, author: { kind: "runtime", userId: "user", botId: "bot" } },
+        { ...revision, revision: 3, author: { kind: "bot", userId: "user", botId: "gone" } },
+        { ...revision, revision: 2, author: { kind: "learning-loop", userId: "user" } },
+        { ...revision, revision: 1, author: { kind: "runtime", userId: "user" } },
+      ],
+      nextCursor: null,
+    });
+    await mounted(<MemoryHistory document={doc} onChange={vi.fn()} />, async (container) => {
+      const author = () => container.querySelector("dd")?.textContent;
+      const names = [];
+      for (const number of [5, 4, 3, 2, 1]) {
+        await act(async () => button(container, `Revision ${number}`).click());
+        names.push(author());
+      }
+      expect(names).toEqual(["You", "Scout", "Unknown bot", "Learning", "System"]);
+      expect(container.textContent).not.toContain("Run");
+      expect(container.textContent).not.toContain("Model");
+    });
+  });
   it("keeps a failed history fetch inline and retries without losing the surrounding screen", async () => {
     api.history
       .mockRejectedValueOnce(new Error("History unavailable"))
@@ -179,6 +204,8 @@ describe("memory settings lifecycle views", () => {
       expect(api.import).not.toHaveBeenCalled();
       await act(async () => button(container, "Preview import").click());
       expect(api.import).toHaveBeenLastCalledWith({ bundle, remapping: {} });
+      expect(container.querySelector("label:has(select)")?.textContent).toMatch(/^My documents/);
+      expect(container.textContent).not.toContain("preview-hash");
       expect(onImported).not.toHaveBeenCalled();
       await act(async () => button(container, "Import").click());
       expect(api.import).toHaveBeenLastCalledWith({
@@ -248,6 +275,68 @@ describe("memory settings lifecycle views", () => {
       },
     );
   });
+  it("offers no move to someone who may not see the current folder", async () => {
+    await mounted(
+      <MemorySettingsOverlay
+        embedded
+        config={{
+          generation: 1,
+          documentStore: "obsidian",
+          documentSettings: {},
+          provider: "builtin",
+          settings: {},
+          defaultMemoryScope: "isolated",
+          updatedAt: new Date(0).toISOString(),
+        }}
+        onConfigChange={vi.fn()}
+        onClose={() => undefined}
+      />,
+      async (container) => {
+        expect(container.querySelector("select")!.value).toBe("obsidian");
+        expect(container.textContent).not.toContain("Preview migration");
+      },
+    );
+  });
+
+  it("shows why a folder was refused, below the button, until the path changes", async () => {
+    api.location.mockRejectedValueOnce(
+      new ORPCError("BAD_REQUEST", { message: "This path is a file. Choose a folder." }),
+    );
+    await mounted(
+      <MemorySettingsOverlay
+        embedded
+        config={null}
+        onConfigChange={() => undefined}
+        onClose={() => undefined}
+      />,
+      async (container) => {
+        const location = container.querySelector("select")!;
+        await act(async () => {
+          location.value = "obsidian";
+          location.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        const type = async (value: string) =>
+          act(async () => {
+            const input = container.querySelector("input")!;
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+              input,
+              value,
+            );
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+        await type("/fixture/note.md");
+        const preview = button(container, "Preview migration");
+        await act(async () => preview.click());
+        const alert = container.querySelector('[role="alert"]')!;
+        expect(alert.textContent).toBe("This path is a file. Choose a folder.");
+        expect(
+          preview.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        await type("/fixture/folder");
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+      },
+    );
+  });
   it("tests a Git connection, clears the credential, and confirms the reviewed proposal mode", async () => {
     const config = {
       provider: "builtin",
@@ -261,6 +350,7 @@ describe("memory settings lifecycle views", () => {
         connectionId: "encrypted-connection",
         documents: 1,
         revisions: 2,
+        newDocuments: 1,
         conflicts: [],
         scopes: [],
         generation: 0,
@@ -291,6 +381,10 @@ describe("memory settings lifecycle views", () => {
         });
         await act(async () => button(container, "Test connection and preview").click());
         expect(changed).not.toHaveBeenCalled();
+        expect(container.textContent).toContain(
+          "Documents with text the repository does not hold yet: 1.",
+        );
+        expect(container.textContent).toContain("including the old text of deleted documents");
         expect(
           container.querySelector<HTMLInputElement>('input[aria-label="Repository token"]')!.value,
         ).toBe("");

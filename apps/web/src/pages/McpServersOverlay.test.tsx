@@ -102,6 +102,13 @@ async function fill(id: string, value: string) {
   });
 }
 
+it("does not claim there are no servers when the list could not load", async () => {
+  fake.list.mockRejectedValue(new Error(""));
+  const container = await mount();
+  expect(container.textContent).toContain("Could not load MCP servers");
+  expect(container.textContent).not.toContain("No MCP servers yet.");
+});
+
 it("reveals the add form on demand, creates a server and returns to management", async () => {
   const container = await mount();
   expect(container.textContent).toContain("Manage MCP servers");

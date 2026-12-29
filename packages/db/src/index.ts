@@ -1,3 +1,4 @@
+export * from "./approval-rules.js";
 export * from "./board-follow.js";
 export * from "./bootstrap-user.js";
 export * from "./bot-comms.js";
@@ -29,6 +30,7 @@ export * from "./messages.js";
 export * from "./messaging.js";
 export * from "./messaging-routes.js";
 export * from "./model-credentials.js";
+export * from "./newest-per-bot.js";
 export * from "./preferences.js";
 export * from "./protected-locations.js";
 export * from "./quiet-history.js";

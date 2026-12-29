@@ -56,6 +56,15 @@ vi.mock("react-native", () => {
   return {
     StyleSheet: { create: (styles: unknown) => styles },
     Alert: { alert: vi.fn() },
+    Button: ({
+      title,
+      onPress,
+      disabled,
+    }: {
+      title: string;
+      onPress?: () => void;
+      disabled?: boolean;
+    }) => createElement("button", { type: "button", onClick: onPress, disabled }, title),
     ScrollView: box,
     View: box,
     Text: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
@@ -437,6 +446,47 @@ it("reveals the shared goal ledger without start, stop or acceptance controls", 
       .mock.calls.filter(([route]) => route.startsWith("goals/"))
       .every(([route]) => route === "goals/get"),
   ).toBe(true);
+  await act(async () => root.unmount());
+});
+
+it("keeps the pause buttons when reading them back fails, and recovers on the next press", async () => {
+  const original = vi.mocked(rpc).getMockImplementation()!;
+  let revision = 1;
+  let offline = false;
+  vi.mocked(rpc).mockImplementation(async (route, input) => {
+    if (route === "botComms/getPolicy") {
+      if (offline) throw new Error("offline");
+      const group = (input as { groupId?: string }).groupId;
+      return {
+        scope: group ? "group" : "space",
+        groupId: group ?? null,
+        enabled: true,
+        paused: group ? revision > 1 : false,
+        effectivePaused: revision > 1,
+        revision: group ? revision : 1,
+      };
+    }
+    if (route === "botComms/setPaused") {
+      if ((input as { expectedRevision: number }).expectedRevision !== revision)
+        throw new Error("Communication policy changed; refresh and try again.");
+      revision += 1;
+      return null;
+    }
+    return original(route, input);
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () => root.render(createElement(GroupSettingsScreen)));
+  const press = (label: string) =>
+    act(async () =>
+      [...node.querySelectorAll("button")].find((b) => b.textContent === label)!.click(),
+    );
+  offline = true;
+  await press("Pause group messages");
+  expect(node.textContent).toContain("Pause group messages");
+  offline = false;
+  await press("Pause group messages");
+  expect(node.textContent).toContain("Resume group messages");
   await act(async () => root.unmount());
 });
 

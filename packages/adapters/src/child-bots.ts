@@ -18,6 +18,7 @@ import {
   DelegationAdmissionError,
   expireComputerExecutionLeases,
   finishDelegation,
+  lockPeerTrafficPolicy,
   recordStoppedGroupAskOutcomesInTransaction,
   withTransactionRetry,
 } from "@ardurbot/db";
@@ -39,6 +40,9 @@ export function confirmSpawnedBotName(confirmName: string, botName: string) {
   }
   return { ok: true as const };
 }
+
+/** Work for a new bot is work between bots, so the owner's pause holds it like the rest. */
+class FirstTaskPausedError extends Error {}
 
 export async function spawnBot(
   deps: {
@@ -86,6 +90,22 @@ export async function spawnBot(
       parentBotId: input.spawnedBy.id,
       spawnKey: input.spawnKey,
       computerMode: input.computerMode,
+      beforeCreate: async (tx) => {
+        if (!input.prompt?.trim()) return;
+        const source = await tx.run.findUnique({
+          where: { id: input.runId },
+          select: { thread: { select: { groupId: true } } },
+        });
+        // The lock keeps a pause that is saved at the same moment from missing this task.
+        if (
+          await lockPeerTrafficPolicy(tx, {
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            groupId: source?.thread.groupId,
+          })
+        )
+          throw new FirstTaskPausedError();
+      },
       onCreated: async (tx, botId, threadId) => {
         const admission = await prepareDelegation(tx, {
           spaceId: actor.spaceId,
@@ -164,6 +184,11 @@ export async function spawnBot(
       },
       include: { thread: true },
     });
+    if (!existing && error instanceof FirstTaskPausedError)
+      return {
+        error:
+          "Team messages are paused, so a new bot cannot start work. Nothing was created. Create it without a prompt, or tell the user.",
+      };
     if (!existing) return delegationFailure(error);
     if (!existing.thread) throw new Error(`Spawned bot ${existing.id} is missing its thread`);
     duplicate = true;
@@ -490,6 +515,17 @@ export async function destroyBot(
         await tx.bot.delete({ where: { id: bot.id } });
         // Insights about this bot, and any request text they quote, go with it.
         await tx.learningInsight.deleteMany({ where: { spaceId: bot.spaceId, botId: bot.id } });
+        // Suggestions from a group chat would outlive the bot, and nobody could apply or undo them.
+        await tx.learningProposal.deleteMany({ where: { spaceId: bot.spaceId, botId: bot.id } });
+        // A learned skill follows the memories. A kept one belongs to the person from here on; it
+        // stays off, because the other bots never had it.
+        const learnedSkills = { spaceId: bot.spaceId, botId: bot.id };
+        if (options.deleteMemories) await tx.agentSkill.deleteMany({ where: learnedSkills });
+        else
+          await tx.agentSkill.updateMany({
+            where: learnedSkills,
+            data: { botId: null, enabled: false },
+          });
         if (webhookSecretId) {
           await tx.secret.deleteMany({
             where: { id: webhookSecretId, kind: "webhook", spaceId: bot.spaceId },

@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
-import { TeamBoardRow } from "./TeamBoard";
+import { TeamBoard, TeamBoardRow } from "./TeamBoard";
 
 vi.mock("./CompareStart", () => ({
   CompareStart: () => <button type="button">Run on other bots</button>,
@@ -25,7 +25,11 @@ const calls = vi.hoisted(() => ({
   cancel: vi.fn(async () => ({ cancelRequested: true })),
   accept: vi.fn(async () => ({ accepted: true })),
 }));
-vi.mock("../lib/rpc", () => ({ rpc: { delegations: calls } }));
+const board = vi.hoisted(() => vi.fn());
+const subscribe = vi.hoisted(() => vi.fn());
+vi.mock("../lib/rpc", () => ({
+  rpc: { delegations: calls, team: { board }, threads: { subscribe } },
+}));
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({
@@ -174,6 +178,113 @@ it("renders a board row with expansion, quiet completion and distinct native act
   expect(refresh).toHaveBeenCalledTimes(2);
   await act(async () => root.unmount());
   node.remove();
+});
+
+it("keeps a large team current without a connection per bot", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const team = (state: TeamRow["state"]) => ({
+    hostLabel: "This computer",
+    rows: Array.from({ length: 8 }, (_, index) => ({
+      ...row,
+      botId: `bot-${index}`,
+      botName: `Bot ${index}`,
+      threadId: `thread-${index}`,
+      state,
+    })),
+  });
+  board.mockResolvedValue(team("queued"));
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <TeamBoard />
+      </MemoryRouter>,
+    ),
+  );
+  expect(node.querySelectorAll("[data-team-bot]")).toHaveLength(8);
+  expect(node.textContent).toContain("Queued");
+
+  board.mockResolvedValue(team("idle"));
+  await act(async () => vi.advanceTimersByTimeAsync(3_000));
+  expect(node.textContent).not.toContain("Queued");
+  expect(subscribe).not.toHaveBeenCalled();
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const calls = board.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(board).toHaveBeenCalledTimes(calls);
+
+  visibility.mockRestore();
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+it("names the task whose result waits for the owner", async () => {
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const snapshot = {
+    pin: {
+      runtimeKind: "pi",
+      provider: "fixture",
+      modelId: "fixture",
+      effort: "high",
+      credentialId: "connection",
+      revision: 1,
+    },
+    computer: { id: "computer", kind: "test", mode: "team" },
+    destination: { host: "localhost", local: true },
+  };
+  const authority = { scopes: [], connectors: [] };
+  const budget = { tokens: 10_000, deadlineAt: "2026-09-26T18:00:00.000Z" };
+  const waiting = TeamRowSchema.parse({
+    ...row,
+    delegations: [
+      {
+        id: "handoff",
+        rootTaskId: "root",
+        parentRunId: "parent",
+        runId: "run",
+        requesterBotId: "chief",
+        actingBotId: "worker",
+        requesterName: "Chief",
+        actingName: "Reviewer",
+        kind: "message",
+        depth: 1,
+        hop: 1,
+        status: "completed",
+        snapshot,
+        authority,
+        differences: [],
+        budget,
+        createdAt: "2026-09-26T16:00:00.000Z",
+        completedAt: "2026-09-26T17:00:00.000Z",
+        acceptedAt: null,
+        card: {
+          goal: "Count the spoons",
+          requesterBotId: "chief",
+          workerBotId: "worker",
+          approvalBoundaries: authority,
+          snapshot,
+          budget,
+          artifacts: [],
+          timeline: [],
+        },
+      },
+    ],
+  });
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <TeamBoardRow row={waiting} refresh={async () => {}} />
+      </MemoryRouter>,
+    ),
+  );
+  expect(node.querySelector("summary")?.textContent).toContain(
+    "Done — waiting for your OK · Count the spoons",
+  );
+  await act(async () => root.unmount());
 });
 
 it("shows unknown and stale presence honestly, and returns from a peer conversation", async () => {

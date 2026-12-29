@@ -462,6 +462,8 @@ export function createRepos(
         computerLocation?: NewBotLocation;
         isolatedComputer?: { connectionId: string | null };
         spawnKey?: string;
+        /** Runs in the same transaction before any bot row is read or written. */
+        beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>;
         onCreated?: (
           tx: Prisma.TransactionClient,
           botId: string,
@@ -635,6 +637,7 @@ export function createRepos(
             spaceId: actor.spaceId,
             userId: actor.userId,
           });
+          await input.beforeCreate?.(tx);
           if (isolatedComputer) {
             if (runtimeKind !== "pi") throw new IsolatedComputerUnavailableError();
             if (isolatedComputer.connectionId) {

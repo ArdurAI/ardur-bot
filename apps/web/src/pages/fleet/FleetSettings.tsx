@@ -22,6 +22,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
+import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 import { ComputerLimitsDetails } from "./ComputerLimitsDetails";
 import { useTargetName } from "./target-name";
@@ -466,7 +467,7 @@ function PlacementControls({
           <Trans>Prefer the most free memory</Trans>
         </NativeSelectOption>
         <NativeSelectOption value="threshold">
-          <Trans>Move when this Mac has under {value.minimumFreeGb} GB free</Trans>
+          <Trans>Move when a computer has under {value.minimumFreeGb} GB free</Trans>
         </NativeSelectOption>
       </NativeSelect>
       {value.mode === "threshold" ? (
@@ -559,12 +560,38 @@ function AddComputer({
   const [probeReason, setProbeReason] = useState<FleetReachabilityReason | null>(null);
   const [revision, setRevision] = useState(details?.revision);
   const [confirmActive, setConfirmActive] = useState(false);
+  const fallback = details
+    ? t`Could not update the computer. Check its settings and try again.`
+    : t`Could not add the computer. Check its settings and try again.`;
+  const fieldLabels: Record<string, string> = {
+    host: t`Host`,
+    user: t`User`,
+    port: t`Port`,
+    jumpHost: t`Jump host`,
+    baseDirectory: t`Remote base directory`,
+    context: t`Context`,
+    namespace: t`Namespace`,
+    storageSize: t`Storage size`,
+    storageClass: t`Storage class`,
+    cpuRequest: t`CPU request`,
+    cpuLimit: t`CPU limit`,
+    memoryRequest: t`Memory request`,
+    memoryLimit: t`Memory limit`,
+    standardImage: t`Standard image`,
+    developerImage: t`Developer image`,
+    imagePullSecret: t`Image pull secret`,
+  };
   async function save(event?: FormEvent) {
     event?.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const settings = ComputerConnectionSettingsSchema.parse({
+      if (!name.trim()) {
+        const label = t`Name`;
+        setError(t`Check this field: ${label}`);
+        return;
+      }
+      const parsed = ComputerConnectionSettingsSchema.safeParse({
         ...resources,
         storageClass: resources.storageClass || undefined,
         ...(details ? { namespace: details.settings.namespace } : {}),
@@ -611,6 +638,19 @@ function AddComputer({
                 (kind === "kubernetes" && images.imagePullSecret.trim()) || undefined,
             }),
       });
+      if (!parsed.success) {
+        const field = String(parsed.error.issues[0]?.path.at(-1));
+        const label = fieldLabels[field];
+        setError(
+          field === "endpoint"
+            ? t`Enter a socket path, an ssh:// address, or a tcp:// address on port 2376.`
+            : label
+              ? t`Check this field: ${label}`
+              : fallback,
+        );
+        return;
+      }
+      const settings = parsed.data;
       const connection = {
         name,
         settings,
@@ -658,11 +698,7 @@ function AddComputer({
         setConfirmActive(true);
         return;
       }
-      setError(
-        details
-          ? t`Could not update the computer. Check its settings and try again.`
-          : t`Could not add the computer. Check its settings and try again.`,
-      );
+      setError(actionMessage(cause, fallback));
     } finally {
       setBusy(false);
     }

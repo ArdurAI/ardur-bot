@@ -229,9 +229,48 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
   return secret.key;
 }
 
+/**
+ * What people type for a server that wants a key and does not check it, for example a local model.
+ * Hiding such a word would remove it from every answer, and refuse memories and skills with it.
+ */
+const PLACEHOLDER_KEYS = new Set([
+  "-",
+  "any",
+  "anything",
+  "api-key",
+  "dummy",
+  "empty",
+  "fake",
+  "key",
+  "lm-studio",
+  "lmstudio",
+  "local",
+  "n/a",
+  "na",
+  "no-key",
+  "no-key-required",
+  "none",
+  "not-needed",
+  "not-required",
+  "null",
+  "ollama",
+  "placeholder",
+  "sk-no-key-required",
+  "test",
+  "unused",
+  "vllm",
+  "x",
+  "xxx",
+]);
+
+export function isPlaceholderModelKey(key: string): boolean {
+  return PLACEHOLDER_KEYS.has(key.trim().toLowerCase());
+}
+
 export function secretValuesToRedact(secret: StoredModelSecret): string[] {
   if (secret.kind === "api_key") return secret.key ? [secret.key] : [];
-  if (secret.kind === "openai_compatible") return secret.apiKey ? [secret.apiKey] : [];
+  if (secret.kind === "openai_compatible")
+    return secret.apiKey && !isPlaceholderModelKey(secret.apiKey) ? [secret.apiKey] : [];
   return [secret.credential.access, secret.credential.refresh].filter(Boolean);
 }
 

@@ -76,6 +76,23 @@ export function isToolEffectIdempotencyKey(key: string, runId: string, toolName:
   return /^[a-f0-9]{64}(?::\d+)?$/.test(key.slice(prefix.length));
 }
 
+/**
+ * Which repeat of exactly this action a stored key stands for, counted from 0.
+ * Undefined when the key belongs to another run, tool or set of arguments.
+ */
+export function toolEffectOccurrence(
+  key: string,
+  runId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+): number | undefined {
+  const base = approvalEffectKey(runId, toolName, args);
+  if (key === base) return 0;
+  if (!key.startsWith(`${base}:`)) return undefined;
+  const suffix = key.slice(base.length + 1);
+  return /^[1-9]\d*$/.test(suffix) ? Number(suffix) : undefined;
+}
+
 /** Pre-fix rows that included the ephemeral provider tool-call id. */
 export function legacyScopedToolEffectIdempotencyKey(
   runId: string,

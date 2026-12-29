@@ -5,6 +5,12 @@ import type {
   MemoryPage,
 } from "@ardurbot/contracts";
 import {
+  keptMemorySource,
+  memoryDocumentSummary,
+  memoryTopicTitle,
+  parseSkillMd,
+} from "@ardurbot/core";
+import {
   Button,
   Skeleton,
   Tabs,
@@ -18,12 +24,23 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
+import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { LearningBadge, LearningInbox } from "./LearningInbox";
 import { MemoryHistory } from "./MemoryHistory";
 import { MemoryImportExport } from "./MemoryImportExport";
 
 const fieldClass = "mt-2 w-full font-mono text-[13px] leading-relaxed";
+
+/** A taught skill is stored as JSON without a name; when to use it tells two of them apart. */
+function taughtSkillUse(content: string): string {
+  try {
+    const { whenToUse } = JSON.parse(content) as { whenToUse?: unknown };
+    return typeof whenToUse === "string" ? memoryDocumentSummary(whenToUse) : "";
+  } catch {
+    return "";
+  }
+}
 
 /**
  * Bot memory and the current user's skills in this space.
@@ -112,6 +129,7 @@ export function SpaceMemorySection() {
             <MemoryDocumentList
               key={generation}
               load={(cursor) => rpc.memory.list({ cursor, includeDeleted: true })}
+              showOwner
               exportFilename="space-memory.md"
               testId="space-memory-list"
             />
@@ -130,10 +148,13 @@ export function SpaceMemorySection() {
 
 function MemoryDocumentList({
   load,
+  showOwner = false,
   exportFilename,
   testId,
 }: {
   load: (cursor?: string) => Promise<MemoryPage>;
+  /** Lists that mix the memory of several bots say whose each document is. */
+  showOwner?: boolean;
   exportFilename: string;
   testId: string;
 }) {
@@ -147,6 +168,45 @@ function MemoryDocumentList({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  const [bots, setBots] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!showOwner) return;
+    let active = true;
+    Promise.all([rpc.bots.list(), rpc.bots.listArchived()]).then(
+      (lists) => {
+        if (active) setBots(new Map(lists.flat().map((bot) => [bot.id, bot.name])));
+      },
+      // The documents stay readable without the names of their bots.
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [showOwner]);
+  /** Files are named by id, so a person needs what the document is instead of its path. */
+  function documentTitle(stored: MemoryDocumentHead) {
+    const doc = { ...stored, path: keptMemorySource(stored)?.path ?? stored.path };
+    if (doc.path.startsWith("skills/")) {
+      const skill = parseSkillMd(doc.content);
+      return "error" in skill ? taughtSkillUse(doc.content) || t`Skills` : skill.name;
+    }
+    if (doc.kind === "profile") return t`Profile`;
+    if (doc.kind === "preferences" || doc.path.startsWith("preferences/")) return t`Preferences`;
+    if (doc.path === "briefs/direct.md") return t`Brief`;
+    if (doc.path.startsWith("briefs/")) return t`Group brief`;
+    if (doc.path === "MEMORY.md") return t`Memory`;
+    if (doc.path.startsWith("learned/") && !/^#[ \t]+\S/m.test(doc.content))
+      return memoryDocumentSummary(doc.content) || t`Learning`;
+    return memoryTopicTitle(doc);
+  }
+  function documentOwner(doc: MemoryDocumentHead) {
+    const scope = doc.scopeKey;
+    const kept = keptMemorySource(doc)?.bot;
+    if (kept) return t`Kept from ${kept}`;
+    if (scope.kind === "space-shared") return t`Shared with team`;
+    if (scope.kind === "user") return t`My documents`;
+    return bots ? (bots.get(scope.botId) ?? t`Unknown bot`) : null;
+  }
   const loadRef = useRef(load);
   loadRef.current = load;
 
@@ -237,8 +297,8 @@ function MemoryDocumentList({
       });
       setDocs((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
       setOpenId(null);
-    } catch {
-      setError(t`Could not save`);
+    } catch (cause) {
+      setError(actionMessage(cause, t`Could not save`));
     } finally {
       setBusy(false);
     }
@@ -306,7 +366,11 @@ function MemoryDocumentList({
 
   return (
     <div data-testid={testId}>
-      {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="px-2.5 pb-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       {loading ? <Skeleton className="h-10 w-full" /> : null}
       {!loading && docs.length === 0 && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground">
@@ -327,12 +391,21 @@ function MemoryDocumentList({
             aria-expanded={openId === doc.id}
           >
             <span className="flex w-full items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-[14px] text-foreground" dir="auto">
-                {doc.path}
+              <span className="min-w-0" title={doc.path}>
+                <span className="block truncate text-[14px] text-foreground" dir="auto">
+                  {documentTitle(doc)}
+                </span>
+                {showOwner ? (
+                  <span className="block truncate text-[12px] text-muted-foreground" dir="auto">
+                    {[documentOwner(doc), doc.deletedAt ? t`Deleted` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
               </span>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="text-[12px] text-muted-foreground">
-                  <Trans>rev {doc.revision}</Trans>
+                  <Trans>Version {doc.revision}</Trans>
                 </span>
                 {openId === doc.id ? (
                   <CheckIcon className="size-4 shrink-0 text-foreground" />
@@ -402,7 +475,7 @@ function MemoryDocumentList({
               ) : (
                 <div className="h-80">
                   <Textarea
-                    aria-label={doc.path}
+                    aria-label={documentTitle(doc)}
                     disabled={busy}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -565,8 +638,8 @@ export function AgentSkills({
       } catch {
         setError(t`Could not load`);
       }
-    } catch {
-      setError(t`Could not save skill`);
+    } catch (cause) {
+      setError(actionMessage(cause, t`Could not save skill`));
     } finally {
       setBusy(false);
     }
@@ -602,7 +675,11 @@ export function AgentSkills({
   const editorOpen = creating || open;
   return (
     <div data-testid="bot-knowledge-skills">
-      {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="px-2.5 pb-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       {loading ? <Skeleton className="h-10 w-full" /> : null}
       {!loading && skills.length === 0 && !editorOpen && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground">

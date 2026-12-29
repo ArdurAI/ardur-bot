@@ -26,6 +26,7 @@ import {
   threadContextForRun,
   toolCompletionAuditPayload,
   toolCompletionFromResult,
+  toolErrorForBot,
 } from "./executor.js";
 import { effectiveHermesConfig, hermesConfigHash } from "./hermes-compatibility.js";
 import { serializeModelSecret } from "./pi-oauth.js";
@@ -1998,4 +1999,35 @@ it("resolves a native Codex bot without the space's inherited hosted OAuth crede
   expect(model).not.toHaveProperty("apiKey");
   expect(lookup).not.toHaveBeenCalled();
   expect(load).not.toHaveBeenCalled();
+});
+
+describe("tool errors that a bot reads", () => {
+  const database = (name: string, code?: string) =>
+    Object.assign(
+      new Error("\nInvalid `tx.delegation.findFirstOrThrow()` invocation in\n/app/x.ts"),
+      {
+        name,
+        code,
+      },
+    );
+
+  it("says that a record was not found without quoting source code", () => {
+    const cause = database("PrismaClientKnownRequestError", "P2025");
+    expect(toolErrorForBot(cause)).toMatchObject({
+      message: "Not found. Check the id or name.",
+      cause,
+    });
+  });
+
+  it("keeps other database errors short", () => {
+    const error = toolErrorForBot(database("PrismaClientUnknownRequestError")) as Error;
+    expect(error.message).toContain("could not finish this step");
+    expect(error.message).not.toContain("invocation");
+  });
+
+  it("leaves every other error as it is", () => {
+    const error = new Error("Only a completed task can be returned to its worker.");
+    expect(toolErrorForBot(error)).toBe(error);
+    expect(toolErrorForBot("stopped")).toBe("stopped");
+  });
 });

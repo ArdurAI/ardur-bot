@@ -172,6 +172,12 @@ describe("finalizeRun", () => {
       ]),
     ).toBe("The config is stale.\nOn it.");
     expect(
+      replyTextFromBlocks([
+        { kind: "progress", text: "This run continued in a new session after a restart." },
+        { kind: "text", text: "The config is stale." },
+      ]),
+    ).toBe("The config is stale.");
+    expect(
       replyTextFromBlocks([{ kind: "progress", text: "Weighing options.", reasoning: true }]),
     ).toBe("");
   });
@@ -1708,7 +1714,9 @@ describe("answerRunInput", () => {
           .mockResolvedValue({ id: "effect-1", status: "intended", kind: "destination.write" }),
         update: vi.fn().mockResolvedValue({ id: "effect-1" }),
       },
+      $executeRaw: vi.fn().mockResolvedValue(0),
       actionApprovalRule: {
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
         upsert: vi.fn().mockResolvedValue({ id: "rule-1" }),
       },
       thread: { update: vi.fn().mockResolvedValue({ nextEventSeq: 10 }) },
@@ -1748,6 +1756,17 @@ describe("answerRunInput", () => {
         decisionAt: expect.any(Date),
       },
     });
+    // The older "ask" would win over the new rule, for everyone and for this bot alone.
+    expect(tx.actionApprovalRule.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        spaceId: "workspace-1",
+        createdByUserId: "user-1",
+        effect: "require_approval",
+        matchKind: "tool",
+        matchValue: "destination.write",
+        scopeKey: { in: ["all", "bot:bot-1"] },
+      },
+    });
     expect(tx.actionApprovalRule.upsert).toHaveBeenCalledWith({
       where: {
         spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: {
@@ -1765,6 +1784,8 @@ describe("answerRunInput", () => {
         effect: "always_allow",
         matchKind: "tool",
         matchValue: "destination.write",
+        botId: null,
+        scopeKey: "all",
       },
       update: {},
     });

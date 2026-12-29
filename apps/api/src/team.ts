@@ -15,7 +15,14 @@ import {
 import { ENGINE_LABELS } from "@ardurbot/contracts/fleet";
 import { redactTaskValue } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
-import { acceptDelegation, delegationView, loadBotPresence, scopedLookup } from "@ardurbot/db";
+import {
+  acceptDelegation,
+  delegationView,
+  loadBotPresence,
+  newestDelegationIds,
+  newestRunIds,
+  scopedLookup,
+} from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 
 async function requireMember(prisma: PrismaClient, actor: Actor) {
@@ -84,15 +91,18 @@ export async function teamBoard(
       }),
       prisma.run.findMany({
         where: { ...scope, status: { in: active } },
+        omit: { turnCheckpoint: true },
         include: { thread: { select: { groupId: true } } },
         orderBy: { createdAt: "desc" },
       }),
-      prisma.run.findMany({
-        where: scope,
-        distinct: ["botId"],
-        include: { thread: { select: { groupId: true } } },
-        orderBy: { createdAt: "desc" },
-      }),
+      newestRunIds(prisma, scope).then((ids) =>
+        prisma.run.findMany({
+          where: { ...scope, id: { in: ids } },
+          omit: { turnCheckpoint: true },
+          include: { thread: { select: { groupId: true } } },
+          orderBy: { createdAt: "desc" },
+        }),
+      ),
       prisma.delegation.findMany({
         // Terminal records stay listed after the run ends; a failed or cancelled handoff
         // must not vanish from the board while it is still that bot's latest work. Active
@@ -103,17 +113,20 @@ export async function teamBoard(
             { status: { in: ["queued", "running", "cancel-requested"] } },
             {
               status: { in: ["completed", "failed", "cancelled"] },
+              // A finished comparison has its own list and waits for no OK.
+              comparisonId: null,
               createdAt: { gte: new Date(Date.now() - TEAM_BOARD_TERMINAL_CARD_WINDOW_MS) },
             },
           ],
         },
         orderBy: { createdAt: "desc" },
       }),
-      prisma.delegation.findMany({
-        where: scope,
-        distinct: ["actingBotId"],
-        orderBy: { createdAt: "desc" },
-      }),
+      newestDelegationIds(prisma, scope).then((ids) =>
+        prisma.delegation.findMany({
+          where: { ...scope, id: { in: ids } },
+          orderBy: { createdAt: "desc" },
+        }),
+      ),
       loadBotPresence(prisma, scope),
       prisma.botCommunicationPolicy.findMany({
         where: { ...scope, OR: [{ paused: true }, { enabled: false }] },

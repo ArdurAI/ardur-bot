@@ -1,4 +1,4 @@
-import type { CapabilityPreferences } from "@ardurbot/contracts";
+import type { CapabilityPreferences, ComputerNetworkSetting } from "@ardurbot/contracts";
 import { computerRefusalMessage } from "@ardurbot/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -70,6 +70,8 @@ export default function Capabilities() {
     }
   }
   const disabled = busy || !data?.canConfigure;
+  const computerName = (computer: ComputerNetworkSetting) =>
+    computer.team ? t("Team Computer") : computer.name;
   const toggle = (key: keyof CapabilityPreferences, value: boolean) =>
     void change(() => saveCapabilitySettings({ [key]: value }));
   return (
@@ -141,29 +143,31 @@ export default function Capabilities() {
                 Alert.alert(
                   t("Computers"),
                   data.computers
-                    .map((computer) => `${computer.name} (${computer.kind})`)
+                    .map((computer) => `${computerName(computer)} (${computer.kind})`)
                     .join("\n"),
                 )
               }
             />
             <Text style={styles.secondary}>
               {t(
-                "Network access lets a bot install packages and reach the internet. This comes with security risks.",
+                "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server.",
               )}
             </Text>
             {data.computers.map((computer) => (
               <View key={computer.id} style={styles.card}>
-                <Text style={styles.title}>{computer.name}</Text>
+                <Text style={styles.title}>{computerName(computer)}</Text>
                 <View style={styles.row}>
-                  <Text style={styles.body}>{t("Allow network egress")}</Text>
+                  <Text style={styles.body}>{t("Internet access")}</Text>
                   <Switch
-                    accessibilityLabel={`${t("Allow network egress")} — ${computer.name}`}
+                    accessibilityLabel={`${t("Internet access")} — ${computerName(computer)}`}
                     value={computer.networkEgress}
                     disabled={disabled || !computer.supported || computer.pending}
                     onValueChange={(networkEgress) =>
                       Alert.alert(
                         t("Change computer"),
-                        t("This replaces the computer's files. Continue?"),
+                        t(
+                          "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
+                        ),
                         [
                           { text: t("Cancel"), style: "cancel" },
                           {
@@ -184,7 +188,7 @@ export default function Capabilities() {
                 </View>
                 {!computer.supported ? (
                   <Text style={styles.secondary}>
-                    {t("Network egress control is unsupported on this computer.")}
+                    {t("Network control is unavailable on this computer.")}
                   </Text>
                 ) : null}
                 {computer.pending ? <ActivityIndicator /> : null}

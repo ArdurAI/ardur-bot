@@ -195,8 +195,8 @@ as part of this implementation.
    For a host-run supervisor on macOS, use the existing
    `SANDBOX_CONTROL_VIA_LOOPBACK=true` setting. Create a bot (its computer record is created by
    the existing bot lifecycle), then open Settings → Computers. Select **Developer (git,
-   GitHub and GitLab CLIs, node, jq)**, Apply, and confirm **This replaces the computer's files.
-   Continue?** Wait for maintenance to finish, then boot the computer. Ask its shell to run:
+   GitHub and GitLab CLIs, node, jq)**, Apply, and confirm **This rebuilds the computer. Files in its
+   home folder stay; everything outside it is removed. Continue?** Wait for maintenance to finish, then boot the computer. Ask its shell to run:
    `git --version; gh --version; glab --version; node --version; jq --version; rg --version`.
    Verify no vendor account is already authenticated. Save a workspace file, switch to Standard,
    cancel once and verify nothing changed, then confirm and verify the file/checkpoint survives.
@@ -305,7 +305,8 @@ Mobile users see the same profile and unsupported capabilities without runtime s
 
 The profile labels and **Image profile** identify the saved choice. **Developer is a larger
 download and uses more disk space.** appears at that choice because size is its direct trade-off.
-**This replaces the computer's files. Continue?** appears only in the confirmation dialog.
+**This rebuilds the computer. Files in its home folder stay; everything outside it is
+removed. Continue?** appears only in the confirmation dialog.
 **Not available on this computer** appears only for unsupported capabilities. Connection details
 and resources are progressively disclosed under Add computer connection and Resources. **Standard
 image** and **Developer image** (and, for Kubernetes, **Image pull secret**) sit under a collapsed

@@ -30,7 +30,12 @@ vi.mock("@lingui/react/macro", async () => {
     },
   };
 });
-const calls = vi.hoisted(() => ({ open: vi.fn(), list: vi.fn(), export: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  open: vi.fn(),
+  list: vi.fn(),
+  export: vi.fn(),
+  share: vi.fn(),
+}));
 vi.mock("../lib/rpc", () => ({ rpc: { commands: calls } }));
 const roots: ReturnType<typeof createRoot>[] = [];
 afterEach(async () => {
@@ -257,4 +262,20 @@ it.each([
   const block = fixture({ error, refusalId: "future-refusal" });
   const { container } = await mount(block);
   expect(container.querySelector("pre")!.textContent).toBe(commandOutput(block));
+});
+
+it("shows the link when the browser lets nothing be copied", async () => {
+  const { container, i18n } = await mount(fixture({ error: null }));
+  calls.share.mockResolvedValue({ path: "/commands/run/command?space=space" });
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  document.execCommand = vi.fn(() => false) as typeof document.execCommand;
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((button) => button.textContent === i18n._(catalogIds.get("Copy block link")!))!
+      .click(),
+  );
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain(
+    `${window.location.origin}/commands/run/command?space=space`,
+  );
 });

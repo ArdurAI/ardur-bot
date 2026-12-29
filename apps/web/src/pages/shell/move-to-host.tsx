@@ -13,6 +13,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 export function MoveToHost({
@@ -48,9 +49,7 @@ export function MoveToHost({
       await onChanged();
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : t`Could not change the computer; stop its bots and try again.`,
+        errorMessage(caught, t`Could not change the computer; stop its bots and try again.`),
       );
     } finally {
       setPending(false);

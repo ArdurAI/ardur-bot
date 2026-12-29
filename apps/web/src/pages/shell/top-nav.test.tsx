@@ -114,6 +114,26 @@ it("routes shortcuts in available registration order and reflects bot deep links
   window.dispatchEvent(unhandled);
   expect(unhandled.defaultPrevented).toBe(false);
 });
+it("leaves number keys to an open dialog, such as the palette", async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={["/app"]}>
+        <div role="dialog">
+          <input />
+        </div>
+        <View />
+      </MemoryRouter>,
+    ),
+  );
+  const press = () =>
+    new KeyboardEvent("keydown", { key: "2", metaKey: true, bubbles: true, cancelable: true });
+  const inDialog = press();
+  await act(async () => node.querySelector("input")!.dispatchEvent(inDialog));
+  expect(inDialog.defaultPrevented).toBe(false);
+  expect(node.querySelector("output")?.textContent).toBe("/app");
+  await act(async () => node.dispatchEvent(press()));
+  expect(node.querySelector("output")?.textContent).toBe("/app/bots");
+});
 it("ignores modified and repeated shortcuts and preserves legacy bot selection", () => {
   const item = { id: "bots", label: { id: "Bots" }, to: "/app/bots", order: 20, available: true };
   expect(currentTopNavId("/app/bot-id", [item])).toBe("bots");

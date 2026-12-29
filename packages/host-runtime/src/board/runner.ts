@@ -145,6 +145,8 @@ async function confinedDatabase(beads: string) {
       return fail("forbidden", "Board files must stay in this folder.");
   }
 }
+/** Leaves room for JSON escaping within what another computer may send for one request. */
+const MAX_BOARD_OUTPUT_BYTES = 6 * 1024 * 1024;
 export class BoardRunner {
   constructor(
     private readonly options: {
@@ -232,13 +234,21 @@ export class BoardRunner {
               env,
               shell: false,
               timeout: this.options.timeoutMs ?? 30_000,
-              maxBuffer: 2 * 1024 * 1024,
+              maxBuffer: MAX_BOARD_OUTPUT_BYTES,
               signal,
               windowsHide: true,
             },
             (error, stdout, stderr) => {
               if (!error) return resolve(stdout);
               const diagnostic = boardFailureDetail(stderr);
+              // Node also marks a command it stopped for its size as killed, so look at this first.
+              if ((error as NodeJS.ErrnoException).code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+                return reject(
+                  new BoardError({
+                    code: "command_failed",
+                    message: "This board is too large to read or export here.",
+                  }),
+                );
               const code =
                 error.killed || error.name === "AbortError"
                   ? "timeout"

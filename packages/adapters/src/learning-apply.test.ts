@@ -49,6 +49,8 @@ function matches(row: Row, where: Row = {}): boolean {
             : Date.parse(String(condition.lte));
         return leftMs <= rightMs;
       }
+      if ("equals" in condition)
+        return String(row[key]).toLowerCase() === String(condition.equals).toLowerCase();
       if ("gte" in condition) return Number(row[key]) >= Number(condition.gte);
       if ("gt" in condition) return Number(row[key]) > Number(condition.gt);
       if ("in" in condition) return (condition.in as unknown[]).includes(row[key]);
@@ -135,6 +137,7 @@ function fixture() {
     botBoardFiling: table(filings),
     boardWorkspace: table([{ id: "workspace", ownerUserId: actor.userId }]),
     actionApprovalRule: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
       upsert: vi.fn(async ({ create }: { create: Row }) => ({ id: "rule", ...create })),
     },
     spaceMember: table([{ ...actor, role: "owner" }]),
@@ -434,6 +437,80 @@ describe("independent learning consent", () => {
     expect((await f.service.read(f.skills[0]!.documentId as string, f.context))?.content).toBe(
       p.proposedContent,
     );
+  });
+  it("reads a deleted skill of the same name inside its own transaction", async () => {
+    const f = fixture();
+    const proposedContent = "---\nname: Procedure\ndescription: Steps\n---\nUse a list.";
+    const first = await f.proposal(undefined, { type: "skill", proposedContent });
+    await f.apply.approve(first.id, actor);
+    const documentId = f.skills[0]!.documentId as string;
+    await f.service.delete(documentId, 1, f.context);
+    const read = vi.spyOn(f.service, "read");
+    const second = await f.proposal(undefined, { type: "skill", proposedContent });
+    await f.apply.approve(second.id, actor);
+    const reads = read.mock.calls.filter(([id]) => id === documentId);
+    expect(reads.length).toBeGreaterThan(0);
+    // A read of its own would wait for the lock which the approval holds.
+    for (const [, context] of reads) expect(context.databaseTransaction).toBeDefined();
+    expect(f.skills.map((row) => row.name)).toEqual([
+      expect.stringMatching(/^Procedure \(deleted /),
+      "Procedure",
+    ]);
+  });
+  it("renames a skill to the name of a deleted one, and back", async () => {
+    const f = fixture();
+    const skill = (name: string) => `---\nname: ${name}\ndescription: Steps\n---\nUse a list.`;
+    const add = async (name: string) => {
+      const p = await f.proposal(undefined, { type: "skill", proposedContent: skill(name) });
+      await f.apply.approve(p.id, actor);
+      return f.skills.at(-1)!;
+    };
+    const remove = async (row: Record<string, unknown>) =>
+      f.service.delete(row.documentId as string, 1, f.context);
+    const old = await add("Procedure");
+    await remove(old);
+    const current = await add("Checklist");
+    const rename = await f.proposal(undefined, {
+      type: "skill",
+      target: { documentId: current.documentId as string },
+      expectedBaseRevision: 1,
+      proposedContent: skill("Procedure"),
+    });
+    expect((await f.apply.approve(rename.id, actor)).proposal.status).toBe("applied");
+    expect(f.skills.map((row) => row.name)).toEqual([
+      expect.stringMatching(/^Procedure \(deleted /),
+      "Procedure",
+    ]);
+    // Undo gives the earlier name back, also when a deleted skill has it by now.
+    const other = await add("Checklist");
+    await remove(other);
+    await f.apply.revert(rename.id, actor);
+    expect(f.skills.map((row) => row.name)).toEqual([
+      expect.stringMatching(/^Procedure \(deleted /),
+      "Checklist",
+      expect.stringMatching(/^Checklist \(deleted /),
+    ]);
+  });
+  it("refuses a name which another skill uses", async () => {
+    const f = fixture();
+    const skill = (name: string) => `---\nname: ${name}\ndescription: Steps\n---\nUse a list.`;
+    const suggest = (name: string, documentId?: string) =>
+      f.proposal(undefined, {
+        type: "skill",
+        ...(documentId ? { target: { documentId }, expectedBaseRevision: 1 } : {}),
+        proposedContent: skill(name),
+      });
+    await f.apply.approve((await suggest("Procedure")).id, actor);
+    await f.apply.approve((await suggest("Checklist")).id, actor);
+    const checklist = f.skills.at(-1)!.documentId as string;
+    const taken = "A skill with that name already exists.";
+    await expect(f.apply.approve((await suggest("procedure")).id, actor)).rejects.toThrow(taken);
+    await expect(
+      f.apply.approve((await suggest("Procedure", checklist)).id, actor),
+    ).rejects.toThrow(taken);
+    // A change which keeps the name is still fine.
+    const same = await f.apply.approve((await suggest("Checklist", checklist)).id, actor);
+    expect(same.proposal.status).toBe("applied");
   });
   it("only applies typed visible settings and safely undoes them", async () => {
     const f = fixture(),

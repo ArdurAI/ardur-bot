@@ -103,6 +103,9 @@ it.each([
   const container = await render();
   expect(container.textContent).toContain(`Host service: ${copy}`);
   expect(container.textContent).toContain("This computer");
+  expect(container.textContent).toContain(
+    "Trusted folders are added and removed in the desktop app.",
+  );
 });
 it("shows versions and registered folders, and revokes before clearing desktop storage", async () => {
   fake.status.mockResolvedValue({
@@ -141,6 +144,7 @@ it("shows versions and registered folders, and revokes before clearing desktop s
   );
   expect(container.textContent).toContain("/fixture/projects");
   expect(container.textContent).toContain("Tools: gh, kubectl, docker");
+  expect(container.textContent).not.toContain("in the desktop app");
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     "Your login shell profile failed to load (zsh, exit 1)",
   );

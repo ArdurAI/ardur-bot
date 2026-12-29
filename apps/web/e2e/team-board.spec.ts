@@ -64,3 +64,27 @@ test("Team keeps direct work and blocked reasons readable", async ({ page }, tes
   await expect(row).toContainText("Blocked — Computer stopped");
   await captureScreenshot(page, testInfo, "team-blocked-reason");
 });
+
+test("Team with many bots leaves room for other requests", async ({ page }) => {
+  await signup(page, `team-many-${Date.now()}@example.test`, "password12", "Team");
+  await completeOnboarding(page);
+  for (let index = 1; index <= 7; index++) {
+    await rpc(page, "bots/create", {
+      name: `Reviewer ${index}`,
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: true,
+    });
+  }
+  await page.goto("/app/team");
+  await expect(page.locator("[data-team-bot]")).toHaveCount(8);
+  // A browser allows six connections to one address over plain HTTP.
+  const status = await page.evaluate(async () => {
+    const response = await fetch("/api/auth/get-session", { signal: AbortSignal.timeout(10_000) });
+    return response.status;
+  });
+  expect(status).toBe(200);
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByTestId("dashboard")).toBeVisible();
+});

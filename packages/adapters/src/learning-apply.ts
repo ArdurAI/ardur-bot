@@ -14,7 +14,7 @@ import {
 } from "@ardurbot/contracts";
 import { isReadPolicyTool, parseSkillMd, redactLearningText } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
-import { IsolationError, lockLearningProposal } from "@ardurbot/db";
+import { IsolationError, lockLearningProposal, setApprovalRule } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import type { MemoryOperationContext, MemoryService } from "@ardurbot/memory";
 import { boardItemUnchanged, isFinalPendingCloseError } from "./board/pending-close.js";
@@ -31,7 +31,7 @@ import { proposalDiff, proposalFingerprint } from "./learning-proposal.js";
 import { learningSecrets } from "./learning-redaction.js";
 import { lockMemorySpace } from "./memory/lifecycle.js";
 import type { EncryptedSecretStore } from "./secrets.js";
-import { skillDocumentContext } from "./skill-documents.js";
+import { releaseDeletedSkillName, skillDocumentContext } from "./skill-documents.js";
 
 type Identity = Pick<Actor, "spaceId" | "userId">;
 const BOARD_UNDO_REASON = "Undone from Learning";
@@ -54,6 +54,27 @@ async function rememberCloseFailure(service: BoardService, filingId: string | un
   } catch {
     // The marker stays. The next board tick retries the close.
   }
+}
+/** Another skill has the name. The message is for the person who approves or undoes the change. */
+export class SkillNameTakenError extends Error {
+  constructor() {
+    super("A skill with that name already exists.");
+  }
+}
+/** Frees the name when only a deleted skill has it, and refuses it when another skill uses it. */
+async function claimSkillName(
+  tx: Prisma.TransactionClient,
+  service: MemoryService,
+  owner: Identity,
+  name: string,
+  documentId: string,
+) {
+  await releaseDeletedSkillName(tx, service, owner, name, tx);
+  const row = await tx.agentSkill.findFirst({
+    where: { ...owner, name: { equals: name, mode: "insensitive" } },
+    select: { documentId: true },
+  });
+  if (row && row.documentId !== documentId) throw new SkillNameTakenError();
 }
 /** Shared by Reject's two paths: the row's stored fingerprint and the current one. */
 async function suppressRejectedProposal(
@@ -423,6 +444,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     if (proposal.type === "skill") {
       const metadata = doc.deletedAt ? null : parseSkillMd(doc.content);
       if (metadata && "error" in metadata) throw new Error("Review this skill before undoing it.");
+      if (metadata) await claimSkillName(tx, memory(), actor, metadata.name, doc.id);
       await tx.agentSkill.updateMany({
         where: { documentId: doc.id, ...actor },
         data: {
@@ -658,18 +680,13 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
           !isReadPolicyTool(proposal.policyTool)
         )
           throw new Error("Approve a read-only policy for one bot explicitly.");
-        const match = {
+        const rule = await setApprovalRule(tx, {
           spaceId: actor.spaceId,
           createdByUserId: actor.userId,
           effect: "always_allow",
           matchKind: "tool",
           matchValue: proposal.policyTool,
-          scopeKey: `bot:${proposal.scope.botId}`,
-        };
-        const rule = await tx.actionApprovalRule.upsert({
-          where: { spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: match },
-          create: { ...match, botId: proposal.scope.botId },
-          update: {},
+          botId: proposal.scope.botId,
         });
         proposal.policyRuleId = rule.id;
         proposal.status = "applied";
@@ -767,6 +784,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       if (proposal.type === "skill") {
         const parsed = parseSkillMd(content);
         if ("error" in parsed) throw new Error("This skill is invalid.");
+        // A change can also give an existing skill a new name.
+        await claimSkillName(tx, memory(), actor, parsed.name, doc.id);
         if (head)
           await tx.agentSkill.updateMany({
             where: { documentId: head.id, ...actor },
@@ -777,7 +796,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
               content: "",
             },
           });
-        else
+        else {
           await tx.agentSkill.create({
             data: {
               ...actor,
@@ -791,6 +810,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
               content: "",
             },
           });
+        }
       }
       proposal.status = "applied";
       proposal.documentId = doc.id;

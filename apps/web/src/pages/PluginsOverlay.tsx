@@ -33,6 +33,7 @@ import { ChevronDown, ChevronLeft, ChevronUp, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
 import { optionalCatalogFeedProbe } from "../lib/optional-catalog-feed";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 type SourceKind = "treg" | "executor" | "mcp" | "api" | "graphql";
@@ -145,9 +146,7 @@ export function PluginsOverlay({
 
   useEffect(() => {
     void refresh()
-      .catch((err: unknown) =>
-        setCatalogError(err instanceof Error ? err.message : t`Could not load integrations`),
-      )
+      .catch((err: unknown) => setCatalogError(errorMessage(err, t`Could not load integrations`)))
       .finally(() => setLoading(false));
     return () => connectionAttempt.current?.abort();
   }, []);
@@ -267,7 +266,7 @@ export function PluginsOverlay({
       await refresh().catch(() => undefined);
     } catch (err) {
       if (controller.signal.aborted) return;
-      setCatalogError(err instanceof Error ? err.message : t`Could not connect`);
+      setCatalogError(errorMessage(err, t`Could not connect`));
     } finally {
       if (connectionAttempt.current === controller) {
         connectionAttempt.current = null;
@@ -288,7 +287,7 @@ export function PluginsOverlay({
       await refresh().catch(() => undefined);
       setToolsTick((tick) => tick + 1);
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not revoke connection`);
+      setCatalogError(errorMessage(err, t`Could not revoke connection`));
     } finally {
       setPending(null);
     }
@@ -311,7 +310,7 @@ export function PluginsOverlay({
       await refresh().catch(() => undefined);
       closeDetail();
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not revoke connection`);
+      setCatalogError(errorMessage(err, t`Could not revoke connection`));
       await refresh().catch(() => undefined);
     } finally {
       setPending(null);
@@ -332,7 +331,7 @@ export function PluginsOverlay({
       );
       setLabelDrafts((current) => ({ ...current, [row.id]: updated.displayName }));
     } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : t`Could not rename connection`);
+      setCatalogError(errorMessage(err, t`Could not rename connection`));
     } finally {
       setPending(null);
     }
@@ -359,7 +358,7 @@ export function PluginsOverlay({
       setCatalogFeedResults(response.results);
       setCatalogFeedSearched(true);
     } catch (err) {
-      setCatalogFeedError(err instanceof Error ? err.message : t`Could not search catalog`);
+      setCatalogFeedError(errorMessage(err, t`Could not search catalog`));
     } finally {
       setCatalogFeedPending(false);
     }
@@ -428,7 +427,7 @@ export function PluginsOverlay({
       setSourceKind(null);
       await refresh();
     } catch (err) {
-      setSourceError(err instanceof Error ? err.message : t`Could not install connector`);
+      setSourceError(errorMessage(err, t`Could not install connector`));
     } finally {
       setPending(null);
     }
@@ -441,7 +440,7 @@ export function PluginsOverlay({
       await rpc.capabilities.remove({ id: install.id });
       setSources((current) => current.filter((source) => source.id !== install.id));
     } catch (err) {
-      setSourceError(err instanceof Error ? err.message : t`Could not remove connector`);
+      setSourceError(errorMessage(err, t`Could not remove connector`));
     } finally {
       setPending(null);
     }
@@ -731,15 +730,17 @@ export function PluginsOverlay({
                 onDone={() => {
                   setSetupOpen(false);
                   void refresh().catch((err: unknown) =>
-                    setCatalogError(
-                      err instanceof Error ? err.message : t`Could not load integrations`,
-                    ),
+                    setCatalogError(errorMessage(err, t`Could not load integrations`)),
                   );
                 }}
               />
             </div>
           ) : null}
-          {catalogError ? <p className="mb-4 text-sm text-destructive">{catalogError}</p> : null}
+          {catalogError ? (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {catalogError}
+            </p>
+          ) : null}
 
           {detailItem ? (
             renderDetail(detailItem)
@@ -895,7 +896,9 @@ export function PluginsOverlay({
                           </Button>
                         </form>
                         {catalogFeedError ? (
-                          <p className="text-sm text-destructive">{catalogFeedError}</p>
+                          <p role="alert" className="text-sm text-destructive">
+                            {catalogFeedError}
+                          </p>
                         ) : null}
                         {catalogFeedSearched &&
                         !catalogFeedPending &&
@@ -1004,7 +1007,11 @@ export function PluginsOverlay({
                     </Button>
                   </div>
 
-                  {sourceError ? <p className="text-sm text-destructive">{sourceError}</p> : null}
+                  {sourceError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {sourceError}
+                    </p>
+                  ) : null}
 
                   {sourceKind ? (
                     <Card>

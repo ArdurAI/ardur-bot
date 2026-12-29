@@ -30,6 +30,14 @@ async function scopedGroup(tx: Tx | PrismaClient, scope: Scope) {
   if (!group) throw new IsolationError();
 }
 
+/** The pause was changed elsewhere since the caller last read it. */
+export class BotCommunicationPolicyConflict extends Error {
+  constructor() {
+    super("Communication policy changed; refresh and try again.");
+    this.name = "BotCommunicationPolicyConflict";
+  }
+}
+
 export async function peerTrafficPaused(tx: Tx | PrismaClient, scope: Scope): Promise<boolean> {
   const policies = await tx.botCommunicationPolicy.findMany({
     where: {
@@ -44,12 +52,10 @@ export async function peerTrafficPaused(tx: Tx | PrismaClient, scope: Scope): Pr
 
 /** The space policy row is the serial lock for quota-sensitive sends across roots. */
 export async function lockPeerTrafficPolicy(tx: Tx, scope: Scope) {
-  await tx.botCommunicationPolicy.upsert({
-    where: {
-      spaceId_userId_scopeKey: { spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" },
-    },
-    create: { spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" },
-    update: {},
+  // Not an upsert: two first uses at the same moment would make one of them fail.
+  await tx.botCommunicationPolicy.createMany({
+    data: [{ spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" }],
+    skipDuplicates: true,
   });
   await tx.$queryRaw`SELECT id FROM bot_communication_policies WHERE "spaceId" = ${scope.spaceId} AND "userId" = ${scope.userId} AND "scopeKey" = 'space' FOR UPDATE`;
   return peerTrafficPaused(tx, scope);
@@ -294,8 +300,7 @@ export async function setBotCommunicationPaused(
           spaceId_userId_scopeKey: { spaceId: actor.spaceId, userId: actor.userId, scopeKey },
         },
       });
-      if (current.revision !== input.expectedRevision)
-        throw new Error("Communication policy changed; refresh and try again.");
+      if (current.revision !== input.expectedRevision) throw new BotCommunicationPolicyConflict();
       const row =
         current.paused === input.paused
           ? current

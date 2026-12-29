@@ -2,6 +2,7 @@
 
 import type { FleetTarget } from "@ardurbot/contracts";
 import { unknownCapacity } from "@ardurbot/contracts/fleet";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,6 +57,68 @@ import { ComputerLimitsDetails } from "./ComputerLimitsDetails";
 import { discoveredFormKind, FleetSettings } from "./FleetSettings";
 import { PlacementNotice } from "./PlacementNotice";
 
+it("says which engine addresses work, then passes on the server's own reason", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.list.mockResolvedValue({
+    targets: [],
+    bots: [],
+    placement: { mode: "manual", preferredTargetId: "host", minimumFreeGb: 4 },
+  });
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const root = createRoot(element);
+  const change = (label: string, value: string) => {
+    const input = document.body.querySelector<HTMLInputElement | HTMLSelectElement>(
+      `[aria-label="${label}"]`,
+    )!;
+    const prototype =
+      input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const submit = () =>
+    act(async () => {
+      document.body
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  const alert = () => document.body.querySelector('form [role="alert"]')?.textContent;
+  try {
+    await act(async () => root.render(<FleetSettings />));
+    await act(async () =>
+      [...document.body.querySelectorAll("button")]
+        .find((button) => button.textContent === "Add computer")!
+        .click(),
+    );
+    await act(async () => change("Connection type", "docker"));
+    await act(async () => change("Name", "  "));
+    await submit();
+    expect(alert()).toBe("Check this field: Name");
+    await act(async () => change("Name", "Workshop"));
+    for (const address of ["tea", "tcp://127.0.0.1:2375"]) {
+      await act(async () => change("Engine endpoint", address));
+      await submit();
+      expect(alert()).toBe(
+        "Enter a socket path, an ssh:// address, or a tcp:// address on port 2376.",
+      );
+    }
+    expect(api.connect).not.toHaveBeenCalled();
+    await act(async () => change("Engine endpoint", "tcp://127.0.0.1:2376"));
+    const reason = "Choose client TLS certificates on this computer.";
+    api.connect.mockRejectedValueOnce(new ORPCError("BAD_REQUEST", { message: reason }));
+    await submit();
+    expect(alert()).toBe(reason);
+    api.connect.mockRejectedValueOnce(new Error("private detail"));
+    await submit();
+    expect(alert()).toBe("Could not add the computer. Check its settings and try again.");
+  } finally {
+    await act(async () => root.unmount());
+    element.remove();
+    document.body.innerHTML = "";
+    api.connect.mockReset();
+  }
+});
 it("reveals only fresh applied limits and distinguishes host-account execution", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const element = document.createElement("div"),
@@ -1053,7 +1116,7 @@ it("saves a cluster's own images and pull Secret, and offers engines only the im
     });
     await act(async () => submit());
     expect(api.connect).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Could not add the computer.");
+    expect(document.body.textContent).toContain("Check this field: Image pull secret");
     await act(async () => change(field("Image pull secret")!, "registry-login"));
     await act(async () => submit());
     expect(api.connect).toHaveBeenCalledWith(

@@ -54,6 +54,11 @@ msgstr ""
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {Também configurado de outra forma em # grupo} other {Também configurado de outra forma em # grupos}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr ""
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -868,11 +873,6 @@ msgstr ""
 msgid "Allow email actions without asking"
 msgstr "Permitir ações de e-mail sem perguntar"
 
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr ""
-
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
 msgstr ""
@@ -1376,6 +1376,7 @@ msgid "Back to chat"
 msgstr "Voltar ao chat"
 
 #: src/pages/NotFound.tsx
+#: src/pages/SharedCommand.tsx
 msgid "Back to home"
 msgstr ""
 
@@ -1530,7 +1531,6 @@ msgstr "bot"
 #: src/pages/board/Board.tsx
 #: src/pages/ChannelPairingSettings.tsx
 #: src/pages/IntegrationSetup.tsx
-#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Bot"
@@ -1612,6 +1612,8 @@ msgid "Branch"
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Resumo"
 
@@ -1877,6 +1879,10 @@ msgstr "Acompanhamento"
 #: src/components/RunEvidence.tsx
 msgid "Check key"
 msgstr "Verificar chave"
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Check this field: {label}"
+msgstr ""
 
 #: src/pages/Auth.tsx
 msgid "Check your email"
@@ -2834,6 +2840,7 @@ msgid "Could not complete command. Try again."
 msgstr ""
 
 #: src/components/OllamaSettings.tsx
+#: src/pages/board/Board.tsx
 msgid "Could not complete the request."
 msgstr ""
 
@@ -2844,6 +2851,7 @@ msgstr ""
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/McpConfigEditor.tsx
+#: src/pages/customize/PluginsPage.tsx
 msgid "Could not complete this action."
 msgstr ""
 
@@ -3024,6 +3032,10 @@ msgstr ""
 msgid "Could not load data"
 msgstr "Não foi possível carregar os dados"
 
+#: src/pages/ModelDestinations.tsx
+msgid "Could not load destinations; reload the page."
+msgstr ""
+
 #: src/components/integrations/catalog/ResourcePicker.tsx
 msgid "Could not load destinations."
 msgstr ""
@@ -3045,6 +3057,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Não foi possível carregar as integrações"
+
+#: src/pages/LearningInbox.tsx
+msgid "Could not load learning. Try again."
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not load MCP servers"
@@ -3085,6 +3101,10 @@ msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
 msgid "Could not load server diagnostics."
+msgstr ""
+
+#: src/pages/account/AccountSettings.tsx
+msgid "Could not load sessions."
 msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
@@ -3212,6 +3232,10 @@ msgstr ""
 
 #: src/pages/system/SystemPage.tsx
 msgid "Could not read system settings; try again."
+msgstr ""
+
+#: src/lib/tts.ts
+msgid "Could not read this aloud"
 msgstr ""
 
 #: src/pages/MemoryImportExport.tsx
@@ -3387,9 +3411,11 @@ msgid "Could not send reset email"
 msgstr "Não foi possível enviar o e-mail de redefinição"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "Não foi possível enviar"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr ""
@@ -3827,6 +3853,7 @@ msgid "deleted"
 msgstr "excluído"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Excluído"
 
@@ -4099,6 +4126,11 @@ msgstr ""
 msgid "Documents stay in the local journal."
 msgstr ""
 
+#. placeholder {0}: preview.newDocuments
+#: src/pages/GitMemorySettings.tsx
+msgid "Documents with text the repository does not hold yet: {0}. They are written there with their full history, including the old text of deleted documents."
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Don’t have an account?"
 msgstr "Não tem uma conta?"
@@ -4291,6 +4323,10 @@ msgstr ""
 msgid "Enter a code instead"
 msgstr ""
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Enter a socket path, an ssh:// address, or a tcp:// address on port 2376."
+msgstr ""
+
 #: src/components/integrations/catalog/IntegrationManage.tsx
 msgid "Enter a valid destination and save again."
 msgstr ""
@@ -4313,6 +4349,10 @@ msgstr "Digite um número inteiro de 1 a {MAX_MODEL_MAX_TOKENS} para o máximo d
 #: src/pages/Onboarding.tsx
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Digite um número inteiro de 1 a 1000 para o limite de imagens."
+
+#: src/pages/ModelDestinations.tsx
+msgid "Enter hosts such as localhost or models.example.com, separated by commas."
+msgstr ""
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/ModelSettingsOverlay.tsx
@@ -4530,10 +4570,6 @@ msgstr ""
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr ""
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "Ocorreu um erro ao enviar a mensagem"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"
@@ -4859,6 +4895,7 @@ msgid "Group"
 msgstr "Grupo"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Resumo do grupo"
 
@@ -5269,6 +5306,14 @@ msgstr "Integrações"
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
 msgstr ""
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr ""
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+msgstr ""
+
 #: src/pages/CallView.tsx
 msgid "Interrupt"
 msgstr "Interromper"
@@ -5377,6 +5422,11 @@ msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Keep working when the window is closed"
+msgstr ""
+
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/memory/MemoryDocuments.tsx
+msgid "Kept from {kept}"
 msgstr ""
 
 #: src/pages/RoutineEditor.tsx
@@ -5494,6 +5544,7 @@ msgstr ""
 #: src/pages/dashboard/LearningDialog.tsx
 #: src/pages/dashboard/panels.ts
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Learning"
@@ -6220,12 +6271,13 @@ msgstr "Mover para Este computador"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
-msgstr ""
+msgstr "Meus documentos"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/account/AccountTables.tsx
@@ -6308,10 +6360,6 @@ msgstr "Requer assumir o controle"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "Precisa de você"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -7250,6 +7298,7 @@ msgstr ""
 msgid "Prefer the most free memory"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 msgid "Preferences"
@@ -7340,6 +7389,7 @@ msgid "Processes"
 msgstr "Processos"
 
 #: src/pages/account/AccountProfile.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -7893,7 +7943,7 @@ msgid "Repository authentication"
 msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
-msgid "Repository history changed. Review the saved copy before continuing."
+msgid "Repository history changed, so shared notes can't be saved. Move memory to Built-in, review the repository, then connect it again."
 msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
@@ -8104,11 +8154,6 @@ msgstr "Retorno a Ardur"
 #: src/pages/GuidedOnboarding.tsx
 msgid "Return to setup"
 msgstr "Voltar à configuração"
-
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "rev {0}"
 
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
@@ -8601,6 +8646,10 @@ msgid "Select output"
 msgstr ""
 
 #: src/components/ThreadCommandBlock.tsx
+msgid "Select the link to copy it."
+msgstr ""
+
+#: src/components/ThreadCommandBlock.tsx
 msgid "Select the text to copy it."
 msgstr ""
 
@@ -8813,6 +8862,9 @@ msgstr ""
 msgid "Shared recall will use proposed facts after merge."
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
+#: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -8972,6 +9024,18 @@ msgstr "Habilidades"
 msgid "Skills have moved to Customize"
 msgstr ""
 
+#: src/pages/shell/dialogs.tsx
+msgid "Skills it learned are deleted too."
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Skills it learned are kept too, switched off."
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Skills you taught it are deleted too."
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/pages/Shell.tsx
 msgid "Skip"
@@ -9061,11 +9125,6 @@ msgstr ""
 #: src/pages/CallView.tsx
 msgid "Space interrupts · Esc hangs up"
 msgstr "Interrupções de espaço · Esc desliga"
-
-#: src/pages/MemoryImportExport.tsx
-#: src/pages/MemorySettingsOverlay.tsx
-msgid "Space shared"
-msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Spaces"
@@ -9338,6 +9397,7 @@ msgstr "Alternando…"
 msgid "Syncs to {0}"
 msgstr ""
 
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/system/SystemPage.tsx
@@ -9387,7 +9447,9 @@ msgstr "Ensino em andamento. Pare de ensinar antes de enviar uma nova mensagem."
 msgid "Team"
 msgstr "Equipe"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Computador da equipe"
@@ -9569,6 +9631,10 @@ msgstr "Não foi possível salvar o espaço de trabalho."
 msgid "The workspace is too large to save."
 msgstr "O espaço de trabalho é grande demais para ser salvo."
 
+#: src/pages/customize/SkillsPage.tsx
+msgid "The ZIP is too large."
+msgstr ""
+
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Theme"
@@ -9686,7 +9752,6 @@ msgstr "Este computador"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/fleet/target-name.ts
@@ -9700,6 +9765,10 @@ msgstr "Este computador"
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This computer · {botName}'s folder"
 msgstr "Este computador · Pasta de {botName}"
+
+#: src/pages/AccountSettingsOverlay.tsx
+msgid "This computer and trusted folders"
+msgstr ""
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "This configuration is too complex."
@@ -9790,6 +9859,9 @@ msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "O computador será recriado. Os arquivos da pasta inicial dele permanecem; tudo o que está fora dela é removido. Continuar?"
+
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"
 msgstr "Isso substitui os arquivos do computador. Continuar?"
@@ -10009,6 +10081,10 @@ msgstr "Cortar contexto antigo"
 msgid "Trusted folders"
 msgstr ""
 
+#: src/pages/HostComputerSettings.tsx
+msgid "Trusted folders are added and removed in the desktop app."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/catalog/BotToolReview.tsx
 #: src/components/integrations/catalog/IntegrationManage.tsx
@@ -10094,6 +10170,9 @@ msgid "Unknown"
 msgstr "Desconhecido"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Bot desconhecido"
 
@@ -10396,8 +10475,10 @@ msgstr ""
 msgid "Verifying…"
 msgstr "Verificando…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Versão {0}"
 
@@ -10674,6 +10755,7 @@ msgstr "Ontem"
 
 #: src/pages/GroupPanel.tsx
 #: src/pages/memory/MemoryDocuments.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 msgid "You"
 msgstr "Você"
@@ -10721,6 +10803,10 @@ msgstr ""
 
 #: src/pages/settings/PrivacySettings.tsx
 msgid "Your data"
+msgstr ""
+
+#: src/pages/MemorySettingsOverlay.tsx
+msgid "Your documents and those shared with the team go to this folder. Each bot's own memory stays in Ardur."
 msgstr ""
 
 #: src/pages/Auth.tsx

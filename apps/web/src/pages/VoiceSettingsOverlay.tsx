@@ -20,6 +20,7 @@ import { selectableRowClasses } from "@ardurbot/ui-web/lib/state-classes";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 export function VoiceSettingsOverlay({
@@ -88,7 +89,7 @@ export function VoiceSettingsOverlay({
     void refresh(undefined, abort.signal)
       .catch((err: unknown) => {
         if (!abort.signal.aborted) {
-          setError(err instanceof Error ? err.message : t`Could not load voice settings`);
+          setError(errorMessage(err, t`Could not load voice settings`));
         }
       })
       .finally(() => {
@@ -119,7 +120,7 @@ export function VoiceSettingsOverlay({
       await refresh(selected.id);
       setNotice(t`Connected ${selected.name}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect this voice provider`);
+      setError(errorMessage(err, t`Could not connect this voice provider`));
     } finally {
       markPending(null);
     }
@@ -135,7 +136,7 @@ export function VoiceSettingsOverlay({
       setApiKey("");
       await refresh(credential.provider);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not disconnect this voice provider`);
+      setError(errorMessage(err, t`Could not disconnect this voice provider`));
     } finally {
       markPending(null);
     }
@@ -150,7 +151,7 @@ export function VoiceSettingsOverlay({
       await rpc.voice.setVoice({ voiceId: nextVoiceId, provider: selected?.id });
       await refresh(selected?.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save that voice`);
+      setError(errorMessage(err, t`Could not save that voice`));
     } finally {
       markPending(null);
     }
@@ -169,7 +170,7 @@ export function VoiceSettingsOverlay({
       }
       setNotice(t`If you heard that, voice is ready.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not play a test clip`);
+      setError(errorMessage(err, t`Could not play a test clip`));
     } finally {
       markPending(null);
     }
@@ -215,9 +216,7 @@ export function VoiceSettingsOverlay({
                     markPending("voice");
                     void refresh(entry.id)
                       .catch((err: unknown) =>
-                        setError(
-                          err instanceof Error ? err.message : t`Could not load voice settings`,
-                        ),
+                        setError(errorMessage(err, t`Could not load voice settings`)),
                       )
                       .finally(() => markPending(null));
                   }}
@@ -257,7 +256,11 @@ export function VoiceSettingsOverlay({
               <Trans>Loading voice providers…</Trans>
             </p>
           ) : null}
-          {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {selected ? (
             <>

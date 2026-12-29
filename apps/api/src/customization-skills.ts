@@ -14,7 +14,9 @@ import catalog from "@ardurbot/contracts/customization-catalog" with { type: "js
 import { parseSkillMd } from "@ardurbot/core";
 import type { AgentSkill, TaughtSkill } from "@ardurbot/db";
 import { IsolationError } from "@ardurbot/db";
+import { ORPCError } from "@orpc/server";
 import { createAgentSkillsService } from "./agent-skills.js";
+import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
 import { createTaughtSkillsService } from "./taught-skills.js";
 
@@ -110,7 +112,10 @@ export function createCustomizationSkills(deps: RouterDeps) {
     },
     async remove(actor: Actor, input: { id: string; kind: Kind }) {
       const row = await owned(actor, input.id, input.kind);
-      if (row.pluginId) throw new Error("Remove this skill by uninstalling its plugin.");
+      if (row.pluginId)
+        throw new ORPCError("CONFLICT", {
+          message: "Remove this skill by uninstalling its plugin.",
+        });
       if (input.kind === "taught") return taught.remove(actor, input.id);
       const result = await agents.remove(actor, input.id);
       const source = await deps.prisma.agentSkill.findFirst({
@@ -128,21 +133,26 @@ export function createCustomizationSkills(deps: RouterDeps) {
       return result;
     },
     async import(actor: Actor, files: BundleFile[]) {
-      validateBundleFiles(files);
-      const documents = files
-        .filter((file) => file.path === "SKILL.md" || file.path.endsWith("/SKILL.md"))
-        .map((file) => {
-          const content = bundleDocument(files, file.path)!;
-          const parsed = parseSkillMd(content);
-          if ("error" in parsed) throw new Error(parsed.error);
-          return { ...parsed, content };
-        });
-      if (!documents.length || documents.length > 50)
-        throw new Error("Choose a folder or ZIP containing up to 50 SKILL.md files.");
+      const documents = await readableCheck(() => {
+        validateBundleFiles(files);
+        const documents = files
+          .filter((file) => file.path === "SKILL.md" || file.path.endsWith("/SKILL.md"))
+          .map((file) => {
+            const content = bundleDocument(files, file.path)!;
+            const parsed = parseSkillMd(content);
+            if ("error" in parsed) throw new Error(`${file.path}: ${parsed.error}`);
+            return { ...parsed, content };
+          });
+        if (!documents.length || documents.length > 50)
+          throw new Error("Choose a folder or ZIP containing up to 50 SKILL.md files.");
+        return documents;
+      });
       const names = new Set((await agents.list(actor)).map((row) => row.name.toLowerCase()));
       for (const document of documents) {
         if (names.has(document.name.toLowerCase()))
-          throw new Error("A skill with that name already exists.");
+          throw new ORPCError("CONFLICT", {
+            message: `A skill with the name "${document.name}" already exists.`,
+          });
         names.add(document.name.toLowerCase());
       }
       const bundleId = randomUUID();

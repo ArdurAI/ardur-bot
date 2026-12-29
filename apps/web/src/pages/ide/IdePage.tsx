@@ -4,6 +4,7 @@ import { Button, NativeSelect, NativeSelectOption, Splitter } from "@ardurbot/ui
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 import { WindowChrome } from "../WindowChrome";
 import { AskBot, QuickOpen } from "../workspace/dialogs";
@@ -54,10 +55,7 @@ export default function IdePage() {
   const requests = useRef(new Map<string, Promise<void>>());
   const directories = useRef(new Map<string, Promise<IdeEntry[]>>());
   const onError = useCallback(
-    (error: unknown) =>
-      setError(
-        error instanceof Error ? error.message : t`This action could not finish; try again.`,
-      ),
+    (error: unknown) => setError(errorMessage(error, t`This action could not finish; try again.`)),
     [t],
   );
   useUnsavedChanges(tabs.some(modified) || saving, t`Unsaved changes`, saving);

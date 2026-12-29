@@ -19,6 +19,7 @@ import {
   exportAccountData,
   exportArchive,
   exportBotData,
+  exportExclusion,
   mountExportRoutes,
 } from "./account-export.js";
 
@@ -294,6 +295,71 @@ it("streams one shared home, preserves binary hashes, omits caches and profiles,
     await rm(root, { recursive: true, force: true });
   }
 });
+it("leaves out the browser's certificates and private keys, but keeps the owner's files", () => {
+  for (const path of [
+    ".pki/nssdb/key4.db",
+    ".local/share/pki",
+    ".local/share/pki/nssdb/key4.db",
+    ".browser-profiles/bot/Default/Cookies",
+  ])
+    expect(exportExclusion(path)).toBe("Browser profile data");
+  for (const path of ["notes/pki.txt", "bots/bot/.local/share/notes.txt", "pki/plan.md"])
+    expect(exportExclusion(path)).toBeNull();
+});
+
+it("leaves out the sign-ins of command-line tools, but keeps the owner's project files", () => {
+  for (const path of [
+    ".ssh",
+    ".ssh/id_ed25519",
+    "bots/bot/.ssh/id_ed25519",
+    ".aws",
+    ".kube/config",
+    ".gnupg",
+    ".git-credentials",
+    ".netrc",
+    ".npmrc",
+    ".docker/config.json",
+    ".config/gh/hosts.yml",
+    ".config/gcloud",
+    ".azure/msal_token_cache.json",
+    ".pypirc",
+    ".terraform.d/credentials.tfrc.json",
+    ".cargo/credentials.toml",
+    ".codex/auth.json",
+    ".tool/.credentials.json",
+    ".vault-token",
+    ".config/rclone/rclone.conf",
+    ".config/containers/auth.json",
+    ".local/share/keyrings/login.keyring",
+    ".my.cnf",
+    ".m2/settings.xml",
+    "bots/bot/.gradle/gradle.properties",
+  ])
+    expect(exportExclusion(path), path).toBe("Sign-in files of command-line tools");
+  for (const path of [
+    "project/.env",
+    "project/.env.example",
+    "notes/ssh.md",
+    "project.ssh",
+    "project.ssh/readme.md",
+    "notes.aws",
+    ".awsome/list.md",
+    "ssh/readme.md",
+    ".docker/daemon.json",
+    ".config/gh/config.yml",
+    ".codex/config.toml",
+    ".cargo/config.toml",
+    "docs/my.netrc.txt",
+    "project/.m2/settings.xml",
+    "bots/bot/project/.gradle/gradle.properties",
+    "project/gradle.properties",
+    ".config/rclone/notes.txt",
+    ".local/share/notes.txt",
+    ".bash_history",
+  ])
+    expect(exportExclusion(path), path).toBeNull();
+});
+
 it("fails the download instead of producing a complete archive when an upload is unreadable", async () => {
   const { deps } = fixture();
   vi.mocked(deps.artifacts.get).mockRejectedValue(new Error("unreadable"));

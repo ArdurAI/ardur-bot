@@ -275,6 +275,33 @@ it("writes one completion summary and changes it on explicit acceptance", async 
   );
 });
 
+it("reports a comparison answer without asking for acceptance", async () => {
+  const f = fixture();
+  const row = await f.admit();
+  f.state().rows[0].comparisonId = "comparison";
+  await f
+    .worker()
+    .$transaction((tx) => finishDelegation(tx, row.id, "completed", "Green tea is best."));
+  expect(f.tx.message.create.mock.calls[0]![0].data.blocks).toEqual([
+    { kind: "text", text: "Comparison, Worker: completed.\nGreen tea is best." },
+  ]);
+});
+
+it("tells a merged comparison answer from the bot's own answer", async () => {
+  const f = fixture();
+  const row = await f.admit({ admissionKey: "comparison:comparison:4" });
+  f.state().rows[0].comparisonId = "comparison";
+  await f
+    .worker()
+    .$transaction((tx) => finishDelegation(tx, row.id, "completed", "Both prefer green tea."));
+  expect(f.tx.message.create.mock.calls[0]![0].data.blocks).toEqual([
+    {
+      kind: "text",
+      text: "Comparison, merged by Worker: completed.\nBoth prefer green tea.",
+    },
+  ]);
+});
+
 it("shows a completed peer exchange once in the sender transcript", async () => {
   const f = fixture();
   const row = await f.admit({ admissionKey: "bot-message:parent:message_bot:0" });

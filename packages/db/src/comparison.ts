@@ -18,7 +18,10 @@ import { scopedLookup } from "./scope.js";
 
 type Scope = Pick<Actor, "spaceId" | "userId">;
 
-/** Results are projected from ordinary runs, messages and usage; participant order is immutable. */
+/** The answers of a comparison use positions 0 to 3; its merge comes after them. */
+export const COMPARISON_MERGE_POSITION = 4;
+
+/** Results are projected from ordinary runs, delegations and usage; participant order is immutable. */
 export async function readComparison(
   prisma: PrismaClient | Prisma.TransactionClient,
   scope: Scope,
@@ -31,11 +34,15 @@ export async function readComparison(
     }),
   );
   const runIds = row.executions.map((execution) => execution.runId);
-  const [runs, messages, usage, artifacts, root] = await Promise.all([
+  const [runs, messages, delegations, usage, artifacts, root] = await Promise.all([
     prisma.run.findMany({ where: { ...scope, id: { in: runIds } } }),
     prisma.message.findMany({
       where: { runId: { in: runIds }, thread: scope, role: "bot" },
       orderBy: { seq: "asc" },
+    }),
+    prisma.delegation.findMany({
+      where: { ...scope, runId: { in: runIds }, status: { in: ["completed", "accepted"] } },
+      select: { runId: true, result: true },
     }),
     prisma.usageRecord.findMany({
       where: { ...scope, runId: { in: runIds } },
@@ -61,11 +68,14 @@ export async function readComparison(
     const outputs = parsed.filter((message) =>
       message.blocks.some((block) => block.kind === "text"),
     );
-    const output = outputs
-      .flatMap((message) =>
-        message.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
-      )
-      .join("\n\n");
+    // A delegated run answers through its delegation and writes no chat message of its own.
+    const output =
+      outputs
+        .flatMap((message) =>
+          message.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : [])),
+        )
+        .join("\n\n") ||
+      (delegations.find((delegation) => delegation.runId === execution.runId)?.result ?? "");
     const spent = usage.filter((item) => item.runId === execution.runId);
     const info = RuntimeInfoSchema.safeParse(run?.runtimeInfo);
     const status: ComparisonResult["status"] = !run
@@ -134,7 +144,9 @@ export async function readComparison(
   const results = row.executions
     .filter((execution) => execution.position < participants.length)
     .map(result);
-  const merged = row.executions.find((execution) => execution.position === 4);
+  const merged = row.executions.find(
+    (execution) => execution.position === COMPARISON_MERGE_POSITION,
+  );
   const done =
     results.length === participants.length &&
     results.every((item) =>
@@ -185,18 +197,28 @@ export function comparisonMergeInput(
   selected: ComparisonResult[],
   participants: ComparisonParticipant[],
 ) {
+  // Two bots may share a name. A number keeps their answers apart for the reader.
+  const sourceName = (participant: ComparisonParticipant) => {
+    const sameName = participants.filter((item) => item.name === participant.name);
+    return sameName.length > 1
+      ? `${participant.name} (${sameName.indexOf(participant) + 1})`
+      : participant.name;
+  };
   return {
     instruction:
-      "Merge only these selected outputs. Preserve sources, uncertainty and disagreements explicitly; do not rank the sources or invent agreement.",
-    sources: selected.map((result) => ({
-      runId: result.runId,
-      botId: result.botId,
-      pin: participants.find((item) => item.botId === result.botId)!.executing,
-      outputMessageIds: result.outputMessageIds,
-      outputArtifactIds: result.outputArtifactIds,
-      output: result.output,
-      citations: result.citations,
-      provenance: result.provenance,
-    })),
+      "Merge only these selected outputs. Preserve sources, uncertainty and disagreements explicitly; do not rank the sources or invent agreement. Refer to a source by its bot name, never by an id.",
+    // The model reads this. It gets the bot and model names, not the records behind them.
+    sources: selected.map((result) => {
+      const participant = participants.find((item) => item.botId === result.botId)!;
+      return {
+        bot: sourceName(participant),
+        model: participant.executing.pin.modelId,
+        outputMessageIds: result.outputMessageIds,
+        outputArtifactIds: result.outputArtifactIds,
+        output: result.output,
+        citations: result.citations,
+        provenance: result.provenance,
+      };
+    }),
   };
 }

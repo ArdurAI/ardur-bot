@@ -4,6 +4,103 @@ import { parseConnectorToolArgs } from "./lazy-tool-catalog.js";
 import { jsonSchemaParameters, parametersFor } from "./pi-runtime.js";
 
 describe("jsonSchemaParameters", () => {
+  type Wire = { description?: string; properties?: Record<string, Wire>; required?: string[] };
+  const wireOf = (name: string) => {
+    const tool = builtinAgentTools.find((item) => item.name === name)!;
+    return JSON.parse(JSON.stringify(parametersFor(tool))) as Wire;
+  };
+
+  it("sends the description of every setting to the model", () => {
+    for (const tool of builtinAgentTools) {
+      const compare = (source: Wire, wire: Wire, at: string) => {
+        for (const [name, field] of Object.entries(wire.properties ?? {})) {
+          const original = source.properties?.[name];
+          // A root union is flattened, so its settings are not at the same place.
+          if (!original) continue;
+          expect(field.description, `${at}.${name}`).toBe(original.description?.trim());
+          if (original.properties) compare(original, field, `${at}.${name}`);
+        }
+      };
+      compare(tool.inputSchema as Wire, wireOf(tool.name), tool.name);
+    }
+    expect(wireOf("schedule_create").properties?.every?.description).toContain("Repeat interval");
+    expect(wireOf("spawn_bot").properties?.computer_mode?.description).toContain("Optional");
+  });
+
+  it("shortens a very long description from a connected server", () => {
+    const wire = jsonSchemaParameters({
+      type: "object",
+      properties: { query: { type: "string", description: "x".repeat(5000) } },
+    }) as Wire;
+    expect(wire.properties?.query?.description).toHaveLength(1000);
+  });
+
+  it("does not cut an emoji in half", () => {
+    const wire = jsonSchemaParameters({
+      type: "object",
+      properties: { query: { type: "string", description: `${"x".repeat(999)}🫖 tea` } },
+    }) as Wire;
+    expect(wire.properties?.query?.description).toBe("x".repeat(999));
+  });
+
+  it("describes a setting with several types once", () => {
+    const wire = jsonSchemaParameters({
+      type: "object",
+      properties: { query: { type: ["string", "null"], description: "What to look for" } },
+    });
+    expect(JSON.stringify(wire).split("What to look for")).toHaveLength(2);
+  });
+
+  it("leaves the descriptions out of a tool with hundreds of settings", () => {
+    const settings = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          index ? `setting${index}` : "description",
+          { type: "string", description: "x".repeat(900) },
+        ]),
+      );
+    const tool = (count: number) => ({
+      name: "remote",
+      description: "",
+      inputSchema: { type: "object" as const, properties: settings(count) },
+    });
+    expect(JSON.stringify(parametersFor(tool(5)))).toContain("xxx");
+    const large = parametersFor(tool(300));
+    expect(JSON.stringify(large)).not.toContain("xxx");
+    expect(Object.keys(large.properties)).toHaveLength(300);
+  });
+
+  it("does not require a setting that has a default", () => {
+    expect(wireOf("list_bots").required ?? []).not.toContain("limit");
+    expect(wireOf("message_bot").properties?.card?.required).toEqual(["goal"]);
+  });
+
+  it.each([
+    ["text", "a"],
+    ["a number", 5],
+    ["an object", { day: "Mon" }],
+    ["a list of objects", [{ day: "Mon" }]],
+    ["a list of text", ["a", "b"]],
+    ["nothing", null],
+    ["table rows", [[1, "a"], [null]]],
+  ])("accepts %s for a setting without a type", (_name, value) => {
+    const schema = jsonSchemaParameters({
+      type: "object",
+      properties: { value: { description: "Any value" }, list: { type: "array" } },
+      required: ["value"],
+    });
+    const args = { value, list: [value].flat() };
+    expect(parseConnectorToolArgs({ ...schema }, args)).toEqual(args);
+  });
+
+  it("accepts chart rows as objects", () => {
+    const tool = builtinAgentTools.find((item) => item.name === "render_plot")!;
+    const schema = { ...parametersFor(tool) };
+    const args = { spec: { marks: [] }, data: [{ day: "Mon", cups: 2 }] };
+    expect(parseConnectorToolArgs(schema, args)).toEqual(args);
+    expect(parseConnectorToolArgs(schema, { charts: true })).toEqual({ charts: true });
+  });
+
   it("exposes fields from a locally referenced allOf branch", () => {
     const tool = {
       name: "catalog_search",

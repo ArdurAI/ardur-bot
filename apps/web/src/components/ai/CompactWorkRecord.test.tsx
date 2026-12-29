@@ -211,6 +211,28 @@ describe("CompactWorkRecord", () => {
     expect(button.getAttribute("aria-label")).toBe("Done: Command");
   });
 
+  it("does not call a turn done when one of its tools failed", () => {
+    act(() => {
+      root.render(
+        <CompactWorkRecord
+          blocks={[
+            {
+              kind: "steps",
+              steps: [
+                { label: "Skill read", count: 2, failed: 1 },
+                { label: "Browser", count: 1 },
+              ],
+            },
+          ]}
+        />,
+      );
+    });
+    const button = container.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe("Failed: Skill read (2), Browser (1)");
+    act(() => button.click());
+    expect(container.textContent).toContain("Failed: Skill read (1)");
+  });
+
   it("labels an expanded failed record as failed, not done", () => {
     act(() => {
       root.render(<CompactWorkRecord blocks={[commandBlock("pnpm test", 1)]} />);

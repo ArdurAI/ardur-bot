@@ -112,7 +112,12 @@ export * from "./mcp-oauth.js";
 export * from "./mcp-server-tool.js";
 export * from "./mcp-transport.js";
 export * from "./memory/git-config.js";
-export { GitTransport, validateGitBranch, validateGitRemote } from "./memory/git-transport.js";
+export {
+  GitOperationError,
+  GitTransport,
+  validateGitBranch,
+  validateGitRemote,
+} from "./memory/git-transport.js";
 export { GraphitiMemoryProvider } from "./memory/graphiti-memory-provider.js";
 export * from "./memory/lifecycle.js";
 export * from "./memory/markdown-files.js";
@@ -177,6 +182,7 @@ export { SerenityMemoryProvider } from "./serenity-memory-provider.js";
 export * from "./skill-documents.js";
 export * from "./skill-tools.js";
 export * from "./smtp-email.js";
+export { releaseRunsOfStoppedWorkers } from "./stopped-worker-runs.js";
 export { SupermemoryMemoryProvider } from "./supermemory-memory-provider.js";
 export * from "./teaching-session.js";
 export * from "./team-chat-messaging.js";

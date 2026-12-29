@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { formatAbsoluteCommandTime, formatCommandTime } from "./command-time.js";
 import { Button } from "./components/ui/button.js";
 import { useLocalDayTick } from "./hooks/use-local-day-tick.js";
+import { copyText } from "./lib/copy-text.js";
 
 export { formatAbsoluteCommandTime, formatCommandTime } from "./command-time.js";
 export { useLocalDayTick } from "./hooks/use-local-day-tick.js";
@@ -27,6 +28,7 @@ export function CommandBlock({
   labels,
   displayError = block.error,
   locale,
+  defaultExpanded = false,
   onExpand,
   onExportRun,
   onExportBlock,
@@ -39,6 +41,7 @@ export function CommandBlock({
   labels: CommandBlockLabels;
   displayError?: string | null;
   locale?: string;
+  defaultExpanded?: boolean;
   onExpand?: () => void;
   onExportRun?: () => void;
   onExportBlock?: () => void;
@@ -47,14 +50,14 @@ export function CommandBlock({
   onShare?: () => void;
   search?: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [opened, setOpened] = useState(defaultExpanded);
   const [copyFailed, setCopyFailed] = useState(false);
   const id = useId();
   useLocalDayTick();
   const copy = (text: string) => {
     setCopyFailed(false);
-    void navigator.clipboard.writeText(text).catch(() => setCopyFailed(true));
+    void copyText(text).catch(() => setCopyFailed(true));
   };
   const formattedStartedAt = formatCommandTime(block.startedAt, new Date(), locale);
   const absoluteStartedAt = formatAbsoluteCommandTime(block.startedAt, locale);

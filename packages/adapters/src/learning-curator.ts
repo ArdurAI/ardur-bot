@@ -8,6 +8,7 @@ import {
 } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
+import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.js";
 import { proposalView } from "./learning-apply.js";
 import { consolidateLearning } from "./learning-consolidation.js";
 import { learningMember } from "./learning-grants.js";
@@ -17,7 +18,7 @@ import { policyCandidates, policySuppressed } from "./learning-policy.js";
 import { proposalFingerprint } from "./learning-proposal.js";
 import { learningHash } from "./learning-records.js";
 import type { LearningReviewDependencies } from "./learning-review.js";
-import { skillDocumentContext } from "./skill-documents.js";
+import { hydrateAgentSkills, skillDocumentContext } from "./skill-documents.js";
 
 type Identity = { spaceId: string; userId: string };
 export function learnedSkillStale(
@@ -161,6 +162,13 @@ export async function saveCuratorProposal(
     }),
   );
 }
+/** Whether a routine calls this skill. The catalog decides between names that contain each other. */
+export function routineUsesSkill(prompt: string, name: string, catalog: readonly string[]) {
+  return [
+    ...extractRoutineSkillMentions(prompt, [...catalog, name]),
+    extractForcedSkillName(prompt, [...catalog, name])?.name,
+  ].some((found) => found?.toLowerCase() === name.trim().toLowerCase());
+}
 export async function runLearningCurator(
   deps: LearningReviewDependencies,
   actor: Identity,
@@ -197,6 +205,23 @@ export async function runLearningCurator(
       where: actor,
       select: { botId: true, prompt: true },
     });
+    /** The names each routine's bot can call, loaded the way a run loads them. */
+    const catalogs = new Map<string, string[]>();
+    if (deps.memoryDocuments && skills.length) {
+      const enabled = await deps.prisma.agentSkill.findMany({ where: { ...actor, enabled: true } });
+      for (const botId of new Set(routines.map((routine) => routine.botId))) {
+        const usable = await hydrateAgentSkills(
+          deps.prisma,
+          deps.memoryDocuments,
+          { ...actor, botId },
+          enabled,
+        );
+        catalogs.set(
+          botId,
+          [...BUILTIN_AGENT_SKILLS, ...usable].map((skill) => skill.name),
+        );
+      }
+    }
     const eligible: DocumentRevision[] = [];
     for (const skill of skills) {
       if (!skill.documentId || !deps.memoryDocuments) continue;
@@ -211,10 +236,7 @@ export async function runLearningCurator(
       const routineLinked = routines.some(
         (r) =>
           (!skill.botId || r.botId === skill.botId) &&
-          [
-            ...extractRoutineSkillMentions(r.prompt, [skill.name]),
-            extractForcedSkillName(r.prompt)?.name,
-          ].some((n) => n?.toLowerCase() === skill.name.toLowerCase()),
+          routineUsesSkill(r.prompt, skill.name, catalogs.get(r.botId) ?? []),
       );
       const stale = learnedSkillStale(
         {

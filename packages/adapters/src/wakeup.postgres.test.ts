@@ -141,6 +141,40 @@ describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
     },
   );
 
+  it("lets the next worker take a job that the stopping one did not finish", async () => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const first = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });
+    const next = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });
+    const entered = deferred();
+    const release = deferred();
+    const taken = deferred();
+    const job = historyCompactJob(`contract:unfinished:${Date.now()}`, "run");
+    const key = job.replaceKey!;
+    const unfinished = async () => {
+      entered.resolve();
+      await release.promise;
+    };
+    try {
+      await first.start(handlers({ "history.compact": unfinished }));
+      await publisher.enqueue(job);
+      await entered.promise;
+      const stopped = first.stop();
+      expect((await readKeyedJob(key)).locked_by).not.toBeNull();
+      await first.releaseUnfinishedJobs();
+      expect(await readKeyedJob(key)).toMatchObject({ locked_at: null, locked_by: null });
+      await next.start(handlers({ "history.compact": async () => taken.resolve() }));
+      await taken.promise;
+      release.resolve();
+      await stopped;
+    } finally {
+      release.resolve();
+      await first.stop();
+      await next.stop();
+      await publisher.cancel(key);
+      await publisher.close();
+    }
+  });
+
   it("waits for an active handler during graceful shutdown", async () => {
     const publisher = new GraphileJobPublisher(testPool());
     const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });

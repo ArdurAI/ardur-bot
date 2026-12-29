@@ -41,6 +41,10 @@ setTimeout(() => {
     return;
   }
   if (key === "config") { process.stdout.write("{}"); return; }
+  if (key === "export" && process.env.BOARD_FIXTURE_EXPORT_BYTES) {
+    process.stdout.write(JSON.stringify({ id: "board-1", description: "x".repeat(Number(process.env.BOARD_FIXTURE_EXPORT_BYTES)) }) + "\n");
+    return;
+  }
   if (key === "export") { process.stdout.write(records.list.map((item) => JSON.stringify(item)).join("\n") + "\n"); return; }
   let value = records[key];
   if (key === "ready" && words.includes("--claim")) value = records.update;

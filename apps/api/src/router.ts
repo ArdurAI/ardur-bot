@@ -37,6 +37,7 @@ import {
   archiveBot,
   assertLocalImportOwner,
   autoReviewConfigurationWarning,
+  autoReviewUsesBotModel,
   BotSecretInputError,
   buildMcpCredentialBlob,
   buildModelConnectPlaintext,
@@ -105,6 +106,7 @@ import {
   resolveBotWorkspacePath,
   revokeScreenControl,
   runtimeComputerLocation,
+  SkillNameTakenError,
   sanitizeComposioError,
   savePushToken,
   scheduleComputerControlExpiry,
@@ -170,6 +172,7 @@ import type { Pool, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import {
   acceptGoal,
   appendEventInTransaction,
+  BotCommunicationPolicyConflict,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -225,6 +228,7 @@ import {
   SpaceNotFoundError,
   selectSpaceModelPreference,
   selectSpaceVoicePreference,
+  setApprovalRule,
   setBotCommunicationPaused,
   settleGoalBoardDelivery,
   settleGoalPlanStep,
@@ -3593,7 +3597,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         memoryRpc(() => deps.memoryDocuments!.syncState(memoryContext(context.actor))),
       ),
       gitLocation: authed.memory.gitLocation.handler(async ({ context, input }) => {
-        const result = await memoryRpc(() => changeGitMemoryLocation(deps, context.actor, input));
+        const result = await memoryRpc(
+          () => changeGitMemoryLocation(deps, context.actor, input),
+          "Could not connect the repository. Check its URL and access, then retry.",
+        );
         if (result.config)
           await deps.jobs
             .enqueue({
@@ -3609,7 +3616,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return result;
       }),
       location: authed.memory.location.handler(({ context, input }) =>
-        memoryRpc(() => changeMemoryLocation(deps, context.actor, input)),
+        memoryRpc(
+          () => changeMemoryLocation(deps, context.actor, input),
+          "Could not change memory location. Check the folder and preview again.",
+        ),
       ),
       exportMarkdown: authed.memory.exportMarkdown.handler(({ context, input }) =>
         memoryRpc(async () => {
@@ -3628,7 +3638,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       providerConfig: authed.memory.providerConfig.handler(async ({ context }) => {
         const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
-        return config ? serializeSpaceMemoryConfig(config) : null;
+        return config ? serializeSpaceMemoryConfig(config, context.actor) : null;
       }),
       testProvider: authed.memory.testProvider.handler(({ context, input }) =>
         testMemoryProviderConnection(deps, context.actor, input),
@@ -4167,6 +4177,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             learning.approve(input.proposalId, context.actor, input.edits),
           );
         } catch (error) {
+          if (error instanceof SkillNameTakenError)
+            throw new ORPCError("CONFLICT", { message: error.message });
           if (error instanceof MemoryRedactionError && error.proposalId && error.lineNumber)
             throw new ORPCError("BAD_REQUEST", {
               message: "Edit or reject this line.",
@@ -4186,9 +4198,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       edit: authed.learning.edit.handler(({ context, input }) =>
         learning.edit(input.proposalId, context.actor, input.edits),
       ),
-      revert: authed.learning.revert.handler(({ context, input }) =>
-        boardCall(() => learning.revert(input.proposalId, context.actor)),
-      ),
+      revert: authed.learning.revert.handler(async ({ context, input }) => {
+        try {
+          return await boardCall(() => learning.revert(input.proposalId, context.actor));
+        } catch (error) {
+          if (error instanceof SkillNameTakenError)
+            throw new ORPCError("CONFLICT", { message: error.message });
+          throw error;
+        }
+      }),
       evidence: authed.learning.evidence.handler(({ context, input }) =>
         learning.evidence(context.actor, input.proposalId, input.evidenceId),
       ),
@@ -4239,7 +4257,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         agentSkills.get(context.actor, input),
       ),
       create: authed.agentSkills.create.handler(async ({ context, input }) =>
-        agentSkills.create(context.actor, input),
+        memoryRpc(() => agentSkills.create(context.actor, input)),
       ),
       update: authed.agentSkills.update.handler(async ({ context, input }) =>
         memoryRpc(() => agentSkills.update(context.actor, input)),
@@ -6258,28 +6276,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       set: authed.approvalRules.set.handler(async ({ context, input }) => {
         if (input.botId) await learning.assertBot(context.actor, input.botId);
-        const row = await deps.prisma.actionApprovalRule.upsert({
-          where: {
-            spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: {
-              spaceId: context.actor.spaceId,
-              createdByUserId: context.actor.userId,
-              effect: input.effect,
-              matchKind: input.matchKind,
-              matchValue: input.matchValue,
-              scopeKey: input.botId ? `bot:${input.botId}` : "all",
-            },
-          },
-          create: {
+        const row = await deps.prisma.$transaction((tx) =>
+          setApprovalRule(tx, {
             spaceId: context.actor.spaceId,
             createdByUserId: context.actor.userId,
             effect: input.effect,
             matchKind: input.matchKind,
             matchValue: input.matchValue,
             botId: input.botId,
-            scopeKey: input.botId ? `bot:${input.botId}` : "all",
-          },
-          update: {},
-        });
+          }),
+        );
         return {
           id: row.id,
           effect: row.effect as "always_allow" | "require_approval",
@@ -6647,10 +6653,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw new ORPCError("FORBIDDEN");
         return getBotCommunicationPolicy(deps.prisma, context.actor, input.groupId);
       }),
-      setPaused: authed.botComms.setPaused.handler(({ context, input }) => {
+      setPaused: authed.botComms.setPaused.handler(async ({ context, input }) => {
         if (!context.actor.isDeploymentOwner || !context.authSessionId)
           throw new ORPCError("FORBIDDEN");
-        return setBotCommunicationPaused(deps.prisma, context.actor, input);
+        try {
+          return await setBotCommunicationPaused(deps.prisma, context.actor, input);
+        } catch (error) {
+          if (error instanceof BotCommunicationPolicyConflict)
+            throw new ORPCError("CONFLICT", { message: error.message });
+          throw error;
+        }
       }),
       listDeliveries: authed.botComms.listDeliveries.handler(({ context, input }) => {
         if (!context.actor.isDeploymentOwner || !context.authSessionId)
@@ -7095,9 +7107,11 @@ function partitionBySpace<T extends { spaceId: string }>(rows: T[]): Map<string,
 
 async function loadAutoReviewSettings(deps: RouterDeps, actor: Actor) {
   const environmentAvailable = isAutoReviewCheckerConfigured({ env: process.env });
-  const checker = environmentAvailable ? null : resolveAutoReviewChecker(process.env);
+  const usesBotModel = autoReviewUsesBotModel(process.env);
+  const checker =
+    environmentAvailable || usesBotModel ? null : resolveAutoReviewChecker(process.env);
   const requiredUserProvider = checker?.provider === "scripted" ? null : checker?.provider;
-  const [preference, credential] = await Promise.all([
+  const [preference, credential, setup] = await Promise.all([
     deps.prisma.actionAutoReviewPreference.findUnique({
       where: {
         spaceId_userId: {
@@ -7113,9 +7127,11 @@ async function loadAutoReviewSettings(deps: RouterDeps, actor: Actor) {
           select: { id: true },
         })
       : Promise.resolve(null),
+    !environmentAvailable && usesBotModel ? modelSetup(deps, actor) : null,
   ]);
   const enabled = preference?.enabled ?? deploymentAutoReviewDefault(process.env);
-  const checkerAvailable = environmentAvailable || Boolean(credential);
+  const checkerAvailable =
+    environmentAvailable || Boolean(credential) || setup?.needsModel === false;
   return {
     enabled,
     checkerAvailable,

@@ -15,6 +15,7 @@ import type { SemanticHttpDependencies } from "./semantic-http.js";
 import {
   authorizeSemanticConnection,
   indexingPending,
+  probeSemanticConnection,
   record,
   SemanticHttpError,
   semanticBaseUrl,
@@ -46,7 +47,7 @@ export async function prepareGraphitiConnection(
     options?.allowPrivateEndpoint,
     network,
   );
-  await new GraphitiClient({ ...parsed, ...classified }, network).probe();
+  await probeSemanticConnection(new GraphitiClient({ ...parsed, ...classified }, network).probe());
   return {
     settings: {
       baseUrl: parsed.baseUrl,

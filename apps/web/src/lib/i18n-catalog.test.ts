@@ -140,6 +140,7 @@ describe("lingui catalogs", () => {
         "Choose Only this bot to use a different location from the Team computer.",
         "Move to This computer",
         "Change computer",
+        "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
         "This replaces the computer's files. Continue?",
         "Could not change the computer; stop its bots and try again.",
         "Cancel",

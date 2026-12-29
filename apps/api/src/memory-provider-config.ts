@@ -88,8 +88,12 @@ async function prepareProviderForActor(
     if (error instanceof MemoryProviderDeploymentOwnerRequiredError) {
       throw new ORPCError("FORBIDDEN");
     }
+    // Network and system errors carry a code, and their text is not written for people.
+    const written = error instanceof Error && !(error instanceof TypeError) && !("code" in error);
     throw new ORPCError("BAD_REQUEST", {
-      message: error instanceof Error ? error.message : "Memory provider connection failed",
+      message: written
+        ? error.message
+        : "Could not connect the memory service. Check the connection and retry.",
     });
   }
   return prepared;
@@ -251,7 +255,7 @@ export async function persistMemoryProviderConfig(
         })
         .catch(() => undefined);
   }
-  return serializeSpaceMemoryConfig(config);
+  return serializeSpaceMemoryConfig(config, actor);
 }
 
 export async function updateMemoryProviderDefaultScope(
@@ -269,18 +273,23 @@ export async function updateMemoryProviderDefaultScope(
       data: { defaultMemoryScope },
     });
   });
-  return serializeSpaceMemoryConfig(updated);
+  return serializeSpaceMemoryConfig(updated, actor);
 }
 
-export function serializeSpaceMemoryConfig(config: {
-  provider: string;
-  generation?: number;
-  documentStore?: string;
-  documentSettings?: unknown;
-  settings: unknown;
-  defaultMemoryScope: string;
-  updatedAt: Date;
-}) {
+export function serializeSpaceMemoryConfig(
+  config: {
+    provider: string;
+    generation?: number;
+    documentStore?: string;
+    documentSettings?: unknown;
+    settings: unknown;
+    defaultMemoryScope: string;
+    updatedAt: Date;
+  },
+  actor: Pick<Actor, "isDeploymentOwner">,
+) {
+  // Where a folder lies on the server is for the person who runs the server only.
+  const hideFolder = config.documentStore === "obsidian" && !actor.isDeploymentOwner;
   return {
     generation: config.generation ?? 0,
     documentStore:
@@ -289,7 +298,7 @@ export function serializeSpaceMemoryConfig(config: {
         : config.documentStore === "obsidian"
           ? ("obsidian" as const)
           : ("postgres" as const),
-    documentSettings: toStringRecord(config.documentSettings),
+    documentSettings: hideFolder ? {} : toStringRecord(config.documentSettings),
     provider: config.provider,
     settings: toStringRecord(config.settings),
     defaultMemoryScope: config.defaultMemoryScope as "isolated" | "shared",

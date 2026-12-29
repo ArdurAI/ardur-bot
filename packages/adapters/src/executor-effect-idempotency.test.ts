@@ -19,6 +19,7 @@ import type {
   ProcessEvent,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
+import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import type { CommandBlock as FixtureCommandBlock, MessageBlock } from "@ardurbot/contracts";
 import { RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
@@ -29,6 +30,7 @@ import {
 import { createLogger, createTestSink, installLogger } from "@ardurbot/logging";
 import type { MemoryService } from "@ardurbot/memory";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EARLIER_RESULT_NOTE } from "./approval-effect.js";
 import type * as AutoReviewModule from "./auto-review.js";
 import { parseBeadsItem } from "./board/beads.js";
 import { reconcileBoardOutcomes } from "./board/reconcile.js";
@@ -46,6 +48,7 @@ import { checkpointRunComputerWorkspace } from "./computer-workspace.js";
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
 import { createEvidenceRecorder } from "./evidence/recorder.js";
 import { fakeEvidenceStore } from "./evidence/test-store.js";
+import { EXECUTION_TICK_MS } from "./execution-heartbeat.js";
 import { createRunExecutor } from "./executor.js";
 import { ProviderError } from "./provider-error.js";
 import type { DrainResult } from "./restart-drain.js";
@@ -447,6 +450,7 @@ function fixture(
   const environmentNote = vi.fn(async () => "Tools on this computer: gh 2.80.0 (signed in).");
   const resolveCommandCwd = vi.fn(async () => "/workspace");
   const sandboxDescription = { capabilities: { graphical: false } };
+  const sandboxReleaseScreen = vi.fn(async (): Promise<void> => undefined);
   const pauseRunForTakeover = vi.fn(async () => {
     run.status = "waiting_takeover";
     return true;
@@ -483,6 +487,7 @@ function fixture(
       environmentNote,
       execute: sandboxExecute,
       observe: sandboxObserve,
+      releaseScreen: sandboxReleaseScreen,
     },
     memory: {
       describe: () => ({ capabilities: {} }),
@@ -505,6 +510,7 @@ function fixture(
     prisma,
     sandboxExecute,
     sandboxObserve,
+    sandboxReleaseScreen,
     environmentNote,
     resolveCommandCwd,
     sandboxDescription,
@@ -1107,7 +1113,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toEqual({ ok: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("replays the same logical effect when restart assigns a new tool-call id", async () => {
@@ -1140,7 +1146,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toEqual({ ok: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("executes the same tool twice in one run when args differ but the provider id is reused", async () => {
@@ -1189,7 +1195,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("replays a legacy scoped key that included the provider tool-call id", async () => {
@@ -1221,7 +1227,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("does not reuse an incomplete legacy effect when the request differs", async () => {
@@ -1305,7 +1311,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 });
 
@@ -2368,9 +2374,59 @@ describe("run failure cause", () => {
       runtimeProblem: "runtime-unavailable",
     });
   });
+
+  it.each(["This operation was aborted", "The operation was aborted.", "Request was aborted."])(
+    "does not call a stop on request a failure: %s",
+    async (message) => {
+      const f = fixture("run-stops");
+      f.runRecord.delegationId = "delegation-1";
+      // biome-ignore lint/correctness/useYield: the stop ends the request before any event.
+      f.runtimeRun.mockImplementation(async function* (): AsyncGenerator<AgentRuntimeEvent> {
+        f.runRecord.cancelRequestedAt = new Date();
+        throw new ProviderError(message, "other");
+      });
+      await f.executor.continueRun(f.runRecord.id, "worker-1");
+      expect(f.prisma.delegation.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ cancelReason: "failed" }) }),
+      );
+    },
+  );
 });
 
 describe("bounded run finalization without a database", () => {
+  it("ends the work of a run at the next check after its chat was cleared", async () => {
+    vi.useFakeTimers();
+    const f = fixture("cleared-chat");
+    f.runtimeRun.mockImplementation(async function* (_request, context) {
+      yield { type: "text", text: "Partial reply" };
+      const signal = context!.signal!;
+      await new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+    let finished = false;
+    const running = f.executor.continueRun(f.runRecord.id, "worker").then(() => {
+      finished = true;
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+      expect(finished).toBe(false);
+      // Clearing a chat cancels its runs directly: nothing records a stop request.
+      Object.assign(f.runRecord, { status: "cancelled", leaseOwner: null });
+      await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+      expect(finished).toBe(true);
+      await running;
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+      expect(f.sandboxExecute).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ cancelRunWork: true }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fails a stale runtime with a plain Retry sentence instead of renewing it forever", async () => {
     vi.useFakeTimers();
     const f = fixture("inactive-runtime");
@@ -2482,6 +2538,173 @@ describe("executor restart journeys without a database", () => {
     });
     return { queued, release };
   }
+
+  /** Messages that wait for the bot, claimed the way the database does it: seen ids are skipped. */
+  function waitWith(f: ReturnType<typeof fixture>, ...texts: string[]) {
+    const waiting = texts.map((text) => ({
+      id: `steering-${text}`,
+      messageId: `message-${text}`,
+      text,
+      blocks: [{ kind: "text" as const, text }],
+    }));
+    const claimSteering = vi.fn(async ({ seenIds }: { seenIds: string[] }) =>
+      waiting.filter((item) => !seenIds.includes(item.id)),
+    );
+    Object.assign(f.events, { claimSteering, releaseSteering: vi.fn(async () => undefined) });
+    return { waiting, claimSteering };
+  }
+  function savedTurn(f: ReturnType<typeof fixture>) {
+    return JSON.parse(digests.load(f.runRecord.turnCheckpoint!, `turn:${f.runRecord.id}`));
+  }
+  /** Ends the first worker's turn without settling the run, as a killed process does. */
+  async function interruptTurn(
+    f: ReturnType<typeof fixture>,
+    body: (request: AgentRunRequest) => Promise<void> = async () => undefined,
+  ) {
+    f.runtimeRun.mockImplementationOnce(async function* (request) {
+      await body(request);
+      // Another worker owns the run now; this one notices at its next event and leaves.
+      Object.assign(f.runRecord, { leaseOwner: "worker-2" });
+      yield { type: "text", text: "No longer owned" };
+    });
+    f.runRecord.status = "queued";
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.finalizeRun).not.toHaveBeenCalled();
+    expect(f.runRecord.turnCheckpoint).toMatch(/^v2:/);
+    f.runRecord.status = "running";
+  }
+  async function resumeRequest(f: ReturnType<typeof fixture>) {
+    f.runtimeRun.mockClear();
+    await f.executor.continueRun(f.runRecord.id, "worker-2");
+    expect(f.runtimeRun).toHaveBeenCalledOnce();
+    return f.runtimeRun.mock.calls[0]![0];
+  }
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it("gives a resumed turn the message that arrived while the run was held", async () => {
+    const f = fixture("resume-new-message");
+    const { waiting } = waitWith(f);
+    await interruptTurn(f);
+    waiting.push({
+      id: "steering-late",
+      messageId: "message-late",
+      text: "Use the blue template",
+      blocks: [{ kind: "text", text: "Use the blue template" }],
+    });
+    const request = await resumeRequest(f);
+    expect(request.prompt).toContain("Update shared state");
+    expect(count(request.prompt, "Use the blue template")).toBe(1);
+    expect(request.history.at(-1)?.content).toContain("Saved turn progress");
+    expect(savedTurn(f)).toMatchObject({
+      prompt: request.prompt,
+      inputIds: ["steering-late"],
+    });
+  });
+
+  it("does not repeat a message the interrupted turn already started with", async () => {
+    const f = fixture("resume-known-message");
+    const { waiting, claimSteering } = waitWith(f, "First detail");
+    await interruptTurn(f);
+    expect(savedTurn(f).inputIds).toEqual(["steering-First detail"]);
+    waiting.push({
+      id: "steering-late",
+      messageId: "message-late",
+      text: "Second detail",
+      blocks: [{ kind: "text", text: "Second detail" }],
+    });
+    const request = await resumeRequest(f);
+    expect(count(request.prompt, "First detail")).toBe(1);
+    expect(count(request.prompt, "Second detail")).toBe(1);
+    claimSteering.mockClear();
+    await request.claimSteering!([]);
+    expect(claimSteering).toHaveBeenCalledWith(
+      expect.objectContaining({ seenIds: ["steering-First detail", "steering-late"] }),
+    );
+  });
+
+  it("puts a message taken during the interrupted turn into the resumed request", async () => {
+    const f = fixture("resume-taken-message");
+    const { waiting } = waitWith(f);
+    await interruptTurn(f, async (request) => {
+      waiting.push({
+        id: "steering-mid",
+        messageId: "message-mid",
+        text: "yes",
+        blocks: [{ kind: "text", text: "yes" }],
+      });
+      const [taken] = await request.claimSteering!([]);
+      await request.saveCheckpoint!([{ role: "user", content: taken!.text }]);
+    });
+    expect(savedTurn(f).inputIds).toEqual([]);
+    const request = await resumeRequest(f);
+    expect(request.prompt).toMatch(/Additional user context:\nyes$/);
+    // A second interruption resumes from a prompt that already has it.
+    expect(savedTurn(f)).toMatchObject({ prompt: request.prompt, inputIds: ["steering-mid"] });
+    f.runRecord.status = "running";
+    expect((await resumeRequest(f)).prompt).toBe(request.prompt);
+  });
+
+  it("continues the saved turn after a busy computer put the run back in the queue", async () => {
+    const f = fixture("resume-busy-computer");
+    waitWith(f);
+    await interruptTurn(f, async (request) => {
+      await request.saveCheckpoint!([{ role: "assistant", content: "Step one is finished" }]);
+    });
+    vi.mocked(acquireComputerExecutionLease).mockRejectedValueOnce(new ComputerBusyError());
+    f.runtimeRun.mockClear();
+    await f.executor.continueRun(f.runRecord.id, "worker-2");
+    expect(f.runtimeRun).not.toHaveBeenCalled();
+    expect(f.runRecord.status).toBe("queued");
+    const request = await resumeRequest(f);
+    expect(request.history.at(-1)?.content).toContain("Step one is finished");
+    expect(savedTurn(f).suspended).toBe(false);
+  });
+
+  it("gives a resumed turn a team update that arrived while the run was held, once", async () => {
+    const f = fixture("resume-team-update");
+    waitWith(f);
+    Object.assign(f.runRecord, { goalId: "goal-1", delegationRootTaskId: "root" });
+    Object.assign(f.prisma, {
+      botCommunicationPolicy: { createMany: vi.fn(), findMany: vi.fn(async () => []) },
+    });
+    const deliveries: { id: string; inboundMessageId: string }[] = [];
+    Object.assign(f.prisma.botMessageDelivery, {
+      findMany: vi.fn(async () => deliveries),
+      findFirst: vi.fn(async () => ({ goalId: null, sourceGroupId: null })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    });
+    Object.assign(f.prisma.message, {
+      findMany: vi.fn(async ({ where }: { where?: { id?: { in?: string[] } } } = {}) =>
+        where?.id?.in?.includes("message-team")
+          ? [{ id: "message-team", blocks: [{ kind: "text", text: "The draft is ready" }] }]
+          : [],
+      ),
+    });
+    await interruptTurn(f);
+    // A saved history that is already as large as a turn may get.
+    const full = savedTurn(f);
+    full.history = [
+      { role: "user", content: `oldest ${"a".repeat(400_000)}` },
+      { role: "user", content: "newest" },
+    ];
+    const size = (history: { content: string }[]) =>
+      history.reduce((total, item) => total + item.content.length, 0);
+    const savedSize = size(full.history);
+    f.runRecord.turnCheckpoint = (
+      await digests.put(JSON.stringify(full), {} as never, `turn:${f.runRecord.id}`)
+    ).ciphertext;
+    deliveries.push({ id: "delivery-1", inboundMessageId: "message-team" });
+    const request = await resumeRequest(f);
+    expect(count(JSON.stringify(request.history), "The draft is ready")).toBe(1);
+    expect(savedTurn(f).inputIds).toEqual(["delivery-1"]);
+    expect(size(savedTurn(f).history)).toBeLessThanOrEqual(savedSize);
+    expect(savedTurn(f).history.map((item: { content: string }) => item.content)).toContain(
+      "newest",
+    );
+    f.runRecord.status = "running";
+    const again = await resumeRequest(f);
+    expect(count(JSON.stringify(again.history), "The draft is ready")).toBe(1);
+  });
 
   it.each(["takeover", "takeover-skipped"] as const)(
     "ends the turn instead of asking for the screen again after a %s release",
@@ -2788,6 +3011,78 @@ describe("executor restart journeys without a database", () => {
     },
   );
 
+  it.each(["answers late", "never answers"])(
+    "gives the run back when the shutdown wait ends during a tool call and the computer %s",
+    async (computer) => {
+      vi.useFakeTimers();
+      const shutdown = new AbortController();
+      const drain = new RestartDrain({} as never);
+      vi.spyOn(drain, "admits").mockResolvedValue(true);
+      vi.spyOn(drain, "requested").mockResolvedValue(false);
+      const f = fixture("shutdown-release", undefined, undefined, drain, shutdown.signal);
+      // A computer that does not answer must not keep the run held.
+      f.sandboxReleaseScreen.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            if (computer === "answers late") setTimeout(resolve, 500);
+          }),
+      );
+      let started!: () => void;
+      const busy = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      let ended = false;
+      f.runtimeRun.mockImplementation(async function* (_request, context) {
+        yield { type: "text", text: "Working" };
+        started();
+        await new Promise<void>((resolve) =>
+          context!.signal!.addEventListener("abort", () => resolve(), { once: true }),
+        );
+        ended = true;
+        throw new Error("interrupted fixture");
+      });
+      const releases = () =>
+        f.prisma.run.updateMany.mock.calls
+          .map(([input]) => input as unknown as { where: object; data: { leaseExpiresAt?: Date } })
+          .filter((input) => input.data.leaseExpiresAt?.getTime() === 0);
+      const running = f.executor.continueRun(f.runRecord.id, "worker");
+      try {
+        await busy;
+        const stopped = drainForShutdown(drain, shutdown);
+        await vi.advanceTimersByTimeAsync(59_999);
+        expect(releases()).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await stopped).toMatchObject({ ok: false, remaining: 1 });
+        // The process ends once the run returns, so the release has to be done by then.
+        let returned = false;
+        void running.then(() => {
+          returned = true;
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(returned).toBe(false);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await running;
+        expect(f.sandboxReleaseScreen).toHaveBeenCalledOnce();
+        expect(ended).toBe(true);
+        expect(releases()).toEqual([
+          {
+            where: {
+              id: f.runRecord.id,
+              status: { in: ["leased", "running"] },
+              cancelRequestedAt: null,
+              leaseOwner: "worker",
+              leaseFence: 1,
+            },
+            data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+          },
+        ]);
+        expect(f.finalizeRun).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it.each([false, true])(
     "flushes redacted stream progress on ordinary shutdown with restart admission %s",
     async (withDrain) => {
@@ -2859,6 +3154,70 @@ describe("executor restart journeys without a database", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("marks only the call that failed when a provider reuses its call id", async () => {
+    const f = fixture("reused-call-id");
+    const calls = [
+      ["skill_read", { name: "No such skill" }],
+      ["scratchpad_add", { title: "follow up with design" }],
+      ["scratchpad_add", { title: "" }],
+    ] as const;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      for (const [name, args] of calls) {
+        yield { type: "tool", name, args, executionId: "call_0" };
+        await request.executeTool!(name, args, "call_0").catch(() => undefined);
+      }
+      yield { type: "done", text: "Done" };
+    });
+    await f.run();
+    const { blocks } = f.finalizeRun.mock.calls[0]![0] as unknown as {
+      blocks: MessageBlock[];
+    };
+    expect(blocks.flatMap((block) => (block.kind === "steps" ? block.steps : []))).toEqual([
+      { label: "Skill read", count: 1, failed: 1 },
+      { label: "Scratchpad add", count: 2, failed: 1 },
+    ]);
+  });
+  it.each([
+    [{ error: "Skill not found." }, { label: "Skill read", count: 1, failed: 1 }],
+    [{ content: "Fold in three." }, { label: "Skill read", count: 1 }],
+  ])("keeps the outcome of a tool a resumed turn does not repeat: %j", async (result, step) => {
+    const f = fixture("resume-outcome");
+    const args = { name: "Fold napkins" };
+    f.runRecord.status = "running";
+    f.runRecord.turnCheckpoint = (
+      await digests.put(
+        JSON.stringify({
+          version: 1,
+          runtimeKind: "pi",
+          pin: {},
+          history: [],
+          prompt: "work",
+          effects: [
+            {
+              id: "first",
+              name: "skill_read",
+              digest: testDigest("restart-effect", JSON.stringify(args)),
+              state: "completed",
+              result,
+            },
+          ],
+        }),
+        {} as never,
+        "turn:resume-outcome",
+      )
+    ).ciphertext;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      yield { type: "tool", name: "skill_read", args, executionId: "again" };
+      expect(await request.executeTool!("skill_read", args, "again")).toEqual(result);
+      yield { type: "done", text: "Done" };
+    });
+    await f.executor.continueRun("resume-outcome", "worker");
+    expect(f.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: expect.arrayContaining([{ kind: "steps", steps: [step] }]),
+      }),
+    );
   });
   it("does not treat a paused approval intent as an uncertain restart effect", async () => {
     const f = fixture("answered-approval");
@@ -2989,6 +3348,32 @@ describe("executor restart journeys without a database", () => {
         payload: expect.objectContaining({ freshSession: true }),
       }),
     );
+  });
+  it.each([
+    ["an ordinary run", null, "main"],
+    ["a delegated run", "delegation-1", "delegated"],
+  ])("records the same usage from the save and the stream of %s", async (_name, id, purpose) => {
+    // The ledger refuses a second record of one request that differs in anything.
+    const f = fixture("usage-twice");
+    f.runRecord.delegationId = id;
+    const request = new RequestUsageCollector({
+      provider: "test",
+      model: "pinned",
+      inputSemantics: "total-with-cache-subsets",
+      mappingVersion: "fixture-v1",
+    });
+    const usage = [request.start(), request.finish("success")];
+    f.runtimeRun.mockImplementation(async function* (input) {
+      await input.saveCheckpoint!([{ role: "assistant", content: "Done" }], usage);
+      for (const item of usage) yield usageEvent(item);
+      yield { type: "done", text: "Done" };
+    });
+    vi.mocked(recordRunUsage).mockClear();
+    await f.executor.continueRun("usage-twice", "worker");
+    const recorded = vi.mocked(recordRunUsage).mock.calls.map(([, , item]) => item.request);
+    expect(recorded).toHaveLength(4);
+    expect(recorded.slice(2)).toEqual(recorded.slice(0, 2));
+    expect(recorded.every((item) => item?.purpose === purpose)).toBe(true);
   });
   it("lets an active tool finish before saving and releasing it, then skips the completed effect", async () => {
     const drain = admission();

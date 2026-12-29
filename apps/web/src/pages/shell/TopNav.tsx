@@ -26,7 +26,9 @@ export function TopNav() {
     const onKey = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        (event.target instanceof Element && event.target.closest("[data-terminal-root]"))
+        // A dialog keeps its own keys: in the palette, 1 to 9 pick a bot.
+        (event.target instanceof Element &&
+          event.target.closest('[data-terminal-root], [role="dialog"], [role="alertdialog"]'))
       )
         return;
       const item = topNavShortcut(event, items);

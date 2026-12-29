@@ -7,6 +7,7 @@ import { rpc } from "../lib/api";
 import { appConnectPresentation } from "../lib/app-connect";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export function AppConnectCard({
   botId,
@@ -76,7 +77,7 @@ export function AppConnectCard({
       if (!controller.signal.aborted) setError(t("Authorization timed out. Please try again."));
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(reason instanceof Error ? reason.message : t("Could not authorize this app"));
+        setError(errorMessage(reason, t("Could not authorize this app")));
       }
     } finally {
       if (connectionAttempt.current === controller) {

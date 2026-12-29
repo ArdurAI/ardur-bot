@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
     parts.reduce((text, part, index) => text + part + (values[index] ?? ""), "");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
+  return {
+    useLingui: () => ({ t }),
+    Trans: ({ children }: { children: ReactNode }) => children,
+    Plural: ({ value, one, other }: { value: number; one: string; other: string }) =>
+      (value === 1 ? one : other).replace("#", String(value)),
+  };
 });
 vi.mock("@ardurbot/ui-web", () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -56,6 +61,8 @@ function props(): ComponentProps<typeof CapabilitiesPage> {
       {
         id: "computer",
         name: "Test computer",
+        team: false,
+        botCount: 1,
         kind: "docker",
         networkEgress: true,
         supported: true,
@@ -98,16 +105,29 @@ describe("capability settings controls", () => {
   it("requires confirmation before requesting a computer replacement", async () => {
     const input = props();
     await mounted(<CapabilitiesPage {...input} />, async (container) => {
-      const toggle = button(container, "Allow network egress for Test computer");
+      const toggle = button(container, "Internet access for Test computer");
       expect(toggle.getAttribute("aria-checked")).toBe("true");
       await act(async () => toggle.click());
       expect(input.onNetworkChange).not.toHaveBeenCalled();
       expect(container.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        "This replaces the computer's files. Continue?",
+        "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
       );
       expect(toggle.getAttribute("aria-checked")).toBe("true");
       await act(async () => button(container, "Continue").click());
       expect(input.onNetworkChange).toHaveBeenCalledExactlyOnceWith("computer", false, true);
+    });
+  });
+
+  it("names a shared computer as such and says how many bots use it", async () => {
+    const input = props();
+    input.computers[0] = { ...input.computers[0]!, name: "Chief", team: true, botCount: 6 };
+    await mounted(<CapabilitiesPage {...input} />, async (container) => {
+      expect(button(container, "Internet access for Team Computer")).toBeDefined();
+      expect(container.textContent).toContain("Used by 6 bots");
+      expect(container.textContent).not.toContain("Chief");
+      expect(container.textContent).toContain(
+        "web search, reading web pages and connected apps still work",
+      );
     });
   });
 
@@ -124,7 +144,7 @@ describe("capability settings controls", () => {
         ),
     };
     await mounted(<CapabilitiesPage {...input} />, async (container) => {
-      await act(async () => button(container, "Allow network egress for Test computer").click());
+      await act(async () => button(container, "Internet access for Test computer").click());
       await act(async () => button(container, "Continue").click());
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(sentence);
     });
@@ -136,7 +156,7 @@ describe("capability settings controls", () => {
       onNetworkChange: vi.fn().mockRejectedValueOnce(new Error("boom")),
     };
     await mounted(<CapabilitiesPage {...input} />, async (container) => {
-      await act(async () => button(container, "Allow network egress for Test computer").click());
+      await act(async () => button(container, "Internet access for Test computer").click());
       await act(async () => button(container, "Continue").click());
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(
         "Could not change the computer. Stop its bots and try again.",
@@ -168,7 +188,7 @@ describe("capability settings controls", () => {
         "Fixture runtime loads all connected tools because deferred loading is unavailable.",
       );
       expect(container.textContent).toContain("Unsupported: no verified NetworkPolicy controller.");
-      expect(button(container, "Allow network egress for Test computer").disabled).toBe(true);
+      expect(button(container, "Internet access for Test computer").disabled).toBe(true);
       expect(container.textContent).not.toContain("AI-powered artifacts");
       expect(container.textContent).not.toContain("Switch models when a message is flagged");
       expect(container.textContent).not.toContain("Generate code, documents, and designs");

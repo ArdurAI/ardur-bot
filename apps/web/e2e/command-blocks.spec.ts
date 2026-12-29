@@ -1,7 +1,7 @@
 import type { CommandBlock } from "@ardurbot/contracts";
 import { COMMAND_REFUSALS } from "@ardurbot/contracts";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot } from "./helpers";
+import { captureScreenshot, completeOnboarding, signup } from "./helpers";
 
 test("rerun remains disabled when current access cannot be checked", async ({ page }) => {
   let deny: (() => void) | undefined;
@@ -149,4 +149,59 @@ test("refused commands keep their text and explain the folder boundary", async (
   await expect(block.locator("pre")).not.toContainText("managed credential variables");
   await expect(block.getByRole("button", { name: "Rerun", exact: true })).toBeDisabled();
   await captureScreenshot(page, testInfo, "command-folder-refusal");
+});
+
+test("a command link opens with its output, copies without the clipboard permission and leads back", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `command-link-${stamp}@example.test`, "password12", `Command ${stamp}`);
+  await completeOnboarding(page);
+  const shared: CommandBlock = {
+    commandId: "shared-command",
+    runId: "run-1",
+    attemptId: "attempt-1",
+    executionId: "execution-1",
+    command: "pnpm test",
+    cwd: "~/work",
+    computerId: "computer-1",
+    computer: "docker:example-container",
+    startedAt: "2026-09-23T12:00:00.000Z",
+    durationMs: 12000,
+    exitCode: 0,
+    outcome: "completed",
+    stdout: "Tests passed.\n",
+    stderr: null,
+    error: null,
+    redacted: false,
+    truncated: false,
+    replayOf: null,
+    rerunDisabledReason: null,
+  };
+  await page.route("**/rpc/commands/open", (route) =>
+    route.request().postDataJSON().json.commandId === shared.commandId
+      ? route.fulfill({ json: { json: shared } })
+      : route.fulfill({ status: 403, json: { code: "FORBIDDEN" } }),
+  );
+  await page.route("**/rpc/commands/share", (route) =>
+    route.fulfill({ json: { json: { path: "/commands/run-1/shared-command?space=space-1" } } }),
+  );
+  // A page opened over plain http has no clipboard object at all.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  });
+  await page.goto("/commands/run-1/shared-command?space=space-1");
+  const block = page.getByTestId("command-block");
+  await expect(block.locator("pre")).toContainText("Tests passed.");
+  await expect(block.getByRole("button", { name: "Rerun", exact: true })).toBeEnabled();
+  await expect(page.getByRole("link", { name: "Back to home" })).toBeVisible();
+  await block.getByRole("button", { name: "Copy block link", exact: true }).click();
+  await expect(page.getByText("Block link copied.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "command-link-page");
+
+  await page.goto("/commands/run-1/another-command?space=space-1");
+  await expect(page.getByText("This command is not available to this account.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "command-link-unavailable");
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await page.waitForURL(/\/app/);
 });

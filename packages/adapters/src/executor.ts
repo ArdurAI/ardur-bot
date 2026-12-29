@@ -98,6 +98,7 @@ import {
   isReasoningSummaryBlock,
   isTerminal,
   MAX_ASK_ROUNDS,
+  markFailedToolSteps,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -130,6 +131,7 @@ import {
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
   toolEffectIdempotencyKey,
+  toolEffectOccurrence,
 } from "@ardurbot/core/node/approval-effect-key";
 import { peerEffectMatches } from "@ardurbot/core/node/peer-effect-digest";
 import type { Pool } from "@ardurbot/db";
@@ -220,6 +222,7 @@ import {
   claimIntendedEffect,
   completeExternalEffect,
   createApprovedEffectReplayQueue,
+  earlierActionResult,
   isToolPauseResult,
   parseCatalogApprovalTarget,
   replaceCompletedExternalEffectResult,
@@ -229,6 +232,7 @@ import {
 } from "./approval-effect.js";
 import {
   autoReviewTimeoutMs,
+  autoReviewUsesBotModel,
   deploymentAutoReviewDefault,
   isAutoReviewCheckerConfigured,
   redactToolArgsForReview,
@@ -314,9 +318,10 @@ import {
 import { observationToolResult, parseComputerActions } from "./computer-tools.js";
 import { checkpointRunComputerWorkspace, isHostAbsolutePath } from "./computer-workspace.js";
 import { sanitizeConnectorError } from "./connector-safety.js";
-import { assembleTurnContext, runIdentityText } from "./context/assemble.js";
+import { assembleTurnContext, boundMessages, runIdentityText } from "./context/assemble.js";
 import { claimBotRun } from "./context/concurrency.js";
 import {
+  inOrder,
   persistBrokerContextUsage,
   recordAndForwardBrokerUsage,
   recordContextUsage,
@@ -459,7 +464,7 @@ import { withRuntimeRecovery } from "./runtime-recovery.js";
 import type { DetachedRuntime, RuntimeRegistry } from "./runtime-registry.js";
 import { createRuntimeRegistry, detachedRuntimeRequest } from "./runtime-registry.js";
 import { reportRuntimeWaits, withRuntimeCleanup } from "./runtime-stream.js";
-import { accountRuntimeUsage } from "./runtime-usage.js";
+import { accountRuntimeUsage, withUsagePurpose } from "./runtime-usage.js";
 import { createRuntimeWatchdog, watchRuntimeActivity } from "./runtime-watchdog.js";
 import { NATIVE_HOST_OWNER_MESSAGE, nativeHostOwner } from "./runtimes/native-host.js";
 import { runtimeSession } from "./runtimes/runtime-session.js";
@@ -497,6 +502,7 @@ import {
 import {
   ATTACHMENT_UNAVAILABLE_NOTE,
   fitInitialSteering,
+  promptWithInitialSteering,
   splitInitialReceipt,
   withoutSteeringMessages,
 } from "./steering-input.js";
@@ -863,6 +869,17 @@ function isAuditableToolResult(value: unknown): value is {
   );
 }
 
+/** Database errors quote our source code. A bot can only act on what they mean. */
+export function toolErrorForBot(error: unknown): unknown {
+  if (!(error instanceof Error) || !error.name.startsWith("PrismaClient")) return error;
+  return new Error(
+    (error as { code?: unknown }).code === "P2025"
+      ? "Not found. Check the id or name."
+      : "The server could not finish this step. Check the current state before trying again.",
+    { cause: error },
+  );
+}
+
 function isFailedToolResult(value: unknown): value is { error: unknown } {
   if (!value || typeof value !== "object" || !("error" in value)) return false;
   const error = (value as { error?: unknown }).error;
@@ -1114,6 +1131,29 @@ export function buildApprovalContinuation(
       return `${effect.kind}: ${formatRequest(effect.request)}`;
     }),
   ].join("\n");
+}
+
+const SHUTDOWN_SCREEN_RELEASE_MS = 1_000;
+/** Shorter than the 5 seconds the worker gives its jobs to return after the drain deadline. */
+const SHUTDOWN_CLEANUP_MS = 3_000;
+
+/** Waits until the work settles or the time is up, whichever comes first. Never rejects. */
+async function settledWithin(work: Promise<unknown> | undefined, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.resolve(work).catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+/** The provider client's own words for a request which our stop ended. It is not a failure. */
+function isStopEcho(error: ProviderError): boolean {
+  return /^(?:(?:this|the) )?(?:operation|request) (?:was )?aborted\.?$/i.test(
+    error.message.trim(),
+  );
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {
@@ -1981,6 +2021,37 @@ export function createRunExecutor(deps: ExecutorDeps) {
       });
       if (started.count !== 1) return;
       current.queueWaitMs ??= Math.max(0, Date.now() - run.createdAt.getTime());
+      // A busy computer or a failed setup puts this run back in the queue before its turn starts.
+      // Only the interrupted status says that the saved turn is still to be continued, so keep that
+      // with the turn itself. Without it the next claim starts over and repeats finished commands.
+      if (recoveringActiveTurn && run.turnCheckpoint)
+        try {
+          const interrupted = JSON.parse(
+            deps.secretStore.load(run.turnCheckpoint, `turn:${runId}`),
+          ) as TurnCheckpoint;
+          if (!interrupted.suspended) {
+            const stored = await deps.secretStore.put(
+              JSON.stringify({ ...interrupted, suspended: true }),
+              {
+                operationId: runId,
+                traceId: runId,
+                spaceId: run.spaceId,
+                userId: run.userId,
+                botId: run.botId,
+                runId,
+                signal: new AbortController().signal,
+              },
+              `turn:${runId}`,
+            );
+            await saveTurnProgress(deps.prisma, runId, workerId, fence, stored.ciphertext);
+          }
+        } catch (error) {
+          // The turn itself reads the save again and reports one it cannot use.
+          getLogger().warn("restart.turn.mark.failed", {
+            runId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
       const preparationSignal = deps.restartDrain?.preparationSignal;
       if (!current.startedAt && !run.runtimeComputer && deps.placement) {
         try {
@@ -2078,6 +2149,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           throw error;
         });
 
+      const usagePurpose = run.delegationId ? "delegated" : "main";
       let usageCollectionFailed = false;
       const recordAttemptUsage = async (...args: Parameters<typeof recordRunUsage>) => {
         try {
@@ -2115,6 +2187,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       };
       let suspendedForRestart = false;
       let leaseValid = true;
+      let endedElsewhere = false;
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
       let provisioningComputer = false;
@@ -2149,10 +2222,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }),
               deps.prisma.run.findUnique({
                 where: { id: runId },
-                select: { cancelRequestedAt: true },
+                select: { cancelRequestedAt: true, status: true },
               }),
             ]);
             if (reason || current?.cancelRequestedAt) {
+              runAbortController?.abort(new DispatchStopRequested());
+            } else if (current?.status === "cancelled") {
+              // Clearing a chat ends its runs at once, without a stop request, and releases
+              // their computer. The work of this turn has to end as it does after a stop.
+              endedElsewhere = true;
+              leaseValid = false;
               runAbortController?.abort(new DispatchStopRequested());
             }
           } catch {
@@ -3160,7 +3239,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const approvedEffects = await deps.prisma.externalEffect.findMany({
           where: { runId, status: "approved" },
           orderBy: APPROVED_EFFECT_REPLAY_ORDER,
-          select: { kind: true, request: true },
+          select: { kind: true, request: true, idempotencyKey: true },
         });
         const approvedEffectReplays = createApprovedEffectReplayQueue(approvedEffects);
         // Denials may never be replayed by the model. Capture them on resume, once per effect.
@@ -3218,6 +3297,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let assembled = "";
         let currentTextSegment = "";
         let messageSegments: MessageBlock[] = [];
+        const turnToolCalls: { name: string; executionId: string }[] = [];
+        // Providers can reuse a call id within a turn, so every call keeps its own outcome, in order.
+        const toolOutcomes = new Map<string, { failed: boolean }[]>();
+        const toolOutcomeKey = (name: string, executionId: string) =>
+          JSON.stringify([name, executionId]);
+        const startToolOutcome = (name: string, executionId: string) => {
+          const key = toolOutcomeKey(name, executionId);
+          const outcome = { failed: false };
+          toolOutcomes.set(key, [...(toolOutcomes.get(key) ?? []), outcome]);
+          return outcome;
+        };
+        /** What the turn shows so far, with the tool calls that failed marked as such. */
+        const turnSegments = () => {
+          const seen = new Map<string, number>();
+          return markFailedToolSteps(
+            messageSegments,
+            turnToolCalls.map(({ name, executionId }) => {
+              const key = toolOutcomeKey(name, executionId);
+              const index = seen.get(key) ?? 0;
+              seen.set(key, index + 1);
+              return { name, failed: toolOutcomes.get(key)?.[index]?.failed ?? false };
+            }),
+          );
+        };
         // Terminal subagent rows are published as their own messages (not appended to
         // messageSegments). Treat that like tool/step durable activity so we do not invent
         // an empty-run "done." completion afterward.
@@ -3372,9 +3475,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const mutatingEffectOccurrences = new Map<string, number>();
         const consumedEffectIds = new Set<string>();
         const chiefAdmissions = new Map<string, string>();
-        const nextMutatingEffectOccurrence = (toolName: string, args: Record<string, unknown>) => {
+        const nextMutatingEffectOccurrence = (
+          toolName: string,
+          args: Record<string, unknown>,
+          approvedKey?: string,
+        ) => {
           const fingerprint = toolEffectIdempotencyKey(runId, toolName, args);
-          const occurrence = mutatingEffectOccurrences.get(fingerprint) ?? 0;
+          // Counting starts over after a pause. An approved repeat keeps its own place, or
+          // it would find the record of the first, finished action and never run.
+          const occurrence =
+            (approvedKey && toolEffectOccurrence(approvedKey, runId, toolName, args)) ||
+            (mutatingEffectOccurrences.get(fingerprint) ?? 0);
           mutatingEffectOccurrences.set(fingerprint, occurrence + 1);
           return occurrence;
         };
@@ -3398,7 +3509,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(messageSegments, runSecrets),
+                  ...redactBlocks(turnSegments(), runSecrets),
                   {
                     kind: "ask",
                     text: reason,
@@ -3682,6 +3793,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // reconstructs after the worker resumes. This also makes a changed reconstruction
           // hit the already-approved effect instead of creating a second approval card.
           const nextApprovedTool = approvedEffectReplays.nextToolName();
+          let approvedKey: string | undefined;
           const nextApprovedRequest = approvedEffectReplays.nextRequest();
           const liveRoute =
             directApprovalRoute?.resourceId &&
@@ -3741,6 +3853,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               CATALOG_APPROVAL_TOOL,
             );
             if (resourceError) return { error: resourceError };
+            approvedKey = approvedEffectReplays.nextKey();
             const approvedRequest = approvedEffectReplays.take(nextApprovedTool)!;
             const approvedCatalog = catalogApprovalDetails(approvedRequest, CATALOG_APPROVAL_TOOL);
             if (approvedCatalog && !catalogRemapped) {
@@ -3851,12 +3964,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? false
             : await loadAutoReviewPreference();
           const injectedReview = requiresMandatoryApproval ? undefined : deps.autoReview;
-          const reviewUsesRunPin =
-            resolveAutoReviewProviderKind() === "llm" &&
-            !(
-              process.env.ARDURBOT_AUTO_REVIEW_PROVIDER?.trim() &&
-              process.env.ARDURBOT_AUTO_REVIEW_MODEL?.trim()
-            );
+          const reviewUsesRunPin = autoReviewUsesBotModel();
           const checker = requiresMandatoryApproval
             ? undefined
             : reviewUsesRunPin
@@ -3896,12 +4004,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Count before choosing a key so an approved replay (occurrence 0 / base
           // key) cannot collide with a later identical-args call in this attempt.
           // request_secret stays single-use: retries must reuse the same card.
+          // An approval of a built-in read covers the same read until the turn ends.
+          const readsOnly = READ_ONLY_AGENT_TOOLS.has(name);
           const occurrence =
-            name === "request_secret"
+            name === "request_secret" || readsOnly
               ? 0
               : nextMutatingEffectOccurrence(
                   replayEffectToolName,
                   hostCommand ? { args, hostCommand } : args,
+                  approvedKey,
                 );
           const approvalArgs = hostCommand ? { args, hostCommand } : args;
           const effectKey =
@@ -3911,8 +4022,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Connector read-only hints must not bypass approval, review, or replay decisions.
           // A peer-bound call needs no second effect row or approval: the owner already
           // approved the peer hold, and the claim below is its single execution.
+          // A built-in read keeps no effect row, unless the owner wants to review it first.
+          const untrackedRead =
+            readsOnly && !nextApprovedTool && approvalResolved.source !== "require_approval";
           const applied =
-            READ_ONLY_AGENT_TOOLS.has(name) || peerBoundCall
+            untrackedRead || peerBoundCall
               ? undefined
               : await recordEffect(
                   deps,
@@ -3999,7 +4113,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
               const judge = await provider.review(reviewRequest, reviewContext);
               if (context.signal.aborted) return;
-              reviewReason = judge.reason;
+              reviewReason =
+                judge.reason ??
+                (judge.decision === "error"
+                  ? "The check for unexpected actions gave no clear answer."
+                  : undefined);
               gateDecision = applyJudgeDecision({
                 decision: judge.decision,
                 consequential: requiresApprovalByDefault,
@@ -4009,7 +4127,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   where: { id: applied.effect.id },
                   data: {
                     reviewDecision: judge.decision,
-                    reviewReason: judge.reason,
+                    reviewReason,
                     reviewModel: judge.model,
                   },
                 });
@@ -4176,7 +4294,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(messageSegments, runSecrets),
+                ...redactBlocks(turnSegments(), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:
@@ -4209,7 +4327,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return pauseForApproval();
           };
 
-          if (applied?.duplicate) {
+          const approvedReadAgain =
+            readsOnly &&
+            applied?.duplicate &&
+            (applied.effect.status === "executing" || applied.effect.status === "completed");
+          if (approvedReadAgain) {
+            // Reading the same thing again changes nothing, and its result was not kept.
+          } else if (applied?.duplicate) {
             const gate = resolveDuplicateEffectGate(applied.effect, name);
             if (gate.action === "return") {
               if (name === "request_secret") {
@@ -4236,7 +4360,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   return gate.result;
                 }
               } else {
-                return gate.result;
+                return applied.effect.status === "completed"
+                  ? earlierActionResult(gate.result)
+                  : gate.result;
               }
             }
             if (gate.action === "paused") {
@@ -4275,6 +4401,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const early = await claimOrReturn("intended");
             if (early !== undefined) return early;
           }
+          // The approval is used up here. What the bot reads is not copied into the effect row.
+          if (readsOnly && applied && claimedEffect)
+            await completeEffect(deps, applied.effect.id, "executing", { ok: true });
           if (!(await enforceCeiling())) return pauseForApproval();
           const recordingError = await recordEvidence(allowKind, allowRuleId, allowDecisionId);
           if (recordingError) return recordingError;
@@ -4337,7 +4466,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const persistEffectResult = (result: unknown) =>
             peerBoundClaimed && peerBoundCall
               ? completeEffect(deps, peerBoundCall.effectId, "executing", result)
-              : applied
+              : applied && !readsOnly
                 ? completeEffect(
                     deps,
                     applied.effect.id,
@@ -4506,6 +4635,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "write_file") {
             const filePath = String(args.path ?? "notes/result.txt");
+            if (args.content == null)
+              return finish({ error: "write_file needs the file's content." });
+            // Refused before anything is written. An error thrown here would leave the action
+            // open, and a continued run would then ask whether it had happened.
+            try {
+              toolWorkspacePath(filePath);
+            } catch (error) {
+              return finish({ error: error instanceof Error ? error.message : String(error) });
+            }
             const content = textContentArg(args.content, "");
             const before = await beforeFileChange(
               deps.sandbox,
@@ -5120,7 +5258,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "list_secrets") return listBotSecrets(deps.prisma, run);
           if (name === "forget_secret") {
             const parsed = BotSecretName.safeParse(args.name);
-            if (!parsed.success) return finish({ error: "A valid credential name is required." });
+            if (!parsed.success)
+              return finish({
+                error: "Use the credential name that list_secrets returns, such as example_api.",
+              });
             return finish(await forgetBotSecret(deps.prisma, run, parsed.data));
           }
           if (name === "secret_request") {
@@ -5142,7 +5283,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
               return finish(result);
             } catch {
-              return finish({ error: "Invalid authenticated request." });
+              return finish({
+                error:
+                  "Use a saved credential name such as example_api, a full HTTPS URL and, for GET or HEAD, no body.",
+              });
             }
           }
           if (name === "request_secret") {
@@ -5152,7 +5296,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 destination = normalizeSecretDestination(args.credential);
               } catch {
                 return finish({
-                  error: "Specify a credential name, HTTPS origin, and auth method.",
+                  error:
+                    "Use a lowercase name with underscores such as example_api, an HTTPS origin without a path, and an auth method.",
                 });
               }
             }
@@ -5341,7 +5486,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(messageSegments, runSecrets),
+                ...redactBlocks(turnSegments(), runSecrets),
                 {
                   kind: "ask",
                   text: String(args.label ?? "Code"),
@@ -6217,6 +6362,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             throw new Error("Unsupported turn checkpoint version.");
           const resumeTurn =
             savedTurn && (savedTurn.suspended || recoveringActiveTurn) ? savedTurn : undefined;
+          // A resumed turn runs on its saved history and prompt. What arrived since is claimed
+          // with this run, so it must be added to them or it would settle without being read.
+          const carriedInputIds = new Set(resumeTurn?.inputIds ?? []);
           const turnProgress = new TurnProgress(
             resumeTurn ?? {
               runtimeKind: selected.pin.runtimeKind,
@@ -6460,6 +6608,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const resumes = resumedCalls.get(executionId);
             const trace = { attempt: fence, operationId: executionId, requestId: resumes };
             tracePoint(runId, "tool.started", trace);
+            const outcome = startToolOutcome(name, executionId);
             let chiefUncertain = true;
             let chiefFailed = false;
             try {
@@ -6475,7 +6624,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       stableJsonValue(args),
                     ),
                   }));
-              if (replay.kind === "completed" && !recordedCommand) return replay.result;
+              if (replay.kind === "completed" && !recordedCommand) {
+                outcome.failed = toolResultError(replay.result) !== undefined;
+                return replay.result;
+              }
               if (replay.kind === "uncertain" && !recordedCommand) {
                 await flushProgressSaves();
                 const paused = await deps.events.pauseRunForInput({
@@ -6513,6 +6665,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 result && typeof result === "object" && "uncertain" in result && result.uncertain,
               );
               chiefFailed = toolResultError(result) !== undefined;
+              outcome.failed = chiefFailed;
               briefToolResults = appendBriefToolResult(briefToolResults, name, result, runSecrets);
               tracePoint(runId, "tool.finished", {
                 ...trace,
@@ -6525,6 +6678,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (isToolPauseResult(result)) tracePoint(runId, "wait.approval", { attempt: fence });
               return result;
             } catch (error) {
+              outcome.failed = true;
               tracePoint(runId, "tool.finished", { ...trace, outcome: "failed" });
               throw error;
             } finally {
@@ -6551,6 +6705,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               await toolCallTurn(executionId);
               await recordToolCall({ name, args, executionId, delegationId });
               return await runRecordedTool(name, args, executionId);
+            } catch (error) {
+              throw toolErrorForBot(error);
             } finally {
               finishActivity();
             }
@@ -6709,6 +6865,26 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 content: `${requiredWakeContext?.content ?? ""}${quietHeader}${quietContext}`,
               }
             : requiredWakeContext;
+          const newQuietContext = quietEntries
+            .filter((entry) => claimedQuietIdSet.has(entry.id) && !carriedInputIds.has(entry.id))
+            .map((entry) => entry.content)
+            .join("");
+          if (resumeTurn && newQuietContext) {
+            // The updates take the place of the oldest saved history, so repeated interruptions
+            // never grow a turn past the size it was saved with.
+            const update = `${quietHeader.trimStart()}${newQuietContext}`;
+            const savedSize = resumeTurn.history.reduce(
+              (size, item) => size + item.content.length,
+              0,
+            );
+            resumeTurn.history = [
+              ...boundMessages(
+                resumeTurn.history,
+                Math.max(savedSize, contextBudgets.messages) - update.length,
+              ),
+              { role: "user", content: update },
+            ];
+          }
           const turnMessage = comparisonRun
             ? ""
             : redactSecrets(
@@ -6745,15 +6921,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
               images: foldImages ? item.images : undefined,
             };
           });
+          const carriedSteering = preparedSteering.filter((item) => carriedInputIds.has(item.id));
+          const imageRoom = foldImages
+            ? Math.max(0, HOST_TURN_MAX_IMAGES - (currentTurnImages?.length ?? 0))
+            : HOST_TURN_MAX_IMAGES;
+          const carriedImages = carriedSteering
+            .flatMap((item) => item.images ?? [])
+            .slice(0, imageRoom);
           const folded = fitInitialSteering(
-            preparedSteering,
+            preparedSteering.filter((item) => !carriedInputIds.has(item.id)),
             {
-              characters: contextBudgets.message - turnMessage.length,
-              images: foldImages
-                ? HOST_TURN_MAX_IMAGES - (currentTurnImages?.length ?? 0)
-                : HOST_TURN_MAX_IMAGES,
+              characters:
+                contextBudgets.message -
+                Math.max(turnMessage.length, resumeTurn?.prompt.length ?? 0),
+              images: imageRoom - carriedImages.length,
             },
-            steeringContinuation,
+            steeringContinuation && carriedSteering.length === 0,
           );
           if (folded.deferred.length)
             await deps.events.releaseSteering({
@@ -6764,14 +6947,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseFence: fence,
               ids: folded.deferred.map((item) => item.id),
             });
-          for (const item of folded.included) pendingExposures.push(...item.exposures);
-          const foldedIds = folded.included.map((item) => item.id);
+          const turnSteering = [...carriedSteering, ...folded.included];
+          for (const item of turnSteering) pendingExposures.push(...item.exposures);
+          const foldedIds = turnSteering.map((item) => item.id);
           const deferredIds = folded.deferred.map((item) => item.id);
-          const foldedDeliveryIds = new Set(folded.included.flatMap((item) => item.deliveryIds));
-          const foldedImages = folded.included.flatMap((item) => item.images ?? []);
+          const foldedDeliveryIds = new Set(turnSteering.flatMap((item) => item.deliveryIds));
+          const foldedImages = [
+            ...carriedImages,
+            ...folded.included.flatMap((item) => item.images ?? []),
+          ];
           const recallQuery =
-            steeringContinuation && folded.included.length
-              ? folded.included.map((item) => item.historyText).join("\n")
+            steeringContinuation && turnSteering.length
+              ? turnSteering.map((item) => item.historyText).join("\n")
               : task.prompt;
           const turnContext = await assembleTurnContext({
             peerReadOnly,
@@ -6839,7 +7026,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             for (const exposure of pendingExposures)
               await recordKnowledgeExposure(deps.prisma, { ...context, attempt: fence }, exposure);
           turnContext.snapshot = resumeContextSnapshot(turnContext.snapshot, run.contextSnapshot);
-          const saveContextSnapshot = async () => {
+          const saveContextSnapshot = inOrder(async () => {
             const saved = await deps.prisma.run.updateMany({
               where: { id: runId, leaseOwner: workerId, leaseFence: fence },
               data: { contextSnapshot: turnContext.snapshot },
@@ -6855,7 +7042,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   payload: turnContext.snapshot,
                 })
                 .catch(() => undefined);
-          };
+          });
           recordRecallCall = async () => {
             turnContext.snapshot.recallCalls++;
             return saveContextSnapshot();
@@ -6897,8 +7084,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
             });
           if (await checkDelegationExecution(deps.prisma, runId)) throw new DispatchStopRequested();
           context.signal.throwIfAborted();
+          const turnPrompt = resumeTurn
+            ? promptWithInitialSteering(resumeTurn.prompt, folded.included)
+            : turnContext.prompt;
           turnProgress.snapshot().history = resumeTurn?.history ?? turnContext.history;
-          turnProgress.snapshot().prompt = resumeTurn?.prompt ?? turnContext.prompt;
+          turnProgress.snapshot().prompt = turnPrompt;
+          // A message the runtime takes later is only in its transcript, which a resumed turn
+          // reads as history, so it is left out here and joins the prompt on resume.
+          turnProgress.snapshot().inputIds = [
+            ...new Set([...carriedInputIds, ...foldedIds, ...claimedQuietIds]),
+          ];
           queueProgressSave();
           if (await suspendAtBoundary()) return;
           const runtimeEvents = withComparisonInput(
@@ -6958,7 +7153,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 }
               },
               sourceMessageId: run.sourceMessageId,
-              prompt: resumeTurn?.prompt ?? turnContext.prompt,
+              prompt: turnPrompt,
               instructions: turnContext.instructions,
               stablePrefix: turnContext.stablePrefix,
               history: resumeTurn ? resumedTurnHistory(resumeTurn) : turnContext.history,
@@ -6973,7 +7168,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               priorToolCalls: resumeTurn?.effects.length,
               saveCheckpoint: async (state, usage = []) => {
                 for (const observation of usage) {
-                  const recorded = await recordAttemptUsage(deps, run, observation);
+                  const recorded = await recordAttemptUsage(deps, run, {
+                    ...observation,
+                    request:
+                      observation.request && withUsagePurpose(observation.request, usagePurpose),
+                  });
                   if (!comparisonRun && recorded) {
                     recordContextUsage(turnContext.snapshot, recorded);
                     await saveContextSnapshot();
@@ -6981,7 +7180,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 }
                 if (state !== undefined) turnProgress.runtimeState = state;
                 turnProgress.snapshot().history = turnContext.history;
-                turnProgress.snapshot().prompt = turnContext.prompt;
+                turnProgress.snapshot().prompt = turnPrompt;
                 await saveProgress();
                 return suspendAtBoundary();
               },
@@ -7151,7 +7350,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               : accountRuntimeUsage(observedEvents, {
                   provider: resolved.provider,
                   model: resolved.id,
-                  purpose: run.delegationId ? "delegated" : "main",
+                  purpose: usagePurpose,
                   accounting: runtime.describe().capabilities.usageAccounting,
                   signal: context.signal,
                   record: async (event) => {
@@ -7327,7 +7526,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(messageSegments, runSecrets),
+                  ...redactBlocks(turnSegments(), runSecrets),
                   {
                     kind: "ask",
                     text: safeText,
@@ -7396,7 +7595,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 reason: safeReason,
-                blocks: redactBlocks(messageSegments, runSecrets),
+                blocks: redactBlocks(turnSegments(), runSecrets),
                 computerId: storedComputer.id,
               });
               if (!paused) {
@@ -7425,6 +7624,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               // A tool already running waits for this record, so its card never lands first.
               await recordToolCall(event);
               pendingToolNames.push(event.name);
+              turnToolCalls.push({ name: event.name, executionId: event.executionId });
               tryFlushPendingTools();
               const loopGuard = advanceToolCallLoopGuard(toolCallStreak, event.name, event.args);
               toolCallStreak = loopGuard.streak;
@@ -7433,7 +7633,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 flushPendingTools();
                 if (!(await renewRunLease(deps, runId, workerId, fence))) return;
                 if (messageSegments.length > 0) {
-                  await publishMessage(deps, run, "bot", redactBlocks(messageSegments, runSecrets));
+                  await publishMessage(deps, run, "bot", redactBlocks(turnSegments(), runSecrets));
                 }
                 await runStep("workspace", () => workspaceCheckpoint.flush());
                 terminalCheckpointComplete = true;
@@ -7631,8 +7831,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Only routine runs are instructed to emit NO_RESPONSE. Other
           // allowSilentEmpty wakes (FYI, messaging) may finish truly empty.
           const silentReply = runAllowsSilentEmpty(run.trigger)
-            ? stripNoResponseReply(assembled, messageSegments)
-            : { assembled, blocks: messageSegments };
+            ? stripNoResponseReply(assembled, turnSegments())
+            : { assembled, blocks: turnSegments() };
           let completionBlocks = silentReply.blocks;
           if (!silentReply.assembled) {
             // Mid-turn progress already posted durable chat messages; skip the empty
@@ -7744,7 +7944,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // real cause: record it once so the stop confirmation labels the handoff
             // failed with this reason instead of "cancelled. Worker stopped."
             if (!(error instanceof DispatchStopRequested) && stopping?.cancelRequestedAt) {
-              if (error instanceof RuntimePinError || error instanceof ProviderError) {
+              if (
+                error instanceof RuntimePinError ||
+                (error instanceof ProviderError && !isStopEcho(error))
+              ) {
                 const message = redactSecrets(
                   error instanceof Error ? error.message : String(error),
                   runSecrets,
@@ -8126,7 +8329,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : "waiting",
           );
           const stopConfirmed =
-            Boolean(stopping?.cancelRequestedAt) &&
+            (Boolean(stopping?.cancelRequestedAt) || endedElsewhere) &&
             Boolean(screenRelease) &&
             (await stopRemoteComputerWork(
               deps.sandbox,
@@ -8143,12 +8346,38 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !(correctionAttempt?.supersededAt && stopping?.cancelRequestedAt && !stopConfirmed)
           ) {
             if (screenRelease && !stopConfirmed) {
-              await deps.sandbox
+              const screenReleased = deps.sandbox
                 .releaseScreen?.(screenRelease.computer, screenRelease.context)
                 .catch(() => undefined);
+              // The process is about to end: a slow computer must not keep the run held below.
+              await (deps.shutdownSignal?.aborted
+                ? settledWithin(screenReleased, SHUTDOWN_SCREEN_RELEASE_MS)
+                : screenReleased);
             }
             await releaseComputerExecutionLease(deps.prisma, computerLease).catch(() => undefined);
           }
+          // A turn that outlived the shutdown wait was interrupted, not saved at a boundary. Its
+          // work has ended here, so another worker may continue it now instead of when the hold
+          // runs out. The claim guards the write: a finished, waiting or taken-over run keeps its
+          // state, and a run the user stopped keeps its owner until the stop is confirmed.
+          if (deps.shutdownSignal?.aborted && !suspendedForRestart)
+            await deps.prisma.run
+              .updateMany({
+                where: {
+                  id: runId,
+                  status: { in: ["leased", "running"] },
+                  cancelRequestedAt: null,
+                  leaseOwner: workerId,
+                  leaseFence: fence,
+                },
+                data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+              })
+              .catch((error: unknown) =>
+                getLogger().warn("restart.turn.release.failed", {
+                  runId,
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
           if (
             stopConfirmed &&
             (await confirmDispatchStop(deps.prisma, runId, undefined, deps.jobs))
@@ -8180,11 +8409,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             })
             .catch(() => undefined);
         })();
-        // An expired drain skips the wait; still observe a late cleanup failure.
+        // Still observe a late cleanup failure.
         void cleanup.catch(() => undefined);
-        await runStep("cleanup", () => cleanup).catch((error) => {
-          if (!(error instanceof StepDeadlineExceeded) && !deps.shutdownSignal?.aborted)
-            throw error;
+        await runStep("cleanup", () => cleanup).catch(async (error) => {
+          // An expired drain ends the step above at once, and the process ends soon after this
+          // returns. Give the cleanup a moment, so the run is released before that.
+          if (deps.shutdownSignal?.aborted) await settledWithin(cleanup, SHUTDOWN_CLEANUP_MS);
+          else if (!(error instanceof StepDeadlineExceeded)) throw error;
         });
       }
     },
@@ -9164,9 +9395,11 @@ export async function resolveModelKey(
               });
             }
           : undefined,
-        redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-          (value): value is string => Boolean(value),
-        ),
+        // A sign-in can turn into another key than the saved one.
+        redact: [
+          ...secretValuesToRedact(resolved.secret),
+          ...(oauth && resolved.apiKey ? [resolved.apiKey] : []),
+        ],
       };
     });
   }

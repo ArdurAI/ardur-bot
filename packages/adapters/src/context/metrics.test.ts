@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import {
   aggregateContext,
   forwardRecordedBrokerUsage,
+  inOrder,
   recordContextUsage,
   resumeContextSnapshot,
 } from "./metrics.js";
@@ -13,6 +14,33 @@ it("forwards only accepted broker usage deltas once", async () => {
   await forwardRecordedBrokerUsage({ inputTokens: 12, cachedTokens: 4 }, sink);
   expect(sink).toHaveBeenCalledOnce();
   expect(sink).toHaveBeenCalledWith({ inputTokens: 12, cachedTokens: 4 });
+});
+
+it("does not let a slow older save replace a newer one", async () => {
+  const record = { inputTokens: 0, timeToFirstTokenMs: null as number | null };
+  let stored = { ...record };
+  const delays = [20, 0];
+  const save = inOrder(async () => {
+    const copy = { ...record };
+    await new Promise((resolve) => setTimeout(resolve, delays.shift()));
+    stored = copy;
+  });
+  record.inputTokens = 100;
+  const usage = save();
+  await Promise.resolve();
+  record.timeToFirstTokenMs = 12;
+  await Promise.all([usage, save()]);
+  expect(stored).toEqual({ inputTokens: 100, timeToFirstTokenMs: 12 });
+});
+
+it("reports a failed save and still runs the next one", async () => {
+  const work = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+  const save = inOrder(work);
+  const failed = save();
+  const next = save();
+  await expect(failed).rejects.toThrow("offline");
+  await expect(next).resolves.toBeUndefined();
+  expect(work).toHaveBeenCalledTimes(2);
 });
 
 it("keeps missing cache coverage unknown across accepted deltas and continuations", () => {

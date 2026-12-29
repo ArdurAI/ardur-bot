@@ -35,6 +35,7 @@ import {
 } from "react";
 import { BotContext } from "../components/ContextEntry";
 import { GoalConditionSupportChips, goalSupportLinkKey } from "../components/GoalConditionSupport";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import type { ModelSettings } from "../lib/use-model-settings";
 import { GroupModelControl } from "./group-model-control";
@@ -135,7 +136,7 @@ export function CreateGroupForm({
     try {
       await onCreate({ name: name.trim(), botIds: selected });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t`Could not create group`);
+      setError(errorMessage(cause, t`Could not create group`));
     } finally {
       setSubmitting(false);
     }
@@ -278,6 +279,12 @@ export function GroupSettings({
         paused,
         expectedRevision: policy.revision,
       });
+    } catch {
+      setError(t`Could not update team messages`);
+    }
+    // Read it back after a refusal too: another window may have changed it, and the
+    // buttons would otherwise keep sending the old revision.
+    try {
       const [space, groupPolicy] = await Promise.all([
         rpc.botComms.getPolicy({}),
         rpc.botComms.getPolicy({ groupId: group.id }),
@@ -285,7 +292,7 @@ export function GroupSettings({
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      setError(t`Could not update team messages`);
+      setError(t`Could not load team message controls`);
     } finally {
       setTrafficBusy(false);
     }
@@ -329,11 +336,7 @@ export function GroupSettings({
       await action();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : kind === "save"
-            ? t`Could not save group`
-            : t`Could not remove group`,
+        errorMessage(cause, kind === "save" ? t`Could not save group` : t`Could not remove group`),
       );
     } finally {
       setPending(null);
@@ -462,7 +465,7 @@ export function GroupSettings({
       </Button>
       {canManageGoal &&
       group.coordinatorBotId &&
-      (!goal || goal.status === "stopped" || goal.status === "exhausted") ? (
+      (!goal || ["stopped", "exhausted", "accepted"].includes(goal.status)) ? (
         <Suspense fallback={null}>
           <StartGoalForm groupId={group.id} onStart={onStartGoal} />
         </Suspense>
@@ -538,7 +541,10 @@ export function GroupGoalStrip({
   const [stopping, setStopping] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [boardSettling, setBoardSettling] = useState<string | null>(null);
-  const [notes, setNotes] = useState("");
+  // Notes belong to one result. Old ones would let one click reject the next result.
+  const [draft, setDraft] = useState({ revisionId: "", text: "" });
+  const revisionId = goal.currentRevision?.id ?? "";
+  const notes = draft.revisionId === revisionId ? draft.text : "";
   // Checked support-record keys per condition, overriding the attested-by-default
   // set only while the owner is deciding; keyed by revision so rework starts clean.
   const [supportChoice, setSupportChoice] = useState<Record<string, string[]>>({});
@@ -613,7 +619,10 @@ export function GroupGoalStrip({
     try {
       const input = { goalId: goal.id, revisionId: goal.currentRevision.id };
       if (action === "accept") await rpc.goals.accept(input);
-      else await rpc.goals.reject({ ...input, reworkNotes });
+      else {
+        await rpc.goals.reject({ ...input, reworkNotes });
+        setDraft({ revisionId: "", text: "" });
+      }
       await onRefresh();
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
@@ -674,7 +683,8 @@ export function GroupGoalStrip({
                   ? t`Blocked`
                   : t`Needs you`;
   const showResult =
-    Boolean(goal.currentRevision) && (goal.status === "completed" || recordedResult);
+    Boolean(goal.currentRevision) &&
+    (goal.status === "completed" || goal.status === "accepted" || recordedResult);
   const allowDecision = goal.status === "completed" && !recordedResult;
   // Next step first: in flight, then ready, then blocked, then finished and cancelled.
   const planRank = (status: string) =>
@@ -780,11 +790,12 @@ export function GroupGoalStrip({
               <>
                 <textarea
                   aria-label={t`Rework notes`}
+                  placeholder={t`Rework notes`}
                   value={notes}
                   rows={2}
                   maxLength={4000}
                   disabled={reviewing}
-                  onChange={(event) => setNotes(event.target.value)}
+                  onChange={(event) => setDraft({ revisionId, text: event.target.value })}
                   className="mb-2 w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
                 />
                 <div className="flex gap-2">

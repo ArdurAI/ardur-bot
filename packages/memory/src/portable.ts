@@ -11,13 +11,17 @@ import { MemoryBundleSchema } from "@ardurbot/contracts";
 import { assertMemoryPath, assertMemorySafe } from "./redaction.js";
 import { assertScope, scopeKey } from "./scope.js";
 
-/** Git adds provenance on first publication; missing metadata is not a content conflict. */
+/**
+ * The part of a revision that travels between memory locations. A commit ID only says where it was
+ * stored: a reviewed repository can hold the same revision under another one. Older exports have no
+ * kind; built-in memory stores those as topics.
+ */
+export function portableRevision(revision: DocumentRevision): string {
+  const { commitId: _commitId, kind = "topic", ...body } = revision;
+  return JSON.stringify({ kind, ...body });
+}
 export function samePortableRevision(a: DocumentRevision, b: DocumentRevision): boolean {
-  const { commitId: aCommit, ...aBody } = a;
-  const { commitId: bCommit, ...bBody } = b;
-  return (
-    JSON.stringify(aBody) === JSON.stringify(bBody) && (!aCommit || !bCommit || aCommit === bCommit)
-  );
+  return portableRevision(a) === portableRevision(b);
 }
 export function bundleHash(bundle: MemoryBundle): string {
   return createHash("sha256")

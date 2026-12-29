@@ -400,13 +400,13 @@ export function reduceLiveMessageBlocks(
   ];
 }
 
-export type ToolStep = { label: string; count: number };
+export type ToolStep = { label: string; count: number; failed?: number };
 
 export function appendToolStep(steps: readonly ToolStep[], toolName: string): ToolStep[] {
   const label = humanizeToolName(toolName);
   const last = steps.at(-1);
   if (last && last.label === label) {
-    return [...steps.slice(0, -1), { label, count: last.count + 1 }];
+    return [...steps.slice(0, -1), { ...last, count: last.count + 1 }];
   }
   return [...steps, { label, count: 1 }];
 }
@@ -455,6 +455,33 @@ export function appendToolCallSegment(
     return [...segments.slice(0, -1), { kind: "steps", steps }];
   }
   return [...segments, { kind: "steps", steps }];
+}
+
+/**
+ * Marks the steps whose calls came back with an error. `calls` holds every tool call of the
+ * turn in order; a step takes the next calls with its own label, so steps that were dropped
+ * from the message do not shift the others.
+ */
+export function markFailedToolSteps(
+  blocks: readonly MessageBlock[],
+  calls: readonly { name: string; failed: boolean }[],
+): MessageBlock[] {
+  if (!calls.some((call) => call.failed)) return [...blocks];
+  const waiting = new Map<string, boolean[]>();
+  for (const call of calls) {
+    const label = humanizeToolName(call.name);
+    waiting.set(label, [...(waiting.get(label) ?? []), call.failed]);
+  }
+  return blocks.map((block) => {
+    if (block.kind !== "steps") return block;
+    return {
+      ...block,
+      steps: block.steps.map(({ label, count }) => {
+        const failed = (waiting.get(label)?.splice(0, count) ?? []).filter(Boolean).length;
+        return failed > 0 ? { label, count, failed } : { label, count };
+      }),
+    };
+  });
 }
 
 export function humanizeToolName(name: string): string {

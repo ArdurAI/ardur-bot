@@ -47,7 +47,7 @@ export function parsePluginServers(value) {
       if (data.type !== undefined && !["stdio", "http", "sse"].includes(String(data.type)))
         throw new Error("The plugin uses an unsupported MCP transport.");
       if (data.url !== undefined) {
-        const url = new URL(manifestText(data.url));
+        const url = webAddress(data.url, "The plugin has a server with an invalid address.");
         if (
           url.protocol !== "https:" ||
           url.username ||
@@ -165,7 +165,7 @@ export function parseMarketplace(value) {
           throw new Error("The plugin repository is invalid.");
         source = { source: "github", repo, ...pin };
       } else if (data.source === "url") {
-        const url = new URL(manifestText(data.url));
+        const url = webAddress(data.url, "Use an HTTPS Git URL without credentials.");
         if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
           throw new Error("Use an HTTPS Git URL without credentials.");
         source = { source: "url", url: url.href, ...pin };
@@ -183,11 +183,16 @@ export function parseMarketplace(value) {
   });
   return { name: identifier(data.name), owner: { name: manifestText(owner.name, 200) }, plugins };
 }
+function webAddress(value, message) {
+  const text = manifestText(value);
+  if (!URL.canParse(text)) throw new Error(message);
+  return new URL(text);
+}
 export function pluginFiles(files, source) {
   const root = source === "" || source === "./" ? "" : `${bundlePath(source)}/`;
-  return files
-    .filter((file) => file.path.startsWith(root))
-    .map((file) => ({ ...file, path: file.path.slice(root.length) }));
+  const found = files.filter((file) => file.path.startsWith(root));
+  if (!found.length) throw new Error("The plugin's folder was not found in the marketplace.");
+  return found.map((file) => ({ ...file, path: file.path.slice(root.length) }));
 }
 function markdownFiles(files, paths, skills) {
   return files

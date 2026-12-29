@@ -17,6 +17,8 @@ import {
   claimIntendedEffect,
   completeExternalEffect,
   createApprovedEffectReplayQueue,
+  EARLIER_RESULT_NOTE,
+  earlierActionResult,
   isApprovalPausedResult,
   isToolPauseResult,
   replaceCompletedExternalEffectResult,
@@ -508,6 +510,20 @@ describe("isToolPauseResult", () => {
       }),
     ).toBe(true);
     expect(isToolPauseResult({ ok: true })).toBe(false);
+  });
+});
+
+describe("earlierActionResult", () => {
+  it("says first that the result is an earlier one, so a cut result still says so", () => {
+    const results = [{ note: "own note", item: "x".repeat(12_000) }, ["a", "b"], "text", null];
+    for (const result of results)
+      expect(
+        JSON.stringify(earlierActionResult(result)).startsWith(
+          `{"note":${JSON.stringify(EARLIER_RESULT_NOTE)}`,
+        ),
+      ).toBe(true);
+    expect(earlierActionResult({ ok: true })).toEqual({ ok: true, note: EARLIER_RESULT_NOTE });
+    expect(earlierActionResult("text")).toEqual({ result: "text", note: EARLIER_RESULT_NOTE });
   });
 });
 

@@ -83,8 +83,10 @@ export function CommandPalette({
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) {
         return;
       }
-      if (!/^[1-9]$/.test(event.key)) return;
-      const bot = filteredBots[Number(event.key) - 1];
+      // The number row types other characters on some keyboards, for example a French one.
+      const digit = /^Digit[1-9]$/.test(event.code) ? event.code.slice(-1) : event.key;
+      if (!/^[1-9]$/.test(digit)) return;
+      const bot = filteredBots[Number(digit) - 1];
       if (!bot) return;
       event.preventDefault();
       onSelectBot(bot.id);

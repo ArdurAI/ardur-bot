@@ -27,6 +27,7 @@ import {
   peerHoldBoundEffect,
   peerPairKey,
   RECEIPT_FILTERED_SUMMARY_MARKER,
+  RESTART_SESSION_MESSAGE,
   redactTaskValue,
   resolveAskChoice,
   StepDeadlineExceeded,
@@ -34,6 +35,7 @@ import {
 } from "@ardurbot/core";
 import { classifyPeerEffectBinding } from "@ardurbot/core/node/peer-effect-digest";
 import { getLogger } from "@ardurbot/logging";
+import { setApprovalRule } from "./approval-rules.js";
 import {
   appendBotMessageAuditInTransaction,
   appendBotMessageWakeInTransaction,
@@ -1140,26 +1142,17 @@ async function commitAnswerRunInput(
       },
     });
     if (input.answer === "always") {
-      await tx.actionApprovalRule.upsert({
-        where: {
-          spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: {
-            spaceId: input.spaceId,
-            createdByUserId: approvalUserId!,
-            effect: "always_allow",
-            matchKind: "tool",
-            matchValue: approvalEffect!.kind,
-            scopeKey: "all",
-          },
-        },
-        create: {
+      await setApprovalRule(
+        tx,
+        {
           spaceId: input.spaceId,
           createdByUserId: approvalUserId!,
           effect: "always_allow",
           matchKind: "tool",
           matchValue: approvalEffect!.kind,
         },
-        update: {},
-      });
+        { overridesBotId: run.botId },
+      );
     }
   } else if (secretAsk) {
     await runSecretWriter!.store({
@@ -1665,11 +1658,17 @@ export async function finalizeRun(
   return { continuationRunId };
 }
 
-/** Reply text for readers that must not treat a reasoning summary as something the bot said. */
+/**
+ * Reply text for readers that must not treat a reasoning summary or our own restart note as
+ * something the bot said.
+ */
 export function replyTextFromBlocks(blocks: readonly MessageBlock[]): string {
   return blocks
     .flatMap((block) =>
-      "text" in block && !isReasoningSummaryBlock(block) && block.kind !== "coordination"
+      "text" in block &&
+      !isReasoningSummaryBlock(block) &&
+      block.kind !== "coordination" &&
+      !(block.kind === "progress" && block.text === RESTART_SESSION_MESSAGE)
         ? [block.text]
         : [],
     )
@@ -1871,6 +1870,8 @@ async function finalizeRunOnce(
       delegation?.kind === "message" &&
       (delegation.admissionKey.startsWith("bot-message:") ||
         delegation.admissionKey.startsWith("message:"));
+    // A bot created with a first task keeps its answer in its own chat too.
+    const createdBotTask = delegation?.kind === "child";
     // A member asked by its room coordinator answers in the room under its own name.
     const groupAskAnswer = Boolean(delegation && parseGroupAskKey(delegation.admissionKey));
     const coordinationUpdates: { threadId: string; seq: number }[] = [];
@@ -1891,11 +1892,16 @@ async function finalizeRunOnce(
     }
     if (
       input.outcome === "completed" &&
-      (!writableRun?.delegationId || goalRoomAssignment || peerMessageAssignment || groupAskAnswer)
+      (!writableRun?.delegationId ||
+        goalRoomAssignment ||
+        peerMessageAssignment ||
+        createdBotTask ||
+        groupAskAnswer)
     ) {
-      const completedBlocks = peerMessageAssignment
-        ? peerRunMessageBlocks(input.blocks)
-        : completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now);
+      const completedBlocks =
+        peerMessageAssignment || createdBotTask
+          ? peerRunMessageBlocks(input.blocks)
+          : completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now);
       if (completedBlocks.length > 0) {
         const message = await createThreadMessageInTransaction(tx, {
           threadId: input.threadId,

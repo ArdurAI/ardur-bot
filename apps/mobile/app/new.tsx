@@ -24,6 +24,7 @@ import { rpc } from "../lib/api";
 import { allowFocusPrompt, scheduleFocusPrompt } from "../lib/focus-prompt";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function NewBot() {
   const { t } = useI18n();
@@ -128,9 +129,7 @@ export default function NewBot() {
             ? t("Connect the host service to choose This computer.")
             : refusal
               ? t("Set up a container for isolated work.")
-              : err instanceof Error
-                ? err.message
-                : t("Could not create bot"),
+              : errorMessage(err, t("Could not create bot")),
       );
       if (refusal) setLocationRevision((value) => value + 1);
     } finally {

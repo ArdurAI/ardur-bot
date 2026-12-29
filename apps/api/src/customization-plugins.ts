@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { BUILTIN_AGENT_SKILLS, McpConnector, skillDocumentContext } from "@ardurbot/adapters";
+import {
+  BUILTIN_AGENT_SKILLS,
+  McpConnector,
+  releaseDeletedSkillName,
+  skillDocumentContext,
+} from "@ardurbot/adapters";
 import type { Actor, PluginInstall, PluginSummary } from "@ardurbot/contracts";
 import {
   McpRemoteEndpointSchema,
@@ -21,10 +26,12 @@ import { buildSkillMd, parseSkillMd } from "@ardurbot/core";
 import type { PluginInstall as PluginRow, Prisma } from "@ardurbot/db";
 import { IsolationError } from "@ardurbot/db";
 import { redactMcpArguments, redactMcpText } from "@ardurbot/host-runtime/mcp-diagnostics";
+import { ORPCError } from "@orpc/server";
 import { encodedBundle, uploadedBundle } from "./customization-files.js";
 import { customizationCatalog } from "./customization-skills.js";
 import { fetchMarketplaceGit } from "./marketplace-git.js";
 import { createOwnerPreviews } from "./pending-previews.js";
+import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
 
 type Plan = ReturnType<typeof planPlugin>;
@@ -113,7 +120,9 @@ function components(plan: Plan) {
 export function resolvePluginVariables(value: string, root: string): string {
   return value.replace(/\$\{([^}]+)\}/g, (_match, name: string) => {
     if (name === "CLAUDE_PLUGIN_ROOT") return root;
-    throw new Error("This plugin requires configuration that is not provided.");
+    throw new ORPCError("BAD_REQUEST", {
+      message: "This plugin requires configuration that is not provided.",
+    });
   });
 }
 
@@ -227,12 +236,22 @@ export function createCustomizationPlugins(deps: RouterDeps) {
       return { installs: rows.map(installDto), marketplaces: await marketplaces(actor) };
     },
     async addMarketplace(actor: Actor, input: { url?: string; files?: BundleFile[] }) {
-      const files = input.url ? await fetchMarketplaceGit(input.url) : input.files!;
-      const document =
-        bundleDocument(files, ".claude-plugin/marketplace.json") ??
-        bundleDocument(files, "marketplace.json");
-      if (!document) throw new Error("Choose a marketplace containing marketplace.json.");
-      const manifest = parseMarketplace(parsePluginJson(document));
+      const { files, manifest } = await readableCheck(async () => {
+        const files = input.url ? await fetchMarketplaceGit(input.url) : input.files!;
+        const document =
+          bundleDocument(files, ".claude-plugin/marketplace.json") ??
+          bundleDocument(files, "marketplace.json");
+        if (!document) throw new Error("Choose a marketplace containing marketplace.json.");
+        return { files, manifest: parseMarketplace(parsePluginJson(document)) };
+      });
+      if (
+        await deps.prisma.customizationMarketplace.findFirst({
+          where: { ...scope(actor), name: manifest.name },
+        })
+      )
+        throw new ORPCError("CONFLICT", {
+          message: "A marketplace with that name is already added.",
+        });
       const secret = await deps.secrets.put(
         JSON.stringify(encodedBundle(files)),
         operationContext(actor),
@@ -278,7 +297,10 @@ export function createCustomizationPlugins(deps: RouterDeps) {
       const installs = await deps.prisma.pluginInstall.count({
         where: { ...scope(actor), marketplaceId: id },
       });
-      if (installs) throw new Error("Uninstall this marketplace's plugins first.");
+      if (installs)
+        throw new ORPCError("CONFLICT", {
+          message: "Uninstall this marketplace's plugins first.",
+        });
       await deps.prisma.$transaction(async (tx) => {
         await tx.customizationMarketplace.delete({ where: { id } });
         await tx.secret.deleteMany({ where: { ...scope(actor), id: row.secretId } });
@@ -327,21 +349,26 @@ export function createCustomizationPlugins(deps: RouterDeps) {
         const entry = manifest.plugins.find((row) => row.name === input.name);
         if (!entry) throw new IsolationError();
         categories = entry.category ? [entry.category] : (entry.tags ?? []);
-        files =
-          typeof entry.source === "string"
-            ? pluginFiles(source, entry.source)
-            : await fetchMarketplaceGit(
-                entry.source.source === "github"
-                  ? `https://github.com/${entry.source.repo}`
-                  : entry.source.url,
-                entry.source.ref,
-                entry.source.sha,
-              );
-        plan = planPlugin(files, entry);
+        ({ files, plan } = await readableCheck(async () => {
+          const files =
+            typeof entry.source === "string"
+              ? pluginFiles(source, entry.source)
+              : await fetchMarketplaceGit(
+                  entry.source.source === "github"
+                    ? `https://github.com/${entry.source.repo}`
+                    : entry.source.url,
+                  entry.source.ref,
+                  entry.source.sha,
+                );
+          return { files, plan: planPlugin(files, entry) };
+        }));
       }
-      components(plan);
+      await readableCheck(() => components(plan));
       const pending = previews(actor);
-      if (pending.size >= 16) throw new Error("Finish a pending plugin install first.");
+      if (pending.size >= 16)
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: "Finish a pending plugin install first.",
+        });
       const id = randomUUID();
       pending.set(id, {
         owner: actor,
@@ -373,11 +400,23 @@ export function createCustomizationPlugins(deps: RouterDeps) {
           !deps.hostBridge ||
           !(await deps.hostBridge.status(actor.userId)).configured)
       )
-        throw new Error("Connect this computer as its owner first.");
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Connect this computer as its owner first.",
+        });
       if (!deps.memoryDocuments && components(preview.plan).length)
-        throw new Error("Connect memory storage before installing this plugin.");
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Connect memory storage before installing this plugin.",
+        });
       if (nativeRoot && !path.isAbsolute(nativeRoot))
-        throw new Error("The plugin folder is invalid.");
+        throw new ORPCError("BAD_REQUEST", { message: "The plugin folder is invalid." });
+      if (
+        await deps.prisma.pluginInstall.findFirst({
+          where: { ...scope(actor), name: preview.plan.name },
+        })
+      )
+        throw new ORPCError("CONFLICT", {
+          message: "A plugin with that name is already installed.",
+        });
       const id = installationId ?? randomUUID();
       const directory = nativeRoot ?? folder(actor, id);
       const row = await deps.prisma.pluginInstall.create({
@@ -409,6 +448,7 @@ export function createCustomizationPlugins(deps: RouterDeps) {
             skillDocumentContext(actor),
           );
           writtenDocuments.push(document.id);
+          await releaseDeletedSkillName(deps.prisma, deps.memoryDocuments, actor, component.name);
           await deps.prisma.agentSkill.create({
             data: {
               id: skillId,

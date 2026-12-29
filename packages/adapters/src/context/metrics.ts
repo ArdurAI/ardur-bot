@@ -23,6 +23,18 @@ export async function recordAndForwardBrokerUsage(
   await forwardRecordedBrokerUsage(recorded, sink);
 }
 
+/**
+ * Runs saves in the order they were asked for, each after the one before it ended.
+ * Two saves of the same record at once could leave the older copy in the database.
+ */
+export function inOrder(save: () => Promise<void>): () => Promise<void> {
+  let last: Promise<void> = Promise.resolve();
+  return () => {
+    last = last.then(save, save);
+    return last;
+  };
+}
+
 /** Persist only an accepted measurement; absent usage leaves coverage unknown. */
 export async function persistBrokerContextUsage(
   snapshot: ContextSnapshot,

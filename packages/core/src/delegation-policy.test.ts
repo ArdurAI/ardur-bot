@@ -8,11 +8,31 @@ import {
 } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  allowedModelHost,
   allowsModelDestination,
   intersectDelegationAuthority,
   minimumDelegationReservation,
   modelDestination,
 } from "./delegation-policy.js";
+
+describe("allowedModelHost", () => {
+  it.each([
+    ["models.example.test", "models.example.test"],
+    [" LOCALHOST ", "localhost"],
+    ["localhost:11434", "localhost"],
+    ["http://192.168.1.20:11434/v1", "192.168.1.20"],
+    ["[::1]:8080", "[::1]"],
+    ["bad host", null],
+    ["", null],
+    ["ftp://models.example.test", null],
+    ["*.example.test", null],
+    ["*", null],
+    ["models.example.test@other.example.test", null],
+    ["http://name:word@models.example.test/v1", null],
+  ])("reads %j as %j", (entry, host) => {
+    expect(allowedModelHost(entry)).toBe(host);
+  });
+});
 
 describe("delegation policy", () => {
   it("never expands any authority layer", () => {

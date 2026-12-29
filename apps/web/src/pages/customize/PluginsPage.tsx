@@ -15,6 +15,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Folder, Puzzle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
+import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import type { CatalogTab, ListSort } from "./CustomizeControls";
@@ -32,11 +33,13 @@ import { ensureCustomizationHost } from "./native";
 export function PluginInstallReview({
   summary,
   busy,
+  error,
   onInstall,
   onClose,
 }: {
   summary: PluginSummary;
   busy: boolean;
+  error?: string;
   onInstall(): void;
   onClose(): void;
 }) {
@@ -75,6 +78,11 @@ export function PluginInstallReview({
             </div>
           ))}
         </div>
+        {error ? (
+          <p role="alert" className="break-words text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>{t`Cancel`}</Button>
           <Button disabled={busy} onClick={onInstall}>{t`Install`}</Button>
@@ -108,7 +116,7 @@ export default function PluginsPage({
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ message?: string } | null>(null);
   const native = desktopBridge()?.customization;
   const refresh = useCallback(
     async (isActive: () => boolean = () => true) => {
@@ -120,14 +128,14 @@ export default function PluginsPage({
       if (!isActive()) return;
       setData(value);
       setCatalog(manifest);
-      setFailed(false);
+      setFailed(null);
     },
     [native],
   );
   useEffect(() => {
     let active = true;
     void refresh(() => active).catch(() => {
-      if (active) setFailed(true);
+      if (active) setFailed({});
     });
     return () => {
       active = false;
@@ -135,15 +143,25 @@ export default function PluginsPage({
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await run();
       await refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed({ message: actionMessage(error, "") });
     } finally {
       setBusy(false);
     }
+  }
+  function openAdd() {
+    setFailed(null);
+    setAdding(true);
+  }
+  // The reason a dialog shows belongs to it, so it goes with the dialog.
+  function closeDialog() {
+    setAdding(false);
+    setPreview(null);
+    setFailed(null);
   }
   async function install() {
     if (!preview) return;
@@ -186,7 +204,7 @@ export default function PluginsPage({
         onFilter={setCategory}
         searchLabel={t`Search skills and plugins`}
         add={[
-          { label: t`Add marketplace`, action: () => setAdding(true) },
+          { label: t`Add marketplace`, action: openAdd },
           ...(native
             ? [
                 {
@@ -197,7 +215,12 @@ export default function PluginsPage({
             : []),
         ]}
       />
-      {failed ? <PageError retry={() => void refresh().catch(() => setFailed(true))} /> : null}
+      {failed && !adding && !preview ? (
+        <PageError
+          message={failed.message}
+          retry={() => void refresh().catch(() => setFailed({}))}
+        />
+      ) : null}
       {tab === "yours" ? (
         groups.map((group) => {
           const entries = rows.filter((row) => row.source === group.source);
@@ -227,7 +250,17 @@ export default function PluginsPage({
                         </Badge>
                       ) : null}
                       <p className="truncate text-xs text-muted-foreground">
-                        {row.author ? t`by ${row.author}` : t`From the catalog`} · {row.description}
+                        {[
+                          row.author
+                            ? t`by ${row.author}`
+                            : row.source === "catalog"
+                              ? t`From the catalog`
+                              : data.marketplaces.find((entry) => entry.id === row.marketplaceId)
+                                  ?.name,
+                          row.description,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                       <div className="mt-1 flex gap-1">
                         {row.categories.map((category) => (
@@ -329,8 +362,9 @@ export default function PluginsPage({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{entry.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {entry.author ? t`by ${entry.author}` : marketplace.name} ·{" "}
-                      {entry.description}
+                      {[entry.author ? t`by ${entry.author}` : marketplace.name, entry.description]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   </div>
                   <Button
@@ -362,7 +396,7 @@ export default function PluginsPage({
         <Dialog
           open
           onOpenChange={(open) => {
-            if (!open && !busy) setAdding(false);
+            if (!open && !busy) closeDialog();
           }}
         >
           <DialogContent>
@@ -392,12 +426,17 @@ export default function PluginsPage({
                   placeholder="https://github.com/example/marketplace"
                 />
               </Field>
+              {failed ? (
+                <p role="alert" className="break-words text-sm text-destructive">
+                  {failed.message || t`Could not complete this action.`}
+                </p>
+              ) : null}
               <DialogFooter>
                 <Button
                   type="button"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => setAdding(false)}
+                  onClick={() => closeDialog()}
                 >{t`Cancel`}</Button>
                 <Button type="submit" disabled={busy}>{t`Add`}</Button>
               </DialogFooter>
@@ -409,7 +448,8 @@ export default function PluginsPage({
         <PluginInstallReview
           summary={preview.summary}
           busy={busy}
-          onClose={() => setPreview(null)}
+          error={failed ? failed.message || t`Could not complete this action.` : undefined}
+          onClose={closeDialog}
           onInstall={() => void install()}
         />
       ) : null}

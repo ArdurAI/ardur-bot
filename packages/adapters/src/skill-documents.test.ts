@@ -139,6 +139,12 @@ describe("skill document lifecycle", () => {
       await hydrateAgentSkills(f.prisma, f.service, owner, [{ ...f.row, botId: "other" }]),
     ).toEqual([]);
   });
+  it("leaves out a skill whose document is gone and keeps the others", async () => {
+    const f = fixture();
+    const [kept] = await hydrateAgentSkills(f.prisma, f.service, owner, [f.row]);
+    const orphan = { ...f.row, id: "orphan", documentId: "document-of-a-removed-bot" };
+    expect(await hydrateAgentSkills(f.prisma, f.service, owner, [orphan, f.row])).toEqual([kept]);
+  });
   it("protects pinned, imported, unknown and other-bot skills from loop writes", async () => {
     const f = fixture();
     const run = { ...owner, runId: "run" };

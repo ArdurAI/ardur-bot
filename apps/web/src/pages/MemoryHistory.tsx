@@ -24,6 +24,30 @@ export function MemoryHistory({
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [people, setPeople] = useState<{ userId: string; bots: Map<string, string> } | null>(null);
+  useEffect(() => {
+    let active = true;
+    Promise.all([rpc.me(), rpc.bots.list()]).then(
+      ([me, bots]) => {
+        if (active)
+          setPeople({ userId: me.userId, bots: new Map(bots.map((bot) => [bot.id, bot.name])) });
+      },
+      // The history stays readable without names.
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  const personName = (userId: string) => (userId === people?.userId ? t`You` : userId);
+  function authorName(author: MemoryHistoryRevision["author"]) {
+    if (author.kind === "learning-loop") return t`Learning`;
+    if (author.kind !== "user") {
+      if (!author.botId) return t`System`;
+      return people ? (people.bots.get(author.botId) ?? t`Unknown bot`) : "—";
+    }
+    return author.userId && people ? personName(author.userId) : "—";
+  }
   useEffect(() => {
     let active = true;
     setLoadFailed(false);
@@ -151,31 +175,31 @@ export function MemoryHistory({
             <dt>
               <Trans>Author</Trans>
             </dt>
-            <dd>
-              {selected.author.kind} {selected.author.userId}
-            </dd>
-            <dt>
-              <Trans>Bot</Trans>
-            </dt>
-            <dd>{selected.author.botId ?? "—"}</dd>
-            <dt>
-              <Trans>Run</Trans>
-            </dt>
-            <dd>{selected.runId ?? "—"}</dd>
-            <dt>
-              <Trans>Model</Trans>
-            </dt>
-            <dd>
-              {selected.model
-                ? `${selected.model.provider} · ${selected.model.modelId} · ${selected.model.effort ?? "—"}`
-                : "—"}
-            </dd>
+            <dd>{authorName(selected.author)}</dd>
+            {selected.runId ? (
+              <>
+                <dt>
+                  <Trans>Run</Trans>
+                </dt>
+                <dd className="break-all">{selected.runId}</dd>
+              </>
+            ) : null}
+            {selected.model ? (
+              <>
+                <dt>
+                  <Trans>Model</Trans>
+                </dt>
+                <dd>
+                  {`${selected.model.provider} · ${selected.model.modelId} · ${selected.model.effort ?? "—"}`}
+                </dd>
+              </>
+            ) : null}
             {selected.learning ? (
               <>
                 <dt>
                   <Trans>Approved by</Trans>
                 </dt>
-                <dd>{selected.learning.approvingUserId}</dd>
+                <dd>{personName(selected.learning.approvingUserId)}</dd>
                 {selected.learning.grantId ? (
                   <>
                     <dt>

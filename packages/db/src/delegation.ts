@@ -36,6 +36,7 @@ import {
   taskCardRequest,
 } from "@ardurbot/core";
 import type { Bot, Computer, Delegation, Prisma, PrismaClient } from "./client.js";
+import { COMPARISON_MERGE_POSITION } from "./comparison.js";
 import { deviceDigest } from "./device-grants.js";
 import { loadRemoteAuthority } from "./dispatch.js";
 import { appendEventInTransaction } from "./events.js";
@@ -666,11 +667,13 @@ export async function requestSelectiveCancelInTransaction(
 /** Shares the caller's transaction so a terminal goal and its cancellation commit together. */
 export async function requestCancelInTransaction(
   tx: Prisma.TransactionClient,
-  scope: Scope,
+  { spaceId, userId }: Scope,
   rootTaskId: string,
   now = new Date(),
   reason: DelegationStopReason = "stopped",
 ) {
+  // Callers pass a whole run, user or device: only these two fields belong in a filter.
+  const scope = { spaceId, userId };
   // Check ownership before locking, then read the latest cancellation state under the lock.
   const where = { rootTaskId, spaceId: scope.spaceId, userId: scope.userId };
   const target = await scopedLookup(
@@ -826,7 +829,11 @@ export async function finishDelegation(
     where: { id, status: { in: ACTIVE_DELEGATIONS } },
     data: {
       status,
-      result: resultText.slice(0, PEER_RECEIPT_MAX_LENGTH),
+      // A comparison shows and merges the answer itself, so keep all of it and nothing else.
+      result:
+        row.comparisonId && status === "completed"
+          ? redactedText
+          : resultText.slice(0, PEER_RECEIPT_MAX_LENGTH),
       completedAt: new Date(),
       ...(status === "cancelled" ? { cancelConfirmedAt: new Date() } : {}),
     },
@@ -866,6 +873,13 @@ export async function finishDelegation(
           ? `failed: ${reason}`
           : "failed."
         : `${status}.`;
+  // The owner started a comparison and reads its answers side by side: nothing waits for an OK.
+  const comparisonMerge = row.admissionKey.endsWith(`:${COMPARISON_MERGE_POSITION}`);
+  const comparisonText = row.comparisonId
+    ? `Comparison, ${comparisonMerge ? "merged by " : ""}${row.actingName}: ${status === "completed" ? "completed." : stateLine}${
+        status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`
+      }`
+    : null;
   const blocks: MessageBlock[] =
     peerMessageResult && status === "completed" && text.trim().length > 0
       ? [
@@ -882,9 +896,11 @@ export async function finishDelegation(
       : [
           {
             kind: "text",
-            text: goalRoomAssignment
-              ? `${row.actingName}: ${stateLine}`
-              : `${row.requesterName} → ${row.actingName}: ${stateLine}${status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`}${row.card && TaskCardSchema.parse(row.card).doneWhen.length ? `\n${taskCardChecklist(TaskCardSchema.parse(row.card))}` : ""}`,
+            text:
+              comparisonText ??
+              (goalRoomAssignment
+                ? `${row.actingName}: ${stateLine}`
+                : `${row.requesterName} → ${row.actingName}: ${stateLine}${status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`}${row.card && TaskCardSchema.parse(row.card).doneWhen.length ? `\n${taskCardChecklist(TaskCardSchema.parse(row.card))}` : ""}`),
           },
         ];
   const message = row.summaryMessageId
@@ -908,10 +924,11 @@ export async function finishDelegation(
 }
 export async function acceptDelegation(
   tx: Prisma.TransactionClient,
-  scope: Scope,
+  { spaceId, userId }: Scope,
   id: string,
   coordinatorBotId: string,
 ) {
+  const scope = { spaceId, userId };
   let row = await tx.delegation.findFirstOrThrow({ where: { id, ...scope } });
   const root = await tx.delegationRoot.findFirstOrThrow({
     where: { rootTaskId: row.rootTaskId, coordinatorBotId, ...scope },

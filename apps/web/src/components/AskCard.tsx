@@ -10,6 +10,7 @@ import { Button, Input } from "@ardurbot/ui-web";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
+import { errorMessage } from "../lib/orpc-action-message";
 import { FeatureDocsLink } from "./FeatureDocsLink";
 
 export type AskBlock = Extract<ThreadMessage["blocks"][number], { kind: "ask" }>;
@@ -89,7 +90,9 @@ export function AskCard({
       await onAnswer(submitValue);
     } catch (err) {
       setError(
-        !secretInput && err instanceof Error ? err.message : t`Could not submit this answer`,
+        secretInput
+          ? t`Could not submit this answer`
+          : errorMessage(err, t`Could not submit this answer`),
       );
     } finally {
       setPendingAction(null);
@@ -99,7 +102,7 @@ export function AskCard({
   return (
     <div
       data-testid={secretInput ? "secret-ask-card" : "ask-card"}
-      className="max-w-[74%] rounded-2xl border border-border bg-card px-5 py-4"
+      className="w-fit max-w-full rounded-2xl border border-border bg-card px-5 py-4"
     >
       {approvalActions && block.status !== "answered" ? (
         <div className="mb-2 flex justify-end">
@@ -245,7 +248,11 @@ export function AskCard({
           </Button>
         </div>
       )}
-      {error ? <p className="mt-3 text-[13px] text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
