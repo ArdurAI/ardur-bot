@@ -910,7 +910,11 @@ export class TeamChatBridge {
       const sendersIn = (...modes: string[]) =>
         Object.keys(policies).filter((senderId) => modes.includes(policies[senderId]!.mode));
       await this.markAmbientIgnored(
-        { ...observed, senderIsBot: true, senderId: { notIn: sendersIn("action", "rollup") } },
+        {
+          ...observed,
+          senderIsBot: true,
+          senderId: { notIn: sendersIn("action", "rollup", "user") },
+        },
         now,
       );
 

@@ -1830,12 +1830,14 @@ describe("team chat bridge", () => {
     for (let n = 0; n < 150; n += 1) post(`alert-${n}`, 151 - n, "alerts");
     post("question", 20);
     post("noise", 20, "other-program");
+    post("colleague", 21, "helper-program");
     const decide = vi.fn(async (input: { messages: { eventId: string }[] }) => {
       const asked = input.messages.find(({ eventId }) => eventId === "question");
       return asked ? { act: true, askedByEventId: "question" } : { act: false };
     });
     const policies = (rollupHours: number) => ({
       alerts: { name: "alerts", mode: "rollup", rollupHours },
+      "helper-program": { name: "helper-program", mode: "user" },
     });
     const room = {
       id: "room",
@@ -1888,7 +1890,11 @@ describe("team chat bridge", () => {
 
     await listener.evaluateAmbient(new Date(start));
     expect(decide).toHaveBeenCalledTimes(1);
-    expect(decide.mock.calls[0]![0].messages.map(({ eventId }) => eventId)).toEqual(["question"]);
+    // "Treat like a person" is heard at once, like a person.
+    expect(decide.mock.calls[0]![0].messages.map(({ eventId }) => eventId)).toEqual([
+      "colleague",
+      "question",
+    ]);
     expect(rows.find(({ id }) => id === "question")).toMatchObject({ status: "received" });
     expect(rows.find(({ id }) => id === "noise")).toMatchObject({ status: "ignored" });
     // The person did not use up the waiting updates.
