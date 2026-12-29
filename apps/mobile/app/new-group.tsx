@@ -1,6 +1,6 @@
 import { GROUP_MEMBER_MAX, GROUP_MEMBER_MIN } from "@ardurbot/contracts";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker } from "../components/bot-member-picker";
 import { type MobileBot, rpc } from "../lib/api";
@@ -16,13 +16,16 @@ export default function NewGroup() {
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [botsFailed, setBotsFailed] = useState(false);
 
-  useEffect(() => {
+  const loadBots = useCallback(() => {
+    setBotsFailed(false);
     void rpc<MobileBot[]>("bots/list")
       .then((nextBots) => setBots(nextBots.filter((bot) => !bot.archivedAt)))
       // An empty member list with no word about it reads as "you have no bots".
-      .catch(() => setError(t("Could not load bots")));
-  }, [t]);
+      .catch(() => setBotsFailed(true));
+  }, []);
+  useEffect(loadBots, [loadBots]);
 
   async function create() {
     if (
@@ -81,6 +84,17 @@ export default function NewGroup() {
           onChange={setSelected}
           disabled={pending}
         />
+        {botsFailed ? (
+          <>
+            <Text style={{ color: tokens.destructive, marginTop: 12 }}>
+              {t("Could not load bots")}
+            </Text>
+            {/* Retrying keeps the name already typed. */}
+            <Pressable accessibilityRole="button" onPress={loadBots} style={{ marginTop: 8 }}>
+              <Text style={{ color: tokens.primary, fontSize: 15 }}>{t("Try again")}</Text>
+            </Pressable>
+          </>
+        ) : null}
         {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
         <Pressable
           onPress={() => void create()}
