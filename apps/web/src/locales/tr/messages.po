@@ -143,6 +143,11 @@ msgstr "{0} MB"
 msgid "{0} peer messages waiting"
 msgstr "{0} bekleyen bot mesajı"
 
+#. placeholder {0}: channel.memberCount
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0} people"
+msgstr ""
+
 #. placeholder {0}: grant.limits.maxPerDay
 #: src/pages/LearningInbox.tsx
 msgid "{0} per day"
@@ -161,6 +166,12 @@ msgstr ""
 #. placeholder {0}: bot.name
 #: src/pages/ExternalConversationSettings.tsx
 msgid "{0} will still respond to direct mentions."
+msgstr ""
+
+#. placeholder {0}: connection.peerOwnerLabel
+#. placeholder {1}: connection.peerBotName
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0}'s {1}"
 msgstr ""
 
 #. placeholder {0}: Math.floor(seconds / 86_400)
@@ -486,6 +497,10 @@ msgstr "{workingBotName} çalışıyor"
 #: src/pages/Shell.tsx
 msgid "@{0}"
 msgstr "@{0}"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "1 person"
+msgstr ""
 
 #: src/pages/ComparePanel.tsx
 msgid "1 run at this pin; hosted providers may bill per run"
@@ -1132,6 +1147,10 @@ msgstr "Onayla"
 #: src/pages/shell/message-cards.tsx
 msgid "Approve this server to let your agent use its tools."
 msgstr "Agent'ının bu sunucunun araçlarını kullanabilmesi için sunucuyu onayla."
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Approved"
+msgstr ""
 
 #: src/pages/MemoryHistory.tsx
 msgid "Approved by"
@@ -3766,6 +3785,10 @@ msgstr "Beyan edilen"
 msgid "Decline"
 msgstr ""
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Declined"
+msgstr ""
+
 #: src/pages/shell/bot-model-chip.tsx
 msgid "default"
 msgstr ""
@@ -5587,6 +5610,10 @@ msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Leave"
+msgstr ""
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Left"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -8244,6 +8271,7 @@ msgstr "İmzalama anahtarı iptal edilsin mi? İmzalama hemen durur. Önceki imz
 
 #: src/components/RunEvidence.tsx
 #: src/pages/DevicesSettings.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
 msgid "Revoked"
 msgstr "İptal edildi"
 
@@ -9237,6 +9265,10 @@ msgstr "Başlıyor"
 #: src/pages/Onboarding.tsx
 msgid "Starting…"
 msgstr "Başlatılıyor…"
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "Starts with https://"
+msgstr ""
 
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
@@ -10528,6 +10560,10 @@ msgstr "Boş yer bekleniyor"
 msgid "Waiting for a turn"
 msgstr "Sıra bekliyor"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for an answer"
+msgstr ""
+
 #: src/components/ai/CoordinationLine.tsx
 #: src/pages/ComparePanel.tsx
 #: src/pages/TeamBoard.tsx
@@ -10558,6 +10594,10 @@ msgstr "Model bekleniyor"
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"
 msgstr "Araç bekleniyor"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for your answer"
+msgstr ""
 
 #: src/components/PeerMessageReceipt.tsx
 #: src/lib/team-delivery-text.ts

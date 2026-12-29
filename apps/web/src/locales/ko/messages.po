@@ -143,6 +143,11 @@ msgstr "{0} MB"
 msgid "{0} peer messages waiting"
 msgstr "대기 중인 봇 메시지 {0}개"
 
+#. placeholder {0}: channel.memberCount
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0} people"
+msgstr ""
+
 #. placeholder {0}: grant.limits.maxPerDay
 #: src/pages/LearningInbox.tsx
 msgid "{0} per day"
@@ -161,6 +166,12 @@ msgstr ""
 #. placeholder {0}: bot.name
 #: src/pages/ExternalConversationSettings.tsx
 msgid "{0} will still respond to direct mentions."
+msgstr ""
+
+#. placeholder {0}: connection.peerOwnerLabel
+#. placeholder {1}: connection.peerBotName
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0}'s {1}"
 msgstr ""
 
 #. placeholder {0}: Math.floor(seconds / 86_400)
@@ -486,6 +497,10 @@ msgstr "{workingBotName} 작업 중"
 #: src/pages/Shell.tsx
 msgid "@{0}"
 msgstr "@{0}"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "1 person"
+msgstr ""
 
 #: src/pages/ComparePanel.tsx
 msgid "1 run at this pin; hosted providers may bill per run"
@@ -1132,6 +1147,10 @@ msgstr "승인"
 #: src/pages/shell/message-cards.tsx
 msgid "Approve this server to let your agent use its tools."
 msgstr "이 서버를 승인하면 Bot이 제공되는 도구를 사용할 수 있습니다."
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Approved"
+msgstr ""
 
 #: src/pages/MemoryHistory.tsx
 msgid "Approved by"
@@ -3766,6 +3785,10 @@ msgstr "선언됨"
 msgid "Decline"
 msgstr "거절"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Declined"
+msgstr ""
+
 #: src/pages/shell/bot-model-chip.tsx
 msgid "default"
 msgstr ""
@@ -5588,6 +5611,10 @@ msgstr ""
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Leave"
 msgstr "나가기"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Left"
+msgstr ""
 
 #: src/components/Context.tsx
 msgid "Left unchanged: {reason}"
@@ -8244,6 +8271,7 @@ msgstr "서명 키를 폐기할까요? 서명이 즉시 중단됩니다. 이전 
 
 #: src/components/RunEvidence.tsx
 #: src/pages/DevicesSettings.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
 msgid "Revoked"
 msgstr "해지됨"
 
@@ -9237,6 +9265,10 @@ msgstr "시작 중"
 #: src/pages/Onboarding.tsx
 msgid "Starting…"
 msgstr "시작하는 중…"
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "Starts with https://"
+msgstr ""
 
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
@@ -10528,6 +10560,10 @@ msgstr "빈 자리를 기다리는 중"
 msgid "Waiting for a turn"
 msgstr "차례 기다리는 중"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for an answer"
+msgstr ""
+
 #: src/components/ai/CoordinationLine.tsx
 #: src/pages/ComparePanel.tsx
 #: src/pages/TeamBoard.tsx
@@ -10558,6 +10594,10 @@ msgstr "모델을 기다리는 중"
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"
 msgstr "도구를 기다리는 중"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for your answer"
+msgstr ""
 
 #: src/components/PeerMessageReceipt.tsx
 #: src/lib/team-delivery-text.ts

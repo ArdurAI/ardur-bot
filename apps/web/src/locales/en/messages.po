@@ -143,6 +143,11 @@ msgstr "{0} MB"
 msgid "{0} peer messages waiting"
 msgstr "{0} peer messages waiting"
 
+#. placeholder {0}: channel.memberCount
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0} people"
+msgstr "{0} people"
+
 #. placeholder {0}: grant.limits.maxPerDay
 #: src/pages/LearningInbox.tsx
 msgid "{0} per day"
@@ -162,6 +167,12 @@ msgstr "{0} runs at these pins; hosted providers may bill per run"
 #: src/pages/ExternalConversationSettings.tsx
 msgid "{0} will still respond to direct mentions."
 msgstr "{0} will still respond to direct mentions."
+
+#. placeholder {0}: connection.peerOwnerLabel
+#. placeholder {1}: connection.peerBotName
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "{0}'s {1}"
+msgstr "{0}'s {1}"
 
 #. placeholder {0}: Math.floor(seconds / 86_400)
 #: src/pages/workspace/WorkspaceTasks.tsx
@@ -486,6 +497,10 @@ msgstr "{workingBotName} is working"
 #: src/pages/Shell.tsx
 msgid "@{0}"
 msgstr "@{0}"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "1 person"
+msgstr "1 person"
 
 #: src/pages/ComparePanel.tsx
 msgid "1 run at this pin; hosted providers may bill per run"
@@ -1132,6 +1147,10 @@ msgstr "Approve"
 #: src/pages/shell/message-cards.tsx
 msgid "Approve this server to let your agent use its tools."
 msgstr "Approve this server to let your agent use its tools."
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Approved"
+msgstr "Approved"
 
 #: src/pages/MemoryHistory.tsx
 msgid "Approved by"
@@ -3766,6 +3785,10 @@ msgstr "Declared"
 msgid "Decline"
 msgstr "Decline"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Declined"
+msgstr "Declined"
+
 #: src/pages/shell/bot-model-chip.tsx
 msgid "default"
 msgstr "default"
@@ -5588,6 +5611,10 @@ msgstr "Learning views"
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Leave"
 msgstr "Leave"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Left"
+msgstr "Left"
 
 #: src/components/Context.tsx
 msgid "Left unchanged: {reason}"
@@ -8244,6 +8271,7 @@ msgstr "Revoke the signing key? Signing stops now. Earlier signatures verify, bu
 
 #: src/components/RunEvidence.tsx
 #: src/pages/DevicesSettings.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
 msgid "Revoked"
 msgstr "Revoked"
 
@@ -9237,6 +9265,10 @@ msgstr "Starting"
 #: src/pages/Onboarding.tsx
 msgid "Starting…"
 msgstr "Starting…"
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "Starts with https://"
+msgstr "Starts with https://"
 
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
@@ -10528,6 +10560,10 @@ msgstr "Waiting for a free place"
 msgid "Waiting for a turn"
 msgstr "Waiting for a turn"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for an answer"
+msgstr "Waiting for an answer"
+
 #: src/components/ai/CoordinationLine.tsx
 #: src/pages/ComparePanel.tsx
 #: src/pages/TeamBoard.tsx
@@ -10558,6 +10594,10 @@ msgstr "Waiting for the model"
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"
 msgstr "Waiting for the tool"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Waiting for your answer"
+msgstr "Waiting for your answer"
 
 #: src/components/PeerMessageReceipt.tsx
 #: src/lib/team-delivery-text.ts
