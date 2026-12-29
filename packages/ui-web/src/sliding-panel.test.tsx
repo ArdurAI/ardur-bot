@@ -94,7 +94,11 @@ it("gives every side panel a keyboard and pointer resize within the conversation
     expect(aside?.className).toContain("md:w-(--pane-width)");
     // The 384 px cap only bounds phones; desktop follows the remembered width.
     expect(aside?.className).toContain("md:max-w-none");
-    expect(aside?.getAttribute("style")).toContain("calc(100vw - 400px)");
+    // The limit is the panel's own container, so an open bot list cannot squeeze the chat
+    // beside it; 320 px is the least the panel shrinks to.
+    expect(aside?.getAttribute("style")).toContain(
+      "max(min(384px, calc(100% - 400px)), min(384px, 320px))",
+    );
     expect(separator?.getAttribute("aria-label")).toBe("Resize pane");
     expect(separator?.tabIndex).toBe(0);
     expect(separator?.getAttribute("aria-valuenow")).toBe("384");
@@ -215,7 +219,9 @@ it("opens wide panels at 560 px and honors the legacy shared width as a starting
     expect(aside?.className).toContain("md:w-(--pane-width)");
     expect(aside?.className).toContain("max-w-[384px]");
     expect(aside?.className).toContain("md:max-w-none");
-    expect(aside?.style.getPropertyValue("--pane-width")).toBe("min(560px, calc(100vw - 400px))");
+    expect(aside?.style.getPropertyValue("--pane-width")).toBe(
+      "max(min(560px, calc(100% - 400px)), min(560px, 320px))",
+    );
     expect(handle()?.getAttribute("role")).toBe("slider");
     expect(handle()?.getAttribute("aria-label")).toBe("Resize pane");
     expect(handle()?.getAttribute("aria-valuemin")).toBe("384");

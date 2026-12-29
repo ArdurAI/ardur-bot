@@ -4,6 +4,9 @@ import { clampWorkspacePanelSize, workspacePanelLayout } from "./workspace/panel
 import { Splitter } from "./workspace/splitter.js";
 
 const maxWidth = 800;
+/** Room a docked panel leaves for the content beside it, and the least it shrinks to for that. */
+const PANE_SIBLING_MIN = 400;
+const PANE_FLOOR = 320;
 const legacyWidthKey = "ardurbot:pane-width";
 const legacyWideWidthKey = "ardurbot:settings-pane-width";
 
@@ -155,8 +158,11 @@ export function SlidingPanel({
     const timer = setTimeout(() => setRetained(null), 200);
     return () => clearTimeout(timer);
   }, [open, keepMounted]);
+  // Measured against the panel's own container, not the window: with the bot list open the
+  // container is narrower than the window, and a window-based limit left the chat a sliver.
+  // The second term keeps the panel usable when the container is too small for both.
   const widthStyle = {
-    "--pane-width": `min(${width}px, calc(100vw - 400px))`,
+    "--pane-width": `max(min(${width}px, calc(100% - ${PANE_SIBLING_MIN}px)), min(${width}px, ${PANE_FLOOR}px))`,
     ...(stacked ? { "--pane-height": `${panelHeight}px` } : {}),
   } as CSSProperties;
   const changeWidth = (next: number) => {
