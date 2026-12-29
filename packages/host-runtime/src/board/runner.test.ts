@@ -171,6 +171,28 @@ it("returns structured missing-binary, unsupported-version, timeout and external
     problem: { code: "busy", message: "Another write is in progress" },
   });
 });
+it("exports a board of several megabytes and says so when a board is too large", async () => {
+  const request = {
+    action: "export" as const,
+    actor: "Owner",
+    workspace: { kind: "space" as const },
+    argv: [],
+  };
+  const large = await fixture({ BOARD_FIXTURE_EXPORT_BYTES: String(5 * 1024 * 1024) });
+  const result = await large.runner.run(request, "space");
+  if (!result.ok || !result.path) throw new Error("The export did not finish.");
+  expect(result.stdout?.length).toBeGreaterThan(5 * 1024 * 1024);
+  expect(await readFile(result.path, "utf8")).toBe(result.stdout);
+
+  const tooLarge = await fixture({ BOARD_FIXTURE_EXPORT_BYTES: String(7 * 1024 * 1024) });
+  expect(await tooLarge.runner.run(request, "space")).toEqual({
+    ok: false,
+    problem: {
+      code: "command_failed",
+      message: "This board is too large to read or export here.",
+    },
+  });
+});
 it("confines registered roots, rejects symlinks and does not discover a parent board", async () => {
   const f = await fixture();
   const request = {
