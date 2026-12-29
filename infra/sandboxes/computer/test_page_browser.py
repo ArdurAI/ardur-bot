@@ -166,6 +166,36 @@ class PageBrowserTest(unittest.TestCase):
         helper.settle(client, "session", 0.3)
         self.assertLess(helper.time.monotonic() - started, 2)
 
+    def test_calls_after_a_finished_action_are_kept_short(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        limits = []
+
+        def snapshot(*_args):
+            limits.append(client.timeout_s)
+            return {"ok": True}
+
+        def result(*_args):
+            limits.append(client.timeout_s)
+            return {"ok": True}
+
+        with patch.object(helper, "ensure_helpers"), patch.object(helper, "eval_json", side_effect=result), \
+                patch.object(helper, "settle"), patch.object(helper, "snapshot", side_effect=snapshot):
+            done = helper.act(client, "session", [{"kind": "click", "ref": "e1"}])
+        self.assertEqual(done["completed"], 1)
+        # Checking and clicking may take their time; what follows may not.
+        self.assertEqual(limits, [30.0, 30.0, 5.0])
+
+    def test_a_call_without_an_answer_ends_at_the_client_limit(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client._sock = Mock()
+        client._send_frame = Mock()
+        client._read_frame = Mock(side_effect=helper.socket.timeout)
+        client.timeout_s = 0.2
+        started = helper.time.monotonic()
+        with self.assertRaises(Exception):
+            client.call("Page.getFrameTree")
+        self.assertLess(helper.time.monotonic() - started, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

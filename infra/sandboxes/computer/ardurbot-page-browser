@@ -79,6 +79,8 @@ class CdpClient:
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self._next_id = 1
+        # The longest that one browser call may take, unless the caller says otherwise.
+        self.timeout_s = 30.0
         self.context_id: int | None = None
         self._pending: dict[int, dict[str, Any] | None] = {}
         # Worlds live in Chromium until navigation; rediscover them per CLI process.
@@ -272,9 +274,11 @@ class CdpClient:
         params: dict[str, Any] | None = None,
         *,
         session_id: str | None = None,
-        timeout_s: float = 30.0,
+        timeout_s: float | None = None,
     ) -> dict[str, Any]:
         assert self._sock is not None
+        if timeout_s is None:
+            timeout_s = self.timeout_s
         msg_id = self._next_id
         self._next_id += 1
         payload: dict[str, Any] = {"id": msg_id, "method": method, "params": params or {}}
@@ -604,6 +608,9 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
                 raise RuntimeError("Action response unavailable")
             completed += 1
             uncertain = False
+        # The action is done. A pop-up or a silent server must not hold its result for longer than
+        # the supervisor waits, or the bot is told that the action may not have happened.
+        client.timeout_s = 5.0
         settle(client, session_id)
         snap = snapshot(client, session_id)
         return {**snap, "completed": completed}
