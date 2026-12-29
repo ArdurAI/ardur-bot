@@ -8,6 +8,7 @@ import {
   messagingEnvFromProcess,
   messagingPlatformsFromEnv,
   parseSendblueStatus,
+  withoutSlackBroadcasts,
 } from "./messaging-platforms.js";
 
 // Fake credentials: adapters are constructed offline, never called.
@@ -272,6 +273,24 @@ describe("isMessagingSurfaceEnabled", () => {
     expect(isMessagingSurfaceEnabled(platforms, key(undefined, false))).toBe(true);
     expect(isMessagingSurfaceEnabled([], key("model-key", true))).toBe(false);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("withoutSlackBroadcasts", () => {
+  it.each([
+    ["<!channel> tea is ready", "@channel tea is ready"],
+    ["<!here|here> and <!everyone>", "@here and @everyone"],
+    ["ask <!subteam^S1|@kitchen> or <!subteam^S2>", "ask @kitchen or @group"],
+    [
+      "<@U1> see <https://example.test|this> in <#C1>",
+      "<@U1> see <https://example.test|this> in <#C1>",
+    ],
+    ["on <!date^1^{date}|1 May>", "on <!date^1^{date}|1 May>"],
+  ])("posts %j as %j", (body, posted) => expect(withoutSlackBroadcasts(body)).toBe(posted));
+
+  it("is used for Slack", () => {
+    const slack = messagingPlatformsFromEnv(fullEnv).find(({ provider }) => provider === "slack");
+    expect(slack?.outboundText?.("<!channel>")).toBe("@channel");
   });
 });
 

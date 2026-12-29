@@ -52,6 +52,8 @@ export interface MessagingPlatform {
   fetchChannelName?: (threadId: string) => Promise<string | null>;
   /** User-facing transport carried by the raw message when it differs from the provider. */
   transport?: (raw: unknown) => string | null;
+  /** Rewrites text before it is posted, for codes the platform would act on. */
+  outboundText?: (body: string) => string;
   /**
    * Optional team-room enrichment (workspace id, mention/ambient kind, bot
    * sender, reply thread) derived from the raw platform payload.
@@ -149,7 +151,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     _context: AdapterContext,
   ): Promise<MessagingSendResult> {
     await this.ensureInitialized();
-    const sent = await this.chat.thread(request.threadId).post(request.body);
+    const platform = this.byProvider.get(providerOfThreadId(request.threadId));
+    const body = platform?.outboundText?.(request.body) ?? request.body;
+    const sent = await this.chat.thread(request.threadId).post(body);
     const handle = "id" in sent && typeof sent.id === "string" ? sent.id : "";
     return { handle };
   }

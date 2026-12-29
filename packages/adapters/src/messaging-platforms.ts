@@ -116,6 +116,7 @@ export function messagingPlatformsFromEnv(
       fetchChannelName: async (threadId) =>
         (await adapter.fetchChannelInfo(adapter.channelIdFromThreadId(threadId))).name ?? null,
       enrichTeamRoom: enrichSlackTeamRoom,
+      outboundText: withoutSlackBroadcasts,
     });
   }
 
@@ -205,6 +206,19 @@ export function parseSendblueStatus(payload: unknown): MessagingOutboundStatus |
     handle: body.message_handle,
     status: typeof body.status === "string" ? body.status : "",
   };
+}
+
+/**
+ * Slack notifies a whole channel or group for these codes. A bot may only be repeating what
+ * somebody wrote, so they are posted as plain words. A mention of one person stays.
+ */
+export function withoutSlackBroadcasts(body: string): string {
+  return body
+    .replace(/<!(channel|here|everyone)(?:\|[^>]*)?>/gi, (_code, name: string) => `@${name}`)
+    .replace(
+      /<!subteam\^[^>|]*(?:\|@?([^>]*))?>/gi,
+      (_code, name?: string) => `@${name || "group"}`,
+    );
 }
 
 /** Pull Slack team-room fields the Chat SDK does not expose on Message. */
