@@ -28,7 +28,7 @@ import {
   redactLearningText,
 } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
-import { IsolationError, Prisma } from "@ardurbot/db";
+import { IsolationError, Prisma, setApprovalRule } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { LOCAL_PROVIDER_ID } from "./pi-local-provider.js";
 import { listPiCatalog, piModelContextWindow } from "./pi-models.js";
@@ -696,18 +696,13 @@ export async function allowInsightTool(
     if (!approvalInsightAllowed(tool)) throw new InsightRuleRefusedError();
     if (!(await tx.bot.findFirst({ where: { id: botId, ...identity }, select: { id: true } })))
       throw new IsolationError();
-    const rule = {
+    await setApprovalRule(tx, {
       spaceId: identity.spaceId,
       createdByUserId: identity.userId,
       effect: "always_allow",
       matchKind: "tool",
       matchValue: tool,
-      scopeKey: `bot:${botId}`,
-    };
-    await tx.actionApprovalRule.upsert({
-      where: { spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: rule },
-      create: { ...rule, botId },
-      update: {},
+      botId,
     });
     await tx.learningInsight.update({
       where: { id: insightId },

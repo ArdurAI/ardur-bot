@@ -137,6 +137,7 @@ function fixture() {
     botBoardFiling: table(filings),
     boardWorkspace: table([{ id: "workspace", ownerUserId: actor.userId }]),
     actionApprovalRule: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
       upsert: vi.fn(async ({ create }: { create: Row }) => ({ id: "rule", ...create })),
     },
     spaceMember: table([{ ...actor, role: "owner" }]),

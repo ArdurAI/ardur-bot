@@ -35,6 +35,7 @@ import {
 } from "@ardurbot/core";
 import { classifyPeerEffectBinding } from "@ardurbot/core/node/peer-effect-digest";
 import { getLogger } from "@ardurbot/logging";
+import { setApprovalRule } from "./approval-rules.js";
 import {
   appendBotMessageAuditInTransaction,
   appendBotMessageWakeInTransaction,
@@ -1141,26 +1142,17 @@ async function commitAnswerRunInput(
       },
     });
     if (input.answer === "always") {
-      await tx.actionApprovalRule.upsert({
-        where: {
-          spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: {
-            spaceId: input.spaceId,
-            createdByUserId: approvalUserId!,
-            effect: "always_allow",
-            matchKind: "tool",
-            matchValue: approvalEffect!.kind,
-            scopeKey: "all",
-          },
-        },
-        create: {
+      await setApprovalRule(
+        tx,
+        {
           spaceId: input.spaceId,
           createdByUserId: approvalUserId!,
           effect: "always_allow",
           matchKind: "tool",
           matchValue: approvalEffect!.kind,
         },
-        update: {},
-      });
+        { overridesBotId: run.botId },
+      );
     }
   } else if (secretAsk) {
     await runSecretWriter!.store({
