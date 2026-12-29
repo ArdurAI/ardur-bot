@@ -1831,10 +1831,12 @@ describe("team chat bridge", () => {
     post("question", 20);
     post("noise", 20, "other-program");
     post("colleague", 21, "helper-program");
-    const decide = vi.fn(async (input: { messages: { eventId: string }[] }) => {
-      const asked = input.messages.find(({ eventId }) => eventId === "question");
-      return asked ? { act: true, askedByEventId: "question" } : { act: false };
-    });
+    const decide = vi.fn(
+      async (input: { messages: { eventId: string; background?: boolean }[] }) => {
+        const asked = input.messages.find(({ eventId }) => eventId === "question");
+        return asked ? { act: true, askedByEventId: "question" } : { act: false };
+      },
+    );
     const policies = (rollupHours: number) => ({
       alerts: { name: "alerts", mode: "rollup", rollupHours },
       "helper-program": { name: "helper-program", mode: "user" },
@@ -1891,8 +1893,18 @@ describe("team chat bridge", () => {
     await listener.evaluateAmbient(new Date(start));
     expect(decide).toHaveBeenCalledTimes(1);
     // "Treat like a person" is heard at once, like a person.
-    expect(decide.mock.calls[0]![0].messages.map(({ eventId }) => eventId)).toEqual([
+    // The newest waiting updates are shown too: the question may be about them.
+    expect(
+      decide.mock.calls[0]![0].messages.map(({ eventId, background }) =>
+        background ? `(${eventId})` : eventId,
+      ),
+    ).toEqual([
+      "(alert-127)",
+      "(alert-128)",
+      "(alert-129)",
+      "(alert-130)",
       "colleague",
+      "(alert-131)",
       "question",
     ]);
     expect(rows.find(({ id }) => id === "question")).toMatchObject({ status: "received" });

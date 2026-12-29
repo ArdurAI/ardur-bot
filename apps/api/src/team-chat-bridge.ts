@@ -39,6 +39,8 @@ const EXTERNAL_ORIGIN_SELECT = {
   externalConversation: { select: { conversationId: true } },
 } as const;
 const AMBIENT_CONTEXT_MESSAGES = 20;
+/** Waiting group updates shown next to people's messages, who may be talking about them. */
+const AMBIENT_BACKGROUND_MESSAGES = 5;
 const AMBIENT_CONTEXT_MESSAGE_CHARS = 2_000;
 const DEFERRED_RESERVATION_MS = 2 * 60_000;
 /** Hold the deferred row while routine routing may still be writing its wake nonce. */
@@ -927,10 +929,29 @@ export class TeamChatBridge {
         take: AMBIENT_BATCH_SIZE,
       });
       const newest = immediate.at(-1);
-      if (newest && newest.createdAt <= cutoff)
-        await this.judgeAmbient(policy, conversation, immediate, policies, now, {
-          id: { in: immediate.map(({ id }) => id) },
-        });
+      if (newest && newest.createdAt <= cutoff) {
+        const background = grouped.length
+          ? await this.deps.prisma.externalMessage.findMany({
+              where: {
+                ...observed,
+                senderIsBot: true,
+                senderId: { in: grouped },
+                createdAt: { lte: newest.createdAt },
+              },
+              orderBy: { createdAt: "desc" },
+              take: AMBIENT_BACKGROUND_MESSAGES,
+            })
+          : [];
+        await this.judgeAmbient(
+          policy,
+          conversation,
+          immediate,
+          policies,
+          now,
+          { id: { in: immediate.map(({ id }) => id) } },
+          background.reverse(),
+        );
+      }
 
       const due = await this.dueRollupSenders(conversation.id, grouped, policies, now);
       if (due.length === 0) continue;
@@ -958,7 +979,10 @@ export class TeamChatBridge {
     }
   }
 
-  /** Lets the judge read the messages, and settles all `handled` ones except the one acted on. */
+  /**
+   * Lets the judge read the messages, and settles all `handled` ones except the one acted on.
+   * `background` helps to understand the messages: it is never acted on, and it keeps waiting.
+   */
   private async judgeAmbient(
     bot: TeamChatEngagementInput["bot"] & { teamChatRules: string },
     conversation: ExternalConversation,
@@ -966,11 +990,15 @@ export class TeamChatBridge {
     policies: AutomatedSenderPolicies,
     now: Date,
     handled: Prisma.ExternalMessageWhereInput,
+    background: ExternalMessage[] = [],
   ): Promise<void> {
     const rules = conversation.teamChatRules ?? bot.teamChatRules;
-    const judgedMessages = messages.slice(-AMBIENT_CONTEXT_MESSAGES);
+    const judgedMessages = messages.slice(-(AMBIENT_CONTEXT_MESSAGES - background.length));
     const latest = judgedMessages.at(-1);
     if (!latest) return;
+    const shownMessages = [...background, ...judgedMessages].sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+    );
     const actionable = [...judgedMessages]
       .reverse()
       .find((message) => message.senderIsBot && policies[message.senderId]?.mode === "action");
@@ -986,11 +1014,12 @@ export class TeamChatBridge {
             channelId: conversation.conversationId,
             channelName: conversation.displayName ?? undefined,
             rules,
-            messages: judgedMessages.map((message) => ({
+            messages: shownMessages.map((message) => ({
               eventId: message.providerEventId,
               senderId: message.senderId,
               senderName: message.senderName,
               content: message.content,
+              ...(background.includes(message) ? { background: true } : {}),
             })),
           })
         : { act: false, reason: "Ambient engagement judge is unavailable." };
@@ -1010,7 +1039,7 @@ export class TeamChatBridge {
         channelName: conversation.displayName,
         rules,
         reason: decision.reason,
-        messages: judgedMessages.map((message) => ({
+        messages: shownMessages.map((message) => ({
           senderId: message.senderId,
           senderName: message.senderName,
           content: message.content,
