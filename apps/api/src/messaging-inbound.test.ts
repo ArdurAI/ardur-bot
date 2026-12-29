@@ -673,6 +673,16 @@ describe("typing indicators", () => {
 });
 
 describe("createMessagingInboundHandler owner commands", () => {
+  it("does not take YES or LEAVE as an answer to an old group of a Slack channel", async () => {
+    const deps = createDeps();
+    const handle = createMessagingInboundHandler(deps);
+    for (const content of ["YES", "LEAVE"]) await handle({ ...dmEvent, content });
+    const { calls } = deps.prisma.messagingChannelMember.findFirst.mock;
+    expect(calls).toHaveLength(2);
+    for (const [query] of calls)
+      expect(query.where).toMatchObject({ channel: { provider: { not: "slack" } } });
+  });
+
   it("approves the most recent pending invite on YES and confirms by DM", async () => {
     const invited = {
       id: "cm-1",

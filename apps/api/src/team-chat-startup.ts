@@ -26,6 +26,9 @@ export function isWorkspaceEvent(event: WorkspaceEvent): boolean {
   );
 }
 
+/** Leaves out the groups that workspace messages created before they went only to the team bot. */
+export const personalGroupsOnly = { channel: { provider: { not: "slack" } } } as const;
+
 export function prefersTeamChatSurface(
   event: WorkspaceEvent,
   teamChatBotId: string | undefined | null,
