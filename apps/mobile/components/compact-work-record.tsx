@@ -252,7 +252,7 @@ export function CompactWorkRecord({
                     opacity: 0.7,
                     maxWidth: "60%",
                   }}
-                  numberOfLines={1}
+                  numberOfLines={failedTools ? undefined : 1}
                 >
                   {m.evidence.outcome === "pending"
                     ? t("running")

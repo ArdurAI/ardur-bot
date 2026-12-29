@@ -6610,7 +6610,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       stableJsonValue(args),
                     ),
                   }));
-              if (replay.kind === "completed" && !recordedCommand) return replay.result;
+              if (replay.kind === "completed" && !recordedCommand) {
+                if (toolResultError(replay.result) !== undefined) failedToolCalls.add(executionId);
+                return replay.result;
+              }
               if (replay.kind === "uncertain" && !recordedCommand) {
                 await flushProgressSaves();
                 const paused = await deps.events.pauseRunForInput({

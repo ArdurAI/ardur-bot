@@ -3155,6 +3155,47 @@ describe("executor restart journeys without a database", () => {
       vi.useRealTimers();
     }
   });
+  it.each([
+    [{ error: "Skill not found." }, { label: "Skill read", count: 1, failed: 1 }],
+    [{ content: "Fold in three." }, { label: "Skill read", count: 1 }],
+  ])("keeps the outcome of a tool a resumed turn does not repeat: %j", async (result, step) => {
+    const f = fixture("resume-outcome");
+    const args = { name: "Fold napkins" };
+    f.runRecord.status = "running";
+    f.runRecord.turnCheckpoint = (
+      await digests.put(
+        JSON.stringify({
+          version: 1,
+          runtimeKind: "pi",
+          pin: {},
+          history: [],
+          prompt: "work",
+          effects: [
+            {
+              id: "first",
+              name: "skill_read",
+              digest: testDigest("restart-effect", JSON.stringify(args)),
+              state: "completed",
+              result,
+            },
+          ],
+        }),
+        {} as never,
+        "turn:resume-outcome",
+      )
+    ).ciphertext;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      yield { type: "tool", name: "skill_read", args, executionId: "again" };
+      expect(await request.executeTool!("skill_read", args, "again")).toEqual(result);
+      yield { type: "done", text: "Done" };
+    });
+    await f.executor.continueRun("resume-outcome", "worker");
+    expect(f.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: expect.arrayContaining([{ kind: "steps", steps: [step] }]),
+      }),
+    );
+  });
   it("does not treat a paused approval intent as an uncertain restart effect", async () => {
     const f = fixture("answered-approval");
     const args = { command: "echo fixture" };
