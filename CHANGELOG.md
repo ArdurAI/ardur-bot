@@ -31,13 +31,15 @@ request numbers are in brackets.
   cut them off at once (#425). An existing install needs the new Compose file for this.
 - Compare and handovers between bots finish, and the answers are shown (#426). A merged answer
   can name the bot behind each part, and a finished comparison no longer asks for your OK (#447).
+  Bots with the same name can be told apart (#451).
 - Tasks handed to another bot can be accepted, sent back and stopped again (#433). A stopped task
   is shown as cancelled instead of failed (#434), and the Team page names the task that waits for
   your OK (#435).
 - A pause for the group or the space also holds handovers between bots (#436) and the first task
   of a new bot that another bot creates (#441). A pause of the whole space also holds messages
   between bots in private chats (#445).
-- With six or more bots, the Team page no longer blocks the rest of the app (#443).
+- With six or more bots, the Team page no longer blocks the rest of the app (#443), and it stays
+  quick after many runs (#449).
 - A bot that another bot created with a first task shows its answer in its own chat (#446).
 - A group can start a new goal after an accepted one, and each result gets its own notes (#429).
 - The bot's file tool accepts the file paths that the bot sees in its own shell (#427).
@@ -52,6 +54,15 @@ request numbers are in brackets.
 - In the palette, the number beside a bot opens that bot (#439).
 - The memory history names the author, a skill that cannot be saved says why, and the Curator
   list leaves out deleted skills (#448).
+- Clearing a chat also stops the work that is still running in it (#450).
+- Cards in a chat use the full width of the message (#452).
+- An Ask-first rule also works for the built-in reading tools, and an action that you approve twice
+  runs twice. Before, the second approval did nothing, but the bot was told that it worked (#453).
+- "Always allow" replaces the rule that asked, so the bot stops asking (#455).
+- Removing a bot also removes the skills it learned (#456).
+- The internet switch says when a computer is shared, and how many bots use it (#457).
+- The copy buttons work on a server that is opened without https, and the page behind a command
+  link shows the output at once (#458).
 - The recorded times of a run are saved in order, so an older copy no longer replaces a newer
   one (#444).
 - A board of up to 6 MB can be shown and exported. Before, the limit was 2 MB and the message
@@ -114,6 +125,7 @@ request numbers are in brackets.
 ### Security
 
 - Dependency updates for published advisories (#319, #361).
+- The export of your data leaves out the certificate and key store of a bot's browser (#454).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
