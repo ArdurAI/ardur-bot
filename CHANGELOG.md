@@ -83,7 +83,10 @@ request numbers are in brackets.
   file. A model on your own computer gets ten minutes to start answering (#478).
 - Slack: without a team bot, the app no longer posts its introduction or an invitation for each
   message in a channel. Personal bots answer direct messages there (#479).
-- The messaging settings say why a change was refused, and describe groups in words (#480).
+- The messaging settings and the pairing of a chat account say why something was refused, and
+  groups are described in words (#480).
+- When a model uses up its limit for one answer, the chat says so and suggests what helps, instead
+  of "No response. Try again." (#482).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
@@ -132,6 +135,7 @@ request numbers are in brackets.
 ### Added
 
 - Board: download an export (#401).
+- Slack conversations of the team bot show the name of the channel or the person (#481).
 - A downloaded evidence bundle says how to install the checker and what a pass looks like (#413).
 - Ten help pages that the app links to are part of the website (#404).
 - Licence files travel with every package: `LICENSE` and `NOTICE` in the desktop app, the
