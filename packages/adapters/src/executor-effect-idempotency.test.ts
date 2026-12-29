@@ -19,6 +19,7 @@ import type {
   ProcessEvent,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
+import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import type { CommandBlock as FixtureCommandBlock, MessageBlock } from "@ardurbot/contracts";
 import { RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
@@ -3231,6 +3232,32 @@ describe("executor restart journeys without a database", () => {
         payload: expect.objectContaining({ freshSession: true }),
       }),
     );
+  });
+  it.each([
+    ["an ordinary run", null, "main"],
+    ["a delegated run", "delegation-1", "delegated"],
+  ])("records the same usage from the save and the stream of %s", async (_name, id, purpose) => {
+    // The ledger refuses a second record of one request that differs in anything.
+    const f = fixture("usage-twice");
+    f.runRecord.delegationId = id;
+    const request = new RequestUsageCollector({
+      provider: "test",
+      model: "pinned",
+      inputSemantics: "total-with-cache-subsets",
+      mappingVersion: "fixture-v1",
+    });
+    const usage = [request.start(), request.finish("success")];
+    f.runtimeRun.mockImplementation(async function* (input) {
+      await input.saveCheckpoint!([{ role: "assistant", content: "Done" }], usage);
+      for (const item of usage) yield usageEvent(item);
+      yield { type: "done", text: "Done" };
+    });
+    vi.mocked(recordRunUsage).mockClear();
+    await f.executor.continueRun("usage-twice", "worker");
+    const recorded = vi.mocked(recordRunUsage).mock.calls.map(([, , item]) => item.request);
+    expect(recorded).toHaveLength(4);
+    expect(recorded.slice(2)).toEqual(recorded.slice(0, 2));
+    expect(recorded.every((item) => item?.purpose === purpose)).toBe(true);
   });
   it("lets an active tool finish before saving and releasing it, then skips the completed effect", async () => {
     const drain = admission();

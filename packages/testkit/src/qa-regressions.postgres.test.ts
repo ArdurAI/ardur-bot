@@ -362,6 +362,9 @@ describe.skipIf(!enabled)("QA fixes through persisted RPCs", () => {
         { timeout: 10000 },
       )
       .toBe(0);
+    const answered = await rpc<Comparison>("comparisons/get", { id: comparison.id });
+    expect(answered.status).toBe("completed");
+    for (const result of answered.results) expect(result.output).not.toBe("");
     // Hold the persisted fixture at an approval boundary so restart cannot finish it
     // before both thread readers exercise their run validators.
     await handles.prisma.run.updateMany({

@@ -27,6 +27,7 @@ import {
   peerHoldBoundEffect,
   peerPairKey,
   RECEIPT_FILTERED_SUMMARY_MARKER,
+  RESTART_SESSION_MESSAGE,
   redactTaskValue,
   resolveAskChoice,
   StepDeadlineExceeded,
@@ -1665,11 +1666,17 @@ export async function finalizeRun(
   return { continuationRunId };
 }
 
-/** Reply text for readers that must not treat a reasoning summary as something the bot said. */
+/**
+ * Reply text for readers that must not treat a reasoning summary or our own restart note as
+ * something the bot said.
+ */
 export function replyTextFromBlocks(blocks: readonly MessageBlock[]): string {
   return blocks
     .flatMap((block) =>
-      "text" in block && !isReasoningSummaryBlock(block) && block.kind !== "coordination"
+      "text" in block &&
+      !isReasoningSummaryBlock(block) &&
+      block.kind !== "coordination" &&
+      !(block.kind === "progress" && block.text === RESTART_SESSION_MESSAGE)
         ? [block.text]
         : [],
     )

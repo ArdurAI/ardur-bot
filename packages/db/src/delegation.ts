@@ -826,7 +826,11 @@ export async function finishDelegation(
     where: { id, status: { in: ACTIVE_DELEGATIONS } },
     data: {
       status,
-      result: resultText.slice(0, PEER_RECEIPT_MAX_LENGTH),
+      // A comparison shows and merges the answer itself, so keep all of it and nothing else.
+      result:
+        row.comparisonId && status === "completed"
+          ? redactedText
+          : resultText.slice(0, PEER_RECEIPT_MAX_LENGTH),
       completedAt: new Date(),
       ...(status === "cancelled" ? { cancelConfirmedAt: new Date() } : {}),
     },

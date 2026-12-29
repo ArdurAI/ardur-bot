@@ -28,5 +28,10 @@ test("compares a frozen task from the composer and opens separate outputs", asyn
   await page.getByRole("button", { name: "Start comparison", exact: true }).click();
   await expect(page.getByTestId("compare-panel")).toBeVisible();
   await expect(page.locator("[data-comparison-bot]")).toHaveCount(2);
+  // Both answers arrive while the window stays open, ready to be merged.
+  await expect(page.getByRole("checkbox", { name: "Select output", disabled: false })).toHaveCount(
+    2,
+    { timeout: 30000 },
+  );
   await captureScreenshot(page, testInfo, "delegation-comparison");
 });

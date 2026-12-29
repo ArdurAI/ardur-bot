@@ -459,7 +459,7 @@ import { withRuntimeRecovery } from "./runtime-recovery.js";
 import type { DetachedRuntime, RuntimeRegistry } from "./runtime-registry.js";
 import { createRuntimeRegistry, detachedRuntimeRequest } from "./runtime-registry.js";
 import { reportRuntimeWaits, withRuntimeCleanup } from "./runtime-stream.js";
-import { accountRuntimeUsage } from "./runtime-usage.js";
+import { accountRuntimeUsage, withUsagePurpose } from "./runtime-usage.js";
 import { createRuntimeWatchdog, watchRuntimeActivity } from "./runtime-watchdog.js";
 import { NATIVE_HOST_OWNER_MESSAGE, nativeHostOwner } from "./runtimes/native-host.js";
 import { runtimeSession } from "./runtimes/runtime-session.js";
@@ -2126,6 +2126,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           throw error;
         });
 
+      const usagePurpose = run.delegationId ? "delegated" : "main";
       let usageCollectionFailed = false;
       const recordAttemptUsage = async (...args: Parameters<typeof recordRunUsage>) => {
         try {
@@ -7063,7 +7064,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               priorToolCalls: resumeTurn?.effects.length,
               saveCheckpoint: async (state, usage = []) => {
                 for (const observation of usage) {
-                  const recorded = await recordAttemptUsage(deps, run, observation);
+                  const recorded = await recordAttemptUsage(deps, run, {
+                    ...observation,
+                    request:
+                      observation.request && withUsagePurpose(observation.request, usagePurpose),
+                  });
                   if (!comparisonRun && recorded) {
                     recordContextUsage(turnContext.snapshot, recorded);
                     await saveContextSnapshot();
@@ -7241,7 +7246,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               : accountRuntimeUsage(observedEvents, {
                   provider: resolved.provider,
                   model: resolved.id,
-                  purpose: run.delegationId ? "delegated" : "main",
+                  purpose: usagePurpose,
                   accounting: runtime.describe().capabilities.usageAccounting,
                   signal: context.signal,
                   record: async (event) => {
