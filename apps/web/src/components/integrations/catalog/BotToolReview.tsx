@@ -33,12 +33,16 @@ export function BotToolReview({
       .then((value) => {
         if (!active) return;
         setReview(value);
+        // Once the tools of the space are reviewed, start from that choice: starting from the reads
+        // again would take the other tools away on the next save.
+        const reviewed = !botId && !value.spaceNeedsReview && value.spaceAllowedTools.length > 0;
         setSelected(
           value.manifest.tools
-            .filter(
-              (tool) =>
-                mcpReviewToolKind(tool) === "read" &&
-                (!botId || value.canApproveSpace || value.spaceAllowedTools.includes(tool.id)),
+            .filter((tool) =>
+              reviewed
+                ? value.spaceAllowedTools.includes(tool.id)
+                : mcpReviewToolKind(tool) === "read" &&
+                  (!botId || value.canApproveSpace || value.spaceAllowedTools.includes(tool.id)),
             )
             .map((tool) => tool.id),
         );
@@ -108,43 +112,51 @@ export function BotToolReview({
             (review.spaceNeedsReview ||
               selected.some((id) => !review.spaceAllowedTools.includes(id))) &&
             !approveSpace ? (
-              <p className="text-sm text-muted-foreground">{t`Ask the space owner to review these tools in Settings.`}</p>
+              <p className="text-sm text-muted-foreground">
+                {review.canApproveSpace
+                  ? t`These tools are not allowed in the space yet. Tick the box above to allow them.`
+                  : t`Ask the space owner to review these tools in Settings.`}
+              </p>
             ) : null}
-            {(["read", "write"] as const).map((kind) => (
-              <fieldset key={kind} disabled={busy} className="space-y-2">
-                <legend>{kind === "read" ? t`Read` : t`Write`}</legend>
-                {review.manifest.tools
-                  .filter((tool) => mcpReviewToolKind(tool) === kind)
-                  .map((tool) => (
-                    <label
-                      key={tool.id}
-                      htmlFor={`${controlId}-${tool.id}`}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <Checkbox
-                        id={`${controlId}-${tool.id}`}
-                        checked={selected.includes(tool.id)}
-                        disabled={
-                          busy ||
-                          Boolean(
-                            botId &&
-                              !review.canApproveSpace &&
-                              !review.spaceAllowedTools.includes(tool.id),
-                          )
-                        }
-                        onCheckedChange={(checked) =>
-                          setSelected((ids) =>
-                            checked
-                              ? [...new Set([...ids, tool.id])]
-                              : ids.filter((id) => id !== tool.id),
-                          )
-                        }
-                      />
-                      {tool.id}
-                    </label>
-                  ))}
-              </fieldset>
-            ))}
+            {(["read", "write"] as const)
+              .filter((kind) =>
+                review.manifest.tools.some((tool) => mcpReviewToolKind(tool) === kind),
+              )
+              .map((kind) => (
+                <fieldset key={kind} disabled={busy} className="space-y-2">
+                  <legend>{kind === "read" ? t`Read` : t`Write`}</legend>
+                  {review.manifest.tools
+                    .filter((tool) => mcpReviewToolKind(tool) === kind)
+                    .map((tool) => (
+                      <label
+                        key={tool.id}
+                        htmlFor={`${controlId}-${tool.id}`}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <Checkbox
+                          id={`${controlId}-${tool.id}`}
+                          checked={selected.includes(tool.id)}
+                          disabled={
+                            busy ||
+                            Boolean(
+                              botId &&
+                                !review.canApproveSpace &&
+                                !review.spaceAllowedTools.includes(tool.id),
+                            )
+                          }
+                          onCheckedChange={(checked) =>
+                            setSelected((ids) =>
+                              checked
+                                ? [...new Set([...ids, tool.id])]
+                                : ids.filter((id) => id !== tool.id),
+                            )
+                          }
+                        />
+                        {tool.id}
+                      </label>
+                    ))}
+                </fieldset>
+              ))}
             <div className="flex gap-2">
               <Button
                 disabled={

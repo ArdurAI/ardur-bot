@@ -815,10 +815,6 @@ msgstr "After"
 msgid "Agent connections"
 msgstr "Agent connections"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Agents:"
-msgstr "Agents:"
-
 #: src/components/ApprovalRulesSettings.tsx
 #: src/pages/board/BoardsSettings.tsx
 msgid "All bots"
@@ -1631,6 +1627,10 @@ msgstr "Bots with the Developer profile need this image on the engine: <0>{0}</0
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
 msgstr "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Bots:"
+msgstr "Bots:"
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "Brain label"
@@ -9701,6 +9701,10 @@ msgstr "The ZIP is too large."
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Theme"
 msgstr "Theme"
+
+#: src/components/integrations/catalog/BotToolReview.tsx
+msgid "These tools are not allowed in the space yet. Tick the box above to allow them."
+msgstr "These tools are not allowed in the space yet. Tick the box above to allow them."
 
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/shell/model-pin-select.tsx

@@ -135,3 +135,54 @@ it("requires a separate explicit choice before widening an empty space ceiling",
   await act(async () => root.unmount());
   node.remove();
 });
+it.each([
+  ["starts from the saved choice of the space", false, ["read_item", "write_item"]],
+  ["starts from the reads when the tools changed", true, ["read_item"]],
+])("%s", async (_name, spaceNeedsReview, toolIds) => {
+  vi.mocked(rpc.integrations.toolReview).mockResolvedValue({
+    ...facts,
+    spaceAllowedTools: ["read_item", "write_item"],
+    spaceNeedsReview,
+  });
+  const node = document.createElement("div");
+  document.body.append(node);
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(<BotToolReview connectionId="connection" onClose={() => {}} onSaved={() => {}} />),
+  );
+  await act(async () =>
+    Array.from(node.querySelectorAll("button"))
+      .find((b) => b.textContent === "Allow selected")!
+      .click(),
+  );
+  expect(rpc.integrations.reviewTools).toHaveBeenCalledWith(expect.objectContaining({ toolIds }));
+  await act(async () => root.unmount());
+  node.remove();
+});
+it.each([
+  [true, "Tick the box above to allow them."],
+  [false, "Ask the space owner"],
+])("says what to do about tools that are new for the space (owner: %s)", async (owner, text) => {
+  vi.mocked(rpc.integrations.toolReview).mockResolvedValue({
+    ...facts,
+    manifest: { ...facts.manifest, tools: facts.manifest.tools.slice(1) },
+    spaceAllowedTools: [],
+    spaceNeedsReview: true,
+    canApproveSpace: owner,
+  });
+  const node = document.createElement("div");
+  document.body.append(node);
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(
+      <BotToolReview connectionId="connection" botId="bot" onClose={() => {}} onSaved={() => {}} />,
+    ),
+  );
+  expect(node.textContent).toContain(text);
+  // No heading without tools under it.
+  expect([...node.querySelectorAll("legend")].map((legend) => legend.textContent)).toEqual([
+    "Write",
+  ]);
+  await act(async () => root.unmount());
+  node.remove();
+});
