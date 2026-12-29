@@ -48,11 +48,37 @@ describe("resumedTurnHistory", () => {
     expect(JSON.stringify(saved.effects)).toContain(picture);
   });
 
-  it("keeps long text that is not a picture", () => {
-    const text = "x".repeat(5_000);
+  const wrapped = picture.replace(/.{76}/g, "$&\n");
+  it.each([
+    ["a document", { type: "document", source: { media_type: "application/pdf", data: picture } }],
+    ["audio", { type: "audio", data: picture, mimeType: "audio/wav" }],
+    ["a file inside text", { type: "text", text: `Saved as data:font/woff2;base64,${picture} ok` }],
+    ["encoded output with line breaks", { type: "text", text: `Output\n${wrapped}\nDone` }],
+  ])("leaves out the data of %s", (_name, item) => {
+    const progress = resumedTurnHistory(
+      checkpoint({ runtimeState: [{ role: "user", content: [item] }] }),
+    ).at(-1)!.content;
+    expect(progress.split("[encoded data left out]")).toHaveLength(2);
+    expect(progress.length).toBeLessThan(1_000);
+  });
+
+  it("keeps the words next to encoded output", () => {
+    const content = `Output\n${wrapped}\nDone`;
+    const progress = resumedTurnHistory(
+      checkpoint({ runtimeState: [{ role: "user", content }] }),
+    ).at(-1)!.content;
+    expect(progress).toContain("Output\\n[encoded data left out]");
+    expect(progress).toContain("\\nDone");
+  });
+
+  it.each([
+    ["words", "The build passed and the page opens. ".repeat(200)],
+    ["file names", "packages_adapters_index\n".repeat(200)],
+    ["commit ids", `${"0a1b2c3d4e".repeat(4)}\n`.repeat(200)],
+  ])("keeps long text made of %s", (_name, text) => {
     const progress = resumedTurnHistory(
       checkpoint({ runtimeState: [{ role: "assistant", content: [{ type: "text", text }] }] }),
     ).at(-1)!.content;
-    expect(progress).toContain(text);
+    expect(progress).toContain(JSON.stringify(text).slice(1, -1));
   });
 });
