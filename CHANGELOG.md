@@ -87,6 +87,9 @@ request numbers are in brackets.
   groups are described in words (#480).
 - When a model uses up its limit for one answer, the chat says so and suggests what helps, instead
   of "No response. Try again." (#482).
+- An unfinished summary no longer replaces what a bot remembers of a long chat (#482).
+- With a team bot, a Slack account can be linked, so a Slack message can start a routine.
+  Answers of the team bot are no longer copied to the private chat of that person (#483).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
