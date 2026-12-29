@@ -275,6 +275,29 @@ describe("memory settings lifecycle views", () => {
       },
     );
   });
+  it("offers no move to someone who may not see the current folder", async () => {
+    await mounted(
+      <MemorySettingsOverlay
+        embedded
+        config={{
+          generation: 1,
+          documentStore: "obsidian",
+          documentSettings: {},
+          provider: "builtin",
+          settings: {},
+          defaultMemoryScope: "isolated",
+          updatedAt: new Date(0).toISOString(),
+        }}
+        onConfigChange={vi.fn()}
+        onClose={() => undefined}
+      />,
+      async (container) => {
+        expect(container.querySelector("select")!.value).toBe("obsidian");
+        expect(container.textContent).not.toContain("Preview migration");
+      },
+    );
+  });
+
   it("shows why a folder was refused, below the button, until the path changes", async () => {
     api.location.mockRejectedValueOnce(
       new ORPCError("BAD_REQUEST", { message: "This path is a file. Choose a folder." }),

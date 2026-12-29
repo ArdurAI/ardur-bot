@@ -216,7 +216,7 @@ export function MemorySettingsOverlay({
   const activeLocation = configuredLocation(config);
   const changed =
     location !== activeLocation ||
-    (location === "obsidian" && folder !== config?.documentSettings.folder);
+    (location === "obsidian" && folder !== (config?.documentSettings.folder ?? ""));
   const locationLine =
     activeLocation === "git"
       ? t`Syncs to ${config?.documentSettings.host ?? ""}`
