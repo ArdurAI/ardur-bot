@@ -1,6 +1,11 @@
 import type { MessageBlock } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { mapMessageBlockToActivity, workRecordEntries, workRecordStatus } from "./work-record.js";
+import {
+  failedStepsTitle,
+  mapMessageBlockToActivity,
+  workRecordEntries,
+  workRecordStatus,
+} from "./work-record.js";
 
 describe("mapMessageBlockToActivity", () => {
   it("maps text blocks to narration", () => {
@@ -30,6 +35,22 @@ describe("mapMessageBlockToActivity", () => {
     const reasoning: MessageBlock = { kind: "progress", text: "Thinking...", reasoning: true };
     expect(mapMessageBlockToActivity(reasoning).outcome).toBe("success");
     expect(mapMessageBlockToActivity(reasoning, true).outcome).toBe("pending");
+  });
+
+  it("reports a failed tool once the turn is over", () => {
+    const steps: MessageBlock = {
+      kind: "steps",
+      steps: [
+        { label: "Skill read", count: 3, failed: 2 },
+        { label: "Browser", count: 1 },
+      ],
+    };
+    expect(mapMessageBlockToActivity(steps).outcome).toBe("failure");
+    expect(mapMessageBlockToActivity(steps, true).outcome).toBe("pending");
+    expect(failedStepsTitle(steps)).toBe("Skill read (2)");
+    expect(failedStepsTitle({ kind: "steps", steps: [{ label: "Browser", count: 1 }] })).toBe(
+      undefined,
+    );
   });
 
   it("maps steps to tool-activity", () => {

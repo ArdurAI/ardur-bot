@@ -51,7 +51,12 @@ export function mapMessageBlockToActivity(block: MessageBlock, live = false): Ac
       title,
       durationMs: block.durationMs,
       // Durable steps carry no durationMs; only a live message may report pending.
-      outcome: block.durationMs !== undefined || !live ? "success" : "pending",
+      outcome:
+        block.durationMs === undefined && live
+          ? "pending"
+          : block.steps.some((step) => step.failed)
+            ? "failure"
+            : "success",
     };
   }
 
@@ -87,6 +92,15 @@ export function mapMessageBlockToActivity(block: MessageBlock, live = false): Ac
   }
 
   return { label: "unavailable", title: "Unavailable", outcome: "unknown" };
+}
+
+/** The tools of one steps block that came back with an error, for the opened record. */
+export function failedStepsTitle(block: MessageBlock): string | undefined {
+  if (block.kind !== "steps") return undefined;
+  const failed = block.steps.filter((step) => step.failed);
+  return failed.length > 0
+    ? failed.map((step) => `${step.label} (${step.failed})`).join(", ")
+    : undefined;
 }
 
 export interface WorkRecordEntry {
