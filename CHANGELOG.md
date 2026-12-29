@@ -29,12 +29,16 @@ request numbers are in brackets.
   in its request text, which could make the request too large for the model (#419, #424).
 - A Docker server gives busy bots up to a minute to reach a safe point when it stops. Before, it
   cut them off at once (#425). An existing install needs the new Compose file for this.
-- Compare and handovers between bots finish, and the answers are shown (#426).
+- Compare and handovers between bots finish, and the answers are shown (#426). A merged answer
+  can name the bot behind each part, and a finished comparison no longer asks for your OK (#447).
 - Tasks handed to another bot can be accepted, sent back and stopped again (#433). A stopped task
   is shown as cancelled instead of failed (#434), and the Team page names the task that waits for
   your OK (#435).
 - A pause for the group or the space also holds handovers between bots (#436) and the first task
-  of a new bot that another bot creates (#441).
+  of a new bot that another bot creates (#441). A pause of the whole space also holds messages
+  between bots in private chats (#445).
+- With six or more bots, the Team page no longer blocks the rest of the app (#443).
+- A bot that another bot created with a first task shows its answer in its own chat (#446).
 - A group can start a new goal after an accepted one, and each result gets its own notes (#429).
 - The bot's file tool accepts the file paths that the bot sees in its own shell (#427).
 - The model gets an explanation of every tool setting, so it guesses less (#428).
@@ -46,6 +50,10 @@ request numbers are in brackets.
   it was hidden in answers, and skills that contain it were refused (#442).
 - The question before a computer change says what stays and what is removed (#438).
 - In the palette, the number beside a bot opens that bot (#439).
+- The memory history names the author, a skill that cannot be saved says why, and the Curator
+  list leaves out deleted skills (#448).
+- The recorded times of a run are saved in order, so an older copy no longer replaces a newer
+  one (#444).
 - A board of up to 6 MB can be shown and exported. Before, the limit was 2 MB and the message
   said that the command timed out (#420).
 - The steps for installing the evidence checker work on computers that manage their own Python
