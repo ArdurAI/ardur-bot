@@ -352,6 +352,13 @@ computer starts depends on how Ardur was installed:
   asks the owner once whether to keep Docker or run bots on the host, with a warning against the
   host on shared or public servers.
 
+The Board runs the [Beads](https://github.com/gastownhall/beads) program (`bd`), and where it runs
+depends on the server. With the published images it runs on the owner's own computer, through the
+desktop app connected to the server, so `bd` must be installed there. Without that app, the Board
+page says **Open the desktop app to use this board.**, and installing `bd` inside the containers
+does not change it. A server run from source, without `ARDURBOT_HOST_BRIDGE=api`, runs `bd` itself,
+so install it where the API and the worker run. See [Board](/docs/board/).
+
 A computer keeps the engine it was created on. Moving an existing computer onto this computer is
 not available until verified migration lands; see [Fleet](/docs/fleet/).
 
