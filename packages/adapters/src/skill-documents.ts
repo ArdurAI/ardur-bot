@@ -142,7 +142,8 @@ export async function hydrateAgentSkills<T extends SkillDocumentRow>(
 }
 /**
  * A deleted skill keeps its row, so that restoring its document brings it back. Without this its
- * name could never be used again, although no list shows it.
+ * name could never be used again, although no list shows it. The same goes for a row whose document
+ * is gone, left by a bot that was removed together with its memories.
  */
 export async function releaseDeletedSkillName(
   prisma: Pick<PrismaClient, "agentSkill">,
@@ -161,7 +162,7 @@ export async function releaseDeletedSkillName(
     ...skillDocumentContext({ spaceId, userId }),
     databaseTransaction,
   });
-  if (!head?.deletedAt) return;
+  if (head && !head.deletedAt) return;
   await prisma.agentSkill.updateMany({
     where: { id: row.id, spaceId, userId },
     data: { name: `${row.name.slice(0, 40)}${deletedSkillSuffix(row.id)}` },
