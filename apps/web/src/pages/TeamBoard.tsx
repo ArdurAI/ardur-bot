@@ -22,12 +22,13 @@ import { rpc } from "../lib/rpc";
 import { localizedTeamDeliveryText } from "../lib/team-delivery-text";
 import { ComparisonList } from "./ComparePanel";
 import { CompareStart } from "./CompareStart";
-import { useThreadRefresh } from "./dashboard/use-thread-refresh";
 import { useTargetName } from "./fleet/target-name";
 
 const PeerMessagesOverlay = lazy(() =>
   import("./PeerMessagesOverlay").then((module) => ({ default: module.PeerMessagesOverlay })),
 );
+
+const BOARD_REFRESH_MS = 3000;
 
 export function TeamBoard({ navigation }: { navigation?: ReactNode }) {
   const [rows, setRows] = useState<TeamRow[]>([]);
@@ -57,8 +58,11 @@ export function TeamBoard({ navigation }: { navigation?: ReactNode }) {
   useEffect(() => {
     alive.current = true;
     void refresh();
-    // Roster changes have no space-wide stream; this also repairs unavailable thread streams.
-    const timer = setInterval(() => void refresh(), TEAM_REFRESH_MS);
+    // Not a live connection per bot: over plain HTTP a browser allows six to one address, so a
+    // team of six bots would block every other request of the app, also Stop.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, BOARD_REFRESH_MS);
     const clock = setInterval(() => setNow(Date.now()), TEAM_REFRESH_MS);
     const onVisible = () => {
       setNow(Date.now());
@@ -72,7 +76,6 @@ export function TeamBoard({ navigation }: { navigation?: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
-  useThreadRefresh(rows, refresh);
   const list = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
   useLayoutEffect(() => {
