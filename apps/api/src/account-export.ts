@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import type { HomeArchiveFile } from "@ardurbot/adapter-kit";
+import { signInFilePath } from "@ardurbot/adapters";
 import type { Actor, ExportManifest } from "@ardurbot/contracts";
 import { AccountExportSchema } from "@ardurbot/contracts";
 import { createRepos, getUserPreferences, IsolationError } from "@ardurbot/db";
@@ -174,6 +175,7 @@ export function exportExclusion(path: string): string | null {
     /(^|\/)\.config\/(chromium|google-chrome|BraveSoftware|microsoft-edge)(\/|$)/.test(path)
   )
     return "Browser profile data";
+  if (signInFilePath(path)) return "Sign-in files of command-line tools";
   if (
     parts.some((part) =>
       [".cache", "node_modules", "__pycache__", ".npm", ".pnpm-store", ".venv"].includes(part),
