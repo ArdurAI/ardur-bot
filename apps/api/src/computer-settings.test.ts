@@ -217,6 +217,22 @@ describe("computer connection settings", () => {
     ).resolves.toMatchObject({ connectionId: null, confirmed: true });
     expect(prisma.connection.findFirst).not.toHaveBeenCalled();
   });
+  it.each([
+    [{ engine: "docker", endpoint: "tcp://127.0.0.1:2376" }, "Choose client TLS certificates"],
+    [{ engine: "ssh" }, "Choose an SSH host and user."],
+    [
+      { engine: "ssh", ssh: { host: "machine", user: "me", authentication: "private-key" } },
+      "Choose an SSH key",
+    ],
+  ])("refuses incomplete settings with a reason people can read: %j", async (settings, reason) => {
+    await expect(
+      saveComputerConnection(
+        { prisma: {} as PrismaClient, secrets: new EncryptedSecretStore("test-only-key") },
+        { name: "Workshop", settings: ComputerConnectionSettingsSchema.parse(settings) },
+        context,
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining(reason) });
+  });
   it("stores a generic engine socket without a credential or provider-specific variable", async () => {
     const create = vi.fn(async ({ data }) => ({ id: "connection", ...data }));
     const tx = { connection: { create }, secret: { create: vi.fn() } };

@@ -104,6 +104,9 @@ export async function listComputerConnections(prisma: PrismaClient, spaceId: str
     settings: ComputerConnectionSettingsSchema.parse(row.metadata),
   }));
 }
+/** A choice the person can correct; any other error keeps its text on the server. */
+const badSettings = (message: string) => new ORPCError("BAD_REQUEST", { message });
+
 export async function saveComputerConnection(
   deps: { prisma: PrismaClient; secrets: EncryptedSecretStore; hostBridge?: HostBridge },
   raw: z.infer<typeof ComputerConnectionInputSchema>,
@@ -113,7 +116,7 @@ export async function saveComputerConnection(
   delete input.settings.hostSecretId;
   const importedIds: string[] = [];
   if (input.settings.dockerContext && !input.settings.endpoint)
-    throw new Error("Choose the saved context endpoint.");
+    throw badSettings("Choose the saved context endpoint.");
   let source = { inline: input.kubeconfig, path: input.kubeconfigPath };
   if (input.settings.engine === "kubernetes") {
     if (
@@ -136,7 +139,7 @@ export async function saveComputerConnection(
     } else if (!source.inline && !source.path)
       source.path = path.join(homedir(), ".kube", "config");
     if (Boolean(source.inline) === Boolean(source.path))
-      throw new Error("Choose either a kubeconfig path or its contents.");
+      throw badSettings("Choose either a kubeconfig path or its contents.");
     const snapshot = await snapshotKubeconfig(source);
     source = { inline: snapshot.inline, path: snapshot.path };
     if (process.env.ARDURBOT_HOST_BRIDGE === "api" && source.inline) {
@@ -146,15 +149,15 @@ export async function saveComputerConnection(
     }
     const contexts = await kubernetesContexts(source);
     if (!contexts.some((entry) => entry.name === input.settings.context))
-      throw new Error("Choose a Kubernetes context.");
+      throw badSettings("Choose a Kubernetes context.");
   } else if (
     input.kubeconfig ||
     input.kubeconfigPath ||
     (input.settings.socket && !/^(?:unix:\/\/)?\//.test(input.settings.socket))
   )
-    throw new Error("Choose a local engine socket.");
+    throw badSettings("Choose a local engine socket.");
   if (input.settings.engine === "ssh" && !input.settings.ssh)
-    throw new Error("Choose an SSH host and user.");
+    throw badSettings("Choose an SSH host and user.");
   if (input.privateKeyPath || input.tlsPaths) {
     const imported = await importFleetSecret(
       deps,
@@ -165,9 +168,9 @@ export async function saveComputerConnection(
     input.settings.hostSecretId = imported.id;
   }
   if (input.settings.ssh?.authentication === "private-key" && !input.settings.hostSecretId)
-    throw new Error("Choose an SSH key on this computer.");
+    throw badSettings("Choose an SSH key on this computer.");
   if (input.settings.endpoint?.startsWith("tcp://") && !input.settings.hostSecretId)
-    throw new Error("Choose client TLS certificates on this computer.");
+    throw badSettings("Choose client TLS certificates on this computer.");
   const secret =
     input.settings.engine === "kubernetes"
       ? await deps.secrets.put(JSON.stringify(source), context)
@@ -259,11 +262,11 @@ export async function updateComputerConnection(
     });
 
   if (input.settings.dockerContext && !input.settings.endpoint)
-    throw new Error("Choose the saved context endpoint.");
+    throw badSettings("Choose the saved context endpoint.");
   if (input.settings.engine === "ssh" && !input.settings.ssh)
-    throw new Error("Choose an SSH host and user.");
+    throw badSettings("Choose an SSH host and user.");
   if (input.settings.engine !== "kubernetes" && (input.kubeconfig || input.kubeconfigPath))
-    throw new Error("Kubeconfig is only used by Kubernetes.");
+    throw badSettings("Kubeconfig is only used by Kubernetes.");
 
   const importedIds: string[] = [];
   const importNewSecret = async (material: Parameters<typeof importFleetSecret>[1]) => {
@@ -277,7 +280,7 @@ export async function updateComputerConnection(
     let sourceChanged = false;
     if (input.settings.engine === "kubernetes") {
       if (input.kubeconfig && input.kubeconfigPath)
-        throw new Error("Choose either a kubeconfig path or its contents.");
+        throw badSettings("Choose either a kubeconfig path or its contents.");
       if (input.kubeconfig || input.kubeconfigPath) {
         source = { inline: input.kubeconfig, path: input.kubeconfigPath };
         sourceChanged = true;
@@ -311,7 +314,7 @@ export async function updateComputerConnection(
       source = await snapshotKubeconfig(source);
       const contexts = await kubernetesContexts(source);
       if (!contexts.some((entry) => entry.name === input.settings.context))
-        throw new Error("Choose a Kubernetes context.");
+        throw badSettings("Choose a Kubernetes context.");
       if (sourceChanged || !previous.secretId)
         newSecret = await deps.secrets.put(JSON.stringify(source), context);
       if (
@@ -337,16 +340,16 @@ export async function updateComputerConnection(
       input.settings.hostSecretId = oldSettings.hostSecretId;
     }
     if (input.settings.ssh?.authentication === "private-key" && !input.settings.hostSecretId)
-      throw new Error("Choose an SSH key on this computer.");
+      throw badSettings("Choose an SSH key on this computer.");
     if (input.settings.endpoint?.startsWith("tcp://") && !input.settings.hostSecretId)
-      throw new Error("Choose client TLS certificates on this computer.");
+      throw badSettings("Choose client TLS certificates on this computer.");
     if (
       input.settings.engine !== "kubernetes" &&
       input.settings.engine !== "ssh" &&
       input.settings.socket &&
       !/^(?:unix:\/\/)?\//.test(input.settings.socket)
     )
-      throw new Error("Choose a local engine socket.");
+      throw badSettings("Choose a local engine socket.");
 
     const saved = await deps.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM connections WHERE id = ${connectionId} AND "spaceId" = ${context.spaceId} AND "userId" = ${context.userId} AND "connectorId" = 'computer' FOR UPDATE`;

@@ -1880,6 +1880,10 @@ msgstr "Проверить."
 msgid "Check key"
 msgstr "Проверить ключ"
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Check this field: {label}"
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Check your email"
 msgstr "Проверьте свою электронную почту"
@@ -4293,6 +4297,10 @@ msgstr ""
 
 #: src/pages/DevicesSettings.tsx
 msgid "Enter a code instead"
+msgstr ""
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Enter a socket path, an ssh:// address, or a tcp:// address on port 2376."
 msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
