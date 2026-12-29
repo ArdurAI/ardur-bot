@@ -110,6 +110,7 @@ describe("Beads provider using a recorded executable", () => {
         .split("\n")
         .map((line) => JSON.parse(line)),
     ).toHaveLength(2);
+    expect(exported.content).toBe(await readFile(exported.path, "utf8"));
     expect(await f.provider.listWorkspaces()).toHaveLength(2);
   });
   it("stores the originating run on a bot-filed item in one Beads update", async () => {

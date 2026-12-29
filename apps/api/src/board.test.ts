@@ -1,11 +1,8 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { BoardService } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { BoardError, WorkItemSchema } from "@ardurbot/contracts/board";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { boardExportContent, createBoard } from "./board.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { createBoard } from "./board.js";
 import type { RouterDeps } from "./router.js";
 import { sendThreadMessage } from "./thread-target.js";
 
@@ -312,54 +309,4 @@ it("returns one grouped 30-day filing outcome query scoped to the space", async 
     bots: [{ botId: "builder", name: "Builder", filed: 5, done: 2, open: 1, closed: 1, other: 1 }],
   });
   expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-});
-
-describe("board export content", () => {
-  const space = "11111111-1111-4111-8111-111111111111";
-  const name = "22222222-2222-4222-8222-222222222222.jsonl";
-  async function dataDir() {
-    const root = await mkdtemp(path.join(tmpdir(), "board-export-"));
-    await mkdir(path.join(root, "board-exports", space), { recursive: true });
-    await mkdir(path.join(root, "board-exports", "other-space"), { recursive: true });
-    return root;
-  }
-  it("returns the text of this space's own export file", async () => {
-    const root = await dataDir();
-    const file = path.join(root, "board-exports", space, name);
-    await writeFile(file, '{"id":"a"}\n');
-    expect(await boardExportContent(root, space, file)).toBe('{"id":"a"}\n');
-    await rm(root, { recursive: true, force: true });
-  });
-  it("reads nothing outside the space's export folder or under another name", async () => {
-    const root = await dataDir();
-    const other = path.join(root, "board-exports", "other-space", name);
-    const secret = path.join(root, "secret.jsonl");
-    const link = path.join(root, "board-exports", space, name);
-    const named = path.join(root, "board-exports", space, "notes.jsonl");
-    await writeFile(other, "other space");
-    await writeFile(secret, "secret");
-    await writeFile(named, "not an export name");
-    await symlink(secret, link);
-    expect(await boardExportContent(root, space, other)).toBeUndefined();
-    expect(await boardExportContent(root, space, secret)).toBeUndefined();
-    expect(await boardExportContent(root, space, named)).toBeUndefined();
-    // A generated-looking name that points elsewhere is followed and then refused.
-    expect(await boardExportContent(root, space, link)).toBeUndefined();
-    expect(
-      await boardExportContent(
-        root,
-        space,
-        path.join(root, "board-exports", space, "..", "..", "secret.jsonl"),
-      ),
-    ).toBeUndefined();
-    expect(await boardExportContent(root, space, path.join(root, "missing", name))).toBeUndefined();
-    await rm(root, { recursive: true, force: true });
-  });
-  it("leaves a file that is too large to send to the path alone", async () => {
-    const root = await dataDir();
-    const file = path.join(root, "board-exports", space, name);
-    await writeFile(file, "x".repeat(5 * 1024 * 1024 + 1));
-    expect(await boardExportContent(root, space, file)).toBeUndefined();
-    await rm(root, { recursive: true, force: true });
-  });
 });

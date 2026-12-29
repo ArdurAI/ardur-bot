@@ -341,7 +341,9 @@ export class BeadsBoardProvider implements ProjectBoardProvider {
         code: "invalid_response",
         message: "Beads did not return an export path.",
       });
-    return { path: result.path };
+    return result.stdout === undefined
+      ? { path: result.path }
+      : { path: result.path, content: result.stdout };
   }
   async deliverKeyed(input: {
     itemId: string;

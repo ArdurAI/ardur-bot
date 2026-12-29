@@ -343,7 +343,7 @@ export const boardContract = {
   export: oc.input(workspaceInput).output(
     z.object({
       path: z.string(),
-      /** The file's text when the home can read it and it is small enough to send. */
+      /** The same text the file holds. An older host app does not send it. */
       content: z.string().optional(),
     }),
   ),

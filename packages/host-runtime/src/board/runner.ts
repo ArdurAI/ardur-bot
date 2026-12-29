@@ -439,7 +439,8 @@ export class BoardRunner {
             );
             const file = path.join(exportDir, `${randomUUID()}.jsonl`);
             await writeFile(file, stdout, { flag: "wx", mode: 0o600 });
-            return { ok: true, path: file };
+            // The text goes with the path, so no caller has to open a file by a reported path.
+            return { ok: true, path: file, stdout };
           }
           return { ok: true, stdout };
         },

@@ -24,7 +24,8 @@ export interface ProjectBoardProvider {
   link(from: string, to: string, type: string): Promise<void>;
   graph(rootId?: string): Promise<BoardGraph>;
   search(text: string): Promise<WorkItem[]>;
-  export(): Promise<{ path: string }>;
+  /** `content` is the text written to `path`; a host app that predates it sends only the path. */
+  export(): Promise<{ path: string; content?: string }>;
   /**
    * Optional exactly-once comment and conditional close, keyed by a stable delivery hash.
    * Providers that omit this stay uncertain: callers read back and do not write.

@@ -47,7 +47,8 @@ function saveExport(file: string, content: string) {
   anchor.href = url;
   anchor.download = exportName(file);
   anchor.click();
-  URL.revokeObjectURL(url);
+  // Some browsers read the address only after the click has returned.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 /** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
 function LocalTime({ value }: { value: string }) {
