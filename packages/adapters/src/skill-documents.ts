@@ -119,8 +119,11 @@ export async function hydrateAgentSkills<T extends SkillDocumentRow>(
   const result = [];
   for (const row of rows) {
     if (row.origin === "learned" && row.botId && owner.botId && row.botId !== owner.botId) continue;
-    const head = await readSkillDocument(service, owner, row);
-    if (head.deletedAt) continue;
+    // A bot removed with its memories takes the document along. One missing text must not hide the rest.
+    const head = row.documentId
+      ? await service.read(row.documentId, skillDocumentContext(owner))
+      : await readSkillDocument(service, owner, row);
+    if (!head || head.deletedAt) continue;
     if (row.documentId !== head.id || row.activeRevision !== head.revision)
       await prisma.agentSkill.updateMany({
         where: { id: row.id, spaceId: owner.spaceId, userId: owner.userId },
