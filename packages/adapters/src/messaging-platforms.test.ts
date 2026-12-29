@@ -1,5 +1,10 @@
+import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { MessagingInboundEvent } from "@ardurbot/adapter-kit";
 import { Domain } from "chat-adapter-lark";
 import { describe, expect, it, vi } from "vitest";
+import { ChatSdkMessagingSurface } from "./chat-sdk-surface.js";
 import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import {
   enrichSlackTeamRoom,
@@ -282,6 +287,8 @@ describe("withoutSlackBroadcasts", () => {
     ["<!here|here> and <!everyone>", "@here and @everyone"],
     ["ask <!subteam^S1|@kitchen> or <!subteam^S2>", "ask @kitchen or @group"],
     ["@channel is what they wrote", "@channel is what they wrote"],
+    ["<!group> <!channel > <@here> <@everyone|all>", "@group @channel @here @everyone"],
+    ["<!chan\u200bnel> <!Channel\\>", "@channel @channel"],
   ])("shows %j as %j", (body, shown) => {
     const posted = withoutSlackBroadcasts(body);
     expect(posted.replaceAll("\u2060", "")).toBe(shown);
@@ -292,6 +299,7 @@ describe("withoutSlackBroadcasts", () => {
   it.each([
     "<@U1> see <https://example.test|this> in <#C1>",
     "on <!date^1^{date}|1 May>",
+    "<!DOCTYPE html><!-- here is the page -->",
     "@ada or here@example.test",
   ])("leaves %j alone", (body) => expect(withoutSlackBroadcasts(body)).toBe(body));
 
@@ -318,49 +326,98 @@ describe("enrichSlackTeamRoom", () => {
 
   it("marks app_mention events as mention", () => {
     const enrichment = enrichSlackTeamRoom(
-      {
-        team_id: "T1",
-        authorizations: [{ user_id: "U_BOT", is_bot: true }],
-        event: { type: "app_mention", channel: "C1", text: "<@U_BOT> ship it", user: "U_OTHER" },
-      },
+      { type: "app_mention", team: "T1", channel: "C1", text: "<@U_BOT> ship it", user: "U_OTHER" },
       base,
+      false,
     );
-    expect(enrichment.kind).toBe("mention");
-    expect(enrichment.workspaceId).toBe("T1");
-    expect(enrichment.conversationKey).toBe("C1");
+    expect(enrichment).toMatchObject({
+      kind: "mention",
+      workspaceId: "T1",
+      conversationKey: "C1",
+    });
   });
 
   it("keeps ambient when another user is mentioned, not the bot", () => {
-    const enrichment = enrichSlackTeamRoom(
-      {
-        team_id: "T1",
-        authorizations: [{ user_id: "U_BOT", is_bot: true }],
-        event: {
-          type: "message",
-          channel: "C1",
-          text: "hey <@U_SOMEONE> can you look?",
-          user: "U_OTHER",
-        },
-      },
-      base,
-    );
-    expect(enrichment.kind).toBe("ambient");
+    const raw = { type: "message", channel: "C1", text: "hey <@U_SOMEONE> can you look?" };
+    expect(enrichSlackTeamRoom(raw, base, false).kind).toBe("ambient");
   });
 
-  it("marks message events that mention the authorized bot as mention", () => {
-    const enrichment = enrichSlackTeamRoom(
-      {
-        team_id: "T1",
-        authorizations: [{ user_id: "U_BOT", is_bot: true }],
-        event: {
-          type: "message",
-          channel: "C1",
-          text: "hey <@U_BOT> ship Friday?",
-          user: "U_OTHER",
-        },
-      },
-      base,
-    );
-    expect(enrichment.kind).toBe("mention");
+  it.each(["message", "app_mention"])(
+    "leaves a program that names the bot to its rule (%s)",
+    (type) => {
+      const raw = { type, channel: "C1", text: "<@UBOT> deploy failed", bot_id: "B_ALERTS" };
+      expect(enrichSlackTeamRoom(raw, base, true)).toMatchObject({
+        kind: "ambient",
+        senderIsBot: true,
+      });
+    },
+  );
+
+  it("does not take the bot's name in plain text for a mention", () => {
+    const raw = { type: "message", channel: "C1", text: "ask @ardur about it" };
+    expect(enrichSlackTeamRoom(raw, base, true).kind).toBe("ambient");
+  });
+});
+
+describe("Slack mentions", () => {
+  it.each([
+    ["message", "app_mention"],
+    ["app_mention", "message"],
+  ])("hears a mention once when %s comes before %s", async (...order) => {
+    // Slack's Web API, answering only who the bot and the person are.
+    const api = createServer((request, response) => {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify(
+          request.url?.endsWith("auth.test")
+            ? { ok: true, user_id: "UBOT", bot_id: "BBOT", team_id: "T1", user: "ardur" }
+            : { ok: true, user: { id: "UADA", name: "ada", real_name: "Ada" }, channel: {} },
+        ),
+      );
+    });
+    await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
+    vi.stubEnv("SLACK_API_URL", `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/`);
+    try {
+      const { slackBotToken, slackSigningSecret } = fullEnv;
+      const surface = new ChatSdkMessagingSurface(
+        messagingPlatformsFromEnv({ slackBotToken, slackSigningSecret }),
+      );
+      const events: MessagingInboundEvent[] = [];
+      surface.onInbound(async (event) => void events.push(event));
+      const post = async (type: string, ts: string, text: string) => {
+        const body = JSON.stringify({
+          type: "event_callback",
+          team_id: "T1",
+          event_id: `Ev-${type}-${ts}`,
+          event: { type, channel: "C1", user: "UADA", text, ts },
+        });
+        const time = String(Math.floor(Date.now() / 1000));
+        const signature = createHmac("sha256", slackSigningSecret!)
+          .update(`v0:${time}:${body}`)
+          .digest("hex");
+        const response = await surface.handleWebhook(
+          "slack",
+          new Request("https://example.test/slack", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-slack-request-timestamp": time,
+              "x-slack-signature": `v0=${signature}`,
+            },
+            body,
+          }),
+        );
+        expect(response?.status).toBe(200);
+      };
+      for (const type of order) await post(type, "100.1", "<@UBOT> ship it");
+      await post("message", "100.2", "<@UADA> can you look?");
+      expect(events).toMatchObject([
+        { handle: "100.1", kind: "mention" },
+        { handle: "100.2", kind: "ambient" },
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+      await new Promise((resolve) => api.close(resolve));
+    }
   });
 });

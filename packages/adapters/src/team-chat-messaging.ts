@@ -33,12 +33,19 @@ export function toTeamChatInbound(event: MessagingInboundMessage): TeamChatInbou
       : event.participants.length
         ? event.participants
         : undefined,
-    replyThreadId: event.replyThreadId ?? null,
+    // The conversation's address moves on with every message in the channel, so each message keeps
+    // the thread it belongs to. A later answer must not land under somebody else's message.
+    replyThreadId: event.replyThreadId ?? threadOf(event.threadId),
     senderId: event.from,
     senderName: event.fromLabel?.trim() || event.from,
     senderIsBot: event.senderIsBot,
     content,
   };
+}
+
+/** The thread part of `provider:channel:thread`; direct conversations have none. */
+function threadOf(threadId: string): string | null {
+  return threadId.split(":")[2] || null;
 }
 
 function looksLikeMention(content: string, channelName: string | null): boolean {

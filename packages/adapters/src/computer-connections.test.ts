@@ -1,7 +1,8 @@
-import type { ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
+import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type { PrismaClient } from "@ardurbot/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  assertCanProvision,
   ComputerConnections,
   ConnectedSandboxProvider,
   MissingComputerConnectionError,
@@ -457,4 +458,31 @@ it("runs a hosted deployment's own computers on its one default provider", async
     }) as ConnectedSandboxProvider;
     expect(await sandbox.owner({ kind }, context)).toBe(await sandbox.owner({}, context));
   }
+});
+
+describe("asking a destination before a move", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("waits for a download it has heard of, but not for silence", async () => {
+    vi.useFakeTimers();
+    const provider = new FakeSandboxProvider();
+    const slow = (heard: boolean) =>
+      Object.assign(provider, {
+        canProvision: async (_request: unknown, asked: AdapterContext) => {
+          if (heard) await asked.onComputerImageProgress?.(null);
+          return new Promise<boolean>((resolve, reject) => {
+            asked.signal.addEventListener("abort", () => reject(asked.signal.reason));
+            setTimeout(() => resolve(true), 10 * 60_000);
+          });
+        },
+      });
+    const silent = assertCanProvision(slow(false), {}, context);
+    const refused = expect(silent).rejects.toThrow("did not answer");
+    await vi.advanceTimersByTimeAsync(20_000);
+    await refused;
+
+    const downloading = assertCanProvision(slow(true), {}, context);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await expect(downloading).resolves.toBeUndefined();
+  });
 });

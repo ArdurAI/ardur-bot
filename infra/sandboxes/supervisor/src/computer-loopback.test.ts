@@ -365,6 +365,41 @@ describe("provisioning network rollback", () => {
     expect(mocks.docker.createContainer).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["here already", "ghcr.io/ardurai/ardur-bot/computer:dev", true, { ready: true }, 0],
+    ["not here yet", "ghcr.io/ardurai/ardur-bot/computer:dev", false, { ready: true }, 1],
+    ["built locally and missing", "ardurbot/computer:local", false, { ready: false }, 0],
+  ])("gets an image that is %s ready without touching a computer", async (...row) => {
+    const [, image, there, answer, pulls] = row;
+    fixture();
+    vi.stubEnv("ARDURBOT_COMPUTER_IMAGE", image);
+    let present = there;
+    mocks.docker.getImage.mockImplementation(() => ({
+      inspect: vi.fn(async () => {
+        if (!present) throw Object.assign(new Error("missing"), { statusCode: 404 });
+        return { Id: "image" };
+      }),
+    }));
+    mocks.docker.pull.mockImplementation(async () => {
+      present = true;
+      return Readable.from(['{"id":"layer","status":"Pull complete"}\n']);
+    });
+    const { supervisorApp } = await import("./index.js");
+    const response = await supervisorApp.request("/computers/image", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
+        "content-type": "application/json",
+        accept: "application/x-ndjson",
+      },
+      body: JSON.stringify({ imageProfile: "base" }),
+    });
+    const frames = (await response.text()).trim().split("\n");
+    expect(JSON.parse(frames.at(-1)!)).toEqual({ type: "result", value: answer });
+    expect(mocks.docker.pull).toHaveBeenCalledTimes(pulls);
+    expect(mocks.docker.createContainer).not.toHaveBeenCalled();
+  });
+
   it("surfaces a failed pull and creates no container", async () => {
     fixture();
     vi.stubEnv("ARDURBOT_COMPUTER_IMAGE", "ghcr.io/ardurai/ardur-bot/computer:dev");

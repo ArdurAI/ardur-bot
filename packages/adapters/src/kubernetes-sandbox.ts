@@ -69,6 +69,11 @@ export class KubernetesSandboxProvider implements SandboxProvider {
       })) ?? "Kubernetes";
     return { capacity: await this.capacity(), os: "Linux", version };
   }
+  /** The cluster pulls the image itself, so an answer is all that can be asked for. */
+  async canProvision(_request: unknown, context: AdapterContext) {
+    await this.api.version?.(context.signal);
+    return true;
+  }
   describe() {
     return {
       id: "kubernetes",

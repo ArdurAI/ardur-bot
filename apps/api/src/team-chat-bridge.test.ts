@@ -150,6 +150,7 @@ describe("team chat bridge", () => {
         },
         message: { findUnique },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -220,6 +221,7 @@ describe("team chat bridge", () => {
         },
         message: { findUnique },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -308,6 +310,7 @@ describe("team chat bridge", () => {
         externalMessage: { updateMany, findMany },
         message: { findUnique },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -444,6 +447,7 @@ describe("team chat bridge", () => {
           externalMessage: { updateMany, findMany },
           message: { findUnique: vi.fn(async () => null) },
           run: { findMany: vi.fn(async () => []) },
+          delegation: { findMany: vi.fn(async () => []) },
         } as unknown as PrismaClient,
         events: { sendUserMessage: vi.fn() },
         jobs: { enqueue: vi.fn() },
@@ -589,6 +593,7 @@ describe("team chat bridge", () => {
           externalMessage: { updateMany, findMany },
           message: { findUnique: vi.fn(async () => null) },
           run: { findMany: vi.fn(async () => []) },
+          delegation: { findMany: vi.fn(async () => []) },
         } as unknown as PrismaClient,
         events: { sendUserMessage },
         jobs: { enqueue: vi.fn() },
@@ -743,6 +748,7 @@ describe("team chat bridge", () => {
           },
           message: { findUnique: vi.fn(async () => null) },
           run: { findMany: vi.fn(async () => []) },
+          delegation: { findMany: vi.fn(async () => []) },
         } as unknown as PrismaClient,
         events: { sendUserMessage },
         jobs: { enqueue: vi.fn() },
@@ -807,6 +813,7 @@ describe("team chat bridge", () => {
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -868,6 +875,7 @@ describe("team chat bridge", () => {
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -923,6 +931,7 @@ describe("team chat bridge", () => {
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -974,6 +983,7 @@ describe("team chat bridge", () => {
           updateMany,
         },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -1018,6 +1028,7 @@ describe("team chat bridge", () => {
         },
         externalMessage: { findMany, updateMany },
         run: { findMany: vi.fn(async () => []) },
+        delegation: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
       jobs: { enqueue: vi.fn() },
@@ -1671,6 +1682,7 @@ describe("team chat bridge", () => {
         }),
       },
       run: { findMany: vi.fn(async () => []) },
+      delegation: { findMany: vi.fn(async () => []) },
       message: {
         findUnique: vi.fn(async () => null),
         findFirst: vi.fn(async () => ({
@@ -1753,6 +1765,104 @@ describe("team chat bridge", () => {
     expect(records[0]).toMatchObject({ status: "delivered" });
   });
 
+  it("posts another bot's answer once, after the team bot's own reply", async () => {
+    const answer = (text: string, truncated = false) => [
+      { kind: "bot_message_received", fromBotId: "mia", fromBotName: "Mia", text, truncated },
+    ];
+    const asked = (id: string, status = "completed") => ({
+      runId: `answer-${id}`,
+      parentRunId: `parent-${id}`,
+      status,
+      actingName: "Mia",
+      summaryMessageId: `summary-${id}`,
+    });
+    const origin = (status = "delivered", kind = "mention") => ({
+      status,
+      kind,
+      replyThreadId: "100.1",
+      externalConversation: { conversationId: "C-1" },
+    });
+    const origins: Record<string, ReturnType<typeof origin>> = {
+      "parent-done": origin(),
+      "parent-long": origin(),
+      "parent-failed": origin(),
+      "parent-early": origin("running"),
+      "parent-ambient": origin("delivered", "ambient"),
+    };
+    const summaries: Record<string, unknown[]> = {
+      "summary-done": answer("Oolong."),
+      "summary-long": answer("A long story", true),
+      "summary-early": answer("Too soon."),
+      "summary-ambient": answer("Nobody asked."),
+      "summary-app": answer("Only for the app."),
+    };
+    const mirrored = new Set<string>();
+    const findDelegations = vi.fn(async (_query: { where: { completedAt: { gte: Date } } }) => [
+      asked("done"),
+      asked("long"),
+      asked("failed", "failed"),
+      asked("early"),
+      asked("ambient"),
+      asked("app"),
+    ]);
+    const prisma = {
+      bot: { findFirst: vi.fn(async () => ({ id: "team", spaceId: "space-1", name: "Teamy" })) },
+      delegation: { findMany: findDelegations },
+      externalMessage: {
+        findMany: vi.fn(async () => []),
+        updateMany: vi.fn(async () => ({ count: 0 })),
+        findUnique: vi.fn(
+          async ({ where }: { where: { runId: string } }) => origins[where.runId] ?? null,
+        ),
+      },
+      run: {
+        findMany: vi.fn(async ({ where }: { where: { id?: { in: string[] } } }) =>
+          (where.id?.in ?? []).filter((id) => !mirrored.has(id)).map((id) => ({ id })),
+        ),
+        findUnique: vi.fn(async () => ({ sourceMessageId: null })),
+        updateMany: vi.fn(async ({ where }: { where: { id: string } }) => {
+          if (mirrored.has(where.id)) return { count: 0 };
+          mirrored.add(where.id);
+          return { count: 1 };
+        }),
+      },
+      message: {
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
+          blocks: summaries[where.id] ?? [],
+        })),
+      },
+    } as unknown as PrismaClient;
+    const send = vi.fn(async (_request: TeamChatSendRequest) => ({ handle: "reply" }));
+    // One refused post must not hold up the next answer, and is not posted again.
+    send.mockRejectedValueOnce(new Error("Slack is away"));
+    const bridge = new TeamChatBridge({
+      prisma,
+      events: { sendUserMessage: vi.fn() },
+      jobs: { enqueue: vi.fn() },
+      send,
+      providerId: "slack",
+      botId: "team",
+      reconcileIntervalMs: 60_000,
+    });
+    await bridge.start();
+    await bridge.reconcileOnce();
+    const contents = () => send.mock.calls.map(([request]) => request.content);
+    expect(contents()).toEqual([
+      "Mia: Oolong.",
+      "Mia: A long story\n\nOpen Ardur for the full answer.",
+      "Mia could not answer. Open Ardur for details.",
+    ]);
+    expect(send.mock.calls[0]![0]).toMatchObject({ conversationId: "C-1", replyThreadId: "100.1" });
+
+    origins["parent-early"] = origin();
+    await bridge.reconcileOnce();
+    await bridge.reconcileOnce();
+    await bridge.stop();
+    expect(contents().slice(3)).toEqual(["Mia: Too soon."]);
+    const { gte } = findDelegations.mock.calls[0]![0].where.completedAt;
+    expect(Date.now() - gte.getTime()).toBeLessThan(2 * 60 * 60_000);
+  });
+
   it("repairs previously observed messages that do not have transcript rows", async () => {
     const conversation = {
       id: "conversation-legacy",
@@ -1804,6 +1914,7 @@ describe("team chat bridge", () => {
         updateMany: vi.fn(async () => ({ count: 0 })),
       },
       run: { findMany: vi.fn(async () => []) },
+      delegation: { findMany: vi.fn(async () => []) },
     } as unknown as PrismaClient;
 
     const bridge = new TeamChatBridge({

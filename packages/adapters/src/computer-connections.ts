@@ -7,9 +7,14 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { routedTerminal } from "@ardurbot/adapter-kit";
 import type { HostLabel } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema, NO_COMPUTER_KIND } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerImageDownloadError,
+  NO_COMPUTER_KIND,
+} from "@ardurbot/contracts";
 import { ENGINE_LABELS, hostLabel, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient } from "@ardurbot/db";
+import { ComputerDestinationError } from "./computer-destination.js";
 import { DockerSandboxProvider } from "./docker-sandbox.js";
 import { HostKubernetesSandboxProvider } from "./fleet/remote-kubernetes.js";
 import { RemoteFleetSandbox } from "./fleet/remote-sandbox.js";
@@ -129,6 +134,42 @@ export class MissingComputerProviderError extends Error {
   }
 }
 
+const DESTINATION_CHECK_MS = 20_000;
+
+/** Ask before anything is removed: a computer must never be given up for one that cannot start. */
+export async function assertCanProvision(
+  provider: SandboxProvider,
+  request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+  context: AdapterContext,
+) {
+  if (!provider.canProvision) return;
+  let ready: boolean;
+  const unanswered = new AbortController();
+  const timer = setTimeout(() => unanswered.abort(), DESTINATION_CHECK_MS);
+  try {
+    ready = await provider.canProvision(request, {
+      ...context,
+      signal: AbortSignal.any([context.signal, unanswered.signal]),
+      onComputerImageProgress: (percent) => {
+        // It answered: an image download may take much longer than the question.
+        clearTimeout(timer);
+        return context.onComputerImageProgress?.(percent);
+      },
+    });
+  } catch (error) {
+    context.signal.throwIfAborted();
+    if (error instanceof ComputerDestinationError) throw error;
+    if (error instanceof ComputerImageDownloadError)
+      throw new ComputerDestinationError("download-failed", { cause: error });
+    throw new ComputerDestinationError("unreachable", { cause: error });
+  } finally {
+    clearTimeout(timer);
+  }
+  // Some engines answer from a sample that does not notice a cancelled request.
+  context.signal.throwIfAborted();
+  if (!ready) throw new ComputerDestinationError("image-missing");
+}
+
 export class ConnectedSandboxProvider implements SandboxProvider {
   readonly terminal: TerminalProvider;
   constructor(
@@ -192,6 +233,14 @@ export class ConnectedSandboxProvider implements SandboxProvider {
     return (
       (await this.owner(computer, context)).supportsNetworkEgress?.(computer, context) ?? false
     );
+  }
+  async canProvision(...args: Parameters<NonNullable<SandboxProvider["canProvision"]>>) {
+    const [request, context] = args;
+    const provider = await this.owner(
+      { connectionId: request.connectionId, kind: request.providerKind },
+      context,
+    );
+    return (await provider.canProvision?.(request, context)) ?? true;
   }
   async provision(request: Parameters<SandboxProvider["provision"]>[0], context: AdapterContext) {
     const provider = await this.owner(

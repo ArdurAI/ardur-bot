@@ -29,7 +29,11 @@ import {
   withTransactionRetry,
 } from "@ardurbot/db";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
-import { MissingComputerProviderError, ownsKind } from "./computer-connections.js";
+import {
+  assertCanProvision,
+  MissingComputerProviderError,
+  ownsKind,
+} from "./computer-connections.js";
 import {
   clearInactiveUserComputerControl,
   expireComputerControl,
@@ -961,6 +965,19 @@ export async function replaceComputer(
     throw new MissingComputerProviderError("desktop", { resetAvailable: false });
   const moving =
     connectionId !== existing.connectionId || (destination !== undefined && destination !== source);
+  // Only an update gives up a working computer. Reset and Recover start from a broken one.
+  if (mode === "update")
+    await assertCanProvision(
+      destination ?? deps.sandbox,
+      {
+        imageProfile: (configuration?.imageProfile ??
+          existing.imageProfile ??
+          "base") as ComputerRef["imageProfile"],
+        connectionId,
+        providerKind: existing.kind as ComputerRef["kind"],
+      },
+      context,
+    );
   const previousState = existing.state;
   const now = new Date();
   const claimStamp = new Date(Math.max(now.getTime(), existing.updatedAt.getTime() + 1));

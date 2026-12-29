@@ -61,6 +61,8 @@ export interface MessagingPlatform {
   enrichTeamRoom?: (
     raw: unknown,
     base: MessagingInboundMessage,
+    /** Whether the adapter found this bot mentioned in the message. */
+    mentioned: boolean,
   ) => Partial<MessagingInboundMessage>;
 }
 
@@ -324,7 +326,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       content: message.text ?? "",
       mediaUrl: message.attachments.find((attachment) => attachment.url)?.url ?? null,
     };
-    const enrichment = platform.enrichTeamRoom?.(message.raw, base) ?? {};
+    const enrichment =
+      platform.enrichTeamRoom?.(message.raw, base, message.isMention === true) ?? {};
     return { ...base, ...enrichment };
   }
 }

@@ -121,8 +121,29 @@ export const FleetReachabilityReasonSchema = z.enum([
   "timed-out",
   "socket-missing",
   "not-reachable",
+  "program-missing",
+  "sign-in-refused",
+  "host-key-unknown",
+  "host-key-changed",
 ]);
 export type FleetReachabilityReason = z.infer<typeof FleetReachabilityReasonSchema>;
+/** Only a local engine whose program is here can be "installed, not running". */
+export function unreachableStatus(
+  target: { engine?: string; endpoint?: string | null },
+  reason: FleetReachabilityReason,
+): "installed-not-running" | "not-reachable" {
+  return reason === "program-missing" ||
+    target.engine === "ssh" ||
+    /^(ssh|tcp):\/\//.test(target.endpoint ?? "")
+    ? "not-reachable"
+    : "installed-not-running";
+}
+/** Computer images an engine lacks, by profile. An absent profile is present or was not checked. */
+export const MissingComputerImagesSchema = z.object({
+  base: z.string().optional(),
+  developer: z.string().optional(),
+});
+export type MissingComputerImages = z.infer<typeof MissingComputerImagesSchema>;
 export const FleetTargetSchema = /* @__PURE__ */ (() =>
   z.object({
     id: z.string(),
@@ -142,6 +163,7 @@ export const FleetTargetSchema = /* @__PURE__ */ (() =>
     capacity: CapacitySnapshotSchema,
     version: z.string().optional(),
     os: z.string().optional(),
+    missingImages: MissingComputerImagesSchema.optional(),
     endpoint: z.string().optional(),
     context: z.string().optional(),
     ssh: SshSettingsSchema.optional(),
