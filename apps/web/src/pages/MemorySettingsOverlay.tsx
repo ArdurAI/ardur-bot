@@ -366,6 +366,12 @@ export function MemorySettingsOverlay({
             {localDesktop && folder ? (
               <p className="break-all text-xs text-muted-foreground">{folder}</p>
             ) : null}
+            <p className="text-xs text-muted-foreground">
+              <Trans>
+                Your documents and those shared with the team go to this folder. Each bot's own
+                memory stays in Ardur.
+              </Trans>
+            </p>
           </div>
         ) : null}
         {changed && location !== "service" && location !== "git" ? (

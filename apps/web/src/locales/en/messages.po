@@ -10749,6 +10749,10 @@ msgstr "Your bots can use the selected tools."
 msgid "Your data"
 msgstr "Your data"
 
+#: src/pages/MemorySettingsOverlay.tsx
+msgid "Your documents and those shared with the team go to this folder. Each bot's own memory stays in Ardur."
+msgstr "Your documents and those shared with the team go to this folder. Each bot's own memory stays in Ardur."
+
 #: src/pages/Auth.tsx
 msgid "Your email address"
 msgstr "Your email address"
