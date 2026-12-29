@@ -89,7 +89,7 @@ export const limitedToSomeTools = {
 export async function switchServerOff(tx: Prisma.TransactionClient, row: BotServer) {
   await tx.botMcpServer.updateMany({
     where: { ...row, access: "inherit" },
-    data: { access: "none", needsReview: false, allowedTools: [] },
+    data: { access: "none", allowedTools: [] },
   });
   // "No tools" is a limit too; without this mark it would look like "no limit".
   await tx.botMcpServer.updateMany({

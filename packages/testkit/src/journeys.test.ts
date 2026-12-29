@@ -340,13 +340,20 @@ describeJourneys("required product journeys", () => {
         expect(await listed(third.id)).toHaveLength(toolIds.length);
       }
       // A choice that waits for a review still waits for it.
-      await prisma.botMcpServer.updateMany({
-        where: { botId: third.id, serverId: server.id },
-        data: { needsReview: true, allowedTools: [tool.name] },
-      });
-      await switched(false);
-      await switched(true);
-      expect(await listed(third.id)).toEqual([]);
+      for (const waiting of [
+        { access: "custom", allowedTools: [tool.name] },
+        { access: "inherit", allowedTools: [] },
+      ]) {
+        await prisma.botMcpServer.updateMany({
+          where: { botId: third.id, serverId: server.id },
+          data: { needsReview: true, ...waiting },
+        });
+        expect(await listed(third.id)).toEqual([]);
+        await switched(false);
+        await switched(true);
+        expect(await row()).toMatchObject({ needsReview: true });
+        expect(await listed(third.id)).toEqual([]);
+      }
     } finally {
       await mcp.close();
     }

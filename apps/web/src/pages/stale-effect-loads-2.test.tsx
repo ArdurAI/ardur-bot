@@ -121,7 +121,7 @@ it.each(["assignments", "servers"])(
       serverId: "current",
       revision: 3,
       toolIds: ["get_current"],
-      overrides: [{ botId: "bot", access: "custom", toolIds: ["get_current"] }],
+      overrides: [],
       spaceToolPolicies: { get_current: "allow" },
     });
   },

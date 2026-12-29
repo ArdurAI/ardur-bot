@@ -134,7 +134,7 @@ it("loads an existing MCP grant, saves Ask and Block without changing other serv
   expect(api.permissions).toHaveBeenCalledExactlyOnceWith({
     serverId: "server",
     revision: 7,
-    overrides: [{ botId: "bot", access: "custom", toolIds: ["get_item"] }],
+    overrides: [],
     toolIds: ["get_item"],
     spaceToolPolicies: { get_item: "ask-first", update_item: "ask-first" },
   });

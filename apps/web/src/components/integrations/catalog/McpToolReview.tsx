@@ -13,6 +13,7 @@ import { errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
 import { ToolPermissions } from "../manage/ToolPermissions";
 import { BotToolReview } from "./BotToolReview";
+import { changedBotAccess, restoredBotAccess } from "./bot-access";
 
 /** Existing custom servers use the same explicit picker, without a trusted catalog policy. */
 export function McpToolReview({
@@ -32,14 +33,14 @@ export function McpToolReview({
   // The caller's copy can be from before the server was connected.
   const [current, setCurrent] = useState(server);
   const [manifest, setManifest] = useState<IntegrationManifest | null>(null);
-  const [overrides, setOverrides] = useState<
-    Array<{
-      botId: string;
-      access: "inherit" | "custom" | "none";
-      toolIds: string[];
-      needsReview?: boolean;
-    }>
-  >([]);
+  type BotAccess = {
+    botId: string;
+    access: "inherit" | "custom" | "none";
+    toolIds: string[];
+    needsReview?: boolean;
+  };
+  const [overrides, setOverrides] = useState<BotAccess[]>([]);
+  const [loadedOverrides, setLoadedOverrides] = useState<BotAccess[]>([]);
   const [toolIds, setToolIds] = useState<string[]>([]);
   const [spaceToolPolicies, setSpaceToolPolicies] = useState<SpaceToolPolicies>(
     server.spaceToolPolicies ?? {},
@@ -66,14 +67,14 @@ export function McpToolReview({
         (entry) => entry.serverId === server.id,
       );
       if (revision !== loadRevision.current) return;
-      setOverrides(
-        assigned.map((entry) => ({
-          botId: entry.botId,
-          access: entry.access,
-          toolIds: entry.allowedTools,
-          needsReview: entry.needsReview,
-        })),
-      );
+      const access = assigned.map((entry) => ({
+        botId: entry.botId,
+        access: entry.access,
+        toolIds: entry.allowedTools,
+        needsReview: entry.needsReview,
+      }));
+      setOverrides(access);
+      setLoadedOverrides(access);
       const latest = (await rpc.mcp.servers.list()).find((entry) => entry.id === server.id);
       if (revision !== loadRevision.current) return;
       if (latest) setCurrent(latest);
@@ -99,12 +100,7 @@ export function McpToolReview({
       await rpc.mcp.servers.permissions({
         serverId: server.id,
         revision: toolRevision,
-        overrides: overrides.map((entry) => ({
-          botId: entry.botId,
-          access: entry.access,
-          toolIds:
-            entry.access === "custom" ? entry.toolIds.filter((id) => toolIds.includes(id)) : [],
-        })),
+        overrides: changedBotAccess(overrides, loadedOverrides, toolIds),
         toolIds,
         ...(JSON.stringify(spaceToolPolicies) === JSON.stringify(savedPolicies)
           ? {}
@@ -168,7 +164,9 @@ export function McpToolReview({
                     onCheckedChange={(checked) =>
                       setOverrides((current) => [
                         ...current.filter((entry) => entry.botId !== bot.id),
-                        { botId: bot.id, access: checked ? "inherit" : "none", toolIds: [] },
+                        checked
+                          ? restoredBotAccess(bot.id, loadedOverrides)
+                          : { botId: bot.id, access: "none", toolIds: [] },
                       ])
                     }
                   />

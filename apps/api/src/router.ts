@@ -5036,6 +5036,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ]);
             if (!bot || !server) throw new IsolationError();
             const row = { botId: bot.id, serverId: server.id, ...actor };
+            await lockMcpServerRevision(tx, server.id, context.actor);
             if (input.enabled) await switchServerOn(tx, row);
             else await switchServerOff(tx, row);
             return tx.botMcpServer.findMany({
