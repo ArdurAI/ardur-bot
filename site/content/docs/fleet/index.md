@@ -44,7 +44,8 @@ Probes are cached for 30 seconds, have time and output limits, and run four at a
 Before a computer is updated on, or moved to, a saved connection, the app asks it whether it can
 start one. When the image is missing or the engine does not answer, nothing is changed: an update or move chosen
 in Settings fails with the reason, and an automatic move is skipped, so the bot answers from the
-computer it has.
+computer it has. The built-in Docker engine is asked too, and downloads a missing image at this point,
+so a failed download does not cost the bot its computer.
 
 Computers shows the host, the local Docker engine, the deployment default when it is neither of
 those, and each saved connection. Clients name these built-in rows in their own language from a

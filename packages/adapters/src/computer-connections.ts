@@ -7,7 +7,11 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { routedTerminal } from "@ardurbot/adapter-kit";
 import type { HostLabel } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema, NO_COMPUTER_KIND } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerImageDownloadError,
+  NO_COMPUTER_KIND,
+} from "@ardurbot/contracts";
 import { ENGINE_LABELS, hostLabel, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient } from "@ardurbot/db";
 import { ComputerDestinationError } from "./computer-destination.js";
@@ -140,15 +144,26 @@ export async function assertCanProvision(
 ) {
   if (!provider.canProvision) return;
   let ready: boolean;
+  const unanswered = new AbortController();
+  const timer = setTimeout(() => unanswered.abort(), DESTINATION_CHECK_MS);
   try {
     ready = await provider.canProvision(request, {
       ...context,
-      signal: AbortSignal.any([context.signal, AbortSignal.timeout(DESTINATION_CHECK_MS)]),
+      signal: AbortSignal.any([context.signal, unanswered.signal]),
+      onComputerImageProgress: (percent) => {
+        // It answered: an image download may take much longer than the question.
+        clearTimeout(timer);
+        return context.onComputerImageProgress?.(percent);
+      },
     });
   } catch (error) {
     context.signal.throwIfAborted();
     if (error instanceof ComputerDestinationError) throw error;
+    if (error instanceof ComputerImageDownloadError)
+      throw new ComputerDestinationError("download-failed", { cause: error });
     throw new ComputerDestinationError("unreachable", { cause: error });
+  } finally {
+    clearTimeout(timer);
   }
   if (!ready) throw new ComputerDestinationError("image-missing");
 }
