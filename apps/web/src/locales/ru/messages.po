@@ -1607,11 +1607,6 @@ msgstr "Боты, отвечающие одновременно"
 msgid "Bots are working"
 msgstr "Боты работают"
 
-#. placeholder {0}: target.missingImages.base
-#: src/pages/fleet/FleetSettings.tsx
-msgid "Bots cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
-msgstr ""
-
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
 msgid "Bots keep the board and memory current"
@@ -1630,6 +1625,11 @@ msgstr "Боты совместно используют файлы и уста�
 #. placeholder {0}: target.missingImages.developer
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Bots with the Developer profile need this image on the engine: <0>{0}</0>"
+msgstr ""
+
+#. placeholder {0}: target.missingImages.base
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
 msgstr ""
 
 #: src/pages/memory-providers/SerenitySettingsForm.tsx

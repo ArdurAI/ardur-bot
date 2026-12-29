@@ -200,7 +200,7 @@ test("Computers shows fleet capacity, placement and move consent", async ({ page
   await refusedRow.getByRole("button", { name: "Test" }).click();
   await expect(refusedRow).toContainText("Engine not running");
   await expect(fleet.locator('[data-fleet-target="container"]')).toContainText(
-    "Bots cannot start here yet. Pull this image on the engine, then press Test: registry.example.invalid/computer:1",
+    "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: registry.example.invalid/computer:1",
   );
   await fleet.getByText("Sandbox builder", { exact: true }).click();
   await expect(fleet.getByText("Applied limits", { exact: true })).toBeVisible();
