@@ -177,6 +177,16 @@ describe("comparison orchestration through P2 admission", () => {
       reservedTokens: 2 * DELEGATION_LIMITS.reservationTokens,
     });
   });
+  it("shows and merges a whole long answer, without the note about an overspent budget", async () => {
+    const f = comparisonFixture();
+    const comparison = await startComparison(f.deps, comparisonScope, comparisonInput);
+    const answer = `${"A long answer. ".repeat(400)}The end.`;
+    for (const row of f.state().rows) row.usedTokens = 10 * DELEGATION_LIMITS.reservationTokens;
+    for (const { runId } of comparison.results) await f.complete(runId, answer);
+    const result = await readComparison(f.prisma, comparisonScope, comparison.id);
+    expect(result.status).toBe("completed");
+    expect(result.results.map((row) => row.output)).toEqual([answer, answer]);
+  });
   it("merges only selected outputs as a separate pinned run and transfers the reserved budget", async () => {
     const f = comparisonFixture();
     const comparison = await startComparison(f.deps, comparisonScope, comparisonInput);

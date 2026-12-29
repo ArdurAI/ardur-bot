@@ -89,6 +89,17 @@ export function comparisonFixture(rootPolicy = {}) {
         );
     }),
   });
+  const roomRows = f.tx.delegation.findMany.getMockImplementation()!;
+  f.tx.delegation.findMany.mockImplementation(async (query) => {
+    const runIds = query.where.runId?.in;
+    if (!runIds) return roomRows(query);
+    scoped(query.where);
+    return f
+      .state()
+      .rows.filter(
+        (row) => runIds.includes(row.runId) && query.where.status.in.includes(row.status),
+      );
+  });
   const comparison = {
     findUnique: vi.fn(async ({ where }) => {
       const key = where.spaceId_userId_clientNonce;
@@ -183,13 +194,6 @@ export function comparisonFixture(rootPolicy = {}) {
     run.status = "completed";
     run.startedAt = new Date();
     run.completedAt = new Date();
-    f.state().messages.push({
-      id: `output-${runId}`,
-      runId,
-      role: "bot",
-      blocks: [{ kind: "text", text: output }],
-      seq: 1,
-    });
     await prisma.$transaction((tx) =>
       finishDelegation(tx, run.delegationId, "completed", output, runId),
     );

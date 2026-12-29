@@ -17,6 +17,9 @@ import { AskCard } from "../components/AskCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
 
+/** While answers are still arriving, someone is watching this window. */
+const RUNNING_REFRESH_MS = 3000;
+
 export function ComparePanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useLingui();
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -26,6 +29,10 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
   const [mergePreview, setMergePreview] = useState<ComparisonParticipant | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const settled =
+    comparison !== null &&
+    comparison.status !== "running" &&
+    !["queued", "running"].includes(comparison.merge?.result.status ?? "");
   const refresh = useCallback(async () => {
     const next = await rpc.comparisons.get({ id });
     setComparison(next);
@@ -51,12 +58,12 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
         if (active) setBots(next);
       })
       .catch(() => {});
-    const timer = setInterval(() => void load(), TEAM_REFRESH_MS);
+    const timer = setInterval(() => void load(), settled ? TEAM_REFRESH_MS : RUNNING_REFRESH_MS);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [id, t]);
+  }, [id, settled, t]);
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
