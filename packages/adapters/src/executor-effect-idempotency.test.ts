@@ -3155,6 +3155,29 @@ describe("executor restart journeys without a database", () => {
       vi.useRealTimers();
     }
   });
+  it("marks only the call that failed when a provider reuses its call id", async () => {
+    const f = fixture("reused-call-id");
+    const calls = [
+      ["skill_read", { name: "No such skill" }],
+      ["scratchpad_add", { title: "follow up with design" }],
+      ["scratchpad_add", { title: "" }],
+    ] as const;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      for (const [name, args] of calls) {
+        yield { type: "tool", name, args, executionId: "call_0" };
+        await request.executeTool!(name, args, "call_0").catch(() => undefined);
+      }
+      yield { type: "done", text: "Done" };
+    });
+    await f.run();
+    const { blocks } = f.finalizeRun.mock.calls[0]![0] as unknown as {
+      blocks: MessageBlock[];
+    };
+    expect(blocks.flatMap((block) => (block.kind === "steps" ? block.steps : []))).toEqual([
+      { label: "Skill read", count: 1, failed: 1 },
+      { label: "Scratchpad add", count: 2, failed: 1 },
+    ]);
+  });
   it.each([
     [{ error: "Skill not found." }, { label: "Skill read", count: 1, failed: 1 }],
     [{ content: "Fold in three." }, { label: "Skill read", count: 1 }],
