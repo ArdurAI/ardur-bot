@@ -1193,6 +1193,17 @@ export class GoalReviewConflict extends Error {
   }
 }
 
+/** The owner's own goal can no longer change its board item; not an access failure. */
+export class GoalLinkConflict extends Error {
+  constructor(public readonly reason: "goal-finished" | "delivery-exists") {
+    super(
+      reason === "goal-finished"
+        ? "This goal is finished, so its board item cannot change"
+        : "This goal already has a board delivery, so its board item cannot change",
+    );
+  }
+}
+
 export class GoalBoardDeliveryConflict extends Error {
   constructor(public readonly reason: "revision-changed" | "not-awaiting") {
     super(
@@ -1625,9 +1636,10 @@ export async function linkGoal(prisma: PrismaClient, actor: Actor, raw: GoalLink
         where: { id: input.goalId, spaceId: actor.spaceId, userId: actor.userId },
       });
       if (!goal) throw new IsolationError();
-      if (["accepted", "stopped", "exhausted"].includes(goal.status)) throw new IsolationError();
+      if (["accepted", "stopped", "exhausted"].includes(goal.status))
+        throw new GoalLinkConflict("goal-finished");
       const queued = await tx.goalBoardDelivery.count({ where: { goalId: goal.id } });
-      if (queued) throw new IsolationError();
+      if (queued) throw new GoalLinkConflict("delivery-exists");
       const link = await goalBoardLink(
         tx,
         actor,

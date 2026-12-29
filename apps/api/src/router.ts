@@ -191,6 +191,7 @@ import {
   formatMessagingLinkCode,
   GoalBoardDeliveryConflict,
   GoalConditionSupportError,
+  GoalLinkConflict,
   GoalPlanConflict,
   GoalReviewConflict,
   getBotCommunicationPolicy,
@@ -6779,11 +6780,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 itemId: input.boardItemId,
               })
             : null;
-        return linkGoal(deps.prisma, context.actor, {
-          goalId: input.goalId,
-          boardWorkspaceId: link?.workspaceId ?? null,
-          boardItemId: link?.itemId ?? null,
-        });
+        try {
+          return await linkGoal(deps.prisma, context.actor, {
+            goalId: input.goalId,
+            boardWorkspaceId: link?.workspaceId ?? null,
+            boardItemId: link?.itemId ?? null,
+          });
+        } catch (error) {
+          // The owner's own goal, in a state that no longer takes a link: say so, not "not found".
+          if (error instanceof GoalLinkConflict)
+            throw new ORPCError("CONFLICT", {
+              message: error.message,
+              data: { reason: error.reason },
+            });
+          throw error;
+        }
       }),
       boardDelivery: authed.goals.boardDelivery.handler(async ({ context, input }) => {
         if (!context.actor.isDeploymentOwner || !context.authSessionId)
