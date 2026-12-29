@@ -340,7 +340,13 @@ export const boardContract = {
   graph: oc
     .input(workspaceInput.extend({ rootId: BoardItemIdSchema.optional() }))
     .output(BoardGraphSchema),
-  export: oc.input(workspaceInput).output(z.object({ path: z.string() })),
+  export: oc.input(workspaceInput).output(
+    z.object({
+      path: z.string(),
+      /** The same text the file holds. An older host app does not send it. */
+      content: z.string().optional(),
+    }),
+  ),
   upkeep: oc.input(z.object({})).output(z.object({ enabled: z.boolean() })),
   setUpkeep: oc
     .input(z.object({ enabled: z.boolean() }))

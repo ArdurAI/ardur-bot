@@ -37,6 +37,7 @@ const calls = vi.hoisted(() => ({
   snapshot: vi.fn(),
   show: vi.fn(),
   start: vi.fn(),
+  export: vi.fn(),
 }));
 vi.mock("../../lib/rpc", () => ({
   rpc: { board: calls, goals: { boardResult: vi.fn(async () => null) } },
@@ -882,4 +883,25 @@ it("tells the five new-item fields apart by their column", async () => {
     (field) => node.querySelector(`[id="${field.getAttribute("aria-describedby")}"]`)?.textContent,
   );
   expect(columns).toEqual(["Ready", "In progress", "Blocked", "Deferred", "Done"]);
+});
+it("offers a download when the home sends the export's text, and only the path when it does not", async () => {
+  const file = "/data/board-exports/space/22222222-2222-4222-8222-222222222222.jsonl";
+  const pressExport = (node: HTMLElement) =>
+    act(async () =>
+      [...node.querySelectorAll("button")]
+        .find((button) => button.textContent === "Export")!
+        .click(),
+    );
+  calls.export.mockResolvedValueOnce({ path: file, content: '{"id":"a"}\n' });
+  const node = await render(<Board />);
+  await pressExport(node);
+  const output = node.querySelector("output")!;
+  expect(output.textContent).toContain(file);
+  // The test's translate stand-in keeps only the fixed words of a sentence.
+  expect(output.querySelector("button")?.textContent).toContain("Download");
+
+  calls.export.mockResolvedValueOnce({ path: file });
+  await pressExport(node);
+  expect(node.querySelector("output")!.textContent).toContain(file);
+  expect(node.querySelector("output button")).toBeNull();
 });
