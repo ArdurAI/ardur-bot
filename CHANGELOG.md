@@ -62,7 +62,11 @@ request numbers are in brackets.
   a new one (#453).
 - "Always allow" replaces the rule that asked, so the bot stops asking (#455).
 - When you delete a bot, the skills it learned follow your choice for its memories: kept and
-  switched off, or deleted (#456). The dialog says so (#461).
+  switched off, or deleted (#456). Skills you taught it yourself are deleted with it. The dialog
+  says both (#461).
+- A request can follow a skill's name on the same line, such as "/Fold napkins for six guests".
+  Before, the skill was ignored without a word (#462).
+- When a marketplace, a plugin or a skill is refused, the page says why (#463).
 - Lists of memory documents show what a document is and whose it is instead of a file name, and
   the dashboard calls the shared computer "Team Computer" (#459).
 - The internet switch says when a computer is shared, and how many bots use it (#457).
