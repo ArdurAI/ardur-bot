@@ -31,6 +31,13 @@ const DEFAULT_RECONCILE_INTERVAL_MS = 1_000;
 const DEFAULT_AMBIENT_DEBOUNCE_MS = 15_000;
 const BATCH_SIZE = 20;
 const AMBIENT_BATCH_SIZE = 100;
+const DELEGATED_ANSWER_MAX_AGE_MS = 60 * 60_000;
+const EXTERNAL_ORIGIN_SELECT = {
+  status: true,
+  kind: true,
+  replyThreadId: true,
+  externalConversation: { select: { conversationId: true } },
+} as const;
 const AMBIENT_CONTEXT_MESSAGES = 20;
 const AMBIENT_CONTEXT_MESSAGE_CHARS = 2_000;
 const DEFERRED_RESERVATION_MS = 2 * 60_000;
@@ -677,6 +684,102 @@ export class TeamChatBridge {
       }
     }
     await this.deliverDelegatedReplies(target);
+    await this.deliverDelegatedAnswers(target, now);
+  }
+
+  /**
+   * Another bot's answer comes back as a card in the conversation, without a new turn of the
+   * team bot. The people in the chat saw it being asked, so they get the answer too.
+   */
+  private async deliverDelegatedAnswers(target: TargetBot, now: Date): Promise<void> {
+    const delegations = await this.deps.prisma.delegation.findMany({
+      where: {
+        spaceId: target.spaceId,
+        requesterBotId: target.id,
+        kind: "message",
+        comparisonId: null,
+        status: { in: ["completed", "accepted", "failed"] },
+        // Answers from before an upgrade or a long outage no longer belong in the chat.
+        completedAt: { gte: new Date(now.getTime() - DELEGATED_ANSWER_MAX_AGE_MS) },
+        runId: { not: null },
+        summaryMessageId: { not: null },
+      },
+      orderBy: { completedAt: "asc" },
+      select: {
+        runId: true,
+        parentRunId: true,
+        status: true,
+        actingName: true,
+        summaryMessageId: true,
+      },
+    });
+    if (!delegations.length) return;
+    const pending = new Set(
+      (
+        await this.deps.prisma.run.findMany({
+          where: {
+            id: { in: delegations.flatMap(({ runId }) => runId ?? []) },
+            teamChatMirroredAt: null,
+          },
+          select: { id: true },
+        })
+      ).map(({ id }) => id),
+    );
+    for (const { runId, ...delegation } of delegations) {
+      if (!runId || !pending.has(runId)) continue;
+      const origin = await this.externalOriginOfRun(delegation.parentRunId);
+      // The team bot's own reply goes first.
+      if (origin && ["queueing", "running", "delivering"].includes(origin.status)) continue;
+      // Claimed before sending: prefer a lost answer over a duplicate post.
+      if (!(await this.markTeamChatMirrored(runId))) continue;
+      // Nobody asked for an unprompted message, so its follow-up stays in the app.
+      if (!origin || origin.kind === "ambient") continue;
+      const content = await this.delegatedAnswerText(delegation);
+      if (!content) continue;
+      try {
+        await this.deps.send({
+          conversationId: origin.externalConversation.conversationId,
+          replyThreadId: origin.replyThreadId,
+          content,
+          idempotencyKey: `team-chat-answer:${runId}`,
+        });
+      } catch (error) {
+        getLogger().error("team chat delegated answer could not be sent", error);
+      }
+    }
+  }
+
+  private async delegatedAnswerText(delegation: {
+    status: string;
+    actingName: string;
+    summaryMessageId: string | null;
+  }): Promise<string | null> {
+    if (delegation.status === "failed")
+      return `${delegation.actingName} could not answer. Open Ardur for details.`;
+    const summary = await this.deps.prisma.message.findUnique({
+      where: { id: delegation.summaryMessageId! },
+      select: { blocks: true },
+    });
+    const answer = (Array.isArray(summary?.blocks) ? (summary.blocks as MessageBlock[]) : []).find(
+      (block) => block.kind === "bot_message_received",
+    );
+    if (!answer?.text.trim()) return null;
+    return `${answer.fromBotName}: ${answer.text.trim()}${
+      answer.truncated ? "\n\nOpen Ardur for the full answer." : ""
+    }`;
+  }
+
+  private async externalOriginOfRun(runId: string) {
+    const direct = await this.deps.prisma.externalMessage.findUnique({
+      where: { runId },
+      select: EXTERNAL_ORIGIN_SELECT,
+    });
+    if (direct) return direct;
+    const run = await this.deps.prisma.run.findUnique({
+      where: { id: runId },
+      select: { sourceMessageId: true },
+    });
+    return this.findExternalOrigin(run?.sourceMessageId ?? null);
   }
 
   private async deliverDelegatedReplies(target: TargetBot): Promise<void> {
@@ -745,10 +848,7 @@ export class TeamChatBridge {
       visitedRunIds.add(parentRunId);
       const external = await this.deps.prisma.externalMessage.findUnique({
         where: { runId: parentRunId },
-        select: {
-          replyThreadId: true,
-          externalConversation: { select: { conversationId: true } },
-        },
+        select: EXTERNAL_ORIGIN_SELECT,
       });
       if (external) return external;
       const parent = await this.deps.prisma.run.findUnique({
@@ -760,11 +860,13 @@ export class TeamChatBridge {
     return null;
   }
 
-  private async markTeamChatMirrored(runId: string): Promise<void> {
-    await this.deps.prisma.run.updateMany({
+  /** False when another pass already marked it. */
+  private async markTeamChatMirrored(runId: string): Promise<boolean> {
+    const marked = await this.deps.prisma.run.updateMany({
       where: { id: runId, teamChatMirroredAt: null },
       data: { teamChatMirroredAt: new Date() },
     });
+    return marked.count === 1;
   }
 
   private async evaluateAmbient(now: Date): Promise<void> {
