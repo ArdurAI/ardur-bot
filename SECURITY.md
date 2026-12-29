@@ -13,8 +13,12 @@ Please include:
 - Impact (what an attacker could do)
 - Whether the issue is already public
 
-We will acknowledge your report and work on a fix. Please do not file a public issue for
+We reply within 5 working days, then work on a fix. Please do not file a public issue for
 unfixed vulnerabilities.
+
+## Supported versions
+
+Only the latest release gets security fixes. If you run an older one, update first.
 
 ## Other contact
 
