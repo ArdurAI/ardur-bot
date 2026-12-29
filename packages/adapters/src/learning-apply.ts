@@ -55,6 +55,27 @@ async function rememberCloseFailure(service: BoardService, filingId: string | un
     // The marker stays. The next board tick retries the close.
   }
 }
+/** Another skill has the name. The message is for the person who approves or undoes the change. */
+export class SkillNameTakenError extends Error {
+  constructor() {
+    super("A skill with that name already exists.");
+  }
+}
+/** Frees the name when only a deleted skill has it, and refuses it when another skill uses it. */
+async function claimSkillName(
+  tx: Prisma.TransactionClient,
+  service: MemoryService,
+  owner: Identity,
+  name: string,
+  documentId: string,
+) {
+  await releaseDeletedSkillName(tx, service, owner, name, tx);
+  const row = await tx.agentSkill.findFirst({
+    where: { ...owner, name: { equals: name, mode: "insensitive" } },
+    select: { documentId: true },
+  });
+  if (row && row.documentId !== documentId) throw new SkillNameTakenError();
+}
 /** Shared by Reject's two paths: the row's stored fingerprint and the current one. */
 async function suppressRejectedProposal(
   tx: Prisma.TransactionClient,
@@ -423,7 +444,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     if (proposal.type === "skill") {
       const metadata = doc.deletedAt ? null : parseSkillMd(doc.content);
       if (metadata && "error" in metadata) throw new Error("Review this skill before undoing it.");
-      if (metadata) await releaseDeletedSkillName(tx, memory(), actor, metadata.name, tx);
+      if (metadata) await claimSkillName(tx, memory(), actor, metadata.name, doc.id);
       await tx.agentSkill.updateMany({
         where: { documentId: doc.id, ...actor },
         data: {
@@ -769,7 +790,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         const parsed = parseSkillMd(content);
         if ("error" in parsed) throw new Error("This skill is invalid.");
         // A change can also give an existing skill a new name.
-        await releaseDeletedSkillName(tx, memory(), actor, parsed.name, tx);
+        await claimSkillName(tx, memory(), actor, parsed.name, doc.id);
         if (head)
           await tx.agentSkill.updateMany({
             where: { documentId: head.id, ...actor },
