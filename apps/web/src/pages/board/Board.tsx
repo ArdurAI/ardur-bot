@@ -313,7 +313,7 @@ export function Board({
       if (ticket !== epoch.current) await reload();
       else {
         loadFailed.current = false;
-        setError(errorMessage(e, t`Could not update this item.`));
+        setError(errorMessage(e, t`Could not complete the request.`));
       }
     } finally {
       setBusy(false);

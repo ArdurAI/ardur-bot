@@ -102,7 +102,10 @@ export function AccountSettings({
       .catch((error: unknown) => {
         if (active)
           setSessionError(
-            error instanceof ORPCError && error.code === "FORBIDDEN" ? "sign-in" : "load",
+            error instanceof ORPCError &&
+              (error.code === "FORBIDDEN" || error.code === "UNAUTHORIZED")
+              ? "sign-in"
+              : "load",
           );
       });
     void rpc.account

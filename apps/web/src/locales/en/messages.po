@@ -2840,6 +2840,7 @@ msgid "Could not complete command. Try again."
 msgstr "Could not complete command. Try again."
 
 #: src/components/OllamaSettings.tsx
+#: src/pages/board/Board.tsx
 msgid "Could not complete the request."
 msgstr "Could not complete the request."
 

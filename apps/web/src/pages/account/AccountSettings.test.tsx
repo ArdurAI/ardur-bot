@@ -435,3 +435,9 @@ it("asks for a new sign-in only when the server says so", async () => {
   await click("Retry");
   expect(container.textContent).toContain("Sign in again to manage sessions.");
 });
+
+it("asks for a new sign-in when the session has ended", async () => {
+  api.sessions.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"));
+  await act(async () => root.render(<AccountSettings />));
+  expect(container.textContent).toContain("Sign in again to manage sessions.");
+});
