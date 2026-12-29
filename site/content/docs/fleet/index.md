@@ -36,10 +36,15 @@ Probes are cached for 30 seconds, have time and output limits, and run four at a
 | This Mac | The installed app's own services; otherwise the authenticated host bridge | Host tools and supported pinned native runtimes | Host OS CPU, load, free memory, filesystem | Registered folders remain host-only; portable checkpoints contain the computer home |
 | Existing local Docker/Podman computers | Existing supervisor, selected Unix socket | Existing graphical computer | Engine info and supervisor host statistics | Existing supervisor topology and screen rules apply |
 | Added Docker, OrbStack, Colima, Podman targets | Owner host CLI with socket or saved Docker context | Headless container, terminal, isolated named volume | Engine info plus host statistics; Podman reports host free memory | No graphical screen on these added targets; local VM headroom is bounded by host memory |
-| Remote Docker/Podman | System SSH to the remote engine CLI, or TLS engine endpoint | Headless container and engine-owned volume | Engine info plus SSH host statistics; TLS-only Docker free memory is not reported | The [resolved computer image](/docs/compute-profiles/#decisions-and-boundaries) must already exist on the engine; no automatic pull or build |
+| Remote Docker/Podman | System SSH to the remote engine CLI, or TLS engine endpoint | Headless container and engine-owned volume | Engine info plus SSH host statistics; TLS-only Docker free memory is not reported | The [resolved computer image](/docs/compute-profiles/#decisions-and-boundaries) must already exist on the engine; no automatic pull or build. **Test** names the image when it is missing |
 | kind and existing Kubernetes | Saved context and namespace; existing provider with direct API in development, host `kubectl` transport when packaged | Pod and persistent volume claim | Schedulable-node allocatable minus requests; metrics when available; unknown without the optional capacity ClusterRole | Certificate/token HTTPS kubeconfig, which `make-kubeconfig.sh` writes for [hosted clusters](/docs/compute-profiles/#hosted-clusters-eks-aks-gke); no credential plugins; namespace and storage must exist; no screen/terminal |
 | Linux machine | System SSH; agent, encrypted private key, or Tailscale SSH; optional jump host | Commands, files, interactive terminal, per-computer home | `nproc`, `/proc/loadavg`, `/proc/meminfo`, `df` | Bash, Python 3, SFTP and a verified SSH host key are required |
 | Tailscale peer | Existing host CLI login discovers online Linux peers; added as SSH | Same as SSH | Same as SSH after adding | Tailnet policy and SSH access must already permit the connection; no Tailscale keys are stored |
+
+Before a computer is updated or moved, the app asks its destination whether it can start one. When
+the image is missing or the engine does not answer, nothing is changed: an update or move chosen
+in Settings fails with the reason, and an automatic move is skipped, so the bot answers from the
+computer it has.
 
 Computers shows the host, the local Docker engine, the deployment default when it is neither of
 those, and each saved connection. Clients name these built-in rows in their own language from a

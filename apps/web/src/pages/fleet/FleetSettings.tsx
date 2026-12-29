@@ -244,6 +244,14 @@ export function FleetSettings() {
                 {target.version} · {target.os}
               </p>
             ) : null}
+            {target.missingImages?.base ? (
+              <p className="text-xs text-muted-foreground">
+                <Trans>
+                  Bots cannot start here yet. Pull this image on the engine, then press Test:{" "}
+                  <code className="break-all">{target.missingImages.base}</code>
+                </Trans>
+              </p>
+            ) : null}
             {target.bots.map((bot) => (
               <ComputerLimitsDetails key={bot.id} bot={bot} />
             ))}

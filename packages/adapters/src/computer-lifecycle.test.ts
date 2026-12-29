@@ -2198,6 +2198,59 @@ describe("computer replacement", () => {
     }
   });
 
+  it.each([
+    ["has no image", async () => false, "does not have the Ardur computer image yet"],
+    ["does not answer", () => Promise.reject(new Error("private detail")), "did not answer"],
+  ])("leaves the computer untouched when its destination %s", async (_case, answer, sentence) => {
+    const updateMany = vi.fn();
+    const source = new FakeSandboxProvider();
+    const target = Object.assign(new FakeSandboxProvider(), { canProvision: vi.fn(answer) });
+    const destroy = vi.spyOn(source, "destroy");
+    const exported = vi.spyOn(source, "exportWorkspace");
+    const provision = vi.spyOn(target, "provision");
+    const computer = {
+      id: "computer-1",
+      homeKey: "bot-1",
+      providerRef: "fake:bot-1",
+      kind: "docker",
+      scope: "dedicated",
+      state: "running",
+      connectionId: null,
+      imageProfile: "developer",
+      networkEgress: true,
+      controlLeaseId: null,
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+      maintenanceId: null,
+    };
+    const move = replaceComputer(
+      {
+        prisma: {
+          computer: { findUniqueOrThrow: vi.fn(async () => computer), updateMany },
+          run: { findFirst: vi.fn(async () => null) },
+        } as unknown as PrismaClient,
+        sandbox: source,
+        home: {} as AgentHomeStore,
+        jobs: {} as JobPublisher,
+        events: {} as ThreadEvents,
+      },
+      "computer-1",
+      "update",
+      context,
+      "none",
+      undefined,
+      { connectionId: "remote" },
+      target,
+    );
+    await expect(move).rejects.toThrow(sentence);
+    await expect(move).rejects.not.toThrow("private detail");
+    expect(target.canProvision).toHaveBeenCalledWith(
+      { imageProfile: "developer", connectionId: "remote", providerKind: "docker" },
+      expect.any(Object),
+    );
+    for (const untouched of [updateMany, destroy, exported, provision])
+      expect(untouched).not.toHaveBeenCalled();
+  });
+
   it("rejects replacement while another team bot holds the computer", async () => {
     const prisma = {
       computer: {

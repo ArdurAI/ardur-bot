@@ -2,6 +2,7 @@ import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { choosePlacement, PlacementSettingsSchema } from "@ardurbot/contracts/fleet";
 import { appendEventInTransaction, createThreadMessageInTransaction, Prisma } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
+import { assertCanProvision, ComputerDestinationError } from "../computer-connections.js";
 import { ComputerBusyError, replaceComputer } from "../computer-lifecycle.js";
 import type { FleetCatalog } from "./catalog.js";
 import { fleetComputerTargetId } from "./catalog.js";
@@ -99,6 +100,32 @@ export async function placeRunComputer(
     )
   )
     return true;
+  signal.throwIfAborted();
+  const target = candidates.find((target) => target.id === decision.targetId)!;
+  // Neither ask for nor start a move that cannot work: the bot stays where it is and answers.
+  try {
+    await assertCanProvision(
+      await catalog.placementTarget(family, target, context),
+      {
+        imageProfile: computer.imageProfile as "base" | "developer",
+        connectionId: decision.connectionId,
+      },
+      context,
+    );
+  } catch (error) {
+    signal.throwIfAborted();
+    getLogger().warn("computer.placement.destination.unavailable", {
+      runId,
+      computerId: computer.id,
+      targetId: target.id,
+      reason: error instanceof ComputerDestinationError ? error.message : "unavailable",
+    });
+    await deps.prisma.run.updateMany({
+      where: ownedRun,
+      data: { placement: { ...decision, status: "skipped" } },
+    });
+    return true;
+  }
   const unapproved = owners.filter((bot) => !bot.moveAutomatically && !bot.placementConsent);
   if (unapproved.length) {
     const requested = await deps.prisma.$transaction(async (tx) => {
@@ -163,7 +190,6 @@ export async function placeRunComputer(
     return false;
   }
   signal.throwIfAborted();
-  const target = candidates.find((target) => target.id === decision.targetId)!;
   const reason = `Moved to ${target.name}: ${decision.reason}`;
   let updateId: string | null;
   try {
@@ -328,14 +354,22 @@ export async function placeRunComputer(
     if (committed) await deps.events.notify(run.threadId, committed.seq).catch(() => undefined);
     return committed !== null;
   } catch (error) {
+    // The destination went away after the look above. Nothing was changed, so the turn goes on.
+    const unchanged = error instanceof ComputerDestinationError;
+    getLogger().warn("computer.placement.failed", {
+      runId,
+      computerId: computer.id,
+      error: error instanceof Error ? error.name : "unknown",
+    });
     await deps.prisma.computerUpdate.updateMany({
       where: { id: updateId, status: "running" },
-      data: { status: "failed" },
+      data: { status: "failed", ...(unchanged ? { failureReason: error.message } : {}) },
     });
     await deps.prisma.run.updateMany({
       where: ownedRun,
-      data: { placement: { ...decision, status: "failed" } },
+      data: { placement: { ...decision, status: unchanged ? "skipped" : "failed" } },
     });
+    if (unchanged) return true;
     // The executor finalizes this failure with its normal task/event transaction.
     throw error;
   } finally {

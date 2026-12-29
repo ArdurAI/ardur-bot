@@ -123,6 +123,12 @@ export const FleetReachabilityReasonSchema = z.enum([
   "not-reachable",
 ]);
 export type FleetReachabilityReason = z.infer<typeof FleetReachabilityReasonSchema>;
+/** Computer images an engine lacks, by profile. An absent profile is present or was not checked. */
+export const MissingComputerImagesSchema = z.object({
+  base: z.string().optional(),
+  developer: z.string().optional(),
+});
+export type MissingComputerImages = z.infer<typeof MissingComputerImagesSchema>;
 export const FleetTargetSchema = /* @__PURE__ */ (() =>
   z.object({
     id: z.string(),
@@ -142,6 +148,7 @@ export const FleetTargetSchema = /* @__PURE__ */ (() =>
     capacity: CapacitySnapshotSchema,
     version: z.string().optional(),
     os: z.string().optional(),
+    missingImages: MissingComputerImagesSchema.optional(),
     endpoint: z.string().optional(),
     context: z.string().optional(),
     ssh: SshSettingsSchema.optional(),

@@ -68,8 +68,9 @@ test("Computers shows fleet capacity, placement and move consent", async ({ page
     id: "container",
     name: "Sandbox",
     kind: "docker",
+    missingImages: { base: "registry.example.invalid/computer:1" },
     bots: [{ id: "sandbox-builder", name: "Sandbox builder" }],
-  });
+  } as (typeof targets)[number]);
   await page.route("**/rpc/computer/status", (route) =>
     route.fulfill({
       json: {
@@ -198,6 +199,9 @@ test("Computers shows fleet capacity, placement and move consent", async ({ page
   await expect(refusedRow).not.toContainText("Memory not reported");
   await refusedRow.getByRole("button", { name: "Test" }).click();
   await expect(refusedRow).toContainText("Engine not running");
+  await expect(fleet.locator('[data-fleet-target="container"]')).toContainText(
+    "Bots cannot start here yet. Pull this image on the engine, then press Test: registry.example.invalid/computer:1",
+  );
   await fleet.getByText("Sandbox builder", { exact: true }).click();
   await expect(fleet.getByText("Applied limits", { exact: true })).toBeVisible();
   await expect(fleet.getByText("512 MiB", { exact: true })).toBeVisible();

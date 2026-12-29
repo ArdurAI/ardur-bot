@@ -4,7 +4,7 @@ import {
 } from "@ardurbot/contracts";
 import { getLogger } from "@ardurbot/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MissingComputerProviderError } from "./computer-connections.js";
+import { ComputerDestinationError, MissingComputerProviderError } from "./computer-connections.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { replaceComputer } from "./computer-lifecycle.js";
 import {
@@ -284,6 +284,19 @@ describe("background computer maintenance", () => {
     });
     expect(computerUpdateView(row).failureReason).toBe(row.failureReason);
   });
+  it.each(["image-missing", "unreachable"] as const)(
+    "tells the person why a move to a computer that is %s did not start",
+    async (reason) => {
+      const { row, deps } = fixture();
+      replacement.mockRejectedValueOnce(
+        new ComputerDestinationError(reason, { cause: new Error("provider-private-detail") }),
+      );
+      await performComputerUpdate(deps, row.id);
+      expect(row.status).toBe("failed");
+      expect(computerUpdateView(row).failureReason).toContain("Nothing was changed.");
+      expect(JSON.stringify(row)).not.toContain("provider-private-detail");
+    },
+  );
   it("republishes queued intent after an enqueue failure", async () => {
     const { row, deps, jobs } = fixture();
     jobs.enqueue.mockRejectedValueOnce(new Error("offline"));

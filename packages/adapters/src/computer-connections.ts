@@ -129,6 +129,41 @@ export class MissingComputerProviderError extends Error {
   }
 }
 
+/** The chosen computer cannot take the bot yet. Thrown before the current one is touched. */
+export class ComputerDestinationError extends Error {
+  constructor(reason: "image-missing" | "unreachable", options?: ErrorOptions) {
+    super(
+      reason === "image-missing"
+        ? "The chosen computer does not have the Ardur computer image yet. Nothing was changed. Pull the image there, then try again. Test it in Settings, Computers to see which image it needs."
+        : "The chosen computer did not answer. Nothing was changed. Test it in Settings, Computers, then try again.",
+      options,
+    );
+    this.name = "ComputerDestinationError";
+  }
+}
+
+const DESTINATION_CHECK_MS = 20_000;
+
+/** Ask before anything is removed: a computer must never be given up for one that cannot start. */
+export async function assertCanProvision(
+  provider: SandboxProvider,
+  request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+  context: AdapterContext,
+) {
+  if (!provider.canProvision) return;
+  let ready: boolean;
+  try {
+    ready = await provider.canProvision(request, {
+      ...context,
+      signal: AbortSignal.any([context.signal, AbortSignal.timeout(DESTINATION_CHECK_MS)]),
+    });
+  } catch (error) {
+    context.signal.throwIfAborted();
+    throw new ComputerDestinationError("unreachable", { cause: error });
+  }
+  if (!ready) throw new ComputerDestinationError("image-missing");
+}
+
 export class ConnectedSandboxProvider implements SandboxProvider {
   readonly terminal: TerminalProvider;
   constructor(
@@ -192,6 +227,14 @@ export class ConnectedSandboxProvider implements SandboxProvider {
     return (
       (await this.owner(computer, context)).supportsNetworkEgress?.(computer, context) ?? false
     );
+  }
+  async canProvision(...args: Parameters<NonNullable<SandboxProvider["canProvision"]>>) {
+    const [request, context] = args;
+    const provider = await this.owner(
+      { connectionId: request.connectionId, kind: request.providerKind },
+      context,
+    );
+    return (await provider.canProvision?.(request, context)) ?? true;
   }
   async provision(request: Parameters<SandboxProvider["provision"]>[0], context: AdapterContext) {
     const provider = await this.owner(

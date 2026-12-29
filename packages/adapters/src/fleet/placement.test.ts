@@ -3,6 +3,7 @@ import { unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { Prisma, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { answerRunInput } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
+import { ComputerDestinationError } from "../computer-connections.js";
 import { createRunSecretWriter } from "../run-secret.js";
 import { EncryptedSecretStore } from "../secrets.js";
 import type { FleetCatalog } from "./catalog.js";
@@ -319,6 +320,50 @@ it("asks before the first move and leaves the computer untouched", async () => {
     expect.objectContaining({ data: expect.objectContaining({ status: "waiting_input" }) }),
   );
 });
+it.each([true, false])(
+  "neither asks for nor starts a move to a computer that cannot start one, approved = %s",
+  async (approved) => {
+    for (const answer of [async () => false, () => Promise.reject(new Error("private detail"))]) {
+      const f = fixture(approved);
+      const canProvision = vi.fn(answer);
+      Object.assign(f.targetSandbox, { canProvision });
+      expect(await placeRunComputer(f.deps, f.catalog, "run", new AbortController().signal)).toBe(
+        true,
+      );
+      expect(canProvision).toHaveBeenCalledWith(
+        { imageProfile: "base", connectionId: "remote" },
+        expect.any(Object),
+      );
+      expect(replace).not.toHaveBeenCalled();
+      expect(f.prisma.bot.update).not.toHaveBeenCalled();
+      expect(f.prisma.computerUpdate.create).not.toHaveBeenCalled();
+      expect(f.prisma.run.updateMany).toHaveBeenCalledOnce();
+      expect(f.prisma.run.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { placement: expect.objectContaining({ status: "skipped" }) },
+        }),
+      );
+    }
+  },
+);
+it("answers from the computer it has when the destination goes away before the move", async () => {
+  const f = fixture(true);
+  const error = new ComputerDestinationError("unreachable");
+  replace.mockRejectedValueOnce(error);
+  expect(await placeRunComputer(f.deps, f.catalog, "run", new AbortController().signal)).toBe(true);
+  expect(f.prisma.computerUpdate.updateMany).toHaveBeenCalledWith({
+    where: { id: "move", status: "running" },
+    data: { status: "failed", failureReason: error.message },
+  });
+  expect(f.prisma.run.updateMany).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      data: { placement: expect.objectContaining({ status: "skipped" }) },
+    }),
+  );
+  expect(f.prisma.computer.updateMany).toHaveBeenLastCalledWith(
+    expect.objectContaining({ data: { maintenanceId: null } }),
+  );
+});
 it("preserves the first consent request when two bots share a computer", async () => {
   const f = fixture();
   const peer = { ...f.computer.bots[0]!, id: "peer" };
@@ -418,7 +463,6 @@ it("skips an automatic move without a computer update when Settings changed the 
   });
   expect(await placeRunComputer(f.deps, f.catalog, "run", new AbortController().signal)).toBe(true);
   expect(replace).not.toHaveBeenCalled();
-  expect(f.catalog.placementTarget).not.toHaveBeenCalled();
   expect(f.prisma.computerUpdate.create).not.toHaveBeenCalled();
   expect(f.prisma.computerUpdate.updateMany).not.toHaveBeenCalled();
   expect(f.prisma.computer.updateMany).not.toHaveBeenCalled();

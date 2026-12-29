@@ -193,6 +193,44 @@ it("uses the connection's image and names a missing one instead of pulling", asy
     false,
   );
 });
+it("answers whether it can start a computer, and names missing images in its test", async () => {
+  const image = "registry.example/private/computer:1";
+  const developerImage = "registry.example/private/computer:1-developer";
+  let missing = [image, developerImage];
+  let failure = "";
+  const run = vi.fn(async (_name: string, args: string[]) => {
+    const absent = args.includes("image") && missing.some((name) => args.includes(name));
+    const stderr = failure || (absent ? "Error: No such image" : "");
+    return {
+      code: stderr ? 1 : 0,
+      stdout: Buffer.from(args.includes("info") ? JSON.stringify({ OSType: "linux" }) : ""),
+      stderr: Buffer.from(stderr),
+    };
+  });
+  const provider = new FleetDockerSandboxProvider(
+    ComputerConnectionSettingsSchema.parse({
+      engine: "docker",
+      endpoint: "unix:///fixture/engine.sock",
+      standardImage: image,
+      developerImage,
+    }),
+    { run, start: vi.fn() } as FleetProcess,
+  );
+  await expect(provider.canProvision({}, context)).resolves.toBe(false);
+  expect((await provider.test(context)).missingImages).toEqual({
+    base: image,
+    developer: developerImage,
+  });
+  missing = [developerImage];
+  await expect(provider.canProvision({ imageProfile: "base" }, context)).resolves.toBe(true);
+  await expect(provider.canProvision({ imageProfile: "developer" }, context)).resolves.toBe(false);
+  expect((await provider.test(context)).missingImages).toEqual({ developer: developerImage });
+  failure = "Cannot connect to the Docker daemon";
+  await expect(provider.canProvision({}, context)).rejects.toThrow("engine-not-running");
+  expect(run.mock.calls.every(([, args]) => args.includes("image") || args.includes("info"))).toBe(
+    true,
+  );
+});
 
 function mockEngineWithContainer(existingImage: string, running = true) {
   const name = `ardurbot-${fleetComputerKey(context.spaceId, "bot").slice(0, 40)}`;
