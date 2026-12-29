@@ -32,12 +32,16 @@ describe("changedBotAccess", () => {
 });
 
 describe("restoredBotAccess", () => {
-  it("brings back the limit a bot had when it was switched off", () => {
-    expect(restoredBotAccess("bot", [{ ...off, toolIds: ["read"] }])).toEqual(custom("read"));
+  it.each([
+    ["some tools", { ...off, toolIds: ["read"] }, ["read"], false],
+    ["no tools", { ...off, needsReview: true }, [], true],
+    ["no tools, still on when the window opened", custom(), [], false],
+  ])("brings back a limit to %s", (_name, before, toolIds, needsReview) => {
+    expect(restoredBotAccess("bot", [before])).toEqual({ ...custom(...toolIds), needsReview });
   });
 
   it("gives a bot without a limit the tools of the space", () => {
-    expect(restoredBotAccess("bot", [off])).toEqual(inherit);
-    expect(restoredBotAccess("bot", [])).toEqual(inherit);
+    expect(restoredBotAccess("bot", [off])).toEqual({ ...inherit, needsReview: false });
+    expect(restoredBotAccess("bot", [])).toEqual({ ...inherit, needsReview: false });
   });
 });

@@ -33,10 +33,17 @@ export function changedBotAccess(
     }));
 }
 
-/** What a bot gets when its checkbox is ticked: its own limit, if it had one when switched off. */
+/**
+ * What a bot gets when its checkbox is ticked: its own limit, if it had one when switched off.
+ * A limit without tools is one too. When it waits for a review, the window asks for it.
+ */
 export function restoredBotAccess(botId: string, loaded: readonly BotAccess[]) {
   const before = loaded.find((entry) => entry.botId === botId);
-  return before && before.access !== "inherit" && before.toolIds.length > 0
-    ? { botId, access: "custom" as const, toolIds: before.toolIds }
-    : { botId, access: "inherit" as const, toolIds: [] };
+  const needsReview = before?.needsReview ?? false;
+  const limited =
+    before?.access === "custom" ||
+    (before?.access === "none" && (needsReview || before.toolIds.length > 0));
+  return limited
+    ? { botId, access: "custom" as const, toolIds: before.toolIds, needsReview }
+    : { botId, access: "inherit" as const, toolIds: [], needsReview };
 }

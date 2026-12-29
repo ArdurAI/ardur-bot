@@ -287,12 +287,14 @@ export function IntegrationManage({
                         setSaved(false);
                         setOverrides((current) => [
                           ...current.filter((entry) => entry.botId !== bot.id),
-                          {
-                            ...(checked
-                              ? restoredBotAccess(bot.id, grants)
-                              : { botId: bot.id, access: "none" as const, toolIds: [] }),
-                            needsReview: false,
-                          },
+                          checked
+                            ? restoredBotAccess(bot.id, grants)
+                            : {
+                                botId: bot.id,
+                                access: "none",
+                                toolIds: [],
+                                needsReview: false,
+                              },
                         ]);
                       }}
                     />
