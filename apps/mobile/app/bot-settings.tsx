@@ -31,7 +31,7 @@ import { useI18n } from "../lib/i18n";
 import { loadLearning } from "../lib/learning";
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
-import { RpcError } from "../lib/rpc-error";
+import { errorMessage, RpcError } from "../lib/rpc-error";
 import { useCanRun } from "../lib/use-can-run";
 
 type BotSettingsRecord = MobileBot & {
@@ -122,7 +122,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
         setThinkingLevel(next.thinkingLevel ?? "");
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : t("Could not load bot"));
+        if (active) setError(errorMessage(err, t("Could not load bot")));
       });
     return () => {
       active = false;
@@ -147,7 +147,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
       .catch((err) => {
         if (!active) return;
         setModelMetaReady(false);
-        setModelMetaError(err instanceof Error ? err.message : t("Could not load model settings"));
+        setModelMetaError(errorMessage(err, t("Could not load model settings")));
       });
     return () => {
       active = false;
@@ -434,7 +434,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           // Keep the conflict message; the owner can retry Save or leave.
         }
       } else {
-        setError(err instanceof Error ? err.message : t("Could not save bot"));
+        setError(errorMessage(err, t("Could not save bot")));
       }
     } finally {
       setPending(false);

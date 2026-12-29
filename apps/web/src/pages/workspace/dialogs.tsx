@@ -12,6 +12,7 @@ import {
 } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import type { EditorSelection } from "./editor";
 import { quickMatches, scanFiles } from "./files-model";
 
@@ -157,11 +158,7 @@ export function AskBot({
             void onSend(botId, instruction)
               .then(onClose)
               .catch((error) =>
-                setError(
-                  error instanceof Error
-                    ? error.message
-                    : t`This action could not finish; try again.`,
-                ),
+                setError(errorMessage(error, t`This action could not finish; try again.`)),
               )
               .finally(() => setBusy(false));
           }}

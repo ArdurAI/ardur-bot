@@ -10,6 +10,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { desktopBridge } from "../lib/desktop";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 export function HostComputerPrompt({ initialMe }: { initialMe?: Me }) {
@@ -48,7 +49,7 @@ export function HostComputerPrompt({ initialMe }: { initialMe?: Me }) {
       await rpc.deployment.update({ computerHost });
       setOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save that choice`);
+      setError(errorMessage(err, t`Could not save that choice`));
     } finally {
       setPending(false);
     }
@@ -82,7 +83,11 @@ export function HostComputerPrompt({ initialMe }: { initialMe?: Me }) {
             </span>
           </DialogDescription>
         </DialogHeader>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <div className="flex flex-col gap-2">
           <Button
             variant="outline"

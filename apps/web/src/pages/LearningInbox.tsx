@@ -108,7 +108,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
   useEffect(() => {
     let active = true;
     void load().catch(() => {
-      if (active) setError(t`Could not update learning. Try again.`);
+      if (active) setError(t`Could not load learning. Try again.`);
     });
     const timer = window.setInterval(() => {
       if (!document.hidden && !busyRef.current) void load().catch(() => undefined);

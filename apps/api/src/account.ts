@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Auth } from "@ardurbot/auth";
-import { accountSessions } from "@ardurbot/auth";
+import { accountSessions, SignInAgainError } from "@ardurbot/auth";
 import type { AccountProfileInput, AccountSettings, Actor, LocalDevice } from "@ardurbot/contracts";
 import {
   AccountInstructionsInputSchema,
@@ -17,6 +17,16 @@ import type { createRemoteDevices } from "./remote-devices.js";
 function owner(actor: Actor) {
   if (!actor.isDeploymentOwner) throw new ORPCError("FORBIDDEN");
 }
+/** Tell people to sign in again when that helps; any other failure stays a server error. */
+async function namedSignIn<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (error instanceof SignInAgainError)
+      throw new ORPCError("FORBIDDEN", { message: error.message });
+    throw error;
+  }
+}
 export function createAccountService(deps: {
   prisma: PrismaClient;
   auth: Auth;
@@ -32,7 +42,13 @@ export function createAccountService(deps: {
     return !!member && ["owner", "admin"].includes(member.role);
   }
   return {
-    sessions,
+    sessions: {
+      list: (userId: string, headers: Headers) => namedSignIn(sessions.list(userId, headers)),
+      revoke: (userId: string, headers: Headers, id: string) =>
+        namedSignIn(sessions.revoke(userId, headers, id)),
+      revokeOthers: (userId: string, headers: Headers) =>
+        namedSignIn(sessions.revokeOthers(userId, headers)),
+    },
     async get(actor: Actor): Promise<AccountSettings> {
       const [user, space, host, canEdit] = await Promise.all([
         prisma.user.findUniqueOrThrow({ where: { id: actor.userId } }),

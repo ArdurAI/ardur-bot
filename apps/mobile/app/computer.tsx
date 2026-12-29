@@ -29,6 +29,7 @@ import {
 import { createComputerRefresh } from "../lib/computer-refresh";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function Computer() {
   const { t } = useI18n();
@@ -70,7 +71,7 @@ export default function Computer() {
         onStatus: setComputer,
         onScreen: setScreenUrl,
         onReady: () => setReadyBotId(botId ?? null),
-        onInitialError: (err) => setError(err instanceof Error ? err.message : String(err)),
+        onInitialError: (err) => setError(errorMessage(err, t("Could not open computer"))),
       }),
     [botId],
   );
@@ -116,7 +117,7 @@ export default function Computer() {
       return true;
     } catch (err) {
       if (!action.isActive()) return false;
-      setError(err instanceof Error ? err.message : t("Could not open computer"));
+      setError(errorMessage(err, t("Could not open computer")));
       throw err;
     } finally {
       if (action.isActive() && showBooting) setBootingCount((count) => count - 1);
@@ -197,7 +198,7 @@ export default function Computer() {
       await action.refresh();
     } catch (err) {
       if (!action.isActive()) return;
-      setError(err instanceof Error ? err.message : t("Could not switch computer"));
+      setError(errorMessage(err, t("Could not switch computer")));
     } finally {
       if (action.isActive()) setSwitchingCount((count) => count - 1);
       action.finish();

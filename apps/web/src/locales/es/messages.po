@@ -2840,6 +2840,7 @@ msgid "Could not complete command. Try again."
 msgstr ""
 
 #: src/components/OllamaSettings.tsx
+#: src/pages/board/Board.tsx
 msgid "Could not complete the request."
 msgstr ""
 
@@ -3031,6 +3032,10 @@ msgstr ""
 msgid "Could not load data"
 msgstr "No se pudieron cargar los datos"
 
+#: src/pages/ModelDestinations.tsx
+msgid "Could not load destinations; reload the page."
+msgstr ""
+
 #: src/components/integrations/catalog/ResourcePicker.tsx
 msgid "Could not load destinations."
 msgstr ""
@@ -3052,6 +3057,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "No se pudieron cargar las integraciones"
+
+#: src/pages/LearningInbox.tsx
+msgid "Could not load learning. Try again."
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not load MCP servers"
@@ -3092,6 +3101,10 @@ msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
 msgid "Could not load server diagnostics."
+msgstr ""
+
+#: src/pages/account/AccountSettings.tsx
+msgid "Could not load sessions."
 msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
@@ -3219,6 +3232,10 @@ msgstr ""
 
 #: src/pages/system/SystemPage.tsx
 msgid "Could not read system settings; try again."
+msgstr ""
+
+#: src/lib/tts.ts
+msgid "Could not read this aloud"
 msgstr ""
 
 #: src/pages/MemoryImportExport.tsx
@@ -3394,9 +3411,11 @@ msgid "Could not send reset email"
 msgstr "No se pudo enviar el correo de restablecimiento"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "No se pudo enviar eso"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr ""
@@ -4546,10 +4565,6 @@ msgstr ""
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr ""
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "No se pudo enviar el mensaje"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"

@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
 import { rpc, selectSpace } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function NewSpace() {
   const { t } = useI18n();
@@ -30,7 +31,7 @@ export default function NewSpace() {
       router.dismissAll();
       router.replace("/");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Could not create space"));
+      setError(errorMessage(reason, t("Could not create space")));
       setPending(false);
     }
   }

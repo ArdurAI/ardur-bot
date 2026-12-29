@@ -37,7 +37,7 @@ import {
   MESSAGE_REACTIONS,
   normalizeCreateBotProfile,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
+import type { ComposerActionId, ComposerMention, ComposerSkill, SendAttempt } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
   applyChiefReceipt,
@@ -48,6 +48,7 @@ import {
   composerSkills,
   coordinationBlock,
   cronFromPreset,
+  forgetChangedSend,
   groupBotsForSidebar,
   inferAttachmentMimeType,
   isActive,
@@ -57,6 +58,7 @@ import {
   isRunTerminalEvent,
   isToolActivityBlock,
   mentionChipKey,
+  newClientNonce,
   projectMessageReactions,
   reorderBotTo,
   resolveComposerSendPlan,
@@ -64,6 +66,7 @@ import {
   rpcErrorMessage,
   runThreadSubscription,
   searchHitThreadTarget,
+  sendAttempt,
   serializeComposerPrompt,
   speechFromBlocks,
   userVisibleMessages,
@@ -202,6 +205,7 @@ import {
   workingBotsWithoutVisibleActivity,
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
+import { actionMessage, errorMessage } from "../lib/orpc-action-message";
 import {
   isFileDrag,
   isFilePaste,
@@ -2469,7 +2473,7 @@ export function ShellPage({
           ? activeGroupId.current === groupId
           : activeBotId.current === botId;
         if (!stillHere) return;
-        setSendError(error instanceof Error ? error.message : t`Could not update reaction`);
+        setSendError(actionMessage(error, t`Could not update reaction`));
       }
     },
     [t],
@@ -2503,11 +2507,18 @@ export function ShellPage({
     revokePendingAttachmentPreviews([attachment]);
     setPendingAttachments((current) => current.filter((item) => item.id !== attachment.id));
   }, []);
+  // Kept after a failed send, so sending the restored message again cannot store it twice or
+  // start its routines twice. The key is null once the person has changed the message.
+  const failedSend = useRef<SendAttempt | null>(null);
+  const forgetFailedSend = useCallback((mentions: ComposerMention[]) => {
+    failedSend.current = forgetChangedSend(failedSend.current, mentions);
+  }, []);
+  /** Resolves to false when the message was not sent, so the composer can put it back. */
   const sendMessage = useCallback(
-    async (text: string, mentions: ComposerMention[] = []) => {
+    async (text: string, mentions: ComposerMention[] = []): Promise<boolean> => {
       const initialBotTarget = activeBotId.current;
       const initialGroupTarget = activeGroupId.current;
-      if ((!initialBotTarget && !initialGroupTarget) || sending) return;
+      if ((!initialBotTarget && !initialGroupTarget) || sending) return false;
       const originThreadKey = initialGroupTarget ?? initialBotTarget;
       const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
       const plan = resolveComposerSendPlan({
@@ -2515,13 +2526,26 @@ export function ShellPage({
         mentions,
         hasAttachments: attachments.length > 0,
       });
-      if (plan.isNoOp) return;
+      if (plan.isNoOp) return false;
       const reroutedToGroup = Boolean(
         plan.rerouteGroupId && plan.rerouteGroupId !== initialGroupTarget,
       );
       const groupTarget = plan.rerouteGroupId ?? initialGroupTarget;
       const botTarget = reroutedToGroup ? undefined : initialBotTarget;
       const trimmed = plan.trimmed;
+      const sendKey = JSON.stringify([
+        groupTarget ?? botTarget,
+        trimmed,
+        plan.mentionPayload,
+        attachments.map((attachment) => attachment.id),
+        activeReplyTarget?.id,
+        activeReplyQuote,
+      ]);
+      const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+      const { nonce: clientNonce, routineNonces } = attempt;
+      const keepFailedSend = () => {
+        failedSend.current = attempt;
+      };
       setSending(true);
       setSendError(null);
       const dropDelayedSetup = () => {
@@ -2532,17 +2556,17 @@ export function ShellPage({
       };
       try {
         if (plan.shouldRunRoutines) {
-          const sendNonce = newClientNonce();
           await Promise.all(
             plan.routineIds.map((routineId) =>
               rpc.routines.testRun({
                 routineId,
-                clientNonce: `routine-mention:${sendNonce}:${routineId}`,
+                clientNonce: `routine-mention:${routineNonces[routineId]}:${routineId}`,
               }),
             ),
           );
         }
         if (!plan.shouldSend) {
+          failedSend.current = null;
           dropDelayedSetup();
           clearReply();
           revokePendingAttachmentPreviews(attachments);
@@ -2552,20 +2576,22 @@ export function ShellPage({
           setAttachmentNotice(null);
           if (reroutedToGroup && groupTarget) {
             navigate(`/app/g/${groupTarget}`);
-            return;
+            return true;
           }
           if (groupTarget && activeGroupId.current === groupTarget) {
             void refreshGroupThreadRef.current(groupTarget).catch(() => undefined);
           } else if (botTarget && activeBotId.current === botTarget) {
             void refreshThreadRef.current(botTarget).catch(() => undefined);
           }
-          return;
+          return true;
         }
         const artifactIds: string[] = [];
         for (const pending of attachments) {
           const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
           if (!mimeType) {
-            throw new Error(t`Unsupported file type: ${pending.file.name}`);
+            keepFailedSend();
+            setSendError(t`Unsupported file type: ${pending.file.name}`);
+            return false;
           }
           const contentBase64 = await readFileAsBase64(pending.file);
           const artifact = await rpc.artifacts.create(
@@ -2575,7 +2601,6 @@ export function ShellPage({
           );
           artifactIds.push(artifact.id);
         }
-        const clientNonce = newClientNonce();
         if (groupTarget) {
           const sent = await rpc.threads.send({
             groupId: groupTarget,
@@ -2613,6 +2638,7 @@ export function ShellPage({
             );
           }
         }
+        failedSend.current = null;
         dropDelayedSetup();
         clearReply();
         revokePendingAttachmentPreviews(attachments);
@@ -2623,7 +2649,7 @@ export function ShellPage({
         void refreshBots().catch(() => undefined);
         if (reroutedToGroup && groupTarget) {
           navigate(`/app/g/${groupTarget}`);
-          return;
+          return true;
         }
         if (groupTarget && activeGroupId.current === groupTarget) setAttachmentNotice(null);
         if (botTarget && activeBotId.current === botTarget) setAttachmentNotice(null);
@@ -2631,14 +2657,18 @@ export function ShellPage({
         // or report a stored message as a failed submission.
         if (groupTarget) void refreshGroupThreadRef.current(groupTarget).catch(() => undefined);
         else if (botTarget) void refreshThreadRef.current(botTarget).catch(() => undefined);
+        return true;
       } catch (error) {
+        keepFailedSend();
+        const message = actionMessage(error, t`Could not send your message; try again.`);
         if (reroutedToGroup && groupTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to send message`);
+          setSendError(message);
         } else if (groupTarget && activeGroupId.current === groupTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to send message`);
+          setSendError(message);
         } else if (botTarget && activeBotId.current === botTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to send message`);
+          setSendError(message);
         }
+        return false;
       } finally {
         setSending(false);
       }
@@ -2663,7 +2693,7 @@ export function ShellPage({
           await rpc.threads.stop({ groupId: groupTarget });
         } catch (error) {
           if (activeGroupId.current === groupTarget) {
-            setSendError(error instanceof Error ? error.message : t`Failed to stop`);
+            setSendError(actionMessage(error, t`Failed to stop`));
           }
           return;
         }
@@ -2682,7 +2712,7 @@ export function ShellPage({
         await rpc.threads.stop({ botId: botTarget });
       } catch (error) {
         if (activeBotId.current === botTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to stop`);
+          setSendError(actionMessage(error, t`Failed to stop`));
         }
         return;
       }
@@ -2930,7 +2960,7 @@ export function ShellPage({
       if (!stillThisBoot() || !stillThisBot()) return;
       dispatchComputerError({
         type: "operation-failed",
-        message: error instanceof Error ? error.message : t`Could not take control`,
+        message: errorMessage(error, t`Could not take control`),
         code: errorDataCode(error),
       });
       throw error;
@@ -4201,6 +4231,7 @@ export function ShellPage({
               onAttachmentPick={onAttachmentPick}
               onRemoveAttachment={removeAttachment}
               onSend={sendMessage}
+              onDraftChange={forgetFailedSend}
               onStop={stopRun}
               onVoice={
                 !inGroup && active
@@ -4716,9 +4747,7 @@ export function ShellPage({
                       ) {
                         return;
                       }
-                      setRoutineError(
-                        error instanceof Error ? error.message : t`Could not save routine`,
-                      );
+                      setRoutineError(errorMessage(error, t`Could not save routine`));
                       return;
                     } finally {
                       routineSavePending.current = false;
@@ -4745,9 +4774,7 @@ export function ShellPage({
                       await refreshThread(targetBotId);
                     } catch (error) {
                       if (activeBotId.current === targetBotId) {
-                        setRoutineError(
-                          error instanceof Error ? error.message : t`Could not run routine`,
-                        );
+                        setRoutineError(errorMessage(error, t`Could not run routine`));
                       }
                     } finally {
                       routineRunPending.current = false;
@@ -5275,7 +5302,10 @@ export function ShellPage({
             botName={active.name}
             transcribe={Boolean(voiceStatus?.transcribe)}
             snapshot={activeSnapshot}
-            onSend={sendMessage}
+            onSend={async (text) => {
+              failedSend.current = null;
+              if (!(await sendMessage(text))) throw new Error(t`Could not send that`);
+            }}
             onFollowUp={followUpMessage}
             onAnswer={answerMessage}
             onClose={() => setCallOpen(false)}
@@ -6033,6 +6063,7 @@ export const Composer = memo(function Composer({
   onAttachmentPick,
   onRemoveAttachment,
   onSend,
+  onDraftChange,
   onStop,
   onVoice,
   replyTarget,
@@ -6077,7 +6108,10 @@ export const Composer = memo(function Composer({
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | readonly File[] | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
-  onSend: (text: string, mentions?: ComposerMention[]) => Promise<void>;
+  /** Resolves to false when the message was not sent. */
+  onSend: (text: string, mentions?: ComposerMention[]) => Promise<boolean>;
+  /** The person changed the message. Not called when an unsent one is put back. */
+  onDraftChange?: (mentions: ComposerMention[]) => void;
   onStop: () => Promise<void>;
   onVoice?: () => void;
   replyTarget?: ThreadMessage | null;
@@ -6262,7 +6296,13 @@ export const Composer = memo(function Composer({
     ? `${mentionListboxId}-option-${activeMentionIndex}`
     : undefined;
 
-  function send() {
+  const restoredDraft = useRef(false);
+  useEffect(() => {
+    if (restoredDraft.current) restoredDraft.current = false;
+    else onDraftChange?.(selectedMentions);
+  }, [draft, selectedSkill, selectedMentions, onDraftChange]);
+
+  async function send() {
     if (!canSend || sending || disabled) return;
     if (commands.submitCommand()) return;
     const text = serializeComposerPrompt(draft, selectedSkill, selectedMentions);
@@ -6273,7 +6313,17 @@ export const Composer = memo(function Composer({
     setSelectedSkill(null);
     const mentions = selectedMentions;
     setSelectedMentions([]);
-    void onSend(text, mentions);
+    if ((await onSend(text, mentions)) !== false) return;
+    // Put the unsent message back, ahead of anything typed since.
+    restoredDraft.current = true;
+    setDraft((current) => (current && draft ? `${draft}\n${current}` : draft || current));
+    setSelectedSkill((current) => current ?? selectedSkill);
+    setSelectedMentions((current) => [
+      ...mentions,
+      ...current.filter(
+        (mention) => !mentions.some((sent) => mentionChipKey(sent) === mentionChipKey(mention)),
+      ),
+    ]);
   }
 
   function handleDragEnter(event: DragEvent<HTMLFieldSetElement>) {
@@ -6677,7 +6727,7 @@ export const Composer = memo(function Composer({
               }
               if (action.type === "send") {
                 event.preventDefault();
-                send();
+                void send();
               }
             }}
             disabled={disabled}
@@ -6730,7 +6780,7 @@ export const Composer = memo(function Composer({
               size="icon"
               aria-label={t`Send`}
               disabled={sending || !canSend || disabled}
-              onClick={send}
+              onClick={() => void send()}
               className="size-8 rounded-full bg-white text-black hover:bg-white/90 shadow-sm transition-transform active:scale-95"
             >
               <ArrowUp size={16} strokeWidth={2.2} />
@@ -6751,7 +6801,7 @@ export const Composer = memo(function Composer({
             size="icon"
             aria-label={t`Send`}
             disabled={sending || !canSend || disabled}
-            onClick={send}
+            onClick={() => void send()}
             className="size-8 shrink-0 rounded-full bg-white text-black hover:bg-white/90 shadow-sm transition-transform active:scale-95 disabled:bg-white/10 disabled:text-muted-foreground/30 disabled:shadow-none"
           >
             <ArrowUp size={16} strokeWidth={2.2} />
@@ -7553,14 +7603,6 @@ function computerPullLabel(percent: number | null | undefined) {
 
 function computerLabel(mode: ComputerStatus["mode"] | undefined, botName: string) {
   return mode === "dedicated" ? t`${botName}’s computer` : t`Team Computer`;
-}
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function readFileAsBase64(file: File): Promise<string> {

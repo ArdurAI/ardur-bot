@@ -493,7 +493,11 @@ export function ScratchpadSection({ botId }: { botId: string }) {
           </>
         )}
       </form>
-      {error ? <div className="mt-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="mt-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
     </div>
   );
 }

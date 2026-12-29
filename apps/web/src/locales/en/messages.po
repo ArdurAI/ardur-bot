@@ -2840,6 +2840,7 @@ msgid "Could not complete command. Try again."
 msgstr "Could not complete command. Try again."
 
 #: src/components/OllamaSettings.tsx
+#: src/pages/board/Board.tsx
 msgid "Could not complete the request."
 msgstr "Could not complete the request."
 
@@ -3031,6 +3032,10 @@ msgstr "Could not load computers."
 msgid "Could not load data"
 msgstr "Could not load data"
 
+#: src/pages/ModelDestinations.tsx
+msgid "Could not load destinations; reload the page."
+msgstr "Could not load destinations; reload the page."
+
 #: src/components/integrations/catalog/ResourcePicker.tsx
 msgid "Could not load destinations."
 msgstr "Could not load destinations."
@@ -3052,6 +3057,10 @@ msgstr "Could not load history. Retry."
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Could not load integrations"
+
+#: src/pages/LearningInbox.tsx
+msgid "Could not load learning. Try again."
+msgstr "Could not load learning. Try again."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not load MCP servers"
@@ -3093,6 +3102,10 @@ msgstr "Could not load run history."
 #: src/pages/customize/McpDiagnostics.tsx
 msgid "Could not load server diagnostics."
 msgstr "Could not load server diagnostics."
+
+#: src/pages/account/AccountSettings.tsx
+msgid "Could not load sessions."
+msgstr "Could not load sessions."
 
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Could not load settings. Try again."
@@ -3220,6 +3233,10 @@ msgstr "Could not read storage usage; try again."
 #: src/pages/system/SystemPage.tsx
 msgid "Could not read system settings; try again."
 msgstr "Could not read system settings; try again."
+
+#: src/lib/tts.ts
+msgid "Could not read this aloud"
+msgstr "Could not read this aloud"
 
 #: src/pages/MemoryImportExport.tsx
 msgid "Could not read this memory bundle. Choose a valid export."
@@ -3394,9 +3411,11 @@ msgid "Could not send reset email"
 msgstr "Could not send reset email"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "Could not send that"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr "Could not send your message; try again."
@@ -4546,10 +4565,6 @@ msgstr "Failed — {0}"
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr "Failed items"
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "Failed to send message"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"

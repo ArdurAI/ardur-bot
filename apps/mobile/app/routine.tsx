@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function RoutineDetail() {
   const tokens = useMobileTokens();
@@ -38,7 +39,7 @@ export default function RoutineDetail() {
       })
       .catch((loadError) => {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : t("Could not load routine"));
+          setError(errorMessage(loadError, t("Could not load routine")));
         }
       })
       .finally(() => {

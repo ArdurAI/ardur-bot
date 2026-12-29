@@ -29,6 +29,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LoadingState } from "../../components/ai/primitives";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 import { BoardColumns } from "./BoardColumns";
 import { FiledBy } from "./FiledBy";
@@ -312,7 +313,7 @@ export function Board({
       if (ticket !== epoch.current) await reload();
       else {
         loadFailed.current = false;
-        setError(e instanceof Error ? e.message : t`Could not update this item.`);
+        setError(errorMessage(e, t`Could not complete the request.`));
       }
     } finally {
       setBusy(false);
