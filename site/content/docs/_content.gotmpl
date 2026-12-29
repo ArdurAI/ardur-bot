@@ -1,0 +1,25 @@
+{{- /*
+  The in-app help links open these pages: docs/features/<id>/#step-<id> and #error-<id>.
+  Each page comes from the published records in site/data/product.json (documentation.features),
+  so nothing here is written by hand. validate_help_pages.py checks every link the app can open.
+*/ -}}
+{{- $docs := hugo.Data.product.documentation -}}
+{{- .AddPage (dict
+  "path" "features"
+  "kind" "section"
+  "title" "Help"
+  "description" "Short steps for the main things you can do, with screenshots."
+) -}}
+{{- range $docs.features -}}
+  {{- if eq .status "published" -}}
+    {{- $.AddPage (dict
+      "path" (printf "features/%s" .id)
+      "kind" "page"
+      "type" "feature"
+      "title" .title
+      "weight" .order
+      "description" .summary
+      "params" (dict "eyebrow" "Help" "featureId" .id)
+    ) -}}
+  {{- end -}}
+{{- end -}}

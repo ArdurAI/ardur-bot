@@ -71,6 +71,11 @@ jobs:
           set -euo pipefail
           python3 site/scripts/validate_rendered_docs_links.py site/public
 
+      - name: Verify every in-app help link has a page and anchor
+        run: |
+          set -euo pipefail
+          python3 site/scripts/validate_help_pages.py site/public
+
       - name: Verify every source-ref placeholder was resolved
         run: |
           set -euo pipefail

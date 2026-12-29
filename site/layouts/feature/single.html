@@ -1,0 +1,70 @@
+{{ define "main" }}
+  {{ $docs := hugo.Data.product.documentation }}
+  {{ $feature := index (where $docs.features "id" .Params.featureId) 0 }}
+  {{ $platformNames := dict "web" "Web" "desktop" "Desktop" "mobile" "Phone" }}
+  {{ $supportNames := dict "configure" "Yes" "read-only" "View only" "unavailable" "No" }}
+  <article class="page-shell page-shell-narrow">
+    <header class="page-heading">
+      {{ with .Params.eyebrow }}<p class="eyebrow">{{ . }}</p>{{ end }}
+      <h1>{{ .Title }}</h1>
+      <p>{{ $feature.summary }}</p>
+    </header>
+    <div class="prose">
+      <table>
+        <thead><tr><th>Where</th><th>Available</th><th>Find it at</th></tr></thead>
+        <tbody>
+          {{ range $key := slice "web" "desktop" "mobile" }}
+            <tr>
+              <td>{{ index $platformNames $key }}</td>
+              <td>{{ index $supportNames (index $feature.platforms $key) }}</td>
+              <td>{{ with index $feature.settingsPath $key }}{{ delimit . " → " }}{{ else }}In the steps below{{ end }}</td>
+            </tr>
+          {{ end }}
+        </tbody>
+      </table>
+
+      <h2 id="steps">Steps</h2>
+      <ol class="help-steps">
+        {{ range $feature.steps }}
+          <li id="step-{{ .id }}">
+            {{ range .aliases }}<span id="step-{{ . }}"></span>{{ end }}
+            <p><strong>{{ .text }}</strong></p>
+            {{ with .uiLabels }}<p>Look for: {{ range $i, $label := . }}{{ if $i }}, {{ end }}<span class="ui-label">{{ $label }}</span>{{ end }}.</p>{{ end }}
+            {{ with .expected }}<p>What you should see: {{ . }}</p>{{ end }}
+            {{ with .screenshotId }}
+              {{ $shot := index (where $docs.screenshots "id" .) 0 }}
+              {{ $image := resources.Get (printf "help/%s" (path.Base $shot.file)) }}
+              {{ if not $image }}{{ errorf "help page screenshot is missing: %s" $shot.file }}{{ end }}
+              <img src="{{ $image.RelPermalink }}" alt="{{ $shot.alt }}" width="{{ $shot.width }}" height="{{ $shot.height }}" loading="lazy">
+            {{ end }}
+          </li>
+        {{ end }}
+      </ol>
+
+      {{ with $feature.boundaries }}
+        <h2 id="limits">Good to know</h2>
+        <ul>{{ range . }}<li>{{ . }}</li>{{ end }}</ul>
+      {{ end }}
+
+      {{ with $feature.troubleshooting }}
+        <h2 id="troubleshooting">If something goes wrong</h2>
+        {{ range . }}
+          <section id="error-{{ .errorId }}">
+            <h3>{{ .message }}</h3>
+            <p>{{ .action }}</p>
+          </section>
+        {{ end }}
+      {{ end }}
+
+      {{ with $feature.related }}
+        <h2 id="related">Related</h2>
+        <ul>
+          {{ range . }}
+            {{ with $.Site.GetPage (printf "/docs/features/%s" .) }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{ end }}
+          {{ end }}
+        </ul>
+      {{ end }}
+      <p>Added in version {{ $feature.availableSince }}.</p>
+    </div>
+  </article>
+{{ end }}
