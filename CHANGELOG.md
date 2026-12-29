@@ -90,6 +90,8 @@ request numbers are in brackets.
 - An unfinished summary no longer replaces what a bot remembers of a long chat (#482).
 - With a team bot, a Slack account can be linked, so a Slack message can start a routine.
   Answers of the team bot are no longer copied to the private chat of that person (#483).
+- The run history of a routine also lists runs that a webhook, GitHub or a chat message started
+  (#484).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
