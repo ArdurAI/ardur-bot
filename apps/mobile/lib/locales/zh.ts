@@ -1074,7 +1074,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "网络访问允许 Bot 安装软件包并连接互联网。这会带来安全风险。",
   "Allow network egress": "允许出站网络访问",
   "Change computer": "更改电脑",
-  "This replaces the computer's files. Continue?": "这会替换电脑上的文件。继续吗？",
+  "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?":
+    "这会重建电脑。其主目录中的文件会保留；安装在主目录之外的程序会被删除。继续吗？",
   "Network egress control is unsupported on this computer.": "此电脑不支持出站网络控制。",
   "Skills have moved to Customize": "技能已移至“自定义”",
   "Documents are read-only here. Request changes below and approve them in Learning.":

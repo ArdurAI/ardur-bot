@@ -206,7 +206,10 @@ export function CapabilitiesPage({
               <Trans>Change computer</Trans>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <Trans>This replaces the computer's files. Continue?</Trans>
+              <Trans>
+                This rebuilds the computer. Files in its home folder stay; programs installed
+                outside it are removed. Continue?
+              </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

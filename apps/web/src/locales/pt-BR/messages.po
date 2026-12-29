@@ -9790,6 +9790,9 @@ msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+msgid "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?"
+msgstr "O computador será recriado. Os arquivos da pasta inicial dele permanecem; os programas instalados fora dela são removidos. Continuar?"
+
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"
 msgstr "Isso substitui os arquivos do computador. Continuar?"

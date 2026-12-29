@@ -1115,7 +1115,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Доступ к сети позволяет боту устанавливать пакеты и выходить в интернет. Это связано с рисками для безопасности.",
   "Allow network egress": "Разрешить исходящие сетевые соединения",
   "Change computer": "Изменить компьютер",
-  "This replaces the computer's files. Continue?": "Это заменит файлы компьютера. Продолжить?",
+  "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?":
+    "Компьютер будет создан заново. Файлы в его домашней папке сохранятся; программы, установленные вне её, будут удалены. Продолжить?",
   "Network egress control is unsupported on this computer.":
     "Управление исходящими соединениями на этом компьютере не поддерживается.",
   "Skills have moved to Customize": "Навыки перенесены в раздел «Настройка»",
