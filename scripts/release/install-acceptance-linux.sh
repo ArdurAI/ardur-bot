@@ -47,6 +47,7 @@ useradd --create-home --shell /bin/bash install-test
 if [[ "$kind" == deb ]]; then
   apt-get install -y /input/ardur.deb || fail 'deb dependencies and install'
   command -v ardur >/dev/null || fail 'installed ardur command'
+  [[ -s /usr/share/doc/ardur/copyright ]] || fail 'installed licence file'
   pass 'deb dependencies and install'
 else
   cp /input/ardur.AppImage /home/install-test/ardur.AppImage
