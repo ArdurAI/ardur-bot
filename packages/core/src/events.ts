@@ -484,6 +484,31 @@ export function markFailedToolSteps(
   });
 }
 
+/**
+ * Takes the latest call of `name` out of the steps. A tool that waits for permission has not run
+ * yet, so the message must not list it among the finished ones.
+ */
+export function withoutWaitingToolStep(
+  blocks: readonly MessageBlock[],
+  name: string,
+): MessageBlock[] {
+  const label = humanizeToolName(name);
+  const at = blocks.findLastIndex(
+    (block) => block.kind === "steps" && block.steps.some((step) => step.label === label),
+  );
+  const block = blocks[at];
+  if (block?.kind !== "steps") return [...blocks];
+  const stepAt = block.steps.findLastIndex((step) => step.label === label);
+  const steps = block.steps.flatMap((step, index) => {
+    if (index !== stepAt) return [step];
+    return step.count > 1 ? [{ ...step, count: step.count - 1 }] : [];
+  });
+  return blocks.flatMap((other, index) => {
+    if (index !== at) return [other];
+    return steps.length > 0 ? [{ ...block, steps }] : [];
+  });
+}
+
 export function humanizeToolName(name: string): string {
   const spaced = name.replace(/_/g, " ").trim();
   if (!spaced) return name;

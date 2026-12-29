@@ -19,6 +19,7 @@ import {
   sanitizeUtf16ForJson,
   trackToolCallStreak,
   trackToolNameStreak,
+  withoutWaitingToolStep,
 } from "./events.js";
 import { redactLearningText } from "./learning-signals.js";
 import {
@@ -1628,6 +1629,40 @@ describe("markFailedToolSteps", () => {
   it("leaves the message alone when every tool worked", () => {
     const blocks = [steps({ label: "Shell", count: 1 })];
     expect(markFailedToolSteps(blocks, [{ name: "shell", failed: false }])).toEqual(blocks);
+  });
+});
+
+describe("withoutWaitingToolStep", () => {
+  const text = { kind: "text" as const, text: "I will look." };
+
+  it("removes the only step together with its line", () => {
+    const blocks: MessageBlock[] = [text, { kind: "steps", steps: [{ label: "Shell", count: 1 }] }];
+    expect(withoutWaitingToolStep(blocks, "shell")).toEqual([text]);
+  });
+
+  it("keeps earlier calls of the same tool and all other tools", () => {
+    const steps = (...list: { label: string; count: number; failed?: number }[]): MessageBlock => ({
+      kind: "steps",
+      steps: list,
+    });
+    expect(
+      withoutWaitingToolStep(
+        [
+          steps({ label: "Shell", count: 1 }),
+          text,
+          steps({ label: "Read file", count: 1 }, { label: "Shell", count: 3, failed: 1 }),
+        ],
+        "shell",
+      ),
+    ).toEqual([
+      steps({ label: "Shell", count: 1 }),
+      text,
+      steps({ label: "Read file", count: 1 }, { label: "Shell", count: 2, failed: 1 }),
+    ]);
+  });
+
+  it("changes nothing when the tool is not listed", () => {
+    expect(withoutWaitingToolStep([text], "shell")).toEqual([text]);
   });
 });
 

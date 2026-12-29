@@ -3155,6 +3155,32 @@ describe("executor restart journeys without a database", () => {
       vi.useRealTimers();
     }
   });
+  it("does not list a tool that waits for permission among the finished steps", async () => {
+    const f = fixture("ask-steps");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    const calls = [
+      ["scratchpad_add", { title: "follow up with design" }],
+      ["shell", { command: "echo one" }],
+    ] as const;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      for (const [index, [name, args]] of calls.entries()) {
+        yield { type: "tool", name, args, executionId: `call_${index}` };
+        await request.executeTool!(name, args, `call_${index}`).catch(() => undefined);
+      }
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
+          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+        ],
+      }),
+    );
+    expect(f.sandboxExecute).not.toHaveBeenCalled();
+  });
   it("marks only the call that failed when a provider reuses its call id", async () => {
     const f = fixture("reused-call-id");
     const calls = [

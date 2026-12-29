@@ -125,6 +125,7 @@ import {
   truncatedPlainText,
   unattendedTriggerToolRequiresApproval,
   userTurnBlocksForRun,
+  withoutWaitingToolStep,
 } from "@ardurbot/core";
 import {
   approvalEffectKey,
@@ -3327,6 +3328,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }),
           );
         };
+        /** The same while a call waits for permission: it is not one of the finished steps. */
+        const segmentsBeforeAsk = (executionId: string) => {
+          const waiting = turnToolCalls.findLast((call) => call.executionId === executionId);
+          if (!waiting || pendingToolNames.includes(waiting.name)) return turnSegments();
+          return withoutWaitingToolStep(turnSegments(), waiting.name);
+        };
         // Terminal subagent rows are published as their own messages (not appended to
         // messageSegments). Treat that like tool/step durable activity so we do not invent
         // an empty-run "done." completion afterward.
@@ -4300,7 +4307,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(turnSegments(), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(executionId), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:

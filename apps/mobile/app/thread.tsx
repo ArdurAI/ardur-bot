@@ -3069,7 +3069,14 @@ const MessageBubble = memo(function MessageBubble({
             <Text
               {...actionProps}
               style={{
-                color: tokens.success,
+                color:
+                  isApprovalAskBlock(askBlock) &&
+                  (askBlock.answer === "deny" ||
+                    askBlock.answer === "expired" ||
+                    askBlock.actions?.find((action) => action.id === askBlock.answer)?.outcome ===
+                      "cancelled")
+                    ? tokens.mutedForeground
+                    : tokens.success,
                 marginTop: 12,
                 fontSize: 13.5,
                 fontWeight: "600",

@@ -126,8 +126,8 @@ export function CompactWorkRecord({
           )}
           {status === "unknown" && (
             <NativeSymbol
-              ios="checkmark"
-              android="checkmark-outline"
+              ios="minus"
+              android="remove-outline"
               size={14}
               color={tokens.mutedForeground}
             />
