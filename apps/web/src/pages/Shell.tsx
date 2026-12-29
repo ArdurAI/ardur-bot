@@ -2557,6 +2557,7 @@ export function ShellPage({
           );
         }
         if (!plan.shouldSend) {
+          failedSend.current = null;
           dropDelayedSetup();
           clearReply();
           revokePendingAttachmentPreviews(attachments);
