@@ -314,7 +314,7 @@ import {
 import { observationToolResult, parseComputerActions } from "./computer-tools.js";
 import { checkpointRunComputerWorkspace, isHostAbsolutePath } from "./computer-workspace.js";
 import { sanitizeConnectorError } from "./connector-safety.js";
-import { assembleTurnContext, runIdentityText } from "./context/assemble.js";
+import { assembleTurnContext, boundMessages, runIdentityText } from "./context/assemble.js";
 import { claimBotRun } from "./context/concurrency.js";
 import {
   persistBrokerContextUsage,
@@ -497,6 +497,7 @@ import {
 import {
   ATTACHMENT_UNAVAILABLE_NOTE,
   fitInitialSteering,
+  promptWithInitialSteering,
   splitInitialReceipt,
   withoutSteeringMessages,
 } from "./steering-input.js";
@@ -6217,6 +6218,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             throw new Error("Unsupported turn checkpoint version.");
           const resumeTurn =
             savedTurn && (savedTurn.suspended || recoveringActiveTurn) ? savedTurn : undefined;
+          // A resumed turn runs on its saved history and prompt. What arrived since is claimed
+          // with this run, so it must be added to them or it would settle without being read.
+          const carriedInputIds = new Set(resumeTurn?.inputIds ?? []);
           const turnProgress = new TurnProgress(
             resumeTurn ?? {
               runtimeKind: selected.pin.runtimeKind,
@@ -6709,6 +6713,26 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 content: `${requiredWakeContext?.content ?? ""}${quietHeader}${quietContext}`,
               }
             : requiredWakeContext;
+          const newQuietContext = quietEntries
+            .filter((entry) => claimedQuietIdSet.has(entry.id) && !carriedInputIds.has(entry.id))
+            .map((entry) => entry.content)
+            .join("");
+          if (resumeTurn && newQuietContext) {
+            // The updates take the place of the oldest saved history, so repeated interruptions
+            // never grow a turn past the size it was saved with.
+            const update = `${quietHeader.trimStart()}${newQuietContext}`;
+            const savedSize = resumeTurn.history.reduce(
+              (size, item) => size + item.content.length,
+              0,
+            );
+            resumeTurn.history = [
+              ...boundMessages(
+                resumeTurn.history,
+                Math.max(savedSize, contextBudgets.messages) - update.length,
+              ),
+              { role: "user", content: update },
+            ];
+          }
           const turnMessage = comparisonRun
             ? ""
             : redactSecrets(
@@ -6745,15 +6769,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
               images: foldImages ? item.images : undefined,
             };
           });
+          const carriedSteering = preparedSteering.filter((item) => carriedInputIds.has(item.id));
+          const imageRoom = foldImages
+            ? Math.max(0, HOST_TURN_MAX_IMAGES - (currentTurnImages?.length ?? 0))
+            : HOST_TURN_MAX_IMAGES;
+          const carriedImages = carriedSteering
+            .flatMap((item) => item.images ?? [])
+            .slice(0, imageRoom);
           const folded = fitInitialSteering(
-            preparedSteering,
+            preparedSteering.filter((item) => !carriedInputIds.has(item.id)),
             {
-              characters: contextBudgets.message - turnMessage.length,
-              images: foldImages
-                ? HOST_TURN_MAX_IMAGES - (currentTurnImages?.length ?? 0)
-                : HOST_TURN_MAX_IMAGES,
+              characters:
+                contextBudgets.message -
+                Math.max(turnMessage.length, resumeTurn?.prompt.length ?? 0),
+              images: imageRoom - carriedImages.length,
             },
-            steeringContinuation,
+            steeringContinuation && carriedSteering.length === 0,
           );
           if (folded.deferred.length)
             await deps.events.releaseSteering({
@@ -6764,14 +6795,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseFence: fence,
               ids: folded.deferred.map((item) => item.id),
             });
-          for (const item of folded.included) pendingExposures.push(...item.exposures);
-          const foldedIds = folded.included.map((item) => item.id);
+          const turnSteering = [...carriedSteering, ...folded.included];
+          for (const item of turnSteering) pendingExposures.push(...item.exposures);
+          const foldedIds = turnSteering.map((item) => item.id);
           const deferredIds = folded.deferred.map((item) => item.id);
-          const foldedDeliveryIds = new Set(folded.included.flatMap((item) => item.deliveryIds));
-          const foldedImages = folded.included.flatMap((item) => item.images ?? []);
+          const foldedDeliveryIds = new Set(turnSteering.flatMap((item) => item.deliveryIds));
+          const foldedImages = [
+            ...carriedImages,
+            ...folded.included.flatMap((item) => item.images ?? []),
+          ];
           const recallQuery =
-            steeringContinuation && folded.included.length
-              ? folded.included.map((item) => item.historyText).join("\n")
+            steeringContinuation && turnSteering.length
+              ? turnSteering.map((item) => item.historyText).join("\n")
               : task.prompt;
           const turnContext = await assembleTurnContext({
             peerReadOnly,
@@ -6897,8 +6932,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
             });
           if (await checkDelegationExecution(deps.prisma, runId)) throw new DispatchStopRequested();
           context.signal.throwIfAborted();
+          const turnPrompt = resumeTurn
+            ? promptWithInitialSteering(resumeTurn.prompt, folded.included)
+            : turnContext.prompt;
           turnProgress.snapshot().history = resumeTurn?.history ?? turnContext.history;
-          turnProgress.snapshot().prompt = resumeTurn?.prompt ?? turnContext.prompt;
+          turnProgress.snapshot().prompt = turnPrompt;
+          // A message the runtime takes later is only in its transcript, which a resumed turn
+          // reads as history, so it is left out here and joins the prompt on resume.
+          turnProgress.snapshot().inputIds = [
+            ...new Set([...carriedInputIds, ...foldedIds, ...claimedQuietIds]),
+          ];
           queueProgressSave();
           if (await suspendAtBoundary()) return;
           const runtimeEvents = withComparisonInput(
@@ -6958,7 +7001,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 }
               },
               sourceMessageId: run.sourceMessageId,
-              prompt: resumeTurn?.prompt ?? turnContext.prompt,
+              prompt: turnPrompt,
               instructions: turnContext.instructions,
               stablePrefix: turnContext.stablePrefix,
               history: resumeTurn ? resumedTurnHistory(resumeTurn) : turnContext.history,
@@ -6981,7 +7024,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 }
                 if (state !== undefined) turnProgress.runtimeState = state;
                 turnProgress.snapshot().history = turnContext.history;
-                turnProgress.snapshot().prompt = turnContext.prompt;
+                turnProgress.snapshot().prompt = turnPrompt;
                 await saveProgress();
                 return suspendAtBoundary();
               },

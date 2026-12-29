@@ -7,6 +7,8 @@ export interface TurnCheckpoint {
   history: Array<{ role: "user" | "assistant" | "system"; content: string }>;
   prompt: string;
   runtimeState?: unknown;
+  /** Waiting messages and team updates that the saved prompt or history already carries. */
+  inputIds?: string[];
   suspended?: boolean;
   effects: Array<{
     id: string;
