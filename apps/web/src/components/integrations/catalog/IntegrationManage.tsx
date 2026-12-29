@@ -40,6 +40,8 @@ export function IntegrationManage({
   const [grants, setGrants] = useState<IntegrationGrant[]>([]);
   const [overrides, setOverrides] = useState<IntegrationGrant[]>([]);
   const [toolIds, setToolIds] = useState<string[]>(connection.spaceAllowedTools ?? []);
+  /** The revision that the choices in this window belong to. */
+  const [toolRevision, setToolRevision] = useState(connection.revision);
   const [spaceToolPolicies, setSpaceToolPolicies] = useState<SpaceToolPolicies>(
     connection.spaceToolPolicies,
   );
@@ -95,6 +97,7 @@ export function IntegrationManage({
           connection.spaceAllowedTools ??
           [],
       );
+      setToolRevision(connection.revision);
     } catch {
       if (revision === loadRevision.current) setError(t`Could not save or load access.`);
     } finally {
@@ -157,7 +160,7 @@ export function IntegrationManage({
       setScopeError(false);
       const updated = await rpc.integrations.assign({
         connectionId: connection.id,
-        revision: connection.revision,
+        revision: toolRevision,
         overrides: overrides
           .filter((override) => bots.some((bot) => bot.id === override.botId))
           .map((override) => ({

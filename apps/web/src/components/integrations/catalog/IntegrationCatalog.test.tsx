@@ -569,6 +569,30 @@ describe("Settings integration catalog", () => {
       expect.objectContaining({ revision: 5, toolIds: [] }),
     );
   });
+  it("does not send the choices for old tools as choices for the new ones", async () => {
+    connections = [{ ...connected, spaceAllowedTools: ["synthetic_read"] }];
+    api.grants.mockResolvedValue([]);
+    api.assign.mockImplementation(async () => {
+      connections = [{ ...connected, revision: 5, spaceAllowedTools: [], needsReview: true }];
+      throw new ORPCError("CONFLICT", {
+        message: "Tools changed. Review them again before allowing access.",
+      });
+    });
+    await mount();
+    await click(button("Manage"));
+    await click(button("Save"));
+    // The new choices cannot be read, so the window still has the old ones.
+    api.grants.mockRejectedValue(new Error("offline"));
+    await click(button("Try again"));
+    const save = [...container.querySelectorAll("button")]
+      .filter((item) => item.textContent === "Review tools")
+      .at(-1)!;
+    await click(save);
+    expect(api.assign).toHaveBeenCalledTimes(2);
+    expect(api.assign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: 4, toolIds: ["synthetic_read"] }),
+    );
+  });
   it("lets an owner correct a catalog connection's field classification", async () => {
     connections = [{ ...connected }];
     let secret = true;
