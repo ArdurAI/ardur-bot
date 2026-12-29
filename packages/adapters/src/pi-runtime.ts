@@ -56,7 +56,7 @@ import {
   clipToolResultContent,
   clipToolResultText,
   MODEL_STREAM_MAX_RETRIES,
-  MODEL_STREAM_TIMEOUT_MS,
+  modelStreamTimeoutMs,
   REASONING_MODEL_MAX_TOKENS,
   resolveCompletionMaxTokens,
 } from "./pi-runtime-limits.js";
@@ -425,6 +425,7 @@ export class PiAgentRuntime implements AgentRuntime {
         let silentToolContinuations = 0;
         let toolWorkPendingFinal = false;
         agent.subscribe(async (event) => {
+          if (event.type === "message_update") request.onModelActivity?.();
           if (event.type === "message_end") {
             await piSession?.appendMessage(event.message);
             if (
@@ -1324,6 +1325,7 @@ async function executeSubagent(host: ToolHost, executionId: string, args: Record
   let streamed = "";
   let lastPush = 0;
   nested.subscribe((event) => {
+    if (event.type === "message_update") host.request.onModelActivity?.();
     if (event.type === "tool_execution_start") {
       if (host.toolCallBudget.exceeded) return;
       const toolName = "toolName" in event && event.toolName ? String(event.toolName) : "a tool";
@@ -2083,13 +2085,13 @@ function createQueue(): EventQueue {
 }
 
 export function reliableStreamOptions(
-  model: Pick<Model<Api>, "api" | "provider" | "maxTokens" | "reasoning">,
+  model: Pick<Model<Api>, "api" | "provider" | "baseUrl" | "maxTokens" | "reasoning">,
   options?: SimpleStreamOptions,
   configuredMaxTokens?: number,
 ): SimpleStreamOptions {
   let next: SimpleStreamOptions = {
     ...options,
-    timeoutMs: options?.timeoutMs ?? MODEL_STREAM_TIMEOUT_MS,
+    timeoutMs: options?.timeoutMs ?? modelStreamTimeoutMs(model),
     maxRetries: options?.maxRetries ?? MODEL_STREAM_MAX_RETRIES,
     maxTokens: resolveCompletionMaxTokens(
       model.maxTokens,

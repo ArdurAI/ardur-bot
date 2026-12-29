@@ -2,7 +2,13 @@ import { DEFAULT_MODEL_MAX_TOKENS } from "@ardurbot/contracts";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
 import { conversationSessionId, isOpenCodeProvider, reliableStreamOptions } from "./pi-runtime.js";
-import { MODEL_STREAM_MAX_RETRIES, MODEL_STREAM_TIMEOUT_MS } from "./pi-runtime-limits.js";
+import {
+  LONG_MODEL_STREAM_TIMEOUT_MS,
+  MODEL_STREAM_MAX_RETRIES,
+  MODEL_STREAM_TIMEOUT_MS,
+  modelStreamTimeoutMs,
+  runQuietLimitMs,
+} from "./pi-runtime-limits.js";
 
 const streamDefaults = {
   timeoutMs: MODEL_STREAM_TIMEOUT_MS,
@@ -38,6 +44,25 @@ describe("Pi runtime transport", () => {
       timeoutMs: MODEL_STREAM_TIMEOUT_MS,
       maxTokens: DEFAULT_MODEL_MAX_TOKENS,
     });
+  });
+
+  it.each([
+    ["ollama", "http://ollama:11434/v1", LONG_MODEL_STREAM_TIMEOUT_MS],
+    ["openai-compatible", "http://192.168.1.20:8000/v1", LONG_MODEL_STREAM_TIMEOUT_MS],
+    ["openai-compatible", "http://host.docker.internal:1234/v1", LONG_MODEL_STREAM_TIMEOUT_MS],
+    ["openai-compatible", "https://models.example.com/v1", MODEL_STREAM_TIMEOUT_MS],
+    ["openrouter", undefined, MODEL_STREAM_TIMEOUT_MS],
+  ])("gives %s at %s its own time to start answering", (provider, baseUrl, expected) => {
+    expect(modelStreamTimeoutMs({ provider, baseUrl })).toBe(expected);
+    const model = { provider, baseUrl, api: "openai-completions" } as Model<Api>;
+    expect(reliableStreamOptions(model).timeoutMs).toBe(expected);
+  });
+
+  it("does not judge a native runtime by silence it cannot explain", () => {
+    const model = { provider: "openai-codex" };
+    expect(runQuietLimitMs("pi", model)).toBe(MODEL_STREAM_TIMEOUT_MS);
+    for (const kind of ["codex-app-server", "claude-code", "antigravity", "hermes"])
+      expect(runQuietLimitMs(kind, model)).toBe(LONG_MODEL_STREAM_TIMEOUT_MS);
   });
 
   it("keeps a configured maxTokens as the escape hatch", () => {

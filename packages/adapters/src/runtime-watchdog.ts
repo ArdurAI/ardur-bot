@@ -10,15 +10,18 @@ export function createRuntimeWatchdog(controller: AbortController, shutdownSigna
   let tools = 0;
   let timedOut = false;
   let finishedAt: number | undefined;
+  let quietLimitMs = MODEL_STREAM_TIMEOUT_MS;
   const deadline = () =>
-    finishedAt === undefined
-      ? lastActivityAt + MODEL_STREAM_TIMEOUT_MS
-      : finishedAt + RESTART_DRAIN_MS;
+    finishedAt === undefined ? lastActivityAt + quietLimitMs : finishedAt + RESTART_DRAIN_MS;
   const touch = () => {
     lastActivityAt = Date.now();
   };
   return {
     touch,
+    /** How long this run's model may stay silent. */
+    allowQuiet(ms: number) {
+      quietLimitMs = ms;
+    },
     finished() {
       finishedAt ??= Date.now();
     },

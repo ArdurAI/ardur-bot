@@ -31,6 +31,7 @@ import {
   normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "./openai-compatible-url.js";
+import { LONG_MODEL_STREAM_TIMEOUT_MS } from "./pi-runtime-limits.js";
 import { dispatcherFetch } from "./undici-fetch.js";
 
 export { OPENAI_COMPATIBLE_PROVIDER_ID };
@@ -177,19 +178,23 @@ export function createOpenAiCompatibleFetch(
       assertHttpsForKeyedOpenAiCompatibleUrl(url, "present");
     }
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
-    const dispatcher =
-      isIP(hostname) === 0
-        ? new Agent({ connect: { lookup: createOpenAiCompatibleLookup(url, resolve) } })
-        : undefined;
+    // The callers bound a silent server. The defaults here would cut a slow local model first.
+    const dispatcher = new Agent({
+      headersTimeout: LONG_MODEL_STREAM_TIMEOUT_MS,
+      bodyTimeout: LONG_MODEL_STREAM_TIMEOUT_MS,
+      ...(isIP(hostname) === 0
+        ? { connect: { lookup: createOpenAiCompatibleLookup(url, resolve) } }
+        : {}),
+    });
     try {
       const response = await baseFetch(url, {
         ...(await requestInitFor(input, init)),
         redirect: "error",
-        ...(dispatcher ? { dispatcher } : {}),
-      } as RequestInit & { dispatcher?: Agent });
-      return dispatcher ? await closeDispatcherWithResponse(response, dispatcher) : response;
+        dispatcher,
+      } as RequestInit & { dispatcher: Agent });
+      return await closeDispatcherWithResponse(response, dispatcher);
     } catch (error) {
-      await dispatcher?.close().catch(() => undefined);
+      await dispatcher.close().catch(() => undefined);
       throw error;
     }
   };

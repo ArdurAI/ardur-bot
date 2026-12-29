@@ -1,7 +1,7 @@
 import type { AgentRuntimeEvent } from "@ardurbot/adapter-kit";
 import { StepDeadlineExceeded } from "@ardurbot/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { MODEL_STREAM_TIMEOUT_MS } from "./pi-runtime-limits.js";
+import { LONG_MODEL_STREAM_TIMEOUT_MS, MODEL_STREAM_TIMEOUT_MS } from "./pi-runtime-limits.js";
 import { withRuntimeCleanup } from "./runtime-stream.js";
 import { createRuntimeWatchdog, watchRuntimeActivity } from "./runtime-watchdog.js";
 
@@ -86,4 +86,39 @@ it("does not start another runtime request after inactivity has already expired"
   const next = vi.fn(async () => undefined);
   await expect(watchdog.next(next)).rejects.toMatchObject({ step: "runtime" });
   expect(next).not.toHaveBeenCalled();
+});
+
+it("lets a model on the owner's computer read a long prompt before its first word", async () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const watchdog = createRuntimeWatchdog(controller);
+  watchdog.allowQuiet(LONG_MODEL_STREAM_TIMEOUT_MS);
+  const checked = expect(watchdog.next(() => new Promise(() => {}))).rejects.toMatchObject({
+    step: "runtime",
+  });
+  await vi.advanceTimersByTimeAsync(LONG_MODEL_STREAM_TIMEOUT_MS - 1);
+  expect(controller.signal.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await checked;
+  expect(controller.signal.aborted).toBe(true);
+});
+
+it("keeps a run alive while the model thinks without visible text", async () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const watchdog = createRuntimeWatchdog(controller);
+  let finish!: () => void;
+  const waiting = watchdog.next(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  for (let i = 0; i < 5; i++) {
+    await vi.advanceTimersByTimeAsync(MODEL_STREAM_TIMEOUT_MS - 1);
+    watchdog.touch();
+  }
+  expect(controller.signal.aborted).toBe(false);
+  finish();
+  await waiting;
 });
