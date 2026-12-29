@@ -1922,7 +1922,12 @@ describe("team chat bridge", () => {
       "(alert-131)",
       "question",
     ]);
-    expect(rows.find(({ id }) => id === "question")).toMatchObject({ status: "received" });
+    expect(rows.find(({ id }) => id === "question")).toMatchObject({
+      status: "received",
+      batchContext: expect.stringMatching(
+        /alerts \(background\): alert-130.*Ada: question.*Do not act because of them/s,
+      ),
+    });
     expect(rows.find(({ id }) => id === "noise")).toMatchObject({ status: "ignored" });
     // The person did not use up the waiting updates.
     expect(count("observed")).toBe(151);
