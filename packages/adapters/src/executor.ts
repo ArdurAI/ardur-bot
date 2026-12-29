@@ -1133,6 +1133,13 @@ async function settledWithin(work: Promise<unknown> | undefined, ms: number): Pr
   clearTimeout(timer);
 }
 
+/** The provider client's own words for a request which our stop ended. It is not a failure. */
+function isStopEcho(error: ProviderError): boolean {
+  return /^(?:(?:this|the) )?(?:operation|request) (?:was )?aborted\.?$/i.test(
+    error.message.trim(),
+  );
+}
+
 export function createRunExecutor(deps: ExecutorDeps) {
   // A runtime abort still drains already-emitted text. Only service shutdown's
   // deadline (after preparation was closed) interrupts persistence/cleanup waits.
@@ -7848,7 +7855,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // real cause: record it once so the stop confirmation labels the handoff
             // failed with this reason instead of "cancelled. Worker stopped."
             if (!(error instanceof DispatchStopRequested) && stopping?.cancelRequestedAt) {
-              if (error instanceof RuntimePinError || error instanceof ProviderError) {
+              if (
+                error instanceof RuntimePinError ||
+                (error instanceof ProviderError && !isStopEcho(error))
+              ) {
                 const message = redactSecrets(
                   error instanceof Error ? error.message : String(error),
                   runSecrets,

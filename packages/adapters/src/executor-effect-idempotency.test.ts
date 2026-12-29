@@ -2372,6 +2372,23 @@ describe("run failure cause", () => {
       runtimeProblem: "runtime-unavailable",
     });
   });
+
+  it.each(["This operation was aborted", "The operation was aborted.", "Request was aborted."])(
+    "does not call a stop on request a failure: %s",
+    async (message) => {
+      const f = fixture("run-stops");
+      f.runRecord.delegationId = "delegation-1";
+      // biome-ignore lint/correctness/useYield: the stop ends the request before any event.
+      f.runtimeRun.mockImplementation(async function* (): AsyncGenerator<AgentRuntimeEvent> {
+        f.runRecord.cancelRequestedAt = new Date();
+        throw new ProviderError(message, "other");
+      });
+      await f.executor.continueRun(f.runRecord.id, "worker-1");
+      expect(f.prisma.delegation.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ cancelReason: "failed" }) }),
+      );
+    },
+  );
 });
 
 describe("bounded run finalization without a database", () => {
