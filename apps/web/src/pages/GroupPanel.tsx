@@ -462,7 +462,7 @@ export function GroupSettings({
       </Button>
       {canManageGoal &&
       group.coordinatorBotId &&
-      (!goal || goal.status === "stopped" || goal.status === "exhausted") ? (
+      (!goal || ["stopped", "exhausted", "accepted"].includes(goal.status)) ? (
         <Suspense fallback={null}>
           <StartGoalForm groupId={group.id} onStart={onStartGoal} />
         </Suspense>
@@ -678,7 +678,8 @@ export function GroupGoalStrip({
                   ? t`Blocked`
                   : t`Needs you`;
   const showResult =
-    Boolean(goal.currentRevision) && (goal.status === "completed" || recordedResult);
+    Boolean(goal.currentRevision) &&
+    (goal.status === "completed" || goal.status === "accepted" || recordedResult);
   const allowDecision = goal.status === "completed" && !recordedResult;
   // Next step first: in flight, then ready, then blocked, then finished and cancelled.
   const planRank = (status: string) =>

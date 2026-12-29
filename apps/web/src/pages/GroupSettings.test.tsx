@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Bot, Group } from "@ardurbot/contracts";
+import type { Bot, Goal, Group } from "@ardurbot/contracts";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { flushSync } from "react-dom";
@@ -12,10 +12,14 @@ vi.mock("@lingui/core/macro", () => ({
   msg: (value: TemplateStringsArray | { id: string; message: string }) =>
     Array.isArray(value) ? { id: value.join(""), message: value.join("") } : value,
 }));
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-}));
+vi.mock("@lingui/react/macro", () => {
+  // One function for every render, as in the library: effects depend on it.
+  const t = (parts: TemplateStringsArray) => parts.join("");
+  return {
+    useLingui: () => ({ t }),
+    Trans: ({ children }: { children: ReactNode }) => children,
+  };
+});
 vi.mock("@ardurbot/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button {...props} />,
   Input: (props: ComponentProps<"input">) => <input {...props} />,
@@ -24,6 +28,10 @@ vi.mock("@ardurbot/ui-web", () => ({
   BotAvatar: () => null,
 }));
 vi.mock("./group-model-control", () => ({ GroupModelControl: () => null }));
+vi.mock("./GoalForm", () => ({ StartGoalForm: () => <p>Start goal form</p> }));
+vi.mock("../lib/rpc", () => ({
+  rpc: { botComms: { getPolicy: vi.fn(async () => ({ scope: "space", paused: false })) } },
+}));
 
 import { GroupSettings } from "./GroupPanel";
 
@@ -252,4 +260,31 @@ it("judges the coordinator by the member's effective pin, not the bot default", 
     ),
   );
   expect(node.querySelector('[data-testid="coordinator-tools-warning"]')).toBeNull();
+});
+
+// The API refuses a second goal only while one is still open.
+it.each([
+  [null, true],
+  ["running", false],
+  ["completed", false],
+  ["stopped", true],
+  ["exhausted", true],
+  ["accepted", true],
+] as const)("offers a new goal after one that is %s: %s", async (status, offered) => {
+  await act(async () =>
+    root.render(
+      <GroupSettings
+        group={group("Team", ["a", "b"], "a")}
+        bots={bots}
+        goal={status ? ({ id: "goal", status } as Goal) : null}
+        canManageGoal
+        onStartGoal={vi.fn()}
+        onSave={vi.fn()}
+        onModelPin={vi.fn()}
+        modelSettings={null}
+        onRemove={vi.fn()}
+      />,
+    ),
+  );
+  expect(node.textContent?.includes("Start goal form")).toBe(offered);
 });

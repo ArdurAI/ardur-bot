@@ -184,6 +184,20 @@ it("asks for new notes when the next result arrives", async () => {
   expect(button("Reject result").disabled).toBe(true);
 });
 
+it("keeps the accepted result readable without the decision buttons", async () => {
+  await act(async () =>
+    root.render(
+      <GroupGoalStrip
+        goal={{ ...goal, status: "accepted" }}
+        onStop={vi.fn()}
+        onRefresh={vi.fn()}
+      />,
+    ),
+  );
+  expect(node.textContent).toContain("Candidate");
+  expect(node.querySelectorAll("button")).toHaveLength(0);
+});
+
 it("surfaces a refresh failure after a saved decision", async () => {
   const onRefresh = vi.fn().mockRejectedValue(new Error("read failed"));
   await act(async () =>
