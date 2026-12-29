@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import {
   type BackgroundJob,
   type BackgroundJobHandlers,
@@ -7,7 +8,13 @@ import {
 } from "@ardurbot/adapter-kit";
 import { isTooManyDatabaseConnections } from "@ardurbot/db";
 import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@ardurbot/logging";
-import { makeWorkerUtils, type Runner, run, type WorkerUtils } from "graphile-worker";
+import {
+  makeWorkerUtils,
+  type Runner,
+  run,
+  type WorkerEvents,
+  type WorkerUtils,
+} from "graphile-worker";
 import type { Pool } from "pg";
 import { tracePoint } from "./scoreboard-trace.js";
 
@@ -79,6 +86,8 @@ export function databaseCapacityBackoffMs(attempt: number): number {
 export class GraphileJobWorkerHost implements JobWorkerHost {
   private admissionClosed = false;
   private readonly activeJobs = new Set<Promise<void>>();
+  /** The names under which this host locks its jobs. */
+  private readonly poolIds = new Set<string>();
   private runner: Runner | undefined;
   private handlers: BackgroundJobHandlers | undefined;
   private stopping = false;
@@ -134,6 +143,13 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     }
   }
 
+  /** A job keeps its lock for four hours when its worker ends without releasing it. */
+  async releaseUnfinishedJobs(): Promise<void> {
+    await this.pgPool.query("select graphile_worker.force_unlock_workers($1::text[])", [
+      [...this.poolIds],
+    ]);
+  }
+
   private async launchRunner(): Promise<void> {
     const handlers = this.handlers;
     if (!handlers) throw new Error("Background job worker has no handlers");
@@ -172,8 +188,11 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     if (handlers["local-import.refresh"])
       taskList.local_import_refresh = taskList["local-import.refresh"]!;
     if (handlers["briefs.maintain"]) taskList.briefs_maintain = taskList["briefs.maintain"]!;
+    const events: WorkerEvents = new EventEmitter();
+    events.on("pool:create", ({ workerPool }) => this.poolIds.add(workerPool.id));
     const runner = await run({
       pgPool: this.pgPool,
+      events,
       concurrency: this.options.concurrency ?? 4,
       pollInterval: this.options.pollInterval ?? 500,
       noHandleSignals: this.options.noHandleSignals ?? true,

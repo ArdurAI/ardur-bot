@@ -352,7 +352,11 @@ async function main() {
       await reconciler.stop();
       await drained;
       await jobHost.drain?.(5_000);
-      await Promise.race([jobsStopped, new Promise<void>((resolve) => setTimeout(resolve, 5_000))]);
+      const finished = await Promise.race([
+        jobsStopped.then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5_000)),
+      ]);
+      if (!finished) await jobHost.releaseUnfinishedJobs?.();
       await jobs.close();
       await realtime.close();
       await connector.stop();
@@ -375,8 +379,9 @@ async function main() {
         process.exit(1);
       },
     );
-  process.once("SIGTERM", stopAndExit);
-  process.once("SIGINT", stopAndExit);
+  // Not `once`: without a listener, a second signal would end the process in the middle of this.
+  process.on("SIGTERM", stopAndExit);
+  process.on("SIGINT", stopAndExit);
   // graphile-worker fires completeJob() without awaiting it. When pool.connect()
   // then hits Postgres 53300, that rejection is unhandled. Exiting here is the
   // crash loop: Docker restarts the process before Postgres has reaped the old

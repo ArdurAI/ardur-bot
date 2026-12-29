@@ -313,6 +313,8 @@ export interface JobWorkerHost {
   resume?(): void;
   start(handlers: BackgroundJobHandlers): Promise<void>;
   stop(): Promise<void>;
+  /** Lets another worker take the jobs that this one did not finish before it ends. */
+  releaseUnfinishedJobs?(): Promise<void>;
 }
 
 export interface AgentHomeStore {
