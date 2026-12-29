@@ -181,3 +181,20 @@ it("keeps the explicitly chosen local connection through edits, defaults and pul
     expect.anything(),
   );
 });
+
+it("keeps a refused address in the field so it can be corrected", async () => {
+  api.testOllama.mockResolvedValue({ ...state, issue: "Use a private IP address." });
+  await act(async () => root.render(<OllamaSettings onChanged={changed} />));
+  const input = node.querySelector("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "http://ollama:11434",
+    );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => button("Test").click());
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Use a private IP address.");
+  expect(input.value).toBe("http://ollama:11434");
+  expect(button("Save").disabled).toBe(true);
+});

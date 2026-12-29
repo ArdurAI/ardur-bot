@@ -115,6 +115,34 @@ describe("Pi runtime cancellation", () => {
     await stream.return!();
   });
 
+  it("reports thinking and tool input as activity, also from a helper", async () => {
+    fake.state.delegate = true;
+    const onModelActivity = vi.fn();
+    const stream = new PiAgentRuntime()
+      .run({
+        ...request,
+        onModelActivity,
+        admitHelper: async () => ({
+          id: "delegation",
+          tokens: 10_000,
+          deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        finishHelper: vi.fn(),
+      })
+      [Symbol.asyncIterator]();
+    await stream.next();
+    await microtasks();
+    expect(fake.state.agents).toHaveLength(2);
+    for (const agent of fake.state.agents) {
+      onModelActivity.mockClear();
+      for (const type of ["thinking_delta", "toolcall_delta"])
+        agent.listener?.({ type: "message_update", assistantMessageEvent: { type, delta: "x" } });
+      expect(onModelActivity).toHaveBeenCalledTimes(2);
+    }
+    for (const agent of fake.state.agents) agent.release.resolve();
+    await stream.return!();
+  });
+
   it.each([false, true])(
     "aborts and settles stream closure with external signal=%s",
     async (external) => {

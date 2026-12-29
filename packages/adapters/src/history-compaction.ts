@@ -15,6 +15,7 @@ import { type PrismaClient, quietHistoryDeliveryIds } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { formatCurrentTimeInstruction } from "./current-time.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
+import { modelStreamTimeoutMs } from "./pi-runtime-limits.js";
 import { accountRuntimeUsage } from "./runtime-usage.js";
 
 /**
@@ -230,9 +231,6 @@ export function formatRecalledMemory(
  * failure, so the same batch would be retried forever).
  */
 export const MAX_TRANSCRIPT_CHARS = 40_000;
-
-/** Bounds a hung summarization call, which would otherwise hold a background-worker slot open. */
-const SUMMARIZE_TIMEOUT_MS = 120_000;
 
 export interface CompactHistoryDeps {
   recordUsage?: (sourceRunId: string, usage: AgentUsage) => Promise<void>;
@@ -458,7 +456,8 @@ export async function compactHistory(
       })
     : null;
   if (deps.recordUsage && !sourceRun) return;
-  const signal = AbortSignal.timeout(SUMMARIZE_TIMEOUT_MS);
+  // Bounds a hung call, which would otherwise hold a background-worker slot open.
+  const signal = AbortSignal.timeout(modelStreamTimeoutMs(model));
 
   let summary = "";
   let runtimeReportedFailure = false;

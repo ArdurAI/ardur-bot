@@ -85,7 +85,7 @@ describe("openai-compatible URL policy", () => {
       "http://host.docker.internal:8000/v1",
     );
     expect(() => assertAllowedOpenAiCompatibleUrl("http://ollama.local:11434/v1")).toThrow(
-      /Public model endpoints are blocked/,
+      /not known to be on your own network/,
     );
   });
 
@@ -128,7 +128,7 @@ describe("openai-compatible URL policy", () => {
     delete process.env.ARDURBOT_OPENAI_COMPAT_ALLOW_PUBLIC;
     expect(openAiCompatAllowPublicHosts()).toBe(false);
     expect(() => assertAllowedOpenAiCompatibleUrl("https://api.example.com/v1")).toThrow(
-      /Public model endpoints are blocked.*private reverse proxy.*RFC1918/s,
+      /not known to be on your own network.*private IP address.*ARDURBOT_OPENAI_COMPAT_ALLOW_PUBLIC/s,
     );
 
     process.env.ARDURBOT_OPENAI_COMPAT_ALLOW_PUBLIC = "1";

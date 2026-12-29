@@ -11,7 +11,7 @@ const http = vi.hoisted(() => ({ fetch: vi.fn<typeof fetch>() }));
 vi.mock("./undici-fetch.js", () => ({ dispatcherFetch: http.fetch }));
 afterEach(() => vi.resetAllMocks());
 
-function fixture(reasoning = true, supportsThinkingOff = true) {
+function fixture(reasoning = true, supportsThinkingOff = true, loadedContext?: number) {
   let installed = true;
   let available = true;
   let secretPresent = true;
@@ -26,6 +26,11 @@ function fixture(reasoning = true, supportsThinkingOff = true) {
         model_info: { "qwen3.context_length": 40960 },
         ...(supportsThinkingOff ? {} : { thinking: { values: [true] } }),
       });
+    if (path === "/api/ps")
+      return Response.json({
+        models: loadedContext ? [{ name: "qwen3:8b", context_length: loadedContext }] : [],
+      });
+    if (path === "/api/generate") return Response.json({ done: true, done_reason: "load" });
     throw new Error("Inference must not run during pin resolution");
   });
   const credential = {
@@ -72,6 +77,18 @@ function fixture(reasoning = true, supportsThinkingOff = true) {
       secretPresent = false;
     },
     prisma,
+    key: (signal?: AbortSignal) =>
+      resolveModelKey(
+        deps,
+        "user",
+        "space",
+        credential,
+        "ollama",
+        "qwen3:8b",
+        undefined,
+        pin,
+        signal,
+      ),
     input: {
       prisma,
       scope: { userId: "user", spaceId: "space" },
@@ -111,6 +128,41 @@ describe("Ollama run pins", () => {
       baseUrl: "http://127.0.0.1:11434/v1",
       contextWindow: 40960,
     });
+  });
+  it("works with the context the server really gives the model", async () => {
+    expect(await resolveRunModelPin(fixture(true, true, 32768).input)).toMatchObject({
+      kind: "resolved",
+      contextWindow: 32768,
+    });
+  });
+  it("explains a context that is too small for a bot instead of starting", async () => {
+    expect(await resolveRunModelPin(fixture(true, true, 4096).input)).toMatchObject({
+      kind: "problem",
+      reason: expect.stringMatching(/only 4,096 tokens.*OLLAMA_CONTEXT_LENGTH=32768/),
+    });
+  });
+  it("does not hold up other bots on the connection while a model loads, and stops the load", async () => {
+    const f = fixture();
+    const answer = http.fetch.getMockImplementation()!;
+    let loads = 0;
+    let loading!: () => void;
+    const started = new Promise<void>((resolve) => {
+      loading = resolve;
+    });
+    http.fetch.mockImplementation(async (url, init) => {
+      if (!String(url).endsWith("/api/generate") || loads++ > 0) return answer(url, init);
+      loading();
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    });
+    const controller = new AbortController();
+    const first = f.key(controller.signal);
+    await started;
+    expect(await f.key()).toMatchObject({ contextWindow: 40960 });
+    const stop = new Error("stopped");
+    controller.abort(stop);
+    await expect(first).rejects.toBe(stop);
   });
   it("rechecks installed models and fails closed when a snapshotted model disappears", async () => {
     const f = fixture();
