@@ -1622,6 +1622,16 @@ msgstr "이 컴퓨터의 봇: {0}"
 msgid "Bots share files and installed tools"
 msgstr "봇이 파일과 설치된 도구를 공유합니다"
 
+#. placeholder {0}: target.missingImages.developer
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Bots with the Developer profile need this image on the engine: <0>{0}</0>"
+msgstr ""
+
+#. placeholder {0}: target.missingImages.base
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "Brain label"
 msgstr ""

@@ -15,6 +15,7 @@ import {
   hostAcceptsComputerImage,
 } from "@ardurbot/host-runtime/fleet/computer-image";
 import type { HostClient } from "@ardurbot/host-runtime/host-client";
+import { ComputerDestinationError } from "../computer-destination.js";
 import type { KubernetesApi, KubernetesObject } from "../kubernetes-client.js";
 import { KubernetesSandboxProvider } from "../kubernetes-sandbox.js";
 
@@ -108,20 +109,35 @@ export class HostKubernetesSandboxProvider implements SandboxProvider {
   namespaces(context: AdapterContext) {
     return this.provider("capacity", context).namespaces();
   }
-  async test(context: AdapterContext) {
+  private async version(context: AdapterContext) {
     let version = "Kubernetes";
     for await (const frame of this.request("capacity", { type: "kube.version" }, context))
       if (frame.channel === "result") version = String(frame.data);
+    return version;
+  }
+  async test(context: AdapterContext) {
+    const version = await this.version(context);
     return { capacity: await this.capacity(context), os: "Linux", version };
+  }
+  private acceptsImage(imageProfile: ComputerRef["imageProfile"] = "base") {
+    return hostAcceptsComputerImage(
+      connectionComputerImage(imageProfile, this.settings),
+      this.settings,
+    );
+  }
+  async canProvision(
+    request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+    context: AdapterContext,
+  ) {
+    if (!this.acceptsImage(request.imageProfile))
+      throw new ComputerDestinationError("image-not-set");
+    // The cluster pulls the image itself, so an answer is all that can be asked for.
+    await this.version(context);
+    return true;
   }
   async provision(request: Parameters<SandboxProvider["provision"]>[0], context: AdapterContext) {
     // The host validates pods without the server's environment; explain a refusal here instead.
-    if (
-      !hostAcceptsComputerImage(
-        connectionComputerImage(request.imageProfile ?? "base", this.settings),
-        this.settings,
-      )
-    )
+    if (!this.acceptsImage(request.imageProfile))
       throw new Error(
         "Set this cluster's image under Advanced on its connection: ARDURBOT_COMPUTER_IMAGE does not reach the machine that runs kubectl.",
       );

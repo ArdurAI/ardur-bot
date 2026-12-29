@@ -9,6 +9,7 @@ import type { PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
+import { ComputerDestinationError } from "./computer-destination.js";
 import { scheduleComputerSleep } from "./computer-idle.js";
 import {
   ComputerBusyError,
@@ -196,12 +197,12 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
       },
     );
     // Provider errors may contain credentials or private URLs. Expose only the failed stage,
-    // except the missing-engine sentence, which never carries either and tells the user what to
-    // do next (the queued job discovered its engine gone after admission already let it through).
+    // except our own missing-engine and destination sentences, which never carry either and tell
+    // the user what to do next (the queued job discovered its engine gone after admission already let it through).
     const failureReason =
       error instanceof ComputerWorkspaceSaveError
         ? error.detail
-        : error instanceof MissingComputerProviderError
+        : error instanceof MissingComputerProviderError || error instanceof ComputerDestinationError
           ? error.message
           : undefined;
     await finishUpdate(deps.prisma, updateId, update.computerId, "failed", failureReason);
