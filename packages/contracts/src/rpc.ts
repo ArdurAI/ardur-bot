@@ -955,6 +955,8 @@ export const appContract = {
       )
       .output(
         MemoryImportPreviewSchema.extend({
+          /** Documents with text the repository does not hold yet, also after its history was rewritten. */
+          newDocuments: z.number(),
           connectionId: z.string(),
           generation: z.number(),
           config: SpaceMemoryConfigSchema.nullable(),
