@@ -65,7 +65,7 @@ services:
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile
-    command: ["bash", "-lc", "pnpm --filter @ardurbot/db exec prisma migrate deploy && pnpm --filter @ardurbot/api start"]
+    command: ["bash", "-lc", "pnpm --filter @ardurbot/db exec prisma migrate deploy && cd apps/api && exec node --import tsx src/index.ts"]
     env_file:
       - ../../.env
     environment:
@@ -107,7 +107,10 @@ services:
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile
-    command: ["pnpm", "--filter", "@ardurbot/worker", "start"]
+    # Run node itself: a package runner in front of it ends at the stop signal, and the container
+    # with it, before the worker can save and release its runs.
+    working_dir: /app/apps/worker
+    command: ["node", "--import", "tsx", "src/index.ts"]
     env_file:
       - ../../.env
     environment:

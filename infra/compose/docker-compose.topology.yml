@@ -69,7 +69,7 @@ services:
     command:
       - bash
       - -lc
-      - pnpm --filter @ardurbot/db exec prisma migrate deploy && pnpm --filter @ardurbot/api start
+      - pnpm --filter @ardurbot/db exec prisma migrate deploy && cd apps/api && exec node --import tsx src/index.ts
     environment: &app-environment
       NODE_ENV: production
       DATABASE_URL: postgres://ardurbot:topology-only-password@postgres:5432/ardurbot
@@ -142,7 +142,10 @@ services:
   worker:
     stop_grace_period: 90s
     image: ${TOPOLOGY_APP_IMAGE:-ardurbot/app:topology}
-    command: ["pnpm", "--filter", "@ardurbot/worker", "start"]
+    # Run node itself: a package runner in front of it ends at the stop signal, and the container
+    # with it, before the worker can save and release its runs.
+    working_dir: /app/apps/worker
+    command: ["node", "--import", "tsx", "src/index.ts"]
     environment:
       <<: *app-environment
       API_INTERNAL_URL: http://api:3100

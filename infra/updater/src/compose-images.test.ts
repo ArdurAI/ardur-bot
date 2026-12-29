@@ -17,6 +17,8 @@ interface ComposeService {
   ports?: unknown[];
   user?: string;
   restart?: string;
+  working_dir?: string;
+  stop_grace_period?: string;
   network_mode?: string;
   networks?: string[];
   profiles?: string[];
@@ -40,6 +42,24 @@ it("lets packaged API and worker reach host model servers on every Docker platfo
     expect(compose.services[service]?.extra_hosts).toContain("host.docker.internal:host-gateway");
     expect(compose.services[service]?.environment?.ARDURBOT_DEPLOYMENT_KIND).toBe("packaged");
   }
+});
+
+it.each([
+  "docker-compose.yml",
+  "docker-compose.images.yml",
+  "docker-compose.prod.yml",
+  "docker-compose.topology.yml",
+])("lets the API and worker in %s receive the stop signal themselves", (file) => {
+  const { services } = parse(
+    readFileSync(path.resolve(repoRoot, "infra/compose", file), "utf8"),
+  ) as typeof compose;
+  // With pnpm in front, the container ends at once on SIGTERM and skips the saved-turn hand-over
+  // that stop_grace_period leaves time for.
+  expect(services.worker?.command).toEqual(["node", "--import", "tsx", "src/index.ts"]);
+  expect(services.worker?.working_dir).toBe("/app/apps/worker");
+  const apiCommand = (services.api?.command ?? []) as string[];
+  expect(apiCommand.at(-1)).toMatch(/ && cd apps\/api && exec node --import tsx src\/index\.ts$/);
+  for (const service of ["api", "worker"]) expect(services[service]?.stop_grace_period).toBe("90s");
 });
 const publishWorkflow = parse(readFileSync(publishWorkflowFile, "utf8")) as {
   jobs?: {
