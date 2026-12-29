@@ -164,10 +164,10 @@ export function extractForcedSkillName(
     .map((name) => name.trim())
     .filter((name) => {
       if (!name || typed.slice(0, name.length).toLowerCase() !== name.toLowerCase()) return false;
-      return /^(?:$|\s|[,.!?](?:\s|$))/.test(typed.slice(name.length));
+      return /^(?:$|\s|[,.!?:](?:\s|$))/.test(typed.slice(name.length));
     })
     .sort((a, b) => b.length - a.length)[0];
-  if (known) return { name: known, rest: typed.slice(known.length).replace(/^[,.!?]?\s*/, "") };
+  if (known) return { name: known, rest: typed.slice(known.length).replace(/^[,.!?:]?\s*/, "") };
   const name = (match[2] ?? "").trim().replace(/^\/+/, "").trim();
   if (!name || name.length > 80) return null;
   // Avoid treating `/` settings actions as skills.
@@ -189,9 +189,12 @@ export function extractRoutineSkillMentions(prompt: string, knownNames?: string[
       .sort((a, b) => b.length - a.length);
     const found: string[] = [];
     const seen = new Set<string>();
+    // A longer name takes its mention away, so a shorter name inside it does not match as well.
+    let rest = prompt;
     for (const name of sorted) {
       const re = new RegExp(`(?:^|[\\s(,])@${escapeRegExp(name)}(?=[\\s,.)]|$)`, "gi");
-      if (!re.test(prompt)) continue;
+      if (!re.test(rest)) continue;
+      rest = rest.replace(re, " ");
       const key = name.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);

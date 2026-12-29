@@ -119,5 +119,9 @@ export function bundleDocument(files, name) {
   const file = files.find((entry) => entry.path === name);
   if (!file) return undefined;
   if (file.bytes.byteLength > DOCUMENT_MAX_BYTES) throw new Error("The document is too large.");
-  return new TextDecoder("utf-8", { fatal: true }).decode(file.bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(file.bytes);
+  } catch {
+    throw new Error(`${name} is not UTF-8 text. Save it as UTF-8 and try again.`);
+  }
 }
