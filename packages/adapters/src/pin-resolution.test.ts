@@ -2,7 +2,7 @@ import type { AgentRuntime } from "@ardurbot/adapter-kit";
 import type { RuntimePin } from "@ardurbot/contracts";
 import { RuntimePinSchema } from "@ardurbot/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { requestedBotPin } from "./pin-resolution.js";
+import { canBotRun, requestedBotPin } from "./pin-resolution.js";
 import { RuntimeRegistry } from "./runtime-registry.js";
 import { claudeModels } from "./runtimes/claude-code-runtime.js";
 
@@ -130,6 +130,17 @@ describe("runtime pin selection", () => {
     expect(await registry.resolve({ ...pin, modelId: "other" }, "desktop", true)).toMatchObject({
       code: "pin-model-unknown",
     });
+  });
+  it("says the server has no computers instead of blaming the runtime", () => {
+    const problem = canBotRun({
+      pin,
+      placement: { computer: { kind: "none", connectionId: null }, experimental: false },
+    });
+    expect(problem).toMatchObject({
+      code: "runtime-unsupported-computer",
+      reason: expect.stringContaining("this server has none set up"),
+    });
+    expect(problem?.reasonId).toBeUndefined();
   });
   it("fails before a probe or effect for containers and never replaces an unavailable runtime", async () => {
     const probe = vi.fn(async () => ({

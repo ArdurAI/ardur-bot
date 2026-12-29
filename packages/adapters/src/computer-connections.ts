@@ -7,7 +7,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { routedTerminal } from "@ardurbot/adapter-kit";
 import type { HostLabel } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
+import { ComputerConnectionSettingsSchema, NO_COMPUTER_KIND } from "@ardurbot/contracts";
 import { ENGINE_LABELS, hostLabel, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient } from "@ardurbot/db";
 import { DockerSandboxProvider } from "./docker-sandbox.js";
@@ -119,9 +119,11 @@ export class MissingComputerProviderError extends Error {
         ? (options.hostLabel ?? hostLabel(process.platform))
         : (ENGINE_LABELS[kind] ?? kind);
     super(
-      options.resetAvailable === false
-        ? `This computer runs on ${engine}, which is not configured here. Configure ${engine} again.`
-        : `This computer runs on ${engine}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${engine} again.`,
+      kind === NO_COMPUTER_KIND
+        ? "This bot was created while the server had no computers. Once a computer provider is set up, reset the bot's computer in Settings, Computers."
+        : options.resetAvailable === false
+          ? `This computer runs on ${engine}, which is not configured here. Configure ${engine} again.`
+          : `This computer runs on ${engine}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${engine} again.`,
     );
     this.name = "MissingComputerProviderError";
   }

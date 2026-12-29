@@ -12,6 +12,7 @@ import {
   failureCategoryMessage,
   HERMES_CONTEXT_LIMIT_MESSAGE,
   HERMES_MINIMUM_CONTEXT_TOKENS,
+  NO_COMPUTER_KIND,
   normalizedThinkingLevel,
   runtimeNames,
   runtimePinProblem,
@@ -30,6 +31,9 @@ import {
 import { modelLocalityRefusedBy } from "./model-locality.js";
 import { listPiCatalog } from "./pi-models.js";
 import { modelsForRequest } from "./pi-runtime.js";
+
+const NO_COMPUTERS_MESSAGE =
+  "Bots need a computer, and this server has none set up. Ask the person who runs it to set SANDBOX_PROVIDER.";
 
 type ModelCredential = Awaited<ReturnType<typeof findDefaultModelCredential>>;
 
@@ -190,6 +194,8 @@ export function canBotRun(input: {
   const { pin, placement, connection, model } = input;
   const params = { runtime: runtimeNames[pin.runtimeKind], bot: "this bot" };
   if (placement) {
+    if (placement.computer.connectionId == null && placement.computer.kind === NO_COMPUTER_KIND)
+      return runtimePinProblem(pin, "runtime-unsupported-computer", NO_COMPUTERS_MESSAGE);
     if (!runtimeSupportsLocation(pin.runtimeKind, placement.computer))
       return runtimePinProblem(
         pin,

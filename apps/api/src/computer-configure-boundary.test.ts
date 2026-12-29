@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { SandboxProvider } from "@ardurbot/adapter-kit";
-import { createRunSandbox } from "@ardurbot/adapters";
+import { createRunSandbox, NO_SANDBOX_MESSAGE } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import {
   COMPUTER_IMAGE_DOWNLOAD_FAILED_CODE,
@@ -255,6 +255,66 @@ it("says which engine is missing when a computer is started", async () => {
         "This computer runs on E2B, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure E2B again.",
       data: { code: ENGINE_MISSING_CODE },
     });
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+it("names the missing setting when a computer is started without any provider", async () => {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-no-provider-rpc-"));
+  const computer = {
+    id: "computer",
+    kind: "none",
+    state: "stopped",
+    scope: "dedicated",
+    homeKey: "home",
+    providerRef: null,
+    connectionId: null,
+    maintenanceId: null,
+    controlHolder: "none",
+    controlLeaseId: null,
+    updatedAt: new Date(0),
+  };
+  const prisma = {
+    bot: {
+      findFirst: async () => ({
+        id: "bot",
+        spaceId: "space",
+        userId: "owner",
+        archivedAt: null,
+        thread: { id: "thread" },
+        computer,
+      }),
+    },
+    computer: {
+      findUniqueOrThrow: async () => computer,
+      updateMany: async () => ({ count: 1 }),
+    },
+    deploymentSettings: { findUnique: async () => null },
+    thread: { findFirst: async () => null },
+  } as unknown as PrismaClient;
+  const handler = new RPCHandler(
+    createRouter({
+      prisma,
+      sandbox: createRunSandbox("none", { prisma, secrets: { load: () => "" } }),
+      home: {},
+      dataDir,
+      env: { sandboxProvider: "none" },
+    } as unknown as RouterDeps),
+    { clientInterceptors: [onError((error, { path }) => logUnexpectedRpcError(error, path))] },
+  );
+  try {
+    const { response } = await handler.handle(
+      new Request("http://127.0.0.1/rpc/computer/boot", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: { botId: "bot" } }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+    const body = (await response?.json()) as { json?: { message?: string } };
+    expect(response?.status, JSON.stringify(body)).toBe(400);
+    expect(body.json?.message).toBe(NO_SANDBOX_MESSAGE);
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }

@@ -78,6 +78,7 @@ import { homeSignedText, LOCAL_SETTINGS_TOKEN_HEADER } from "@ardurbot/contracts
 import { signupPolicyFromEnv } from "@ardurbot/core";
 import type { Pool, PrismaClient } from "@ardurbot/db";
 import {
+  adoptComputersWithoutProvider,
   createDb,
   createFilingLockPool,
   createPool,
@@ -287,6 +288,9 @@ export async function createApp(
       prisma,
       secrets,
     });
+  // After createRunSandbox, which refuses an unknown name: a typo must not be saved in the rows.
+  const adopted = await adoptComputersWithoutProvider(prisma, env.sandboxProvider);
+  if (adopted) logger.info("computers adopted by the configured provider", { count: adopted });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets, remoteConnectors);
   const integrationConnections = new IntegrationConnections(
     prisma,

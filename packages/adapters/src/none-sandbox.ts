@@ -15,6 +15,11 @@ import { unknownCapacity } from "@ardurbot/contracts/fleet";
 export const NO_SANDBOX_MESSAGE =
   "Computers unavailable. Set SANDBOX_PROVIDER=docker with SANDBOX_SUPERVISOR_TOKEN, or use e2b, daytona, or box with its API key.";
 
+/** Names the setting to change, so the person who runs the server can act on it. */
+export class NoComputerProviderError extends Error {
+  override name = "NoComputerProviderError";
+}
+
 /** Boots the API without a computer host. Provision and runtime calls fail closed. */
 export class NoneSandboxProvider implements SandboxProvider {
   async capacity() {
@@ -40,7 +45,7 @@ export class NoneSandboxProvider implements SandboxProvider {
   }
 
   private fail(): never {
-    throw new Error(this.message);
+    throw new NoComputerProviderError(this.message);
   }
 
   async provision(

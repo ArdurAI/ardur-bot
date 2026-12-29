@@ -7,7 +7,14 @@ import { ConcurrentRunsSchema, ContextSnapshotSchema, RoutingRuleSchema } from "
 import { LocalityPolicySchema } from "./delegation.js";
 import { ThreadMessageSchema } from "./events.js";
 import { HostLabelSchema, RunPlacementSchema } from "./fleet.js";
-import { Id, MemoryScope, RunStatus, RunTriggerSchema, SandboxKind } from "./ids.js";
+import {
+  Id,
+  MemoryScope,
+  NO_COMPUTER_KIND,
+  RunStatus,
+  RunTriggerSchema,
+  SandboxKind,
+} from "./ids.js";
 import { SpaceToolPoliciesSchema } from "./integration-catalog.js";
 import { LearningJourneyEntrySchema, LearningObservationSchema } from "./learning.js";
 import { ImportedProvenanceSchema } from "./local-import.js";
@@ -930,7 +937,8 @@ export const ComputerStatusSchema = z.object({
   computerId: Id.optional(),
   botId: Id,
   mode: ComputerModeSchema,
-  kind: SandboxKind,
+  /** `none` keeps a chat readable when its computer has no engine this version knows. */
+  kind: z.enum([...SandboxKind.options, NO_COMPUTER_KIND]),
   state: z.enum(["stopped", "booting", "running", "suspending", "suspended", "error"]),
   sleepFailureReason: z.string().nullable().optional(),
   imagePulling: z.boolean().optional(),

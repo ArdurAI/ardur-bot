@@ -222,7 +222,9 @@ it.each([
     const unusable = kind === "none" || kind === "unknown";
     expect(result.status, JSON.stringify(result.body)).toBe(unusable ? 400 : 200);
     if (unusable) {
-      expect(JSON.stringify(result.body)).toContain("Change this bot's computer to use it.");
+      expect(JSON.stringify(result.body)).toContain(
+        kind === "none" ? "this server has none set up" : "Change this bot's computer to use it.",
+      );
       expect(f.prisma.browserProfile.create).not.toHaveBeenCalled();
     }
     if (unusable) expect(f.create).not.toHaveBeenCalled();
