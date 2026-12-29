@@ -35,10 +35,11 @@ export class MigrationHistoryError extends Error {
   /**
    * `newer`: the database has a migration this build does not ship. `modified`: a shipped
    * file changed after it was applied. `unfinished`: a transactional migration another
-   * tool started never finished. `apply`: the migration's own SQL failed. `unusable`: the
+   * tool started never finished. `apply`: the migration's own SQL failed. `encoding`: the
+   * database was not created as UTF-8 and cannot store the migration's text. `unusable`: the
    * connection string names a database or role this runner will not quote.
    */
-  readonly reason: "newer" | "modified" | "unfinished" | "apply" | "unusable";
+  readonly reason: "newer" | "modified" | "unfinished" | "apply" | "encoding" | "unusable";
 
   constructor(message: string, reason: MigrationHistoryError["reason"]) {
     super(message);
@@ -49,8 +50,12 @@ export class MigrationHistoryError extends Error {
 
 /** The migration's SQL failed. Both the name and the database's own message are in the text. */
 export class MigrationApplyError extends MigrationHistoryError {
-  constructor(migrationName: string, databaseError: string) {
-    super(`Migration "${migrationName}" failed to apply. ${databaseError}`, "apply");
+  constructor(
+    migrationName: string,
+    databaseError: string,
+    reason: MigrationHistoryError["reason"] = "apply",
+  ) {
+    super(`Migration "${migrationName}" failed to apply. ${databaseError}`, reason);
     this.name = "MigrationApplyError";
   }
 }
@@ -407,7 +412,7 @@ async function applyOne(
           [id, message],
         )
         .catch(() => undefined);
-      throw new MigrationApplyError(migration.name, message);
+      throw new MigrationApplyError(migration.name, message, applyFailure(error));
     }
     return;
   }
@@ -420,8 +425,16 @@ async function applyOne(
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    throw new MigrationApplyError(migration.name, errorMessage(error));
+    throw new MigrationApplyError(migration.name, errorMessage(error), applyFailure(error));
   }
+}
+
+/** Postgres's `untranslatable_character`: the text has no equivalent in the database's encoding. */
+const UNTRANSLATABLE_CHARACTER = "22P05";
+
+function applyFailure(error: unknown): "apply" | "encoding" {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === UNTRANSLATABLE_CHARACTER ? "encoding" : "apply";
 }
 
 function errorMessage(error: unknown): string {

@@ -5,6 +5,7 @@ import { chmod, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "no
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { MigrationApplyError, MigrationHistoryError } from "@ardurbot/db/migrate";
 import { isGuardedPath } from "@ardurbot/host-runtime/host-guardrails";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +74,7 @@ describe("local mode start", () => {
     const envs: NodeJS.ProcessEnv[] = [];
     let port = 0;
     let flags: string[] = [];
+    let initdbFlags: string[] = [];
     const controller = new LocalModeController(
       harness(root, {
         allocatePort: async () => 23456,
@@ -85,6 +87,7 @@ describe("local mode start", () => {
         postgresFactory: (options) => {
           port = options.port;
           flags = options.postgresFlags;
+          initdbFlags = options.initdbFlags;
           return runningPostgres();
         },
       }),
@@ -94,6 +97,7 @@ describe("local mode start", () => {
     // The database listens on loopback TCP only; no unix socket exists for a
     // sandboxed host command to connect to.
     expect(flags).toEqual([...EMBEDDED_POSTGRES_FLAGS]);
+    expect(initdbFlags).toContain("--encoding=UTF8");
     expect(spawned.some((args) => args.some((arg) => /docker|compose/.test(arg)))).toBe(false);
     expect(spawned.length).toBeGreaterThan(0);
     expect(controller.origin()).toBe(`http://127.0.0.1:${port}`);
@@ -1160,7 +1164,7 @@ describe("packaged and unpackaged service launch", () => {
     const state = await controller.start();
     expect(state.phase).toBe("ready");
     const services = path.join("/fixture/resources", "services");
-    const loader = path.join(services, "services-loader.mjs");
+    const loader = pathToFileURL(path.join(services, "services-loader.mjs")).href;
     for (const entry of ["api.mjs", "worker.mjs"]) {
       const child = spawned.find((item) => item.args.at(-1) === path.join(services, entry));
       expect(child?.command).toBe("/fixture/electron");
@@ -1180,7 +1184,7 @@ describe("packaged and unpackaged service launch", () => {
     });
     expect(launch.args[0]).toBe("--import");
     expect(launch.args[1]).toBe(
-      path.join("/fixture/desktop", "../../node_modules/tsx/dist/loader.mjs"),
+      pathToFileURL(path.join("/fixture/desktop", "../../node_modules/tsx/dist/loader.mjs")).href,
     );
     expect(launch.args[2]).toBe(path.join("/fixture/desktop", "..", "worker", "src", "index.ts"));
     expect(launch.nodePath).toBeUndefined();
@@ -1420,6 +1424,11 @@ describe("database lifecycle", () => {
       "modified",
       "This version of Ardur does not match its database. Install the latest version of Ardur, then Retry.",
       undefined,
+    ],
+    [
+      "encoding",
+      "The app's database cannot store all characters, so it could not be updated. Choose Reset local data to create it again.",
+      true,
     ],
     [
       "unfinished",

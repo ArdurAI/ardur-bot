@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
@@ -12,6 +13,7 @@ import {
   APP_DATABASE_USER,
   DATABASE_NAME,
   EMBEDDED_POSTGRES_FLAGS,
+  embeddedInitdbFlags,
   FORBIDDEN_PORTS,
   initialisePrivately,
   MissingDatabaseBinariesError,
@@ -145,6 +147,7 @@ export function migrationsDir(input: {
   return path.resolve(input.appPath, "..", "..", "packages", "db", "prisma", "migrations");
 }
 
+/** `--import` takes a module specifier: a Windows path such as `D:\x` is read as a URL with scheme `d:`. */
 export function localServiceLaunch(input: {
   service: ServiceName;
   packaged: boolean;
@@ -158,7 +161,7 @@ export function localServiceLaunch(input: {
       command: input.execPath,
       args: [
         "--import",
-        path.join(input.appPath, "../../node_modules/tsx/dist/loader.mjs"),
+        pathToFileURL(path.join(input.appPath, "../../node_modules/tsx/dist/loader.mjs")).href,
         path.join(input.appPath, "..", entry, "src", "index.ts"),
       ],
       nodePath: undefined,
@@ -174,7 +177,7 @@ export function localServiceLaunch(input: {
     command: input.execPath,
     args: [
       "--import",
-      path.join(services, "services-loader.mjs"),
+      pathToFileURL(path.join(services, "services-loader.mjs")).href,
       path.join(services, `${entry}.mjs`),
     ],
     nodePath: path.join(services, "modules"),
@@ -574,6 +577,7 @@ export class LocalModeController {
       // command on This Mac has no socket path to connect to (a file deny cannot
       // cover a unix-socket connect, and the socket's default directory is the
       // shared /tmp). Everything Ardur runs connects over 127.0.0.1.
+      initdbFlags: embeddedInitdbFlags(this.deps.platform),
       postgresFlags: [...EMBEDDED_POSTGRES_FLAGS],
       onLog: (message) => {
         void writeServiceLog(path.join(this.deps.userDataDir, "logs", "postgres.log"), message);
@@ -1100,6 +1104,13 @@ function migrationFailure(error: unknown): { message: string; offerReset: boolea
     return {
       message: `This version of Ardur does not match its database. ${INSTALL_LATEST}`,
       offerReset: false,
+    };
+  }
+  if (failure.reason === "encoding") {
+    return {
+      message:
+        "The app's database cannot store all characters, so it could not be updated. Choose Reset local data to create it again.",
+      offerReset: true,
     };
   }
   if (failure.reason === "unfinished") {

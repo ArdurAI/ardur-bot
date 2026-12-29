@@ -6,6 +6,7 @@ declare module "embedded-postgres" {
     password?: string;
     persistent?: boolean;
     authMethod?: string;
+    initdbFlags?: string[];
     postgresFlags?: string[];
     onLog?: (message: string) => void;
     onError?: (error: unknown) => void;

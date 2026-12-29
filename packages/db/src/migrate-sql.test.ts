@@ -216,6 +216,21 @@ describe("sql migration runner", () => {
     expect(client.rows.every((row) => row.finishedAt === "finished")).toBe(true);
   });
 
+  it("tells a database that cannot store a migration's text from other failures", async () => {
+    const migrations = await fixtureMigrations({ "20260101000000_init": "SELECT '\u2192';\n" });
+    const apply = (code: string) => {
+      const client = new MemoryMigrations();
+      const query = client.query.bind(client);
+      client.query = async (text, values) => {
+        if (text.startsWith("SELECT '")) throw Object.assign(new Error("refused"), { code });
+        return query(text, values);
+      };
+      return applySqlMigrations({ client, migrationsDir: migrations }).catch((error) => error);
+    };
+    expect(await apply("22P05")).toMatchObject({ name: "MigrationApplyError", reason: "encoding" });
+    expect(await apply("42601")).toMatchObject({ name: "MigrationApplyError", reason: "apply" });
+  });
+
   it("marks a failed CONCURRENTLY migration rolled back so the next run applies it", async () => {
     const migrations = await fixtureMigrations({
       "20260101000000_idx_concurrent":
