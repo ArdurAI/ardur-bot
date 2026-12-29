@@ -4,6 +4,7 @@ import type {
   MemoryDocumentHead,
   MemoryPage,
 } from "@ardurbot/contracts";
+import { memoryTopicTitle, parseSkillMd } from "@ardurbot/core";
 import {
   Button,
   Skeleton,
@@ -113,6 +114,7 @@ export function SpaceMemorySection() {
             <MemoryDocumentList
               key={generation}
               load={(cursor) => rpc.memory.list({ cursor, includeDeleted: true })}
+              showOwner
               exportFilename="space-memory.md"
               testId="space-memory-list"
             />
@@ -131,10 +133,13 @@ export function SpaceMemorySection() {
 
 function MemoryDocumentList({
   load,
+  showOwner = false,
   exportFilename,
   testId,
 }: {
   load: (cursor?: string) => Promise<MemoryPage>;
+  /** Lists that mix the memory of several bots say whose each document is. */
+  showOwner?: boolean;
   exportFilename: string;
   testId: string;
 }) {
@@ -148,6 +153,39 @@ function MemoryDocumentList({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  const [bots, setBots] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!showOwner) return;
+    let active = true;
+    Promise.all([rpc.bots.list(), rpc.bots.listArchived()]).then(
+      (lists) => {
+        if (active) setBots(new Map(lists.flat().map((bot) => [bot.id, bot.name])));
+      },
+      // The documents stay readable without the names of their bots.
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [showOwner]);
+  /** Files are named by id, so a person needs what the document is instead of its path. */
+  function documentTitle(doc: MemoryDocumentHead) {
+    if (doc.path.startsWith("skills/")) {
+      const skill = parseSkillMd(doc.content);
+      return "error" in skill ? t`Skills` : skill.name;
+    }
+    if (doc.path === "briefs/direct.md") return t`Brief`;
+    if (doc.path.startsWith("briefs/")) return t`Group brief`;
+    if (doc.path === "MEMORY.md") return t`Memory`;
+    if (doc.path.startsWith("learned/") && !doc.content.trim()) return t`Learning`;
+    return memoryTopicTitle(doc);
+  }
+  function documentOwner(doc: MemoryDocumentHead) {
+    const scope = doc.scopeKey;
+    if (scope.kind === "space-shared") return t`Shared with team`;
+    if (scope.kind === "user") return t`My documents`;
+    return bots ? (bots.get(scope.botId) ?? t`Unknown bot`) : null;
+  }
   const loadRef = useRef(load);
   loadRef.current = load;
 
@@ -328,12 +366,21 @@ function MemoryDocumentList({
             aria-expanded={openId === doc.id}
           >
             <span className="flex w-full items-center justify-between gap-3">
-              <span className="min-w-0 truncate text-[14px] text-foreground" dir="auto">
-                {doc.path}
+              <span className="min-w-0" title={doc.path}>
+                <span className="block truncate text-[14px] text-foreground" dir="auto">
+                  {documentTitle(doc)}
+                </span>
+                {showOwner ? (
+                  <span className="block truncate text-[12px] text-muted-foreground" dir="auto">
+                    {[documentOwner(doc), doc.deletedAt ? t`Deleted` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : null}
               </span>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="text-[12px] text-muted-foreground">
-                  <Trans>rev {doc.revision}</Trans>
+                  <Trans>Version {doc.revision}</Trans>
                 </span>
                 {openId === doc.id ? (
                   <CheckIcon className="size-4 shrink-0 text-foreground" />
@@ -403,7 +450,7 @@ function MemoryDocumentList({
               ) : (
                 <div className="h-80">
                   <Textarea
-                    aria-label={doc.path}
+                    aria-label={documentTitle(doc)}
                     disabled={busy}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}

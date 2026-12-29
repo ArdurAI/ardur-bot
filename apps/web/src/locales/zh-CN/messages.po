@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "简报"
 
@@ -3826,6 +3828,7 @@ msgid "deleted"
 msgstr "已删除"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "已删除"
 
@@ -4858,6 +4861,7 @@ msgid "Group"
 msgstr "群组"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "群组简报"
 
@@ -6223,9 +6227,10 @@ msgstr "迁移到这台计算机"
 msgid "Move when this Mac has under {0} GB free"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
-msgstr ""
+msgstr "我的文档"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/account/AccountTables.tsx
@@ -8105,11 +8110,6 @@ msgstr "返回 Ardur"
 msgid "Return to setup"
 msgstr "返回设置"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "版本 {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr ""
@@ -8813,6 +8813,8 @@ msgstr ""
 msgid "Shared recall will use proposed facts after merge."
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9062,7 +9064,6 @@ msgstr ""
 msgid "Space interrupts · Esc hangs up"
 msgstr "空格键打断 · Esc 挂断"
 
-#: src/pages/MemoryImportExport.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Space shared"
 msgstr ""
@@ -10098,7 +10099,9 @@ msgid "Unknown"
 msgstr "未知"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "未知机器人"
 
@@ -10401,8 +10404,10 @@ msgstr ""
 msgid "Verifying…"
 msgstr "正在校验…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "版本 {0}"
 

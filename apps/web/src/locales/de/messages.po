@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Kurzfassung"
 
@@ -3826,6 +3828,7 @@ msgid "deleted"
 msgstr "gelöscht"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Gelöscht"
 
@@ -4858,6 +4861,7 @@ msgid "Group"
 msgstr "Gruppe"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Gruppenkurzfassung"
 
@@ -6223,9 +6227,10 @@ msgstr "Auf Diesen Computer verschieben"
 msgid "Move when this Mac has under {0} GB free"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
-msgstr ""
+msgstr "Meine Dokumente"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/account/AccountTables.tsx
@@ -8105,11 +8110,6 @@ msgstr "Zurück zu Ardur"
 msgid "Return to setup"
 msgstr "Zurück zur Einrichtung"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "Rev. {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr ""
@@ -8813,6 +8813,8 @@ msgstr ""
 msgid "Shared recall will use proposed facts after merge."
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9062,7 +9064,6 @@ msgstr ""
 msgid "Space interrupts · Esc hangs up"
 msgstr "Leertaste unterbricht · Esc legt auf"
 
-#: src/pages/MemoryImportExport.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Space shared"
 msgstr ""
@@ -10098,7 +10099,9 @@ msgid "Unknown"
 msgstr "Unbekannt"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Unbekannter Bot"
 
@@ -10401,8 +10404,10 @@ msgstr ""
 msgid "Verifying…"
 msgstr "Wird geprüft…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Version {0}"
 

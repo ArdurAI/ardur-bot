@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr "Branch"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Brief"
 
@@ -3826,6 +3828,7 @@ msgid "deleted"
 msgstr "deleted"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Deleted"
 
@@ -4858,6 +4861,7 @@ msgid "Group"
 msgstr "Group"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Group brief"
 
@@ -6223,6 +6227,7 @@ msgstr "Move to This computer"
 msgid "Move when this Mac has under {0} GB free"
 msgstr "Move when this Mac has under {0} GB free"
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
 msgstr "My documents"
@@ -8105,11 +8110,6 @@ msgstr "Return to Ardur"
 msgid "Return to setup"
 msgstr "Return to setup"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "rev {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr "Review and approve each suggestion before it is saved."
@@ -8813,6 +8813,8 @@ msgstr "Shared documents will be published directly."
 msgid "Shared recall will use proposed facts after merge."
 msgstr "Shared recall will use proposed facts after merge."
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9062,7 +9064,6 @@ msgstr "Space ID"
 msgid "Space interrupts · Esc hangs up"
 msgstr "Space interrupts · Esc hangs up"
 
-#: src/pages/MemoryImportExport.tsx
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Space shared"
 msgstr "Space shared"
@@ -10098,7 +10099,9 @@ msgid "Unknown"
 msgstr "Unknown"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Unknown bot"
 
@@ -10401,8 +10404,10 @@ msgstr "Verify each new device before it can connect to your computer remotely"
 msgid "Verifying…"
 msgstr "Verifying…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Version {0}"
 
