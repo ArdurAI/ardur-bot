@@ -724,6 +724,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   Integrations: "集成",
   "If an account exists for that address, we sent a password reset link.":
     "如果该地址已有账户，我们已发送密码重置链接。",
+  "Skills it learned go the same way; kept skills are switched off.":
+    "它学到的技能也会同样处理；保留的技能会被关闭。",
+  "Skills you taught it are deleted.": "你教给它的技能会被删除。",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
     "它的对话、文件和例行任务将被永久删除。记忆要如何处理？",
   "It could not be opened. Try again from the sidebar.": "无法打开。请从侧边栏重试。",
