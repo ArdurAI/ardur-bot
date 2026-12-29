@@ -25,6 +25,10 @@ describe("allowedModelHost", () => {
     ["bad host", null],
     ["", null],
     ["ftp://models.example.test", null],
+    ["*.example.test", null],
+    ["*", null],
+    ["models.example.test@other.example.test", null],
+    ["http://name:word@models.example.test/v1", null],
   ])("reads %j as %j", (entry, host) => {
     expect(allowedModelHost(entry)).toBe(host);
   });
