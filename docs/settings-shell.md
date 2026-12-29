@@ -127,6 +127,10 @@ status control.
 An Ask-first rule covers the tool it names, including the built-in reading tools:
 
 - Each approval runs an action once. The same action a second time needs a second approval.
+- After an answer the bot goes on without its earlier tool results. If it repeats an action from
+  before the answer, that action does not run again: the bot gets the earlier result with a note
+  that says so. If the bot then asks for the action once more, it runs, with an approval if a
+  rule wants one.
 - Reading is the exception. Once a read is approved, the bot may repeat exactly that read
   until the turn ends, because a retry after an interruption has to read again.
 - A rule for `read_file` does not cover `cat` in a shell. Add a rule for `shell` as well.

@@ -384,6 +384,19 @@ export function resolveDuplicateEffectGate(
   return { action: "uncertain", toolName };
 }
 
+export const EARLIER_RESULT_NOTE =
+  "This action already ran earlier in this turn and was not run again. This is the result from that time, so it can be out of date. Call it once more only if it has to run again.";
+
+/**
+ * A turn that goes on after an answer starts without its earlier tool results. Repeating an
+ * action by accident must not run it twice, but the old result must not pass for a new one.
+ */
+export function earlierActionResult(result: unknown): unknown {
+  return result && typeof result === "object" && !Array.isArray(result)
+    ? { ...result, note: EARLIER_RESULT_NOTE }
+    : { result, note: EARLIER_RESULT_NOTE };
+}
+
 export type UncertainEffectResult = { error: string; uncertain: true };
 
 export function uncertainEffectResult(toolName: string): UncertainEffectResult {

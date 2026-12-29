@@ -25,7 +25,7 @@ import {
 } from "@ardurbot/core/node/approval-effect-key";
 import { verifyChain } from "@ardurbot/evidence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isApprovalPausedResult } from "./approval-effect.js";
+import { EARLIER_RESULT_NOTE, isApprovalPausedResult } from "./approval-effect.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { EVIDENCE_RECORDING_ERROR } from "./evidence/executor.js";
 import { createEvidenceRecorder } from "./evidence/recorder.js";
@@ -594,6 +594,20 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     });
 
+    it("lets the bot repeat an approved read in the same go", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args: { id: "item-1" }, executionId: "call-2" },
+        { args: { id: "item-1" }, executionId: "call-3" },
+      ]);
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledTimes(2);
+      expect(f.effects).toHaveLength(1);
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    });
+
     it("does not read after a denial", async () => {
       const f = fixture({ name: "list_secrets", rules: askFirst() });
       await f.run();
@@ -738,6 +752,37 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.pauseRunForInput).toHaveBeenCalledTimes(4);
     });
 
+    it("says that a result is from before the answer, and runs the action when asked again", async () => {
+      const first = { id: "item-1" };
+      const second = { id: "item-2" };
+      const f = fixture({
+        catalog,
+        rules: [{ effect: "require_approval", matchKind: "tool", matchValue: "demo_get_item" }],
+      });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args: first, executionId: "call-2" },
+        { args: second, executionId: "call-3" },
+      ]);
+      await f.run();
+      f.effects[1]!.status = "approved";
+      f.setCalls([
+        { args: second, executionId: "call-4" },
+        { args: first, executionId: "call-5" },
+        { args: first, executionId: "call-6" },
+      ]);
+      await f.run();
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([first, second]);
+      expect(f.results.at(-2)).toEqual({ item: "item-1", note: EARLIER_RESULT_NOTE });
+      expect(isApprovalPausedResult(f.results.at(-1))).toBe(true);
+      f.effects[2]!.status = "approved";
+      f.setCalls([{ args: first, executionId: "call-7" }]);
+      await f.run();
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([first, second, first]);
+      expect(f.results.at(-1)).toEqual({ item: "item-1" });
+    });
+
     it("honors a persisted denial on a new tool call id", async () => {
       const f = fixture({
         catalog,
@@ -797,7 +842,7 @@ describe("connector read-only metadata and approval enforcement", () => {
       await f.run();
       expect(f.execute).toHaveBeenCalledOnce();
       expect(f.effects).toHaveLength(1);
-      expect(f.results.at(-1)).toEqual({ item: "item-1" });
+      expect(f.results.at(-1)).toEqual({ item: "item-1", note: EARLIER_RESULT_NOTE });
     });
 
     it("keeps an explicit allow rule ahead of automatic review", async () => {

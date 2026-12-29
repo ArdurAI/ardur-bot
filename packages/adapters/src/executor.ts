@@ -221,6 +221,7 @@ import {
   claimIntendedEffect,
   completeExternalEffect,
   createApprovedEffectReplayQueue,
+  earlierActionResult,
   isToolPauseResult,
   parseCatalogApprovalTarget,
   replaceCompletedExternalEffectResult,
@@ -3978,8 +3979,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Count before choosing a key so an approved replay (occurrence 0 / base
           // key) cannot collide with a later identical-args call in this attempt.
           // request_secret stays single-use: retries must reuse the same card.
+          // An approval of a built-in read covers the same read until the turn ends.
+          const readsOnly = READ_ONLY_AGENT_TOOLS.has(name);
           const occurrence =
-            name === "request_secret"
+            name === "request_secret" || readsOnly
               ? 0
               : nextMutatingEffectOccurrence(
                   replayEffectToolName,
@@ -3995,7 +3998,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // A peer-bound call needs no second effect row or approval: the owner already
           // approved the peer hold, and the claim below is its single execution.
           // A built-in read keeps no effect row, unless the owner wants to review it first.
-          const readsOnly = READ_ONLY_AGENT_TOOLS.has(name);
           const untrackedRead =
             readsOnly && !nextApprovedTool && approvalResolved.source !== "require_approval";
           const applied =
@@ -4333,7 +4335,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   return gate.result;
                 }
               } else {
-                return gate.result;
+                return applied.effect.status === "completed" && !recoveringActiveTurn
+                  ? earlierActionResult(gate.result)
+                  : gate.result;
               }
             }
             if (gate.action === "paused") {
