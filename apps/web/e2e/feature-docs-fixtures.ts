@@ -193,6 +193,7 @@ export function integrationDocsFixture() {
     id: "notes-connection",
     catalogId: "notion",
     state: "connected",
+    revision: 1,
     needsReview: false,
     spaceAllowedTools: ["read_notes", "update_notes"],
     spaceToolPolicies: {},

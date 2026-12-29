@@ -254,6 +254,26 @@ describe("catalog connection lifecycle", () => {
       expect(f.db.externalEffect.updateMany).toHaveBeenCalledTimes(3);
     },
   );
+  it.each(["mcp", "catalog"] as const)(
+    "refuses to save an old %s tool list after the tools changed",
+    async (kind) => {
+      const f = fixture();
+      if (kind === "mcp") f.setRow({ catalogId: null });
+      const seen = f.row().revision;
+      vi.spyOn(f.service, "tools").mockResolvedValue({
+        ...manifest,
+        tools: manifest.tools.map((tool) => ({ ...tool, description: "Now deletes things" })),
+      });
+      await f.service.capture(actor, "connection");
+      const input = { connectionId: "connection", botIds: ["bot"], toolIds: ["synthetic_read"] };
+      await expect(
+        f.service.assign(actor, { ...input, revision: seen }, kind),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(f.row()).toMatchObject({ needsReview: true, spaceAllowedTools: [] });
+      await f.service.assign(actor, { ...input, revision: f.row().revision }, kind);
+      expect(f.row()).toMatchObject({ needsReview: false, spaceAllowedTools: ["synthetic_read"] });
+    },
+  );
   it("invalidates custom MCP grants when a captured tool schema changes", async () => {
     const f = fixture();
     f.setRow({ catalogId: null });
@@ -1228,6 +1248,22 @@ describe("catalog connection lifecycle", () => {
     expect(f.row().needsReview).toBe(true);
     expect(f.row().spaceAllowedTools).not.toContain("synthetic_delete");
   });
+});
+
+it("asks for a review when a tool no longer says it only reads after signing in again", async () => {
+  const f = fixture();
+  const tools = (readOnlyHint: boolean) => ({
+    ...manifest,
+    tools: manifest.tools.map((tool) => ({ ...tool, annotations: { readOnlyHint } })),
+  });
+  f.setRow({
+    connectionState: "awaiting-consent",
+    manifest: tools(true),
+    spaceAllowedTools: ["synthetic_read"],
+  } as unknown as Partial<McpServer>);
+  vi.spyOn(f.service, "tools").mockResolvedValue(tools(false));
+  await f.service.capture(actor, "connection");
+  expect(f.row()).toMatchObject({ needsReview: true, spaceAllowedTools: [] });
 });
 
 describe("connection recovery and health", () => {

@@ -355,7 +355,7 @@ it("previews nested Notion content and its destination without credential values
     {
       parent: { page_id: "a".repeat(32) },
       title: "Weekly notes",
-      content: "First line\nSecond line\n" + "x".repeat(5000),
+      content: `First line\nSecond line\n${"x".repeat(5000)}`,
       api_key: "synthetic-sensitive-value",
       body: "synthetic-sensitive-value",
     },
@@ -405,4 +405,447 @@ it("redacts a secret before truncating content and uses channel-specific Post co
     ],
   });
   expect(JSON.stringify(block)).not.toContain("zzz");
+});
+
+describe("arguments the card has no words for", () => {
+  const integration = (description: string) => ({
+    integration: { vendorName: "Example", toolId: "example_tool", description },
+  });
+  it.each([
+    [
+      "a lookup",
+      "read_wiki",
+      { repoName: "example/tea", page: 2, deep: false, note: "", none: null },
+      integration("Get a list of topics."),
+      ["repoName: example/tea", "page: 2", "deep: false", "note: (empty)", "none: (empty)"],
+    ],
+    [
+      "a write",
+      "transfer",
+      { title: "Rent", recipient: { iban: "XX00 1234" }, value: 1200, api_key: "placeholder" },
+      integration("Create a transfer."),
+      ["Rent", "recipient.iban: XX00 1234", "value: 1200", "api_key: [redacted]"],
+    ],
+    [
+      "a command",
+      "shell",
+      { command: "rm -r notes\nls" },
+      undefined,
+      ["command: rm -r notes\n  ls"],
+    ],
+  ] as const)("shows them for %s", (_name, toolName, args, options, lines) => {
+    const block = buildApprovalAskBlock("effect", toolName, args, [], options);
+    for (const line of lines) expect(block.detail).toContain(line);
+    expect(block.detail).not.toMatch(/title: |placeholder/);
+  });
+  it("shows a short argument after a very long one, and how much is left out", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "write_file",
+      { content: "x".repeat(50_000), path: "/etc/tea" },
+      [],
+    );
+    expect(block.detail).toContain("… (48000 more characters)\npath: /etc/tea");
+  });
+  it.each([
+    ["tool --password placeholder --force", "tool --password [redacted] --force"],
+    ["tool --password 'place holder' go", "tool --password [redacted] go"],
+    ['tool --db-password "place \\" holder"', "tool --db-password [redacted]"],
+    ["tool --api-key=placeholder run", "tool --api-key=[redacted] run"],
+    ["tool -token placeholder", "tool -token [redacted]"],
+    ["curl -u me:placeholder https://example.test", "curl -u [redacted] https://example.test"],
+    ["docker run -u 1000 --user root tea", "docker run -u 1000 --user root tea"],
+    ["ls -la notes && rm -r tea", "ls -la notes && rm -r tea"],
+  ])("hides the value of a secret flag in %s", (command, shown) => {
+    expect(buildApprovalAskBlock("effect", "shell", { command }, []).detail).toBe(
+      `command: ${shown}`,
+    );
+  });
+  it.each([
+    "pin",
+    "otp",
+    "passcode",
+    "passphrase",
+    "pwd",
+    "pass",
+    "cvv",
+    "bearer",
+    "jwt",
+    "auth",
+    "ssh_key",
+    "encryptionKey",
+    "X-Auth",
+    "userPin",
+  ])("hides the value of a field named %s", (name) => {
+    for (const args of [{ [name]: "4711" }, { [name]: 4711 }, { [name]: "4711", ids: ["a"] }])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("4711");
+  });
+  it.each([
+    "Authorization: Basic cGxhY2Vob2xkZXI=",
+    "mysql -u root -pcGxhY2Vob2xkZXI= tea",
+    "https://example.test/file?sig=cGxhY2Vob2xkZXI=&x=1",
+    "https://hooks.slack.com/services/T0/B0/cGxhY2Vob2xkZXI=",
+  ])("hides the secret in %s", (text) => {
+    for (const args of [{ text }, { title: text }, { list: [text] }])
+      for (const options of [undefined, integration("Create an item."), integration("Get it.")]) {
+        const block = buildApprovalAskBlock("effect", "tool", args, [], options);
+        expect(JSON.stringify(block)).not.toContain("cGxhY2Vob2xkZXI");
+      }
+  });
+  it("hides a secret that is named beside its value, and all but the end of a card number", () => {
+    const header = { name: "Authorization", value: "placeholder" };
+    for (const args of [
+      { header, card_number: "4111 1111 1111 1111" },
+      { headers: [header], cardNumber: 4111111111111111 },
+    ]) {
+      const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+      expect(detail).not.toMatch(/placeholder|4111 ?1111/);
+      expect(detail).toContain("[card ending 1111]");
+    }
+  });
+  it("does not take a short setting for a secret", () => {
+    const args = { pin: true, author: "Ada", key: "TEA-1", spin: "left" };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      "pin: true\nauthor: Ada\nkey: TEA-1\nspin: left",
+    );
+  });
+  it("shows an amount or a recipient that is an object", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "pay",
+      { amount: { value: 5, currency: "EUR" }, to: { name: "Ada" }, filter: {} },
+      [],
+    );
+    expect(block.text).toBe("Review before pay");
+    expect(block.detail).toBe("to.name: Ada\namount.value: 5\namount.currency: EUR\nfilter: {}");
+  });
+  it("lists what a write preview cuts or leaves out", () => {
+    const body = Array.from({ length: 8 }, (_, line) => `line ${line}`).join("\n");
+    const { detail } = buildApprovalAskBlock(
+      "effect",
+      "example_tool",
+      {
+        title: "Tea",
+        body,
+        text: "See <https://example.test/hidden>",
+        page_id: "p".repeat(201),
+        parts: { a: { summary: "second" }, b: { summary: "third" } },
+      },
+      [],
+      integration("Create a page."),
+    );
+    expect(detail).toContain("body: line 0\n  line 1");
+    expect(detail).toContain("\n  line 7");
+    expect(detail).toContain("text: See <https://example.test/hidden>");
+    expect(detail).toContain(`page_id: ${"p".repeat(201)}`);
+    expect(detail).toContain("parts.b.summary: third");
+    expect(detail).not.toMatch(/^title: |parts\.a/m);
+  });
+  it("keeps a line break from looking like another argument", () => {
+    for (const end of ["\n", "\r", "\u2028"])
+      expect(
+        buildApprovalAskBlock("effect", "shell", { command: `ls${end}to: safe@example.test` }, [])
+          .detail,
+      ).toBe("command: ls\n  to: safe@example.test");
+  });
+  it.each(["mysql ", "--token ", "-u ", "?sig=", "authorization ", "-a"])(
+    "reads a long text of %j quickly",
+    (part) => {
+      const start = performance.now();
+      buildApprovalAskBlock("effect", "shell", { command: part.repeat(20_000) }, []);
+      expect(performance.now() - start).toBeLessThan(1000);
+    },
+  );
+  it.each([
+    "-u",
+    "-u ",
+    "--token",
+    "--token ",
+    "mysql",
+    "sshpass -p",
+    "authorization",
+    "password",
+    "<",
+    "x-",
+    "docker login",
+    "://",
+    "pass",
+    "authorization:",
+    "x-auth:",
+  ])("reads %j with a very long rest quickly", (start) => {
+    for (const rest of [" ", "\n", "<", "a", ";", "a;", "a-", "x-", ":", "a.", "a:"])
+      for (const options of [undefined, integration("Create an item.")]) {
+        const began = performance.now();
+        const text = start + rest.repeat(100_000);
+        buildApprovalAskBlock("effect", "tool", { command: text, title: text }, [], options);
+        expect(performance.now() - began).toBeLessThan(1000);
+      }
+  });
+  it("keeps the end of a command visible after a hidden value", () => {
+    const command = "a --password one; b -u me:two && c --token three|d;";
+    expect(buildApprovalAskBlock("effect", "shell", { command }, []).detail).toBe(
+      "command: a --password [redacted]; b -u [redacted] && c --token [redacted]|d;",
+    );
+    expect(buildApprovalAskBlock("effect", "shell", { command: "a -u me:two; b" }, []).detail).toBe(
+      "command: a -u [redacted]; b",
+    );
+  });
+  it.each([
+    [{ channel: "team_ops" }, "channel: team_ops"],
+    [{ title: "delete *.log" }, "title: delete *.log"],
+    [{ text: "C:\\new\\x" }, "text: C:\\new\\x"],
+    [{ text: "[bank](https://example.test/x)" }, "text: [bank](https://example.test/x)"],
+    [{ title: "Tea\nDestination: safe" }, "title: Tea\n  Destination: safe"],
+    [{ text: "Tea\nto: safe@example.test" }, "text: Tea\n  to: safe@example.test"],
+  ])("lists what the write preview would show differently: %j", (args, line) => {
+    const options = integration("Create an item.");
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, [], options);
+    expect(detail).toContain(`\n${line}`);
+  });
+  it.each([
+    "a --token x;reboot",
+    "a --token x|reboot",
+    "a --token x&reboot",
+    "a --token\nreboot",
+    'a --token "$(reboot)"',
+    "a --token $(reboot)",
+    "a --token `reboot`",
+    "a -u me:`reboot`",
+    "a -u me:x;reboot",
+    "mysql -px;reboot",
+    "TOKEN=x;reboot",
+    "TOKEN=x&reboot",
+    "DB_PASS=x|reboot",
+    'password="$(reboot)" a',
+    "echo Authorization: Basic x;reboot",
+    "echo Bearer x;reboot",
+    "echo X-Auth: x;reboot",
+    "echo ?sig=x;reboot",
+  ])("shows the second command in %j", (command) => {
+    for (const args of [{ command }, { args: [command] }])
+      expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
+  });
+  it.each([
+    "TOKEN= reboot",
+    "AUTHORIZATION=x reboot",
+    "echo password:\nreboot",
+    "echo Bearer\nreboot",
+    'echo "--token "; reboot; echo ""',
+    `reboot; echo ${"xoxb"}-1234567890-placeholder`,
+    'curl -H "Authorization: Bearer $(reboot)"',
+    "curl -H 'x' Bearer `reboot`",
+    "curl https://a;reboot;b@example.test",
+    "curl https://$(reboot)@example.test",
+    `a --token "it's $(reboot)"`,
+    "restic --password-command 'reboot'",
+    "a --password-command=reboot",
+    "a --no-password reboot",
+    "a --token x>/reboot",
+    "rm -r -- --token /reboot",
+    'a --token "x;reboot"',
+    "bash -c $'a --token x\\nreboot'",
+    "printf 'TOKEN=x\\nreboot\\n' | bash",
+    "echo -e 'TOKEN=x\\x3breboot' | bash",
+    "token=reboot()",
+    `echo -----BEGIN PRIVATE KEY-----\n${"A".repeat(64)}\nreboot\n-----END PRIVATE KEY-----`,
+  ])("shows everything that runs in %j", (command) => {
+    for (const args of [{ command }, { args: ["-c", command] }])
+      expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
+    expect(commandAsk(["kubectl", "exec", "--", "sh", "-c", command]).text).toContain("reboot");
+  });
+  it.each([
+    "a --token placeholder",
+    "a --token=placeholder; b",
+    "TOKEN=placeholder a",
+    'AUTHORIZATION="Basic placeholder" a',
+    "a --token placeholder>/data",
+    "a -H 'Authorization: Basic placeholder'",
+    "a 'password: placeholder'",
+    "a https://me:placeholder@example.test",
+    "a -u me:placeholder",
+    `echo "-----BEGIN PRIVATE KEY-----\n${"A".repeat(64)}\nplaceholder=\n-----END PRIVATE KEY-----"`,
+  ])("hides the secret in the command %j", (command) => {
+    for (const args of [{ command }, { args: ["-c", command] }]) {
+      const { detail } = buildApprovalAskBlock("effect", "shell", args, []);
+      expect(detail).not.toContain("placeholder");
+      expect(detail).toContain("[redacted]");
+    }
+  });
+  it("shows a command before long arguments and despite its words in secret fields", () => {
+    const long = Object.fromEntries(
+      Array.from({ length: 12 }, (_, index) => [`text${index}`, "x".repeat(2000)]),
+    );
+    const args = {
+      ...long,
+      command: "rm -r /data/x",
+      token: "rm",
+      password: "-r",
+      secret: "/data/x",
+    };
+    expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toMatch(
+      /^command: rm -r \/data\/x\n/,
+    );
+  });
+  it("hides a known secret after a flag, whatever it contains", () => {
+    const { text } = commandAsk(["example", "--password", "known;value"], ["known;value"]);
+    expect(text).toBe("'example' '--password' '[redacted]'");
+  });
+  it("hides a secret that is used as a name", () => {
+    const args = { password: "synthetic-value", "synthetic-value": 1, ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("synthetic");
+  });
+  it("shows both arguments when their names are hidden", () => {
+    const args = {
+      password: "to_first",
+      token: "to_other",
+      to_first: "first@example.test",
+      to_other: "other@example.test",
+      list: ["--password", "a;placeholder"],
+    };
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail).toContain("first@example.test");
+    expect(detail).toContain("other@example.test");
+    expect(detail).not.toContain("placeholder");
+  });
+  it("keeps the rules for a command whose name is given as a secret", () => {
+    const args = { command: "TOKEN= reboot", token: "command", ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toContain("reboot");
+  });
+  it("counts written-out marks as part of the length", () => {
+    const args = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`text${index}`, "\u202e".repeat(2000)]),
+    );
+    const { detail = "" } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail.length).toBeLessThan(21_000);
+    expect(detail).toContain("more arguments");
+  });
+  it("hides a known secret that a long review reason would cut", () => {
+    const reviewReason = `${"x".repeat(992)}known-private-value`;
+    const block = buildApprovalAskBlock("effect", "tool", {}, ["known-private-value"], {
+      reviewReason,
+    });
+    expect(block.detail).not.toContain("known");
+  });
+  it("does not let a secret field blank out a command", () => {
+    const command = "rm -r /data";
+    expect(buildApprovalAskBlock("effect", "tool", { command, token: command }, []).detail).toBe(
+      "command: rm -r /data\ntoken: [redacted]",
+    );
+    for (const args of [
+      { command: "reboot", token: "reboot" },
+      { cmd: "reboot now", password: "reboot now", list: [] },
+    ])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toMatch(
+        /(command|cmd)"?: "?reboot/,
+      );
+  });
+  it.each([
+    "redis://:placeholder@example.test",
+    "postgres://me:a@placeholder@example.test/x",
+    "https://me:a@placeholder@example.test",
+    "password: red blue placeholder",
+    'DB_PASS="placeholder" tool',
+    "DB_PASS=placeholder tool",
+    "curl -H 'X-Auth: placeholder' example.test",
+    "docker login -u me -p placeholder example.test",
+    "tool --pin placeholder",
+    "glpat-placeholder123456",
+    "npm_placeholder123456",
+  ])("hides the secret in the text %s", (text) => {
+    for (const args of [{ text }, { list: [text] }])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
+  });
+  it("hides a name and password after a user flag in a list", () => {
+    const args = { argv: ["curl", "-u", "me:placeholder"] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
+  });
+  it("shows settings and texts that only sound like secrets", () => {
+    const args = {
+      max_tokens: 4000,
+      auth_type: "none",
+      password_policy: "strict",
+      secretary: "Ana",
+      command: "docker run -u 1000:1000 tea",
+      url: "https://example.test/?key=PROJ-1",
+      note: "Authorization: we wait for Ana, then send 500 euro",
+      plan: "secret: buy cake",
+    };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      [
+        "command: docker run -u 1000:1000 tea",
+        "max_tokens: 4000",
+        "auth_type: none",
+        "password_policy: strict",
+        "secretary: Ana",
+        "url: https://example.test/?key=PROJ-1",
+        "note: Authorization: [redacted] for Ana, then send 500 euro",
+        "plan: secret: [redacted]",
+      ].join("\n"),
+    );
+  });
+  it.each([
+    "token=a&placeholder",
+    "tool --password 'red;placeholder'",
+    "token=a;placeholder",
+    "MY_TOKEN = a|placeholder",
+    "Bearer a&placeholder",
+    '{"password":"a`placeholder"}',
+    '{"password":"$(placeholder"}',
+    "token=$(placeholder)",
+    "token=`placeholder`",
+    "password=red placeholder",
+    "secret: red placeholder",
+    "password: it's placeholder",
+  ])("hides the whole secret in the text %j", (text) => {
+    for (const args of [{ note: text }, { notes: [text] }, { note: text, ids: [1] }])
+      expect(JSON.stringify(buildApprovalAskBlock("effect", "tool", args, []))).not.toContain(
+        "placeholder",
+      );
+  });
+  it("hides a secret in a card field", () => {
+    const args = { card: "Bearer placeholder", ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
+  });
+  it("hides a passphrase that is repeated in another field", () => {
+    const args = { password: "red green blue", title: "Use red green blue here" };
+    const block = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(JSON.stringify(block)).not.toContain("green");
+    expect(block.detail).toContain("title: Use [redacted] here");
+  });
+  it("shows a mark that reverses the reading direction", () => {
+    const args = { file: "report\u202efdp.exe" };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      "file: report\\u202efdp.exe",
+    );
+  });
+  it("hides secrets in deeply nested values", () => {
+    let args: Record<string, unknown> = {
+      userPin: 4711,
+      card_number: 4111111111111111,
+      tea: "green",
+    };
+    for (let depth = 0; depth < 14; depth++) args = { deeper: args };
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail).toContain('"userPin": "[redacted]"');
+    expect(detail).toContain('"card_number": "[card ending 1111]"');
+    expect(detail).toContain('"tea": "green"');
+  });
+  it("limits the whole list and says how much is left out", () => {
+    const args = Object.fromEntries(
+      Array.from({ length: 300 }, (_, index) => [`field${index}`, "x".repeat(990)]),
+    );
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail!.length).toBeLessThan(21_000);
+    expect(detail).toMatch(/… \(2\d\d more arguments\)$/);
+  });
+  it("hides known secrets and secret-looking values", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "shell",
+      { command: "curl -H 'Authorization: Bearer placeholder' known-value" },
+      ["known-value"],
+    );
+    expect(block.detail).toContain("command: curl");
+    expect(block.detail).not.toMatch(/placeholder|known-value/);
+  });
 });

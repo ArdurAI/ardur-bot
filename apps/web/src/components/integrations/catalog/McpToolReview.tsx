@@ -9,6 +9,7 @@ import { integrationToolsNeedReview } from "@ardurbot/contracts";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
+import { errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
 import { ToolPermissions } from "../manage/ToolPermissions";
 import { BotToolReview } from "./BotToolReview";
@@ -47,15 +48,19 @@ export function McpToolReview({
     server.spaceToolPolicies ?? {},
   );
   const [reviewBotId, setReviewBotId] = useState<string>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toolRevision, setToolRevision] = useState(server.revision);
   const [busy, setBusy] = useState(false);
   const loadRevision = useRef(0);
   const load = async () => {
     const revision = ++loadRevision.current;
-    setError(false);
+    setError(null);
     setManifest(null);
     try {
-      const manifest = await rpc.mcp.servers.tools({ serverId: server.id });
+      await rpc.mcp.servers.tools({ serverId: server.id });
+      if (revision !== loadRevision.current) return;
+      // The tools shown and their revision must belong together.
+      const review = await rpc.integrations.toolReview({ connectionId: server.id });
       if (revision !== loadRevision.current) return;
       const assigned = (await rpc.mcp.assignments.all()).filter(
         (entry) => entry.serverId === server.id,
@@ -72,12 +77,13 @@ export function McpToolReview({
       const latest = (await rpc.mcp.servers.list()).find((entry) => entry.id === server.id);
       if (revision !== loadRevision.current) return;
       if (latest) setCurrent(latest);
-      setToolIds(latest?.spaceAllowedTools ?? []);
+      setToolIds(review.spaceAllowedTools);
+      setToolRevision(review.revision);
       setSpaceToolPolicies(latest?.spaceToolPolicies ?? {});
       setSavedPolicies(latest?.spaceToolPolicies ?? {});
-      setManifest(manifest);
+      setManifest(review.manifest);
     } catch {
-      if (revision === loadRevision.current) setError(true);
+      if (revision === loadRevision.current) setError(t`Could not load or save tools.`);
     }
   };
   useEffect(() => {
@@ -88,10 +94,11 @@ export function McpToolReview({
   }, [server.id]);
   async function save() {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await rpc.mcp.servers.permissions({
         serverId: server.id,
+        revision: toolRevision,
         overrides: overrides.map((entry) => ({
           botId: entry.botId,
           access: entry.access,
@@ -105,8 +112,8 @@ export function McpToolReview({
       });
       await onSaved();
       onClose();
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setError(errorMessage(cause, t`Could not load or save tools.`));
     } finally {
       setBusy(false);
     }
@@ -134,7 +141,7 @@ export function McpToolReview({
         <DialogTitle>{t`Review tools`}</DialogTitle>
         {error ? (
           <div role="alert">
-            <p>{t`Could not load or save tools.`}</p>
+            <p>{error}</p>
             <Button onClick={() => void load()}>{t`Try again`}</Button>
           </div>
         ) : null}

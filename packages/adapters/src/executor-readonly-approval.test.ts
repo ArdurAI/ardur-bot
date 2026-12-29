@@ -984,7 +984,7 @@ describe("catalog policy at the executor gate", () => {
           blocks: [
             expect.objectContaining({
               text: "Save this to GitHub?",
-              detail: `${name}\nGitHub\nCreate a pull request comment.`,
+              detail: `${name}\nGitHub\nCreate a pull request comment.\nid: item-1`,
               actions: [
                 { id: "allow", label: "Save" },
                 { id: "deny", label: "Cancel", outcome: "cancelled" },

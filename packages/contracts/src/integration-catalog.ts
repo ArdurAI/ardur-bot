@@ -209,6 +209,8 @@ export const IntegrationConnectionSchema = z.object({
   id: z.string(),
   catalogId: z.string(),
   state: IntegrationStateSchema,
+  /** Belongs to this manifest; saving tool choices sends it back. */
+  revision: z.number().int().nonnegative(),
   manifest: IntegrationManifestSchema.nullable(),
   needsReview: z.boolean(),
   spaceAllowedTools: z.array(z.string()).optional(),

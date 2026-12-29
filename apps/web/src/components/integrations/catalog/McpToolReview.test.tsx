@@ -11,9 +11,10 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   all: vi.fn(),
   permissions: vi.fn(),
+  toolReview: vi.fn(),
 }));
 vi.mock("../../../lib/rpc", () => ({
-  rpc: { mcp: { servers: api, assignments: { all: api.all } } },
+  rpc: { mcp: { servers: api, assignments: { all: api.all } }, integrations: api },
 }));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -44,6 +45,16 @@ vi.mock("@ardurbot/ui-web", () => {
     ),
   };
 });
+/** The server answers with the captured tools and the revision they belong to. */
+function reviewed(revision: number, allowed: () => string[]) {
+  api.toolReview.mockImplementation(async () => ({
+    revision,
+    manifest: await api.tools(),
+    spaceAllowedTools: allowed(),
+    canApproveSpace: true,
+    spaceNeedsReview: false,
+  }));
+}
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -80,6 +91,7 @@ it("loads an existing MCP grant, saves Ask and Block without changing other serv
   api.list.mockImplementation(async () => [
     { ...server, spaceToolPolicies: policies, spaceAllowedTools: allowedTools },
   ]);
+  reviewed(7, () => allowedTools);
   api.permissions.mockImplementation(async (input) => {
     policies = input.spaceToolPolicies;
     allowedTools = input.toolIds;
@@ -121,6 +133,7 @@ it("loads an existing MCP grant, saves Ask and Block without changing other serv
   );
   expect(api.permissions).toHaveBeenCalledExactlyOnceWith({
     serverId: "server",
+    revision: 7,
     overrides: [{ botId: "bot", access: "custom", toolIds: ["get_item"] }],
     toolIds: ["get_item"],
     spaceToolPolicies: { get_item: "ask-first", update_item: "ask-first" },
@@ -147,6 +160,7 @@ it.each(["connected", "needs-sign-in", "discovery-failed"] as const)(
     } as unknown as McpServer;
     api.all.mockResolvedValue([]);
     api.list.mockResolvedValue([server]);
+    reviewed(1, () => []);
     if (connectionState === "connected") {
       api.tools.mockResolvedValue({
         tools: [{ id: "get_item", description: "Read an item", inputSchemaDigest: "a".repeat(64) }],
@@ -200,6 +214,7 @@ it("shows the state the server has now, not the one from before it was connected
   api.tools.mockResolvedValue({
     tools: [{ id: "get_item", description: "Read an item", inputSchemaDigest: "a".repeat(64) }],
   });
+  reviewed(1, () => ["get_item"]);
   const node = document.createElement("div");
   const root = createRoot(node);
   await act(async () =>
