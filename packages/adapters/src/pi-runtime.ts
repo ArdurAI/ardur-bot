@@ -100,6 +100,11 @@ const SILENT_ALLOWED_TOOL_CONTINUATION_PROMPT =
   "Continue the original task from the latest tool result. If you were instructed to stay silent when there is nothing to report, follow that instruction for the entire final assistant reply. Otherwise use any remaining tools needed, then give the user the final answer.";
 const TOOL_FINAL_RESPONSE_FALLBACK =
   "I completed the tool step but could not produce a final response. Please ask me to continue.";
+/** Thinking counts towards the limit, so a model can reach it before the first visible word. */
+const ANSWER_LIMIT_FALLBACK =
+  "The model reached its limit for one answer before it could reply. Ask for one step at a time, or choose less thinking or another model in the bot's settings.";
+const ANSWER_LIMIT_SUFFIX =
+  "\n\nThis answer stops here because the model reached its limit for one answer. Ask me to continue.";
 const DEFAULT_COMPUTER_SCREENSHOTS_TO_KEEP = 2;
 // Reasoning-capable models must not start at "off": for OpenRouter, pi-ai maps
 // that to reasoning.effort "none", which 400s on endpoints that mandate
@@ -491,6 +496,8 @@ export class PiAgentRuntime implements AgentRuntime {
                 silentToolContinuations = 0;
               } else if (
                 !host.pausePending &&
+                // Asking again would only spend the same limit once more.
+                !reachedAnswerLimit([event.message]) &&
                 silentToolContinuations < MAX_SILENT_TOOL_CONTINUATIONS
               ) {
                 silentToolContinuations += 1;
@@ -545,6 +552,10 @@ export class PiAgentRuntime implements AgentRuntime {
             providerRetryAfterMs(error),
           );
         }
+        // Helper requests save or parse this text, so they need an error, not a sentence for people.
+        if (request.singleRequest && reachedAnswerLimit(agent.state.messages)) {
+          throw new ProviderError(ANSWER_LIMIT_FALLBACK, "other", undefined);
+        }
         if (budgetExceeded) {
           const budgetMessage = toolCallBudgetExceededMessage(host.toolCallBudget.limit);
           if (streamed.trim()) {
@@ -555,6 +566,14 @@ export class PiAgentRuntime implements AgentRuntime {
             queue.push({ type: "text", text: budgetMessage });
             streamed = budgetMessage;
           }
+        } else if (
+          streamed.trim() &&
+          !toolWorkPendingFinal &&
+          !host.pausePending &&
+          reachedAnswerLimit(agent.state.messages)
+        ) {
+          streamed += ANSWER_LIMIT_SUFFIX;
+          queue.push({ type: "text", text: ANSWER_LIMIT_SUFFIX });
         } else if (!host.pausePending && toolWorkPendingFinal) {
           if (request.allowSilentEmpty) {
             // Scheduled/FYI runs may finish after tools with no user-visible text.
@@ -562,7 +581,9 @@ export class PiAgentRuntime implements AgentRuntime {
           } else {
             // Discard cumulative pre-tool narration from the terminal payload and make the
             // missing final response visible to the user instead of silently completing.
-            streamed = TOOL_FINAL_RESPONSE_FALLBACK;
+            streamed = reachedAnswerLimit(agent.state.messages)
+              ? ANSWER_LIMIT_FALLBACK
+              : TOOL_FINAL_RESPONSE_FALLBACK;
             queue.push({ type: "text", text: streamed });
           }
         } else if (!streamed.trim() && !host.pausePending) {
@@ -577,7 +598,11 @@ export class PiAgentRuntime implements AgentRuntime {
             streamed = TOOL_FINAL_RESPONSE_FALLBACK;
             queue.push({ type: "text", text: streamed });
           } else if (toolCalls === 0 && !request.allowSilentEmpty) {
-            streamed = request.emptyResponseText?.trim() || "No response. Try again.";
+            streamed =
+              request.emptyResponseText?.trim() ||
+              (reachedAnswerLimit(agent.state.messages)
+                ? ANSWER_LIMIT_FALLBACK
+                : "No response. Try again.");
             queue.push({ type: "text", text: streamed });
           }
         }
@@ -1852,6 +1877,12 @@ function boundAgentToolResult<T>(result: AgentToolResult<T>): AgentToolResult<T>
     ...result,
     content: clipToolResultContent(result.content),
   };
+}
+
+/** Whether the model's last message ended at the output limit instead of by itself. */
+function reachedAnswerLimit(messages: readonly unknown[]): boolean {
+  const last = messages.at(-1) as { role?: unknown; stopReason?: unknown } | undefined;
+  return last?.role === "assistant" && last.stopReason === "length";
 }
 
 function assistantText(message: unknown): string {

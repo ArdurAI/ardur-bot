@@ -129,6 +129,10 @@ describe("Ollama run pins", () => {
       contextWindow: 40960,
     });
   });
+  it("leaves a thinking model more room, because thinking is part of its answer", async () => {
+    expect(await resolveRunModelPin(fixture().input)).toMatchObject({ maxTokens: 10_240 });
+    expect(await resolveRunModelPin(fixture(false).input)).toMatchObject({ maxTokens: 4_096 });
+  });
   it("works with the context the server really gives the model", async () => {
     expect(await resolveRunModelPin(fixture(true, true, 32768).input)).toMatchObject({
       kind: "resolved",

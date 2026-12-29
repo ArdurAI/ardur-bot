@@ -744,7 +744,19 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
         connectionId: "running",
         state: "connected",
         reachability: { status: "running", checkedAt },
-        missingImages: { base: "registry.example/computer:1" },
+        missingImages: {
+          base: "registry.example/computer:1",
+          developer: "registry.example/computer:1-developer",
+        },
+      },
+      {
+        ...base,
+        id: "standard",
+        name: "Standard engine",
+        connectionId: "standard",
+        state: "connected",
+        reachability: { status: "running", checkedAt },
+        missingImages: { developer: "registry.example/computer:2-developer" },
       },
     ],
     bots: [],
@@ -774,6 +786,9 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
     expect(row("running")).toContain("Memory not reported");
     expect(row("running")).toContain("Bots cannot start here yet.");
     expect(row("running")).toContain("registry.example/computer:1");
+    expect(row("running")).toContain("registry.example/computer:1-developer");
+    expect(row("standard")).toContain("registry.example/computer:2-developer");
+    expect(row("standard")).not.toContain("Bots cannot start here yet.");
     expect(row("saved")).not.toContain("Bots cannot start here yet.");
   } finally {
     await act(async () => root.unmount());

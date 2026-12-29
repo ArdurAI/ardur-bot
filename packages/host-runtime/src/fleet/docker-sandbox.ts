@@ -464,8 +464,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
     const capacity = dockerCapacity(raw, measured);
     if (capacity.memoryFree !== null && capacity.memoryTotal !== null)
       capacity.memoryFree = Math.min(capacity.memoryFree, capacity.memoryTotal);
-    // A failed look says nothing about the images; the engine itself answered above.
-    const missingImages = await this.missingImages(context).catch(() => undefined);
+    // A failed look must not pass for an older host that reports no images: a move relies on it.
+    const missingImages = await this.missingImages(context);
     return {
       version,
       os,
