@@ -66,6 +66,7 @@ The bot normally reacts only when it is mentioned. To let it follow a channel, o
   speak. This uses model tokens for messages the bot does not answer too.
 - **Room guidance:** say when the bot should speak and what it should ignore.
 - **Automated senders:** other programs that post in the channel are ignored until you choose otherwise.
+  This also holds for a post that mentions the bot.
   **Group updates** collects their messages and lets the bot look at them every few hours.
 
 By default the bot's own model decides. Set `TEAM_CHAT_JUDGE_PROVIDER` and `TEAM_CHAT_JUDGE_MODEL` in
