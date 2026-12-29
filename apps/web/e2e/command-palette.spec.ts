@@ -54,6 +54,14 @@ test("command palette opens with keyboard, filters, and switches bots", async ({
   await page.getByTestId(`command-palette-bot-${chiefId}`).click();
   await page.waitForURL(new RegExp(`/app/${chiefId}$`));
   expect(activeBotId(page)).toBe(chiefId);
+
+  // The number beside a bot picks it here, not the page with that number in the top menu.
+  await page.keyboard.press("ControlOrMeta+K");
+  await search.fill("Research");
+  await expect(page.getByRole("option", { name: /Chief/ })).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+1");
+  await expect(dialog).toBeHidden();
+  await page.waitForURL(new RegExp(`/app/${researcher.id}$`));
 });
 
 test("daily shortcuts run from the keyboard and show in the palette", async ({
