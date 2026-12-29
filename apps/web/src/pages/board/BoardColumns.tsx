@@ -95,7 +95,8 @@ function Column({
       }}
     >
       <h2 className="mb-3 text-sm font-medium">
-        {label} <span className="text-muted-foreground">{items.length}</span>
+        <span id={`board-column-${id}-name`}>{label}</span>{" "}
+        <span className="text-muted-foreground">{items.length}</span>
       </h2>
       <ul
         ref={list}
@@ -177,6 +178,8 @@ function Column({
         >
           <Input
             aria-label={t`New item`}
+            // Five columns each have this field; the column name tells them apart.
+            aria-describedby={`board-column-${id}-name`}
             placeholder={t`New item`}
             maxLength={500}
             value={title}
