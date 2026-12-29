@@ -73,6 +73,19 @@ export class ObservedUsageTotals {
   }
 }
 
+/**
+ * The purpose stored for a runtime's request. One request can be recorded by its stream and by a
+ * saved checkpoint; the ledger refuses the second record unless both are identical.
+ */
+export function withUsagePurpose(
+  request: RequestUsageObservation,
+  purpose?: UsagePurpose,
+): RequestUsageObservation {
+  if (!purpose || purpose === "main") return request;
+  if (purpose === "delegated" && request.purpose !== "main") return request;
+  return { ...request, purpose };
+}
+
 /** Persist usage before consumer cancellation/fences can skip a streamed event. */
 export async function* accountRuntimeUsage(
   events: AsyncIterable<AgentRuntimeEvent>,
@@ -136,17 +149,11 @@ export async function* accountRuntimeUsage(
         limitations: ["transport-detail-unavailable"],
       },
     };
-    const purpose =
-      options.purpose && options.purpose !== "main"
-        ? options.purpose === "delegated" && request.purpose !== "main"
-          ? request.purpose
-          : options.purpose
-        : request.purpose;
     await persist({
       ...event,
       inputTokens: request.categories.logicalInput ?? 0,
       outputTokens: usageTokenTotals(request.categories, request.reasoningSemantics).outputTokens,
-      request: { ...request, purpose },
+      request: withUsagePurpose(request, options.purpose),
     });
   };
   try {
