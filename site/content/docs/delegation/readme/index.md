@@ -294,7 +294,9 @@ asked twice in one turn. Asked members run with the delegated authority ceiling,
 their tool calls keep their normal approval cards.
 
 While messages are paused for the room or space, `handoff_to_bot` refuses in the same
-way. A running goal's own assignments are not messages: Stop ends those.
+way. A pause of the whole space also holds `message_bot` in private chats. A task that
+already started in a private chat may finish, and its result appears in the sender's chat.
+A running goal's own assignments are not messages: Stop ends those.
 
 Runs in one room take turns, so the coordinator cannot wait inside its turn. Instead
 each asked member answers in the room under its own name, and its delegation settles
