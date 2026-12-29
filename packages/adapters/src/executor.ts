@@ -314,7 +314,7 @@ import {
 import { observationToolResult, parseComputerActions } from "./computer-tools.js";
 import { checkpointRunComputerWorkspace, isHostAbsolutePath } from "./computer-workspace.js";
 import { sanitizeConnectorError } from "./connector-safety.js";
-import { assembleTurnContext, runIdentityText } from "./context/assemble.js";
+import { assembleTurnContext, boundMessages, runIdentityText } from "./context/assemble.js";
 import { claimBotRun } from "./context/concurrency.js";
 import {
   persistBrokerContextUsage,
@@ -6717,11 +6717,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
             .filter((entry) => claimedQuietIdSet.has(entry.id) && !carriedInputIds.has(entry.id))
             .map((entry) => entry.content)
             .join("");
-          if (resumeTurn && newQuietContext)
+          if (resumeTurn && newQuietContext) {
+            // The updates take the place of the oldest saved history, so repeated interruptions
+            // never grow a turn past the size it was saved with.
+            const update = `${quietHeader.trimStart()}${newQuietContext}`;
+            const savedSize = resumeTurn.history.reduce(
+              (size, item) => size + item.content.length,
+              0,
+            );
             resumeTurn.history = [
-              ...resumeTurn.history,
-              { role: "user", content: `${quietHeader.trimStart()}${newQuietContext}` },
+              ...boundMessages(
+                resumeTurn.history,
+                Math.max(savedSize, contextBudgets.messages) - update.length,
+              ),
+              { role: "user", content: update },
             ];
+          }
           const turnMessage = comparisonRun
             ? ""
             : redactSecrets(

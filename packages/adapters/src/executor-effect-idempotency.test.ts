@@ -2609,10 +2609,26 @@ describe("executor restart journeys without a database", () => {
       ),
     });
     await interruptTurn(f);
+    // A saved history that is already as large as a turn may get.
+    const full = savedTurn(f);
+    full.history = [
+      { role: "user", content: `oldest ${"a".repeat(400_000)}` },
+      { role: "user", content: "newest" },
+    ];
+    const size = (history: { content: string }[]) =>
+      history.reduce((total, item) => total + item.content.length, 0);
+    const savedSize = size(full.history);
+    f.runRecord.turnCheckpoint = (
+      await digests.put(JSON.stringify(full), {} as never, `turn:${f.runRecord.id}`)
+    ).ciphertext;
     deliveries.push({ id: "delivery-1", inboundMessageId: "message-team" });
     const request = await resumeRequest(f);
     expect(count(JSON.stringify(request.history), "The draft is ready")).toBe(1);
     expect(savedTurn(f).inputIds).toEqual(["delivery-1"]);
+    expect(size(savedTurn(f).history)).toBeLessThanOrEqual(savedSize);
+    expect(savedTurn(f).history.map((item: { content: string }) => item.content)).toContain(
+      "newest",
+    );
     f.runRecord.status = "running";
     const again = await resumeRequest(f);
     expect(count(JSON.stringify(again.history), "The draft is ready")).toBe(1);
