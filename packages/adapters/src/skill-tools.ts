@@ -19,6 +19,7 @@ import {
   hydrateAgentSkills,
   hydrateBuiltinSkills,
   recordKnowledgeExposure,
+  releaseDeletedSkillName,
   skillDocumentContext,
 } from "./skill-documents.js";
 
@@ -200,6 +201,7 @@ export async function skillCreateFromTool(
 
   try {
     if (!documents) return { error: "Skill documents are unavailable." };
+    await releaseDeletedSkillName(prisma, documents, owner, name);
     const id = randomUUID();
     const head = await documents.commit(
       {
@@ -313,6 +315,8 @@ export async function skillUpdateFromTool(
   }
 
   try {
+    if (nextName.toLowerCase() !== existing.name.toLowerCase())
+      await releaseDeletedSkillName(prisma, documents, owner, nextName);
     const head = await commitSkillDocument(
       documents,
       owner,

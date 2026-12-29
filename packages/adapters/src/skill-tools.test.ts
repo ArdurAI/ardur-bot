@@ -24,7 +24,19 @@ function makePrisma(rows: Array<Record<string, unknown>> = []) {
           })
           .map((row) => ({ ...row })),
       ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { name: { equals: string } } & Record<string, unknown> }) =>
+          store.find(
+            (row) =>
+              row.spaceId === where.spaceId &&
+              row.userId === where.userId &&
+              String(row.name).toLowerCase() === where.name.equals.toLowerCase(),
+          ) ?? null,
+      ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        // The table has this rule too, and it also counts deleted skills.
+        if (store.some((row) => String(row.name).toLowerCase() === String(data.name).toLowerCase()))
+          throw new Error("Unique constraint failed");
         const row = {
           id: `skill-${store.length + 1}`,
           createdAt: new Date(),
@@ -353,5 +365,33 @@ describe("skill tools", () => {
         newName: longName,
       }),
     ).toEqual({ error: "Skill name must be at most 80 characters." });
+  });
+
+  it("lets the name of a deleted skill be used again", async () => {
+    const prisma = makePrisma();
+    const db = prisma as never;
+    const first = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "Old" });
+    expect(await skillDeleteFromTool(db, owner, { name: "Pour tea" })).toMatchObject({ ok: true });
+    const second = await skillCreateFromTool(db, owner, { name: "pour Tea", description: "New" });
+    expect(second).toMatchObject({ ok: true, name: "pour Tea" });
+    // The deleted one stays, so that it can still be restored from its history.
+    expect(prisma._store.find((row) => row.id === first.id)?.name).toBe(
+      `Pour tea (deleted ${String(first.id).slice(-8)})`,
+    );
+
+    await skillDeleteFromTool(db, owner, { name: "pour Tea" });
+    await skillCreateFromTool(db, owner, { name: "Make tea", description: "Third" });
+    expect(
+      await skillUpdateFromTool(db, owner, { name: "Make tea", newName: "Pour tea" }),
+    ).toMatchObject({ ok: true, name: "Pour tea" });
+  });
+
+  it("does not take the name of a skill that is still there", async () => {
+    const prisma = makePrisma();
+    await skillCreateFromTool(prisma as never, owner, { name: "Pour tea", description: "One" });
+    expect(
+      await skillCreateFromTool(prisma as never, owner, { name: "Pour tea", description: "Two" }),
+    ).toMatchObject({ error: expect.stringContaining("already exists") });
+    expect(prisma._store.map((row) => row.name)).toEqual(["Pour tea"]);
   });
 });
