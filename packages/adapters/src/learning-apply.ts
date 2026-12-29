@@ -778,7 +778,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
             },
           });
         else {
-          await releaseDeletedSkillName(tx, memory(), actor, parsed.name);
+          await releaseDeletedSkillName(tx, memory(), actor, parsed.name, tx);
           await tx.agentSkill.create({
             data: {
               ...actor,

@@ -30,7 +30,8 @@ function makePrisma(rows: Array<Record<string, unknown>> = []) {
             (row) =>
               row.spaceId === where.spaceId &&
               row.userId === where.userId &&
-              String(row.name).toLowerCase() === where.name.equals.toLowerCase(),
+              String(row.name).toLowerCase() === where.name.equals.toLowerCase() &&
+              row.id !== (where.NOT as { id?: string } | undefined)?.id,
           ) ?? null,
       ),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -384,6 +385,60 @@ describe("skill tools", () => {
     expect(
       await skillUpdateFromTool(db, owner, { name: "Make tea", newName: "Pour tea" }),
     ).toMatchObject({ ok: true, name: "Pour tea" });
+  });
+
+  it("gives a restored skill a name with which it can be edited", async () => {
+    const prisma = makePrisma();
+    const db = prisma as never;
+    const context = {
+      ...owner,
+      operationId: "test",
+      traceId: "test",
+      signal: new AbortController().signal,
+    };
+    const first = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "Old" });
+    const row = () => prisma._store.find((item) => item.id === first.id)!;
+    await skillDeleteFromTool(db, owner, { name: "Pour tea" });
+    const second = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "New" });
+    const head = (await documents.read(String(row().documentId), context))!;
+    await documents.restore(head.id, 1, head.revision, context);
+
+    // While another skill has the name, the restored one keeps the longer one, also in its text.
+    const longName = `Pour tea (deleted ${String(first.id).slice(-8)})`;
+    const listed = (await listAgentSkillRecords(db, owner)).find((skill) => skill.id === first.id)!;
+    expect(listed.name).toBe(longName);
+    const read = await skillReadFromTool(db, owner, { name: longName });
+    expect(parseSkillMd(String(read.content))).toMatchObject({ name: longName });
+    expect(
+      await skillUpdateFromTool(db, owner, { name: longName, content: `${read.content}\nMore` }),
+    ).toMatchObject({ ok: true, name: longName });
+
+    expect(second).toMatchObject({ ok: true });
+  });
+
+  it("gives a restored skill its own name back when it is free", async () => {
+    const prisma = makePrisma();
+    const db = prisma as never;
+    const context = {
+      ...owner,
+      operationId: "test",
+      traceId: "test",
+      signal: new AbortController().signal,
+    };
+    const first = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "Old" });
+    await skillDeleteFromTool(db, owner, { name: "Pour tea" });
+    const second = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "New" });
+    prisma._store.splice(
+      prisma._store.findIndex((row) => row.id === second.id),
+      1,
+    );
+    const documentId = String(prisma._store.find((row) => row.id === first.id)!.documentId);
+    const head = (await documents.read(documentId, context))!;
+    await documents.restore(head.id, 1, head.revision, context);
+    expect((await listAgentSkillRecords(db, owner)).map((skill) => skill.name)).toContain(
+      "Pour tea",
+    );
+    expect(prisma._store.find((row) => row.id === first.id)?.name).toBe("Pour tea");
   });
 
   it("does not take the name of a skill that is still there", async () => {
