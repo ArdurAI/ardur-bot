@@ -79,10 +79,17 @@ class CdpClient:
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self._next_id = 1
+        # The longest that one browser call may take, unless the caller says otherwise.
+        self.timeout_s = 30.0
         self.context_id: int | None = None
         self._pending: dict[int, dict[str, Any] | None] = {}
         # Worlds live in Chromium until navigation; rediscover them per CLI process.
         self._contexts: dict[int, dict[str, Any]] = {}
+        # (session, frame) pairs that started to load another document.
+        self._navigating: set[tuple[str | None, str]] = set()
+
+    def is_navigating(self, session_id: str, frame_id: str) -> bool:
+        return (session_id, frame_id) in self._navigating
 
     def connect(self) -> None:
         assert self._ws_url.startswith("ws://"), self._ws_url
@@ -219,7 +226,13 @@ class CdpClient:
         method = message.get("method")
         params = message.get("params") or {}
         session_id = message.get("sessionId")
-        if method == "Runtime.executionContextCreated":
+        if method == "Page.frameStartedLoading":
+            self._navigating.add((session_id, str(params.get("frameId"))))
+        elif method == "Page.frameStoppedLoading":
+            self._navigating.discard((session_id, str(params.get("frameId"))))
+        elif method == "Page.frameNavigated":
+            self._navigating.discard((session_id, str((params.get("frame") or {}).get("id"))))
+        elif method == "Runtime.executionContextCreated":
             context = params.get("context")
             if not isinstance(context, dict):
                 return
@@ -261,9 +274,11 @@ class CdpClient:
         params: dict[str, Any] | None = None,
         *,
         session_id: str | None = None,
-        timeout_s: float = 30.0,
+        timeout_s: float | None = None,
     ) -> dict[str, Any]:
         assert self._sock is not None
+        if timeout_s is None:
+            timeout_s = self.timeout_s
         msg_id = self._next_id
         self._next_id += 1
         payload: dict[str, Any] = {"id": msg_id, "method": method, "params": params or {}}
@@ -501,12 +516,13 @@ def eval_json(client: CdpClient, session_id: str, expression: str) -> Any:
     )
     if result.get("exceptionDetails"):
         details = result["exceptionDetails"]
+        # "text" is only "Uncaught"; the description starts with the message, then the stack.
         text = (
-            details.get("text")
-            or (details.get("exception") or {}).get("description")
+            (details.get("exception") or {}).get("description")
+            or details.get("text")
             or "evaluate failed"
         )
-        raise RuntimeError(str(text))
+        raise RuntimeError(str(text).splitlines()[0].removeprefix("Error: "))
     return (result.get("result") or {}).get("value")
 
 
@@ -548,6 +564,22 @@ def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
     return {"ok": True, **data}
 
 
+def settle(client: CdpClient, session_id: str, timeout_s: float = 5.0) -> None:
+    """Wait for the page that an action opened, so the snapshot does not show an empty one."""
+    deadline = time.monotonic() + timeout_s
+    time.sleep(0.1)  # A click answers before its navigation starts.
+    while time.monotonic() < deadline:
+        try:
+            frame = client.call("Page.getFrameTree", session_id=session_id)["frameTree"]["frame"]
+            ensure_world(client, session_id)
+            ready = eval_json(client, session_id, "document.readyState")
+            if ready in ("interactive", "complete") and not client.is_navigating(session_id, frame["id"]):
+                return
+        except Exception:  # noqa: BLE001 - the document can be replaced between two calls.
+            pass
+        time.sleep(0.1)
+
+
 def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> dict[str, Any]:
     if not actions or len(actions) > 24:
         raise RuntimeError("Expected 1 to 24 actions")
@@ -576,6 +608,10 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
                 raise RuntimeError("Action response unavailable")
             completed += 1
             uncertain = False
+        # The action is done. A pop-up or a silent server must not hold its result for longer than
+        # the supervisor waits, or the bot is told that the action may not have happened.
+        client.timeout_s = 5.0
+        settle(client, session_id)
         snap = snapshot(client, session_id)
         return {**snap, "completed": completed}
     except Exception as exc:

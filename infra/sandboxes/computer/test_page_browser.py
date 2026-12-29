@@ -130,6 +130,72 @@ class PageBrowserTest(unittest.TestCase):
         helper.ensure_world(client, "session-a")
         self.assertEqual(client.context_id, 7)
 
+    def test_reports_the_message_of_a_page_error(self):
+        client = Mock()
+        client.call.return_value = {"exceptionDetails": {
+            "text": "Uncaught", "exception": {"description": "Error: Element is disabled\n    at click (<anonymous>)"}}}
+        with self.assertRaisesRegex(RuntimeError, "^Element is disabled$"):
+            helper.eval_json(client, "session", "click()")
+
+    def test_waits_for_the_page_that_an_action_opened(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+
+        def event(method, params):
+            client._handle_event({"method": method, "sessionId": "session", "params": params})
+
+        client.call = Mock(return_value={"frameTree": {"frame": {"id": "main"}}})
+        event("Page.frameStartedLoading", {"frameId": "main"})
+        states = iter(["complete", "loading", "interactive"])
+
+        def state(*_args):
+            value = next(states)
+            if value == "loading":
+                event("Page.frameNavigated", {"frame": {"id": "main"}})
+            return value
+
+        with patch.object(helper, "ensure_world"), patch.object(helper, "eval_json", side_effect=state), \
+                patch.object(helper.time, "sleep"):
+            helper.settle(client, "session")
+        # The old document was complete and the new one was still loading: both are skipped.
+        self.assertIsNone(next(states, None))
+
+    def test_a_page_that_never_loads_does_not_hold_the_action(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client.call = Mock(side_effect=RuntimeError("no page"))
+        started = helper.time.monotonic()
+        helper.settle(client, "session", 0.3)
+        self.assertLess(helper.time.monotonic() - started, 2)
+
+    def test_calls_after_a_finished_action_are_kept_short(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        limits = []
+
+        def snapshot(*_args):
+            limits.append(client.timeout_s)
+            return {"ok": True}
+
+        def result(*_args):
+            limits.append(client.timeout_s)
+            return {"ok": True}
+
+        with patch.object(helper, "ensure_helpers"), patch.object(helper, "eval_json", side_effect=result), \
+                patch.object(helper, "settle"), patch.object(helper, "snapshot", side_effect=snapshot):
+            done = helper.act(client, "session", [{"kind": "click", "ref": "e1"}])
+        self.assertEqual(done["completed"], 1)
+        # Checking and clicking may take their time; what follows may not.
+        self.assertEqual(limits, [30.0, 30.0, 5.0])
+
+    def test_a_call_without_an_answer_ends_at_the_client_limit(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client._sock = Mock()
+        client._send_frame = Mock()
+        client._read_frame = Mock(side_effect=helper.socket.timeout)
+        client.timeout_s = 0.2
+        started = helper.time.monotonic()
+        with self.assertRaises(Exception):
+            client.call("Page.getFrameTree")
+        self.assertLess(helper.time.monotonic() - started, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
