@@ -19,6 +19,7 @@ import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { providerLabel } from "../lib/messaging";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ExternalConversationSettings } from "./ExternalConversationSettings";
 
@@ -52,8 +53,8 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let active = true;
-    void refresh(() => active).catch(() => {
-      if (active) setError(t`Couldn't load messaging settings`);
+    void refresh(() => active).catch((cause) => {
+      if (active) setError(errorMessage(cause, t`Couldn't load messaging settings`));
     });
     return () => {
       active = false;
@@ -69,20 +70,28 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
     try {
       await action();
       await refresh();
-    } catch {
-      setError(t`Couldn't update messaging settings`);
+    } catch (cause) {
+      setError(errorMessage(cause, t`Couldn't update messaging settings`));
     }
   }
 
   const agentByIdentity = new Map(status?.identities.map((i) => [i.id, i.botName]) ?? []);
+  const statusLabel = {
+    invited: t`Waiting for your answer`,
+    pending: t`Waiting for an answer`,
+    approved: t`Approved`,
+    declined: t`Declined`,
+    left: t`Left`,
+    revoked: t`Revoked`,
+  };
   function channelMeta(channel: MessagingChannelMembership): string {
     return [
       providerLabel(channel.provider),
       // Only meaningful once a second chat app is linked: the same group can
       // then hold two of the caller's memberships, one per agent.
       agentByIdentity.size > 1 ? agentByIdentity.get(channel.identityId) : undefined,
-      channel.status,
-      String(channel.memberCount),
+      statusLabel[channel.status],
+      channel.memberCount === 1 ? t`1 person` : t`${channel.memberCount} people`,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -283,11 +292,11 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                   className="flex items-center justify-between gap-3 text-[14px] text-foreground/75"
                 >
                   <span>
-                    {connection.peerOwnerLabel}
-                    {"'s "}
-                    {connection.peerBotName}{" "}
+                    {t`${connection.peerOwnerLabel}'s ${connection.peerBotName}`}{" "}
                     <span className="text-[12px] text-muted-foreground/70">
-                      {connection.status}
+                      {connection.status === "pending" && connection.incoming
+                        ? statusLabel.invited
+                        : statusLabel[connection.status]}
                     </span>
                   </span>
                   <span className="flex gap-2">

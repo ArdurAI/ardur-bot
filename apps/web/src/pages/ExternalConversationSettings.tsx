@@ -22,6 +22,35 @@ function ambientValue(mode: ListenMode): boolean | null {
   return mode === "inherit" ? null : mode === "listen";
 }
 
+/** Keeps what is being typed, so the field can be emptied first. */
+function HoursInput({
+  label,
+  hours,
+  onChange,
+}: {
+  label: string;
+  hours: number;
+  onChange: (hours: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      aria-label={label}
+      type="number"
+      min={1}
+      max={720}
+      value={draft ?? hours}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        const next = Math.trunc(Number(event.target.value));
+        if (next >= 1) onChange(Math.min(720, next));
+      }}
+      onBlur={() => setDraft(null)}
+      className="w-16 rounded-md border border-border bg-transparent px-2 py-1 text-end text-[12.5px] text-foreground"
+    />
+  );
+}
+
 export function ExternalConversationSettings({
   conversation,
   bot,
@@ -193,29 +222,21 @@ export function ExternalConversationSettings({
                     </select>
                   </div>
                   {policy.mode === "rollup" ? (
-                    <label className="mt-2 flex items-center justify-end gap-2 text-[12px] text-muted-foreground">
+                    <div className="mt-2 flex items-center justify-end gap-2 text-[12px] text-muted-foreground">
                       <Trans>Every</Trans>
-                      <input
-                        aria-label={t`${sender.name} rollup hours`}
-                        type="number"
-                        min={1}
-                        max={720}
-                        value={policy.rollupHours ?? 6}
-                        onChange={(event) => {
-                          const rollupHours = Math.max(
-                            1,
-                            Math.min(720, Number(event.target.value)),
-                          );
+                      <HoursInput
+                        label={t`${sender.name} rollup hours`}
+                        hours={policy.rollupHours ?? 6}
+                        onChange={(rollupHours) => {
                           setPolicies((current) => ({
                             ...current,
                             [sender.id]: { name: sender.name, mode: "rollup", rollupHours },
                           }));
                           setSaved(false);
                         }}
-                        className="w-16 rounded-md border border-border bg-transparent px-2 py-1 text-end text-[12.5px] text-foreground"
                       />
                       <Trans>hours</Trans>
-                    </label>
+                    </div>
                   ) : null}
                 </div>
               );
