@@ -3638,7 +3638,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       providerConfig: authed.memory.providerConfig.handler(async ({ context }) => {
         const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
-        return config ? serializeSpaceMemoryConfig(config) : null;
+        return config ? serializeSpaceMemoryConfig(config, context.actor) : null;
       }),
       testProvider: authed.memory.testProvider.handler(({ context, input }) =>
         testMemoryProviderConnection(deps, context.actor, input),

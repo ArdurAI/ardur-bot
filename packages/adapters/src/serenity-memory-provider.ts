@@ -123,7 +123,7 @@ export async function prepareSerenityConnection(
     network,
     { requireWrites: connection.allowWrites },
   );
-  if (!probe.ok) throw new Error(probe.error);
+  if (!probe.ok) throw new Error(probe.message);
   return {
     settings: {
       endpoint: connection.endpoint,

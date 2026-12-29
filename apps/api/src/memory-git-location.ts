@@ -180,7 +180,7 @@ export async function changeGitMemoryLocation(
         hash,
         connectionId: secretId,
         generation,
-        config: serializeSpaceMemoryConfig(next),
+        config: serializeSpaceMemoryConfig(next, actor),
       };
     },
     { timeout: 60_000 },

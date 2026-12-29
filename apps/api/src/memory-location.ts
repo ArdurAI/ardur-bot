@@ -28,10 +28,11 @@ export interface MemoryLocationInput {
 /** What the chosen folder holds, or a sentence about why it cannot be used. */
 async function dedicatedFolderEntries(folder: string): Promise<string[]> {
   try {
-    const info = await lstat(folder);
-    if (info.isSymbolicLink())
-      throw new ORPCError("BAD_REQUEST", { message: "Choose a folder without symbolic links." });
-    if (!info.isDirectory())
+    // The store refuses a link anywhere in the path, so say so here.
+    for (let at = path.resolve(folder); at !== path.dirname(at); at = path.dirname(at))
+      if ((await lstat(at)).isSymbolicLink())
+        throw new ORPCError("BAD_REQUEST", { message: "Choose a folder without symbolic links." });
+    if (!(await lstat(folder)).isDirectory())
       throw new ORPCError("BAD_REQUEST", { message: "This path is a file. Choose a folder." });
     const entries = await readdir(folder);
     await checkAccess(folder, constants.W_OK);
@@ -173,7 +174,7 @@ export async function changeMemoryLocation(
         ...preview,
         hash,
         generation: next.generation,
-        config: serializeSpaceMemoryConfig(next),
+        config: serializeSpaceMemoryConfig(next, actor),
       };
     },
     { timeout: 60_000 },

@@ -43,6 +43,35 @@ describe("serenity endpoint helpers", () => {
   });
 });
 
+describe("serenity connection messages", () => {
+  const message = async (answer: () => Promise<Response>, endpoint = "http://127.0.0.1:8787") => {
+    const result = await probeSerenity({ endpoint, token: TOKEN }, undefined, {
+      fetch: vi.fn(answer),
+    });
+    return result.ok ? "connected" : result.message;
+  };
+  const unreachable =
+    "Could not reach Serenity. Check the address and that the service is running, then retry.";
+
+  it("never repeats what the service answered", async () => {
+    const body = "stack: /srv/app/index.js made-up-detail";
+    expect(await message(async () => new Response(body, { status: 500 }))).toBe(unreachable);
+    expect(await message(async () => Response.json({ made: "up" }))).toBe(unreachable);
+    expect(await message(async () => Promise.reject(new Error(body)))).toBe(unreachable);
+    expect(await message(async () => new Response(body, { status: 401 }))).toBe(
+      "Serenity refused the token. Check it and retry.",
+    );
+  });
+
+  it("keeps its own sentences", async () => {
+    const never = async () => new Response(null, { status: 204 });
+    expect(await message(never, "tea")).toBe(
+      "Enter a valid HTTP(S) address for the memory service.",
+    );
+    expect(await message(never, "http://10.0.0.4:8787")).toContain("use HTTPS for LAN");
+  });
+});
+
 describe("serenity SSRF fetch path", () => {
   it("rejects public HTTPS when DNS returns a private address", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));

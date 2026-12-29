@@ -9,6 +9,7 @@ import { memoryTestAccess, memoryTestCommit } from "@ardurbot/testkit/memory-con
 import { memoryDatabaseFake } from "@ardurbot/testkit/memory-fakes";
 import { describe, expect, it, vi } from "vitest";
 import { changeMemoryLocation } from "./memory-location.js";
+import { serializeSpaceMemoryConfig } from "./memory-provider-config.js";
 
 async function fixture() {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "memory-migration-fixture-")));
@@ -184,6 +185,11 @@ describe("atomic memory location migration", () => {
       );
       expect(await reason(file)).toBe("This path is a file. Choose a folder.");
       expect(await reason(link)).toBe("Choose a folder without symbolic links.");
+      await mkdir(path.join(f.folder, "inner"));
+      expect(await reason(path.join(link, "inner"))).toBe(
+        "Choose a folder without symbolic links.",
+      );
+      await rm(path.join(f.folder, "inner"), { recursive: true });
       expect(await reason(f.root)).toBe(
         "This folder is not empty. Choose an empty folder used only for memory.",
       );
@@ -191,6 +197,20 @@ describe("atomic memory location migration", () => {
     } finally {
       await f.dispose();
     }
+  });
+  it("tells only the server's owner where the folder is", () => {
+    const config = {
+      provider: "builtin",
+      documentStore: "obsidian",
+      documentSettings: { folder: "/srv/notes", ownerUserId: "owner" },
+      settings: {},
+      defaultMemoryScope: "isolated",
+      updatedAt: new Date(0),
+    };
+    const shown = (isDeploymentOwner: boolean) =>
+      serializeSpaceMemoryConfig(config, { isDeploymentOwner });
+    expect(shown(true).documentSettings).toMatchObject({ folder: "/srv/notes" });
+    expect(shown(false)).toMatchObject({ documentStore: "obsidian", documentSettings: {} });
   });
   it("rejects stale previews, stale generations and non-owner local path registration", async () => {
     const f = await fixture();
