@@ -260,6 +260,16 @@ describe("deliverMessagingOutbound", () => {
     expect(noIdentity.sendToThread).not.toHaveBeenCalled();
   });
 
+  it("does not copy an answer of the team bot to the person who linked that bot", async () => {
+    for (const trigger of ["messaging", "bot_message"]) {
+      const thread = { externalConversation: { id: "channel-1" } };
+      const deps = createDeps({ run: { ...messagingRun, trigger, thread } });
+      await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+      expect(deps.rows).toEqual([]);
+      expect(deps.sendToThread).not.toHaveBeenCalled();
+    }
+  });
+
   it("mirrors delegated bot_message replies to the linked DM", async () => {
     const deps = createDeps({ run: { ...messagingRun, trigger: "bot_message" } });
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
