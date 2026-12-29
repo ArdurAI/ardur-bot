@@ -423,6 +423,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     if (proposal.type === "skill") {
       const metadata = doc.deletedAt ? null : parseSkillMd(doc.content);
       if (metadata && "error" in metadata) throw new Error("Review this skill before undoing it.");
+      if (metadata) await releaseDeletedSkillName(tx, memory(), actor, metadata.name, tx);
       await tx.agentSkill.updateMany({
         where: { documentId: doc.id, ...actor },
         data: {
@@ -767,6 +768,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       if (proposal.type === "skill") {
         const parsed = parseSkillMd(content);
         if ("error" in parsed) throw new Error("This skill is invalid.");
+        // A change can also give an existing skill a new name.
+        await releaseDeletedSkillName(tx, memory(), actor, parsed.name, tx);
         if (head)
           await tx.agentSkill.updateMany({
             where: { documentId: head.id, ...actor },
@@ -778,7 +781,6 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
             },
           });
         else {
-          await releaseDeletedSkillName(tx, memory(), actor, parsed.name, tx);
           await tx.agentSkill.create({
             data: {
               ...actor,
