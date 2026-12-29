@@ -404,6 +404,28 @@ p {
   padding: 0.2rem 0 0.2rem 1rem;
 }
 
+.help-steps > li {
+  margin-bottom: 2rem;
+  scroll-margin-top: 5rem;
+}
+
+.help-steps img {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.help-steps span[id],
+.prose section[id] {
+  scroll-margin-top: 5rem;
+}
+
+.ui-label {
+  background: var(--code-bg);
+  border-radius: 4px;
+  font-weight: 700;
+  padding: 0.12rem 0.32rem;
+}
+
 .doc-list {
   display: grid;
   gap: 0.75rem;

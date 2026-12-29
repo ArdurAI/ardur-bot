@@ -22,6 +22,17 @@ outputs:
     - html
     - llms
 
+# The help page screenshots live in site/docs, where the capture import writes them. Naming any
+# mount replaces the defaults, so the ordinary folders are listed too.
+module:
+  mounts:
+    - { source: content, target: content }
+    - { source: data, target: data }
+    - { source: layouts, target: layouts }
+    - { source: static, target: static }
+    - { source: assets, target: assets }
+    - { source: docs, target: assets/help }
+
 params:
   # The product name lives in exactly this one place. Templates read
   # {{ .Site.Params.productName }} and content uses the {{< product >}}
