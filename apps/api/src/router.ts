@@ -170,6 +170,7 @@ import type { Pool, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import {
   acceptGoal,
   appendEventInTransaction,
+  BotCommunicationPolicyConflict,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -6647,10 +6648,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw new ORPCError("FORBIDDEN");
         return getBotCommunicationPolicy(deps.prisma, context.actor, input.groupId);
       }),
-      setPaused: authed.botComms.setPaused.handler(({ context, input }) => {
+      setPaused: authed.botComms.setPaused.handler(async ({ context, input }) => {
         if (!context.actor.isDeploymentOwner || !context.authSessionId)
           throw new ORPCError("FORBIDDEN");
-        return setBotCommunicationPaused(deps.prisma, context.actor, input);
+        try {
+          return await setBotCommunicationPaused(deps.prisma, context.actor, input);
+        } catch (error) {
+          if (error instanceof BotCommunicationPolicyConflict)
+            throw new ORPCError("CONFLICT", { message: error.message });
+          throw error;
+        }
       }),
       listDeliveries: authed.botComms.listDeliveries.handler(({ context, input }) => {
         if (!context.actor.isDeploymentOwner || !context.authSessionId)

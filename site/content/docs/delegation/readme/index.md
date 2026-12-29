@@ -292,6 +292,9 @@ back with its one-sentence reason while the others are asked, and a member is ne
 asked twice in one turn. Asked members run with the delegated authority ceiling, so
 their tool calls keep their normal approval cards.
 
+While messages are paused for the room or space, `handoff_to_bot` refuses in the same
+way. A running goal's own assignments are not messages: Stop ends those.
+
 Runs in one room take turns, so the coordinator cannot wait inside its turn. Instead
 each asked member answers in the room under its own name, and its delegation settles
 without the usual "awaiting acceptance" summary. `wakeCoordinatorForGroupAsk`
