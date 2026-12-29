@@ -1531,7 +1531,6 @@ msgstr "bot"
 #: src/pages/board/Board.tsx
 #: src/pages/ChannelPairingSettings.tsx
 #: src/pages/IntegrationSetup.tsx
-#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Bot"
@@ -5495,6 +5494,7 @@ msgstr "Learned skills"
 #: src/pages/dashboard/LearningDialog.tsx
 #: src/pages/dashboard/panels.ts
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Learning"
@@ -9343,6 +9343,7 @@ msgstr "Switching…"
 msgid "Syncs to {0}"
 msgstr "Syncs to {0}"
 
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/system/SystemPage.tsx
@@ -10102,6 +10103,7 @@ msgid "Unknown"
 msgstr "Unknown"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/MemoryHistory.tsx
 msgid "Unknown bot"
 msgstr "Unknown bot"
 
@@ -10682,6 +10684,7 @@ msgstr "Yesterday"
 
 #: src/pages/GroupPanel.tsx
 #: src/pages/memory/MemoryDocuments.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 msgid "You"
 msgstr "You"

@@ -36,6 +36,7 @@ import {
   taskCardRequest,
 } from "@ardurbot/core";
 import type { Bot, Computer, Delegation, Prisma, PrismaClient } from "./client.js";
+import { COMPARISON_MERGE_POSITION } from "./comparison.js";
 import { deviceDigest } from "./device-grants.js";
 import { loadRemoteAuthority } from "./dispatch.js";
 import { appendEventInTransaction } from "./events.js";
@@ -873,8 +874,9 @@ export async function finishDelegation(
           : "failed."
         : `${status}.`;
   // The owner started a comparison and reads its answers side by side: nothing waits for an OK.
+  const comparisonMerge = row.admissionKey.endsWith(`:${COMPARISON_MERGE_POSITION}`);
   const comparisonText = row.comparisonId
-    ? `Comparison, ${row.actingName}: ${status === "completed" ? "completed." : stateLine}${
+    ? `Comparison, ${comparisonMerge ? "merged by " : ""}${row.actingName}: ${status === "completed" ? "completed." : stateLine}${
         status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`
       }`
     : null;

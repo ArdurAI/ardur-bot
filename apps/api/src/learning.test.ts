@@ -515,6 +515,41 @@ it("only lets the owner enqueue the curator and preserves explicit consolidation
   await expect(service.curate(actor)).rejects.toMatchObject({ code: "FORBIDDEN" });
   expect(jobs.enqueue).toHaveBeenCalledOnce();
 });
+it("leaves deleted skills out of the curator list", async () => {
+  const actor = { spaceId: "space", userId: "owner" } as Actor;
+  const skill = (id: string, name: string) => ({
+    id,
+    name,
+    botId: "bot",
+    origin: "learned",
+    documentId: `${id}-document`,
+    activeRevision: 1,
+    content: "",
+    staleAt: null,
+    lifecycleTag: "normal",
+  });
+  const service = createLearningService({
+    prisma: {
+      spaceMember: { findUnique: vi.fn(async () => ({ role: "owner" })) },
+      learningCuratorRun: { findMany: vi.fn(async () => []) },
+      agentSkill: {
+        findMany: vi.fn(async () => [skill("kept", "Pour tea"), skill("gone", "Wash cups")]),
+      },
+    } as never,
+    jobs: {} as never,
+    memoryDocuments: {
+      read: vi.fn(async (id: string) => ({
+        id,
+        revision: 1,
+        content: "text",
+        deletedAt: id === "gone-document" ? "2026-12-29T10:00:00.000Z" : null,
+      })),
+    } as never,
+  });
+  expect((await service.curator(actor)).skills).toEqual([
+    { id: "kept", name: "Pour tea", staleAt: null, lifecycleTag: "normal" },
+  ]);
+});
 it("checks membership before exposing observations and passes the actor to the document lifecycle", async () => {
   const actor = { spaceId: "space", userId: "user" } as Actor;
   const member = vi.fn(async () => null);

@@ -215,8 +215,9 @@ export function SettingsOverlay({
                 <XIcon />
               </DialogClose>
             </div>
+            {/* `relative` keeps hidden labels inside the scroll area, or the window itself can scroll. */}
             <div
-              className={`min-h-0 flex-1 ${active.id === "models" ? "@container rk-scroll overflow-y-auto" : fullPane ? "flex flex-col overflow-hidden" : "rk-scroll overflow-y-auto px-6 pb-6 pt-2"}`}
+              className={`relative min-h-0 flex-1 ${active.id === "models" ? "@container rk-scroll overflow-y-auto" : fullPane ? "flex flex-col overflow-hidden" : "rk-scroll overflow-y-auto px-6 pb-6 pt-2"}`}
             >
               <SettingsSearchProvider
                 targetLabel={targetLabel}

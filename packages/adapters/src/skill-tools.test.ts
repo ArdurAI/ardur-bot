@@ -387,6 +387,18 @@ describe("skill tools", () => {
     ).toMatchObject({ ok: true, name: "Pour tea" });
   });
 
+  it("lets the name of a skill without a document be used again", async () => {
+    const prisma = makePrisma();
+    const db = prisma as never;
+    const first = await skillCreateFromTool(db, owner, { name: "Pour tea", description: "Old" });
+    const left = () => prisma._store.find((row) => row.id === first.id)!;
+    left().documentId = "document-of-a-removed-bot";
+    expect(
+      await skillCreateFromTool(db, owner, { name: "Pour tea", description: "New" }),
+    ).toMatchObject({ ok: true, name: "Pour tea" });
+    expect(left().name).toMatch(/^Pour tea \(deleted /);
+  });
+
   it("gives a restored skill a name with which it can be edited", async () => {
     const prisma = makePrisma();
     const db = prisma as never;

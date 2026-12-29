@@ -218,6 +218,12 @@ describe("parametersFor OpenAI wire fidelity", () => {
     expect(wire.properties).toEqual({});
   });
 
+  it("tells the model how to write a credential name", () => {
+    for (const name of ["request_secret", "secret_request", "forget_secret"]) {
+      const tool = builtinAgentTools.find((entry) => entry.name === name);
+      expect(JSON.stringify(tool?.inputSchema)).toContain("Lowercase letters, digits");
+    }
+  });
   it("serializes request_secret as one object with both destinations and no root union", () => {
     const tool = builtinAgentTools.find((entry) => entry.name === "request_secret");
     if (!tool) throw new Error("missing request_secret");
