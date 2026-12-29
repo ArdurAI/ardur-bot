@@ -5,11 +5,18 @@ import type {
   TeamChatSendResult,
 } from "@ardurbot/adapter-kit";
 import { runContinueJob } from "@ardurbot/adapter-kit";
-import { AutomatedSenderPoliciesSchema, type MessageBlock } from "@ardurbot/contracts";
+import type { AutomatedSenderPolicies, MessageBlock } from "@ardurbot/contracts";
+import { AutomatedSenderPoliciesSchema } from "@ardurbot/contracts";
 import { BOT_MESSAGE_MAX_HOPS } from "@ardurbot/core";
-import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
+import type {
+  ExternalConversation,
+  ExternalMessage,
+  Prisma,
+  PrismaClient,
+  ThreadEvents,
+} from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
-import type { TeamChatEngagementJudge } from "./team-chat-judge.js";
+import type { TeamChatEngagementInput, TeamChatEngagementJudge } from "./team-chat-judge.js";
 import {
   MESSAGE_ROUTING_REARMED_REASON,
   MESSAGE_ROUTING_REASON,
@@ -763,19 +770,14 @@ export class TeamChatBridge {
   private async evaluateAmbient(now: Date): Promise<void> {
     const target = this.target;
     if (!target) return;
-    const observed = await this.deps.prisma.externalMessage.findMany({
+    const conversations = await this.deps.prisma.externalConversation.findMany({
       where: {
-        status: "observed",
-        externalConversation: {
-          provider: this.deps.providerId,
-          botId: target.id,
-        },
+        provider: this.deps.providerId,
+        botId: target.id,
+        messages: { some: { status: "observed" } },
       },
-      include: { externalConversation: true },
-      orderBy: { createdAt: "asc" },
-      take: AMBIENT_BATCH_SIZE,
     });
-    if (!observed.length) return;
+    if (!conversations.length) return;
     const policy = await this.deps.prisma.bot.findFirst({
       where: { id: target.id, archivedAt: null },
       select: {
@@ -790,101 +792,127 @@ export class TeamChatBridge {
       },
     });
     if (!policy) return;
-    const byConversation = new Map<string, typeof observed>();
-    for (const message of observed) {
-      const batch = byConversation.get(message.externalConversationId) ?? [];
-      batch.push(message);
-      byConversation.set(message.externalConversationId, batch);
-    }
-    const cutoff = now.getTime() - (this.deps.ambientDebounceMs ?? DEFAULT_AMBIENT_DEBOUNCE_MS);
-    for (const messages of byConversation.values()) {
-      const conversation = messages[0]?.externalConversation;
-      if (!conversation) continue;
-      const ambientEnabled = conversation.teamChatAmbientEnabled ?? policy.teamChatAmbientEnabled;
-      const rules = conversation.teamChatRules ?? policy.teamChatRules;
+    const cutoff = new Date(
+      now.getTime() - (this.deps.ambientDebounceMs ?? DEFAULT_AMBIENT_DEBOUNCE_MS),
+    );
+    for (const conversation of conversations) {
+      const observed = { externalConversationId: conversation.id, status: "observed" };
+      if (!(conversation.teamChatAmbientEnabled ?? policy.teamChatAmbientEnabled)) {
+        await this.markAmbientIgnored(observed, now);
+        continue;
+      }
       const parsedPolicies = AutomatedSenderPoliciesSchema.safeParse(
         conversation.automatedSenderPolicies,
       );
-      const automatedSenderPolicies = parsedPolicies.success ? parsedPolicies.data : {};
-      if (!ambientEnabled) {
-        await this.markAmbientIgnored(messages, now);
-        continue;
-      }
-
-      const ignored = messages.filter(
-        (message) =>
-          message.senderIsBot &&
-          (automatedSenderPolicies[message.senderId]?.mode ?? "ignore") === "ignore",
+      const policies = parsedPolicies.success ? parsedPolicies.data : {};
+      const sendersIn = (...modes: string[]) =>
+        Object.keys(policies).filter((senderId) => modes.includes(policies[senderId]!.mode));
+      await this.markAmbientIgnored(
+        { ...observed, senderIsBot: true, senderId: { notIn: sendersIn("action", "rollup") } },
+        now,
       );
-      if (ignored.length > 0) await this.markAmbientIgnored(ignored, now);
-      const candidates = messages.filter((message) => !ignored.includes(message));
-      if (candidates.length === 0) continue;
 
-      const hasImmediateCandidate = candidates.some((message) => {
-        if (!message.senderIsBot) return true;
-        return automatedSenderPolicies[message.senderId]?.mode !== "rollup";
+      // Grouped updates wait for their hour on their own: however many there are, they must not
+      // keep people's messages from being heard, and a person speaking must not use them up.
+      const grouped = sendersIn("rollup");
+      const immediate = await this.deps.prisma.externalMessage.findMany({
+        where: { ...observed, OR: [{ senderIsBot: false }, { senderId: { notIn: grouped } }] },
+        orderBy: { createdAt: "asc" },
+        take: AMBIENT_BATCH_SIZE,
       });
-      const evaluated = hasImmediateCandidate
-        ? candidates
-        : await this.dueRollupMessages(candidates, automatedSenderPolicies, now);
-      const latest = evaluated.at(-1);
-      if (!latest || latest.createdAt.getTime() > cutoff) continue;
-      const judgedMessages = evaluated.slice(-AMBIENT_CONTEXT_MESSAGES);
-      const actionable = [...judgedMessages]
-        .reverse()
-        .find(
-          (message) =>
-            message.senderIsBot && automatedSenderPolicies[message.senderId]?.mode === "action",
-        );
-      const decision = actionable
-        ? {
-            act: true,
-            reason: `${actionable.senderName} is configured as actionable.`,
-            askedByEventId: actionable.providerEventId,
-          }
-        : this.deps.judge
-          ? await this.deps.judge.decide({
-              bot: policy,
-              channelId: latest.externalConversation.conversationId,
-              channelName: latest.externalConversation.displayName ?? undefined,
-              rules,
-              messages: judgedMessages.map((message) => ({
-                eventId: message.providerEventId,
-                senderId: message.senderId,
-                senderName: message.senderName,
-                content: message.content,
-              })),
-            })
-          : { act: false, reason: "Ambient engagement judge is unavailable." };
-      const trigger =
-        judgedMessages.find((message) => message.providerEventId === decision.askedByEventId) ??
-        latest;
-      if (!decision.act) {
-        await this.markAmbientIgnored(evaluated, now);
-        continue;
-      }
-      const promoted = await this.promoteAmbientTrigger(trigger.id, {
-        judgedAt: now,
-        engagementReason: decision.reason ?? null,
-        batchContext: teamChatAmbientPrompt({
-          provider: this.deps.providerId,
-          channelId: latest.externalConversation.conversationId,
-          channelName: latest.externalConversation.displayName,
-          rules,
-          reason: decision.reason,
-          messages: judgedMessages.map((message) => ({
-            senderId: message.senderId,
-            senderName: message.senderName,
-            content: message.content,
-          })),
-        }),
+      const newest = immediate.at(-1);
+      if (newest && newest.createdAt <= cutoff)
+        await this.judgeAmbient(policy, conversation, immediate, policies, now, {
+          id: { in: immediate.map(({ id }) => id) },
+        });
+
+      const due = await this.dueRollupSenders(conversation.id, grouped, policies, now);
+      if (due.length === 0) continue;
+      // Up to the cutoff, not after a quiet moment: some programs never stop posting.
+      const updates = {
+        ...observed,
+        senderIsBot: true,
+        senderId: { in: due },
+        createdAt: { lte: cutoff },
+      };
+      const latestUpdates = await this.deps.prisma.externalMessage.findMany({
+        where: updates,
+        orderBy: { createdAt: "desc" },
+        take: AMBIENT_CONTEXT_MESSAGES,
       });
-      if (promoted)
-        await this.markAmbientIgnored(
-          evaluated.filter(({ id }) => id !== trigger.id),
+      if (latestUpdates.length)
+        await this.judgeAmbient(
+          policy,
+          conversation,
+          latestUpdates.reverse(),
+          policies,
           now,
+          updates,
         );
     }
+  }
+
+  /** Lets the judge read the messages, and settles all `handled` ones except the one acted on. */
+  private async judgeAmbient(
+    bot: TeamChatEngagementInput["bot"] & { teamChatRules: string },
+    conversation: ExternalConversation,
+    messages: ExternalMessage[],
+    policies: AutomatedSenderPolicies,
+    now: Date,
+    handled: Prisma.ExternalMessageWhereInput,
+  ): Promise<void> {
+    const rules = conversation.teamChatRules ?? bot.teamChatRules;
+    const judgedMessages = messages.slice(-AMBIENT_CONTEXT_MESSAGES);
+    const latest = judgedMessages.at(-1);
+    if (!latest) return;
+    const actionable = [...judgedMessages]
+      .reverse()
+      .find((message) => message.senderIsBot && policies[message.senderId]?.mode === "action");
+    const decision = actionable
+      ? {
+          act: true,
+          reason: `${actionable.senderName} is configured as actionable.`,
+          askedByEventId: actionable.providerEventId,
+        }
+      : this.deps.judge
+        ? await this.deps.judge.decide({
+            bot,
+            channelId: conversation.conversationId,
+            channelName: conversation.displayName ?? undefined,
+            rules,
+            messages: judgedMessages.map((message) => ({
+              eventId: message.providerEventId,
+              senderId: message.senderId,
+              senderName: message.senderName,
+              content: message.content,
+            })),
+          })
+        : { act: false, reason: "Ambient engagement judge is unavailable." };
+    if (!decision.act) {
+      await this.markAmbientIgnored(handled, now);
+      return;
+    }
+    const trigger =
+      judgedMessages.find((message) => message.providerEventId === decision.askedByEventId) ??
+      latest;
+    const promoted = await this.promoteAmbientTrigger(trigger.id, {
+      judgedAt: now,
+      engagementReason: decision.reason ?? null,
+      batchContext: teamChatAmbientPrompt({
+        provider: this.deps.providerId,
+        channelId: conversation.conversationId,
+        channelName: conversation.displayName,
+        rules,
+        reason: decision.reason,
+        messages: judgedMessages.map((message) => ({
+          senderId: message.senderId,
+          senderName: message.senderName,
+          content: message.content,
+        })),
+      }),
+    });
+    // The one acted on is no longer "observed", so this settles only the others.
+    if (promoted) await this.markAmbientIgnored(handled, now);
   }
 
   private async promoteAmbientTrigger(
@@ -898,32 +926,29 @@ export class TeamChatBridge {
     return result.count === 1;
   }
 
-  private async markAmbientIgnored(messages: Array<{ id: string }>, judgedAt: Date): Promise<void> {
-    if (messages.length === 0) return;
+  private async markAmbientIgnored(
+    where: Prisma.ExternalMessageWhereInput,
+    judgedAt: Date,
+  ): Promise<void> {
     await this.deps.prisma.externalMessage.updateMany({
-      where: { id: { in: messages.map(({ id }) => id) }, status: "observed" },
+      where: { ...where, status: "observed" },
       data: { status: "ignored", judgedAt },
     });
   }
 
-  private async dueRollupMessages<
-    T extends {
-      externalConversationId: string;
-      senderId: string;
-      senderName: string;
-    },
-  >(
-    messages: T[],
-    policies: Record<string, { mode: string; rollupHours?: number }>,
+  private async dueRollupSenders(
+    externalConversationId: string,
+    senderIds: string[],
+    policies: AutomatedSenderPolicies,
     now: Date,
-  ): Promise<T[]> {
-    const dueSenders = new Set<string>();
-    for (const senderId of new Set(messages.map((message) => message.senderId))) {
+  ): Promise<string[]> {
+    const due: string[] = [];
+    for (const senderId of senderIds) {
       const hours = policies[senderId]?.rollupHours;
       if (!hours) continue;
       const latest = await this.deps.prisma.externalMessage.findFirst({
         where: {
-          externalConversationId: messages[0]?.externalConversationId,
+          externalConversationId,
           senderId,
           senderIsBot: true,
           judgedAt: { not: null },
@@ -931,14 +956,10 @@ export class TeamChatBridge {
         orderBy: { judgedAt: "desc" },
         select: { judgedAt: true },
       });
-      if (
-        !latest?.judgedAt ||
-        latest.judgedAt.getTime() <= now.getTime() - hours * 60 * 60 * 1000
-      ) {
-        dueSenders.add(senderId);
-      }
+      if (!latest?.judgedAt || latest.judgedAt.getTime() <= now.getTime() - hours * 60 * 60 * 1000)
+        due.push(senderId);
     }
-    return messages.filter((message) => dueSenders.has(message.senderId));
+    return due;
   }
 
   private async queue(message: {

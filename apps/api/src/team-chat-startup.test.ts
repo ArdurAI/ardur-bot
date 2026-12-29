@@ -115,6 +115,7 @@ describe("TeamChatBridge start cancellation", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         bot: { findFirst: blockedFindFirst },
         externalMessage: { findMany: vi.fn(), updateMany: vi.fn() },
         run: { findMany: vi.fn(async () => []) },
@@ -156,6 +157,7 @@ describe("TeamChatBridge start cancellation", () => {
       });
       const bridge = new TeamChatBridge({
         prisma: {
+          externalConversation: { findMany: vi.fn(async () => []) },
           bot: {
             findFirst: vi.fn(async () => ({
               id: "bot-1",
