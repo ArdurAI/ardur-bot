@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import type { MobileBot, MobileBotSection } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 import { NativeSymbol } from "./native-symbol";
 
 export type BotOrganizationUpdate = {
@@ -43,7 +44,7 @@ export function BotOrganizeModal({
       await request();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not update chat"));
+      setError(errorMessage(err, t("Could not update chat")));
       setSaving(false);
     }
   }

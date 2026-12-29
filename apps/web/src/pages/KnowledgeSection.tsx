@@ -366,7 +366,11 @@ function MemoryDocumentList({
 
   return (
     <div data-testid={testId}>
-      {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="px-2.5 pb-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       {loading ? <Skeleton className="h-10 w-full" /> : null}
       {!loading && docs.length === 0 && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground">
@@ -671,7 +675,11 @@ export function AgentSkills({
   const editorOpen = creating || open;
   return (
     <div data-testid="bot-knowledge-skills">
-      {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="px-2.5 pb-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       {loading ? <Skeleton className="h-10 w-full" /> : null}
       {!loading && skills.length === 0 && !editorOpen && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground">

@@ -1,3 +1,5 @@
+import { errorMessage } from "./orpc-action-message";
+
 export interface ComputerScreenResult {
   url: string | null;
   error: string | null;
@@ -19,7 +21,7 @@ export async function loadComputerScreen(options: {
   } catch (error) {
     result = {
       url: null,
-      error: error instanceof Error && error.message ? error.message : options.fallbackError,
+      error: errorMessage(error, options.fallbackError),
     };
   }
   options.observe?.(result);

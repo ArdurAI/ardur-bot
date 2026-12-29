@@ -2,6 +2,7 @@ import type { ComputerStatus } from "@ardurbot/contracts";
 import { computerCapabilities } from "@ardurbot/contracts";
 import { t } from "@lingui/core/macro";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 /**
@@ -217,9 +218,7 @@ export function useTerminalController({
       })
       .catch((cause) => {
         if (lifetime.alive)
-          setError(
-            cause instanceof Error ? cause.message : t`This action could not finish; try again.`,
-          );
+          setError(errorMessage(cause, t`This action could not finish; try again.`));
       })
       .finally(() => {
         if (lifetime.alive) setPending(false);
@@ -244,9 +243,7 @@ export function useTerminalController({
         if (lifetime.alive) {
           lifetime.acquired = releaseAcquired;
           setReleasing(false);
-          setError(
-            cause instanceof Error ? cause.message : t`This action could not finish; try again.`,
-          );
+          setError(errorMessage(cause, t`This action could not finish; try again.`));
         }
       })
       .finally(() => {

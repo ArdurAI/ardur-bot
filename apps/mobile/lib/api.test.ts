@@ -532,6 +532,18 @@ describe("mobile API authentication", () => {
     await expect(rpc("bots/get", { botId: "missing" })).rejects.toThrow("Bot does not exist");
   });
 
+  it.each([
+    ["the connection is lost", () => Promise.reject(new Error("fetch failed"))],
+    [
+      "a proxy answers for the server",
+      async () => new Response("<h1>Bad Gateway</h1>", { status: 502 }),
+    ],
+  ])("marks the failure as technical when %s", async (_name, answer) => {
+    vi.mocked(SecureStore.getItemAsync).mockResolvedValue("session-token");
+    vi.stubGlobal("fetch", vi.fn(answer));
+    await expect(rpc("bots/get", { botId: "bot-1" })).rejects.toBeInstanceOf(RpcError);
+  });
+
   it("carries the server's named error code so a caller can name a specific fix", async () => {
     vi.mocked(SecureStore.getItemAsync).mockResolvedValue("session-token");
     vi.stubGlobal(

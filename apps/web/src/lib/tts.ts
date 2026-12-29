@@ -1,4 +1,6 @@
 import { readBoundedResponseBytes } from "@ardurbot/core";
+import { t } from "@lingui/core/macro";
+import { errorMessage } from "./orpc-action-message";
 import { rpc, selectedSpaceId, withSpaceHeaders } from "./rpc.js";
 
 export type SpeechStatus = "idle" | "preparing" | "speaking";
@@ -92,7 +94,7 @@ export class Speaker {
       );
     } catch (error) {
       if (live()) {
-        this.set({ ...IDLE, error: error instanceof Error ? error.message : String(error) });
+        this.set({ ...IDLE, error: errorMessage(error, t`Could not read this aloud`) });
       }
       if (this.request === controller) this.request = null;
       return;
@@ -120,8 +122,7 @@ export class Speaker {
         if (live()) {
           this.set({
             ...IDLE,
-            error:
-              rendered.error instanceof Error ? rendered.error.message : String(rendered.error),
+            error: errorMessage(rendered.error, t`Could not read this aloud`),
           });
         }
         if (this.request === controller) this.request = null;

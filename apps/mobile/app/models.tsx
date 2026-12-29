@@ -49,6 +49,7 @@ import {
   waitForModelOAuth,
 } from "../lib/model-auth";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 const THINKING_LEVEL_OPTIONS: ThinkingLevel[] = [
   "minimal",
@@ -198,7 +199,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       void request
         .catch((err: unknown) => {
           if (revision === loadRevision.current)
-            setError(err instanceof Error ? err.message : t("Could not load model settings"));
+            setError(errorMessage(err, t("Could not load model settings")));
         })
         .finally(() => {
           if (revision === loadRevision.current) setLoading(false);
@@ -310,8 +311,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
               : t("Found {count} models.", { count: models.length }),
         );
       },
-      onError: (err) =>
-        setError(err instanceof Error ? err.message : t("Could not reach this model server")),
+      onError: (err) => setError(errorMessage(err, t("Could not reach this model server"))),
     });
   }
 
@@ -335,7 +335,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
           : t("Now using {label}.", { label: selected.label }),
       );
     } catch (err) {
-      setError(err instanceof Error ? t(err.message) : t("Could not change the default model"));
+      setError(t(errorMessage(err, t("Could not change the default model"))));
     } finally {
       setPending(null);
     }
@@ -414,7 +414,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
           : t("Connected and using {label}.", { label: selected.label }),
       );
     } catch (err) {
-      setError(err instanceof Error ? t(err.message) : t("Could not connect this provider"));
+      setError(t(errorMessage(err, t("Could not connect this provider"))));
     } finally {
       setPending(null);
     }
@@ -462,7 +462,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       const loginId = oauthLoginIdRef.current;
       oauthLoginIdRef.current = null;
       if (loginId) void rpc("models/cancelOAuth", { loginId }).catch(() => undefined);
-      setError(err instanceof Error ? err.message : t("Could not start sign-in"));
+      setError(errorMessage(err, t("Could not start sign-in")));
       setOauth(null);
     } finally {
       if (!waitingForCode) {
@@ -501,7 +501,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         retryable = true;
         setPasteCode(code);
       }
-      setError(err instanceof Error ? err.message : t("Could not finish sign-in"));
+      setError(errorMessage(err, t("Could not finish sign-in")));
     } finally {
       oauthCodeSubmittingRef.current = false;
       if (!retryable) {

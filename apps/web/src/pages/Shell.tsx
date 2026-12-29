@@ -37,7 +37,7 @@ import {
   MESSAGE_REACTIONS,
   normalizeCreateBotProfile,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
+import type { ComposerActionId, ComposerMention, ComposerSkill, SendAttempt } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
   applyChiefReceipt,
@@ -48,6 +48,7 @@ import {
   composerSkills,
   coordinationBlock,
   cronFromPreset,
+  forgetChangedSend,
   groupBotsForSidebar,
   inferAttachmentMimeType,
   isActive,
@@ -57,6 +58,7 @@ import {
   isRunTerminalEvent,
   isToolActivityBlock,
   mentionChipKey,
+  newClientNonce,
   projectMessageReactions,
   reorderBotTo,
   resolveComposerSendPlan,
@@ -64,6 +66,7 @@ import {
   rpcErrorMessage,
   runThreadSubscription,
   searchHitThreadTarget,
+  sendAttempt,
   serializeComposerPrompt,
   speechFromBlocks,
   userVisibleMessages,
@@ -202,7 +205,7 @@ import {
   workingBotsWithoutVisibleActivity,
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
-import { actionMessage } from "../lib/orpc-action-message";
+import { actionMessage, errorMessage } from "../lib/orpc-action-message";
 import {
   isFileDrag,
   isFilePaste,
@@ -2506,23 +2509,9 @@ export function ShellPage({
   }, []);
   // Kept after a failed send, so sending the restored message again cannot store it twice or
   // start its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<{
-    key: string | null;
-    nonce: string;
-    routineNonces: Record<string, string>;
-  } | null>(null);
-  /** A changed draft is a new message, even with the same words. Its routines may have started. */
+  const failedSend = useRef<SendAttempt | null>(null);
   const forgetFailedSend = useCallback((mentions: ComposerMention[]) => {
-    const failed = failedSend.current;
-    if (!failed) return;
-    const routineNonces = Object.fromEntries(
-      Object.entries(failed.routineNonces).filter(([id]) =>
-        mentions.some((mention) => mention.kind === "routine" && mention.id === id),
-      ),
-    );
-    failedSend.current = Object.keys(routineNonces).length
-      ? { key: null, nonce: failed.nonce, routineNonces }
-      : null;
+    failedSend.current = forgetChangedSend(failedSend.current, mentions);
   }, []);
   /** Resolves to false when the message was not sent, so the composer can put it back. */
   const sendMessage = useCallback(
@@ -2552,13 +2541,10 @@ export function ShellPage({
         activeReplyTarget?.id,
         activeReplyQuote,
       ]);
-      const clientNonce =
-        failedSend.current?.key === sendKey ? failedSend.current.nonce : newClientNonce();
-      const routineNonces = Object.fromEntries(
-        plan.routineIds.map((id) => [id, failedSend.current?.routineNonces[id] ?? clientNonce]),
-      );
+      const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+      const { nonce: clientNonce, routineNonces } = attempt;
       const keepFailedSend = () => {
-        failedSend.current = { key: sendKey, nonce: clientNonce, routineNonces };
+        failedSend.current = attempt;
       };
       setSending(true);
       setSendError(null);
@@ -2974,7 +2960,7 @@ export function ShellPage({
       if (!stillThisBoot() || !stillThisBot()) return;
       dispatchComputerError({
         type: "operation-failed",
-        message: error instanceof Error ? error.message : t`Could not take control`,
+        message: errorMessage(error, t`Could not take control`),
         code: errorDataCode(error),
       });
       throw error;
@@ -4761,9 +4747,7 @@ export function ShellPage({
                       ) {
                         return;
                       }
-                      setRoutineError(
-                        error instanceof Error ? error.message : t`Could not save routine`,
-                      );
+                      setRoutineError(errorMessage(error, t`Could not save routine`));
                       return;
                     } finally {
                       routineSavePending.current = false;
@@ -4790,9 +4774,7 @@ export function ShellPage({
                       await refreshThread(targetBotId);
                     } catch (error) {
                       if (activeBotId.current === targetBotId) {
-                        setRoutineError(
-                          error instanceof Error ? error.message : t`Could not run routine`,
-                        );
+                        setRoutineError(errorMessage(error, t`Could not run routine`));
                       }
                     } finally {
                       routineRunPending.current = false;
@@ -7621,14 +7603,6 @@ function computerPullLabel(percent: number | null | undefined) {
 
 function computerLabel(mode: ComputerStatus["mode"] | undefined, botName: string) {
   return mode === "dedicated" ? t`${botName}’s computer` : t`Team Computer`;
-}
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function readFileAsBase64(file: File): Promise<string> {

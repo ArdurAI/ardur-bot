@@ -15,6 +15,7 @@ import { mobileTokens } from "../lib/appearance";
 import { loadDeviceVoiceEnabled, saveDeviceVoiceEnabled } from "../lib/device-voice";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 import { speakText } from "../lib/voice";
 
 type VoiceCatalogEntry = {
@@ -96,14 +97,14 @@ export default function VoiceSettings() {
           if (deviceVoiceSaveInFlight.current) return;
           if (deviceVoiceRevision.current !== revision) return;
           setDeviceVoiceReady(true);
-          setError(err instanceof Error ? err.message : t("Could not load voice settings"));
+          setError(errorMessage(err, t("Could not load voice settings")));
         });
       const request = load();
       const current = loadRevision.current;
       void request
         .catch((err: unknown) => {
           if (current === loadRevision.current)
-            setError(err instanceof Error ? err.message : t("Could not load voice settings"));
+            setError(errorMessage(err, t("Could not load voice settings")));
         })
         .finally(() => {
           if (current === loadRevision.current) setLoading(false);
@@ -152,7 +153,7 @@ export default function VoiceSettings() {
       await load(selected.id);
       setNotice(t("Connected {name}.", { name: selected.name }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not connect"));
+      setError(errorMessage(err, t("Could not connect")));
     } finally {
       setPending(null);
     }
@@ -168,7 +169,7 @@ export default function VoiceSettings() {
       setApiKey("");
       await load(credential.provider);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not disconnect"));
+      setError(errorMessage(err, t("Could not disconnect")));
     } finally {
       setPending(null);
     }
@@ -181,7 +182,7 @@ export default function VoiceSettings() {
       await rpc("voice/setVoice", { voiceId: nextVoiceId, provider: selected?.id });
       await load(selected?.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save that voice"));
+      setError(errorMessage(err, t("Could not save that voice")));
     } finally {
       setPending(null);
     }
@@ -196,7 +197,7 @@ export default function VoiceSettings() {
         throw new Error(t("Connect a voice provider first."));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not play a sample"));
+      setError(errorMessage(err, t("Could not play a sample")));
     } finally {
       setPending(null);
     }
@@ -241,9 +242,7 @@ export default function VoiceSettings() {
                 setPending("voice");
                 void load(entry.id)
                   .catch((err: unknown) =>
-                    setError(
-                      err instanceof Error ? err.message : t("Could not load voice settings"),
-                    ),
+                    setError(errorMessage(err, t("Could not load voice settings"))),
                   )
                   .finally(() => setPending(null));
               }}

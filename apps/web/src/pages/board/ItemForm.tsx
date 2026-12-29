@@ -5,6 +5,7 @@ import { Button, Input, NativeSelect, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 
 export function ItemForm({
   items,
@@ -53,7 +54,7 @@ export function ItemForm({
         deferUntil: date("deferUntil"),
       });
     } catch (error) {
-      setError(error instanceof Error ? error.message : t`Could not update this item.`);
+      setError(errorMessage(error, t`Could not update this item.`));
     } finally {
       setBusy(false);
     }

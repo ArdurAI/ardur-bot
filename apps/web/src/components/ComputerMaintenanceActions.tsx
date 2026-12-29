@@ -18,6 +18,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { computerUpdates } from "../lib/computer-updates";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 type Action = "recover" | "reset" | "update";
@@ -61,7 +62,7 @@ export function ComputerMaintenanceActions({
       setMenuOpen(false);
       await onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not update computer`);
+      setError(errorMessage(err, t`Could not update computer`));
     } finally {
       setPending(null);
     }
@@ -91,7 +92,11 @@ export function ComputerMaintenanceActions({
             <Trans>Restore the last saved workspace. Unsaved work on the computer is lost.</Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
@@ -149,7 +154,11 @@ export function ComputerMaintenanceActions({
               {pending === "update" ? <Trans>Updating…</Trans> : <Trans>Update computer</Trans>}
             </DropdownMenuItem>
           ) : null}
-          {error ? <p className="px-1.5 py-1 text-[12.5px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="px-1.5 py-1 text-[12.5px] text-destructive">
+              {error}
+            </p>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       {resetDialog}
