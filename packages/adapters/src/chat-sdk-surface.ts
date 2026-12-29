@@ -21,6 +21,11 @@ const webhookDrain = new AsyncLocalStorage<{
   failed: boolean;
 }>();
 
+/** A platform expects its answer within seconds, so a name that takes longer comes later. */
+const CHANNEL_NAME_WAIT_MS = 1_000;
+const CHANNEL_NAME_TTL_MS = 60 * 60_000;
+const MAX_CHANNEL_NAMES = 1_000;
+
 /** Inbound webhook bodies larger than this are rejected before parsing. */
 export const MESSAGING_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
 
@@ -42,6 +47,8 @@ export interface MessagingPlatform {
   participants?: (raw: unknown) => string[];
   /** Group display name from the raw inbound payload. */
   channelName?: (raw: unknown) => string | null;
+  /** Asks the platform for the group's name when its messages do not carry one. */
+  fetchChannelName?: (threadId: string) => Promise<string | null>;
   /** User-facing transport carried by the raw message when it differs from the provider. */
   transport?: (raw: unknown) => string | null;
   /**
@@ -65,6 +72,10 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
   private readonly byProvider = new Map<string, MessagingPlatform>();
   private sink: ((event: MessagingInboundEvent) => Promise<void>) | undefined;
   private initialized: Promise<void> | undefined;
+  private readonly channelNames = new Map<
+    string,
+    { name: Promise<string | null>; expiresAt: number }
+  >();
 
   constructor(platforms: MessagingPlatform[], options: { userName?: string } = {}) {
     if (platforms.length === 0) throw new Error("ChatSdkMessagingSurface needs >=1 platform");
@@ -85,6 +96,7 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     const deliver = async (thread: Thread, message: Message) => {
       const event = this.toInbound(thread, message);
       if (!event) return;
+      if (!event.isDirect && !event.channelName) event.channelName = await this.lookUpName(event);
       try {
         await this.sink?.(event);
       } catch (error) {
@@ -258,6 +270,23 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       if (status) await this.sink?.(status);
     }
     return response;
+  }
+
+  /** A group's name, asked once an hour. A group stays without one when the platform says no. */
+  private async lookUpName(event: MessagingInboundMessage): Promise<string | null> {
+    const fetchName = this.byProvider.get(event.provider)?.fetchChannelName;
+    if (!fetchName) return null;
+    const key = `${event.provider}:${event.workspaceId ?? ""}:${event.conversationKey ?? event.threadId}`;
+    let known = this.channelNames.get(key);
+    if (!known || known.expiresAt <= Date.now()) {
+      if (this.channelNames.size >= MAX_CHANNEL_NAMES) this.channelNames.clear();
+      known = {
+        name: fetchName(event.threadId).catch(() => null),
+        expiresAt: Date.now() + CHANNEL_NAME_TTL_MS,
+      };
+      this.channelNames.set(key, known);
+    }
+    return raceWithSignal(known.name, AbortSignal.timeout(CHANNEL_NAME_WAIT_MS)).catch(() => null);
   }
 
   private toInbound(thread: Thread, message: Message): MessagingInboundMessage | null {

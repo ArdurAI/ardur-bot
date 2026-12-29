@@ -39,6 +39,12 @@ describe("toTeamChatInbound", () => {
     expect(toTeamChatInbound(baseEvent({ isDirect: true }))?.kind).toBe("direct");
   });
 
+  it("names a direct conversation after the person in it", () => {
+    const direct = baseEvent({ isDirect: true, channelName: null });
+    expect(toTeamChatInbound(direct)?.conversationName).toBe("Ada");
+    expect(toTeamChatInbound({ ...direct, isDirect: false })?.conversationName).toBeUndefined();
+  });
+
   it("uses conversationKey and workspaceId when provided", () => {
     const mapped = toTeamChatInbound(
       baseEvent({
