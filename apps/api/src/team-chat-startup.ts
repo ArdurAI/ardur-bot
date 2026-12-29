@@ -15,16 +15,22 @@ export const TEAMCHAT_AGENT_OWNERSHIP_REASON = "message_teamchat_agent";
 /** Hold deferred rows while a TeamChat wake may still create its run. */
 export const MESSAGE_ROUTING_RESERVATION_MS = 30 * 60_000;
 
+type WorkspaceEvent = Pick<MessagingInboundMessage, "provider" | "workspaceId">;
+
+/** Whether the message comes from a workspace, such as Slack, and not from a personal line. */
+export function isWorkspaceEvent(event: WorkspaceEvent): boolean {
+  return (
+    event.provider === "slack" ||
+    event.provider === "teamchat-emulator" ||
+    Boolean(event.workspaceId)
+  );
+}
+
 export function prefersTeamChatSurface(
-  event: Pick<MessagingInboundMessage, "provider" | "workspaceId">,
+  event: WorkspaceEvent,
   teamChatBotId: string | undefined | null,
 ): boolean {
-  return (
-    Boolean(teamChatBotId) &&
-    (event.provider === "slack" ||
-      event.provider === "teamchat-emulator" ||
-      Boolean(event.workspaceId))
-  );
+  return Boolean(teamChatBotId) && isWorkspaceEvent(event);
 }
 
 /** Queue TeamChat-shaped messages until TeamChatBridge.receive is available. */

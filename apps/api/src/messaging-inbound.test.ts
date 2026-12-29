@@ -800,6 +800,22 @@ describe("createMessagingInboundHandler owner commands", () => {
 });
 
 describe("createMessagingInboundHandler channel routing", () => {
+  it("stays silent in Slack channels, where every message has a thread of its own", async () => {
+    const deps = createDeps();
+    const handle = createMessagingInboundHandler(deps);
+    for (const thread of ["1.1", "2.2"])
+      await handle({
+        ...groupEvent,
+        provider: "slack",
+        threadId: `slack:C1:${thread}`,
+        workspaceId: "T1",
+      });
+
+    expect(deps.prisma.messagingChannel.upsert).not.toHaveBeenCalled();
+    expect(deps.outboundRows).toHaveLength(0);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
   it("discovers the channel, invites linked members, and posts one intro for unlinked ones", async () => {
     const deps = createDeps();
     const handle = createMessagingInboundHandler(deps);

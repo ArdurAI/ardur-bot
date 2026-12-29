@@ -18,6 +18,7 @@ import {
 } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import {
+  isWorkspaceEvent,
   MESSAGE_ROUTING_REARMED_REASON,
   MESSAGE_ROUTING_REASON,
   MESSAGE_ROUTING_RESERVATION_MS,
@@ -69,6 +70,9 @@ type IdentityRow = {
 export function createMessagingInboundHandler(deps: MessagingInboundDeps) {
   return async (event: MessagingInboundMessage): Promise<void> => {
     if (!event.isDirect) {
+      // Only the team bot answers in the rooms of a workspace. Each new message there has a thread
+      // of its own, so here it would look like a new group, with an introduction and an invitation.
+      if (isWorkspaceEvent(event)) return;
       await handleChannelEvent(deps, event);
       return;
     }
