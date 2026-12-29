@@ -630,9 +630,20 @@ describe("arguments the card has no words for", () => {
     expect(buildApprovalAskBlock("effect", "tool", { command, token: command }, []).detail).toBe(
       "command: rm -r /data\ntoken: [redacted]",
     );
+    for (const args of [
+      { command: "reboot", token: "reboot" },
+      { cmd: "reboot now", password: "reboot now", list: [] },
+    ])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toMatch(
+        /(command|cmd)"?: "?reboot/,
+      );
   });
   it.each([
     "redis://:placeholder@example.test",
+    "postgres://me:a@placeholder@example.test/x",
+    "https://me:a@placeholder@example.test",
+    "password: red blue placeholder",
+    'DB_PASS="placeholder" tool',
     "DB_PASS=placeholder tool",
     "curl -H 'X-Auth: placeholder' example.test",
     "docker login -u me -p placeholder example.test",
@@ -650,7 +661,6 @@ describe("arguments the card has no words for", () => {
   it("shows settings and texts that only sound like secrets", () => {
     const args = {
       max_tokens: 4000,
-      page_token: "next",
       auth_type: "none",
       password_policy: "strict",
       secretary: "Ana",
@@ -662,7 +672,6 @@ describe("arguments the card has no words for", () => {
     expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
       [
         "max_tokens: 4000",
-        "page_token: next",
         "auth_type: none",
         "password_policy: strict",
         "secretary: Ana",
@@ -672,6 +681,12 @@ describe("arguments the card has no words for", () => {
         "plan: secret: [redacted] cake",
       ].join("\n"),
     );
+  });
+  it("hides a passphrase that is repeated in another field", () => {
+    const args = { password: "red green blue", title: "Use red green blue here" };
+    const block = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(JSON.stringify(block)).not.toContain("green");
+    expect(block.detail).toContain("title: Use [redacted] here");
   });
   it("shows a mark that reverses the reading direction", () => {
     const args = { file: "report\u202efdp.exe" };
