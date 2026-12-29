@@ -181,6 +181,13 @@ describe("Git Settings preview and connection", () => {
   it("explains a rewritten repository and connects it again only once memory lives elsewhere", async () => {
     const f = await fixture();
     try {
+      // The rewrite may only show up in this very fetch.
+      fixtureStores.fetch.mockImplementationOnce(() => {
+        fixtureStores.state = { status: "quarantined" };
+      });
+      fixtureStores.startOver.mockImplementationOnce(() => {
+        fixtureStores.state = { status: "ready" };
+      });
       const preview = await changeGitMemoryLocation(f.deps, f.actor, f.input);
       expect(fixtureStores.startOver).toHaveBeenCalledOnce();
       const { credential: _credential, ...input } = f.input;

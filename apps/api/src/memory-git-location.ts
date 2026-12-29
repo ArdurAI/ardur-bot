@@ -124,11 +124,17 @@ export async function changeGitMemoryLocation(
       access.displayName = (
         await tx.user.findUnique({ where: { id: actor.userId }, select: { name: true } })
       )?.name;
-      // Memory lives elsewhere now, so connecting again is the owner's choice after a review.
-      if (current?.documentStore !== "git" || previousSettings?.url !== remote.url)
-        await targetGit.startOver(access);
       await targetGit.startSession(access);
-      const state = await targetGit.syncState(access);
+      let state = await targetGit.syncState(access);
+      // Memory lives elsewhere now, so connecting again is the owner's choice after a review.
+      if (
+        state.status === "quarantined" &&
+        (current?.documentStore !== "git" || previousSettings?.url !== remote.url)
+      ) {
+        await targetGit.startOver(access);
+        await targetGit.startSession(access);
+        state = await targetGit.syncState(access);
+      }
       if (state.status === "quarantined")
         throw new ORPCError("PRECONDITION_FAILED", {
           message: new MemoryRepositoryChangedError().message,
