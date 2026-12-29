@@ -62,8 +62,12 @@ describe("Docker image pull admission", () => {
     });
     const second = ensureDockerComputerImage(engine, image, secondProgress);
     await vi.waitFor(() => expect(pull).toHaveBeenCalledOnce());
+    // A bot that joins later knows at once that a download is running.
+    const lateProgress = vi.fn();
+    const late = ensureDockerComputerImage(engine, image, lateProgress);
+    await vi.waitFor(() => expect(lateProgress).toHaveBeenCalledWith(null));
     release();
-    await Promise.all([first, second]);
+    await Promise.all([first, second, late]);
     expect(secondProgress).toHaveBeenCalledWith(null);
     await ensureDockerComputerImage(engine, image);
     expect(pull).toHaveBeenCalledOnce();

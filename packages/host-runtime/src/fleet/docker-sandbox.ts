@@ -5,10 +5,12 @@ import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/ada
 import type {
   CapacitySnapshot,
   ComputerConnectionSettings,
+  ComputerProfileId,
   SshSettings,
 } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, ComputerWorkspaceSaveError } from "@ardurbot/contracts";
 import { COMPUTER_IMAGE_PINS } from "@ardurbot/contracts/computer-image";
+import type { MissingComputerImages } from "@ardurbot/contracts/fleet";
 import { SshSettingsSchema } from "@ardurbot/contracts/fleet";
 import {
   cachedCapacity,
@@ -29,6 +31,7 @@ class EngineCommandError extends Error {
   constructor(
     readonly category: string,
     message: string,
+    readonly imageMissing = false,
   ) {
     super(message);
   }
@@ -193,6 +196,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
         throw new EngineCommandError(
           category,
           reason ?? (argv[0] === "info" ? "engine-not-running" : "Engine command failed."),
+          // Docker's and Podman's own words. Any other failure says nothing about the image.
+          /no such image|image not known/i.test(stderr),
         );
       }
       return result.stdout;
@@ -264,6 +269,32 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
       throw new EngineCommandError("source-not-owned", "Engine volume identity does not match.");
     return true;
   }
+  private async hasImage(image: string, context: AdapterContext) {
+    try {
+      await this.engine(["image", "inspect", image], context);
+      return true;
+    } catch (error) {
+      if (error instanceof EngineCommandError && error.imageMissing) return false;
+      throw error;
+    }
+  }
+  async canProvision(
+    request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+    context: AdapterContext,
+  ) {
+    return this.hasImage(
+      connectionComputerImage(request.imageProfile ?? "base", this.settings),
+      context,
+    );
+  }
+  private async missingImages(context: AdapterContext): Promise<MissingComputerImages> {
+    const missing = async (profile: ComputerProfileId) => {
+      const image = connectionComputerImage(profile, this.settings);
+      return (await this.hasImage(image, context)) ? undefined : image;
+    };
+    const [base, developer] = await Promise.all([missing("base"), missing("developer")]);
+    return { ...(base ? { base } : {}), ...(developer ? { developer } : {}) };
+  }
   async provision(
     request: Parameters<SandboxProvider["provision"]>[0],
     context: AdapterContext,
@@ -272,11 +303,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
     const profile = request.imageProfile ?? "base";
     const image = connectionComputerImage(profile, this.settings);
     // Never pull, build, or substitute an image during placement.
-    await this.engine(["image", "inspect", image], context).catch((error: unknown) => {
-      if (error instanceof Error && error.message === "Engine command failed.")
-        throw new Error(`Pull ${image} into this engine, then try again.`);
-      throw error;
-    });
+    if (!(await this.hasImage(image, context)))
+      throw new Error(`Pull ${image} into this engine, then try again.`);
     let existing = await this.owned(name, context);
     const networkEgress = request.networkEgress ?? true;
     if (existing && (existing.HostConfig?.NetworkMode !== "none") !== networkEgress)
@@ -436,10 +464,13 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
     const capacity = dockerCapacity(raw, measured);
     if (capacity.memoryFree !== null && capacity.memoryTotal !== null)
       capacity.memoryFree = Math.min(capacity.memoryFree, capacity.memoryTotal);
+    // A failed look must not pass for an older host that reports no images: a move relies on it.
+    const missingImages = await this.missingImages(context);
     return {
       version,
       os,
       capacity,
+      missingImages,
       name: this.settings.engine,
       rootless: JSON.stringify(info.SecurityOptions ?? []).includes("rootless"),
     };

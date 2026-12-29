@@ -151,6 +151,7 @@ describe("sandbox supervisor HTTP boundary", () => {
 
     const protectedRequests: Array<[string, string]> = [
       ["POST", "/computers"],
+      ["POST", "/computers/image"],
       ["GET", "/computers/id"],
       ["POST", "/computers/id/exec"],
       ["POST", "/computers/id/observe"],
