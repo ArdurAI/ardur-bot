@@ -18,7 +18,7 @@ import { policyCandidates, policySuppressed } from "./learning-policy.js";
 import { proposalFingerprint } from "./learning-proposal.js";
 import { learningHash } from "./learning-records.js";
 import type { LearningReviewDependencies } from "./learning-review.js";
-import { skillDocumentContext } from "./skill-documents.js";
+import { hydrateAgentSkills, skillDocumentContext } from "./skill-documents.js";
 
 type Identity = { spaceId: string; userId: string };
 export function learnedSkillStale(
@@ -201,21 +201,27 @@ export async function runLearningCurator(
     const skills = await deps.prisma.agentSkill.findMany({
       where: { ...actor, origin: "learned" },
     });
-    const usable = await deps.prisma.agentSkill.findMany({
-      where: { ...actor, enabled: true },
-      select: { name: true, botId: true, origin: true },
-    });
-    /** The names a bot can call: a skill another bot learned is not among them. */
-    const catalog = (botId: string) => [
-      ...BUILTIN_AGENT_SKILLS.map((skill) => skill.name),
-      ...usable
-        .filter((s) => s.origin !== "learned" || !s.botId || s.botId === botId)
-        .map((s) => s.name),
-    ];
     const routines = await deps.prisma.routine.findMany({
       where: actor,
       select: { botId: true, prompt: true },
     });
+    /** The names each routine's bot can call, loaded the way a run loads them. */
+    const catalogs = new Map<string, string[]>();
+    if (deps.memoryDocuments && skills.length) {
+      const enabled = await deps.prisma.agentSkill.findMany({ where: { ...actor, enabled: true } });
+      for (const botId of new Set(routines.map((routine) => routine.botId))) {
+        const usable = await hydrateAgentSkills(
+          deps.prisma,
+          deps.memoryDocuments,
+          { ...actor, botId },
+          enabled,
+        );
+        catalogs.set(
+          botId,
+          [...BUILTIN_AGENT_SKILLS, ...usable].map((skill) => skill.name),
+        );
+      }
+    }
     const eligible: DocumentRevision[] = [];
     for (const skill of skills) {
       if (!skill.documentId || !deps.memoryDocuments) continue;
@@ -230,7 +236,7 @@ export async function runLearningCurator(
       const routineLinked = routines.some(
         (r) =>
           (!skill.botId || r.botId === skill.botId) &&
-          routineUsesSkill(r.prompt, skill.name, catalog(r.botId)),
+          routineUsesSkill(r.prompt, skill.name, catalogs.get(r.botId) ?? []),
       );
       const stale = learnedSkillStale(
         {

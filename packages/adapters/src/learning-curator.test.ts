@@ -207,7 +207,7 @@ it("links a routine to the skill it calls, not to a shorter name inside it", () 
   expect(routineUsesSkill("Then @Fold the towels", "Fold", catalog)).toBe(true);
 });
 
-it("does not let a skill another bot learned hide the one a routine calls", async () => {
+it("does not let a skill the bot cannot use hide the one its routine calls", async () => {
   const old = new Date("2026-01-01T00:00:00Z");
   const learned = (id: string, name: string, botId: string) => ({
     id,
@@ -222,15 +222,20 @@ it("does not let a skill another bot learned hide the one a routine calls", asyn
     createdAt: old,
     updatedAt: old,
   });
-  const skills = [learned("fold", "Fold", "bot-a"), learned("napkins", "Fold napkins", "bot-b")];
+  const skills = [
+    learned("fold", "Fold", "bot-a"),
+    learned("napkins", "Fold napkins", "bot-b"),
+    learned("deleted", "Fold napkins for", "bot-a"),
+  ];
   const report = vi.fn();
   const deps = {
     memoryDocuments: {
       read: async (id: string) => ({
         id,
+        content: "",
         revision: 1,
         createdAt: old.toISOString(),
-        deletedAt: null,
+        deletedAt: id === "doc-deleted" ? old.toISOString() : null,
       }),
     },
     prisma: {
