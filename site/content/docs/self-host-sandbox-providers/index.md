@@ -24,7 +24,7 @@ and remote providers. This stack credential does not replace a remote provider's
 
 With `none`, people can sign in and change settings, but bots cannot be created or run. `e2b`,
 `daytona` and `box` without their API key behave the same way. Set the provider and restart the
-API: bots that were saved without a computer then start on that provider.
+API and the worker: bots that were saved without a computer then start on that provider.
 
 ## `docker` (in-stack supervisor)
 

@@ -216,8 +216,6 @@ export async function createApp(
   const instance = await ensureInstanceIdentity(prisma, secrets);
   const deviceListener = createServerDeviceListener(env, instance, secrets);
   await backfillRuntimePins({ prisma, secrets, logger });
-  const adopted = await adoptComputersWithoutProvider(prisma, env.sandboxProvider);
-  if (adopted) logger.info("computers adopted by the configured provider", { count: adopted });
 
   const environmentSignupPolicy = signupPolicyFromEnv(env);
   const deploymentSettings = await prisma.deploymentSettings.upsert({
@@ -290,6 +288,9 @@ export async function createApp(
       prisma,
       secrets,
     });
+  // After createRunSandbox, which refuses an unknown name: a typo must not be saved in the rows.
+  const adopted = await adoptComputersWithoutProvider(prisma, env.sandboxProvider);
+  if (adopted) logger.info("computers adopted by the configured provider", { count: adopted });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets, remoteConnectors);
   const integrationConnections = new IntegrationConnections(
     prisma,
