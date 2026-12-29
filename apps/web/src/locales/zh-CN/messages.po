@@ -5392,6 +5392,11 @@ msgstr "保留令牌"
 msgid "Keep working when the window is closed"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/memory/MemoryDocuments.tsx
+msgid "Kept from {kept}"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "key"
 msgstr "密钥"

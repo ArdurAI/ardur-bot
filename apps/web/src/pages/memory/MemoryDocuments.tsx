@@ -7,6 +7,7 @@ import { MemoryHistory } from "../MemoryHistory";
 import type { CategorizedMemoryDocument } from "./document-groups";
 import {
   groupMemoryDocuments,
+  keptMemorySource,
   memoryDocumentSummary,
   memoryTopicTitle,
   memoryUpdatedDate,
@@ -24,6 +25,13 @@ export function MemoryDocuments({
   const groups = groupMemoryDocuments(documents);
   const selected = [...groups.you, ...groups.topics].find((document) => document.id === selectedId);
 
+  function title(document: CategorizedMemoryDocument) {
+    if (document.kind === "profile") return t`Profile`;
+    if (document.kind === "preferences") return t`Preferences`;
+    const kept = keptMemorySource(document)?.bot;
+    return kept ? t`Kept from ${kept}` : memoryTopicTitle(document);
+  }
+
   function rows(items: CategorizedMemoryDocument[]) {
     return items.map((document) => (
       <li key={document.id}>
@@ -34,13 +42,7 @@ export function MemoryDocuments({
           onClick={() => setSelectedId(selectedId === document.id ? null : document.id)}
         >
           <span className="min-w-0">
-            <span className="block text-sm font-medium">
-              {document.kind === "profile"
-                ? t`Profile`
-                : document.kind === "preferences"
-                  ? t`Preferences`
-                  : memoryTopicTitle(document)}
-            </span>
+            <span className="block text-sm font-medium">{title(document)}</span>
             <span className="block truncate text-sm font-normal text-muted-foreground">
               {document.kind === "profile"
                 ? t`Who the user is and the professional domain`
@@ -100,13 +102,7 @@ export function MemoryDocuments({
           aria-label={t`Memory document`}
         >
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-medium">
-              {selected.kind === "profile"
-                ? t`Profile`
-                : selected.kind === "preferences"
-                  ? t`Preferences`
-                  : memoryTopicTitle(selected)}
-            </h3>
+            <h3 className="text-sm font-medium">{title(selected)}</h3>
             <div className="flex items-center gap-3">
               <FeatureDocsLink
                 featureId="memory-documents"

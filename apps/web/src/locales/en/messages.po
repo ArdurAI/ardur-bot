@@ -5392,6 +5392,11 @@ msgstr "Keep token"
 msgid "Keep working when the window is closed"
 msgstr "Keep working when the window is closed"
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/memory/MemoryDocuments.tsx
+msgid "Kept from {kept}"
+msgstr "Kept from {kept}"
+
 #: src/pages/RoutineEditor.tsx
 msgid "key"
 msgstr "key"

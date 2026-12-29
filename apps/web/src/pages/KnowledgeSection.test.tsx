@@ -31,7 +31,8 @@ vi.mock("@lingui/core/macro", () => ({
   msg: (parts: TemplateStringsArray) => ({ id: parts.join(""), message: parts.join("") }),
 }));
 vi.mock("@lingui/react/macro", () => {
-  const t = (parts: TemplateStringsArray) => parts.join("");
+  const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
+    String.raw({ raw: parts }, ...values);
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 vi.mock("@ardurbot/ui-web", () => {
@@ -180,6 +181,8 @@ it("names the space's documents and their bots instead of showing file names", a
       doc("i", "learned/cm4.md", "", { kind: "user" }),
       doc("j", "preferences/cm5.md", "Short answers", { kind: "user" }),
       { ...doc("k", "user.md", "Likes tea", { kind: "user" }), kind: "profile" },
+      doc("l", "Archived bots/Cup (old) (cm6)/briefs/direct.md", "## Goal", { kind: "user" }),
+      doc("m", "Archived bots/Cup Bot (cm7)/MEMORY.md", "- Tea", { kind: "user" }),
     ],
     nextCursor: null,
   });
@@ -203,6 +206,8 @@ it("names the space's documents and their bots instead of showing file names", a
       ["Learning", "My documents"],
       ["Preferences", "My documents"],
       ["Profile", "My documents"],
+      ["Brief", "Kept from Cup (old)"],
+      ["Memory", "Kept from Cup Bot"],
     ]);
   } finally {
     await act(async () => root.unmount());

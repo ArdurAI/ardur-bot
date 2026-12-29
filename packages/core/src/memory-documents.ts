@@ -2,14 +2,21 @@ import type { MemoryDocumentHead } from "@ardurbot/contracts";
 
 export type CategorizedMemoryDocument = MemoryDocumentHead;
 
+/** Memory kept from a deleted bot lies in a folder with that bot's name and id. */
+export function keptMemorySource(
+  document: Pick<MemoryDocumentHead, "path" | "scopeKey">,
+): { bot: string; path: string } | null {
+  if (document.scopeKey.kind === "bot") return null;
+  const match = /^Archived bots\/([^/]+) \([^/()]+\)\/(.+)$/.exec(document.path);
+  return match ? { bot: match[1]!, path: match[2]! } : null;
+}
+
 export function groupMemoryDocuments(documents: readonly CategorizedMemoryDocument[]) {
   const visible = documents
-    .filter(
-      (document) =>
-        !document.deletedAt &&
-        !document.path.startsWith("skills/") &&
-        !document.path.startsWith("preferences/"),
-    )
+    .filter((document) => {
+      const path = keptMemorySource(document)?.path ?? document.path;
+      return !document.deletedAt && !path.startsWith("skills/") && !path.startsWith("preferences/");
+    })
     .toSorted(
       (left, right) =>
         right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id),

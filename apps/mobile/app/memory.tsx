@@ -5,6 +5,7 @@ import type {
 } from "@ardurbot/contracts";
 import {
   groupMemoryDocuments,
+  keptMemorySource,
   memoryDocumentSummary,
   memoryTopicTitle,
   memoryUpdatedDate,
@@ -22,7 +23,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileTokens } from "../lib/appearance";
-import { useI18n } from "../lib/i18n";
+import { t, useI18n } from "../lib/i18n";
 import { LearningObservations } from "../lib/LearningObservations";
 import { MemoryControls, MemoryIntentControls } from "../lib/MemoryControls";
 import {
@@ -228,7 +229,7 @@ export default function Memory() {
                       ? t("Profile")
                       : doc.kind === "preferences"
                         ? t("Preferences")
-                        : memoryTopicTitle(doc)}
+                        : topicTitle(doc)}
                   </Text>
                   <Text style={styles.secondary}>
                     {doc.kind === "profile"
@@ -254,6 +255,10 @@ export default function Memory() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+function topicTitle(doc: MemoryDocumentHead) {
+  const kept = keptMemorySource(doc);
+  return kept ? t("Kept from {bot}", { bot: kept.bot }) : memoryTopicTitle(doc);
 }
 function createStyles() {
   return StyleSheet.create({

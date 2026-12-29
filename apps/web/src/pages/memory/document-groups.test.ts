@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CategorizedMemoryDocument } from "./document-groups";
 import {
   groupMemoryDocuments,
+  keptMemorySource,
   memoryDocumentSummary,
   memoryTopicTitle,
   memoryUpdatedDate,
@@ -53,6 +54,21 @@ describe("memory document groups", () => {
     ]);
     expect(groups.you).toEqual([]);
     expect(groups.topics.map((entry) => entry.id)).toEqual(["legacy"]);
+  });
+
+  it("knows the notes kept from a deleted bot and leaves its skills out of the topics", () => {
+    const kept = "Archived bots/Cup (old) (cm6)";
+    const groups = groupMemoryDocuments([
+      document("brief", { path: `${kept}/briefs/direct.md` }),
+      document("skill", { path: `${kept}/skills/agent-1.md` }),
+      document("setting", { path: `${kept}/preferences/setting.md` }),
+    ]);
+    expect(groups.topics.map((entry) => entry.id)).toEqual(["brief"]);
+    expect(keptMemorySource(groups.topics[0]!)).toEqual({
+      bot: "Cup (old)",
+      path: "briefs/direct.md",
+    });
+    expect(keptMemorySource(document("topic"))).toBeNull();
   });
 
   it("orders revisions by their saved update time and formats the persisted UTC date", () => {

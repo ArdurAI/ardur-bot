@@ -120,6 +120,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not update team messages": "无法更新团队消息",
   "Updated 1m ago": "1 分钟前更新",
   "Latest message": "最新消息",
+  "Kept from {bot}": "保留自 {bot}",
   "Conversation with {name}": "与 {name} 的对话",
   "{count} active tasks": "{count} 项进行中的任务",
   "{count} peer messages waiting": "{count} 条待处理的 Bot 消息",
