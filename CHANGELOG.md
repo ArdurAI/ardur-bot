@@ -97,7 +97,12 @@ request numbers are in brackets.
 - In Slack, a mention is answered whichever way Slack reports it first (#489), starts only one task
   on a paired account (#491), and is not held up by many waiting messages from other programs
   (#488).
-- A bot that repeats `@channel` in Slack no longer alerts everybody (#494).
+- A bot that repeats `@channel` or a similar Slack code no longer alerts everybody (#494).
+- The card that asks "may the bot do this?" lists everything that will be sent, hides the passwords
+  and keys it recognises, and says when something is cut. Before, it left out what it had no words
+  for (#497).
+- A bot finds a connected tool by single words. Before, only the exact phrase worked (#496).
+- The "Review tools" window for a tool server asks for a review only when one is needed (#495).
 - A new help page explains how to use a bot in Slack (#492).
 - Before a bot moves to another computer, Ardur checks that the new one can start. If it cannot,
   the bot keeps the computer it has; before, the old one was already gone (#485). An update on the
@@ -183,6 +188,9 @@ request numbers are in brackets.
 - Dependency updates for published advisories (#319, #361).
 - The export of your data leaves out the certificate and key store of a bot's browser (#454) and
   the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
+- Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
+  meantime, you review them again. Other clients of `integrations.assign` and
+  `mcp.servers.permissions` must now send `revision` (#498).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
