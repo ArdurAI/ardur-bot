@@ -693,6 +693,51 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     });
 
+    it("runs the same action once for each approval, and then asks for the next one", async () => {
+      const args = { id: "item-1" };
+      const f = fixture({
+        catalog,
+        rules: [{ effect: "require_approval", matchKind: "tool", matchValue: "demo_get_item" }],
+      });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args, executionId: "call-2" },
+        { args, executionId: "call-3" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(1);
+      expect(f.effects.map((effect) => effect.status)).toEqual(["completed", "intended"]);
+      f.effects[1]!.status = "approved";
+      // The bot continues from the approved request, wants it a third time, then something else.
+      f.setCalls([
+        { args, executionId: "call-4" },
+        { args, executionId: "call-5" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(2);
+      expect(f.effects.map((effect) => effect.status)).toEqual([
+        "completed",
+        "completed",
+        "intended",
+      ]);
+      f.effects[2]!.status = "approved";
+      f.setCalls([
+        { args, executionId: "call-6" },
+        { args: { id: "item-2" }, executionId: "call-7" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(3);
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([args, args, args]);
+      expect(f.effects.map((effect) => effect.status)).toEqual([
+        "completed",
+        "completed",
+        "completed",
+        "intended",
+      ]);
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(4);
+    });
+
     it("honors a persisted denial on a new tool call id", async () => {
       const f = fixture({
         catalog,

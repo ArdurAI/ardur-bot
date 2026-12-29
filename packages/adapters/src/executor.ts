@@ -130,6 +130,7 @@ import {
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
   toolEffectIdempotencyKey,
+  toolEffectOccurrence,
 } from "@ardurbot/core/node/approval-effect-key";
 import { peerEffectMatches } from "@ardurbot/core/node/peer-effect-digest";
 import type { Pool } from "@ardurbot/db";
@@ -3229,7 +3230,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const approvedEffects = await deps.prisma.externalEffect.findMany({
           where: { runId, status: "approved" },
           orderBy: APPROVED_EFFECT_REPLAY_ORDER,
-          select: { kind: true, request: true },
+          select: { kind: true, request: true, idempotencyKey: true },
         });
         const approvedEffectReplays = createApprovedEffectReplayQueue(approvedEffects);
         // Denials may never be replayed by the model. Capture them on resume, once per effect.
@@ -3441,9 +3442,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const mutatingEffectOccurrences = new Map<string, number>();
         const consumedEffectIds = new Set<string>();
         const chiefAdmissions = new Map<string, string>();
-        const nextMutatingEffectOccurrence = (toolName: string, args: Record<string, unknown>) => {
+        const nextMutatingEffectOccurrence = (
+          toolName: string,
+          args: Record<string, unknown>,
+          approvedKey?: string,
+        ) => {
           const fingerprint = toolEffectIdempotencyKey(runId, toolName, args);
-          const occurrence = mutatingEffectOccurrences.get(fingerprint) ?? 0;
+          // Counting starts over after a pause. An approved repeat keeps its own place, or
+          // it would find the record of the first, finished action and never run.
+          const occurrence =
+            (approvedKey && toolEffectOccurrence(approvedKey, runId, toolName, args)) ||
+            (mutatingEffectOccurrences.get(fingerprint) ?? 0);
           mutatingEffectOccurrences.set(fingerprint, occurrence + 1);
           return occurrence;
         };
@@ -3751,6 +3760,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // reconstructs after the worker resumes. This also makes a changed reconstruction
           // hit the already-approved effect instead of creating a second approval card.
           const nextApprovedTool = approvedEffectReplays.nextToolName();
+          let approvedKey: string | undefined;
           const nextApprovedRequest = approvedEffectReplays.nextRequest();
           const liveRoute =
             directApprovalRoute?.resourceId &&
@@ -3810,6 +3820,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               CATALOG_APPROVAL_TOOL,
             );
             if (resourceError) return { error: resourceError };
+            approvedKey = approvedEffectReplays.nextKey();
             const approvedRequest = approvedEffectReplays.take(nextApprovedTool)!;
             const approvedCatalog = catalogApprovalDetails(approvedRequest, CATALOG_APPROVAL_TOOL);
             if (approvedCatalog && !catalogRemapped) {
@@ -3966,6 +3977,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               : nextMutatingEffectOccurrence(
                   replayEffectToolName,
                   hostCommand ? { args, hostCommand } : args,
+                  approvedKey,
                 );
           const approvalArgs = hostCommand ? { args, hostCommand } : args;
           const effectKey =

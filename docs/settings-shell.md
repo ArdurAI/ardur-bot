@@ -124,6 +124,15 @@ Settings to use this.” appears only when no model is set up. The existing
 fallback checker and Ask-first behavior remain unchanged. Mobile has no Auto Review
 status control.
 
+An Ask-first rule covers the tool it names, including the built-in reading tools:
+
+- Each approval runs an action once. The same action a second time needs a second approval.
+- Reading is the exception. Once a read is approved, the bot may repeat exactly that read
+  until the turn ends, because a retry after an interruption has to read again.
+- A rule for `read_file` does not cover `cat` in a shell. Add a rule for `shell` as well.
+- `run_subagent` and `request_takeover` do not ask on their own. The tools a helper uses do,
+  and a takeover hands the screen to a person anyway.
+
 The bundle guard for the former `ToolPicker` shared chunk now follows
 `ToolPermissions`, which serves catalog and MCP review. It stays outside the
 initial graph. The historical numeric bundle baseline is unchanged; the follow-up
