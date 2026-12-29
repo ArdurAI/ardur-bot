@@ -183,6 +183,9 @@ test("a command link opens with its output, copies without the clipboard permiss
       ? route.fulfill({ json: { json: shared } })
       : route.fulfill({ status: 403, json: { code: "FORBIDDEN" } }),
   );
+  await page.route("**/rpc/commands/share", (route) =>
+    route.fulfill({ json: { json: { path: "/commands/run-1/shared-command?space=space-1" } } }),
+  );
   // A page opened over plain http has no clipboard object at all.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
@@ -193,7 +196,7 @@ test("a command link opens with its output, copies without the clipboard permiss
   await expect(block.getByRole("button", { name: "Rerun", exact: true })).toBeEnabled();
   await expect(page.getByRole("link", { name: "Back to home" })).toBeVisible();
   await block.getByRole("button", { name: "Copy block link", exact: true }).click();
-  await expect(block.getByText("Block link copied.")).toBeVisible();
+  await expect(page.getByText("Block link copied.")).toBeVisible();
   await captureScreenshot(page, testInfo, "command-link-page");
 
   await page.goto("/commands/run-1/another-command?space=space-1");
