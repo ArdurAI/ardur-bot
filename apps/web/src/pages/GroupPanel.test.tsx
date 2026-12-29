@@ -184,6 +184,25 @@ it("asks for new notes when the next result arrives", async () => {
   expect(button("Reject result").disabled).toBe(true);
 });
 
+it.each([
+  ["a new goal starts after the result was accepted", { id: "goal-2" }],
+  ["the result was rejected on another device", {}],
+])("does not carry notes over when %s", async (_name, change) => {
+  const show = (next: Goal) =>
+    root.render(<GroupGoalStrip goal={next} onStop={vi.fn()} onRefresh={vi.fn()} />);
+  await act(async () => show(goal));
+  await typeNotes("Fix the summary");
+  await act(async () =>
+    show({
+      ...goal,
+      ...change,
+      currentRevision: { ...goal.currentRevision!, id: "revision-2" },
+    } as Goal),
+  );
+  expect(node.querySelector("textarea")?.value).toBe("");
+  expect(button("Reject result").disabled).toBe(true);
+});
+
 it("keeps the accepted result readable without the decision buttons", async () => {
   await act(async () =>
     root.render(
