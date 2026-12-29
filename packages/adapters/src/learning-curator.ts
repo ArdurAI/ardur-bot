@@ -203,9 +203,15 @@ export async function runLearningCurator(
     });
     const usable = await deps.prisma.agentSkill.findMany({
       where: { ...actor, enabled: true },
-      select: { name: true },
+      select: { name: true, botId: true, origin: true },
     });
-    const catalog = [...BUILTIN_AGENT_SKILLS, ...usable].map((skill) => skill.name);
+    /** The names a bot can call: a skill another bot learned is not among them. */
+    const catalog = (botId: string) => [
+      ...BUILTIN_AGENT_SKILLS.map((skill) => skill.name),
+      ...usable
+        .filter((s) => s.origin !== "learned" || !s.botId || s.botId === botId)
+        .map((s) => s.name),
+    ];
     const routines = await deps.prisma.routine.findMany({
       where: actor,
       select: { botId: true, prompt: true },
@@ -224,7 +230,7 @@ export async function runLearningCurator(
       const routineLinked = routines.some(
         (r) =>
           (!skill.botId || r.botId === skill.botId) &&
-          routineUsesSkill(r.prompt, skill.name, catalog),
+          routineUsesSkill(r.prompt, skill.name, catalog(r.botId)),
       );
       const stale = learnedSkillStale(
         {
