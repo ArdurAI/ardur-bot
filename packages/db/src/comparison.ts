@@ -194,16 +194,19 @@ export function comparisonMergeInput(
 ) {
   return {
     instruction:
-      "Merge only these selected outputs. Preserve sources, uncertainty and disagreements explicitly; do not rank the sources or invent agreement.",
-    sources: selected.map((result) => ({
-      runId: result.runId,
-      botId: result.botId,
-      pin: participants.find((item) => item.botId === result.botId)!.executing,
-      outputMessageIds: result.outputMessageIds,
-      outputArtifactIds: result.outputArtifactIds,
-      output: result.output,
-      citations: result.citations,
-      provenance: result.provenance,
-    })),
+      "Merge only these selected outputs. Preserve sources, uncertainty and disagreements explicitly; do not rank the sources or invent agreement. Refer to a source by its bot name, never by an id.",
+    // The model reads this. It gets the bot and model names, not the records behind them.
+    sources: selected.map((result) => {
+      const participant = participants.find((item) => item.botId === result.botId)!;
+      return {
+        bot: participant.name,
+        model: participant.executing.pin.modelId,
+        outputMessageIds: result.outputMessageIds,
+        outputArtifactIds: result.outputArtifactIds,
+        output: result.output,
+        citations: result.citations,
+        provenance: result.provenance,
+      };
+    }),
   };
 }

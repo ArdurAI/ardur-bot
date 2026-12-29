@@ -872,6 +872,12 @@ export async function finishDelegation(
           ? `failed: ${reason}`
           : "failed."
         : `${status}.`;
+  // The owner started a comparison and reads its answers side by side: nothing waits for an OK.
+  const comparisonText = row.comparisonId
+    ? `Comparison, ${row.actingName}: ${status === "completed" ? "completed." : stateLine}${
+        status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`
+      }`
+    : null;
   const blocks: MessageBlock[] =
     peerMessageResult && status === "completed" && text.trim().length > 0
       ? [
@@ -888,9 +894,11 @@ export async function finishDelegation(
       : [
           {
             kind: "text",
-            text: goalRoomAssignment
-              ? `${row.actingName}: ${stateLine}`
-              : `${row.requesterName} → ${row.actingName}: ${stateLine}${status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`}${row.card && TaskCardSchema.parse(row.card).doneWhen.length ? `\n${taskCardChecklist(TaskCardSchema.parse(row.card))}` : ""}`,
+            text:
+              comparisonText ??
+              (goalRoomAssignment
+                ? `${row.actingName}: ${stateLine}`
+                : `${row.requesterName} → ${row.actingName}: ${stateLine}${status === "failed" ? "" : `\n${resultText.slice(0, 2000)}`}${row.card && TaskCardSchema.parse(row.card).doneWhen.length ? `\n${taskCardChecklist(TaskCardSchema.parse(row.card))}` : ""}`),
           },
         ];
   const message = row.summaryMessageId

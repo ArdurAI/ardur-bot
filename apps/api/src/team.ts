@@ -103,6 +103,8 @@ export async function teamBoard(
             { status: { in: ["queued", "running", "cancel-requested"] } },
             {
               status: { in: ["completed", "failed", "cancelled"] },
+              // A finished comparison has its own list and waits for no OK.
+              comparisonId: null,
               createdAt: { gte: new Date(Date.now() - TEAM_BOARD_TERMINAL_CARD_WINDOW_MS) },
             },
           ],
@@ -110,7 +112,7 @@ export async function teamBoard(
         orderBy: { createdAt: "desc" },
       }),
       prisma.delegation.findMany({
-        where: scope,
+        where: { ...scope, comparisonId: null },
         distinct: ["actingBotId"],
         orderBy: { createdAt: "desc" },
       }),
