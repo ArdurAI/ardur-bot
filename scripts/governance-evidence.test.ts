@@ -8,7 +8,7 @@ const document = readFileSync(new URL("../docs/governance.md", import.meta.url),
   " ",
 );
 it("documents the exact independent bundle check command and every shared state", () => {
-  expect(document).toContain(EVIDENCE_CHECKER_INSTALL);
+  expect(document).toContain(EVIDENCE_CHECKER_INSTALL.replace(/\s+/g, " "));
   expect(document).toContain(EVIDENCE_CHECK_COMMAND);
   for (const entry of Object.values(EVIDENCE_STATES))
     expect(document).toContain(`| ${entry.labelMessageId} |`);

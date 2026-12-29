@@ -2,8 +2,13 @@ import { EvidenceFormatError, isNonemptyString, requireClaim } from "./errors.js
 import { loadEvidencePublicKey } from "./keys.js";
 import { verifySeal } from "./verify.js";
 
-/** Installs the separate checker; the command-line tool that sends bot tasks shares its name. */
-export const EVIDENCE_CHECKER_INSTALL = "python3 -m pip install ardur";
+/**
+ * Installs the separate checker for macOS and Linux. It gets its own environment because many
+ * systems refuse a plain pip install, and because the tool that sends bot tasks shares its name.
+ */
+export const EVIDENCE_CHECKER_INSTALL = `python3 -m venv ardur-checker
+. ardur-checker/bin/activate
+python3 -m pip install ardur`;
 export const EVIDENCE_CHECK_COMMAND =
   "ardur verify --chain-only --receipt-public-key evidence-public.pem --seal seal.jwt journal.jsonl";
 export interface EvidenceBundleFile {
@@ -60,15 +65,17 @@ With the trusted public key, verification detects edits, missing middle records,
 
 These records are self-signed statements about decisions. They do not independently prove that a tool ran, that its results were true, that the rules were correct, or that every real-world event was recorded. Anyone holding the private key can create a different signed history. Arguments are hashed, not included; the caller is responsible for redacting targets and other metadata.
 
-To check the bundle, use the independent Ardur Evidence checker (https://github.com/ArdurAI/ardur-evidence). It needs Python 3.10 or newer. Install it, in a virtual environment if you have one:
+To check the bundle, use the independent Ardur Evidence checker (https://github.com/ArdurAI/ardur-evidence). It needs Python 3.10 or newer. On macOS or Linux, these lines install it in a folder of its own (Debian and Ubuntu may first need the python3-venv package):
 
 ${EVIDENCE_CHECKER_INSTALL}
 
-Then run this from the folder with these files:
+Then, in the same terminal window, run this from the folder with these files:
 
 ${EVIDENCE_CHECK_COMMAND}
 
-A bundle that passes prints VERIFIED_CHAIN_ONLY. A changed bundle prints "valid": false with the reason. The command-line tool that sends tasks to your bots is also called ardur and has no verify command; if that one answers, run the checker from the environment you installed it in.
+A bundle that passes prints VERIFIED_CHAIN_ONLY. This means the records were not changed after they were sealed with this key. Compare the key with one you trust to know whose records they are. A changed bundle prints "valid": false with the reason.
+
+If you see a list of commands such as "ardur pair" and "ardur send" instead, that is the tool that sends tasks to your bots, which is also called ardur. Activate the checker's environment again (the second line above) and repeat the command.
 `,
     },
   ];

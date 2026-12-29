@@ -124,24 +124,30 @@ The archive is named `ardur-evidence-<runId>.tar.gz` and contains exactly:
 ## Check without the app
 
 Install the independent [Ardur Evidence checker](https://github.com/ArdurAI/ardur-evidence).
-It needs Python 3.10 or newer; use a virtual environment if you have one:
+It needs Python 3.10 or newer. On macOS or Linux, these lines install it in a folder of
+its own (Debian and Ubuntu may first need the `python3-venv` package):
 
 ```sh
+python3 -m venv ardur-checker
+. ardur-checker/bin/activate
 python3 -m pip install ardur
 ```
 
 Extract the archive to a new folder, compare the public key fingerprint with the
-owner's trusted published fingerprint, and run this command from that folder (both
-commands are also in the bundle's README):
+owner's trusted published fingerprint, and run this command from that folder in the same
+terminal window (all of these commands are also in the bundle's README):
 
 ```sh
 ardur verify --chain-only --receipt-public-key evidence-public.pem --seal seal.jwt journal.jsonl
 ```
 
-A bundle that passes prints `VERIFIED_CHAIN_ONLY`. A changed bundle prints
-`"valid": false` with the reason. The [command-line tool](cli.md) that sends tasks to
-your bots is also called `ardur` and has no `verify` command; if that one answers, run
-the checker from the environment you installed it in.
+A bundle that passes prints `VERIFIED_CHAIN_ONLY`. This means the records were not
+changed after they were sealed with this key. Compare the key with one you trust to know
+whose records they are. A changed bundle prints `"valid": false` with the reason.
+
+If you see a list of commands such as `ardur pair` and `ardur send` instead, that is the
+[command-line tool](cli.md) that sends tasks to your bots, which is also called `ardur`.
+Activate the checker's environment again (the second line above) and repeat the command.
 
 This is the bundle format's `EVIDENCE_CHECK_COMMAND`. The checker runs independently
 of Ardur and checks the downloaded chain and seal; the app's status is not the
