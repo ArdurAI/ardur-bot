@@ -4555,6 +4555,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "write_file") {
             const filePath = String(args.path ?? "notes/result.txt");
+            if (args.content == null)
+              return finish({ error: "write_file needs the file's content." });
+            // Refused before anything is written. An error thrown here would leave the action
+            // open, and a continued run would then ask whether it had happened.
+            try {
+              toolWorkspacePath(filePath);
+            } catch (error) {
+              return finish({ error: error instanceof Error ? error.message : String(error) });
+            }
             const content = textContentArg(args.content, "");
             const before = await beforeFileChange(
               deps.sandbox,

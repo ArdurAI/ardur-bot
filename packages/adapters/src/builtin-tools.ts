@@ -18,6 +18,7 @@ import {
 import { ASK_REQUEST_MAX_LENGTH } from "@ardurbot/core";
 import { z } from "zod";
 import { boardTools } from "./board/tools.js";
+import { toolInput } from "./tool-input.js";
 
 export const DELEGATION_TOOL_NAMES = new Set([
   "delegation_status",
@@ -44,14 +45,14 @@ export const builtinAgentTools: ConnectorTool[] = [
     name: "reconcile_chief_action",
     description:
       "Only the current chief checking turn: record the earlier action as kept, undone or unknown after reading back its effect. This writes the plan only, never reverses or repeats an external action. End the checking turn when every outcome is recorded.",
-    inputSchema: z.toJSONSchema(ReconcileChiefActionInputSchema),
+    inputSchema: toolInput(ReconcileChiefActionInputSchema),
   },
   {
     name: "list_bots",
     description:
       "Read the current scoped teammate directory. Availability is advisory; sending rechecks authorization and capacity.",
     readOnly: true,
-    inputSchema: z.toJSONSchema(ListBotsInputSchema),
+    inputSchema: toolInput(ListBotsInputSchema),
   },
   {
     name: "search_connectors",
@@ -67,18 +68,18 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "report_progress",
     description: "Update this task card quietly; blocked needs a reason and an action.",
-    inputSchema: z.toJSONSchema(TaskProgressSchema),
+    inputSchema: toolInput(TaskProgressSchema),
   },
   {
     name: "attach_artifact",
     description: "Attach an artifact id produced by this run, never file content.",
-    inputSchema: z.toJSONSchema(TaskArtifactSchema),
+    inputSchema: toolInput(TaskArtifactSchema),
   },
   {
     name: "complete_task",
     description:
       "Complete this task with one report per doneWhen index; acceptance is separate. Stop working after completion.",
-    inputSchema: z.toJSONSchema(TaskCompletionSchema),
+    inputSchema: toolInput(TaskCompletionSchema),
   },
   {
     name: "reject_delegation",
@@ -336,7 +337,7 @@ export const builtinAgentTools: ConnectorTool[] = [
           properties: {
             label: { type: "string" },
             purpose: { type: "string", enum: SecretAskPurpose.options },
-            credential: z.toJSONSchema(BotSecretDestination),
+            credential: toolInput(BotSecretDestination),
             replace: {
               type: "boolean",
               description: "Ask the user to replace an existing credential value.",
@@ -368,13 +369,13 @@ export const builtinAgentTools: ConnectorTool[] = [
     name: "secret_request",
     description:
       "Make an authenticated HTTPS request using a saved credential name. The backend injects authentication only at its saved origin. Redirects are rejected; response echoes of the credential are redacted. Use normal request URLs and bodies without secret placeholders.",
-    inputSchema: z.toJSONSchema(SecretHttpRequest, { io: "input" }),
+    inputSchema: toolInput(SecretHttpRequest),
   },
   {
     name: "forget_secret",
     description:
       "Remove a saved credential for this bot and user, preventing future requests from using it.",
-    inputSchema: z.toJSONSchema(z.object({ name: BotSecretName })),
+    inputSchema: toolInput(z.object({ name: BotSecretName })),
   },
   {
     name: "render_plot",
@@ -384,6 +385,7 @@ export const builtinAgentTools: ConnectorTool[] = [
       type: "object",
       properties: {
         charts: {
+          anyOf: [{ type: "boolean" }, { type: "string" }],
           description:
             'true lists all chart types with runnable example specs; a keyword string (e.g. "distribution", "share", "trend") searches them.',
         },
@@ -398,6 +400,7 @@ export const builtinAgentTools: ConnectorTool[] = [
         },
         data: {
           type: "array",
+          items: { type: "object" },
           description: "Rows as objects, shared by marks without their own data.",
         },
         data_path: {
@@ -818,7 +821,7 @@ export const builtinAgentTools: ConnectorTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        card: z.toJSONSchema(TaskCardRequestSchema),
+        card: toolInput(TaskCardRequestSchema),
         name: {
           type: "string",
           description: "Short label shown in the thread, e.g. scout or reviewer.",
@@ -864,7 +867,7 @@ export const builtinAgentTools: ConnectorTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        card: z.toJSONSchema(TaskCardRequestSchema),
+        card: toolInput(TaskCardRequestSchema),
         name: { type: "string" },
         title: { type: "string" },
         instructions: { type: "string" },
@@ -947,7 +950,7 @@ export const builtinAgentTools: ConnectorTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        card: z.toJSONSchema(TaskCardRequestSchema),
+        card: toolInput(TaskCardRequestSchema),
         requested_effects: {
           type: "array",
           maxItems: 10,
@@ -1004,7 +1007,7 @@ export const builtinAgentTools: ConnectorTool[] = [
       type: "object",
       properties: {
         member: { type: "string", description: "Current member bot id or exact name." },
-        card: z.toJSONSchema(TaskCardRequestSchema),
+        card: toolInput(TaskCardRequestSchema),
         tokens: { type: "integer", minimum: 5000, maximum: 100000 },
       },
       required: ["member", "card"],
@@ -1035,7 +1038,7 @@ export const builtinAgentTools: ConnectorTool[] = [
               support: {
                 type: "array",
                 maxItems: 20,
-                items: z.toJSONSchema(GoalConditionSupportSchema),
+                items: toolInput(GoalConditionSupportSchema),
               },
             },
             required: ["conditionId", "support"],
@@ -1049,19 +1052,19 @@ export const builtinAgentTools: ConnectorTool[] = [
     name: "update_project_plan",
     description:
       "For the active group goal coordinator only: replace the ordered project plan. Every step names its owner (a current room member or the owner), its completion condition, and the ids of steps that must be done first. A previously known step missing here is cancelled, never deleted. Owners and prerequisites are validated and dependency cycles refuse; send the plan revision from the goal state as baseRevision. Ready steps are handed out by the backend after the update.",
-    inputSchema: z.toJSONSchema(ChiefPlanUpdateInputSchema),
+    inputSchema: toolInput(ChiefPlanUpdateInputSchema),
   },
   {
     name: "record_plan_step_outcome",
     description:
       "For the active group goal coordinator only: finish one project plan step by naming at least one record of this goal's work that supports it (an artifact revision, a tool-result record, or a run record). Text alone never finishes a step. Steps that become ready are handed out by the backend afterwards.",
-    inputSchema: z.toJSONSchema(ChiefPlanStepOutcomeInputSchema),
+    inputSchema: toolInput(ChiefPlanStepOutcomeInputSchema),
   },
   {
     name: "set_plan_step",
     description:
       "For the active group goal coordinator only: cancel or reopen one project plan step. Cancelling is explicit and recorded; reopening clears the recorded outcome and dispatch so the step is handed out afresh.",
-    inputSchema: z.toJSONSchema(ChiefPlanStepActionInputSchema),
+    inputSchema: toolInput(ChiefPlanStepActionInputSchema),
   },
   {
     name: "handoff_to_bot",
@@ -1070,7 +1073,7 @@ export const builtinAgentTools: ConnectorTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        card: z.toJSONSchema(TaskCardRequestSchema),
+        card: toolInput(TaskCardRequestSchema),
         bot_id: { type: "string", description: "Target member bot id." },
         confirm_name: {
           type: "string",
