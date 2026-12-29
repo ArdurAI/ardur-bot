@@ -146,6 +146,52 @@ describe("spawned bot creation", () => {
     });
     createReposSpy.mockRestore();
   });
+
+  it("refuses a first task while team messages are paused, and creates nothing", async () => {
+    const findMany = vi.fn().mockResolvedValue([{ paused: true, enabled: true }]);
+    const tx = {
+      run: { findUnique: vi.fn().mockResolvedValue({ thread: { groupId: "group-1" } }) },
+      botCommunicationPolicy: { findMany },
+    };
+    // The real one runs this hook in the transaction that creates the bot.
+    const createBot = vi.fn(async (_actor, input) => {
+      await input.onCreated(tx, "child-3", "thread-3");
+      return { id: "child-3" };
+    });
+    const createReposSpy = vi.spyOn(await import("@ardurbot/db"), "createRepos").mockReturnValue({
+      createBot,
+    } as unknown as ReturnType<typeof createRepos>);
+    const enqueue = vi.fn();
+
+    const result = await spawnBot(
+      {
+        prisma: { bot: { findUnique: vi.fn().mockResolvedValue(null) } } as unknown as PrismaClient,
+        jobs: { enqueue } as unknown as JobPublisher,
+        sandbox: new FakeSandboxProvider(),
+      },
+      {
+        spawnedBy: {
+          id: "parent-1",
+          name: "Chief",
+          spaceId: "workspace-1",
+          userId: "user-1",
+        },
+        runId: "run-1",
+        spawnKey: "tool-call-3",
+        name: "Painter",
+        prompt: "Start now",
+      },
+    );
+
+    expect(result).toEqual({ error: expect.stringContaining("Team messages are paused") });
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ scopeKey: { in: ["space", "group:group-1"] } }),
+      }),
+    );
+    createReposSpy.mockRestore();
+  });
 });
 describe("spawned bot archival", () => {
   it("refuses when confirm_name does not match exactly", () => {

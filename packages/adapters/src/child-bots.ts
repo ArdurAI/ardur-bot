@@ -18,6 +18,7 @@ import {
   DelegationAdmissionError,
   expireComputerExecutionLeases,
   finishDelegation,
+  peerTrafficPaused,
   recordStoppedGroupAskOutcomesInTransaction,
   withTransactionRetry,
 } from "@ardurbot/db";
@@ -39,6 +40,9 @@ export function confirmSpawnedBotName(confirmName: string, botName: string) {
   }
   return { ok: true as const };
 }
+
+/** Work for a new bot is work between bots, so the owner's pause holds it like the rest. */
+class FirstTaskPausedError extends Error {}
 
 export async function spawnBot(
   deps: {
@@ -87,6 +91,20 @@ export async function spawnBot(
       spawnKey: input.spawnKey,
       computerMode: input.computerMode,
       onCreated: async (tx, botId, threadId) => {
+        if (input.prompt?.trim()) {
+          const source = await tx.run.findUnique({
+            where: { id: input.runId },
+            select: { thread: { select: { groupId: true } } },
+          });
+          if (
+            await peerTrafficPaused(tx, {
+              spaceId: actor.spaceId,
+              userId: actor.userId,
+              groupId: source?.thread.groupId,
+            })
+          )
+            throw new FirstTaskPausedError();
+        }
         const admission = await prepareDelegation(tx, {
           spaceId: actor.spaceId,
           userId: actor.userId,
@@ -164,6 +182,11 @@ export async function spawnBot(
       },
       include: { thread: true },
     });
+    if (error instanceof FirstTaskPausedError)
+      return {
+        error:
+          "Team messages are paused, so a new bot cannot start work. Nothing was created. Create it without a prompt, or tell the user.",
+      };
     if (!existing) return delegationFailure(error);
     if (!existing.thread) throw new Error(`Spawned bot ${existing.id} is missing its thread`);
     duplicate = true;
