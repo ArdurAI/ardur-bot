@@ -84,7 +84,7 @@ export function createCapabilitySettings(deps: Dependencies) {
           computers.map(async (computer) => ({
             id: computer.id,
             name: computer.bots[0]!.name,
-            team: computer.scopeKey.startsWith("team:"),
+            team: computer.scope === "team",
             botCount: computer.bots.length,
             kind: computer.kind,
             networkEgress: computer.networkEgress,

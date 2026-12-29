@@ -16,6 +16,7 @@ function fixture(role = "owner") {
     spaceId: "space",
     homeKey: "home",
     scopeKey: "bot:bot",
+    scope: "dedicated",
     kind: "docker",
     connectionId: null as string | null,
     providerRef: "container",
@@ -48,7 +49,7 @@ describe("space capability authority", () => {
       team: false,
       botCount: 1,
     });
-    f.computer.scopeKey = "team:space";
+    f.computer.scope = "team";
     f.computer.bots.push({ id: "bot-2", name: "Second" });
     expect((await f.service.settings(actor)).computers[0]).toMatchObject({
       team: true,
