@@ -260,6 +260,42 @@ describe("lazy tool catalog", () => {
     expect(JSON.stringify(first)).not.toContain("secretShape");
   });
 
+  it("finds a tool by words that are not next to each other", () => {
+    const entries = catalogEntries([
+      ...multiGroupTools(),
+      {
+        name: "mcp__docs__readWikiStructure",
+        description: "Get a list of documentation topics for a repository",
+        inputSchema: { type: "object", properties: {} },
+        route: {
+          connectorId: "mcp",
+          resourceId: "srv-docs",
+          toolName: "readWikiStructure",
+          catalogGroup: "docs",
+        },
+      },
+    ]);
+    const names = (query: string) => {
+      const found = searchCatalog(entries, { query });
+      return "tools" in found && found.tools.map((tool) => tool.name);
+    };
+    expect(names("wiki structure")).toEqual(["mcp__docs__readWikiStructure"]);
+    expect(names("repository topics")).toEqual(["mcp__docs__readWikiStructure"]);
+    // The tool with the most words comes first.
+    expect(names("send a gmail message")).toEqual(["mcp__gmail__send"]);
+    expect(names("hubspot contact")).toEqual([
+      "mcp__hubspot__list_contacts",
+      "mcp__hubspot__get_deal",
+    ]);
+    expect(names("order a pizza")).toEqual([]);
+    // The whole query still comes before single words.
+    expect(names("list")).toEqual([
+      "mcp__gmail__list",
+      "mcp__hubspot__list_contacts",
+      "mcp__docs__readWikiStructure",
+    ]);
+  });
+
   it("caps and stably orders schema-free search results", () => {
     const catalog = tools(25);
     const first = searchCatalog(catalogEntries(catalog), { query: "shared", limit: 100 });
