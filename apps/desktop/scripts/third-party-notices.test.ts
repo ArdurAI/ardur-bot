@@ -172,6 +172,29 @@ describe("third-party notices", () => {
     const options = { acceptedLicences: ["MIT"] };
     expect((await thirdPartyNotices(only("a"), root, options)).packages).toBe(1);
     await expect(thirdPartyNotices(only("g"), root, options)).rejects.toThrow("g@2.0.0 (GPL-3.0)");
+    // A second copy of the same version with other terms is not hidden by the first.
+    const twoCopies = await fixture({
+      "node_modules/.pnpm/one/node_modules/e": {
+        "package.json": manifest({ name: "e", version: "1.0.0", license: "MIT" }),
+        LICENSE: "Text of e.",
+      },
+      "node_modules/.pnpm/two/node_modules/e": {
+        "package.json": manifest({ name: "e", version: "1.0.0", license: "GPL-3.0" }),
+        LICENSE: "Other text of e.",
+      },
+    });
+    await expect(
+      thirdPartyNotices(
+        [
+          metafile({
+            "node_modules/.pnpm/one/node_modules/e/index.js": 1,
+            "node_modules/.pnpm/two/node_modules/e/index.js": 1,
+          }),
+        ],
+        twoCopies,
+        options,
+      ),
+    ).rejects.toThrow("e@1.0.0 (GPL-3.0)");
     // A licence text without a declared licence still needs a person to read it.
     await expect(thirdPartyNotices(only("n"), root, options)).rejects.toThrow(
       "n@3.0.0 (none declared)",

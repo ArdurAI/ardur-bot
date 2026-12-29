@@ -136,9 +136,11 @@ async function readPackage(root, directory) {
  */
 export async function thirdPartyNotices(metafiles, root, options = {}) {
   const byId = new Map();
+  const declarations = [];
   for (const directory of bundledPackageDirectories(metafiles)) {
     const found = await readPackage(root, directory);
     const id = `${found.name}@${found.version}`;
+    declarations.push({ id, licence: found.licence });
     // The same package version can be installed in more than one place; one entry is enough.
     if (!byId.has(id)) byId.set(id, found);
   }
@@ -173,9 +175,14 @@ export async function thirdPartyNotices(metafiles, root, options = {}) {
 
   if (options.acceptedLicences) {
     const accepted = new Set(options.acceptedLicences);
-    const refused = packages
-      .filter(([, found]) => !found.licence || !accepted.has(found.licence))
-      .map(([id, found]) => `${id} (${found.licence ?? "none declared"})`);
+    // Every installed copy is checked: two copies of one version can declare different terms.
+    const refused = [
+      ...new Set(
+        declarations
+          .filter(({ licence }) => !licence || !accepted.has(licence))
+          .map(({ id, licence }) => `${id} (${licence ?? "none declared"})`),
+      ),
+    ].sort();
     if (refused.length) {
       throw new Error(
         `These bundled packages declare a licence that is not on the accepted list: ${refused.join(", ")}. ` +
