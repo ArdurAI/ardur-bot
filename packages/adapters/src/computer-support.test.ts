@@ -53,33 +53,49 @@ describe("Team Computer bot folders", () => {
     },
   );
 
-  it.each(["/home/ardurbot", "/home/user/ardurbot-home", "/home/daytona/ardurbot-home"])(
-    "takes the full path that pwd prints under %s",
-    (home) => {
-      expect(resolveBotWorkspacePath("team", "bot-1", `${home}/bots/bot-1/a.txt`)).toBe(
-        "bots/bot-1/a.txt",
-      );
-      expect(resolveBotWorkspacePath("team", "bot-1", home)).toBe("");
-      expect(normalizeWorkspacePath(`${home}/a.txt`)).toBe("a.txt");
-      expect(normalizeWorkspacePath(`${home}/tmp/a.txt`)).toBe("tmp/a.txt");
-    },
-  );
+  it.each([
+    "/home/ardurbot",
+    "/home//ardurbot",
+    "/home/./ardurbot",
+    "/home/user/ardurbot-home",
+    "/home/daytona/ardurbot-home",
+    "/root/ardurbot-home",
+  ])("takes the full path that pwd prints under %s", (home) => {
+    expect(resolveBotWorkspacePath("team", "bot-1", `${home}/bots/bot-1/a.txt`)).toBe(
+      "bots/bot-1/a.txt",
+    );
+    expect(resolveBotWorkspacePath("team", "bot-1", home)).toBe("");
+    expect(normalizeWorkspacePath(`${home}/a.txt`)).toBe("a.txt");
+    expect(normalizeWorkspacePath(`${home}/tmp/a.txt`)).toBe("tmp/a.txt");
+    // The home is taken off once, so both functions name the same file.
+    for (const inside of ["tmp/a.txt", "home/ardurbot/a.txt"]) {
+      expect(resolveBotWorkspacePath("team", "bot-1", `${home}//${inside}`)).toBe(inside);
+      expect(normalizeWorkspacePath(`${home}//${inside}`)).toBe(inside);
+    }
+  });
 
-  it.each(["/tmp/a.py", "/etc/hosts", "/home/someone/a.txt", "/home/ardurbot2/a.txt"])(
-    "says that %s is outside instead of using another folder",
-    (requested) => {
-      expect(() => resolveBotWorkspacePath("team", "bot-1", requested)).toThrow("outside");
-      expect(() => normalizeWorkspacePath(requested)).toThrow("outside");
-    },
-  );
+  it.each([
+    "/tmp/a.py",
+    "/./tmp/a.py",
+    "/etc/hosts",
+    "/home/someone/a.txt",
+    "/home/ardurbot2/a.txt",
+  ])("says that %s is outside instead of using another folder", (requested) => {
+    expect(() => resolveBotWorkspacePath("team", "bot-1", requested)).toThrow("outside");
+    expect(() => normalizeWorkspacePath(requested)).toThrow("outside");
+  });
 
-  it.each(["..", "../a.txt", "notes/../../a.txt", "/home/ardurbot/../a.txt", "/shared/../a.txt"])(
-    "still refuses %s",
-    (requested) => {
-      expect(() => normalizeWorkspacePath(requested)).toThrow("escapes");
-      expect(() => resolveBotWorkspacePath("team", "bot-1", requested)).toThrow("escapes");
-    },
-  );
+  it.each([
+    "..",
+    "../a.txt",
+    "notes/../../a.txt",
+    "/home/ardurbot/../a.txt",
+    "/home/../ardurbot-home/a.txt",
+    "/shared/../a.txt",
+  ])("still refuses %s", (requested) => {
+    expect(() => normalizeWorkspacePath(requested)).toThrow("escapes");
+    expect(() => resolveBotWorkspacePath("team", "bot-1", requested)).toThrow("escapes");
+  });
 
   it("leaves Private Computer paths unchanged", () => {
     expect(resolveBotWorkspacePath("dedicated", "bot-1", "notes/result.txt")).toBe(
