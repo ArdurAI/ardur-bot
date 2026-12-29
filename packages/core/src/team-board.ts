@@ -27,6 +27,16 @@ const identityTranslate = (text: string, values?: Record<string, string | number
         Object.hasOwn(values, key) ? String(values[key]) : match,
       )
     : text;
+/** What the shown task is about. An owner must see it before they accept the result. */
+export function teamTaskGoal(row: TeamRow): string | undefined {
+  return row.delegations.find((item) => item.id === row.delegationId)?.card?.goal;
+}
+
+function goalSuffix(row: TeamRow): string {
+  const goal = teamTaskGoal(row);
+  return goal ? ` · ${goal}` : "";
+}
+
 export function teamRowText(
   row: TeamRow,
   t: (text: string, values?: Record<string, string | number>) => string = identityTranslate,
@@ -68,9 +78,9 @@ export function teamRowText(
       return `${t("Blocked")} — ${reason}`;
     }
     case "completed":
-      return t("Done — waiting for your OK");
+      return `${t("Done — waiting for your OK")}${goalSuffix(row)}`;
     case "accepted":
-      return t("Accepted");
+      return `${t("Accepted")}${goalSuffix(row)}`;
   }
 }
 
