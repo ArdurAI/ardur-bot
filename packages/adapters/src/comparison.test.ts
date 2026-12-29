@@ -201,6 +201,14 @@ describe("comparison orchestration through P2 admission", () => {
     const merged = await mergeComparison(f.deps, comparisonScope, input);
     const execution = f.state().executions.find((row) => row.position === 4);
     expect(execution.input.sources).toHaveLength(1);
+    const source = comparison.participants[0]!;
+    expect(execution.input.sources[0]).toMatchObject({
+      bot: source.name,
+      model: source.executing.pin.modelId,
+      output: "Selected evidence",
+    });
+    expect(Object.keys(execution.input.sources[0])).not.toContain("pin");
+    expect(JSON.stringify(execution.input)).not.toContain("credentialId");
     expect(JSON.stringify(execution.input)).not.toContain("Unselected");
     expect(JSON.stringify(execution.input)).not.toContain(comparisonInput.text);
     expect(execution.input.instruction).toContain("disagreements");

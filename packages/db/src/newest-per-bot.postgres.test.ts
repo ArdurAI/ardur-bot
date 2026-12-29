@@ -91,7 +91,7 @@ describePostgres("newest work per bot (PostgreSQL)", () => {
         deadlineAt: new Date("2026-12-31T00:00:00Z"),
       },
     });
-    const delegate = (name: string, createdAt: string) =>
+    const delegate = (name: string, createdAt: string, comparisonId: string | null = null) =>
       db.prisma.delegation.create({
         data: {
           rootTaskId: root.rootTaskId,
@@ -114,10 +114,13 @@ describePostgres("newest work per bot (PostgreSQL)", () => {
           admissionKey: `newest-${name}-${parent.id}`,
           fingerprint: `newest-${name}-${parent.id}`,
           createdAt: new Date(createdAt),
+          comparisonId,
         },
       });
     const newest = await delegate("newest", "2026-09-07T10:00:00Z");
     await delegate("older", "2026-09-06T10:00:00Z");
+    // A finished comparison never becomes a bot's card that waits for an OK.
+    await delegate("comparison", "2026-09-08T10:00:00Z", "comparison");
 
     const scope = { spaceId: mine.spaceId, userId: mine.userId };
     expect(await newestDelegationIds(db.prisma, scope)).toEqual([newest.id]);

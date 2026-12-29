@@ -21,7 +21,10 @@ export async function newestRunIds(
   return rows.map((row) => row.id);
 }
 
-/** The newest handed-over task of each acting bot, chosen by the database like the runs above. */
+/**
+ * The newest handed-over task of each acting bot, chosen by the database like the runs above.
+ * Tasks of a comparison are not handed over by anyone, so they do not count.
+ */
 export async function newestDelegationIds(
   prisma: Pick<PrismaClient, "$queryRaw">,
   scope: Scope,
@@ -29,7 +32,7 @@ export async function newestDelegationIds(
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT DISTINCT ON ("actingBotId") id
     FROM "delegations"
-    WHERE "spaceId" = ${scope.spaceId} AND "userId" = ${scope.userId}
+    WHERE "spaceId" = ${scope.spaceId} AND "userId" = ${scope.userId} AND "comparisonId" IS NULL
     ORDER BY "actingBotId", "createdAt" DESC, id DESC`;
   return rows.map((row) => row.id);
 }

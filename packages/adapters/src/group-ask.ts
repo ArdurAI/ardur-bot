@@ -26,6 +26,7 @@ import {
   lockDelegationRootForRun,
   lockGroupDelegationBots,
   lockOwnedGroup,
+  lockPeerTrafficPolicy,
   peerTrafficPaused,
   recordGroupAskUpdateInTransaction,
   sizeDelegationRootForAsk,
@@ -175,6 +176,13 @@ export async function askGroupMembers(
   }
   const committed = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx): Promise<Committed> => {
+      // The shared policy lock comes before bot, group and thread locks, so a pause that is
+      // being saved right now cannot be missed.
+      const paused = await lockPeerTrafficPolicy(tx, {
+        spaceId: run.spaceId,
+        userId: run.userId,
+        groupId,
+      });
       const lockedBots = await lockGroupDelegationBots(tx, run, groupId, run.botId);
       try {
         await lockOwnedGroup(tx, run, groupId);
@@ -201,7 +209,7 @@ export async function askGroupMembers(
       if (!group || !source) return { error: "source run is no longer active" };
       if (group.coordinatorBotId !== run.botId)
         return { error: "ask_members is only for this group's coordinator" };
-      if (await peerTrafficPaused(tx, { spaceId: run.spaceId, userId: run.userId, groupId }))
+      if (paused)
         return {
           error: "Team messages are paused in this room. Tell the user what you would ask.",
         };

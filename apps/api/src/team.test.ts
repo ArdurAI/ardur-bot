@@ -298,6 +298,7 @@ describe("team.board", () => {
             { status: { in: ["queued", "running", "cancel-requested"] } },
             {
               status: { in: ["completed", "failed", "cancelled"] },
+              comparisonId: null,
               createdAt: { gte: expect.any(Date) },
             },
           ],

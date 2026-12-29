@@ -936,6 +936,27 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     ).toBe(1);
   });
 
+  it("keeps the first answer of a created bot in its own chat and with its creator", async () => {
+    const f = await fixture("compatible");
+    await prisma.delegation.update({
+      where: { id: f.workerRun.delegationId! },
+      data: { kind: "child", admissionKey: `child:${f.workerRun.id}` },
+    });
+    await completeWorker(f, "The kettle is on.");
+
+    const own = await prisma.message.findMany({
+      where: { threadId: f.workerThread.id, runId: f.workerRun.id, role: "bot" },
+    });
+    expect(own.map((message) => message.blocks)).toEqual([
+      [{ kind: "text", text: "The kettle is on." }],
+    ]);
+    const { summaryMessageId } = await prisma.delegation.findUniqueOrThrow({
+      where: { id: f.workerRun.delegationId! },
+    });
+    const summary = await prisma.message.findUniqueOrThrow({ where: { id: summaryMessageId! } });
+    expect(JSON.stringify(summary.blocks)).toContain("The kettle is on.");
+  });
+
   it("defers a full inbox without rolling back the worker result", async () => {
     const f = await fixture();
     const extraIds = Array.from({ length: 20 }, () => randomUUID());

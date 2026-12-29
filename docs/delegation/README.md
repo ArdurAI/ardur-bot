@@ -62,7 +62,8 @@ model destinations, not every possible network operation performed by tools.
 
 The bot the human addressed is the coordinator. Peer progress is retained as
 `delegation.progress` events without notifications. Finishing a worker writes one
-durable message in the coordinator's thread, keyed by the delegation id. Completion
+durable message in the coordinator's thread, keyed by the delegation id. A bot created
+with a first task also keeps its answer in its own chat. Completion
 says "completed, awaiting acceptance". `accept_delegation` explicitly accepts it and
 updates that same summary; completion never implies acceptance. An owner can ask
 the coordinator to accept a specific handoff.
@@ -213,14 +214,19 @@ existing `AskCard` answers a particular run using its original approval record;
 the other participants continue. Mobile exposes authenticated read-only lists and
 horizontally paged results, including existing merge results.
 
+Each answer also appears in the current bot's chat as "Comparison, <bot>: completed."
+A comparison never waits for acceptance, and a finished one does not take a bot's place
+on the Team page.
+
 **Merge selected** first previews the selected merge bot's resolved pin. Confirmation
 creates one separate P2 run. Its input contains only the selected completed outputs,
-their source message/artifact ids, citations and provenance, plus the instruction
-to preserve disagreements. It gets no original task, ambient history or unselected
-outputs. The merge consumes the held reservation, or confirmation explicitly
-authorizes another reservation under the original root caps and deadline. A
-comparison has at most one merge. Rework of a comparison task is refused; a new
-comparison freezes a new task instead of silently revising this experiment.
+the name and model of the bot behind each one, their source message/artifact ids,
+citations and provenance, plus the instruction to preserve disagreements. It gets no
+original task, ambient history or unselected outputs. The merge consumes the held
+reservation, or confirmation explicitly authorizes another reservation under the
+original root caps and deadline. A comparison has at most one merge. Rework of a
+comparison task is refused; a new comparison freezes a new task instead of silently
+revising this experiment.
 
 `export.comparison` is the existing export router's versioned JSON path. It contains
 the frozen inputs, participants, output message/artifact ids and text, usage,
@@ -287,7 +293,9 @@ asked twice in one turn. Asked members run with the delegated authority ceiling,
 their tool calls keep their normal approval cards.
 
 While messages are paused for the room or space, `handoff_to_bot` refuses in the same
-way. A running goal's own assignments are not messages: Stop ends those.
+way. A pause of the whole space also holds `message_bot` in private chats. A task that
+already started in a private chat may finish, and its result appears in the sender's chat.
+A running goal's own assignments are not messages: Stop ends those.
 
 Runs in one room take turns, so the coordinator cannot wait inside its turn. Instead
 each asked member answers in the room under its own name, and its delegation settles

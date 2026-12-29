@@ -123,6 +123,7 @@ function harness(
       update: vi.fn(async () => ({})),
     },
     botCommunicationPolicy: {
+      createMany: vi.fn(),
       findMany: vi.fn(async () => (options.paused ? [{ paused: true, enabled: true }] : [])),
     },
     run: {

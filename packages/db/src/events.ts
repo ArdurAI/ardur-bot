@@ -1878,6 +1878,8 @@ async function finalizeRunOnce(
       delegation?.kind === "message" &&
       (delegation.admissionKey.startsWith("bot-message:") ||
         delegation.admissionKey.startsWith("message:"));
+    // A bot created with a first task keeps its answer in its own chat too.
+    const createdBotTask = delegation?.kind === "child";
     // A member asked by its room coordinator answers in the room under its own name.
     const groupAskAnswer = Boolean(delegation && parseGroupAskKey(delegation.admissionKey));
     const coordinationUpdates: { threadId: string; seq: number }[] = [];
@@ -1898,11 +1900,16 @@ async function finalizeRunOnce(
     }
     if (
       input.outcome === "completed" &&
-      (!writableRun?.delegationId || goalRoomAssignment || peerMessageAssignment || groupAskAnswer)
+      (!writableRun?.delegationId ||
+        goalRoomAssignment ||
+        peerMessageAssignment ||
+        createdBotTask ||
+        groupAskAnswer)
     ) {
-      const completedBlocks = peerMessageAssignment
-        ? peerRunMessageBlocks(input.blocks)
-        : completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now);
+      const completedBlocks =
+        peerMessageAssignment || createdBotTask
+          ? peerRunMessageBlocks(input.blocks)
+          : completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now);
       if (completedBlocks.length > 0) {
         const message = await createThreadMessageInTransaction(tx, {
           threadId: input.threadId,
