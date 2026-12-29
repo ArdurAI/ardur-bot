@@ -392,6 +392,9 @@ async function main() {
   // Not `once`: without a listener, a second signal would end the process in the middle of this.
   process.on("SIGTERM", stopAndExit);
   process.on("SIGINT", stopAndExit);
+  // When the program that started this one is gone, nobody reads the output any more. Each log line
+  // then fails, and logging that failure fails again, without an end.
+  for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);
   // graphile-worker fires completeJob() without awaiting it. When pool.connect()
   // then hits Postgres 53300, that rejection is unhandled. Exiting here is the
   // crash loop: Docker restarts the process before Postgres has reaped the old

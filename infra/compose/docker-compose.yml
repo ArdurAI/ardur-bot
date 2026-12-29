@@ -62,6 +62,8 @@ services:
 
   api:
     stop_grace_period: 90s
+    # Without it, a stop during startup is ignored until the grace period is over.
+    init: true
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile
@@ -104,6 +106,8 @@ services:
 
   worker:
     stop_grace_period: 90s
+    # Without it, a stop during startup is ignored until the grace period is over.
+    init: true
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile

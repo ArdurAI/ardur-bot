@@ -19,6 +19,7 @@ interface ComposeService {
   restart?: string;
   working_dir?: string;
   stop_grace_period?: string;
+  init?: boolean;
   network_mode?: string;
   networks?: string[];
   profiles?: string[];
@@ -59,7 +60,10 @@ it.each([
   expect(services.worker?.working_dir).toBe("/app/apps/worker");
   const apiCommand = (services.api?.command ?? []) as string[];
   expect(apiCommand.at(-1)).toMatch(/ && cd apps\/api && exec node --import tsx src\/index\.ts$/);
-  for (const service of ["api", "worker"]) expect(services[service]?.stop_grace_period).toBe("90s");
+  for (const service of ["api", "worker"]) {
+    expect(services[service]?.stop_grace_period).toBe("90s");
+    expect(services[service]?.init).toBe(true);
+  }
 });
 const publishWorkflow = parse(readFileSync(publishWorkflowFile, "utf8")) as {
   jobs?: {

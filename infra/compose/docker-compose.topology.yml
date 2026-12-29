@@ -65,6 +65,8 @@ services:
 
   api:
     stop_grace_period: 90s
+    # Without it, a stop during startup is ignored until the grace period is over.
+    init: true
     image: ${TOPOLOGY_APP_IMAGE:-ardurbot/app:topology}
     command:
       - bash
@@ -141,6 +143,8 @@ services:
 
   worker:
     stop_grace_period: 90s
+    # Without it, a stop during startup is ignored until the grace period is over.
+    init: true
     image: ${TOPOLOGY_APP_IMAGE:-ardurbot/app:topology}
     # Run node itself: a package runner in front of it ends at the stop signal, and the container
     # with it, before the worker can save and release its runs.
