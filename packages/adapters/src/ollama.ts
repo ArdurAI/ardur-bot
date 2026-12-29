@@ -40,8 +40,8 @@ const loadedSchema = z.object({
     )
     .max(500),
 });
-/** Loading a large model from disk can take a while. */
-const LOAD_TIMEOUT_MS = 120_000;
+/** Loading a large model on a slow computer can take minutes. */
+const LOAD_TIMEOUT_MS = 600_000;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 
 /** A temporary transport/server failure, separate from an invalid model choice. */
@@ -218,6 +218,11 @@ async function loadedOllamaContext(
       fetchImpl,
     );
     await response.body?.cancel();
+  } catch {
+    // The chat request reports a server that cannot load the model. It may be loaded already.
+    signal?.throwIfAborted();
+  }
+  try {
     const { models } = loadedSchema.parse(
       await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)),
     );
@@ -225,9 +230,8 @@ async function loadedOllamaContext(
     const model =
       models.find((entry) => entry.name === id) ??
       models.find((entry) => digest !== undefined && entry.digest === digest);
-    return model?.context_length;
+    return model?.context_length || undefined;
   } catch {
-    // The chat request reports a server that cannot load the model.
     signal?.throwIfAborted();
     return undefined;
   }
