@@ -59,7 +59,7 @@ export function ComputerSettingsPanel() {
       <FleetSettings />
       <details>
         <summary>
-          <Trans>This computer</Trans>
+          <Trans>This computer and trusted folders</Trans>
         </summary>
         <HostComputerSettings />
       </details>

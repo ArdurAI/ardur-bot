@@ -9732,7 +9732,6 @@ msgstr "this computer"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/fleet/target-name.ts
@@ -9746,6 +9745,10 @@ msgstr "This computer"
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This computer · {botName}'s folder"
 msgstr "This computer · {botName}'s folder"
+
+#: src/pages/AccountSettingsOverlay.tsx
+msgid "This computer and trusted folders"
+msgstr "This computer and trusted folders"
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "This configuration is too complex."
@@ -10057,6 +10060,10 @@ msgstr "Trim older context"
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Trusted folders"
 msgstr "Trusted folders"
+
+#: src/pages/HostComputerSettings.tsx
+msgid "Trusted folders are added and removed in the desktop app."
+msgstr "Trusted folders are added and removed in the desktop app."
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/catalog/BotToolReview.tsx
