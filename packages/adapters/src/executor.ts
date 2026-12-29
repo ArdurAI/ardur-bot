@@ -1982,6 +1982,37 @@ export function createRunExecutor(deps: ExecutorDeps) {
       });
       if (started.count !== 1) return;
       current.queueWaitMs ??= Math.max(0, Date.now() - run.createdAt.getTime());
+      // A busy computer or a failed setup puts this run back in the queue before its turn starts.
+      // Only the interrupted status says that the saved turn is still to be continued, so keep that
+      // with the turn itself. Without it the next claim starts over and repeats finished commands.
+      if (recoveringActiveTurn && run.turnCheckpoint)
+        try {
+          const interrupted = JSON.parse(
+            deps.secretStore.load(run.turnCheckpoint, `turn:${runId}`),
+          ) as TurnCheckpoint;
+          if (!interrupted.suspended) {
+            const stored = await deps.secretStore.put(
+              JSON.stringify({ ...interrupted, suspended: true }),
+              {
+                operationId: runId,
+                traceId: runId,
+                spaceId: run.spaceId,
+                userId: run.userId,
+                botId: run.botId,
+                runId,
+                signal: new AbortController().signal,
+              },
+              `turn:${runId}`,
+            );
+            await saveTurnProgress(deps.prisma, runId, workerId, fence, stored.ciphertext);
+          }
+        } catch (error) {
+          // The turn itself reads the save again and reports one it cannot use.
+          getLogger().warn("restart.turn.mark.failed", {
+            runId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
       const preparationSignal = deps.restartDrain?.preparationSignal;
       if (!current.startedAt && !run.runtimeComputer && deps.placement) {
         try {
