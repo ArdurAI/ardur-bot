@@ -136,8 +136,8 @@ describe("Ollama discovery", () => {
 });
 
 describe("Ollama context for a run", () => {
-  function server(options: { limit?: number; loaded?: number; before?: boolean; ps?: number }) {
-    let loaded = options.before ?? false;
+  function server(options: { limit?: number; loaded?: number; before?: number; ps?: number }) {
+    let context = options.before;
     const paths: string[] = [];
     const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
       const path = new URL(String(url)).pathname.replace("/api/", "");
@@ -151,12 +151,12 @@ describe("Ollama context for a run", () => {
           : Response.json({
               models: [
                 { name: "other:1b", context_length: 2048 },
-                ...(loaded ? [{ name: "tea:1b", context_length: options.loaded }] : []),
+                { name: "tea:1b", context_length: context },
               ],
             });
       if (path === "generate") {
         expect(JSON.parse(String(init?.body))).toEqual({ model: "tea:1b", stream: false });
-        loaded = true;
+        context = options.loaded;
         return Response.json({ done: true });
       }
       throw new Error(`Unexpected test request: ${path}`);
@@ -166,13 +166,18 @@ describe("Ollama context for a run", () => {
   const resolve = (fetch: typeof globalThis.fetch, id = "tea:1b", signal?: AbortSignal) =>
     resolveOllamaRunModel(baseUrl, id, signal, fetch);
 
-  it("loads the model once and uses the smaller of its limit and the server's setting", async () => {
+  it("loads the model and uses the smaller of its limit and the server's setting", async () => {
     const small = server({ loaded: 32768 });
     expect(await resolve(small.fetch)).toMatchObject({ contextWindow: 32768 });
-    expect(small.paths).toEqual(["tags", "show", "ps", "generate", "ps"]);
-    const large = server({ loaded: 131072, before: true });
+    expect(small.paths).toEqual(["tags", "show", "generate", "ps"]);
+    const large = server({ loaded: 131072 });
     expect(await resolve(large.fetch)).toMatchObject({ contextWindow: 40960 });
-    expect(large.paths).toEqual(["tags", "show", "ps"]);
+  });
+  it("ignores the settings another program loaded the model with", async () => {
+    const smaller = server({ before: 4096, loaded: 32768 });
+    expect(await resolve(smaller.fetch)).toMatchObject({ contextWindow: 32768 });
+    const larger = server({ before: 40960, loaded: 16384 });
+    expect(await resolve(larger.fetch)).toMatchObject({ contextWindow: 16384 });
   });
   it("says what to change when the server gives too little room", async () => {
     await expect(resolve(server({ loaded: 4096 }).fetch)).rejects.toThrow(

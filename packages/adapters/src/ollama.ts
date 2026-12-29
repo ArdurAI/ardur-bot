@@ -198,25 +198,20 @@ async function loadedOllamaContext(
   signal?: AbortSignal,
   fetchImpl?: typeof fetch,
 ): Promise<number | undefined> {
-  const loaded = async () =>
-    loadedSchema
-      .parse(await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)))
-      .models.find((model) => model.name === id);
   try {
-    let model = await loaded();
-    if (!model) {
-      // Without a prompt this only loads the model, with the same settings as a chat request.
-      const response = await request(
-        baseUrl,
-        "generate",
-        { model: id, stream: false },
-        budget(signal, LOAD_TIMEOUT_MS),
-        fetchImpl,
-      );
-      await response.body?.cancel();
-      model = await loaded();
-    }
-    return model?.context_length;
+    // Without a prompt this only loads the model, with the same settings as a chat request. A model
+    // that another program loaded with its own settings is loaded again.
+    const response = await request(
+      baseUrl,
+      "generate",
+      { model: id, stream: false },
+      budget(signal, LOAD_TIMEOUT_MS),
+      fetchImpl,
+    );
+    await response.body?.cancel();
+    return loadedSchema
+      .parse(await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)))
+      .models.find((model) => model.name === id)?.context_length;
   } catch {
     // The chat request reports a server that cannot load the model.
     signal?.throwIfAborted();

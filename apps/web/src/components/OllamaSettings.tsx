@@ -169,14 +169,6 @@ export function OllamaSettings({
           </NativeSelect>
         </label>
       ) : null}
-      {status?.models.length ? (
-        <p className="text-sm text-muted-foreground">
-          <Trans>
-            Bots need a context length of at least 16,384 tokens. Ollama often starts with 4,096.
-            You can raise it in Ollama's settings.
-          </Trans>
-        </p>
-      ) : null}
       {saved && model ? (
         <Button
           variant="outline"
