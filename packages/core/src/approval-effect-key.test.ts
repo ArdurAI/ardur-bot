@@ -5,6 +5,7 @@ import {
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
   toolEffectIdempotencyKey,
+  toolEffectOccurrence,
 } from "./approval-effect-key.js";
 
 describe("stableJsonValue", () => {
@@ -72,6 +73,20 @@ describe("toolEffectIdempotencyKey", () => {
     expect(legacyScopedToolEffectIdempotencyKey("run-1", "remember", "call_0", args)).not.toBe(
       toolEffectIdempotencyKey("run-1", "remember", args),
     );
+  });
+
+  it("tells which repeat of the same action a stored key stands for", () => {
+    const args = { command: "echo x >> twice.txt" };
+    for (const occurrence of [0, 1, 12]) {
+      const key = toolEffectIdempotencyKey("run-1", "shell", args, occurrence);
+      expect(toolEffectOccurrence(key, "run-1", "shell", args)).toBe(occurrence);
+      expect(toolEffectOccurrence(key, "run-2", "shell", args)).toBeUndefined();
+      expect(toolEffectOccurrence(key, "run-1", "write_file", args)).toBeUndefined();
+      expect(toolEffectOccurrence(key, "run-1", "shell", { command: "ls" })).toBeUndefined();
+    }
+    const base = approvalEffectKey("run-1", "shell", args);
+    for (const suffix of [":", ":0", ":x", ":1:2"])
+      expect(toolEffectOccurrence(base + suffix, "run-1", "shell", args)).toBeUndefined();
   });
 
   it("distinguishes identical-args calls in one run via occurrence", () => {

@@ -124,9 +124,26 @@ refresh, provider limitations and manual verification.
 when Jev is selected without a TypeSafe key. `ApprovalRulesSettings`, shared by web
 and desktop, shows “Jev needs a TypeSafe API key.” even when the LLM fallback is
 available or the toggle is off. This appears only for that deployment
-misconfiguration. The API logs the same sentence once per process. The existing
+misconfiguration. The API logs the same sentence once per process. Without a
+deployment override the check runs on the bot's own model, so “Add a model in
+Settings to use this.” appears only when no model is set up. The existing
 fallback checker and Ask-first behavior remain unchanged. Mobile has no Auto Review
 status control.
+
+An Ask-first rule covers the tool it names, including the built-in reading tools:
+
+- Each approval runs an action once. The same action a second time needs a second approval.
+- After an answer the bot goes on without its earlier tool results. If it repeats an action from
+  before the answer, that action does not run again: the bot gets the earlier result with a note
+  that says so. If the bot then asks for the action once more, it runs, with an approval if a
+  rule wants one.
+- Reading is the exception. Once a read is approved, the bot may repeat exactly that read
+  until the turn ends, because a retry after an interruption has to read again.
+- A rule for `read_file` does not cover `cat` in a shell. Add a rule for `shell` as well.
+- A denied read stays denied until the turn ends, without a new question.
+- `list_bots` and `search_connectors` only look up names inside Ardur and never ask.
+- `run_subagent` and `request_takeover` do not ask on their own. The tools a helper uses do,
+  and a takeover hands the screen to a person anyway.
 
 The bundle guard for the former `ToolPicker` shared chunk now follows
 `ToolPermissions`, which serves catalog and MCP review. It stays outside the

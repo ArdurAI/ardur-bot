@@ -130,6 +130,7 @@ import {
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
   toolEffectIdempotencyKey,
+  toolEffectOccurrence,
 } from "@ardurbot/core/node/approval-effect-key";
 import { peerEffectMatches } from "@ardurbot/core/node/peer-effect-digest";
 import type { Pool } from "@ardurbot/db";
@@ -220,6 +221,7 @@ import {
   claimIntendedEffect,
   completeExternalEffect,
   createApprovedEffectReplayQueue,
+  earlierActionResult,
   isToolPauseResult,
   parseCatalogApprovalTarget,
   replaceCompletedExternalEffectResult,
@@ -229,6 +231,7 @@ import {
 } from "./approval-effect.js";
 import {
   autoReviewTimeoutMs,
+  autoReviewUsesBotModel,
   deploymentAutoReviewDefault,
   isAutoReviewCheckerConfigured,
   redactToolArgsForReview,
@@ -3235,7 +3238,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const approvedEffects = await deps.prisma.externalEffect.findMany({
           where: { runId, status: "approved" },
           orderBy: APPROVED_EFFECT_REPLAY_ORDER,
-          select: { kind: true, request: true },
+          select: { kind: true, request: true, idempotencyKey: true },
         });
         const approvedEffectReplays = createApprovedEffectReplayQueue(approvedEffects);
         // Denials may never be replayed by the model. Capture them on resume, once per effect.
@@ -3447,9 +3450,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const mutatingEffectOccurrences = new Map<string, number>();
         const consumedEffectIds = new Set<string>();
         const chiefAdmissions = new Map<string, string>();
-        const nextMutatingEffectOccurrence = (toolName: string, args: Record<string, unknown>) => {
+        const nextMutatingEffectOccurrence = (
+          toolName: string,
+          args: Record<string, unknown>,
+          approvedKey?: string,
+        ) => {
           const fingerprint = toolEffectIdempotencyKey(runId, toolName, args);
-          const occurrence = mutatingEffectOccurrences.get(fingerprint) ?? 0;
+          // Counting starts over after a pause. An approved repeat keeps its own place, or
+          // it would find the record of the first, finished action and never run.
+          const occurrence =
+            (approvedKey && toolEffectOccurrence(approvedKey, runId, toolName, args)) ||
+            (mutatingEffectOccurrences.get(fingerprint) ?? 0);
           mutatingEffectOccurrences.set(fingerprint, occurrence + 1);
           return occurrence;
         };
@@ -3757,6 +3768,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // reconstructs after the worker resumes. This also makes a changed reconstruction
           // hit the already-approved effect instead of creating a second approval card.
           const nextApprovedTool = approvedEffectReplays.nextToolName();
+          let approvedKey: string | undefined;
           const nextApprovedRequest = approvedEffectReplays.nextRequest();
           const liveRoute =
             directApprovalRoute?.resourceId &&
@@ -3816,6 +3828,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               CATALOG_APPROVAL_TOOL,
             );
             if (resourceError) return { error: resourceError };
+            approvedKey = approvedEffectReplays.nextKey();
             const approvedRequest = approvedEffectReplays.take(nextApprovedTool)!;
             const approvedCatalog = catalogApprovalDetails(approvedRequest, CATALOG_APPROVAL_TOOL);
             if (approvedCatalog && !catalogRemapped) {
@@ -3926,12 +3939,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? false
             : await loadAutoReviewPreference();
           const injectedReview = requiresMandatoryApproval ? undefined : deps.autoReview;
-          const reviewUsesRunPin =
-            resolveAutoReviewProviderKind() === "llm" &&
-            !(
-              process.env.ARDURBOT_AUTO_REVIEW_PROVIDER?.trim() &&
-              process.env.ARDURBOT_AUTO_REVIEW_MODEL?.trim()
-            );
+          const reviewUsesRunPin = autoReviewUsesBotModel();
           const checker = requiresMandatoryApproval
             ? undefined
             : reviewUsesRunPin
@@ -3971,12 +3979,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Count before choosing a key so an approved replay (occurrence 0 / base
           // key) cannot collide with a later identical-args call in this attempt.
           // request_secret stays single-use: retries must reuse the same card.
+          // An approval of a built-in read covers the same read until the turn ends.
+          const readsOnly = READ_ONLY_AGENT_TOOLS.has(name);
           const occurrence =
-            name === "request_secret"
+            name === "request_secret" || readsOnly
               ? 0
               : nextMutatingEffectOccurrence(
                   replayEffectToolName,
                   hostCommand ? { args, hostCommand } : args,
+                  approvedKey,
                 );
           const approvalArgs = hostCommand ? { args, hostCommand } : args;
           const effectKey =
@@ -3986,8 +3997,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Connector read-only hints must not bypass approval, review, or replay decisions.
           // A peer-bound call needs no second effect row or approval: the owner already
           // approved the peer hold, and the claim below is its single execution.
+          // A built-in read keeps no effect row, unless the owner wants to review it first.
+          const untrackedRead =
+            readsOnly && !nextApprovedTool && approvalResolved.source !== "require_approval";
           const applied =
-            READ_ONLY_AGENT_TOOLS.has(name) || peerBoundCall
+            untrackedRead || peerBoundCall
               ? undefined
               : await recordEffect(
                   deps,
@@ -4074,7 +4088,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
               const judge = await provider.review(reviewRequest, reviewContext);
               if (context.signal.aborted) return;
-              reviewReason = judge.reason;
+              reviewReason =
+                judge.reason ??
+                (judge.decision === "error"
+                  ? "The check for unexpected actions gave no clear answer."
+                  : undefined);
               gateDecision = applyJudgeDecision({
                 decision: judge.decision,
                 consequential: requiresApprovalByDefault,
@@ -4084,7 +4102,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   where: { id: applied.effect.id },
                   data: {
                     reviewDecision: judge.decision,
-                    reviewReason: judge.reason,
+                    reviewReason,
                     reviewModel: judge.model,
                   },
                 });
@@ -4284,7 +4302,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return pauseForApproval();
           };
 
-          if (applied?.duplicate) {
+          const approvedReadAgain =
+            readsOnly &&
+            applied?.duplicate &&
+            (applied.effect.status === "executing" || applied.effect.status === "completed");
+          if (approvedReadAgain) {
+            // Reading the same thing again changes nothing, and its result was not kept.
+          } else if (applied?.duplicate) {
             const gate = resolveDuplicateEffectGate(applied.effect, name);
             if (gate.action === "return") {
               if (name === "request_secret") {
@@ -4311,7 +4335,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   return gate.result;
                 }
               } else {
-                return gate.result;
+                return applied.effect.status === "completed"
+                  ? earlierActionResult(gate.result)
+                  : gate.result;
               }
             }
             if (gate.action === "paused") {
@@ -4350,6 +4376,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const early = await claimOrReturn("intended");
             if (early !== undefined) return early;
           }
+          // The approval is used up here. What the bot reads is not copied into the effect row.
+          if (readsOnly && applied && claimedEffect)
+            await completeEffect(deps, applied.effect.id, "executing", { ok: true });
           if (!(await enforceCeiling())) return pauseForApproval();
           const recordingError = await recordEvidence(allowKind, allowRuleId, allowDecisionId);
           if (recordingError) return recordingError;
@@ -4412,7 +4441,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const persistEffectResult = (result: unknown) =>
             peerBoundClaimed && peerBoundCall
               ? completeEffect(deps, peerBoundCall.effectId, "executing", result)
-              : applied
+              : applied && !readsOnly
                 ? completeEffect(
                     deps,
                     applied.effect.id,

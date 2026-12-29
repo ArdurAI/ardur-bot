@@ -25,7 +25,7 @@ import {
 } from "@ardurbot/core/node/approval-effect-key";
 import { verifyChain } from "@ardurbot/evidence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isApprovalPausedResult } from "./approval-effect.js";
+import { EARLIER_RESULT_NOTE, isApprovalPausedResult } from "./approval-effect.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { EVIDENCE_RECORDING_ERROR } from "./evidence/executor.js";
 import { createEvidenceRecorder } from "./evidence/recorder.js";
@@ -152,6 +152,7 @@ function fixture({
     },
   };
   const effects: Effect[] = [];
+  const listSecrets = vi.fn(async () => []);
   const results: unknown[] = [];
   const run = {
     createdAt: new Date("2026-09-24T12:00:00Z"),
@@ -292,6 +293,7 @@ function fixture({
     agentSkill: { findMany: vi.fn(async () => []) },
     scratchpadItem: { findMany: vi.fn(async () => []) },
     actionApprovalRule: { findMany: vi.fn(async () => rules) },
+    botSecret: { findMany: listSecrets },
     actionAutoReviewPreference: { findUnique: vi.fn(async () => ({ enabled: autoReview })) },
     event: { findMany: vi.fn(async () => []) },
     externalEffect,
@@ -379,6 +381,7 @@ function fixture({
     evidence,
     deviceApprovalBinding: prisma.deviceApprovalBinding,
     externalEffect,
+    listSecrets,
     grant,
     effects,
     results,
@@ -559,6 +562,74 @@ describe("connector read-only metadata and approval enforcement", () => {
     },
   );
 
+  describe("built-in reading tools", () => {
+    const askFirst = (): ActionApprovalRule[] => [
+      { effect: "require_approval", matchKind: "tool", matchValue: "list_secrets" },
+    ];
+
+    it("runs without a card or an effect row when no rule asks for one", async () => {
+      const f = fixture({ name: "list_secrets" });
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.effects).toHaveLength(0);
+      expect(f.pauseRunForInput).not.toHaveBeenCalled();
+    });
+
+    it("asks first when a rule says so, and reads once it is allowed", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      expect(f.listSecrets).not.toHaveBeenCalled();
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+      expect(isApprovalPausedResult(f.results[0])).toBe(true);
+      f.effects[0]!.status = "approved";
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.results.at(-1)).toEqual([]);
+      expect(f.effects).toHaveLength(1);
+      expect(f.effects[0]).toMatchObject({ status: "completed", result: { ok: true } });
+      // A retry of the same run reads again instead of asking again or returning a stub.
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledTimes(2);
+      expect(f.results.at(-1)).toEqual([]);
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    });
+
+    it("lets the bot repeat an approved read in the same go", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args: { id: "item-1" }, executionId: "call-2" },
+        { args: { id: "item-1" }, executionId: "call-3" },
+      ]);
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledTimes(2);
+      expect(f.effects).toHaveLength(1);
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    });
+
+    it("does not read after a denial", async () => {
+      const f = fixture({ name: "list_secrets", rules: askFirst() });
+      await f.run();
+      f.effects[0]!.status = "denied";
+      await f.run();
+      expect(f.listSecrets).not.toHaveBeenCalled();
+      expect(f.results.at(-1)).toEqual({ error: "User denied this action." });
+    });
+
+    it("uses up the approval when the owner chooses always allow", async () => {
+      const rules = askFirst();
+      const f = fixture({ name: "list_secrets", rules });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      rules[0]!.effect = "always_allow";
+      await f.run();
+      expect(f.listSecrets).toHaveBeenCalledOnce();
+      expect(f.effects).toHaveLength(1);
+      expect(f.effects[0]!.status).toBe("completed");
+    });
+  });
+
   describe.each([false, true])("catalog = %s", (catalog) => {
     it.each(["tool", "connector"] as const)(
       "honors an explicit %s approval rule",
@@ -636,6 +707,82 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     });
 
+    it("runs the same action once for each approval, and then asks for the next one", async () => {
+      const args = { id: "item-1" };
+      const f = fixture({
+        catalog,
+        rules: [{ effect: "require_approval", matchKind: "tool", matchValue: "demo_get_item" }],
+      });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args, executionId: "call-2" },
+        { args, executionId: "call-3" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(1);
+      expect(f.effects.map((effect) => effect.status)).toEqual(["completed", "intended"]);
+      f.effects[1]!.status = "approved";
+      // The bot continues from the approved request, wants it a third time, then something else.
+      f.setCalls([
+        { args, executionId: "call-4" },
+        { args, executionId: "call-5" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(2);
+      expect(f.effects.map((effect) => effect.status)).toEqual([
+        "completed",
+        "completed",
+        "intended",
+      ]);
+      f.effects[2]!.status = "approved";
+      f.setCalls([
+        { args, executionId: "call-6" },
+        { args: { id: "item-2" }, executionId: "call-7" },
+      ]);
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(3);
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([args, args, args]);
+      expect(f.effects.map((effect) => effect.status)).toEqual([
+        "completed",
+        "completed",
+        "completed",
+        "intended",
+      ]);
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(4);
+    });
+
+    it("says that a result is from before the answer, and runs the action when asked again", async () => {
+      const first = { id: "item-1" };
+      const second = { id: "item-2" };
+      const f = fixture({
+        catalog,
+        rules: [{ effect: "require_approval", matchKind: "tool", matchValue: "demo_get_item" }],
+      });
+      await f.run();
+      f.effects[0]!.status = "approved";
+      f.setCalls([
+        { args: first, executionId: "call-2" },
+        { args: second, executionId: "call-3" },
+      ]);
+      await f.run();
+      f.effects[1]!.status = "approved";
+      f.setCalls([
+        { args: second, executionId: "call-4" },
+        { args: first, executionId: "call-5" },
+        { args: first, executionId: "call-6" },
+      ]);
+      await f.run();
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([first, second]);
+      expect(f.results.at(-2)).toEqual({ item: "item-1", note: EARLIER_RESULT_NOTE });
+      expect(isApprovalPausedResult(f.results.at(-1))).toBe(true);
+      f.effects[2]!.status = "approved";
+      f.setCalls([{ args: first, executionId: "call-7" }]);
+      await f.run();
+      expect(f.execute.mock.calls.map(([call]) => call.args)).toEqual([first, second, first]);
+      expect(f.results.at(-1)).toEqual({ item: "item-1" });
+    });
+
     it("honors a persisted denial on a new tool call id", async () => {
       const f = fixture({
         catalog,
@@ -695,7 +842,7 @@ describe("connector read-only metadata and approval enforcement", () => {
       await f.run();
       expect(f.execute).toHaveBeenCalledOnce();
       expect(f.effects).toHaveLength(1);
-      expect(f.results.at(-1)).toEqual({ item: "item-1" });
+      expect(f.results.at(-1)).toEqual({ item: "item-1", note: EARLIER_RESULT_NOTE });
     });
 
     it("keeps an explicit allow rule ahead of automatic review", async () => {
@@ -767,6 +914,19 @@ describe("connector read-only metadata and approval enforcement", () => {
           botDescription: "Mail: Helper\nUses [redacted]",
         }),
         expect.objectContaining({ runId: "run-1" }),
+      );
+    });
+
+    it("says why it asks when the check gave no clear answer", async () => {
+      reviewMock.mockResolvedValue({ decision: "error", model: "mock" });
+      const f = fixture({ catalog, name: "demo_send_message", autoReview: true });
+      await f.run();
+      const reason = "The check for unexpected actions gave no clear answer.";
+      expect(f.effects[0]).toMatchObject({ reviewDecision: "error", reviewReason: reason });
+      expect(f.pauseRunForInput).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blocks: [expect.objectContaining({ detail: expect.stringContaining(reason) })],
+        }),
       );
     });
 
