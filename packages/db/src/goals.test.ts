@@ -1727,6 +1727,7 @@ describe("goal board link", () => {
         boardItemId: "board-a",
       }),
     ).rejects.toThrow();
+    // The owner's own goal in a closed state is a conflict with a reason, not "not found".
     fixture.goal.status = "accepted";
     await expect(
       linkGoal(fixture.prisma, owner, {
@@ -1734,7 +1735,7 @@ describe("goal board link", () => {
         boardWorkspaceId: "workspace",
         boardItemId: "board-a",
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ reason: "goal-finished" });
     fixture.goal.status = "completed";
     fixture.deliveries.push({ id: "delivery-1", state: "pending", transition: "completed" });
     await expect(
@@ -1743,7 +1744,7 @@ describe("goal board link", () => {
         boardWorkspaceId: "workspace",
         boardItemId: "board-a",
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ reason: "delivery-exists" });
     expect(fixture.updates).toEqual([]);
   });
 
