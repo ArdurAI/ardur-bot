@@ -20,8 +20,9 @@ export default function NewGroup() {
   useEffect(() => {
     void rpc<MobileBot[]>("bots/list")
       .then((nextBots) => setBots(nextBots.filter((bot) => !bot.archivedAt)))
-      .catch(() => undefined);
-  }, []);
+      // An empty member list with no word about it reads as "you have no bots".
+      .catch(() => setError(t("Could not load bots")));
+  }, [t]);
 
   async function create() {
     if (
