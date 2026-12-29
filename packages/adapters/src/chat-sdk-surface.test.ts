@@ -353,7 +353,7 @@ describe("ChatSdkMessagingSurface outbound", () => {
     const { surface, adapter } = createSurface({ outboundText: withoutSlackBroadcasts });
     await surface.sendToThread({ threadId: "mock:C1:9", body: "<!channel> tea" }, context);
     const posted = (adapter.postMessage as ReturnType<typeof vi.fn>).mock.calls[0]![1];
-    expect(JSON.stringify(posted)).toContain("@channel tea");
+    expect(JSON.stringify(posted)).toContain("@\u2060channel tea");
     expect(JSON.stringify(posted)).not.toContain("<!channel>");
   });
 

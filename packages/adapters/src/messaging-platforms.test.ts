@@ -281,16 +281,23 @@ describe("withoutSlackBroadcasts", () => {
     ["<!channel> tea is ready", "@channel tea is ready"],
     ["<!here|here> and <!everyone>", "@here and @everyone"],
     ["ask <!subteam^S1|@kitchen> or <!subteam^S2>", "ask @kitchen or @group"],
-    [
-      "<@U1> see <https://example.test|this> in <#C1>",
-      "<@U1> see <https://example.test|this> in <#C1>",
-    ],
-    ["on <!date^1^{date}|1 May>", "on <!date^1^{date}|1 May>"],
-  ])("posts %j as %j", (body, posted) => expect(withoutSlackBroadcasts(body)).toBe(posted));
+    ["@channel is what they wrote", "@channel is what they wrote"],
+  ])("shows %j as %j", (body, shown) => {
+    const posted = withoutSlackBroadcasts(body);
+    expect(posted.replaceAll("\u2060", "")).toBe(shown);
+    // The Slack library would turn a bare "@word" into a mention of its own.
+    expect(posted).not.toMatch(/<!|@\w/);
+  });
+
+  it.each([
+    "<@U1> see <https://example.test|this> in <#C1>",
+    "on <!date^1^{date}|1 May>",
+    "@ada or here@example.test",
+  ])("leaves %j alone", (body) => expect(withoutSlackBroadcasts(body)).toBe(body));
 
   it("is used for Slack", () => {
     const slack = messagingPlatformsFromEnv(fullEnv).find(({ provider }) => provider === "slack");
-    expect(slack?.outboundText?.("<!channel>")).toBe("@channel");
+    expect(slack?.outboundText).toBe(withoutSlackBroadcasts);
   });
 });
 
