@@ -86,5 +86,5 @@ test("Team with many bots leaves room for other requests", async ({ page }) => {
   });
   expect(status).toBe(200);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByTestId("dashboard")).toBeVisible();
 });
