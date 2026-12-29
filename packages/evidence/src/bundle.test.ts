@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEvidenceBundle, EVIDENCE_CHECK_COMMAND } from "./bundle.js";
+import { buildEvidenceBundle, EVIDENCE_CHECK_COMMAND, EVIDENCE_CHECKER_INSTALL } from "./bundle.js";
 import { EvidenceFormatError } from "./errors.js";
 import { generateEvidenceKey } from "./keys.js";
 import { createEvidenceChain } from "./receipt.js";
@@ -41,6 +41,7 @@ describe("evidence bundle", () => {
     );
     expect(contents["seal.jwt"]).toBe(`${input.seal}\n`);
     expect(contents["evidence-public.pem"]).toBe(keys.publicKeyPem);
+    expect(contents["README.md"]).toContain(EVIDENCE_CHECKER_INSTALL);
     expect(contents["README.md"]).toContain(EVIDENCE_CHECK_COMMAND);
     expect(contents["README.md"]).toContain("do not independently prove");
     expect(files.some((file) => file.contents.includes(keys.privateKeyPem))).toBe(false);
