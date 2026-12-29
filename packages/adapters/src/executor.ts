@@ -399,12 +399,7 @@ import {
   modelAcceptsImageInput,
   modelIdSupportsImages,
 } from "./model-vision.js";
-import {
-  listOllamaModels,
-  normalizeOllamaUrl,
-  ollamaErrorMessage,
-  showOllamaModel,
-} from "./ollama.js";
+import { normalizeOllamaUrl, ollamaErrorMessage, resolveOllamaRunModel } from "./ollama.js";
 import { claimPeerBoundEffect, loadPeerBoundEffect } from "./peer-bound-effect.js";
 import {
   peerArtifactWhere,
@@ -1475,6 +1470,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
     registerSecrets?: (values: string[]) => void,
     newAdmission = false,
     maxOutputTokens?: number,
+    signal?: AbortSignal,
   ) =>
     resolveRunModelPin({
       prisma: deps.prisma,
@@ -1494,6 +1490,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           pin.modelId!,
           registerSecrets,
           selectDefaultEffort ? undefined : pin,
+          signal,
         );
         if (
           pin.provider !== "scripted" &&
@@ -2396,6 +2393,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             (values) => runSecrets.push(...values),
             run.runtimePin == null,
             run.delegationId ? DELEGATION_LIMITS.reservationTokens : undefined,
+            runAbortController?.signal,
           );
           if (selected.kind === "problem" && candidate.source.kind !== "group-member")
             throw new RuntimePinError(selected);
@@ -2416,8 +2414,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.runtimePinSource = captured.source;
           run.usageGroupId = captured.usageGroupId;
           if (JSON.stringify(selected.pin) !== JSON.stringify(captured.pin)) {
-            selected = await resolvePin(run, bot, captured.pin, (values) =>
-              runSecrets.push(...values),
+            selected = await resolvePin(
+              run,
+              bot,
+              captured.pin,
+              (values) => runSecrets.push(...values),
+              false,
+              undefined,
+              runAbortController?.signal,
             );
           }
           break;
@@ -9231,6 +9235,7 @@ export async function resolveModelKey(
   modelId: string,
   registerSecrets?: (values: string[]) => void,
   pin?: RuntimePin,
+  signal?: AbortSignal,
 ): Promise<{
   apiKey?: string;
   baseUrl?: string;
@@ -9246,7 +9251,7 @@ export async function resolveModelKey(
   redact: string[];
 }> {
   if (credential) {
-    return withModelCredentialLock(credential.secretId, async () => {
+    const key = await withModelCredentialLock(credential.secretId, async () => {
       const row = await deps.prisma.secret.findFirst({
         where: { id: credential.secretId, userId, spaceId: null },
       });
@@ -9287,57 +9292,7 @@ export async function resolveModelKey(
       const resolved = await resolveModelAuth(plaintext, credential.provider, {
         persist,
       });
-      if (provider === "ollama") {
-        const requestedPin: RuntimePin = pin ?? {
-          runtimeKind: "pi",
-          provider,
-          modelId,
-          effort: null,
-          credentialId: null,
-          revision: 0,
-        };
-        if (resolved.secret.kind !== "openai_compatible")
-          throw new RuntimePinError(
-            runtimePinProblem(requestedPin, "pin-credential-missing", "Connect Ollama again."),
-          );
-        const baseUrl = normalizeOllamaUrl(resolved.secret.baseUrl);
-        let metadata: Awaited<ReturnType<typeof showOllamaModel>>;
-        try {
-          const models = await listOllamaModels(baseUrl);
-          if (!models.some((model) => model.name === modelId))
-            throw new Error("This Ollama model is not installed. Change pin.");
-          metadata = await showOllamaModel(baseUrl, modelId);
-          if (!metadata.contextWindow)
-            throw new Error("Ollama did not report this model's context length. Change pin.");
-        } catch (error) {
-          throw new RuntimePinError(
-            runtimePinProblem(requestedPin, "pin-model-unknown", ollamaErrorMessage(error)),
-          );
-        }
-        if (pin) {
-          try {
-            ollamaThink(pin.effort, metadata);
-          } catch (error) {
-            throw new RuntimePinError(
-              runtimePinProblem(
-                pin,
-                "pin-effort-unsupported",
-                error instanceof Error ? error.message : "Thinking is unavailable.",
-              ),
-            );
-          }
-        }
-        return {
-          apiKey: "local",
-          baseUrl: `${baseUrl}/v1`,
-          reasoning: metadata.reasoning,
-          acceptsImages: metadata.acceptsImages,
-          contextWindow: metadata.contextWindow,
-          maxTokens: Math.max(1, Math.min(4096, Math.floor(metadata.contextWindow / 4))),
-          thinkingLevel: metadata.reasoning ? "medium" : null,
-          redact: [],
-        };
-      }
+      if (provider === "ollama") return { ollamaSecret: resolved.secret };
       const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
       const baseUrl =
         resolved.secret.kind === "openai_compatible" ? resolved.secret.baseUrl : undefined;
@@ -9369,7 +9324,7 @@ export async function resolveModelKey(
             : undefined,
         oauth,
         persistOAuth: oauth
-          ? async (next) => {
+          ? async (next: AgentModelOAuthCredential) => {
               await withModelCredentialLock(credential.secretId, async () => {
                 const currentRow = await deps.prisma.secret.findFirst({
                   where: { id: credential.secretId, userId, spaceId: null },
@@ -9402,12 +9357,67 @@ export async function resolveModelKey(
         ],
       };
     });
+    // Outside the lock: loading a model can take long, and other bots use the same connection.
+    return key.ollamaSecret ? resolveOllamaKey(key.ollamaSecret, modelId, pin, signal) : key;
   }
   if (pin && provider !== "scripted")
     throw new RuntimePinError(
       runtimePinProblem(pin, "pin-credential-missing", "The pinned connection is missing."),
     );
   return { apiKey: pin ? undefined : deploymentKeyFor(deps, provider), redact: [] };
+}
+
+async function resolveOllamaKey(
+  secret: ReturnType<typeof parseModelSecret>,
+  modelId: string,
+  pin: RuntimePin | undefined,
+  signal: AbortSignal | undefined,
+) {
+  const requestedPin: RuntimePin = pin ?? {
+    runtimeKind: "pi",
+    provider: "ollama",
+    modelId,
+    effort: null,
+    credentialId: null,
+    revision: 0,
+  };
+  if (secret.kind !== "openai_compatible")
+    throw new RuntimePinError(
+      runtimePinProblem(requestedPin, "pin-credential-missing", "Connect Ollama again."),
+    );
+  const baseUrl = normalizeOllamaUrl(secret.baseUrl);
+  let metadata: Awaited<ReturnType<typeof resolveOllamaRunModel>>;
+  try {
+    metadata = await resolveOllamaRunModel(baseUrl, modelId, signal);
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw new RuntimePinError(
+      runtimePinProblem(requestedPin, "pin-model-unknown", ollamaErrorMessage(error)),
+    );
+  }
+  if (pin) {
+    try {
+      ollamaThink(pin.effort, metadata);
+    } catch (error) {
+      throw new RuntimePinError(
+        runtimePinProblem(
+          pin,
+          "pin-effort-unsupported",
+          error instanceof Error ? error.message : "Thinking is unavailable.",
+        ),
+      );
+    }
+  }
+  return {
+    apiKey: "local",
+    baseUrl: `${baseUrl}/v1`,
+    reasoning: metadata.reasoning,
+    acceptsImages: metadata.acceptsImages,
+    contextWindow: metadata.contextWindow,
+    maxTokens: Math.max(1, Math.min(4096, Math.floor(metadata.contextWindow / 4))),
+    thinkingLevel: metadata.reasoning ? ("medium" as const) : null,
+    redact: [],
+  };
 }
 
 async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Promise<T> {

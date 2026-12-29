@@ -147,6 +147,7 @@ import {
   NewBotHostUnavailableError,
   NewBotTeamLocationConflictError,
   nativeRuntimeHealthKeys,
+  OLLAMA_NOT_INSTALLED,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   RuntimeKindSchema,
   runtimeSupportsLocation,
@@ -1637,7 +1638,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (result.issue) throw new ORPCError("BAD_REQUEST", { message: result.issue });
           if (input.modelId && !result.models.some((model) => model.id === input.modelId))
             throw new ORPCError("BAD_REQUEST", {
-              message: "This Ollama model is not installed. Change pin.",
+              message: OLLAMA_NOT_INSTALLED,
             });
           input.modelId = input.modelId ?? result.models[0]?.id;
         }
@@ -1788,7 +1789,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 );
                 if (state.issue || !state.models.some((model) => model.id === modelId))
                   throw new ORPCError("BAD_REQUEST", {
-                    message: state.issue ?? "This Ollama model is not installed. Change pin.",
+                    message: state.issue ?? OLLAMA_NOT_INSTALLED,
                   });
               }
 

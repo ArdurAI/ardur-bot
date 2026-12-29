@@ -254,6 +254,14 @@ and optional parameter sizes come from `models[].name` and `models[].details.par
 Image and thinking support come from `capabilities`; the context limit comes from the model's
 `model_info` family `context_length`. Missing capabilities remain disabled. Missing or ambiguous
 context metadata prevents a pin from running; the legacy local environment fallback is not used.
+
+Ollama gives a model less room than the model supports: 4,096 tokens by default on a computer
+with less than 24 GB of graphics memory. A bot's instructions and tools alone need about 8,000,
+and Ollama cuts off what does not fit without an error. Before a run, Ardur loads the model, reads
+the real size from `/api/ps`, and works with that number. Below 16,384 tokens the bot does not
+start and says why. Raise the context length in the Ollama app's settings, or start the server with
+`OLLAMA_CONTEXT_LENGTH=32768`; more is better if the memory allows it. See Ollama's
+[context length guide](https://docs.ollama.com/context-length).
 [Pull a Model](https://github.com/ollama/ollama/blob/main/docs/api.md#pull-a-model) documents the
 streamed `status`, optional `digest`, `completed`, and `total` fields.
 

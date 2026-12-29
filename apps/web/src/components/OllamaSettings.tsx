@@ -107,7 +107,8 @@ export function OllamaSettings({
                 ...state,
                 credentialId: state.baseUrl === status?.baseUrl ? status.credentialId : undefined,
               });
-              setUrl(state.baseUrl);
+              // A refused address stays in the field, so the person can correct it.
+              if (!state.issue) setUrl(state.baseUrl);
               setModel(state.models[0]?.id ?? "");
             })
           }

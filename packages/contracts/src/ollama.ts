@@ -3,6 +3,12 @@ import * as z from "zod";
 export const OLLAMA_PROVIDER_ID = "ollama";
 export const OLLAMA_NOT_RUNNING = "Ollama is not running. Start it and try again.";
 export const OLLAMA_EMPTY = "No models installed. Pull one to start.";
+export const OLLAMA_NOT_INSTALLED = "This Ollama model is not installed. Choose another model.";
+export const OLLAMA_NO_CONTEXT_LENGTH =
+  "Ollama did not report this model's context length. Choose another model.";
+/** A bot's instructions and tools alone take about 8,000 tokens; the conversation comes on top. */
+export const OLLAMA_MIN_CONTEXT = 16_384;
+
 export const OLLAMA_NO_IMAGES = "This model does not accept images.";
 
 export const OllamaModelSchema = z.object({

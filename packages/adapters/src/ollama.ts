@@ -1,5 +1,8 @@
 import type { ModelCatalogEntry, OllamaModel, OllamaPullProgress } from "@ardurbot/contracts";
 import {
+  OLLAMA_MIN_CONTEXT,
+  OLLAMA_NO_CONTEXT_LENGTH,
+  OLLAMA_NOT_INSTALLED,
   OLLAMA_NOT_RUNNING,
   OllamaPullProgressSchema,
   ollamaModelLabel,
@@ -14,6 +17,7 @@ const tagsSchema = z.object({
     .array(
       z.object({
         name: modelName,
+        digest: z.string().max(200).optional(),
         details: z.object({ parameter_size: z.string().max(80).optional() }).optional(),
       }),
     )
@@ -24,6 +28,20 @@ const showSchema = z.object({
   model_info: z.record(z.string(), z.unknown()).optional(),
   thinking: z.object({ values: z.array(z.union([z.boolean(), z.string()])) }).optional(),
 });
+const loadedSchema = z.object({
+  models: z
+    .array(
+      z.object({
+        name: modelName,
+        digest: z.string().max(200).optional(),
+        // Zero for models that do not chat.
+        context_length: z.number().int().nonnegative().optional(),
+      }),
+    )
+    .max(500),
+});
+/** Loading a large model on a slow computer can take minutes. */
+const LOAD_TIMEOUT_MS = 600_000;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 
 /** A temporary transport/server failure, separate from an invalid model choice. */
@@ -91,7 +109,12 @@ async function request(
   }
   if (!response.ok) {
     await response.body?.cancel();
-    if (response.status === 404) throw new Error("This Ollama model is not installed. Change pin.");
+    if (response.status === 404)
+      throw new Error(
+        path === "show"
+          ? OLLAMA_NOT_INSTALLED
+          : "There is no Ollama server at this address. Check the server URL and try again.",
+      );
     throw new OllamaUnavailableError("Ollama could not complete the request. Try again.");
   }
   return response;
@@ -118,8 +141,8 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function budget(signal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(10_000);
+function budget(signal?: AbortSignal, milliseconds = 10_000): AbortSignal {
+  const timeout = AbortSignal.timeout(milliseconds);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -171,6 +194,73 @@ export async function showOllamaModel(
     supportsThinkingOff: show.thinking ? show.thinking.values.includes(false) : true,
     ...(contextWindow ? { contextWindow } : {}),
   };
+}
+
+/**
+ * The room the server really gives this model. It is often far below the model's own limit, and
+ * Ollama cuts a longer request without an error. Undefined when the server does not say.
+ */
+async function loadedOllamaContext(
+  baseUrl: string,
+  id: string,
+  digest: string | undefined,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<number | undefined> {
+  try {
+    // Without a prompt this only loads the model, with the same settings as a chat request. A model
+    // that another program loaded with its own settings is loaded again.
+    const response = await request(
+      baseUrl,
+      "generate",
+      { model: id, stream: false },
+      budget(signal, LOAD_TIMEOUT_MS),
+      fetchImpl,
+    );
+    await response.body?.cancel();
+  } catch {
+    // The chat request reports a server that cannot load the model. It may be loaded already.
+    signal?.throwIfAborted();
+  }
+  try {
+    const { models } = loadedSchema.parse(
+      await readJson(await request(baseUrl, "ps", undefined, budget(signal), fetchImpl)),
+    );
+    // Two names for the same model share one loaded copy, listed under the name that loaded it.
+    const model =
+      models.find((entry) => entry.name === id) ??
+      models.find((entry) => digest !== undefined && entry.digest === digest);
+    return model?.context_length || undefined;
+  } catch {
+    signal?.throwIfAborted();
+    return undefined;
+  }
+}
+
+/** The facts a run needs, with the context the server really provides. */
+export async function resolveOllamaRunModel(
+  baseUrl: string,
+  id: string,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<OllamaModel & { contextWindow: number }> {
+  const installed = await listOllamaModels(baseUrl, signal, fetchImpl);
+  const entry = installed.find((model) => model.name === id);
+  if (!entry) throw new Error(OLLAMA_NOT_INSTALLED);
+  const model = await showOllamaModel(baseUrl, id, signal, fetchImpl);
+  const limit = model.contextWindow;
+  if (!limit) throw new Error(OLLAMA_NO_CONTEXT_LENGTH);
+  const tokens = (count: number) => count.toLocaleString("en-US");
+  if (limit < OLLAMA_MIN_CONTEXT)
+    throw new Error(
+      `This model can read only ${tokens(limit)} tokens at a time, and a bot needs at least ${tokens(OLLAMA_MIN_CONTEXT)}. Choose another model.`,
+    );
+  const loaded = await loadedOllamaContext(baseUrl, id, entry.digest, signal, fetchImpl);
+  if (loaded && loaded < OLLAMA_MIN_CONTEXT)
+    throw new Error(
+      `Ollama gives this model room for only ${tokens(loaded)} tokens, and a bot needs at least ${tokens(OLLAMA_MIN_CONTEXT)}. Raise the context length in Ollama's settings, or start Ollama with OLLAMA_CONTEXT_LENGTH=32768, and try again.`,
+    );
+  return { ...model, contextWindow: Math.min(limit, loaded ?? limit) };
 }
 
 export async function discoverOllama(
