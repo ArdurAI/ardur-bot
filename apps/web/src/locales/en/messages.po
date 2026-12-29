@@ -4326,6 +4326,10 @@ msgstr "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Enter a whole number from 1 to 1000 for the image limit."
 
+#: src/pages/ModelDestinations.tsx
+msgid "Enter hosts such as localhost or models.example.com, separated by commas."
+msgstr "Enter hosts such as localhost or models.example.com, separated by commas."
+
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
