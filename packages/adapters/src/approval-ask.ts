@@ -328,11 +328,11 @@ function isSignIn(value: string): boolean {
 
 /** A command is one string here, so a flag's value has no name of its own. */
 function redactCommandFlags(value: string, { command }: Rules): string {
-  const { flags, userFlag } = command ? COMMAND_RULES : TEXT_RULES;
+  const { flags, userFlag, hide } = command ? COMMAND_RULES : TEXT_RULES;
   return flags
-    .reduce((result, pattern) => result.replace(pattern, hideInCommand), value)
+    .reduce((result, pattern) => result.replace(pattern, hide), value)
     .replace(userFlag, (match, flag: string) =>
-      isSignIn(match.slice(flag.length)) ? hideInCommand(match, flag) : match,
+      isSignIn(match.slice(flag.length)) ? hide(match, flag) : match,
     );
 }
 

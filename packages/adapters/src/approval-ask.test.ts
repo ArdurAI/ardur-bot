@@ -785,6 +785,7 @@ describe("arguments the card has no words for", () => {
   });
   it.each([
     "token=a&placeholder",
+    "tool --password 'red;placeholder'",
     "token=a;placeholder",
     "MY_TOKEN = a|placeholder",
     "Bearer a&placeholder",
