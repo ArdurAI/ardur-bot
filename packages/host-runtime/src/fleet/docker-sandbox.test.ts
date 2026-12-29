@@ -199,10 +199,12 @@ it("answers whether it can start a computer, and names missing images in its tes
   let missing = [image, developerImage];
   let failure = "";
   let podman = false;
+  let broken = "";
   const run = vi.fn(async (_name: string, args: string[]) => {
     const absent = args.includes("image") && missing.some((name) => args.includes(name));
     const stderr =
       failure ||
+      (broken && args.includes(broken) ? "Error: input/output error" : "") ||
       (absent ? (podman ? `Error: ${image}: image not known` : "Error: No such image") : "");
     return {
       code: stderr ? 1 : 0,
@@ -230,6 +232,11 @@ it("answers whether it can start a computer, and names missing images in its tes
   expect((await provider.test(context)).missingImages).toEqual({ developer: developerImage });
   failure = "Cannot connect to the Docker daemon";
   await expect(provider.canProvision({}, context)).rejects.toThrow("engine-not-running");
+  // The engine answers, but the look at one image fails: the test fails too, and a move waits.
+  failure = "";
+  broken = developerImage;
+  await expect(provider.test(context)).rejects.toThrow("Engine command failed.");
+  broken = "";
   // A computer behind SSH that is switched off is not an engine without the image.
   failure = "ssh: Could not resolve hostname engine.example: Name or service not known";
   await expect(provider.canProvision({}, context)).rejects.toThrow("Engine command failed.");
