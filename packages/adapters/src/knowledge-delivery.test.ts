@@ -36,5 +36,8 @@ it("records only the forced expansion when a prompt also contains routine mentio
   expect(invokedKnowledgeExposures("/First\nThen @Second", skills, undefined)).toEqual([
     { documentId: "First", activeRevision: 2, content: "First body", kind: "invoked" },
   ]);
+  expect(invokedKnowledgeExposures("/first then @Second", skills, undefined)).toEqual([
+    { documentId: "First", activeRevision: 2, content: "First body", kind: "invoked" },
+  ]);
   expect(invokedKnowledgeExposures("Run @First, then @Second", skills, undefined)).toHaveLength(2);
 });

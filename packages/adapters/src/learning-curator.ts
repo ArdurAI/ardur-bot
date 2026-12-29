@@ -213,7 +213,7 @@ export async function runLearningCurator(
           (!skill.botId || r.botId === skill.botId) &&
           [
             ...extractRoutineSkillMentions(r.prompt, [skill.name]),
-            extractForcedSkillName(r.prompt)?.name,
+            extractForcedSkillName(r.prompt, [skill.name])?.name,
           ].some((n) => n?.toLowerCase() === skill.name.toLowerCase()),
       );
       const stale = learnedSkillStale(

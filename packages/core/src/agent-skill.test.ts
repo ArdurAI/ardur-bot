@@ -232,6 +232,24 @@ describe("skill prompt helpers", () => {
     expect(extractForcedSkillName("/Settings: General")).toBeNull();
   });
 
+  it("finds a known skill when the request follows on the same line", () => {
+    const names = ["Fold", "Fold napkins", "teapot", "teapot:pour"];
+    const forced = (prompt: string) => extractForcedSkillName(prompt, names);
+    expect(forced("/fold napkins for six guests")).toEqual({
+      name: "Fold napkins",
+      rest: "for six guests",
+    });
+    expect(forced("/Fold, then rest")).toEqual({ name: "Fold", rest: "then rest" });
+    expect(forced("/teapot:pour two cups\nand one glass")).toEqual({
+      name: "teapot:pour",
+      rest: "two cups\nand one glass",
+    });
+    expect(forced("Use skill: Fold napkins")).toEqual({ name: "Fold napkins", rest: "" });
+    // Part of a longer word, a path or another command is not the skill.
+    for (const prompt of ["/Folder please", "/fold/napkins", "/teapot:fill it"])
+      expect(names).not.toContain(forced(prompt)?.name);
+  });
+
   it("extracts @skill mentions from routine prompts", () => {
     expect(extractRoutineSkillMentions("Run @Daily standup, then post to Slack")).toEqual([
       "Daily standup",
@@ -255,6 +273,9 @@ describe("skill prompt helpers", () => {
     expect(forced).toContain("Use skill: Daily standup");
     expect(forced).toContain(SAMPLE.trim());
     expect(forced).toContain("focus on blockers");
+    const sameLine = expandSkillReferencesInPrompt("/daily standup focus on blockers", skills);
+    expect(sameLine).toBe(forced);
+    expect(expandSkillReferencesInPrompt(sameLine, skills)).toBe(sameLine);
 
     const mentioned = expandSkillReferencesInPrompt("Run @Daily standup then email me", skills);
     expect(mentioned).toContain("Use skill: Daily standup");
