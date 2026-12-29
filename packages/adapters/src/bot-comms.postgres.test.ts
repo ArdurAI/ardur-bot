@@ -7,6 +7,7 @@ import {
   acceptDelegation,
   acknowledgeBotMessageInput,
   appendBotMessageWakeInTransaction,
+  BotCommunicationPolicyConflict,
   checkPeerTrafficLimits,
   checkPeerWakeLimits,
   claimQuietBotMessages,
@@ -43,6 +44,7 @@ import { messageBot } from "./bot-messages.js";
 import { loadRunBotDirectory } from "./bot-presence-directory.js";
 import { checkDelegationExecution } from "./delegation-execution.js";
 import { wakeGoalAfterDelegation } from "./goal-wake.js";
+import { handoffToGroupBot } from "./group-handoff.js";
 import { createJobReconciler } from "./job-reconciler.js";
 import { claimPeerBoundEffect, loadPeerBoundEffect } from "./peer-bound-effect.js";
 import { recordRunUsage } from "./run-usage.js";
@@ -3480,6 +3482,68 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     });
   }
 
+  it("saves the first handoffs of a new space when they come at the same moment", async () => {
+    const rooms = [];
+    for (let index = 0; index < 4; index++) rooms.push(await fixture("compatible"));
+    await prisma.botCommunicationPolicy.deleteMany({ where: { spaceId, userId } });
+    const locks = await Promise.allSettled(
+      rooms.map((room) =>
+        prisma.$transaction((tx) =>
+          lockPeerTrafficPolicy(tx, { spaceId, userId, groupId: room.goal.groupId }),
+        ),
+      ),
+    );
+    expect(locks).toEqual(rooms.map(() => ({ status: "fulfilled", value: false })));
+  });
+
+  it("refuses a handoff that starts while the owner is pausing the room", async () => {
+    const f = await fixture("compatible");
+    const handoff = () =>
+      handoffToGroupBot(
+        {
+          prisma,
+          events: { notify: async () => undefined },
+          jobs: { enqueue: async () => undefined },
+        } as never,
+        f.coordinatorRun as never,
+        f.goal.groupId,
+        { bot_id: f.worker.id, message: "Take the next step" },
+      );
+    let started: ReturnType<typeof handoff> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await lockPeerTrafficPolicy(tx, { spaceId, userId });
+      await tx.botCommunicationPolicy.create({
+        data: {
+          spaceId,
+          userId,
+          scopeKey: `group:${f.goal.groupId}`,
+          groupId: f.goal.groupId,
+          paused: true,
+        },
+      });
+      started = handoff();
+      // Commit only once the handoff waits for this lock.
+      await vi.waitFor(
+        async () => {
+          const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+            SELECT count(*) AS waiting FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock' AND datname = current_database()
+              AND query LIKE '%bot_communication_policies%'`;
+          expect(Number(row?.waiting)).toBeGreaterThan(0);
+        },
+        { timeout: 4_000, interval: 50 },
+      );
+    });
+    await expect(started).resolves.toMatchObject({
+      error: expect.stringContaining("Team messages are paused"),
+    });
+    expect(
+      await prisma.run.count({
+        where: { botId: f.worker.id, sourceMessage: { threadId: f.room.id } },
+      }),
+    ).toBe(0);
+  });
+
   it("S4b voids an approved exact effect when the worker is removed from the group", async () => {
     const f = await fixture();
     const { delivery, child, answer } = await sendExactEffectHold(f, "s4b-remove-void");
@@ -3556,6 +3620,15 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     );
     const voided = await prisma.externalEffect.findUniqueOrThrow({ where: { id: effectId } });
     expect(voided).toMatchObject({ status: "failed", result: { reason: "peer-traffic-paused" } });
+    // A page that still shows the old state is told so by name, not with a bare failure.
+    await expect(
+      setBotCommunicationPaused(prisma, actor, {
+        scope: "group",
+        groupId: f.goal.groupId,
+        paused: true,
+        expectedRevision: 1,
+      }),
+    ).rejects.toBeInstanceOf(BotCommunicationPolicyConflict);
     // The voided approval cannot run after the pause.
     const bound = { effectId, effect: exactDescriptor };
     await expect(claimPeerBoundEffect(prisma, bound, exactLiveCall)).resolves.toEqual({

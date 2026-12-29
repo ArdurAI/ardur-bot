@@ -28,6 +28,7 @@ function harness(
   sourceBlocks: unknown,
   existing?: { sourceRuns: { id: string; botId: string }[] },
   goal = false,
+  paused = false,
 ) {
   const runCreate = vi.fn(async () => ({ id: "run-b" }));
   const messageCreate = vi.fn(async () => ({ id: "message-1" }));
@@ -35,6 +36,10 @@ function harness(
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: { findFirst: vi.fn(async () => null) },
     chiefPlan: { findFirst: vi.fn(async () => null) },
+    botCommunicationPolicy: {
+      createMany: vi.fn(async () => ({ count: 0 })),
+      findMany: vi.fn(async () => (paused ? [{ paused: true, enabled: true }] : [])),
+    },
     delegation: { update: vi.fn(async () => ({})) },
     $queryRaw: vi.fn(async (query?: TemplateStringsArray, ..._values: unknown[]) =>
       query?.join("").includes("FROM bots")
@@ -329,6 +334,20 @@ describe("group handoff ownership", () => {
     );
   });
 
+  it("refuses a new handoff while the owner has paused messages, but replays a sent one", async () => {
+    const h = harness([], undefined, false, true);
+    await expect(
+      handoffToGroupBot(h.deps as never, run, "group-1", { bot_id: "bot-b", message: "Next" }),
+    ).resolves.toMatchObject({ error: expect.stringContaining("Team messages are paused") });
+    expect(h.messageCreate).not.toHaveBeenCalled();
+    expect(h.runCreate).not.toHaveBeenCalled();
+
+    const sent = harness([], { sourceRuns: [{ id: "run-b", botId: "bot-b" }] }, false, true);
+    await expect(
+      handoffToGroupBot(sent.deps as never, run, "group-1", { bot_id: "bot-b", message: "Next" }),
+    ).resolves.toMatchObject({ ok: true, runId: "run-b" });
+  });
+
   it("refuses to bounce a handed-off stage straight back to its sender", async () => {
     const { deps, runCreate } = harness([
       { kind: "handoff", fromBotId: "bot-b", toBotId: "bot-a", text: "Investigate", hop: 1 },
@@ -540,7 +559,9 @@ it("passes a task card through the group admission boundary", async () => {
 
 it("retries a newly eligible recipient before taking its bot lock after the group", async () => {
   const { tx, deps } = harness([]);
-  tx.$queryRaw.mockImplementationOnce(async () => [{ id: "bot-a" }]);
+  tx.$queryRaw
+    .mockImplementationOnce(async () => [{ id: "policy" }])
+    .mockImplementationOnce(async () => [{ id: "bot-a" }]);
   const result = await handoffToGroupBot(deps as never, run, "group-1", {
     bot_id: "bot-b",
     message: "Review",
@@ -548,8 +569,7 @@ it("retries a newly eligible recipient before taking its bot lock after the grou
   expect(result).toMatchObject({ ok: true, botId: "bot-b" });
   expect(tx.task.create).toHaveBeenCalledOnce();
   const locks = tx.$queryRaw.mock.calls.map(([sql]) => sql?.join(""));
-  expect(locks[0]).toContain("FROM bots");
-  expect(locks[1]).toContain("FROM chat_groups");
-  expect(locks[2]).toContain("FROM bots");
-  expect(locks[3]).toContain("FROM chat_groups");
+  const order = ["FROM bot_communication_policies", "FROM bots", "FROM chat_groups"];
+  for (const [index, table] of [...order, ...order].entries())
+    expect(locks[index]).toContain(table);
 });

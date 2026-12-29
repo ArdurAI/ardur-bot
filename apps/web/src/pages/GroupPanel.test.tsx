@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Goal } from "@ardurbot/contracts";
+import type { Goal, Group } from "@ardurbot/contracts";
 import { GOAL_FINAL_REVIEW_DESCRIPTION } from "@ardurbot/contracts";
 import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
@@ -19,8 +19,10 @@ const supportCalls = vi.hoisted(() => ({
   record: vi.fn(),
   artifactGet: vi.fn(),
 }));
+const comms = vi.hoisted(() => ({ getPolicy: vi.fn(), setPaused: vi.fn() }));
 vi.mock("../lib/rpc", () => ({
   rpc: {
+    botComms: comms,
     goals: decisions,
     evidence: { runSummary: supportCalls.runSummary, record: supportCalls.record },
     artifacts: { get: supportCalls.artifactGet },
@@ -30,8 +32,9 @@ vi.mock("@lingui/core/macro", () => ({
   msg: (parts: TemplateStringsArray) => ({ id: parts.join(""), message: parts.join("") }),
   t: (parts: TemplateStringsArray) => parts.join(""),
 }));
+const lingui = vi.hoisted(() => ({ t: (parts: TemplateStringsArray) => parts.join("") }));
 vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
+  useLingui: () => lingui,
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@lingui/react", () => ({
@@ -57,7 +60,7 @@ vi.mock("@ardurbot/ui-web", () => ({
 vi.mock("./group-model-control", () => ({ GroupModelControl: () => null }));
 
 import { GoalNamedResult } from "./GoalNamedResult";
-import { GroupGoalStrip } from "./GroupPanel";
+import { GroupGoalStrip, GroupSettings } from "./GroupPanel";
 
 const goal = {
   id: "goal-1",
@@ -540,4 +543,52 @@ it.each([
     expect(node.querySelector('[role="alert"]')?.textContent).toBe(
       "Could not update the board. Try again.",
     );
+});
+
+it("reads the pause back after a refusal, so the next click works", async () => {
+  let revision = 1;
+  comms.getPolicy.mockImplementation(async ({ groupId }: { groupId?: string }) => ({
+    scope: groupId ? "group" : "space",
+    groupId: groupId ?? null,
+    enabled: true,
+    paused: false,
+    effectivePaused: false,
+    revision,
+  }));
+  comms.setPaused.mockImplementation(async (input: { expectedRevision: number }) => {
+    if (input.expectedRevision !== revision) throw new ORPCError("CONFLICT");
+  });
+  const group = {
+    id: "group-1",
+    name: "Room",
+    coordinatorBotId: null,
+    members: [],
+    roomPolicy: null,
+  } as unknown as Group;
+  await act(async () =>
+    root.render(
+      <GroupSettings
+        group={group}
+        bots={[]}
+        goal={null}
+        canManageGoal
+        onStartGoal={vi.fn()}
+        onSave={vi.fn()}
+        onModelPin={vi.fn()}
+        modelSettings={null}
+        onRemove={vi.fn()}
+      />,
+    ),
+  );
+  revision = 3;
+  await act(async () => button("Pause group messages").click());
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not update team messages");
+  await act(async () => button("Pause group messages").click());
+  expect(comms.setPaused).toHaveBeenLastCalledWith({
+    scope: "group",
+    groupId: "group-1",
+    paused: true,
+    expectedRevision: 3,
+  });
+  expect(node.querySelector('[role="alert"]')).toBeNull();
 });

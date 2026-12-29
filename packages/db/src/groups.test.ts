@@ -227,7 +227,7 @@ describe("updateGroup member removal", () => {
     const tx = {
       $queryRaw: vi.fn(async () => [{ id: "group-1" }]),
       botCommunicationPolicy: {
-        upsert: vi.fn(async () => ({})),
+        createMany: vi.fn(),
         findMany: vi.fn(async () => [{ paused: false, enabled: true }]),
       },
       chatGroup: {
@@ -376,7 +376,7 @@ describe("stable group memberships", () => {
       },
       chatGroupMember: { deleteMany, createMany },
       run: { findMany: vi.fn().mockResolvedValue([]) },
-      botCommunicationPolicy: { upsert: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      botCommunicationPolicy: { createMany: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
       botMessageDelivery: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
