@@ -312,6 +312,22 @@ describe("enrichSlackTeamRoom", () => {
     const raw = { type: "message", channel: "C1", text: "hey <@U_SOMEONE> can you look?" };
     expect(enrichSlackTeamRoom(raw, base, false).kind).toBe("ambient");
   });
+
+  it.each(["message", "app_mention"])(
+    "leaves a program that names the bot to its rule (%s)",
+    (type) => {
+      const raw = { type, channel: "C1", text: "<@UBOT> deploy failed", bot_id: "B_ALERTS" };
+      expect(enrichSlackTeamRoom(raw, base, true)).toMatchObject({
+        kind: "ambient",
+        senderIsBot: true,
+      });
+    },
+  );
+
+  it("does not take the bot's name in plain text for a mention", () => {
+    const raw = { type: "message", channel: "C1", text: "ask @ardur about it" };
+    expect(enrichSlackTeamRoom(raw, base, true).kind).toBe("ambient");
+  });
 });
 
 describe("Slack mentions", () => {

@@ -237,7 +237,12 @@ export function enrichSlackTeamRoom(
   if (!base.isDirect) {
     // Slack sends a mention twice, as "message" and as "app_mention", in either order, and only
     // the first one gets here. A mention of someone else stays ambient, so listening rules apply.
-    enrichment.kind = eventType === "app_mention" || mentioned ? "mention" : "ambient";
+    // So do posts of other programs: naming the bot must not get around the rule set for them, and
+    // two bots that name each other must not answer each other without end.
+    // The library also takes "@name" in plain text for a mention; Slack itself writes "<@ID>".
+    const named = mentioned && /<@[A-Z0-9]+[|>]/.test(stringField(event, "text") ?? "");
+    enrichment.kind =
+      !enrichment.senderIsBot && (eventType === "app_mention" || named) ? "mention" : "ambient";
   }
   return enrichment;
 }
