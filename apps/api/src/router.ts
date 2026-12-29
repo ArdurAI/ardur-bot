@@ -4249,7 +4249,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         agentSkills.get(context.actor, input),
       ),
       create: authed.agentSkills.create.handler(async ({ context, input }) =>
-        agentSkills.create(context.actor, input),
+        memoryRpc(() => agentSkills.create(context.actor, input)),
       ),
       update: authed.agentSkills.update.handler(async ({ context, input }) =>
         memoryRpc(() => agentSkills.update(context.actor, input)),

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { SpaceLearningConfigSchema } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -90,6 +91,42 @@ it("disables skill rows while a completed save is refreshing the catalog", async
       finishRefresh([skill]);
       root.unmount();
     });
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("says why a skill could not be saved and keeps the text", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.list.mockReset().mockResolvedValue([]);
+  api.create
+    .mockReset()
+    .mockRejectedValueOnce(
+      new ORPCError("CONFLICT", { message: "A skill with that name already exists." }),
+    )
+    .mockRejectedValueOnce(new Error("connection refused at 10.0.0.1"));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const click = (text: string) =>
+    act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((entry) => entry.textContent === text)
+        ?.click(),
+    );
+  try {
+    await act(async () =>
+      root.render(<KnowledgeSection botId="bot-fixture" onSkillsChange={() => undefined} />),
+    );
+    await click("New skill");
+    await click("Save");
+    expect(container.textContent).toContain("A skill with that name already exists.");
+    expect(container.querySelector("textarea")?.value).toContain("my-skill");
+    await click("Save");
+    expect(container.textContent).toContain("Could not save skill");
+    expect(container.textContent).not.toContain("10.0.0.1");
+  } finally {
+    await act(async () => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
   }

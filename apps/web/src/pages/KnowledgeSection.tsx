@@ -18,6 +18,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
+import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { LearningBadge, LearningInbox } from "./LearningInbox";
 import { MemoryHistory } from "./MemoryHistory";
@@ -237,8 +238,8 @@ function MemoryDocumentList({
       });
       setDocs((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
       setOpenId(null);
-    } catch {
-      setError(t`Could not save`);
+    } catch (cause) {
+      setError(actionMessage(cause, t`Could not save`));
     } finally {
       setBusy(false);
     }
@@ -565,8 +566,8 @@ export function AgentSkills({
       } catch {
         setError(t`Could not load`);
       }
-    } catch {
-      setError(t`Could not save skill`);
+    } catch (cause) {
+      setError(actionMessage(cause, t`Could not save skill`));
     } finally {
       setBusy(false);
     }
