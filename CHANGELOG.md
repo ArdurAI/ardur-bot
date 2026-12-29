@@ -17,6 +17,35 @@ request numbers are in brackets.
 
 - The Windows app opens. A path that Windows did not accept and the database's text encoding
   stopped it at its first or second start (#410).
+- A message or team update that arrives while a bot's run is interrupted is answered when the run
+  continues. Before, it was marked as handled without the bot seeing it (#416).
+- Closing the desktop app also ends the command a bot was running, and the bot continues at the
+  next start instead of about five minutes later (#417).
+- After a server restart, a bot that was busy with something long continues at the next check
+  instead of about five minutes later (#418).
+- After a restart with several bots on one computer, a bot continues its saved task. Before, it
+  could start over and run a finished command again (#422).
+- A bot that worked with pictures, documents or sound continues after a restart without that data
+  in its request text, which could make the request too large for the model (#419, #424).
+- A Docker server gives busy bots up to a minute to reach a safe point when it stops. Before, it
+  cut them off at once (#425). An existing install needs the new Compose file for this.
+- Compare and handovers between bots finish, and the answers are shown (#426).
+- Tasks handed to another bot can be accepted, sent back and stopped again (#433). A stopped task
+  is shown as cancelled instead of failed (#434), and the Team page names the task that waits for
+  your OK (#435).
+- A pause for the group or the space also holds handovers between bots (#436).
+- A group can start a new goal after an accepted one, and each result gets its own notes (#429).
+- The bot's file tool accepts the file paths that the bot sees in its own shell (#427).
+- The model gets an explanation of every tool setting, so it guesses less (#428).
+- A bot's browser continues on the page that a click opened, and says why an action was refused
+  (#431).
+- The name of a deleted skill can be used again, also by a learned change (#432, #437).
+- The question before a computer change says what stays and what is removed (#438).
+- In the palette, the number beside a bot opens that bot (#439).
+- A board of up to 6 MB can be shown and exported. Before, the limit was 2 MB and the message
+  said that the command timed out (#420).
+- The steps for installing the evidence checker work on computers that manage their own Python
+  (#421).
 - The desktop app starts its services in the system's root folder, so a settings file in the
   folder you opened the app from is no longer read (#412).
 - A server without bot computers keeps its chats open and says why a computer cannot start.
