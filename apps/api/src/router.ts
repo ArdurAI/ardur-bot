@@ -386,6 +386,7 @@ import {
 import { createSystemSettings } from "./system/settings.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
 import { acceptTeamTask, teamBoard } from "./team.js";
+import { personalGroupsOnly } from "./team-chat-startup.js";
 import type { createTerminalRoutes } from "./terminal-routes.js";
 import { guardComputerTakeover } from "./terminal-takeover.js";
 import { loadMessagePage, shouldForwardThreadEvent } from "./thread-message-pages.js";
@@ -6060,7 +6061,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const identities = await messagingIdentitiesFor(deps.prisma, context.actor.userId);
           if (identities.length === 0) return [];
           const memberships = await deps.prisma.messagingChannelMember.findMany({
-            where: { identityId: { in: identities.map((identity) => identity.id) } },
+            where: {
+              identityId: { in: identities.map((identity) => identity.id) },
+              ...personalGroupsOnly,
+            },
             include: { channel: { include: { members: ACTIVE_CHANNEL_MEMBERS } } },
             orderBy: { updatedAt: "desc" },
           });
@@ -6489,7 +6493,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         ]);
         const channels = identities.length
           ? await deps.prisma.messagingChannelMember.findMany({
-              where: { identityId: { in: identities.map((identity) => identity.id) } },
+              where: {
+                identityId: { in: identities.map((identity) => identity.id) },
+                ...personalGroupsOnly,
+              },
               include: { channel: { include: { members: ACTIVE_CHANNEL_MEMBERS } } },
               orderBy: { updatedAt: "desc" },
             })
