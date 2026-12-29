@@ -7110,6 +7110,10 @@ msgstr "Teilweise bekannte Kosten"
 msgid "Partially reported"
 msgstr "Teilweise erfasst"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "Erfüllt"

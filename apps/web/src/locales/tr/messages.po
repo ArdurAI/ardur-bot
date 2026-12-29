@@ -7110,6 +7110,10 @@ msgstr "Kısmi maliyet"
 msgid "Partially reported"
 msgstr "Kısmen raporlandı"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "Karşılandı"

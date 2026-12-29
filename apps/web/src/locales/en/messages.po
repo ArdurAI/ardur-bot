@@ -7110,6 +7110,10 @@ msgstr "Partial cost"
 msgid "Partially reported"
 msgstr "Partially reported"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr "partly translated"
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "Pass"

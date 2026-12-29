@@ -7110,6 +7110,10 @@ msgstr "일부 비용"
 msgid "Partially reported"
 msgstr "일부만 보고됨"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "충족"
