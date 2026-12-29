@@ -366,7 +366,8 @@ export function DeleteBotDialog({
                 <Trans>Keep memories</Trans>
               </span>
               <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
-                <Trans>Move them to your shared memory.</Trans>
+                <Trans>Move them to your shared memory.</Trans>{" "}
+                <Trans>Skills it learned are kept too, switched off.</Trans>
               </span>
             </span>
           </label>
@@ -382,6 +383,7 @@ export function DeleteBotDialog({
                 <Trans>Delete memories too</Trans>
               </span>
               <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                <Trans>Skills it learned are deleted too.</Trans>{" "}
                 <Trans>This cannot be undone.</Trans>
               </span>
             </span>

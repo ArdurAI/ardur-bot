@@ -180,6 +180,8 @@ test("takeover, routine, integrations, and export are reachable", async ({ page 
   await botMenu.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Delete memories too/ })).toBeVisible();
+  await expect(page.getByText("Skills it learned are kept too, switched off.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-delete-memories-and-skills");
   await page.getByRole("button", { name: "Cancel" }).click();
   await captureScreenshot(page, testInfo, "12-bot-settings");
 });
