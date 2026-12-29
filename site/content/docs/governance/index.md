@@ -153,7 +153,8 @@ whose records they are. A changed bundle prints `"valid": false` with the reason
 
 If you see a list of commands such as `ardur pair` and `ardur send` instead, that is the
 [command-line tool](/docs/cli/) that sends tasks to your bots, which is also called `ardur`.
-Activate the checker's environment again (the second line above) and repeat the command.
+Go back to the folder where you created `ardur-checker`, activate it again (the second
+line above), then return to the bundle's folder and repeat the command.
 
 This is the bundle format's `EVIDENCE_CHECK_COMMAND`. The checker runs independently
 of Ardur and checks the downloaded chain and seal; the app's status is not the
