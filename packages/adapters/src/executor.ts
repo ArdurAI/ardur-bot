@@ -2183,6 +2183,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       };
       let suspendedForRestart = false;
       let leaseValid = true;
+      let endedElsewhere = false;
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
       let provisioningComputer = false;
@@ -2217,10 +2218,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }),
               deps.prisma.run.findUnique({
                 where: { id: runId },
-                select: { cancelRequestedAt: true },
+                select: { cancelRequestedAt: true, status: true },
               }),
             ]);
             if (reason || current?.cancelRequestedAt) {
+              runAbortController?.abort(new DispatchStopRequested());
+            } else if (current?.status === "cancelled") {
+              // Clearing a chat ends its runs at once, without a stop request, and releases
+              // their computer. The work of this turn has to end as it does after a stop.
+              endedElsewhere = true;
+              leaseValid = false;
               runAbortController?.abort(new DispatchStopRequested());
             }
           } catch {
@@ -8254,7 +8261,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : "waiting",
           );
           const stopConfirmed =
-            Boolean(stopping?.cancelRequestedAt) &&
+            (Boolean(stopping?.cancelRequestedAt) || endedElsewhere) &&
             Boolean(screenRelease) &&
             (await stopRemoteComputerWork(
               deps.sandbox,
