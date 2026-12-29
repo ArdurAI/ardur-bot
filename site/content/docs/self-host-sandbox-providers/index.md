@@ -22,6 +22,10 @@ Published-images [Compose](https://github.com/ArdurAI/ardur-bot/blob/__ARDUR_BOT
 It always starts the supervisor and requires `SANDBOX_SUPERVISOR_TOKEN`, including for `none`
 and remote providers. This stack credential does not replace a remote provider's API key.
 
+With `none`, people can sign in and change settings, but bots cannot be created or run. `e2b`,
+`daytona` and `box` without their API key behave the same way. Set the provider and restart the
+API: bots that were saved without a computer then start on that provider.
+
 ## `docker` (in-stack supervisor)
 
 Compose starts a **sandbox supervisor** (from the app image) on the internal

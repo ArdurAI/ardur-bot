@@ -1,3 +1,4 @@
+import { ComputerStatusSchema } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
 import { executionBlocksUserTakeover, toComputerStatus } from "./computer-status.js";
 
@@ -38,6 +39,23 @@ describe("toComputerStatus", () => {
     );
     expect(toComputerStatus("bot", computer).appliedLimits).toBeNull();
   });
+  it.each(["none", "an-engine-from-another-version"])(
+    "returns a readable status for a computer saved as %s",
+    (kind) => {
+      const status = toComputerStatus("bot", {
+        kind,
+        state: "stopped",
+        scope: "team",
+        controlHolder: "none",
+        homeRevision: "saved",
+      });
+      expect(ComputerStatusSchema.parse(status)).toMatchObject({
+        kind: "none",
+        runsOnHost: false,
+        screenAvailable: false,
+      });
+    },
+  );
   it.each([
     { kind: "desktop", connectionId: null, host: true },
     { kind: "desktop", connectionId: "docker", host: false },

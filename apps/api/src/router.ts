@@ -81,6 +81,7 @@ import {
   mapScratchpadItem,
   modelCredentialDto,
   NATIVE_HOST_OWNER_MESSAGE,
+  NoComputerProviderError,
   nativeHostOwner,
   nativeRuntimeAvailability,
   ollamaCatalog,
@@ -7273,6 +7274,8 @@ function engineRefusal(error: unknown) {
       message: error.message,
       data: { code: COMPUTER_IMAGE_DOWNLOAD_FAILED_CODE, reason: error.reason },
     });
+  if (error instanceof NoComputerProviderError)
+    return new ORPCError("BAD_REQUEST", { message: error.message });
   if (error instanceof MissingComputerProviderError)
     return new ORPCError("BAD_REQUEST", {
       message: error.message,

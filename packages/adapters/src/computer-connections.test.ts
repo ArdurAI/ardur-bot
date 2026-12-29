@@ -340,6 +340,12 @@ it("never tells the operator to Reset when the deployment's own provider has no 
   );
 });
 
+it("explains a computer saved while the server had no computers", () => {
+  expect(new MissingComputerProviderError("none").message).toBe(
+    "This bot was created while the server had no computers. Once a computer provider is set up, reset the bot's computer in Settings, Computers.",
+  );
+});
+
 it("names the paired desktop, not the server's own platform, when the host is missing", async () => {
   // Disagrees with this test runner's own platform, so a fallback to process.platform is
   // caught regardless of which OS runs the suite.

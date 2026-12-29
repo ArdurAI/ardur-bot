@@ -4,8 +4,10 @@ import {
   COMPUTER_STATES,
   ComputerProfileSchema,
   computerCapabilities,
+  computerKindFacts,
   computerRunsOnHost,
   currentComputerLimits,
+  NO_COMPUTER_KIND,
 } from "@ardurbot/contracts";
 import { ACTIVE_RUN_STATUSES, computerScreenSize } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
@@ -83,7 +85,10 @@ export function toComputerStatus(
       ? (computer.state as ComputerStatus["state"])
       : "stopped";
   const screen = computerScreenSize(computer?.kind);
-  const kind = (computer?.kind ?? "fake") as ComputerStatus["kind"];
+  const savedKind = computer?.kind ?? "fake";
+  const kind = (
+    computerKindFacts(savedKind) ? savedKind : NO_COMPUTER_KIND
+  ) as ComputerStatus["kind"];
   return {
     computerGeneration: computer?.screenGeneration,
     appliedLimits: state === "running" ? currentComputerLimits(appliedLimits) : null,

@@ -1,4 +1,5 @@
 import type { ComputerMode } from "@ardurbot/contracts";
+import { NO_COMPUTER_KIND } from "@ardurbot/contracts";
 import type { Prisma, PrismaClient } from "./client.js";
 
 export type { ComputerMode } from "@ardurbot/contracts";
@@ -31,6 +32,23 @@ export function newSharingComputerKind(
 }
 
 type ComputerDb = Pick<PrismaClient, "computer">;
+
+/**
+ * Computers saved while the deployment had no provider never started, so they hold no files.
+ * Once a provider exists they can use it. A host provider is left out: a bot is never moved onto
+ * the host without its owner choosing that.
+ */
+export async function adoptComputersWithoutProvider(
+  prisma: ComputerDb,
+  sandboxProvider: string,
+): Promise<number> {
+  if (sandboxProvider === NO_COMPUTER_KIND || sandboxProvider === "desktop") return 0;
+  const { count } = await prisma.computer.updateMany({
+    where: { kind: NO_COMPUTER_KIND, connectionId: null, providerRef: null },
+    data: { kind: sandboxProvider },
+  });
+  return count;
+}
 type ExecutionLeaseDb = Pick<PrismaClient, "computerExecutionLease">;
 
 /** Expire leases as fencing tombstones so the next acquire increments fence. */

@@ -78,6 +78,7 @@ import { homeSignedText, LOCAL_SETTINGS_TOKEN_HEADER } from "@ardurbot/contracts
 import { signupPolicyFromEnv } from "@ardurbot/core";
 import type { Pool, PrismaClient } from "@ardurbot/db";
 import {
+  adoptComputersWithoutProvider,
   createDb,
   createFilingLockPool,
   createPool,
@@ -215,6 +216,8 @@ export async function createApp(
   const instance = await ensureInstanceIdentity(prisma, secrets);
   const deviceListener = createServerDeviceListener(env, instance, secrets);
   await backfillRuntimePins({ prisma, secrets, logger });
+  const adopted = await adoptComputersWithoutProvider(prisma, env.sandboxProvider);
+  if (adopted) logger.info("computers adopted by the configured provider", { count: adopted });
 
   const environmentSignupPolicy = signupPolicyFromEnv(env);
   const deploymentSettings = await prisma.deploymentSettings.upsert({

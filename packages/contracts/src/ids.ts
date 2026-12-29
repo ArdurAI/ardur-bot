@@ -57,6 +57,9 @@ export const SandboxKind = z.enum([
 ]);
 export type SandboxKind = z.infer<typeof SandboxKind>;
 
+/** Saved on a computer that was created while the deployment had no computer provider. */
+export const NO_COMPUTER_KIND = "none";
+
 export const RunTriggerSchema = z.enum([
   "user",
   "routine",
