@@ -78,7 +78,12 @@ request numbers are in brackets.
   (#470).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
-- When the connection drops, the app says what did not work instead of "Bad Gateway" (#474).
+- When the connection drops, the web app and the phone app say what did not work instead of
+  "Bad Gateway" (#474, #476).
+- On the phone, sending a message again after a failure cannot store it twice (#476).
+- Memory kept in a Git repository or an Obsidian folder can always move back to built-in memory.
+  After somebody rewrites the repository's history, the app says what to do, and the same
+  repository can be connected again (#475).
 - Lists of memory documents show what a document is and whose it is instead of a file name, and
   the dashboard calls the shared computer "Team Computer" (#459).
 - The internet switch says when a computer is shared, and how many bots use it (#457).
