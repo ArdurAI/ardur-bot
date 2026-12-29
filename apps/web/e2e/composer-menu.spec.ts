@@ -1,3 +1,4 @@
+import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, signup } from "./helpers";
 
@@ -24,4 +25,34 @@ test("composer menu and slash commands", async ({ page }, testInfo) => {
     "integrations",
   );
   await expect(page.getByTestId("integration-github")).toBeVisible();
+});
+
+test("a message that could not be sent stays in the box and is stored once", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `composer-unsent-${Date.now()}@example.test`, "password12", "Unsent Test");
+  await completeOnboarding(page);
+  await page.waitForURL(/\/app\/(?!bots$)[^/]+$/);
+  const nonces: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/rpc/threads/send"))
+      nonces.push(request.postDataJSON().json.clientNonce);
+  });
+  const unavailable = (route: Route) =>
+    route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad Gateway</h1>" });
+  await page.route("**/rpc/threads/send", unavailable);
+  const input = page.getByRole("combobox", { name: /Message/ });
+  await input.fill("Water the plants");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByTestId("composer-error")).toContainText(
+    "Could not send your message; try again.",
+  );
+  await expect(input).toHaveValue("Water the plants");
+  await captureScreenshot(page, testInfo, "composer-unsent-message");
+  await page.unroute("**/rpc/threads/send", unavailable);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(input).toHaveValue("");
+  await expect(page.getByTestId("composer-error")).toHaveCount(0);
+  expect(nonces).toHaveLength(2);
+  expect(nonces[1]).toBe(nonces[0]);
 });

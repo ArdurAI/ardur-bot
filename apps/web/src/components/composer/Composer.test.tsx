@@ -266,6 +266,36 @@ describe("composer controls", () => {
       }
     },
   );
+  it("puts a message that was not sent back in the box, ahead of newer text", async () => {
+    let finish!: (sent: boolean) => void;
+    fake.send.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mount();
+    await openMenu();
+    await click(menuItem("Plugins"));
+    await click(menuItem("Daily review"));
+    await type("Check the tea order");
+    const input = document.querySelector("textarea")!;
+    await click(button("Send"));
+    expect(input.value).toBe("");
+    expect(document.querySelector('[data-testid="skill-chip"]')).toBeNull();
+    await type("and the cups");
+    await act(async () => finish(false));
+    expect(input.value).toBe("Check the tea order\nand the cups");
+    expect(document.querySelector('[data-testid="skill-chip"]')?.textContent).toContain(
+      "Daily review",
+    );
+  });
+  it("leaves the box empty after the message was sent", async () => {
+    fake.send.mockResolvedValue(true);
+    await mount();
+    await type("Check the tea order");
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("");
+  });
   it("sets the selected skill chip from Plugins", async () => {
     await mount();
     await openMenu();
