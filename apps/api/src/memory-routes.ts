@@ -2,6 +2,7 @@ import {
   MemoryAccessError,
   MemoryConflictError,
   MemoryGenerationError,
+  MemoryRepositoryChangedError,
 } from "@ardurbot/adapter-kit";
 import type { Actor } from "@ardurbot/contracts";
 import {
@@ -41,6 +42,8 @@ export async function memoryRpc<T>(
       throw new ORPCError("FORBIDDEN", { message: error.message });
     if (error instanceof MemoryConflictError || error instanceof MemoryGenerationError)
       throw new ORPCError("CONFLICT", { message: error.message });
+    if (error instanceof MemoryRepositoryChangedError)
+      throw new ORPCError("PRECONDITION_FAILED", { message: error.message });
     if (error instanceof MemoryRedactionError)
       throw new ORPCError("BAD_REQUEST", {
         message: error.message,

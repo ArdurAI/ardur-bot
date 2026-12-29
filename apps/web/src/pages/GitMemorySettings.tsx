@@ -63,7 +63,7 @@ export function GitMemoryStatus() {
       : state?.status === "last-copy"
         ? t`Working from the last copy`
         : state?.status === "quarantined"
-          ? t`Repository history changed. Review the saved copy before continuing.`
+          ? t`Repository history changed, so shared notes can't be saved. Move memory to Built-in, review the repository, then connect it again.`
           : state?.status === "pending"
             ? t`Saved locally. Sync pending.`
             : null;

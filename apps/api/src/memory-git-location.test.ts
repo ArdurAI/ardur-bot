@@ -11,6 +11,7 @@ const fixtureStores = vi.hoisted(() => ({
   source: { version: 1, documents: [] } as MemoryBundle,
   target: { version: 1, documents: [] } as MemoryBundle,
   fetch: vi.fn(),
+  startOver: vi.fn(),
   writes: vi.fn(),
 }));
 vi.mock("@ardurbot/adapters", async (original) => {
@@ -18,6 +19,7 @@ vi.mock("@ardurbot/adapters", async (original) => {
   return {
     ...actual,
     configuredGitStore: async () => ({
+      startOver: fixtureStores.startOver,
       startSession: fixtureStores.fetch,
       syncState: async () => fixtureStores.state,
     }),
@@ -172,6 +174,30 @@ describe("Git Settings preview and connection", () => {
           connectionId: preview.connectionId,
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    } finally {
+      await f.dispose();
+    }
+  });
+  it("explains a rewritten repository and connects it again only once memory lives elsewhere", async () => {
+    const f = await fixture();
+    try {
+      const preview = await changeGitMemoryLocation(f.deps, f.actor, f.input);
+      expect(fixtureStores.startOver).toHaveBeenCalledOnce();
+      const { credential: _credential, ...input } = f.input;
+      await changeGitMemoryLocation(f.deps, f.actor, {
+        ...input,
+        connectionId: preview.connectionId,
+        expectedHash: preview.hash,
+      });
+      fixtureStores.startOver.mockClear();
+      fixtureStores.state = { status: "quarantined" };
+      await expect(
+        changeGitMemoryLocation(f.deps, f.actor, { ...input, expectedGeneration: 1 }),
+      ).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+        message: expect.stringContaining("Move memory to Built-in"),
+      });
+      expect(fixtureStores.startOver).not.toHaveBeenCalled();
     } finally {
       await f.dispose();
     }

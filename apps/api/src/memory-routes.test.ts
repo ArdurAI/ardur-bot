@@ -1,3 +1,4 @@
+import { MemoryRepositoryChangedError } from "@ardurbot/adapter-kit";
 import type { Actor } from "@ardurbot/contracts";
 import { RuntimePinError } from "@ardurbot/contracts";
 import type { JournalDocument } from "@ardurbot/memory";
@@ -44,6 +45,17 @@ it("serializes a typed locality denial as the safe existing problem", async () =
     data: { code: "locality-denied" },
   });
   expect(JSON.stringify(payload)).not.toContain("untrusted provider detail");
+});
+
+it("tells people how to continue after a repository was rewritten", async () => {
+  await expect(
+    memoryRpc(async () => {
+      throw new MemoryRepositoryChangedError();
+    }),
+  ).rejects.toMatchObject({
+    code: "PRECONDITION_FAILED",
+    message: expect.stringContaining("Move memory to Built-in"),
+  });
 });
 
 async function fixture(prisma: unknown = {}) {

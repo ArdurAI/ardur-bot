@@ -118,6 +118,33 @@ describe("atomic memory location migration", () => {
       await f.dispose();
     }
   });
+  it("moves notes from an older export, which name no kind, back to built-in memory", async () => {
+    const f = await fixture();
+    try {
+      const input = { location: "obsidian" as const, folder: f.folder, expectedGeneration: 0 };
+      const preview = await changeMemoryLocation(f.deps, f.actor, input);
+      await changeMemoryLocation(f.deps, f.actor, { ...input, expectedHash: preview.hash });
+      const vault = await selectDocumentStore(f.tx, f.config(), f.deps.dataDir);
+      const { kind: _kind, ...revision } = (await vault.exportBundle(f.access)).documents[0]!
+        .revisions[0]!;
+      const older = { ...revision, documentId: "older-note", path: "older-note.md" };
+      await vault.importBundle(
+        { version: 1, documents: [{ id: "older-note", revisions: [older] }] },
+        { status: "delivered", provider: null, generation: 1 },
+        f.access,
+      );
+      const back = { location: "postgres" as const, expectedGeneration: 1 };
+      const returning = await changeMemoryLocation(f.deps, f.actor, back);
+      const moved = await changeMemoryLocation(f.deps, f.actor, {
+        ...back,
+        expectedHash: returning.hash,
+      });
+      expect(moved.config).toMatchObject({ documentStore: "postgres", generation: 2 });
+      expect(f.database.documents.get("older-note")?.content).toBe(older.content);
+    } finally {
+      await f.dispose();
+    }
+  });
   it("previews without writing, verifies history and hashes, retains the source and returns from the vault", async () => {
     const f = await fixture();
     try {
