@@ -107,6 +107,32 @@ it("looks again until a computer has finished its change", async () => {
     vi.useRealTimers();
   }
 });
+it("waits for a slow answer before it looks again", async () => {
+  vi.useFakeTimers();
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const answer = (state: ComputerStatus["state"]) => [
+    { botId: "bot", name: "Builder", status: { ...status, state } },
+  ];
+  api.list
+    .mockResolvedValueOnce(answer("booting"))
+    .mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(answer("running")), 8000)),
+    );
+  try {
+    await act(async () => root.render(<ComputerProfilesSettings />));
+    expect(element.textContent).toContain("Starting");
+    await act(async () => vi.advanceTimersByTimeAsync(10_900));
+    expect(api.list).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(element.textContent).toContain("Running");
+  } finally {
+    await act(async () => root.unmount());
+    api.list.mockImplementation(async () => []);
+    vi.useRealTimers();
+  }
+});
 it("does not request recreation until the profile confirmation is accepted", async () => {
   const element = document.createElement("div");
   document.body.append(element);

@@ -90,9 +90,24 @@ export function ComputerProfilesSettings() {
   const changing = computers.some(({ status }) => ["booting", "suspending"].includes(status.state));
   useEffect(() => {
     if (!changing) return;
-    // A failed look keeps the last known state; the next one follows shortly.
-    const timer = setInterval(() => void refresh().catch(() => undefined), 3000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    let active = true;
+    // Each look waits for the one before it: a newer request makes a slow answer count for nothing.
+    // A failed look keeps the last known state.
+    const lookLater = () => {
+      timer = setTimeout(() => {
+        void refresh()
+          .catch(() => undefined)
+          .then(() => {
+            if (active) lookLater();
+          });
+      }, 3000);
+    };
+    lookLater();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [changing]);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">
