@@ -117,6 +117,7 @@ describe("TeamChatBridge start cancellation", () => {
       prisma: {
         bot: { findFirst: blockedFindFirst },
         externalMessage: { findMany: vi.fn(), updateMany: vi.fn() },
+        delegation: { findMany: vi.fn(async () => []) },
         run: { findMany: vi.fn(async () => []) },
       } as unknown as PrismaClient,
       events: { sendUserMessage: vi.fn() },
@@ -170,6 +171,7 @@ describe("TeamChatBridge start cancellation", () => {
             findMany,
             updateMany: vi.fn(async () => ({ count: 0 })),
           },
+          delegation: { findMany: vi.fn(async () => []) },
           run: { findMany: vi.fn(async () => []) },
         } as unknown as PrismaClient,
         events: { sendUserMessage: vi.fn() },

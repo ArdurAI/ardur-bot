@@ -412,6 +412,7 @@
       if (attached) document.getElementById("mode-new").checked = true;
       saveWhenReady = state.resume === true && selectedMode() === "new";
       syncPanels();
+      if (!stackPolling) setBusy(false);
       if (state.error) setStatus(state.error, "error");
       if (attached) {
         renderStack(stack);
