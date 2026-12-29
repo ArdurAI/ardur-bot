@@ -190,39 +190,42 @@ function isSecretEntry(holder: unknown, key: string): boolean {
   return [name, label, header].some((item) => typeof item === "string" && isSecretName(item));
 }
 
+/** Hides the value after its name, unless it is a command that will run: `--token "$(…)"`. */
+function hideValue(match: string, name: string): string {
+  return /^[^']*(?:[$<]\(|`)/.test(match.slice(name.length)) ? match : `${name}[redacted]`;
+}
+
+/** A hidden value ends where the next command starts; `a --token x;b` must still show `b`. */
 function redactApprovalText(value: string, secrets: string[]): string {
   const redacted = redactSecrets(value, secrets)
-    .replace(
-      /(\bauthorization["']?\s*[:=]\s*["']?)(?:(?:digest|hawk|aws4-hmac-sha256)\b[^\n]*|(?:[\w-]+[ \t]+)?[^\s"']+)/gi,
-      "$1[redacted]",
-    )
-    .replace(/((?<![\w-])x-[\w-]*(?:auth|key)[\w-]*\s*:\s*)[^\s"']+/gi, "$1[redacted]")
-    .replace(
-      /((?<![\w-])(?:[\w-]*[_-])?(?:pass|pwd|pin|otp|accountkey)=)[^\s"';&|]+/gi,
-      "$1[redacted]",
-    )
+    .replace(/(\bauthorization["']?\s*[:=]\s*["']?)(?:[\w-]+[ \t]+)?[^\s"';&|]+/gi, hideValue)
+    .replace(/((?<![\w-])x-[\w-]*(?:auth|key)[\w-]*\s*:\s*)[^\s"';&|]+/gi, hideValue)
+    .replace(/((?<![\w-])(?:[\w-]*[_-])?(?:pass|pwd|pin|otp|accountkey)=)[^\s"';&|]+/gi, hideValue)
     .replace(/(\/bot)\d{6,}:[\w-]{20,}/g, "$1[redacted]")
     .replace(/\b(?:glpat-|[sr]k_live_|npm_|AIza)[\w-]{10,}/g, "[redacted]")
-    .replace(/Bearer\s+\S+/gi, "[redacted]")
-    .replace(/([?&](?:[\w-]*signature|sig)=)[^&\s"']+/gi, "$1[redacted]")
-    .replace(/([?&]key=)[^&\s"']{16,}/gi, "$1[redacted]")
+    .replace(/Bearer\s+[^\s"';&|]+/gi, "[redacted]")
+    .replace(/([?&](?:[\w-]*signature|sig)=)[^\s"';&|]+/gi, hideValue)
+    .replace(/([?&]key=)[^\s"';&|]{16,}/gi, hideValue)
     .replace(
-      /(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^\s"']+/gi,
-      "$1[redacted]",
+      /(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^\s"';&|]+/gi,
+      hideValue,
     )
     .replace(
       /(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bsk-[A-Za-z0-9_-]{8,}|(?<![\w-])(?=[\w-]*\beyJ[\w-])[\w-]+\.[\w-]+\.[\w-]+/g,
       "[redacted]",
     )
     .replace(
-      /(?<![\w-])((?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)/gi,
-      "$1[redacted]",
+      /(?<![\w-])((?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}&|]+)/gi,
+      hideValue,
     )
     .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[redacted]@")
     .replace(/(:\/\/)[^/\s@:]*:[^/\s@]+@/g, "$1[redacted]@");
   // Without the names of what is already hidden: the next word is not their value.
   const rest = redacted
-    .replace(/(?<![\w-])[\w-]+["']?(?:\s*[:=]\s*["']?|\s+|)\[redacted\]/g, "")
+    .replace(
+      /(?<![\w-])[\w-]+["']?(?:\s*[:=]\s*["']?|\s+|)(?:\[redacted\]|["']?\$\([^)]*\)?["']?|`[^`]*`?)/g,
+      "",
+    )
     .replaceAll("[redacted]", "");
   return looksLikeChatSecret(rest) ? "[redacted]" : redacted;
 }
@@ -237,14 +240,14 @@ function redactApprovalArgument(value: string, secrets: string[], previous?: unk
     : redactApprovalText(value, secrets);
 }
 
-/** Without the `;`, `|` or `&` that ends a command, so that two commands do not look like one. */
-const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+?(?=[;|&]{0,2}(?:\s|$)))`;
+const GAP = String.raw`(?:[ \t]|\\\n)`;
+const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|(?:\\.|[^\s;&|\\])+)`;
 const SECRET_FLAG = new RegExp(
-  String.raw`(?<![\w-])(--?(?!max-tokens)(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key)|(?:[\w-]*-)?(?:pin|otp|pass|pwd)(?![\w-]))[\w-]+)(?:\s*=\s*|\s+)${VALUE}`,
+  String.raw`(?<![\w-])(--?(?!max-tokens)(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key)|(?:[\w-]*-)?(?:pin|otp|pass|pwd)(?![\w-]))[\w-]+(?:=|${GAP}+))${VALUE}`,
   "gi",
 );
 const USER_FLAG = new RegExp(
-  String.raw`(?<![\w-])((?:-u|--user|--proxy-user)(?:\s*=\s*|\s+|))${VALUE}`,
+  String.raw`(?<![\w-])((?:-u|--user|--proxy-user)(?:=|${GAP}+|))${VALUE}`,
   "g",
 );
 const SHORT_PASSWORD_FLAG = new RegExp(
@@ -260,11 +263,11 @@ function isSignIn(value: string): boolean {
 /** A command is one string here, so a flag's value has no name of its own. */
 function redactCommandFlags(value: string): string {
   return value
-    .replace(SECRET_FLAG, "$1 [redacted]")
+    .replace(SECRET_FLAG, hideValue)
     .replace(USER_FLAG, (match, flag: string) =>
-      isSignIn(match.slice(flag.length)) ? `${flag}[redacted]` : match,
+      isSignIn(match.slice(flag.length)) ? hideValue(match, flag) : match,
     )
-    .replace(SHORT_PASSWORD_FLAG, "$1[redacted]");
+    .replace(SHORT_PASSWORD_FLAG, hideValue);
 }
 
 function redactText(value: string, secrets: string[]): string {

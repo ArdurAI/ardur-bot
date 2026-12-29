@@ -451,7 +451,7 @@ describe("arguments the card has no words for", () => {
     ["tool --password placeholder --force", "tool --password [redacted] --force"],
     ["tool --password 'place holder' go", "tool --password [redacted] go"],
     ['tool --db-password "place \\" holder"', "tool --db-password [redacted]"],
-    ["tool --api-key=placeholder run", "tool --api-key [redacted] run"],
+    ["tool --api-key=placeholder run", "tool --api-key=[redacted] run"],
     ["tool -token placeholder", "tool -token [redacted]"],
     ["curl -u me:placeholder https://example.test", "curl -u [redacted] https://example.test"],
     ["docker run -u 1000 --user root tea", "docker run -u 1000 --user root tea"],
@@ -584,7 +584,7 @@ describe("arguments the card has no words for", () => {
   it("keeps the end of a command visible after a hidden value", () => {
     const command = "a --password one; b -u me:two && c --token three|d;";
     expect(buildApprovalAskBlock("effect", "shell", { command }, []).detail).toBe(
-      "command: a --password [redacted]; b -u [redacted] && c --token [redacted];",
+      "command: a --password [redacted]; b -u [redacted] && c --token [redacted]|d;",
     );
     expect(buildApprovalAskBlock("effect", "shell", { command: "a -u me:two; b" }, []).detail).toBe(
       "command: a -u [redacted]; b",
@@ -601,6 +601,29 @@ describe("arguments the card has no words for", () => {
     const options = integration("Create an item.");
     const { detail } = buildApprovalAskBlock("effect", "tool", args, [], options);
     expect(detail).toContain(`\n${line}`);
+  });
+  it.each([
+    "a --token x;reboot",
+    "a --token x|reboot",
+    "a --token x&reboot",
+    "a --token\nreboot",
+    'a --token "$(reboot)"',
+    "a --token $(reboot)",
+    "a --token `reboot`",
+    "a -u me:`reboot`",
+    "a -u me:x;reboot",
+    "mysql -px;reboot",
+    "TOKEN=x;reboot",
+    "TOKEN=x&reboot",
+    "DB_PASS=x|reboot",
+    'password="$(reboot)" a',
+    "echo Authorization: Basic x;reboot",
+    "echo Bearer x;reboot",
+    "echo X-Auth: x;reboot",
+    "echo ?sig=x;reboot",
+  ])("shows the second command in %j", (command) => {
+    for (const args of [{ command }, { list: [command] }])
+      expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
   });
   it("does not let a secret field blank out a command", () => {
     const command = "rm -r /data";
