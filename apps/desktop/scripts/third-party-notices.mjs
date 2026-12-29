@@ -127,15 +127,20 @@ async function readPackage(root, directory) {
 /**
  * @param {object[]} metafiles esbuild metafiles of the bundles that are shipped
  * @param {string} root the directory the metafile paths are relative to
- * @param {{ knownWithoutText?: readonly string[] }} [options] package names already known to
- *   ship no licence text; any other package without one fails, so a new one cannot slip in
+ * @param {{ knownWithoutText?: readonly string[], acceptedLicences?: readonly string[] }} [options]
+ *   knownWithoutText: package names already known to ship no licence text; any other package
+ *   without one fails, so a new one cannot slip in. acceptedLicences: the declared licence
+ *   expressions that may be bundled; a package declaring anything else fails, so a new
+ *   dependency or a changed licence is noticed.
  * @returns {Promise<{ text: string, packages: number, withoutLicenceFile: string[] }>}
  */
 export async function thirdPartyNotices(metafiles, root, options = {}) {
   const byId = new Map();
+  const declarations = [];
   for (const directory of bundledPackageDirectories(metafiles)) {
     const found = await readPackage(root, directory);
     const id = `${found.name}@${found.version}`;
+    declarations.push({ id, licence: found.licence });
     // The same package version can be installed in more than one place; one entry is enough.
     if (!byId.has(id)) byId.set(id, found);
   }
@@ -165,6 +170,24 @@ export async function thirdPartyNotices(metafiles, root, options = {}) {
       const group = groups.get(key) ?? { text, labels: [] };
       if (!group.labels.includes(label)) group.labels.push(label);
       groups.set(key, group);
+    }
+  }
+
+  if (options.acceptedLicences) {
+    const accepted = new Set(options.acceptedLicences);
+    // Every installed copy is checked: two copies of one version can declare different terms.
+    const refused = [
+      ...new Set(
+        declarations
+          .filter(({ licence }) => !licence || !accepted.has(licence))
+          .map(({ id, licence }) => `${id} (${licence ?? "none declared"})`),
+      ),
+    ].sort();
+    if (refused.length) {
+      throw new Error(
+        `These bundled packages declare a licence that is not on the accepted list: ${refused.join(", ")}. ` +
+          "Read the terms, then add the expression to the list if the package may be shipped.",
+      );
     }
   }
 

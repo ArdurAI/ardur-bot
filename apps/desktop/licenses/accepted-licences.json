@@ -1,0 +1,15 @@
+{
+  "note": "Licences, exactly as bundled packages declare them, that the desktop service bundles may contain. A bundled package that declares anything else, or nothing, fails the desktop build: read its terms, then add the expression here if it may be shipped.",
+  "licences": [
+    "(Apache-2.0 AND BSD-3-Clause)",
+    "(BSD-3-Clause OR GPL-2.0)",
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Unlicense"
+  ]
+}

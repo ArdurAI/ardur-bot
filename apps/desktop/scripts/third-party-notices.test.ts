@@ -153,6 +153,54 @@ describe("third-party notices", () => {
     expect(listed.withoutLicenceFile).toEqual(["c@3.0.0"]);
   });
 
+  it("refuses a declared licence that is not on the accepted list", async () => {
+    const root = await fixture({
+      "node_modules/a": {
+        "package.json": manifest({ name: "a", version: "1.0.0", license: "MIT" }),
+        LICENSE: "Text of a.",
+      },
+      "node_modules/g": {
+        "package.json": manifest({ name: "g", version: "2.0.0", license: "GPL-3.0" }),
+        LICENSE: "Text of g.",
+      },
+      "node_modules/n": {
+        "package.json": manifest({ name: "n", version: "3.0.0" }),
+        LICENSE: "Text of n.",
+      },
+    });
+    const only = (name: string) => [metafile({ [`node_modules/${name}/index.js`]: 1 })];
+    const options = { acceptedLicences: ["MIT"] };
+    expect((await thirdPartyNotices(only("a"), root, options)).packages).toBe(1);
+    await expect(thirdPartyNotices(only("g"), root, options)).rejects.toThrow("g@2.0.0 (GPL-3.0)");
+    // A second copy of the same version with other terms is not hidden by the first.
+    const twoCopies = await fixture({
+      "node_modules/.pnpm/one/node_modules/e": {
+        "package.json": manifest({ name: "e", version: "1.0.0", license: "MIT" }),
+        LICENSE: "Text of e.",
+      },
+      "node_modules/.pnpm/two/node_modules/e": {
+        "package.json": manifest({ name: "e", version: "1.0.0", license: "GPL-3.0" }),
+        LICENSE: "Other text of e.",
+      },
+    });
+    await expect(
+      thirdPartyNotices(
+        [
+          metafile({
+            "node_modules/.pnpm/one/node_modules/e/index.js": 1,
+            "node_modules/.pnpm/two/node_modules/e/index.js": 1,
+          }),
+        ],
+        twoCopies,
+        options,
+      ),
+    ).rejects.toThrow("e@1.0.0 (GPL-3.0)");
+    // A licence text without a declared licence still needs a person to read it.
+    await expect(thirdPartyNotices(only("n"), root, options)).rejects.toThrow(
+      "n@3.0.0 (none declared)",
+    );
+  });
+
   it("refuses a bundled package with no licence file and no declared licence", async () => {
     const root = await fixture({
       "node_modules/unknown": { "package.json": manifest({ name: "unknown", version: "0.1.0" }) },

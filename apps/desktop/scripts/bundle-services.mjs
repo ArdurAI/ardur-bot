@@ -320,8 +320,12 @@ export async function bundleServices() {
   const known = JSON.parse(
     await readFile(path.join(desktopDir, "licenses", "no-licence-text.json"), "utf8"),
   );
+  const accepted = JSON.parse(
+    await readFile(path.join(desktopDir, "licenses", "accepted-licences.json"), "utf8"),
+  );
   const notices = await thirdPartyNotices(metafiles, repoRoot, {
     knownWithoutText: known.packages,
+    acceptedLicences: accepted.licences,
   });
   await writeFile(path.join(servicesDir, THIRD_PARTY_NOTICES_FILE), notices.text);
   return { servicesDir, externals: [...externals].sort(), noticePackages: notices.packages };
