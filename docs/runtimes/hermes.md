@@ -179,6 +179,15 @@ supplies to a turn. Changing that byte limit does not change the model's capacit
 An estimate is not proof of actual capacity; set the provider's documented limit
 if it differs. No provider, model, effort, source pin or runtime fallback changes.
 
+## Known problems
+
+- **Z.AI GLM coding-plan connections do not answer under Hermes.** A Hermes bot on such a
+  connection stops with "Hermes's model request failed. Check the connection in Settings,
+  under Models, and try again." The request reaches the provider relay and comes back as a
+  provider error. Until
+  [issue 162](https://github.com/ArdurAI/ardur-bot/issues/162) is closed, run that connection
+  on the built-in runtime.
+
 ## Failure recovery
 
 Only confirmed safe causes receive a specific sentence. An unknown startup
