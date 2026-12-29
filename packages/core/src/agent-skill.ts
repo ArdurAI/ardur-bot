@@ -38,7 +38,7 @@ export type SkillRecord = SkillCatalogEntry & {
   content: string;
 };
 
-const FORCE_SKILL_PREFIX = /^(?:\/|use\s+skill:\s*)(.+?)(?:\n|$)/i;
+const FORCE_SKILL_PREFIX = /^(\/|use\s+skill:\s*)(.+?)(?:\n|$)/i;
 const ROUTINE_SKILL_STOP = new Set([
   "then",
   "and",
@@ -159,7 +159,7 @@ export function extractForcedSkillName(
   const text = prompt.trimStart();
   const match = FORCE_SKILL_PREFIX.exec(text);
   if (!match) return null;
-  const typed = text.slice(match[0].indexOf(match[1]!)).replace(/^[/\s]+/, "");
+  const typed = text.slice(match[1]!.length).replace(/^[/\s]+/, "");
   const known = knownNames
     .map((name) => name.trim())
     .filter((name) => {
@@ -168,7 +168,7 @@ export function extractForcedSkillName(
     })
     .sort((a, b) => b.length - a.length)[0];
   if (known) return { name: known, rest: typed.slice(known.length).replace(/^[,.!?]?\s*/, "") };
-  const name = (match[1] ?? "").trim().replace(/^\/+/, "").trim();
+  const name = (match[2] ?? "").trim().replace(/^\/+/, "").trim();
   if (!name || name.length > 80) return null;
   // Avoid treating `/` settings actions as skills.
   if (/^(chat\s+settings|settings:)/i.test(name)) return null;

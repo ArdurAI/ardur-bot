@@ -4,6 +4,7 @@ import { consolidateLearning } from "./learning-consolidation.js";
 import {
   learnedSkillStale,
   possibleLearningRegression,
+  routineUsesSkill,
   runLearningCurator,
   saveCuratorProposal,
 } from "./learning-curator.js";
@@ -196,4 +197,12 @@ it("a deterministic pass records a content-free report and never touches the mod
       completedAt: expect.any(Date),
     },
   });
+});
+
+it("links a routine to the skill it calls, not to a shorter name inside it", () => {
+  const catalog = ["Fold", "Fold napkins"];
+  expect(routineUsesSkill("/Fold napkins for six", "Fold napkins", catalog)).toBe(true);
+  expect(routineUsesSkill("/Fold napkins for six", "Fold", catalog)).toBe(false);
+  expect(routineUsesSkill("/Fold the towels", "Fold", catalog)).toBe(true);
+  expect(routineUsesSkill("Then @Fold the towels", "Fold", catalog)).toBe(true);
 });

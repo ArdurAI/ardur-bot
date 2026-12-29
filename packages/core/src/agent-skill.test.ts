@@ -36,6 +36,20 @@ describe("built-in skill merging", () => {
     }
     expect(mergeBuiltinSkills([builtin], [])).toEqual([builtin]);
   });
+
+  it("expands a skill whose name is part of the prefix only once", () => {
+    const skill = {
+      id: "use",
+      name: "Use",
+      description: "Use it",
+      content: "Use instructions",
+      source: "user" as const,
+      readOnly: false,
+    };
+    const once = expandSkillReferencesInPrompt("/Use this for tea", [skill]);
+    expect(once).toBe("Use skill: Use\n\nUse instructions\n\nthis for tea");
+    expect(expandSkillReferencesInPrompt(once, [skill])).toBe(once);
+  });
 });
 
 const SAMPLE = `---

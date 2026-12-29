@@ -8,6 +8,7 @@ import {
 } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
+import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.js";
 import { proposalView } from "./learning-apply.js";
 import { consolidateLearning } from "./learning-consolidation.js";
 import { learningMember } from "./learning-grants.js";
@@ -161,6 +162,13 @@ export async function saveCuratorProposal(
     }),
   );
 }
+/** Whether a routine calls this skill. The catalog decides between names that contain each other. */
+export function routineUsesSkill(prompt: string, name: string, catalog: readonly string[]) {
+  return [
+    ...extractRoutineSkillMentions(prompt, [name]),
+    extractForcedSkillName(prompt, [...catalog, name])?.name,
+  ].some((found) => found?.toLowerCase() === name.trim().toLowerCase());
+}
 export async function runLearningCurator(
   deps: LearningReviewDependencies,
   actor: Identity,
@@ -193,6 +201,11 @@ export async function runLearningCurator(
     const skills = await deps.prisma.agentSkill.findMany({
       where: { ...actor, origin: "learned" },
     });
+    const usable = await deps.prisma.agentSkill.findMany({
+      where: { ...actor, enabled: true },
+      select: { name: true },
+    });
+    const catalog = [...BUILTIN_AGENT_SKILLS, ...usable].map((skill) => skill.name);
     const routines = await deps.prisma.routine.findMany({
       where: actor,
       select: { botId: true, prompt: true },
@@ -211,10 +224,7 @@ export async function runLearningCurator(
       const routineLinked = routines.some(
         (r) =>
           (!skill.botId || r.botId === skill.botId) &&
-          [
-            ...extractRoutineSkillMentions(r.prompt, [skill.name]),
-            extractForcedSkillName(r.prompt, [skill.name])?.name,
-          ].some((n) => n?.toLowerCase() === skill.name.toLowerCase()),
+          routineUsesSkill(r.prompt, skill.name, catalog),
       );
       const stale = learnedSkillStale(
         {
