@@ -227,10 +227,12 @@ export default function IdePage() {
       className="flex h-full min-h-0 flex-col bg-background text-foreground"
       data-testid="ide-page"
     >
-      <header className="app-drag flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
+      {/* On a phone-width screen the row is wider than the window: the title repeats the
+          selected tab, so it gives way first, and the actions scroll within their own space. */}
+      <header className="app-drag flex h-12 shrink-0 items-center gap-2 border-b border-border px-2 sm:gap-3 sm:px-3">
         <WindowChrome navigation />
-        <h1 className="text-sm font-medium">{t`IDE`}</h1>
-        <div className="app-no-drag ml-auto flex gap-1">
+        <h1 className="sr-only text-sm font-medium sm:not-sr-only">{t`IDE`}</h1>
+        <div className="app-no-drag ml-auto flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
           <Button
             variant="ghost"
             size="sm"
