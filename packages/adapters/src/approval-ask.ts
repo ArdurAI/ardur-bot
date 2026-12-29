@@ -203,7 +203,7 @@ const SECRET_FLAG = new RegExp(
   "gi",
 );
 const USER_FLAG = new RegExp(
-  String.raw`(?<![\w-])((?:-u|--user|--proxy-user)\s*=?\s*)${VALUE}`,
+  String.raw`(?<![\w-])((?:-u|--user|--proxy-user)(?:\s*=\s*|\s+|))${VALUE}`,
   "g",
 );
 const SHORT_PASSWORD_FLAG = new RegExp(
@@ -227,9 +227,12 @@ function redactText(value: string, secrets: string[]): string {
 
 /** Array order, primitive entries and nested payloads are consequential, not summary prose. */
 function arrayApprovalDetail(args: Record<string, unknown>, secrets: string[]): string | undefined {
-  if (!containsArray(args)) return undefined;
-  const json = JSON.stringify(
-    args,
+  return containsArray(args) ? `Arguments:\n${redactedJson(args, secrets)}` : undefined;
+}
+
+function redactedJson(value: unknown, secrets: string[]): string {
+  return JSON.stringify(
+    value,
     function (this: unknown, key: string, value: unknown) {
       if (key && typeof value !== "boolean" && isSecretEntry(this, key)) return "[redacted]";
       if (key && CARD_NUMBER.test(plainName(key))) return maskedCard(value) ?? value;
@@ -244,7 +247,6 @@ function arrayApprovalDetail(args: Record<string, unknown>, secrets: string[]): 
     },
     2,
   );
-  return `Arguments:\n${json}`;
 }
 
 function maskedCard(value: unknown): string | undefined {
@@ -298,7 +300,7 @@ function listArguments(
             redactText(String(item), secrets),
         );
       else if (Object.keys(item).length === 0) add(here, "{}");
-      else if (here.length > 10) add(here, redactText(JSON.stringify(item), secrets));
+      else if (here.length > 10) add(here, redactedJson(item, secrets));
       else walk(item as Record<string, unknown>, here);
     }
   }
@@ -324,7 +326,7 @@ function integrationWritePreview(
   secrets: string[],
 ) {
   const unmarked = (value: string) => value.replace(/[\\`*_[\]]/g, "").trim();
-  const plain = (value: string) => unmarked(redactText(value, secrets).replace(/<[^>]*>/g, ""));
+  const plain = (value: string) => unmarked(redactText(value, secrets).replace(/<[^<>]*>/g, ""));
   const description =
     plain(integration.description)
       .split(/\n|(?<=[.!?])\s/)[0]
@@ -433,7 +435,7 @@ function describeIntegrationAction(
     integration.description.trim().split(/\n|(?<=[.!?])\s/)[0] ||
     integration.toolId.replace(/[_-]+/g, " ");
   const plain = description
-    .replace(/<[^>]*>/g, "")
+    .replace(/<[^<>]*>/g, "")
     .replace(/[\\`*_[\]#]/g, "")
     .replace(/\s+/g, " ")
     .replace(/[.!?]+$/, "");

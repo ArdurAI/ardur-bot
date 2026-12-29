@@ -556,6 +556,30 @@ describe("arguments the card has no words for", () => {
       expect(performance.now() - start).toBeLessThan(1000);
     },
   );
+  it.each(["-u", "--token", "mysql", "sshpass -p", "authorization", "password", "<"])(
+    "reads %j with a very long rest quickly",
+    (start) => {
+      for (const rest of [" ", "\n", "<", "a"])
+        for (const options of [undefined, integration("Create an item.")]) {
+          const began = performance.now();
+          const text = start + rest.repeat(100_000);
+          buildApprovalAskBlock("effect", "tool", { command: text, title: text }, [], options);
+          expect(performance.now() - began).toBeLessThan(1000);
+        }
+    },
+  );
+  it("hides secrets in deeply nested values", () => {
+    let args: Record<string, unknown> = {
+      userPin: 4711,
+      card_number: 4111111111111111,
+      tea: "green",
+    };
+    for (let depth = 0; depth < 14; depth++) args = { deeper: args };
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail).toContain('"userPin": "[redacted]"');
+    expect(detail).toContain('"card_number": "[card ending 1111]"');
+    expect(detail).toContain('"tea": "green"');
+  });
   it("limits the whole list and says how much is left out", () => {
     const args = Object.fromEntries(
       Array.from({ length: 300 }, (_, index) => [`field${index}`, "x".repeat(990)]),
