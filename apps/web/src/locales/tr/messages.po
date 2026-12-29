@@ -8372,7 +8372,7 @@ msgid "Runs on"
 msgstr ""
 
 #: src/pages/RoutineEditor.tsx
-msgid "Runs when this bot receives a verified message from this provider."
+msgid "Runs when a person with a linked chat account writes to this bot."
 msgstr ""
 
 #: src/pages/group-model-control.tsx

@@ -303,9 +303,11 @@ export async function teamChatSenderCanWakeMessageRoutines(
  * for linked senders it reads as a normal message, for strangers nothing
  * happens (no oracle, no reply spam).
  */
-async function tryRedeemLinkCode(
-  deps: MessagingInboundDeps,
+export async function tryRedeemLinkCode(
+  deps: Pick<MessagingInboundDeps, "prisma" | "jobs">,
   event: MessagingInboundMessage,
+  /** The bot that answers here, whichever bot the code is for. */
+  teamBotId?: string,
 ): Promise<boolean> {
   const code = normalizeMessagingLinkCode(event.content);
   if (!code) return false;
@@ -316,15 +318,17 @@ async function tryRedeemLinkCode(
     dmThreadId: event.threadId,
   });
   if (!redeemed) return false;
-  const bot = await deps.prisma.bot.findUnique({
-    where: { id: redeemed.botId },
-    select: { name: true },
-  });
+  const nameOf = async (id: string) =>
+    (await deps.prisma.bot.findUnique({ where: { id }, select: { name: true } }))?.name ??
+    "your agent";
+  const name = await nameOf(redeemed.botId);
   await enqueueConfirmation(
     deps,
     { id: redeemed.identityId },
     redeemed.confirmationKey,
-    `Linked. Messages here now reach "${bot?.name ?? "your agent"}".`,
+    teamBotId && teamBotId !== redeemed.botId
+      ? `Linked to "${name}". Messages here still go to "${await nameOf(teamBotId)}".`
+      : `Linked. Messages here now reach "${name}".`,
   );
   return true;
 }
@@ -463,7 +467,7 @@ async function enqueueDeliverJob(deps: MessagingInboundDeps): Promise<void> {
 }
 
 async function enqueueConfirmation(
-  deps: MessagingInboundDeps,
+  deps: Pick<MessagingInboundDeps, "prisma" | "jobs">,
   identity: { id: string },
   key: string,
   body: string,

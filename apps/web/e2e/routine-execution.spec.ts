@@ -32,7 +32,7 @@ test("Slack message trigger uses the mounted messaging provider and persists", a
   const panel = page.getByTestId("side-panel");
   await expect(panel.getByText("Slack message", { exact: true })).toBeVisible();
   await expect(
-    panel.getByText("Runs when this bot receives a verified message from this provider."),
+    panel.getByText("Runs when a person with a linked chat account writes to this bot."),
   ).toBeVisible();
 
   const saved = page.waitForResponse(

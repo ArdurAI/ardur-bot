@@ -10,6 +10,7 @@ import {
   createMessagingInboundHandler,
   type MessagingInboundDeps,
   teamChatSenderCanWakeMessageRoutines,
+  tryRedeemLinkCode,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
 import { inboundDeliveryClientNonce, messagingWakeIdempotencyKey } from "./webhook-inbound.js";
@@ -1358,6 +1359,23 @@ describe("createMessagingInboundHandler linking", () => {
         body: 'Linked. Messages here now reach "Chief".',
       }),
     ]);
+  });
+
+  it("says which bot answers when the code is for another bot than the team bot", async () => {
+    const names: Record<string, string> = { "bot-web": "Chief", "bot-team": "Scout" };
+    const redeem = async (teamBotId: string) => {
+      const deps = createDeps({ identity: null, linkCode: { ...liveCode } });
+      deps.prisma.bot.findUnique = vi.fn(async ({ where }: { where: { id: string } }) => ({
+        name: names[where.id],
+      })) as never;
+      const event = { ...dmEvent, content: "abcd-2345" };
+      expect(await tryRedeemLinkCode(deps, event, teamBotId)).toBe(true);
+      return deps.outboundRows.map((row) => row.body);
+    };
+    expect(await redeem("bot-team")).toEqual([
+      'Linked to "Chief". Messages here still go to "Scout".',
+    ]);
+    expect(await redeem("bot-web")).toEqual(['Linked. Messages here now reach "Chief".']);
   });
 
   it("ignores expired codes without an oracle reply", async () => {
