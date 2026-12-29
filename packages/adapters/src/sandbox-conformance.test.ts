@@ -198,16 +198,21 @@ describe("sandbox conformance", () => {
     const computer = await desktop.provision({ botId: "abort", homePath: "/unused" }, ctx);
     const controller = new AbortController();
     const events: ProcessEvent[] = [];
-    setTimeout(() => controller.abort(), 25);
+    // Abort only a command that runs: before it starts, the refusal has other words.
+    const marker = path.join(computer.providerRef, "started");
+    const started = vi
+      .waitFor(() => readFileSync(marker), { timeout: 4_000, interval: 10 })
+      .finally(() => controller.abort());
 
     for await (const event of desktop.execute(
       computer,
-      { argv: ["bash", "-lc", "sleep 10"], timeoutMs: 5_000 },
+      { argv: ["bash", "-lc", "touch started; sleep 10"], timeoutMs: 5_000 },
       { ...ctx, signal: controller.signal },
     )) {
       events.push(event);
     }
 
+    await started;
     expect(events).toContainEqual({ type: "exit", code: 130 });
     expect(events).toContainEqual({ type: "stderr", data: "command aborted\n" });
 
