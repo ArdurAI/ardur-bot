@@ -155,6 +155,41 @@ describe("ChatSdkMessagingSurface inbound", () => {
     ]);
   });
 
+  it("asks for a group's name once and never waits long for it", async () => {
+    let answer!: (name: string) => void;
+    const fetchChannelName = vi.fn(() => new Promise<string>((resolve) => (answer = resolve)));
+    const { surface, events } = createSurface({
+      fetchChannelName,
+      enrichTeamRoom: () => ({ conversationKey: "C1" }),
+    });
+    const send = (id: string, threadId = `mock:C1:${id}`) =>
+      surface.handleWebhook("mock", webhookRequest({ threadId, id, text: "tea" }));
+    await send("1");
+    answer("#tea");
+    await send("2");
+    await send("3", "mock:Duser:1");
+    expect(events).toMatchObject([
+      { channelName: null },
+      { channelName: "#tea" },
+      { isDirect: true, channelName: null },
+    ]);
+    expect(fetchChannelName).toHaveBeenCalledOnce();
+  });
+
+  it("delivers a group message when the platform does not tell the name", async () => {
+    const { surface, events } = createSurface({
+      fetchChannelName: async () => {
+        throw new Error("missing_scope");
+      },
+    });
+    const response = await surface.handleWebhook(
+      "mock",
+      webhookRequest({ threadId: "mock:C1:9", id: "m-2", text: "tea" }),
+    );
+    expect(response?.status).toBe(200);
+    expect(events).toMatchObject([{ content: "tea", channelName: null }]);
+  });
+
   it("drops non-DM events for platforms without group support", async () => {
     const { surface, events } = createSurface({
       capabilities: { direct: true, groups: false, typing: false },

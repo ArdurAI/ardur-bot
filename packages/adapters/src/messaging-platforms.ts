@@ -105,13 +105,16 @@ export function messagingPlatformsFromEnv(
   }
 
   if (env.slackBotToken && env.slackSigningSecret) {
+    const adapter = createSlackAdapter({
+      botToken: env.slackBotToken,
+      signingSecret: env.slackSigningSecret,
+    });
     platforms.push({
       provider: "slack",
       capabilities: { direct: true, groups: true, typing: false },
-      adapter: createSlackAdapter({
-        botToken: env.slackBotToken,
-        signingSecret: env.slackSigningSecret,
-      }),
+      adapter,
+      fetchChannelName: async (threadId) =>
+        (await adapter.fetchChannelInfo(adapter.channelIdFromThreadId(threadId))).name ?? null,
       enrichTeamRoom: enrichSlackTeamRoom,
     });
   }

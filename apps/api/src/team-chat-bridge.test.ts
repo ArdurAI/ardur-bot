@@ -21,7 +21,7 @@ describe("team chat bridge", () => {
     const prompt = teamChatAmbientPrompt({
       provider: "slack",
       channelId: "G123",
-      channelName: "leadership",
+      channelName: "#leadership",
       rules: "Engage on launch risks.",
       messages: [{ senderName: "Pat", senderId: "U123", content: "Launch moved to Friday." }],
     });
