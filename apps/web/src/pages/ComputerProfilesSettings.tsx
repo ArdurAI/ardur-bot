@@ -86,6 +86,14 @@ export function ComputerProfilesSettings() {
       window.removeEventListener("fleet:changed", reload);
     };
   }, []);
+  // A rebuild goes on after the request is answered, so look again until no computer is on its way.
+  const changing = computers.some(({ status }) => ["booting", "suspending"].includes(status.state));
+  useEffect(() => {
+    if (!changing) return;
+    // A failed look keeps the last known state; the next one follows shortly.
+    const timer = setInterval(() => void refresh().catch(() => undefined), 3000);
+    return () => clearInterval(timer);
+  }, [changing]);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">
       {error ? (

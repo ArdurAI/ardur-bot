@@ -14,8 +14,16 @@ import { afterEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   engine: vi.fn(async () => ({ name: "docker", rootless: false })),
   configure: vi.fn(async () => ({})),
+  list: vi.fn(async (): Promise<unknown[]> => []),
+  connections: vi.fn(async () => []),
 }));
-vi.mock("../lib/rpc", () => ({ rpc: { computer: api } }));
+vi.mock("../lib/rpc", () => ({
+  rpc: {
+    computer: api,
+    me: async () => ({ sandboxProvider: "docker", isDeploymentOwner: true }),
+    host: { status: async () => ({ connected: false }) },
+  },
+}));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) =>
@@ -44,7 +52,11 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
-import { ComputerProfile, deploymentDefaultEngine } from "./ComputerProfilesSettings";
+import {
+  ComputerProfile,
+  ComputerProfilesSettings,
+  deploymentDefaultEngine,
+} from "./ComputerProfilesSettings";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -68,6 +80,33 @@ const status: ComputerStatus = {
   busyBotName: null,
   canUpdate: true,
 };
+it("looks again until a computer has finished its change", async () => {
+  vi.useFakeTimers();
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const answer = (state: ComputerStatus["state"]) => [
+    { botId: "bot", name: "Builder", status: { ...status, state } },
+  ];
+  api.list
+    .mockResolvedValueOnce(answer("suspending"))
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(answer("running"));
+  try {
+    await act(async () => root.render(<ComputerProfilesSettings />));
+    expect(element.textContent).toContain("Saving your workspace");
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(element.textContent).toContain("Saving your workspace");
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(element.textContent).toContain("Running");
+    expect(element.textContent).not.toContain("Saving your workspace");
+    await act(async () => vi.advanceTimersByTimeAsync(9000));
+    expect(api.list).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
 it("does not request recreation until the profile confirmation is accepted", async () => {
   const element = document.createElement("div");
   document.body.append(element);
