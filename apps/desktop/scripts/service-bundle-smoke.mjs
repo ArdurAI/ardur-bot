@@ -163,7 +163,7 @@ async function probeJsdom(servicesDir, env) {
   const output = await runNode(
     [
       "--import",
-      path.join(servicesDir, "services-loader.mjs"),
+      pathToFileURL(path.join(servicesDir, "services-loader.mjs")).href,
       "--input-type=module",
       "-e",
       JSDOM_PROBE,
@@ -180,7 +180,7 @@ async function migrate(adminUrl, databaseUrl) {
   const output = await runNode(
     [
       "--import",
-      tsxLoader,
+      pathToFileURL(tsxLoader).href,
       "--input-type=module",
       "-e",
       `import { ensureApplicationDatabase, applySqlMigrationsToDatabase } from ${JSON.stringify(migrateModule)};
@@ -207,7 +207,7 @@ async function migrate(adminUrl, databaseUrl) {
 function startService(entry, env, cwd) {
   const child = spawn(
     process.execPath,
-    ["--import", path.join(cwd, "services-loader.mjs"), entry],
+    ["--import", pathToFileURL(path.join(cwd, "services-loader.mjs")).href, entry],
     {
       cwd,
       env,

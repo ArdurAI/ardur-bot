@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, realpath, rm } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { filterHostEnvironment } from "@ardurbot/contracts/host-environment";
 import { hostRegistrationIdentityText } from "@ardurbot/contracts/host-registration-identity";
 import { GUARDED_DATA_DIR_CHILDREN } from "./desktop-guardrails.js";
@@ -120,7 +121,7 @@ export function hostServiceLaunch(options: {
       ? [path.join(options.resourcesPath, "host-service", "host-service.cjs")]
       : [
           "--import",
-          path.join(options.appPath, "../../node_modules/tsx/dist/loader.mjs"),
+          pathToFileURL(path.join(options.appPath, "../../node_modules/tsx/dist/loader.mjs")).href,
           path.join(options.appPath, "../host-service/src/index.ts"),
         ],
     options: {

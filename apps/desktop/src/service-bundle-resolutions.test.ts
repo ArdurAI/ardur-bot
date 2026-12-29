@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { copyExternals } from "../scripts/bundle-services.mjs";
 
@@ -72,7 +72,7 @@ it("ships each importer the dependency version it declared, through the services
     process.execPath,
     [
       "--import",
-      path.join(services, "services-loader.mjs"),
+      pathToFileURL(path.join(services, "services-loader.mjs")).href,
       "--input-type=module",
       "-e",
       'import a from "a"; import b from "b"; process.stdout.write(a + " " + b);',
@@ -101,9 +101,9 @@ it("resolves a shipped package once, without re-entering its own hook", async ()
     process.execPath,
     [
       "--import",
-      path.join(services, "services-loader.mjs"),
+      pathToFileURL(path.join(services, "services-loader.mjs")).href,
       "--import",
-      path.join(services, "count.mjs"),
+      pathToFileURL(path.join(services, "count.mjs")).href,
       "--input-type=module",
       "-e",
       'import solo from "solo"; process.stdout.write(solo + " " + globalThis.passes);',

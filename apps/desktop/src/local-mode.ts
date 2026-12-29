@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
@@ -146,6 +147,7 @@ export function migrationsDir(input: {
   return path.resolve(input.appPath, "..", "..", "packages", "db", "prisma", "migrations");
 }
 
+/** `--import` takes a module specifier: a Windows path such as `D:\x` is read as a URL with scheme `d:`. */
 export function localServiceLaunch(input: {
   service: ServiceName;
   packaged: boolean;
@@ -159,7 +161,7 @@ export function localServiceLaunch(input: {
       command: input.execPath,
       args: [
         "--import",
-        path.join(input.appPath, "../../node_modules/tsx/dist/loader.mjs"),
+        pathToFileURL(path.join(input.appPath, "../../node_modules/tsx/dist/loader.mjs")).href,
         path.join(input.appPath, "..", entry, "src", "index.ts"),
       ],
       nodePath: undefined,
@@ -175,7 +177,7 @@ export function localServiceLaunch(input: {
     command: input.execPath,
     args: [
       "--import",
-      path.join(services, "services-loader.mjs"),
+      pathToFileURL(path.join(services, "services-loader.mjs")).href,
       path.join(services, `${entry}.mjs`),
     ],
     nodePath: path.join(services, "modules"),

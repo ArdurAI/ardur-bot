@@ -5,6 +5,7 @@ import { chmod, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "no
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { MigrationApplyError, MigrationHistoryError } from "@ardurbot/db/migrate";
 import { isGuardedPath } from "@ardurbot/host-runtime/host-guardrails";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1163,7 +1164,7 @@ describe("packaged and unpackaged service launch", () => {
     const state = await controller.start();
     expect(state.phase).toBe("ready");
     const services = path.join("/fixture/resources", "services");
-    const loader = path.join(services, "services-loader.mjs");
+    const loader = pathToFileURL(path.join(services, "services-loader.mjs")).href;
     for (const entry of ["api.mjs", "worker.mjs"]) {
       const child = spawned.find((item) => item.args.at(-1) === path.join(services, entry));
       expect(child?.command).toBe("/fixture/electron");
@@ -1183,7 +1184,7 @@ describe("packaged and unpackaged service launch", () => {
     });
     expect(launch.args[0]).toBe("--import");
     expect(launch.args[1]).toBe(
-      path.join("/fixture/desktop", "../../node_modules/tsx/dist/loader.mjs"),
+      pathToFileURL(path.join("/fixture/desktop", "../../node_modules/tsx/dist/loader.mjs")).href,
     );
     expect(launch.args[2]).toBe(path.join("/fixture/desktop", "..", "worker", "src", "index.ts"));
     expect(launch.nodePath).toBeUndefined();
