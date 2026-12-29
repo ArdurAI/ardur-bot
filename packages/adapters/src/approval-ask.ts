@@ -315,7 +315,9 @@ function redactApprovalArgument(value: string, rules: Rules, previous?: unknown)
   const flag = typeof previous === "string" ? previous : "";
   return (/^(?:-u|--user|--proxy-user)$/.test(flag) && isSignIn(value)) ||
     (/^-/.test(flag) && !flag.includes("=") && isSecretName(flag.replace(/^-+/, "")))
-    ? hideInCommand(redactSecrets(value, rules.secrets))
+    ? rules.command
+      ? hideInCommand(redactSecrets(value, rules.secrets))
+      : "[redacted]"
     : redactApprovalText(value, rules);
 }
 
@@ -360,14 +362,22 @@ function redactedJson(value: unknown, rules: FieldRules): string {
             : item,
         );
       }
-      if (value && typeof value === "object")
+      if (value && typeof value === "object") {
+        const used = new Set<string>();
         return Object.fromEntries(
-          Object.entries(value).map(([name, item]) => [
+          Object.entries(value).map(([name, item]) => {
             // A command keeps its name, because the name decides how it is shown.
-            COMMAND_KEY.test(plainName(name)) ? name : redactSecrets(name, rules("").secrets),
-            item,
-          ]),
+            const shown = COMMAND_KEY.test(plainName(name))
+              ? name
+              : redactSecrets(name, rules("").secrets);
+            // Two hidden names look the same; the second must not replace the first argument.
+            let unique = shown;
+            for (let count = 2; used.has(unique); count++) unique = `(${count}) ${shown}`;
+            used.add(unique);
+            return [unique, item];
+          }),
         );
+      }
       // The entries of a list were already handled with the name of the list.
       return typeof value === "string" && !Array.isArray(this)
         ? redactText(value, rules(key))

@@ -694,6 +694,19 @@ describe("arguments the card has no words for", () => {
     const args = { password: "synthetic-value", "synthetic-value": 1, ids: [] };
     expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("synthetic");
   });
+  it("shows both arguments when their names are hidden", () => {
+    const args = {
+      password: "to_first",
+      token: "to_other",
+      to_first: "first@example.test",
+      to_other: "other@example.test",
+      list: ["--password", "a;placeholder"],
+    };
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail).toContain("first@example.test");
+    expect(detail).toContain("other@example.test");
+    expect(detail).not.toContain("placeholder");
+  });
   it("keeps the rules for a command whose name is given as a secret", () => {
     const args = { command: "TOKEN= reboot", token: "command", ids: [] };
     expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toContain("reboot");
