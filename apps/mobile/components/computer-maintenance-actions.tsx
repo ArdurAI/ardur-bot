@@ -5,6 +5,7 @@ import { rpc } from "../lib/api";
 import { computerUpdates } from "../lib/computer-updates";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 type Action = "recover" | "reset" | "update";
 
@@ -35,7 +36,7 @@ export function ComputerMaintenanceActions({
       else await computerUpdates.start(botId);
       await onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not update computer"));
+      setError(errorMessage(err, t("Could not update computer")));
     } finally {
       setPending(null);
     }

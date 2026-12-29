@@ -65,6 +65,7 @@ import { dismissThreadNotifications, resumeLiveNotifications } from "../lib/live
 import { native, useThemedStyles } from "../lib/native";
 import { previewSnippet } from "../lib/preview";
 import { registerPushToken } from "../lib/push";
+import { errorMessage } from "../lib/rpc-error";
 import { querySpaceSearch } from "../lib/search";
 import { mobileSearchDestination } from "../lib/search-destination";
 
@@ -151,7 +152,7 @@ export default function Home() {
       setMe(nextMe);
     } catch (err) {
       if (requestId !== inboxRequestId.current) return;
-      setError(err instanceof Error ? err.message : t("Could not load bots"));
+      setError(errorMessage(err, t("Could not load bots")));
     }
   }, []);
 
@@ -337,7 +338,7 @@ export default function Home() {
           : await selectInboxSpace(spaceId, refresh);
       if (!selected) throw new Error(t("Could not switch spaces"));
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("Could not switch spaces");
+      const message = errorMessage(err, t("Could not switch spaces"));
       setError(message);
       Alert.alert(message, t("Try again."));
     } finally {
@@ -370,10 +371,7 @@ export default function Home() {
         setError(t("Could not switch spaces"));
       }
     } catch (err) {
-      Alert.alert(
-        t("Could not delete space"),
-        err instanceof Error ? err.message : t("Try again."),
-      );
+      Alert.alert(t("Could not delete space"), errorMessage(err, t("Try again.")));
     } finally {
       spaceActionRef.current.busy = false;
       setSpaceBusy(false);
@@ -434,7 +432,7 @@ export default function Home() {
         scheduleFocusPrompt(bot.id, isFirstBot);
       })();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create bot"));
+      setError(errorMessage(err, t("Could not create bot")));
     } finally {
       creatingBotRef.current = false;
     }
