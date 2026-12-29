@@ -91,7 +91,11 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
       // then hold two of the caller's memberships, one per agent.
       agentByIdentity.size > 1 ? agentByIdentity.get(channel.identityId) : undefined,
       statusLabel[channel.status],
-      channel.memberCount === 1 ? t`1 person` : t`${channel.memberCount} people`,
+      channel.memberCount > 1
+        ? t`${channel.memberCount} people`
+        : channel.memberCount === 1
+          ? t`1 person`
+          : undefined,
     ]
       .filter(Boolean)
       .join(" · ");

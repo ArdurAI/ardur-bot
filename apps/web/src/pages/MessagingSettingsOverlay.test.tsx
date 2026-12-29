@@ -45,6 +45,7 @@ it("describes groups and connections in words", async () => {
   rpc.messaging.channels.list.mockResolvedValue([
     { ...group, id: "one", name: "Tea", memberCount: 1 },
     { ...group, id: "two", name: "Cups", memberCount: 3, status: "left" },
+    { ...group, id: "three", name: "Pots", memberCount: 0, status: "declined" },
   ]);
   const peer = { peerBotName: "Assistant", peerOwnerLabel: "Dana", status: "pending" };
   rpc.messaging.connections.list.mockResolvedValue([
@@ -56,6 +57,7 @@ it("describes groups and connections in words", async () => {
   expect(rows).toEqual([
     "Tea Slack · Waiting for your answer · 1 personApproveDecline",
     "Cups Slack · Left · 3 people",
+    "Pots Slack · Declined",
     "Dana's Assistant Waiting for your answerApproveDecline",
     "Dana's Assistant Waiting for an answer",
   ]);
