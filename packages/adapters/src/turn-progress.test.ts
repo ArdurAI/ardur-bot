@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resumedTurnHistory, type TurnCheckpoint } from "./turn-progress.js";
+import type { TurnCheckpoint } from "./turn-progress.js";
+import { resumedTurnHistory } from "./turn-progress.js";
 
 const picture = Buffer.alloc(300_000, 7).toString("base64");
 const checkpoint = (value: Partial<TurnCheckpoint>): TurnCheckpoint => ({
