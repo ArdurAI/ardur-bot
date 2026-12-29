@@ -180,6 +180,10 @@ jobs:
         if: runner.os == 'Linux'
         run: node apps/host-service/scripts/rebuild-linux-pty.mjs
       - run: pnpm --filter @ardurbot/host-service build
+      # Only the release workflow used to build on Windows, so a break showed up on release day.
+      - name: Build the web app on Windows
+        if: runner.os == 'Windows'
+        run: pnpm --filter @ardurbot/web build
       - name: Check native terminals and offline lifecycle tests
         shell: bash
         run: TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run apps/host-service/src/host-terminal-pty.test.ts apps/host-service/src/host-terminal-pty-win32.test.ts apps/host-service/src/host-terminal-process-linux.test.ts apps/host-service/src/host-terminal-pty.win32.test.ts apps/host-service/src/host-terminal-pty.linux.test.ts packages/host-runtime/src/host-terminal.test.ts packages/host-runtime/src/desktop-sandbox-guard.test.ts apps/host-service/src/native-build.test.ts
