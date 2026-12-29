@@ -198,9 +198,12 @@ it("answers whether it can start a computer, and names missing images in its tes
   const developerImage = "registry.example/private/computer:1-developer";
   let missing = [image, developerImage];
   let failure = "";
+  let podman = false;
   const run = vi.fn(async (_name: string, args: string[]) => {
     const absent = args.includes("image") && missing.some((name) => args.includes(name));
-    const stderr = failure || (absent ? "Error: No such image" : "");
+    const stderr =
+      failure ||
+      (absent ? (podman ? `Error: ${image}: image not known` : "Error: No such image") : "");
     return {
       code: stderr ? 1 : 0,
       stdout: Buffer.from(args.includes("info") ? JSON.stringify({ OSType: "linux" }) : ""),
@@ -227,6 +230,16 @@ it("answers whether it can start a computer, and names missing images in its tes
   expect((await provider.test(context)).missingImages).toEqual({ developer: developerImage });
   failure = "Cannot connect to the Docker daemon";
   await expect(provider.canProvision({}, context)).rejects.toThrow("engine-not-running");
+  // A computer behind SSH that is switched off is not an engine without the image.
+  failure = "ssh: Could not resolve hostname engine.example: Name or service not known";
+  await expect(provider.canProvision({}, context)).rejects.toThrow("Engine command failed.");
+  await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, context)).rejects.toThrow(
+    "Engine command failed.",
+  );
+  failure = "";
+  podman = true;
+  missing = [image];
+  await expect(provider.canProvision({}, context)).resolves.toBe(false);
   expect(run.mock.calls.every(([, args]) => args.includes("image") || args.includes("info"))).toBe(
     true,
   );

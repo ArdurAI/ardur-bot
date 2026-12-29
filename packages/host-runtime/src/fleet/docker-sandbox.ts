@@ -31,6 +31,7 @@ class EngineCommandError extends Error {
   constructor(
     readonly category: string,
     message: string,
+    readonly imageMissing = false,
   ) {
     super(message);
   }
@@ -195,6 +196,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
         throw new EngineCommandError(
           category,
           reason ?? (argv[0] === "info" ? "engine-not-running" : "Engine command failed."),
+          // Docker's and Podman's own words. Any other failure says nothing about the image.
+          /no such image|image not known/i.test(stderr),
         );
       }
       return result.stdout;
@@ -271,7 +274,7 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
       await this.engine(["image", "inspect", image], context);
       return true;
     } catch (error) {
-      if (error instanceof Error && error.message === "Engine command failed.") return false;
+      if (error instanceof EngineCommandError && error.imageMissing) return false;
       throw error;
     }
   }
