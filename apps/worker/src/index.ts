@@ -281,6 +281,7 @@ async function main() {
   });
   // The desktop app starts one worker on this machine. A run that a closed app left behind
   // continues now instead of when its hold runs out.
+  // Never set this for workers in containers; releaseRunsOfStoppedWorkers says why.
   if (env.ARDURBOT_LOCAL_WORKER === "true") {
     try {
       const runIds = await releaseRunsOfStoppedWorkers(prisma, { ownId: process.pid.toString() });

@@ -13,8 +13,10 @@ function processExists(pid: number): boolean {
 /**
  * Ends the holds of runs whose worker is gone, so the reconciler continues them now instead of
  * when the hold runs out minutes later. A run's owner is its worker's process id, so this is only
- * correct where every worker runs on this machine: the desktop app's local mode. Call it before
- * this worker takes its first job. A run whose owner still exists is left alone.
+ * correct where every worker runs on this machine: the desktop app's local mode. Never use it in
+ * containers: each has its own process ids, so two living workers can have the same one, and the
+ * second would take the first one's run. Call it before this worker takes its first job. A run
+ * whose owner still exists is left alone.
  */
 export async function releaseRunsOfStoppedWorkers(
   prisma: PrismaClient,
