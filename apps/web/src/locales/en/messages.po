@@ -7255,6 +7255,7 @@ msgstr "POST to"
 msgid "Prefer the most free memory"
 msgstr "Prefer the most free memory"
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 msgid "Preferences"
@@ -7345,6 +7346,7 @@ msgid "Processes"
 msgstr "Processes"
 
 #: src/pages/account/AccountProfile.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -8815,6 +8817,7 @@ msgstr "Shared recall will use proposed facts after merge."
 
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
+#: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9063,10 +9066,6 @@ msgstr "Space ID"
 #: src/pages/CallView.tsx
 msgid "Space interrupts · Esc hangs up"
 msgstr "Space interrupts · Esc hangs up"
-
-#: src/pages/MemorySettingsOverlay.tsx
-msgid "Space shared"
-msgstr "Space shared"
 
 #: src/pages/shell/dialogs.tsx
 msgid "Spaces"

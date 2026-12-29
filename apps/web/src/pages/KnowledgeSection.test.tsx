@@ -173,6 +173,13 @@ it("names the space's documents and their bots instead of showing file names", a
       doc("d", "MEMORY.md", "# Gone", { kind: "bot", botId: "bot-3" }),
       doc("e", "skills/agent-9d2e.md", "", { kind: "user" }, "2026-09-24T00:00:00.000Z"),
       doc("f", "topics/kettle.md", "# Kettle\n\nIt is blue.", { kind: "user" }),
+      doc("g", "skills/taught-77aa.md", JSON.stringify({ whenToUse: "Fold a napkin" }), {
+        kind: "user",
+      }),
+      doc("h", "learned/cm3.md", "- Green tea needs 80 degrees.\n- More", { kind: "user" }),
+      doc("i", "learned/cm4.md", "", { kind: "user" }),
+      doc("j", "preferences/cm5.md", "Short answers", { kind: "user" }),
+      { ...doc("k", "user.md", "Likes tea", { kind: "user" }), kind: "profile" },
     ],
     nextCursor: null,
   });
@@ -191,6 +198,11 @@ it("names the space's documents and their bots instead of showing file names", a
       ["Memory", "Unknown bot"],
       ["Skills", "My documents · Deleted"],
       ["Kettle", "My documents"],
+      ["Fold a napkin", "My documents"],
+      ["Green tea needs 80 degrees.", "My documents"],
+      ["Learning", "My documents"],
+      ["Preferences", "My documents"],
+      ["Profile", "My documents"],
     ]);
   } finally {
     await act(async () => root.unmount());

@@ -4,7 +4,7 @@ import type {
   MemoryDocumentHead,
   MemoryPage,
 } from "@ardurbot/contracts";
-import { memoryTopicTitle, parseSkillMd } from "@ardurbot/core";
+import { memoryDocumentSummary, memoryTopicTitle, parseSkillMd } from "@ardurbot/core";
 import {
   Button,
   Skeleton,
@@ -26,6 +26,16 @@ import { MemoryHistory } from "./MemoryHistory";
 import { MemoryImportExport } from "./MemoryImportExport";
 
 const fieldClass = "mt-2 w-full font-mono text-[13px] leading-relaxed";
+
+/** A taught skill is stored as JSON without a name; when to use it tells two of them apart. */
+function taughtSkillUse(content: string): string {
+  try {
+    const { whenToUse } = JSON.parse(content) as { whenToUse?: unknown };
+    return typeof whenToUse === "string" ? memoryDocumentSummary(whenToUse) : "";
+  } catch {
+    return "";
+  }
+}
 
 /**
  * Bot memory and the current user's skills in this space.
@@ -172,12 +182,15 @@ function MemoryDocumentList({
   function documentTitle(doc: MemoryDocumentHead) {
     if (doc.path.startsWith("skills/")) {
       const skill = parseSkillMd(doc.content);
-      return "error" in skill ? t`Skills` : skill.name;
+      return "error" in skill ? taughtSkillUse(doc.content) || t`Skills` : skill.name;
     }
+    if (doc.kind === "profile") return t`Profile`;
+    if (doc.kind === "preferences" || doc.path.startsWith("preferences/")) return t`Preferences`;
     if (doc.path === "briefs/direct.md") return t`Brief`;
     if (doc.path.startsWith("briefs/")) return t`Group brief`;
     if (doc.path === "MEMORY.md") return t`Memory`;
-    if (doc.path.startsWith("learned/") && !doc.content.trim()) return t`Learning`;
+    if (doc.path.startsWith("learned/") && !/^#[ \t]+\S/m.test(doc.content))
+      return memoryDocumentSummary(doc.content) || t`Learning`;
     return memoryTopicTitle(doc);
   }
   function documentOwner(doc: MemoryDocumentHead) {
