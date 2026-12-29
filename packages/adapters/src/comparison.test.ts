@@ -6,7 +6,7 @@ import {
   RunSchema,
   ThreadSnapshotSchema,
 } from "@ardurbot/contracts";
-import { readComparison } from "@ardurbot/db";
+import { comparisonMergeInput, readComparison } from "@ardurbot/db";
 import { describe, expect, it } from "vitest";
 import { mergeComparison, startComparison } from "./comparison.js";
 import { comparisonFixture, comparisonInput, comparisonScope } from "./comparison-test-fixture.js";
@@ -222,6 +222,18 @@ describe("comparison orchestration through P2 admission", () => {
       merged.merge!.result.runId,
     );
     expect(f.state().root.totalDescendants).toBe(3);
+  });
+  it("numbers the sources of bots that share a name", async () => {
+    const f = comparisonFixture();
+    const { id } = await startComparison(f.deps, comparisonScope, comparisonInput);
+    const { participants, results } = await readComparison(f.prisma, comparisonScope, id);
+    const names = (list: string[]) =>
+      comparisonMergeInput(
+        results,
+        participants.map((participant, index) => ({ ...participant, name: list[index]! })),
+      ).sources.map((source) => source.bot);
+    expect(names(["Twin", "Twin"])).toEqual(["Twin (1)", "Twin (2)"]);
+    expect(names(["Twin", "Other"])).toEqual(["Twin", "Other"]);
   });
   it("releases a legacy 10,000 merge hold when the stored amount is missing", async () => {
     const f = comparisonFixture();

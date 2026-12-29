@@ -47,6 +47,7 @@ import { checkpointRunComputerWorkspace } from "./computer-workspace.js";
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
 import { createEvidenceRecorder } from "./evidence/recorder.js";
 import { fakeEvidenceStore } from "./evidence/test-store.js";
+import { EXECUTION_TICK_MS } from "./execution-heartbeat.js";
 import { createRunExecutor } from "./executor.js";
 import { ProviderError } from "./provider-error.js";
 import type { DrainResult } from "./restart-drain.js";
@@ -2392,6 +2393,39 @@ describe("run failure cause", () => {
 });
 
 describe("bounded run finalization without a database", () => {
+  it("ends the work of a run at the next check after its chat was cleared", async () => {
+    vi.useFakeTimers();
+    const f = fixture("cleared-chat");
+    f.runtimeRun.mockImplementation(async function* (_request, context) {
+      yield { type: "text", text: "Partial reply" };
+      const signal = context!.signal!;
+      await new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    });
+    let finished = false;
+    const running = f.executor.continueRun(f.runRecord.id, "worker").then(() => {
+      finished = true;
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+      expect(finished).toBe(false);
+      // Clearing a chat cancels its runs directly: nothing records a stop request.
+      Object.assign(f.runRecord, { status: "cancelled", leaseOwner: null });
+      await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+      expect(finished).toBe(true);
+      await running;
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+      expect(f.sandboxExecute).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ cancelRunWork: true }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fails a stale runtime with a plain Retry sentence instead of renewing it forever", async () => {
     vi.useFakeTimers();
     const f = fixture("inactive-runtime");

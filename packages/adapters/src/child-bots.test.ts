@@ -284,6 +284,9 @@ describe("destroyBot", () => {
     const createDeletion = vi.fn().mockResolvedValue({});
     const deleteBot = vi.fn().mockResolvedValue({});
     const deleteInsights = vi.fn().mockResolvedValue({ count: 0 });
+    const deleteProposals = vi.fn().mockResolvedValue({ count: 0 });
+    const keepSkills = vi.fn().mockResolvedValue({ count: 1 });
+    const deleteSkills = vi.fn().mockResolvedValue({ count: 0 });
     const executeRaw = vi.fn().mockResolvedValue(1);
     const releaseComputers = vi.fn().mockResolvedValue({ count: 1 });
     const removeArtifact = vi.fn().mockResolvedValue(undefined);
@@ -303,6 +306,8 @@ describe("destroyBot", () => {
         botDeletion: { create: createDeletion },
         bot: { delete: deleteBot },
         learningInsight: { deleteMany: deleteInsights },
+        learningProposal: { deleteMany: deleteProposals },
+        agentSkill: { updateMany: keepSkills, deleteMany: deleteSkills },
       }),
     );
     const prisma = {
@@ -335,6 +340,14 @@ describe("destroyBot", () => {
     expect(deleteInsights).toHaveBeenCalledWith({
       where: { spaceId: "workspace-1", botId: "bot-1" },
     });
+    expect(deleteProposals).toHaveBeenCalledWith({
+      where: { spaceId: "workspace-1", botId: "bot-1" },
+    });
+    expect(keepSkills).toHaveBeenCalledWith({
+      where: { spaceId: "workspace-1", botId: "bot-1" },
+      data: { botId: null, enabled: false },
+    });
+    expect(deleteSkills).not.toHaveBeenCalled();
     expect(releaseComputers).toHaveBeenCalledWith({
       where: {
         OR: [{ controlBotId: "bot-1" }, { executionBotId: "bot-1" }],
@@ -376,6 +389,7 @@ describe("destroyBot", () => {
   it("dissolves groups with fewer than two active members after deleting the bot", async () => {
     const deleteGroups = vi.fn().mockResolvedValue({ count: 1 });
     const deleteMemberships = vi.fn().mockResolvedValue({ count: 1 });
+    const deleteSkills = vi.fn().mockResolvedValue({ count: 1 });
     const cancel = vi.fn().mockResolvedValue(undefined);
     const releaseScreen = vi.fn().mockResolvedValue(undefined);
     const cancelRuns = vi.fn().mockResolvedValue({ count: 1 });
@@ -457,6 +471,8 @@ describe("destroyBot", () => {
         botDeletion: { create: vi.fn() },
         bot: { delete: vi.fn() },
         learningInsight: { deleteMany: vi.fn() },
+        learningProposal: { deleteMany: vi.fn() },
+        agentSkill: { deleteMany: deleteSkills },
       }),
     );
     const prisma = {
@@ -484,6 +500,9 @@ describe("destroyBot", () => {
 
     expect(deleteGroups).toHaveBeenCalledWith({ where: { id: { in: ["group-1", "group-3"] } } });
     expect(deleteMemberships).toHaveBeenCalledWith({ where: { botId: "bot-1" } });
+    expect(deleteSkills).toHaveBeenCalledWith({
+      where: { spaceId: "workspace-1", botId: "bot-1" },
+    });
     expect(deleteMemberships.mock.invocationCallOrder[0]!).toBeLessThan(
       deleteGroups.mock.invocationCallOrder[0]!,
     );
@@ -585,6 +604,8 @@ describe("destroyBot", () => {
         botDeletion: { create: vi.fn().mockResolvedValue({}) },
         bot: { delete: deleteBot },
         learningInsight: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        learningProposal: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        agentSkill: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       }),
     );
     const prisma = {

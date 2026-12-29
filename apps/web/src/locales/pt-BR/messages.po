@@ -1530,7 +1530,6 @@ msgstr "bot"
 #: src/pages/board/Board.tsx
 #: src/pages/ChannelPairingSettings.tsx
 #: src/pages/IntegrationSetup.tsx
-#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Bot"
@@ -5494,6 +5493,7 @@ msgstr ""
 #: src/pages/dashboard/LearningDialog.tsx
 #: src/pages/dashboard/panels.ts
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Learning"
@@ -9338,6 +9338,7 @@ msgstr "Alternando…"
 msgid "Syncs to {0}"
 msgstr ""
 
+#: src/pages/MemoryHistory.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/system/SystemPage.tsx
@@ -10097,6 +10098,7 @@ msgid "Unknown"
 msgstr "Desconhecido"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/MemoryHistory.tsx
 msgid "Unknown bot"
 msgstr "Bot desconhecido"
 
@@ -10677,6 +10679,7 @@ msgstr "Ontem"
 
 #: src/pages/GroupPanel.tsx
 #: src/pages/memory/MemoryDocuments.tsx
+#: src/pages/MemoryHistory.tsx
 #: src/pages/Shell.tsx
 msgid "You"
 msgstr "Você"

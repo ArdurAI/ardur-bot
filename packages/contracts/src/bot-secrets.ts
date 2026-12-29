@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-export const BotSecretName = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
+export const BotSecretName = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,63}$/)
+  .describe("Lowercase letters, digits and underscores, starting with a letter: example_api");
 
 const SecretHeaderName = z
   .string()

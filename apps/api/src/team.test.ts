@@ -255,7 +255,13 @@ describe("team.board", () => {
     expect(result.rows[0].state).toBe(state);
     expect(result.rows[1].state).toBe("idle");
     expect(f.db.message.findMany).not.toHaveBeenCalled();
-    expect(f.db.$queryRaw).toHaveBeenCalledOnce();
+    // Two lookups here and two for the presence of the bots, however many bots and runs there are.
+    expect(f.db.$queryRaw).toHaveBeenCalledTimes(4);
+    // Prisma applies `distinct` in memory, after it has loaded the whole history.
+    for (const read of [f.db.run.findMany, f.db.delegation.findMany])
+      expect(read).not.toHaveBeenCalledWith(
+        expect.objectContaining({ distinct: expect.anything() }),
+      );
     expect(result.rows[0].usage).toEqual({ tokens: 150, partial: false, costs: [] });
     expect(result.rows[0].sentence).not.toContain("narration");
     if (run !== "queued") expect(result.rows[0].executing?.pin.modelId).toBe("executed-model");
@@ -297,13 +303,6 @@ describe("team.board", () => {
             },
           ],
         }),
-      }),
-    );
-    // A finished comparison never becomes a bot's card that waits for an OK.
-    expect(f.db.delegation.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { spaceId: "space", userId: "owner", comparisonId: null },
-        distinct: ["actingBotId"],
       }),
     );
   });
