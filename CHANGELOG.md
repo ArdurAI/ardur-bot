@@ -65,11 +65,20 @@ request numbers are in brackets.
   switched off, or deleted (#456). Skills you taught it yourself are deleted with it. The dialog
   says both (#461).
 - A request can follow a skill's name on the same line, such as "/Fold napkins for six guests".
-  Before, the skill was ignored without a word (#462).
+  Before, the skill was ignored without a word (#462, #466).
 - When a marketplace, a plugin or a skill is refused, the page says why (#463).
 - When a folder, a repository or a service for memory is refused, the reason stands next to the
   button. Only the person who runs the server sees where a memory folder lies (#464).
 - Notes kept from a deleted bot have readable names and say which bot they came from (#465).
+- A tool that failed is marked as failed in the chat, also after a restart (#468).
+- The Computers page follows a rebuild by itself, and a click on "This computer and trusted
+  folders" leads to the place that explains where folders are changed (#467, #472).
+- When a model server cannot be used, the message says why and what to check (#469). The list of
+  allowed hosts refuses an entry that would open nothing, and says what an entry looks like
+  (#470).
+- When a computer cannot be added, the message names the field or the program to check (#471).
+- A message that could not be sent goes back into the box. Before, it was lost (#473).
+- When the connection drops, the app says what did not work instead of "Bad Gateway" (#474).
 - Lists of memory documents show what a document is and whose it is instead of a file name, and
   the dashboard calls the shared computer "Team Computer" (#459).
 - The internet switch says when a computer is shared, and how many bots use it (#457).
