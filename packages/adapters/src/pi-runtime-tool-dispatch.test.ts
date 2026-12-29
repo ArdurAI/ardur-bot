@@ -1556,7 +1556,7 @@ describe("Pi connector tool dispatch", () => {
   });
 
   it.each([
-    ["write_file", { path: "notes.txt" }, { path: "notes.txt", content: undefined }],
+    ["write_file", { path: "notes.txt" }, { path: "notes.txt" }],
     ["spawn_bot", { name: "Tea" }, { name: "Tea", title: "", instructions: "", prompt: "" }],
   ])("does not fill in a missing setting of %s", async (name, args, expected) => {
     const tool = builtinAgentTools.find((item) => item.name === name)!;
@@ -1586,8 +1586,7 @@ describe("Pi connector tool dispatch", () => {
     const prepared = fakeAgentState.tools.find((item) => item.name === name)!.prepareArguments!(
       args,
     );
-    expect(prepared).toEqual(expected);
-    expect("computer_mode" in prepared).toBe(false);
+    expect(prepared).toStrictEqual(expected);
   });
 
   it("serialises object content instead of writing [object Object] for write_file", async () => {

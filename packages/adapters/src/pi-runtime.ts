@@ -991,8 +991,8 @@ function toAgentTool(tool: ConnectorTool, host: ToolHost, exposedName: string): 
       if (tool.name === "write_file") {
         return {
           path: String(raw.path ?? "notes/result.txt"),
-          // A cut-off call has no content. Writing "" for it would empty the file.
-          content: raw.content == null ? undefined : textContentArg(raw.content, ""),
+          // A cut-off call has no content. Any stand-in value would empty the file.
+          ...(raw.content == null ? {} : { content: textContentArg(raw.content, "") }),
         };
       }
       if (tool.name === "computer_act") {
