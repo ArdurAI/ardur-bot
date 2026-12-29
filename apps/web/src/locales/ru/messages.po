@@ -1050,10 +1050,6 @@ msgstr ""
 msgid "API attempts"
 msgstr "Попытки API"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "API is back, but the update did not finish. Check the host logs."
-msgstr "API вернулся, но обновление не завершилось. Проверьте журналы хоста."
-
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -1892,7 +1888,6 @@ msgid "Check again"
 msgstr ""
 
 #: src/components/RunEvidence.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Check failed"
 msgstr "Проверка не удалась"
 
@@ -2502,10 +2497,6 @@ msgstr "Подключите Linear или разрешите участнику
 msgid "Connect MCP server “{name}”"
 msgstr "Подключите MCP-сервер «{name}»"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Connect OAuth"
-msgstr "Подключить OAuth"
-
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "Connect remote account"
 msgstr ""
@@ -2833,6 +2824,10 @@ msgstr ""
 msgid "Could not check browsers; try Recheck."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not check for updates. Try again."
+msgstr ""
+
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Не удалось проверить статус преподавания. Обновите вид, чтобы продолжить."
@@ -2974,10 +2969,6 @@ msgstr "Не удалось удалить навык"
 #: src/pages/shell/dialogs.tsx
 msgid "Could not delete space"
 msgstr "Не удалось удалить пространство"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "Не удалось отключить OAuth"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
@@ -3172,6 +3163,10 @@ msgstr ""
 msgid "Could not load the server configuration."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not load the update status. Refresh this page."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/lib/mcp-sign-in.ts
 #: src/pages/McpServersOverlay.tsx
@@ -3193,10 +3188,6 @@ msgstr "Не удалось загрузить этот файл."
 #: src/pages/LearningTimeline.tsx
 msgid "Could not load timeline."
 msgstr ""
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Could not load update status"
-msgstr "Не удалось загрузить статус обновления"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not load voice settings"
@@ -3453,6 +3444,10 @@ msgstr ""
 msgid "Could not show the menu bar item; try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr ""
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3478,13 +3473,13 @@ msgstr ""
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "Не удалось начать цель. Проверьте срок и повторите попытку."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "Не удалось запустить OAuth"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
 msgstr "Не удалось начать обучение"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
+msgstr ""
 
 #: src/pages/GroupPanel.tsx
 msgid "Could not stop goal. Try again."
@@ -6853,18 +6848,6 @@ msgstr "Сейчас"
 msgid "Now using {0}."
 msgstr "Теперь используется {0}."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth connected"
-msgstr "OAuth подключен"
-
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "Соединение OAuth не удалось"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth expired"
-msgstr "Срок действия OAuth истек"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Задача"
@@ -7637,10 +7620,6 @@ msgstr ""
 #: src/pages/shell/terminal-session.tsx
 msgid "Reconnect"
 msgstr ""
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Reconnect OAuth"
-msgstr "Переподключить OAuth"
 
 #: src/pages/ChatTaskReview.tsx
 msgid "Reconnect to your home."
@@ -8961,10 +8940,15 @@ msgstr ""
 #: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
+#: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Sign in"
 msgstr "Войти"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Sign in again"
+msgstr ""
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Sign in again to manage sessions."
@@ -9004,6 +8988,10 @@ msgstr "Вход и безопасность"
 msgid "Sign-in did not finish. Try again."
 msgstr "Вход не завершён. Попробуйте снова."
 
+#: src/pages/McpServersOverlay.tsx
+msgid "sign-in expired"
+msgstr ""
+
 #: src/pages/shell/runtime-settings.tsx
 msgid "Sign-in expired. Connect Codex again."
 msgstr ""
@@ -9040,6 +9028,10 @@ msgstr "Подписано другим ключом"
 #: src/components/RunEvidence.tsx
 msgid "Signed by the expected key"
 msgstr "Подписано ожидаемым ключом"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "signed in"
+msgstr ""
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Signed in"
@@ -9585,10 +9577,6 @@ msgstr ""
 msgid "That token was not accepted. Check it and try again."
 msgstr "Этот токен не принят. Проверьте его и попробуйте снова."
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "The API did not come back. Refresh this page."
-msgstr "API не вернулся. Обновите эту страницу."
-
 #: src/pages/workspace/terminal-controller.ts
 msgid "The bot is working — wait or stop it"
 msgstr ""
@@ -9681,8 +9669,33 @@ msgstr "Сохранённый вход истёк. Войдите снова."
 msgid "The saved sign-in is no longer accepted. Sign in again."
 msgstr "Сохранённый вход больше не принимается. Войдите снова."
 
+#: src/components/SoftwareUpdateSection.tsx
+#: src/lib/updater-recreate.ts
+msgid "The server did not come back. Refresh this page."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The server is back, but its update service does not answer. Check the server's logs."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server is back, but the update did not finish. Check the server's logs."
+msgstr ""
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed. Try again."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The update is taking longer than expected. Refresh this page in a few minutes."
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
@@ -10329,7 +10342,6 @@ msgid "Update credentials"
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Update failed"
 msgstr "Обновление не выполнено"
 
@@ -10617,13 +10629,13 @@ msgstr "Ожидание входа в другом окне."
 msgid "Waiting for sign-in…"
 msgstr "Ожидание входа в систему…"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Waiting for the API to come back…"
-msgstr "Ждём возвращения API…"
-
 #: src/lib/working-indicator.ts
 msgid "Waiting for the model"
 msgstr "Ждёт модель"
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Waiting for the server to come back…"
+msgstr ""
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"

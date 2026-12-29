@@ -71,7 +71,7 @@ it.each([
 ])("shows a failed discovery as %s instead of Connected", async (lastError, sentence) => {
   complete.mockResolvedValue({ ok: true, result: "failed", lastError });
   const container = await mount();
-  expect(container.textContent).toContain("OAuth connection failed");
+  expect(container.textContent).toContain("The sign-in did not work");
   expect(container.textContent).toContain(sentence);
   expect(container.textContent).not.toContain("Connected");
   expect(container.textContent).not.toContain("Needs sign-in (");

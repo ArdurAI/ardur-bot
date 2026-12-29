@@ -1050,10 +1050,6 @@ msgstr ""
 msgid "API attempts"
 msgstr "API denemeleri"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "API is back, but the update did not finish. Check the host logs."
-msgstr ""
-
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -1892,7 +1888,6 @@ msgid "Check again"
 msgstr ""
 
 #: src/components/RunEvidence.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Check failed"
 msgstr "Kontrol başarısız"
 
@@ -2502,10 +2497,6 @@ msgstr "Linear bağlantısını kurun veya bir ekip üyesine okuma ve yazma izni
 msgid "Connect MCP server “{name}”"
 msgstr "“{name}” MCP sunucusunu bağla"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Connect OAuth"
-msgstr "OAuth ile bağlan"
-
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "Connect remote account"
 msgstr ""
@@ -2833,6 +2824,10 @@ msgstr ""
 msgid "Could not check browsers; try Recheck."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not check for updates. Try again."
+msgstr ""
+
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr ""
@@ -2974,10 +2969,6 @@ msgstr "Beceri silinemedi"
 #: src/pages/shell/dialogs.tsx
 msgid "Could not delete space"
 msgstr ""
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "OAuth bağlantısı kesilemedi"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
@@ -3172,6 +3163,10 @@ msgstr ""
 msgid "Could not load the server configuration."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not load the update status. Refresh this page."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/lib/mcp-sign-in.ts
 #: src/pages/McpServersOverlay.tsx
@@ -3192,10 +3187,6 @@ msgstr "Bu dosya yüklenemedi."
 
 #: src/pages/LearningTimeline.tsx
 msgid "Could not load timeline."
-msgstr ""
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Could not load update status"
 msgstr ""
 
 #: src/pages/VoiceSettingsOverlay.tsx
@@ -3453,6 +3444,10 @@ msgstr ""
 msgid "Could not show the menu bar item; try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr ""
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3478,12 +3473,12 @@ msgstr ""
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "Hedef başlatılamadı. Son tarihi kontrol edip tekrar deneyin."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "OAuth başlatılamadı"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
+msgstr ""
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx
@@ -6853,18 +6848,6 @@ msgstr "Şimdi"
 msgid "Now using {0}."
 msgstr "Artık {0} kullanılıyor."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth connected"
-msgstr "OAuth bağlandı"
-
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "OAuth bağlantısı başarısız"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth expired"
-msgstr ""
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Amaç"
@@ -7637,10 +7620,6 @@ msgstr ""
 #: src/pages/shell/terminal-session.tsx
 msgid "Reconnect"
 msgstr ""
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Reconnect OAuth"
-msgstr "OAuth'u yeniden bağla"
 
 #: src/pages/ChatTaskReview.tsx
 msgid "Reconnect to your home."
@@ -8961,10 +8940,15 @@ msgstr ""
 #: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
+#: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Sign in"
 msgstr "Oturum aç"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Sign in again"
+msgstr ""
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Sign in again to manage sessions."
@@ -9004,6 +8988,10 @@ msgstr "Giriş ve güvenlik"
 msgid "Sign-in did not finish. Try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "sign-in expired"
+msgstr ""
+
 #: src/pages/shell/runtime-settings.tsx
 msgid "Sign-in expired. Connect Codex again."
 msgstr ""
@@ -9040,6 +9028,10 @@ msgstr "Farklı bir anahtarla imzalandı"
 #: src/components/RunEvidence.tsx
 msgid "Signed by the expected key"
 msgstr "Beklenen anahtarla imzalandı"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "signed in"
+msgstr ""
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Signed in"
@@ -9585,10 +9577,6 @@ msgstr ""
 msgid "That token was not accepted. Check it and try again."
 msgstr ""
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "The API did not come back. Refresh this page."
-msgstr ""
-
 #: src/pages/workspace/terminal-controller.ts
 msgid "The bot is working — wait or stop it"
 msgstr ""
@@ -9681,8 +9669,33 @@ msgstr ""
 msgid "The saved sign-in is no longer accepted. Sign in again."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+#: src/lib/updater-recreate.ts
+msgid "The server did not come back. Refresh this page."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The server is back, but its update service does not answer. Check the server's logs."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server is back, but the update did not finish. Check the server's logs."
+msgstr ""
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed. Try again."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The update is taking longer than expected. Refresh this page in a few minutes."
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
@@ -10329,7 +10342,6 @@ msgid "Update credentials"
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Update failed"
 msgstr ""
 
@@ -10617,13 +10629,13 @@ msgstr ""
 msgid "Waiting for sign-in…"
 msgstr "Oturum açma bekleniyor…"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Waiting for the API to come back…"
-msgstr ""
-
 #: src/lib/working-indicator.ts
 msgid "Waiting for the model"
 msgstr "Model bekleniyor"
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Waiting for the server to come back…"
+msgstr ""
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"
