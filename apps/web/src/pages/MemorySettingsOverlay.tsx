@@ -14,6 +14,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { GitMemorySettings, GitMemoryStatus } from "./GitMemorySettings";
 import { SpaceMemorySection } from "./KnowledgeSection";
@@ -136,8 +137,13 @@ export function MemorySettingsOverlay({
         setRefresh((value) => value + 1);
         setPreview(null);
       } else setPreview(result);
-    } catch {
-      setError(t`Could not change memory location. Check the folder and preview again.`);
+    } catch (error) {
+      setError(
+        actionMessage(
+          error,
+          t`Could not change memory location. Check the folder and preview again.`,
+        ),
+      );
       setPreview(null);
     } finally {
       setBusy(false);
@@ -156,8 +162,13 @@ export function MemorySettingsOverlay({
       setPreview(result);
       setPendingConnection(draft);
       return true;
-    } catch {
-      setError(t`Could not connect the memory service. Check the connection and retry.`);
+    } catch (error) {
+      setError(
+        actionMessage(
+          error,
+          t`Could not connect the memory service. Check the connection and retry.`,
+        ),
+      );
       return false;
     } finally {
       setBusy(false);
@@ -179,8 +190,10 @@ export function MemorySettingsOverlay({
       setPendingConnection(null);
       setPreview(null);
       setRefresh((value) => value + 1);
-    } catch {
-      setError(t`Could not connect the memory service. Preview again and retry.`);
+    } catch (error) {
+      setError(
+        actionMessage(error, t`Could not connect the memory service. Preview again and retry.`),
+      );
       setPreview(null);
       setPendingConnection(null);
     } finally {
@@ -234,11 +247,6 @@ export function MemorySettingsOverlay({
         </div>
       ) : null}
       <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5 sm:px-8">
-        {error ? (
-          <p role="alert" className="mb-3 text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
         <label htmlFor={locationId} className="text-sm">
           <Trans>Memory location</Trans>
         </label>
@@ -249,6 +257,7 @@ export function MemorySettingsOverlay({
           disabled={busy || config === undefined}
           onChange={(event) => {
             setLocation(event.target.value as Location);
+            setError(null);
             setPreview(null);
             setPendingConnection(null);
           }}
@@ -345,6 +354,7 @@ export function MemorySettingsOverlay({
                   disabled={busy}
                   onChange={(event) => {
                     setFolder(event.target.value);
+                    setError(null);
                     setPreview(null);
                   }}
                 />
@@ -353,7 +363,9 @@ export function MemorySettingsOverlay({
                 </p>
               </>
             )}
-            {folder ? <p className="break-all text-xs text-muted-foreground">{folder}</p> : null}
+            {localDesktop && folder ? (
+              <p className="break-all text-xs text-muted-foreground">{folder}</p>
+            ) : null}
           </div>
         ) : null}
         {changed && location !== "service" && location !== "git" ? (
@@ -372,7 +384,6 @@ export function MemorySettingsOverlay({
                     {preview.documents} documents, {preview.revisions} revisions
                   </Trans>
                 </p>
-                <p className="break-all font-mono text-xs">{preview.hash}</p>
                 {preview.conflicts.map((conflict) => (
                   <p key={conflict.id} className="text-sm text-destructive">
                     <Trans>Conflict: {conflict.path}</Trans>
@@ -396,6 +407,7 @@ export function MemorySettingsOverlay({
               disabled={busy}
               onChange={(event) => {
                 setProvider(event.target.value);
+                setError(null);
                 setPendingConnection(null);
                 setPreview(null);
               }}
@@ -417,7 +429,6 @@ export function MemorySettingsOverlay({
                     {preview.documents} documents, {preview.revisions} revisions
                   </Trans>
                 </p>
-                <p className="break-all font-mono text-xs">{preview.hash}</p>
                 <Button
                   disabled={busy || preview.conflicts.length > 0}
                   onClick={() => void confirmConnection()}
@@ -427,6 +438,11 @@ export function MemorySettingsOverlay({
               </div>
             ) : null}
           </div>
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
         ) : null}
         <SpaceMemorySection key={`space-${refresh}`} />
       </div>

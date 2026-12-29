@@ -3,6 +3,7 @@ import { Button, Input, NativeSelect, NativeSelectOption, Textarea } from "@ardu
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
+import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 export function GitMemoryStatus() {
@@ -140,10 +141,15 @@ export function GitMemorySettings({
         onConfigChange(result.config);
         setPreview(null);
       } else setPreview(result);
-    } catch {
+    } catch (error) {
       setCredential("");
       setPreview(null);
-      setError(t`Could not connect the repository. Check its URL and access, then retry.`);
+      setError(
+        actionMessage(
+          error,
+          t`Could not connect the repository. Check its URL and access, then retry.`,
+        ),
+      );
     } finally {
       setBusy(false);
       onBusyChange(false);

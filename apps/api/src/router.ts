@@ -3597,7 +3597,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         memoryRpc(() => deps.memoryDocuments!.syncState(memoryContext(context.actor))),
       ),
       gitLocation: authed.memory.gitLocation.handler(async ({ context, input }) => {
-        const result = await memoryRpc(() => changeGitMemoryLocation(deps, context.actor, input));
+        const result = await memoryRpc(
+          () => changeGitMemoryLocation(deps, context.actor, input),
+          "Could not connect the repository. Check its URL and access, then retry.",
+        );
         if (result.config)
           await deps.jobs
             .enqueue({
@@ -3613,7 +3616,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return result;
       }),
       location: authed.memory.location.handler(({ context, input }) =>
-        memoryRpc(() => changeMemoryLocation(deps, context.actor, input)),
+        memoryRpc(
+          () => changeMemoryLocation(deps, context.actor, input),
+          "Could not change memory location. Check the folder and preview again.",
+        ),
       ),
       exportMarkdown: authed.memory.exportMarkdown.handler(({ context, input }) =>
         memoryRpc(async () => {

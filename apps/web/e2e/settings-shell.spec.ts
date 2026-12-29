@@ -156,6 +156,11 @@ test("settings shell is two-pane and deep-links Models Memory Voice Usage", asyn
   await captureScreenshot(page, testInfo, "settings-memory-documents");
   await memory.getByLabel("Memory location").selectOption("obsidian");
   await expect(memory.getByLabel("Memory folder on your server")).toBeVisible();
+  await memory.getByLabel("Memory folder on your server").fill("/no/such/folder");
+  await memory.getByRole("button", { name: "Preview migration" }).click();
+  await expect(memory.getByRole("alert")).toHaveText(
+    "This folder does not exist. Create it first, or check the path.",
+  );
   await captureScreenshot(page, testInfo, "settings-memory-obsidian");
   await memory.getByLabel("Memory location").selectOption("git");
   await expect(memory.getByLabel("Repository URL")).toBeVisible();

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { selectDocumentStore } from "@ardurbot/adapters";
@@ -158,6 +158,36 @@ describe("atomic memory location migration", () => {
       });
       expect(f.database.documents.get(f.doc.id)?.content).toBe("Written in the vault");
       expect((await readdir(path.join(f.folder, "history", f.doc.id))).length).toBe(3);
+    } finally {
+      await f.dispose();
+    }
+  });
+  it("says why a folder cannot be used", async () => {
+    const f = await fixture();
+    try {
+      const file = path.join(f.root, "note.md");
+      await writeFile(file, "Tea");
+      const link = path.join(f.root, "link");
+      await symlink(f.folder, link);
+      const reason = (folder: string) =>
+        changeMemoryLocation(f.deps, f.actor, {
+          location: "obsidian",
+          folder,
+          expectedGeneration: 0,
+        }).then(
+          () => "accepted",
+          (error: Error) => error.message,
+        );
+      expect(await reason("vault")).toBe("Enter the full path of an empty folder.");
+      expect(await reason(path.join(f.root, "missing"))).toBe(
+        "This folder does not exist. Create it first, or check the path.",
+      );
+      expect(await reason(file)).toBe("This path is a file. Choose a folder.");
+      expect(await reason(link)).toBe("Choose a folder without symbolic links.");
+      expect(await reason(f.root)).toBe(
+        "This folder is not empty. Choose an empty folder used only for memory.",
+      );
+      expect(await reason(f.folder)).toBe("accepted");
     } finally {
       await f.dispose();
     }

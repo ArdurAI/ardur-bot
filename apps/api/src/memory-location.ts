@@ -1,4 +1,4 @@
-import { lstat, readdir } from "node:fs/promises";
+import { access as checkAccess, constants, lstat, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { EncryptedSecretStore } from "@ardurbot/adapters";
 import {
@@ -25,13 +25,38 @@ export interface MemoryLocationInput {
   expectedGeneration: number;
   expectedHash?: string;
 }
+/** What the chosen folder holds, or a sentence about why it cannot be used. */
+async function dedicatedFolderEntries(folder: string): Promise<string[]> {
+  try {
+    const info = await lstat(folder);
+    if (info.isSymbolicLink())
+      throw new ORPCError("BAD_REQUEST", { message: "Choose a folder without symbolic links." });
+    if (!info.isDirectory())
+      throw new ORPCError("BAD_REQUEST", { message: "This path is a file. Choose a folder." });
+    const entries = await readdir(folder);
+    await checkAccess(folder, constants.W_OK);
+    return entries;
+  } catch (error) {
+    if (error instanceof ORPCError) throw error;
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new ORPCError("BAD_REQUEST", {
+      message:
+        code === "ENOENT" || code === "ENOTDIR"
+          ? "This folder does not exist. Create it first, or check the path."
+          : "The server cannot read and write this folder. Check its permissions.",
+    });
+  }
+}
 export async function changeMemoryLocation(
   deps: { prisma: PrismaClient; dataDir: string; secrets?: EncryptedSecretStore },
   actor: Actor,
   input: MemoryLocationInput,
 ) {
   await requireSpaceOwner(deps.prisma, actor);
-  if (input.location === "obsidian" && !actor.isDeploymentOwner) throw new ORPCError("FORBIDDEN");
+  if (input.location === "obsidian" && !actor.isDeploymentOwner)
+    throw new ORPCError("FORBIDDEN", {
+      message: "Only the owner of this server can keep memory in one of its folders.",
+    });
   assertMemorySafe(input.folder ?? "");
   return deps.prisma.$transaction(
     async (tx) => {
@@ -48,17 +73,12 @@ export async function changeMemoryLocation(
       if (input.location === "obsidian") {
         if (!folder || !path.isAbsolute(folder) || path.parse(folder).root === folder)
           throw new ORPCError("BAD_REQUEST", {
-            message: "Choose an empty dedicated memory folder.",
+            message: "Enter the full path of an empty folder.",
           });
-        const info = await lstat(folder);
-        if (!info.isDirectory() || info.isSymbolicLink())
-          throw new ORPCError("BAD_REQUEST", {
-            message: "Choose a folder without symbolic links.",
-          });
-        const entries = await readdir(folder);
+        const entries = await dedicatedFolderEntries(folder);
         if (entries.length && !entries.includes(".ardur-memory.json"))
           throw new ORPCError("BAD_REQUEST", {
-            message: "Choose an empty dedicated memory folder.",
+            message: "This folder is not empty. Choose an empty folder used only for memory.",
           });
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`memory-folder:${folder}`}, 0))`;
         const registered = await tx.spaceMemoryConfig.findFirst({

@@ -176,6 +176,37 @@ describe("Git Settings preview and connection", () => {
       await f.dispose();
     }
   });
+  it("says what is wrong with an address, a branch or a missing credential", async () => {
+    const f = await fixture();
+    try {
+      const refused = (input: Partial<typeof f.input>) =>
+        expect(changeGitMemoryLocation(f.deps, f.actor, { ...f.input, ...input })).rejects;
+      await refused({ url: "tea" }).toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Enter an HTTPS or SSH repository URL.",
+      });
+      await refused({ url: "https://example.test/fixture/memory.git" }).toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("https://github.com/owner/name"),
+      });
+      await refused({ branch: "../main" }).toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Enter a valid branch name.",
+      });
+      await refused({ credential: { kind: "ssh" as never, value: "fixture-value" } }).toMatchObject(
+        {
+          code: "BAD_REQUEST",
+          message: "Choose a token for HTTPS or a deploy key for SSH.",
+        },
+      );
+      await refused({ credential: undefined }).toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Paste a repository token or deploy key to connect.",
+      });
+    } finally {
+      await f.dispose();
+    }
+  });
   it("preserves imported document provenance across git memory location migration", async () => {
     const f = await fixture();
     try {

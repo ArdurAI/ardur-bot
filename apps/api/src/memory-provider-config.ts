@@ -88,8 +88,12 @@ async function prepareProviderForActor(
     if (error instanceof MemoryProviderDeploymentOwnerRequiredError) {
       throw new ORPCError("FORBIDDEN");
     }
+    // Network and system errors carry a code, and their text is not written for people.
+    const written = error instanceof Error && !(error instanceof TypeError) && !("code" in error);
     throw new ORPCError("BAD_REQUEST", {
-      message: error instanceof Error ? error.message : "Memory provider connection failed",
+      message: written
+        ? error.message
+        : "Could not connect the memory service. Check the connection and retry.",
     });
   }
   return prepared;
