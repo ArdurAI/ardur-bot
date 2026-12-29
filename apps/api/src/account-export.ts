@@ -168,7 +168,9 @@ function registerHome(archive: ExportFiles, key: string, actor: Actor) {
 export function exportExclusion(path: string): string | null {
   const parts = path.split("/");
   if (
-    parts.some((part) => [".browser-profiles", ".mozilla"].includes(part)) ||
+    // Chromium keeps its certificates and their private keys in `.pki` or `.local/share/pki`.
+    parts.some((part) => [".browser-profiles", ".mozilla", ".pki"].includes(part)) ||
+    /(^|\/)\.local\/share\/pki(\/|$)/.test(path) ||
     /(^|\/)\.config\/(chromium|google-chrome|BraveSoftware|microsoft-edge)(\/|$)/.test(path)
   )
     return "Browser profile data";
