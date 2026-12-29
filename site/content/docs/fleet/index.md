@@ -228,7 +228,7 @@ The implementation was checked against primary documentation:
 ## Copy and upstream notes
 
 Primary controls are **Computers**, **Add computer**, **Test**, **Placement**, **Manual**,
-**Prefer the most free memory**, **Move when this Mac has under {n} GB free**, **Move automatically**,
+**Prefer the most free memory**, **Move when a computer has under {n} GB free**, **Move automatically**,
 **Move**, and **Keep here**. Rows show **Connected**, **Available**, **Unavailable**, **Memory not
 reported**, and **{amount} GB free**. **Moved to {computer}: {reason}** appears only after a move.
 Form labels identify the selected authentication, endpoint and namespace. Advanced paths, resource

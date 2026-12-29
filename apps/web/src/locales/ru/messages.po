@@ -6224,7 +6224,7 @@ msgstr "Переместить на Этот компьютер"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
 msgstr ""
 
 #: src/pages/KnowledgeSection.tsx
@@ -9390,6 +9390,7 @@ msgid "Team"
 msgstr "Команда"
 
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Командный компьютер"

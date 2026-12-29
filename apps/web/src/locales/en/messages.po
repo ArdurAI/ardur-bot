@@ -6224,8 +6224,8 @@ msgstr "Move to This computer"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
-msgstr "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
+msgstr "Move when a computer has under {0} GB free"
 
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
@@ -9390,6 +9390,7 @@ msgid "Team"
 msgstr "Team"
 
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Team Computer"
