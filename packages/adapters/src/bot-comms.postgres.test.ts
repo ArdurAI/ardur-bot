@@ -7,6 +7,7 @@ import {
   acceptDelegation,
   acknowledgeBotMessageInput,
   appendBotMessageWakeInTransaction,
+  BotCommunicationPolicyConflict,
   checkPeerTrafficLimits,
   checkPeerWakeLimits,
   claimQuietBotMessages,
@@ -3556,6 +3557,15 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     );
     const voided = await prisma.externalEffect.findUniqueOrThrow({ where: { id: effectId } });
     expect(voided).toMatchObject({ status: "failed", result: { reason: "peer-traffic-paused" } });
+    // A page that still shows the old state is told so by name, not with a bare failure.
+    await expect(
+      setBotCommunicationPaused(prisma, actor, {
+        scope: "group",
+        groupId: f.goal.groupId,
+        paused: true,
+        expectedRevision: 1,
+      }),
+    ).rejects.toBeInstanceOf(BotCommunicationPolicyConflict);
     // The voided approval cannot run after the pause.
     const bound = { effectId, effect: exactDescriptor };
     await expect(claimPeerBoundEffect(prisma, bound, exactLiveCall)).resolves.toEqual({

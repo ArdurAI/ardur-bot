@@ -22,6 +22,7 @@ import {
   lockDelegationRootForRun,
   lockGroupDelegationBots,
   lockOwnedGroup,
+  peerTrafficPaused,
   touchGroupUpdatedAt,
   validateChiefDispatch,
   withTransactionRetry,
@@ -212,6 +213,16 @@ export async function handoffToGroupBot(
         if (!nextRun || !event) return { error: "recorded handoff is incomplete" } as const;
         return { ok: true, botId: nextRun.botId, runId: nextRun.id, eventSeq: event.seq } as const;
       }
+
+      // The owner's pause covers one bot setting another to work. A goal's own assignments
+      // stay under the goal's Stop.
+      if (
+        input.mode !== "assign" &&
+        (await peerTrafficPaused(tx, { spaceId: run.spaceId, userId: run.userId, groupId }))
+      )
+        return {
+          error: "Team messages are paused in this room. Tell the user what you would hand over.",
+        } as const;
 
       let sourceBlocks: MessageBlock[] = [];
       if (activeSource.sourceMessage) {

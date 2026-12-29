@@ -106,6 +106,12 @@ function GroupSettings({ groupId }: { groupId: string }) {
         paused: !policy.paused,
         expectedRevision: policy.revision,
       });
+    } catch {
+      Alert.alert(t("Could not update team messages"));
+    }
+    // Read it back after a refusal too: another device may have changed it, and the
+    // buttons would otherwise keep sending the old revision.
+    try {
       const [space, groupPolicy] = await Promise.all([
         rpc<BotCommunicationPolicy>("botComms/getPolicy", {}),
         rpc<BotCommunicationPolicy>("botComms/getPolicy", { groupId }),
@@ -113,7 +119,8 @@ function GroupSettings({ groupId }: { groupId: string }) {
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      Alert.alert(t("Could not update team messages"));
+      setSpaceTraffic(null);
+      setGroupTraffic(null);
     } finally {
       setTrafficBusy(false);
     }

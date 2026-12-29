@@ -28,6 +28,7 @@ function harness(
   sourceBlocks: unknown,
   existing?: { sourceRuns: { id: string; botId: string }[] },
   goal = false,
+  paused = false,
 ) {
   const runCreate = vi.fn(async () => ({ id: "run-b" }));
   const messageCreate = vi.fn(async () => ({ id: "message-1" }));
@@ -35,6 +36,9 @@ function harness(
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: { findFirst: vi.fn(async () => null) },
     chiefPlan: { findFirst: vi.fn(async () => null) },
+    botCommunicationPolicy: {
+      findMany: vi.fn(async () => (paused ? [{ paused: true, enabled: true }] : [])),
+    },
     delegation: { update: vi.fn(async () => ({})) },
     $queryRaw: vi.fn(async (query?: TemplateStringsArray, ..._values: unknown[]) =>
       query?.join("").includes("FROM bots")
@@ -327,6 +331,20 @@ describe("group handoff ownership", () => {
         }),
       }),
     );
+  });
+
+  it("refuses a new handoff while the owner has paused messages, but replays a sent one", async () => {
+    const h = harness([], undefined, false, true);
+    await expect(
+      handoffToGroupBot(h.deps as never, run, "group-1", { bot_id: "bot-b", message: "Next" }),
+    ).resolves.toMatchObject({ error: expect.stringContaining("Team messages are paused") });
+    expect(h.messageCreate).not.toHaveBeenCalled();
+    expect(h.runCreate).not.toHaveBeenCalled();
+
+    const sent = harness([], { sourceRuns: [{ id: "run-b", botId: "bot-b" }] }, false, true);
+    await expect(
+      handoffToGroupBot(sent.deps as never, run, "group-1", { bot_id: "bot-b", message: "Next" }),
+    ).resolves.toMatchObject({ ok: true, runId: "run-b" });
   });
 
   it("refuses to bounce a handed-off stage straight back to its sender", async () => {

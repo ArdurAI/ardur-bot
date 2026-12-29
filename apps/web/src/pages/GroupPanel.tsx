@@ -278,6 +278,12 @@ export function GroupSettings({
         paused,
         expectedRevision: policy.revision,
       });
+    } catch {
+      setError(t`Could not update team messages`);
+    }
+    // Read it back after a refusal too: another window may have changed it, and the
+    // buttons would otherwise keep sending the old revision.
+    try {
       const [space, groupPolicy] = await Promise.all([
         rpc.botComms.getPolicy({}),
         rpc.botComms.getPolicy({ groupId: group.id }),
@@ -285,7 +291,7 @@ export function GroupSettings({
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      setError(t`Could not update team messages`);
+      setError(t`Could not load team message controls`);
     } finally {
       setTrafficBusy(false);
     }

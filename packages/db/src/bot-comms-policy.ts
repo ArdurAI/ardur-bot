@@ -30,6 +30,14 @@ async function scopedGroup(tx: Tx | PrismaClient, scope: Scope) {
   if (!group) throw new IsolationError();
 }
 
+/** The pause was changed elsewhere since the caller last read it. */
+export class BotCommunicationPolicyConflict extends Error {
+  constructor() {
+    super("Communication policy changed; refresh and try again.");
+    this.name = "BotCommunicationPolicyConflict";
+  }
+}
+
 export async function peerTrafficPaused(tx: Tx | PrismaClient, scope: Scope): Promise<boolean> {
   const policies = await tx.botCommunicationPolicy.findMany({
     where: {
@@ -294,8 +302,7 @@ export async function setBotCommunicationPaused(
           spaceId_userId_scopeKey: { spaceId: actor.spaceId, userId: actor.userId, scopeKey },
         },
       });
-      if (current.revision !== input.expectedRevision)
-        throw new Error("Communication policy changed; refresh and try again.");
+      if (current.revision !== input.expectedRevision) throw new BotCommunicationPolicyConflict();
       const row =
         current.paused === input.paused
           ? current
