@@ -16,6 +16,7 @@ const fakeAgentState = vi.hoisted(() => ({
     | "nested-integration",
   emitFinalAfterFollowUp: true,
   textBeforeLimit: "",
+  silentStopReason: undefined as string | undefined,
   abortCount: 0,
   tools: [] as Array<{
     name: string;
@@ -149,9 +150,15 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
           },
           toolResults: [{ toolCallId: "call-1", result: { ok: true } }],
         });
+        const silent = {
+          role: "assistant",
+          content: [],
+          stopReason: fakeAgentState.silentStopReason,
+        };
+        this.state.messages = [silent];
         this.emit({
           type: "turn_end",
-          message: { role: "assistant", content: [] },
+          message: silent,
           toolResults: [],
         });
         if (fakeAgentState.followUpMessages.length > 0 && fakeAgentState.emitFinalAfterFollowUp) {
@@ -343,6 +350,7 @@ describe("Pi connector tool dispatch", () => {
     fakeAgentState.steeredMessages = [];
     fakeAgentState.followUpMessages = [];
     fakeAgentState.emitFinalAfterFollowUp = true;
+    fakeAgentState.silentStopReason = undefined;
     fakeAgentState.initialMessages = [];
     fakeAgentState.promptInputs = [];
     fakeAgentState.promptImages = [];
@@ -1029,6 +1037,74 @@ describe("Pi connector tool dispatch", () => {
     expect(events.at(-1)).toEqual({ type: "done", text: expect.stringMatching(expected) });
     const streamed = events.filter((event) => event.type === "text").map((event) => event.text);
     expect(streamed.join("")).toBe(events.at(-1)?.text);
+  });
+
+  it.each(["", "## Goal\n\nBoil the"])(
+    "fails a helper request that reached the answer limit after %j",
+    async (visible) => {
+      fakeAgentState.mode = "answer-limit";
+      fakeAgentState.textBeforeLimit = visible;
+      const run = async () => {
+        for await (const _event of new PiAgentRuntime().run(
+          {
+            botId: "b",
+            threadId: "t",
+            runId: "helper-limit",
+            prompt: "Summarize this chat.",
+            instructions: "Output only the summary.",
+            history: [],
+            tools: "none",
+            singleRequest: true,
+            model: { provider: "test", id: "dispatch-test-model" },
+            executeTool: vi.fn(async () => ({ ok: true })),
+          },
+          {
+            operationId: "helper-limit",
+            traceId: "helper-limit",
+            spaceId: "w",
+            userId: "u",
+            signal: new AbortController().signal,
+          },
+        )) {
+          // The caller saves the last text, so the request must fail before it.
+        }
+      };
+      await expect(run()).rejects.toThrow("The model reached its limit for one answer");
+    },
+  );
+
+  it("does not ask again when the model reached the answer limit after a tool", async () => {
+    fakeAgentState.mode = "silent-continuation";
+    fakeAgentState.emitFinalAfterFollowUp = false;
+    fakeAgentState.silentStopReason = "length";
+    const events: unknown[] = [];
+    for await (const event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "limit-after-tool",
+        prompt: "send the update and report back",
+        instructions: "Use the destination tool, then tell the user what happened.",
+        history: [],
+        tools: [destinationTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => ({ ok: true })),
+      },
+      {
+        operationId: "limit-after-tool",
+        traceId: "limit-after-tool",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    ))
+      events.push(event);
+
+    expect(fakeAgentState.followUpMessages).toEqual([]);
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      text: expect.stringMatching(/^The model reached its limit for one answer/),
+    });
   });
 
   it("surfaces a contextual peer fallback when that run produces nothing", async () => {

@@ -496,6 +496,8 @@ export class PiAgentRuntime implements AgentRuntime {
                 silentToolContinuations = 0;
               } else if (
                 !host.pausePending &&
+                // Asking again would only spend the same limit once more.
+                !reachedAnswerLimit([event.message]) &&
                 silentToolContinuations < MAX_SILENT_TOOL_CONTINUATIONS
               ) {
                 silentToolContinuations += 1;
@@ -549,6 +551,10 @@ export class PiAgentRuntime implements AgentRuntime {
             // Retry-After header rarely survives to here; extract when it does.
             providerRetryAfterMs(error),
           );
+        }
+        // Helper requests save or parse this text, so they need an error, not a sentence for people.
+        if (request.singleRequest && reachedAnswerLimit(agent.state.messages)) {
+          throw new ProviderError(ANSWER_LIMIT_FALLBACK, "other", undefined);
         }
         if (budgetExceeded) {
           const budgetMessage = toolCallBudgetExceededMessage(host.toolCallBudget.limit);
