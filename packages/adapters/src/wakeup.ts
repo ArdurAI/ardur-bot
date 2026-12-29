@@ -8,13 +8,8 @@ import {
 } from "@ardurbot/adapter-kit";
 import { isTooManyDatabaseConnections } from "@ardurbot/db";
 import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@ardurbot/logging";
-import {
-  makeWorkerUtils,
-  type Runner,
-  run,
-  type WorkerEvents,
-  type WorkerUtils,
-} from "graphile-worker";
+import type { WorkerEvents } from "graphile-worker";
+import { makeWorkerUtils, type Runner, run, type WorkerUtils } from "graphile-worker";
 import type { Pool } from "pg";
 import { tracePoint } from "./scoreboard-trace.js";
 
@@ -143,7 +138,11 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     }
   }
 
-  /** A job keeps its lock for four hours when its worker ends without releasing it. */
+  /**
+   * A job keeps its lock for four hours when its worker ends without releasing it. Call this only
+   * right before the process ends: the unfinished jobs still run here, and another worker can take
+   * them at once.
+   */
   async releaseUnfinishedJobs(): Promise<void> {
     await this.pgPool.query("select graphile_worker.force_unlock_workers($1::text[])", [
       [...this.poolIds],

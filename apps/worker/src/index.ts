@@ -346,26 +346,36 @@ async function main() {
     // Takes no new jobs from here on, and settles when the running ones have returned.
     const jobsStopped = jobHost.stop();
     jobsStopped.catch(() => undefined);
+    let finished = false;
     try {
       await chatReceivers.stop();
       await boardNotifications.stop();
       await reconciler.stop();
       await drained;
       await jobHost.drain?.(5_000);
-      const finished = await Promise.race([
+      finished = await Promise.race([
         jobsStopped.then(() => true),
         new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5_000)),
       ]);
-      if (!finished) await jobHost.releaseUnfinishedJobs?.();
       await jobs.close();
       await realtime.close();
       await connector.stop();
       await mcp.close();
       await prisma.$disconnect().catch(() => undefined);
-      await pool.end().catch(() => undefined);
-      await lockPool.end().catch(() => undefined);
+      if (finished) {
+        await pool.end().catch(() => undefined);
+        await lockPool.end().catch(() => undefined);
+      }
     } finally {
       await logger.flush({ timeoutMs: 2_000 });
+      // Last, because the unfinished jobs still run until the process ends: another worker must not
+      // take one while it can still have an effect here. Every caller exits right after this.
+      if (!finished) {
+        await Promise.race([
+          jobHost.releaseUnfinishedJobs?.().catch(() => undefined),
+          new Promise<void>((resolve) => setTimeout(resolve, 2_000)),
+        ]);
+      }
     }
   };
   // Every caller waits for the same stop: an error meanwhile must not end the process early.

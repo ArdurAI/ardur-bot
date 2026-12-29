@@ -313,7 +313,7 @@ export interface JobWorkerHost {
   resume?(): void;
   start(handlers: BackgroundJobHandlers): Promise<void>;
   stop(): Promise<void>;
-  /** Lets another worker take the jobs that this one did not finish before it ends. */
+  /** Lets another worker take the unfinished jobs. Only for right before the process ends. */
   releaseUnfinishedJobs?(): Promise<void>;
 }
 
