@@ -15,6 +15,10 @@ describePostgres("PostgresRealtimeFanout (PostgreSQL contract)", () => {
     let cursor = 0;
     let drainError: unknown;
     let draining = Promise.resolve();
+    let missedIsSaved = () => {};
+    const missedSaved = new Promise<void>((resolve) => {
+      missedIsSaved = resolve;
+    });
 
     await pool.query(`CREATE TABLE ${table} (id bigserial PRIMARY KEY, body text NOT NULL)`);
     const realtime = new PostgresRealtimeFanout({
@@ -24,6 +28,12 @@ describePostgres("PostgresRealtimeFanout (PostgreSQL contract)", () => {
       },
       clientFactory: () => {
         const client = new Client({ connectionString: databaseUrl! });
+        // The second connection waits for the row: a slow insert would otherwise come after the
+        // catch-up, and nothing announces this row.
+        if (listenerClients.length) {
+          const connect = client.connect.bind(client) as () => Promise<unknown>;
+          Object.assign(client, { connect: () => missedSaved.then(connect) });
+        }
         listenerClients.push(client);
         return client as RealtimeListenerClient;
       },
@@ -63,6 +73,7 @@ describePostgres("PostgresRealtimeFanout (PostgreSQL contract)", () => {
 
       await pool.query("SELECT pg_terminate_backend($1)", [listenerPid]);
       await pool.query(`INSERT INTO ${table} (body) VALUES ($1)`, ["missed-while-disconnected"]);
+      missedIsSaved();
 
       await vi.waitFor(
         () => {
