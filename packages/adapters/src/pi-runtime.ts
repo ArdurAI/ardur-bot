@@ -991,7 +991,8 @@ function toAgentTool(tool: ConnectorTool, host: ToolHost, exposedName: string): 
       if (tool.name === "write_file") {
         return {
           path: String(raw.path ?? "notes/result.txt"),
-          content: textContentArg(raw.content, ""),
+          // A cut-off call has no content. Writing "" for it would empty the file.
+          content: raw.content == null ? undefined : textContentArg(raw.content, ""),
         };
       }
       if (tool.name === "computer_act") {
@@ -1033,7 +1034,7 @@ function toAgentTool(tool: ConnectorTool, host: ToolHost, exposedName: string): 
           title: raw.title ? String(raw.title) : "",
           instructions: raw.instructions ? String(raw.instructions) : "",
           prompt: raw.prompt ? String(raw.prompt) : "",
-          computer_mode: raw.computer_mode ? String(raw.computer_mode) : "",
+          ...(raw.computer_mode ? { computer_mode: String(raw.computer_mode) } : {}),
         };
       }
       if (tool.name === "update_bot") {
@@ -1436,7 +1437,9 @@ async function executeSubagent(host: ToolHost, executionId: string, args: Record
 
 /** Build AgentTool.parameters for a connector tool, including OpenAI wire fidelity. */
 export function parametersFor(tool: ConnectorTool) {
-  const schema = builtinParameters(tool) ?? safeJsonSchemaParameters(tool);
+  const builtin = builtinParameters(tool);
+  if (builtin) describeFields(builtin.properties, tool.inputSchema.properties);
+  const schema = builtin ?? safeJsonSchemaParameters(tool);
   // Type.Union (top-level oneOf/anyOf) serializes without type/properties, and
   // Anthropic rejects a root union, so it is flattened into one object schema.
   // Re-wrap only when needed so Type.Object schemas keep TypeBox Kind metadata.
@@ -1444,6 +1447,21 @@ export function parametersFor(tool: ConnectorTool) {
   return Type.Unsafe(
     normalizeOpenAiToolParameters(JSON.parse(JSON.stringify(schema))),
   ) as unknown as ReturnType<typeof Type.Object>;
+}
+
+const FIELD_DESCRIPTION_LIMIT = 1000;
+
+/** What a setting means and which unit it takes is often only in its description. */
+function describe<T extends object>(field: T, spec: unknown): T {
+  const text = (spec as { description?: unknown } | null | undefined)?.description;
+  return typeof text === "string" && text.trim()
+    ? Object.assign(field, { description: text.trim().slice(0, FIELD_DESCRIPTION_LIMIT) })
+    : field;
+}
+
+function describeFields(fields: Record<string, object>, specs: unknown) {
+  const source = (specs ?? {}) as Record<string, unknown>;
+  for (const [name, field] of Object.entries(fields)) describe(field, source[name]);
 }
 
 /** A remote MCP server controls its own schemas, so a shape TypeBox cannot express must
@@ -1732,6 +1750,10 @@ function enumUnion(values: readonly unknown[]) {
 }
 
 export function jsonField(spec: unknown): ReturnType<typeof Type.String> {
+  return describe(jsonFieldShape(spec), spec);
+}
+
+function jsonFieldShape(spec: unknown): ReturnType<typeof Type.String> {
   const definition = spec && typeof spec === "object" ? (spec as Record<string, unknown>) : {};
   if (Array.isArray(definition.enum) && definition.enum.length > 0) {
     const union = enumUnion(definition.enum);
@@ -1758,7 +1780,15 @@ export function jsonField(spec: unknown): ReturnType<typeof Type.String> {
   if (Array.isArray(definition.type) && definition.type.length > 0) {
     return Type.Union(definition.type.map((type) => jsonField({ ...definition, type }))) as never;
   }
-  const type = "type" in definition ? String(definition.type) : "string";
+  // Without a type any value is allowed. Asking for a string made every object or number fail.
+  if (!("type" in definition)) {
+    if ("properties" in definition) return jsonSchemaParameters(definition) as never;
+    if (!("items" in definition)) {
+      const single = () => [Type.String(), Type.Number(), Type.Boolean(), Type.Object({})];
+      return Type.Union([...single(), Type.Array(Type.Union(single()))]) as never;
+    }
+  }
+  const type = "type" in definition ? String(definition.type) : "array";
   if (type === "null") return Type.Null() as never;
   if (type === "number" || type === "integer") return Type.Number() as never;
   if (type === "boolean") return Type.Boolean() as never;

@@ -4554,6 +4554,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "write_file") {
             const filePath = String(args.path ?? "notes/result.txt");
+            if (args.content == null) return { error: "write_file needs the file's content." };
             const content = textContentArg(args.content, "");
             const before = await beforeFileChange(
               deps.sandbox,

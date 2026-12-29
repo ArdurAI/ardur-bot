@@ -272,6 +272,7 @@ vi.mock("./pi-openai-compatible-provider.js", () => ({
 }));
 
 import { approvalPausedToolResult } from "./approval-effect.js";
+import { builtinAgentTools } from "./builtin-tools.js";
 import { toolCompletionAuditPayload } from "./executor.js";
 import { integrationApprovalForCall } from "./integration-access.js";
 import { maxToolCallsPerTurn, PiAgentRuntime } from "./pi-runtime.js";
@@ -1552,6 +1553,41 @@ describe("Pi connector tool dispatch", () => {
     expect(result.content[0]).toEqual({ type: "text", text: first });
     expect(result.content[1]).toEqual(image);
     expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
+  });
+
+  it.each([
+    ["write_file", { path: "notes.txt" }, { path: "notes.txt", content: undefined }],
+    ["spawn_bot", { name: "Tea" }, { name: "Tea", title: "", instructions: "", prompt: "" }],
+  ])("does not fill in a missing setting of %s", async (name, args, expected) => {
+    const tool = builtinAgentTools.find((item) => item.name === name)!;
+    fakeAgentState.invoke = { name, args };
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "r",
+        prompt: "go",
+        instructions: "",
+        history: [],
+        tools: [tool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => ({ ok: true })),
+      },
+      {
+        operationId: "3",
+        traceId: "3",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Exhaust the runtime event stream.
+    }
+    const prepared = fakeAgentState.tools.find((item) => item.name === name)!.prepareArguments!(
+      args,
+    );
+    expect(prepared).toEqual(expected);
+    expect("computer_mode" in prepared).toBe(false);
   });
 
   it("serialises object content instead of writing [object Object] for write_file", async () => {

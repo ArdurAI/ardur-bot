@@ -13,6 +13,7 @@ import {
 } from "@ardurbot/contracts/board";
 import type { Pool, PrismaClient } from "@ardurbot/db";
 import { z } from "zod";
+import { toolInput } from "../tool-input.js";
 import { goalLinkForbidsRunClose } from "./goal-link-guard.js";
 import type { BoardScope } from "./service.js";
 import { BoardService } from "./service.js";
@@ -76,7 +77,7 @@ export const boardTools: ConnectorTool[] = Object.entries(boardToolSchemas).map(
     name,
     readOnly: name === "board_ready" || name === "board_show",
     description: descriptions[name as keyof typeof boardToolSchemas],
-    inputSchema: z.toJSONSchema(schema),
+    inputSchema: toolInput(schema),
   }),
 );
 export const BOARD_TOOL_NAMES = new Set(boardTools.map((tool) => tool.name));
