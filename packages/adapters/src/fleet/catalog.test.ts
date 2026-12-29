@@ -170,6 +170,7 @@ function localDocker(ref: Partial<ComputerRef> = {}) {
       fresh: false,
       ...ref,
     }),
+    canProvision: vi.spyOn(DockerSandboxProvider.prototype, "canProvision").mockResolvedValue(true),
     prepare: vi.spyOn(DockerSandboxProvider.prototype, "prepare").mockResolvedValue(undefined),
     execute: vi
       .spyOn(DockerSandboxProvider.prototype, "execute")

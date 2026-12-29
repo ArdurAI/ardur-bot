@@ -285,7 +285,7 @@ describe("background computer maintenance", () => {
     });
     expect(computerUpdateView(row).failureReason).toBe(row.failureReason);
   });
-  it.each(["image-missing", "unreachable"] as const)(
+  it.each(["image-missing", "download-failed", "unreachable"] as const)(
     "tells the person why a move to a computer that is %s did not start",
     async (reason) => {
       const { row, deps } = fixture();
