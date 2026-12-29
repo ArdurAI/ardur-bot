@@ -208,9 +208,14 @@ describe("Ollama context for a run", () => {
   });
   it("keeps the model's limit when the server does not report the loaded context", async () => {
     expect(await resolve(server({ ps: 404 }).fetch)).toMatchObject({ contextWindow: 40960 });
-    expect(await resolve(server({ loaded: undefined }).fetch)).toMatchObject({
-      contextWindow: 40960,
-    });
+    for (const loaded of [undefined, 0])
+      expect(await resolve(server({ loaded }).fetch)).toMatchObject({ contextWindow: 40960 });
+  });
+  it("still asks for the loaded length when loading fails", async () => {
+    const { fetch } = server({ before: 4096 });
+    const failing: typeof globalThis.fetch = async (url, init) =>
+      String(url).endsWith("/generate") ? new Response("no", { status: 500 }) : fetch(url, init);
+    await expect(resolve(failing)).rejects.toThrow("room for only 4,096 tokens");
   });
   it("stops when the caller stops", async () => {
     const controller = new AbortController();
