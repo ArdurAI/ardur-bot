@@ -87,6 +87,25 @@ describe("resumedTurnHistory", () => {
     expect(progress.length).toBeLessThan(1_000);
   });
 
+  it.each([
+    ["directly after each other", "\n"],
+    ["with an empty line between them", "\n\n"],
+    ["with a name between them", "\nsecond.png\n"],
+  ])("leaves out two files %s", (_name, between) => {
+    const lines = Buffer.alloc(30_001, createHash("sha512").update("file").digest())
+      .toString("base64")
+      .replace(/.{76}/g, "$&\n");
+    const text = `${lines}${between}${lines}`;
+    for (const content of [text, JSON.stringify({ stdout: text })]) {
+      const progress = resumedTurnHistory(
+        checkpoint({ runtimeState: [{ role: "user", content }] }),
+      ).at(-1)!.content;
+      expect(progress.split("[encoded data left out]")).toHaveLength(3);
+      expect(progress.length).toBeLessThan(1_200);
+      if (between.includes("second.png")) expect(progress).toContain("second.png");
+    }
+  });
+
   it("keeps the words next to encoded output", () => {
     const content = `Output\n${wrapped}\nDone`;
     const progress = resumedTurnHistory(
@@ -104,6 +123,8 @@ describe("resumedTurnHistory", () => {
     ["file hashes", `${"0a1b2c3d".repeat(16)}\n`.repeat(40)],
     ["separators", `${"=".repeat(80)}\n`.repeat(40)],
     ["digits", "0123456789".repeat(400)],
+    ["a table inside JSON", JSON.stringify("Berlin\t2026\tOpen\tA1\n".repeat(200))],
+    ["escaped characters", "\\u4e2d\\u6587".repeat(2_000)],
   ])("keeps long text made of %s", (_name, text) => {
     const progress = resumedTurnHistory(
       checkpoint({ runtimeState: [{ role: "assistant", content: [{ type: "text", text }] }] }),

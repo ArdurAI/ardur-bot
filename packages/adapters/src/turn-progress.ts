@@ -75,27 +75,65 @@ function looksEncoded(data: string): boolean {
   return capitals >= data.length * 0.2 && /[a-z]/.test(data) && /\d/.test(data);
 }
 
+function isEncoded(data: string): boolean {
+  if (data.length < ENCODED_MIN_LENGTH) return false;
+  return data.length >= ENCODED_MAX_LENGTH || looksEncoded(data);
+}
+
+/** How many characters at one end of a line can belong to encoded data. */
+function encodedEdge(line: string, end: "start" | "end"): number {
+  let length = 0;
+  while (
+    length < line.length &&
+    /[\w+/=-]/.test(line[end === "start" ? length : line.length - 1 - length]!)
+  )
+    length += 1;
+  return length;
+}
+
 /** Encoded files, also inside other text. Long output with ordinary words or short lines stays. */
 function withoutEncodedText(text: string): string {
+  if (text.length < ENCODED_MIN_LENGTH) return text;
   // Tool results are saved as JSON text, so their line breaks can be written as \n.
-  // One plain character set: alternatives in a repeated group run out of stack on a large file.
-  return text.replace(/[\w+/=\r\n\\-]+/g, (part) => {
-    if (part.length < ENCODED_MIN_LENGTH) return part;
-    // Lines at even places, the breaks between them at odd ones.
-    const pieces = part.split(/(\r?\n|(?:\\{1,8}r)?\\{1,8}n)/);
-    const lines = pieces.filter((_, index) => index % 2 === 0);
-    // Short lines at the start and the end are words next to the data, or the end of the data.
-    const start = lines.findIndex((line) => line.length >= ENCODED_LINE_LENGTH);
-    const end = lines.findLastIndex((line) => line.length >= ENCODED_LINE_LENGTH) + 1;
-    if (start < 0 || start > 3 || lines.length - end > 3) return part;
-    const encoded = lines.slice(start, end);
-    if (encoded.some((line) => line.length < ENCODED_LINE_LENGTH)) return part;
-    const data = encoded.join("");
-    if (data.length < ENCODED_MAX_LENGTH && !looksEncoded(data)) return part;
-    const before = pieces.slice(0, start * 2).join("");
-    const after = pieces.slice(end * 2 - 1).join("");
-    return `${before}${DATA_LEFT_OUT}${after}`;
-  });
+  // Lines are at even places, the breaks between them at odd ones.
+  const pieces = text.split(/(\r?\n|(?:\\{1,8}r)?\\{1,8}n)/);
+  const kept: string[] = [];
+  let at = 0;
+  while (at < pieces.length) {
+    const line = pieces[at]!;
+    const tail = encodedEdge(line, "end");
+    // Full lines that follow each other are one file. Its short last line ends it, so a second
+    // file directly after it is found on its own.
+    const data = tail >= ENCODED_LINE_LENGTH ? [line.slice(line.length - tail)] : [];
+    let next = at + 2;
+    let endsInside = 0;
+    while (data.length && next < pieces.length && !endsInside) {
+      const length = encodedEdge(pieces[next]!, "start");
+      if (length < ENCODED_LINE_LENGTH) break;
+      data.push(pieces[next]!.slice(0, length));
+      if (length < pieces[next]!.length) endsInside = length;
+      else next += 2;
+    }
+    const encoded = data.length > 0 && isEncoded(data.join(""));
+    if (encoded) kept.push(withoutLongData(line.slice(0, line.length - tail)), DATA_LEFT_OUT);
+    else if (data.length > 1) kept.push(pieces.slice(at, next - 1).join(""));
+    else kept.push(withoutLongData(line));
+    if (encoded && endsInside) {
+      // The rest of this line is ordinary text again.
+      pieces[next] = pieces[next]!.slice(endsInside);
+      at = next;
+    } else {
+      const lineBreak = (data.length > 1 ? next : at + 2) - 1;
+      kept.push(pieces[lineBreak] ?? "");
+      at = lineBreak + 1;
+    }
+  }
+  return kept.join("");
+}
+
+/** Data between other text on the same line. */
+function withoutLongData(line: string): string {
+  return line.replace(/[\w+/=-]+/g, (part) => (isEncoded(part) ? DATA_LEFT_OUT : part));
 }
 
 /**
