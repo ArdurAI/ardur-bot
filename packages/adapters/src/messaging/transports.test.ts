@@ -77,6 +77,33 @@ describe("offline transport fixtures", () => {
       discordEvent({ ...discord, d: { ...discord.d, author: { id: "sender", bot: true } } }),
     ).toBeNull();
   });
+  it("reads Slack's two events for one mention as the same event", () => {
+    const event = (type: string, extra: object = {}) =>
+      slackEvent(
+        {
+          envelope_id: `envelope-${type}`,
+          payload: {
+            type: "event_callback",
+            event_id: `event-${type}`,
+            team_id: "T1",
+            event: { type, channel: "C1", user: "U1", text: "<@UBOT> tea?", ts: "100.1", ...extra },
+          },
+        },
+        "UBOT",
+      );
+    expect(event("message", { channel_type: "channel" })).toMatchObject({ addressed: true });
+    expect(event("message", { channel_type: "channel" })).toEqual(event("app_mention"));
+    expect(event("message", { ts: "100.2" })?.eventId).not.toBe(event("app_mention")?.eventId);
+    // An edited message is not the same request.
+    expect(event("app_mention", { text: "<@UBOT> cake?", edited: { ts: "101.1" } })?.eventId).toBe(
+      "event-app_mention",
+    );
+    // Background talk keeps Slack's own id, so it can never hide a mention.
+    expect(event("message", { text: "tea?" })).toMatchObject({
+      addressed: false,
+      eventId: "event-message",
+    });
+  });
   it("requires a secret only for a configured webhook and requires Slack's app token", () => {
     expect(ChatInstallationInputSchema.safeParse(config).success).toBe(true);
     expect(
