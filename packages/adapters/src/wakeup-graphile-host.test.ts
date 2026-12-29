@@ -242,6 +242,14 @@ describe("GraphileJobWorkerHost runner lifecycle", () => {
     }
   });
 
+  it("leaves the stop signal to the worker", async () => {
+    run.mockResolvedValueOnce(mockRunner().runner);
+    const host = new GraphileJobWorkerHost({} as Pool, { sleep: async () => undefined });
+    await host.start(handlers());
+    expect(run.mock.calls[0]![0]).toMatchObject({ noHandleSignals: true });
+    await host.stop();
+  });
+
   it("strips Graphile's cron marker before strict payload validation", async () => {
     const first = mockRunner();
     run.mockResolvedValueOnce(first.runner);

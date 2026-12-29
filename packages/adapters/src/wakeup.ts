@@ -90,6 +90,10 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     private readonly options: {
       concurrency?: number;
       pollInterval?: number;
+      /**
+       * On by default. The library's own handler ends the process as soon as the last job returns,
+       * while the worker is still saving, and makes the worker's `stop()` fail.
+       */
       noHandleSignals?: boolean;
       /** Test seam: delay between 53300 restart attempts. */
       sleep?: (ms: number) => Promise<void>;
@@ -172,7 +176,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       pgPool: this.pgPool,
       concurrency: this.options.concurrency ?? 4,
       pollInterval: this.options.pollInterval ?? 500,
-      noHandleSignals: this.options.noHandleSignals,
+      noHandleSignals: this.options.noHandleSignals ?? true,
       taskList,
       crontab:
         [
