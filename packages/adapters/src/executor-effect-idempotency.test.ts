@@ -2588,6 +2588,22 @@ describe("executor restart journeys without a database", () => {
     expect((await resumeRequest(f)).prompt).toBe(request.prompt);
   });
 
+  it("continues the saved turn after a busy computer put the run back in the queue", async () => {
+    const f = fixture("resume-busy-computer");
+    waitWith(f);
+    await interruptTurn(f, async (request) => {
+      await request.saveCheckpoint!([{ role: "assistant", content: "Step one is finished" }]);
+    });
+    vi.mocked(acquireComputerExecutionLease).mockRejectedValueOnce(new ComputerBusyError());
+    f.runtimeRun.mockClear();
+    await f.executor.continueRun(f.runRecord.id, "worker-2");
+    expect(f.runtimeRun).not.toHaveBeenCalled();
+    expect(f.runRecord.status).toBe("queued");
+    const request = await resumeRequest(f);
+    expect(request.history.at(-1)?.content).toContain("Step one is finished");
+    expect(savedTurn(f).suspended).toBe(false);
+  });
+
   it("gives a resumed turn a team update that arrived while the run was held, once", async () => {
     const f = fixture("resume-team-update");
     waitWith(f);
