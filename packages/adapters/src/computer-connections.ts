@@ -150,6 +150,8 @@ export async function assertCanProvision(
     if (error instanceof ComputerDestinationError) throw error;
     throw new ComputerDestinationError("unreachable", { cause: error });
   }
+  // Some engines answer from a sample that does not notice a cancelled request.
+  context.signal.throwIfAborted();
   if (!ready) throw new ComputerDestinationError("image-missing");
 }
 
