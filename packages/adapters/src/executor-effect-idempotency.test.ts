@@ -2483,6 +2483,141 @@ describe("executor restart journeys without a database", () => {
     return { queued, release };
   }
 
+  /** Messages that wait for the bot, claimed the way the database does it: seen ids are skipped. */
+  function waitWith(f: ReturnType<typeof fixture>, ...texts: string[]) {
+    const waiting = texts.map((text) => ({
+      id: `steering-${text}`,
+      messageId: `message-${text}`,
+      text,
+      blocks: [{ kind: "text" as const, text }],
+    }));
+    const claimSteering = vi.fn(async ({ seenIds }: { seenIds: string[] }) =>
+      waiting.filter((item) => !seenIds.includes(item.id)),
+    );
+    Object.assign(f.events, { claimSteering, releaseSteering: vi.fn(async () => undefined) });
+    return { waiting, claimSteering };
+  }
+  function savedTurn(f: ReturnType<typeof fixture>) {
+    return JSON.parse(digests.load(f.runRecord.turnCheckpoint!, `turn:${f.runRecord.id}`));
+  }
+  /** Ends the first worker's turn without settling the run, as a killed process does. */
+  async function interruptTurn(
+    f: ReturnType<typeof fixture>,
+    body: (request: AgentRunRequest) => Promise<void> = async () => undefined,
+  ) {
+    f.runtimeRun.mockImplementationOnce(async function* (request) {
+      await body(request);
+      // Another worker owns the run now; this one notices at its next event and leaves.
+      Object.assign(f.runRecord, { leaseOwner: "worker-2" });
+      yield { type: "text", text: "No longer owned" };
+    });
+    f.runRecord.status = "queued";
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.finalizeRun).not.toHaveBeenCalled();
+    expect(f.runRecord.turnCheckpoint).toMatch(/^v2:/);
+    f.runRecord.status = "running";
+  }
+  async function resumeRequest(f: ReturnType<typeof fixture>) {
+    f.runtimeRun.mockClear();
+    await f.executor.continueRun(f.runRecord.id, "worker-2");
+    expect(f.runtimeRun).toHaveBeenCalledOnce();
+    return f.runtimeRun.mock.calls[0]![0];
+  }
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it("gives a resumed turn the message that arrived while the run was held", async () => {
+    const f = fixture("resume-new-message");
+    const { waiting } = waitWith(f);
+    await interruptTurn(f);
+    waiting.push({
+      id: "steering-late",
+      messageId: "message-late",
+      text: "Use the blue template",
+      blocks: [{ kind: "text", text: "Use the blue template" }],
+    });
+    const request = await resumeRequest(f);
+    expect(request.prompt).toContain("Update shared state");
+    expect(count(request.prompt, "Use the blue template")).toBe(1);
+    expect(request.history.at(-1)?.content).toContain("Saved turn progress");
+    expect(savedTurn(f)).toMatchObject({
+      prompt: request.prompt,
+      inputIds: ["steering-late"],
+    });
+  });
+
+  it("does not repeat a message the interrupted turn already started with", async () => {
+    const f = fixture("resume-known-message");
+    const { waiting, claimSteering } = waitWith(f, "First detail");
+    await interruptTurn(f);
+    expect(savedTurn(f).inputIds).toEqual(["steering-First detail"]);
+    waiting.push({
+      id: "steering-late",
+      messageId: "message-late",
+      text: "Second detail",
+      blocks: [{ kind: "text", text: "Second detail" }],
+    });
+    const request = await resumeRequest(f);
+    expect(count(request.prompt, "First detail")).toBe(1);
+    expect(count(request.prompt, "Second detail")).toBe(1);
+    claimSteering.mockClear();
+    await request.claimSteering!([]);
+    expect(claimSteering).toHaveBeenCalledWith(
+      expect.objectContaining({ seenIds: ["steering-First detail", "steering-late"] }),
+    );
+  });
+
+  it("puts a message taken during the interrupted turn into the resumed request", async () => {
+    const f = fixture("resume-taken-message");
+    const { waiting } = waitWith(f);
+    await interruptTurn(f, async (request) => {
+      waiting.push({
+        id: "steering-mid",
+        messageId: "message-mid",
+        text: "yes",
+        blocks: [{ kind: "text", text: "yes" }],
+      });
+      const [taken] = await request.claimSteering!([]);
+      await request.saveCheckpoint!([{ role: "user", content: taken!.text }]);
+    });
+    expect(savedTurn(f).inputIds).toEqual([]);
+    const request = await resumeRequest(f);
+    expect(request.prompt).toMatch(/Additional user context:\nyes$/);
+    // A second interruption resumes from a prompt that already has it.
+    expect(savedTurn(f)).toMatchObject({ prompt: request.prompt, inputIds: ["steering-mid"] });
+    f.runRecord.status = "running";
+    expect((await resumeRequest(f)).prompt).toBe(request.prompt);
+  });
+
+  it("gives a resumed turn a team update that arrived while the run was held, once", async () => {
+    const f = fixture("resume-team-update");
+    waitWith(f);
+    Object.assign(f.runRecord, { goalId: "goal-1", delegationRootTaskId: "root" });
+    Object.assign(f.prisma, {
+      botCommunicationPolicy: { upsert: vi.fn(async () => ({})), findMany: vi.fn(async () => []) },
+    });
+    const deliveries: { id: string; inboundMessageId: string }[] = [];
+    Object.assign(f.prisma.botMessageDelivery, {
+      findMany: vi.fn(async () => deliveries),
+      findFirst: vi.fn(async () => ({ goalId: null, sourceGroupId: null })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    });
+    Object.assign(f.prisma.message, {
+      findMany: vi.fn(async ({ where }: { where?: { id?: { in?: string[] } } } = {}) =>
+        where?.id?.in?.includes("message-team")
+          ? [{ id: "message-team", blocks: [{ kind: "text", text: "The draft is ready" }] }]
+          : [],
+      ),
+    });
+    await interruptTurn(f);
+    deliveries.push({ id: "delivery-1", inboundMessageId: "message-team" });
+    const request = await resumeRequest(f);
+    expect(count(JSON.stringify(request.history), "The draft is ready")).toBe(1);
+    expect(savedTurn(f).inputIds).toEqual(["delivery-1"]);
+    f.runRecord.status = "running";
+    const again = await resumeRequest(f);
+    expect(count(JSON.stringify(again.history), "The draft is ready")).toBe(1);
+  });
+
   it.each(["takeover", "takeover-skipped"] as const)(
     "ends the turn instead of asking for the screen again after a %s release",
     async (checkpoint) => {
