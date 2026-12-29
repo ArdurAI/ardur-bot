@@ -1,11 +1,45 @@
+import { isPrivateOpenAiCompatibleHostname } from "./openai-compatible-url.js";
+
 export {
   DEFAULT_MODEL_MAX_TOKENS,
   REASONING_MODEL_MAX_TOKENS,
   resolveCompletionMaxTokens,
 } from "@ardurbot/contracts";
 
-/** Hung completions must fail before the typical 5-minute run lease. */
+/** How long a model may stay silent before the run counts as hung. */
 export const MODEL_STREAM_TIMEOUT_MS = 120_000;
+/**
+ * For silence that says nothing. A model on the owner's own computer can need minutes to read a
+ * prompt before its first word, and native runtimes do not pass on that their model is thinking.
+ */
+export const LONG_MODEL_STREAM_TIMEOUT_MS = 600_000;
+const REQUEST_GRACE_MS = 60_000;
+/** The longest silence of any request, for the connection underneath it. */
+export const MAX_REQUEST_SILENCE_MS = LONG_MODEL_STREAM_TIMEOUT_MS + REQUEST_GRACE_MS;
+
+/** How long a whole run may stay silent, whichever program runs the model. */
+export function runQuietLimitMs(
+  runtimeKind: string,
+  model: { provider: string; baseUrl?: string },
+): number {
+  return runtimeKind === "pi" ? modelStreamTimeoutMs(model) : LONG_MODEL_STREAM_TIMEOUT_MS;
+}
+
+export function modelStreamTimeoutMs(model: { provider: string; baseUrl?: string }): number {
+  if (model.provider === "ollama") return LONG_MODEL_STREAM_TIMEOUT_MS;
+  if (!model.baseUrl || !URL.canParse(model.baseUrl)) return MODEL_STREAM_TIMEOUT_MS;
+  return isPrivateOpenAiCompatibleHostname(new URL(model.baseUrl).hostname)
+    ? LONG_MODEL_STREAM_TIMEOUT_MS
+    : MODEL_STREAM_TIMEOUT_MS;
+}
+
+/**
+ * How long one request may stay silent. Longer than the run's own limit, so that the run ends a
+ * hung model with a clear message, before the request is sent a second time.
+ */
+export function modelRequestTimeoutMs(model: { provider: string; baseUrl?: string }): number {
+  return modelStreamTimeoutMs(model) + REQUEST_GRACE_MS;
+}
 /** One retry keeps a transient blip from killing the turn without outliving the lease. */
 export const MODEL_STREAM_MAX_RETRIES = 1;
 

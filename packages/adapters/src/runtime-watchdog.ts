@@ -10,15 +10,18 @@ export function createRuntimeWatchdog(controller: AbortController, shutdownSigna
   let tools = 0;
   let timedOut = false;
   let finishedAt: number | undefined;
+  let quietLimitMs = MODEL_STREAM_TIMEOUT_MS;
   const deadline = () =>
-    finishedAt === undefined
-      ? lastActivityAt + MODEL_STREAM_TIMEOUT_MS
-      : finishedAt + RESTART_DRAIN_MS;
+    finishedAt === undefined ? lastActivityAt + quietLimitMs : finishedAt + RESTART_DRAIN_MS;
   const touch = () => {
     lastActivityAt = Date.now();
   };
   return {
     touch,
+    /** How long this run's model may stay silent. */
+    allowQuiet(ms: number) {
+      quietLimitMs = ms;
+    },
     finished() {
       finishedAt ??= Date.now();
     },
@@ -48,7 +51,8 @@ export function createRuntimeWatchdog(controller: AbortController, shutdownSigna
           // A long-running tool has its own execution deadline. Do not mistake it
           // for a quiet model, or fail solely because a heartbeat renewed a lease.
           if (finishedAt === undefined && (tools > 0 || Date.now() < deadline())) {
-            touch();
+            // Only a running tool extends the wait. Activity has already moved the deadline.
+            if (tools > 0) touch();
             continue;
           }
           timedOut = true;

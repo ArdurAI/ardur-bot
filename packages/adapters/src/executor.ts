@@ -417,6 +417,7 @@ import {
   serializeModelSecret,
 } from "./pi-oauth.js";
 import { catalogModels } from "./pi-runtime.js";
+import { runQuietLimitMs } from "./pi-runtime-limits.js";
 import {
   assertPlotDataWithinLimits,
   PLOT_TOOL_GUIDE,
@@ -7222,6 +7223,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 if (comparisonRun || selected.pin.runtimeKind !== "hermes") return;
                 await persistBrokerContextUsage(turnContext.snapshot, usage, saveContextSnapshot);
               },
+              onModelActivity: () => runtimeWatchdog.touch(),
               script,
               allowSilentEmpty: allowSilentEmptyRun,
               emptyResponseText,
@@ -7344,6 +7346,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             },
             context,
           );
+          runtimeWatchdog.allowQuiet(runQuietLimitMs(selected.pin.runtimeKind, resolved));
           runtimeWatchdog.touch();
           const observedEvents = reportRuntimeWaits(
             scripted || commandReplay ? runtimeEvents : traceRuntime(runId, fence, runtimeEvents),
