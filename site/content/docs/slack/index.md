@@ -18,10 +18,15 @@ workspace.
 
 **Everybody who can write to the Slack app can give the team bot work.** That work runs with the
 rights of the bot's owner: the bot's computer and files, its memory, and the services it is
-connected to. Slack members do not need an Ardur account.
+connected to. Slack members do not need an Ardur account. Guests, and people of other companies in a
+shared channel, count too.
 
-So use a separate bot for Slack. Give it its own computer, connect only services the whole channel
-may use, and set [approval rules](/docs/governance/) for anything that should wait for you.
+So use a separate bot for Slack. Give it its own computer, and connect only services the whole channel
+may use.
+
+**A bot acts without asking by default.** To review some actions first, open **Settings**, **Account**
+and, under **Advanced**, **Action confirmations**. There you can choose **Ask before sending external
+email** and **Ask before purchases**. The bot then waits until you answer in Ardur.
 
 ## Set up a team bot
 
@@ -39,7 +44,8 @@ may use, and set [approval rules](/docs/governance/) for anything that should wa
    | `channels:read`, `groups:read` | Show the names of channels |
    | `channels:history`, `groups:history` | Only for [listening](#listen-without-a-mention) in public and private channels |
 
-3. **Install the app** in your workspace.
+3. **Allow private messages.** Under **App Home**, turn on the **Messages Tab** and tick the box that lets
+   people send messages from it. Then **install the app** in your workspace.
 4. **Add three lines to `.env`** on your server, with the bot token (it starts with `xoxb-`) and the
    signing secret from the app's **Basic Information** page:
 
@@ -58,7 +64,7 @@ may use, and set [approval rules](/docs/governance/) for anything that should wa
 
 ## What the bot does
 
-- It answers mentions and private messages, in the thread of the message.
+- It answers a mention in the thread of the message, and a private message without a thread.
 - When it asks another bot for help, that bot's answer is posted in the same thread.
 - Each channel and each private conversation has its own history in Ardur.
 
@@ -75,8 +81,8 @@ The bot normally reacts only when it is mentioned. To let it follow a channel, o
   This also holds for a post that mentions the bot.
   **Group updates** collects their messages and lets the bot look at them every few hours.
 
-By default the bot's own model decides. Set `TEAM_CHAT_JUDGE_PROVIDER` and `TEAM_CHAT_JUDGE_MODEL` in
-`.env` to use a smaller one for this.
+By default the bot's own model decides. To use a smaller one for this, set both
+`TEAM_CHAT_JUDGE_PROVIDER` and `TEAM_CHAT_JUDGE_MODEL` in `.env`.
 
 ## Start routines from Slack
 
@@ -93,6 +99,7 @@ The routine's answer appears in Ardur, not in Slack.
 
 - **No answer to a mention:** check that the bot is in the channel, that `TEAM_CHAT_BOT_ID` is the ID of a
   bot that still exists, and that the API was restarted.
+- **You cannot write a private message to the bot:** turn on the **Messages Tab** (step 3).
 - **Slack cannot verify the address:** the signing secret is missing or wrong, or Slack cannot reach your
   server.
 - **A channel has no name:** add `channels:read` or `groups:read`, then install the app again.
