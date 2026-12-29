@@ -203,6 +203,8 @@ describe("memory settings lifecycle views", () => {
       expect(api.import).not.toHaveBeenCalled();
       await act(async () => button(container, "Preview import").click());
       expect(api.import).toHaveBeenLastCalledWith({ bundle, remapping: {} });
+      expect(container.querySelector("label:has(select)")?.textContent).toMatch(/^My documents/);
+      expect(container.textContent).not.toContain("preview-hash");
       expect(onImported).not.toHaveBeenCalled();
       await act(async () => button(container, "Import").click());
       expect(api.import).toHaveBeenLastCalledWith({

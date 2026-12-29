@@ -14,7 +14,7 @@ import {
   NativeSelectOption,
   Switch,
 } from "@ardurbot/ui-web";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { SettingsRow } from "../../components/SettingsRow";
 
@@ -50,6 +50,10 @@ export function CapabilitiesPage({
     networkEgress: boolean;
   } | null>(null);
   const disabled = busy || !canConfigure;
+  const internetLabel = (computer: ComputerNetworkSetting) => {
+    const name = computer.team ? t`Team Computer` : computer.name;
+    return t`Internet access for ${name}`;
+  };
   useEffect(() => {
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
@@ -146,7 +150,7 @@ export function CapabilitiesPage({
       <section aria-label={t`Code execution on computers`}>
         <SettingsRow
           label={t`Code execution on computers`}
-          description={t`Network access lets a bot install packages and reach the internet. This comes with security risks.`}
+          description={t`Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server.`}
         >
           <Button variant="ghost" onClick={onOpenComputers}>
             <Trans>Computers</Trans>
@@ -155,9 +159,14 @@ export function CapabilitiesPage({
         {computers.map((computer) => (
           <SettingsRow
             key={computer.id}
-            label={t`Allow network egress for ${computer.name}`}
+            label={internetLabel(computer)}
             content={
               <>
+                {computer.team ? (
+                  <p className="text-sm text-muted-foreground">
+                    <Plural value={computer.botCount} one="Used by # bot" other="Used by # bots" />
+                  </p>
+                ) : null}
                 {!computer.supported ? (
                   <p className="text-sm text-muted-foreground">
                     {computer.kind === "kubernetes"
@@ -174,7 +183,7 @@ export function CapabilitiesPage({
             }
           >
             <Switch
-              aria-label={t`Allow network egress for ${computer.name}`}
+              aria-label={internetLabel(computer)}
               checked={computer.networkEgress}
               disabled={disabled || !computer.supported || computer.pending}
               onCheckedChange={(networkEgress) =>

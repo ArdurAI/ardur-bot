@@ -1072,13 +1072,13 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Inline visualizations": "对话内可视化",
   "Code execution on computers": "在电脑上执行代码",
   Computers: "电脑",
-  "Network access lets a bot install packages and reach the internet. This comes with security risks.":
-    "网络访问允许 Bot 安装软件包并连接互联网。这会带来安全风险。",
-  "Allow network egress": "允许出站网络访问",
+  "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server.":
+    "互联网访问允许 Bot 在其电脑上安装软件包并打开网站。这会带来安全风险。关闭后，网页搜索、读取网页和已连接的应用仍可使用，因为它们在服务器上运行。",
+  "Internet access": "互联网访问",
   "Change computer": "更改电脑",
   "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?":
     "这会重建电脑。其主目录中的文件会保留；主目录之外的所有内容都会被删除。继续吗？",
-  "Network egress control is unsupported on this computer.": "此电脑不支持出站网络控制。",
+  "Network control is unavailable on this computer.": "此电脑不支持控制互联网访问。",
   "Skills have moved to Customize": "技能已移至“自定义”",
   "Documents are read-only here. Request changes below and approve them in Learning.":
     "此处的文档为只读。请在下方请求更改，并在“学习”中批准。",

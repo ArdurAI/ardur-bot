@@ -1113,14 +1113,14 @@ export const RU_MESSAGES: Record<string, string> = {
   "Inline visualizations": "Визуализации в разговоре",
   "Code execution on computers": "Выполнение кода на компьютерах",
   Computers: "Компьютеры",
-  "Network access lets a bot install packages and reach the internet. This comes with security risks.":
-    "Доступ к сети позволяет боту устанавливать пакеты и выходить в интернет. Это связано с рисками для безопасности.",
-  "Allow network egress": "Разрешить исходящие сетевые соединения",
+  "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server.":
+    "Доступ в интернет позволяет боту устанавливать пакеты и открывать сайты со своего компьютера. Это связано с рисками для безопасности. Без него поиск в интернете, чтение веб-страниц и подключённые приложения продолжают работать, потому что они работают на сервере.",
+  "Internet access": "Доступ в интернет",
   "Change computer": "Изменить компьютер",
   "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?":
     "Компьютер будет создан заново. Файлы в его домашней папке сохранятся; всё остальное будет удалено. Продолжить?",
-  "Network egress control is unsupported on this computer.":
-    "Управление исходящими соединениями на этом компьютере не поддерживается.",
+  "Network control is unavailable on this computer.":
+    "Управление доступом в интернет на этом компьютере недоступно.",
   "Skills have moved to Customize": "Навыки перенесены в раздел «Настройка»",
   "Documents are read-only here. Request changes below and approve them in Learning.":
     "Здесь документы доступны только для чтения. Запросите изменения ниже и одобрите их в разделе «Обучение».",

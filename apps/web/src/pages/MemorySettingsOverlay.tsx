@@ -302,7 +302,7 @@ export function MemorySettingsOverlay({
                 <Trans>Private to each bot</Trans>
               </NativeSelectOption>
               <NativeSelectOption value="shared">
-                <Trans>Space shared</Trans>
+                <Trans>Shared with team</Trans>
               </NativeSelectOption>
             </NativeSelect>
           </label>

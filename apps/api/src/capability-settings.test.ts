@@ -15,6 +15,8 @@ function fixture(role = "owner") {
     id: "computer",
     spaceId: "space",
     homeKey: "home",
+    scopeKey: "bot:bot",
+    scope: "dedicated",
     kind: "docker",
     connectionId: null as string | null,
     providerRef: "container",
@@ -41,6 +43,19 @@ function fixture(role = "owner") {
   return { service, prisma, computer };
 }
 describe("space capability authority", () => {
+  it("marks the computer that bots share", async () => {
+    const f = fixture();
+    expect((await f.service.settings(actor)).computers[0]).toMatchObject({
+      team: false,
+      botCount: 1,
+    });
+    f.computer.scope = "team";
+    f.computer.bots.push({ id: "bot-2", name: "Second" });
+    expect((await f.service.settings(actor)).computers[0]).toMatchObject({
+      team: true,
+      botCount: 2,
+    });
+  });
   it.each(["docker", "podman"])(
     "uses the saved %s execution kind on legacy desktop rows",
     async (engine) => {

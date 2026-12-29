@@ -54,6 +54,11 @@ msgstr "{0, plural, one {1 item was not scanned because of the scan limits.} oth
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr "{0, plural, one {Used by # bot} other {Used by # bots}}"
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -868,11 +873,6 @@ msgstr "Allow device"
 msgid "Allow email actions without asking"
 msgstr "Allow email actions without asking"
 
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr "Allow network egress for {0}"
-
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
 msgstr "Allow notifications"
@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr "Branch"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Brief"
 
@@ -3826,6 +3828,7 @@ msgid "deleted"
 msgstr "deleted"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Deleted"
 
@@ -4858,6 +4861,7 @@ msgid "Group"
 msgstr "Group"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Group brief"
 
@@ -5267,6 +5271,14 @@ msgstr "Integrations"
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
 msgstr "Interactive visualizations, charts, and diagrams directly in the conversation."
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr "Internet access for {name}"
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+msgstr "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
 
 #: src/pages/CallView.tsx
 msgid "Interrupt"
@@ -6220,9 +6232,10 @@ msgstr "Move to This computer"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
-msgstr "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
+msgstr "Move when a computer has under {0} GB free"
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
 msgstr "My documents"
@@ -6308,10 +6321,6 @@ msgstr "Needs takeover"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "Needs you"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr "Network access lets a bot install packages and reach the internet. This comes with security risks."
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -7250,6 +7259,7 @@ msgstr "POST to"
 msgid "Prefer the most free memory"
 msgstr "Prefer the most free memory"
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 msgid "Preferences"
@@ -7340,6 +7350,7 @@ msgid "Processes"
 msgstr "Processes"
 
 #: src/pages/account/AccountProfile.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -8105,11 +8116,6 @@ msgstr "Return to Ardur"
 msgid "Return to setup"
 msgstr "Return to setup"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "rev {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr "Review and approve each suggestion before it is saved."
@@ -8813,6 +8819,9 @@ msgstr "Shared documents will be published directly."
 msgid "Shared recall will use proposed facts after merge."
 msgstr "Shared recall will use proposed facts after merge."
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
+#: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9069,11 +9078,6 @@ msgstr "Space ID"
 #: src/pages/CallView.tsx
 msgid "Space interrupts · Esc hangs up"
 msgstr "Space interrupts · Esc hangs up"
-
-#: src/pages/MemoryImportExport.tsx
-#: src/pages/MemorySettingsOverlay.tsx
-msgid "Space shared"
-msgstr "Space shared"
 
 #: src/pages/shell/dialogs.tsx
 msgid "Spaces"
@@ -9396,7 +9400,9 @@ msgstr "Teaching in progress. Stop teaching before sending a new message."
 msgid "Team"
 msgstr "Team"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Team Computer"
@@ -10106,7 +10112,9 @@ msgid "Unknown"
 msgstr "Unknown"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Unknown bot"
 
@@ -10409,8 +10417,10 @@ msgstr "Verify each new device before it can connect to your computer remotely"
 msgid "Verifying…"
 msgstr "Verifying…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Version {0}"
 
