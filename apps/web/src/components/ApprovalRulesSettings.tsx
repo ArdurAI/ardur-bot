@@ -4,6 +4,7 @@ import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useState } from "react";
 import { approvalPolicyCopy } from "../lib/approval-policy-copy";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 function describeRule(rule: ActionApprovalRule): string {
@@ -52,7 +53,7 @@ export function ApprovalRulesSettings() {
       setAutoReview(nextAutoReview);
     } catch (err) {
       if (signal.aborted) return;
-      setError(err instanceof Error ? err.message : t`Could not load approval rules`);
+      setError(errorMessage(err, t`Could not load approval rules`));
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -87,7 +88,7 @@ export function ApprovalRulesSettings() {
       });
       setRules((current) => [...current, saved]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save rule`);
+      setError(errorMessage(err, t`Could not save rule`));
     } finally {
       setSavingPreset(null);
     }
@@ -99,7 +100,7 @@ export function ApprovalRulesSettings() {
       await rpc.approvalRules.remove({ id });
       setRules((current) => current.filter((rule) => rule.id !== id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not remove rule`);
+      setError(errorMessage(err, t`Could not remove rule`));
     }
   }
 
@@ -110,7 +111,7 @@ export function ApprovalRulesSettings() {
     try {
       setAutoReview(await rpc.autoReview.set({ enabled }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save Auto Review`);
+      setError(errorMessage(err, t`Could not save Auto Review`));
     } finally {
       setSavingAutoReview(false);
     }
@@ -168,7 +169,11 @@ export function ApprovalRulesSettings() {
           ) : null}
         </div>
       </div>
-      {error ? <p className="mt-3 text-[13px] text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       {loading ? (
         <p className="mt-4 text-[13px] text-muted-foreground">
           <Trans>Loading rules…</Trans>

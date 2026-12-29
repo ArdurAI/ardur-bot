@@ -2,6 +2,7 @@ import type { ComputerStatus } from "@ardurbot/contracts";
 import { Button, Label, Popover, PopoverContent, PopoverTrigger, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 /**
@@ -71,9 +72,10 @@ export function TeachComputerOverlayControl({
         } catch (refreshError) {
           if (cancelled || botIdRef.current !== probeBotId) return;
           setError(
-            refreshError instanceof Error
-              ? refreshError.message
-              : t`Recording may have started, but the view could not refresh`,
+            errorMessage(
+              refreshError,
+              t`Recording may have started, but the view could not refresh`,
+            ),
           );
         }
       } catch {
@@ -122,9 +124,7 @@ export function TeachComputerOverlayControl({
       setNeedsRefresh(true);
       setRecoveryOpen(true);
       setError(
-        refreshError instanceof Error
-          ? refreshError.message
-          : t`Recording may have started, but the view could not refresh`,
+        errorMessage(refreshError, t`Recording may have started, but the view could not refresh`),
       );
     } finally {
       if (botIdRef.current === requestBotId) setLocalBusy(false);
@@ -155,15 +155,12 @@ export function TeachComputerOverlayControl({
         if (botIdRef.current !== requestBotId) return;
         setRecoveryOpen(true);
         setError(
-          refreshError instanceof Error
-            ? refreshError.message
-            : t`Recording may have started, but the view could not refresh`,
+          errorMessage(refreshError, t`Recording may have started, but the view could not refresh`),
         );
       }
     } catch (startError) {
       if (botIdRef.current !== requestBotId) return;
-      const message =
-        startError instanceof Error ? startError.message : t`Could not start teaching`;
+      const message = errorMessage(startError, t`Could not start teaching`);
       setError(message);
       // Server already has a session (e.g. remount before the probe finished).
       if (/already active/i.test(message)) {

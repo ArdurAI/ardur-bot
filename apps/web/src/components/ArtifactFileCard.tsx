@@ -11,6 +11,7 @@ import {
   downloadArtifactBytes,
   fetchArtifactBytes,
 } from "../lib/artifact-open";
+import { errorMessage } from "../lib/orpc-action-message";
 
 type ArtifactFileCardProps = {
   target: ArtifactTarget;
@@ -137,7 +138,7 @@ function MarkdownPreview({
         if (cancelled) return;
         setState({
           status: "error",
-          message: error instanceof Error ? error.message : t`Could not load this file.`,
+          message: errorMessage(error, t`Could not load this file.`),
         });
       });
     return () => {

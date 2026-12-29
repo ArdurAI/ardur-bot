@@ -9,6 +9,7 @@ import {
 } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import { ensureCustomizationHost } from "./native";
 
@@ -45,7 +46,7 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
         onClose();
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : t`Could not complete this action.`);
+      setError(errorMessage(error, t`Could not complete this action.`));
     } finally {
       setBusy(false);
     }

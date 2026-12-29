@@ -14,6 +14,7 @@ import {
 } from "@ardurbot/ui-web";
 import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import { useEffect, useState } from "react";
 import { SettingsGroup, SettingsRow } from "../../components/SettingsRow";
 import { authClient } from "../../lib/auth";
@@ -44,7 +45,7 @@ export function AccountSettings({
   const [profileBusy, setProfileBusy] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sessionError, setSessionError] = useState(false);
+  const [sessionError, setSessionError] = useState<"sign-in" | "load" | null>(null);
   const [devicesError, setDevicesError] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -95,11 +96,17 @@ export function AccountSettings({
       .then((result) => {
         if (active) {
           setSessions(result);
-          setSessionError(false);
+          setSessionError(null);
         }
       })
-      .catch(() => {
-        if (active) setSessionError(true);
+      .catch((error: unknown) => {
+        if (active)
+          setSessionError(
+            error instanceof ORPCError &&
+              (error.code === "FORBIDDEN" || error.code === "UNAUTHORIZED")
+              ? "sign-in"
+              : "load",
+          );
       });
     void rpc.account
       .localDevices()
@@ -285,7 +292,15 @@ export function AccountSettings({
         <SettingsRow
           label={t`Active sessions`}
           content={
-            sessionError ? (
+            sessionError === "load" ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t`Could not load sessions.`}{" "}
+                <Button
+                  variant="ghost"
+                  onClick={() => setReload((value) => value + 1)}
+                >{t`Retry`}</Button>
+              </p>
+            ) : sessionError ? (
               <p role="alert" className="text-sm text-destructive">
                 {t`Sign in again to manage sessions.`}{" "}
                 <Button

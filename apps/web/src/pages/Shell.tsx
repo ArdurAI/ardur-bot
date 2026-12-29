@@ -205,7 +205,7 @@ import {
   workingBotsWithoutVisibleActivity,
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
-import { actionMessage } from "../lib/orpc-action-message";
+import { actionMessage, errorMessage } from "../lib/orpc-action-message";
 import {
   isFileDrag,
   isFilePaste,
@@ -2960,7 +2960,7 @@ export function ShellPage({
       if (!stillThisBoot() || !stillThisBot()) return;
       dispatchComputerError({
         type: "operation-failed",
-        message: error instanceof Error ? error.message : t`Could not take control`,
+        message: errorMessage(error, t`Could not take control`),
         code: errorDataCode(error),
       });
       throw error;
@@ -4747,9 +4747,7 @@ export function ShellPage({
                       ) {
                         return;
                       }
-                      setRoutineError(
-                        error instanceof Error ? error.message : t`Could not save routine`,
-                      );
+                      setRoutineError(errorMessage(error, t`Could not save routine`));
                       return;
                     } finally {
                       routineSavePending.current = false;
@@ -4776,9 +4774,7 @@ export function ShellPage({
                       await refreshThread(targetBotId);
                     } catch (error) {
                       if (activeBotId.current === targetBotId) {
-                        setRoutineError(
-                          error instanceof Error ? error.message : t`Could not run routine`,
-                        );
+                        setRoutineError(errorMessage(error, t`Could not run routine`));
                       }
                     } finally {
                       routineRunPending.current = false;
