@@ -119,6 +119,11 @@ export function HostComputerSettings() {
           ))}
         </ul>
       ) : null}
+      {loaded && !desktop?.host ? (
+        <p className="text-sm text-muted-foreground">
+          <Trans>Trusted folders are added and removed in the desktop app.</Trans>
+        </p>
+      ) : null}
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}

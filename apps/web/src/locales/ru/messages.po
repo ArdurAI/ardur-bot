@@ -4326,6 +4326,10 @@ msgstr ""
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr ""
 
+#: src/pages/ModelDestinations.tsx
+msgid "Enter hosts such as localhost or models.example.com, separated by commas."
+msgstr ""
+
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
@@ -9728,7 +9732,6 @@ msgstr "этот компьютер"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/fleet/target-name.ts
@@ -9742,6 +9745,10 @@ msgstr "Этот компьютер"
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This computer · {botName}'s folder"
 msgstr "Этот компьютер · Папка {botName}"
+
+#: src/pages/AccountSettingsOverlay.tsx
+msgid "This computer and trusted folders"
+msgstr ""
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "This configuration is too complex."
@@ -10052,6 +10059,10 @@ msgstr "Обрезать старый контекст"
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Trusted folders"
+msgstr ""
+
+#: src/pages/HostComputerSettings.tsx
+msgid "Trusted folders are added and removed in the desktop app."
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx

@@ -256,7 +256,11 @@ export function VoiceSettingsOverlay({
               <Trans>Loading voice providers…</Trans>
             </p>
           ) : null}
-          {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {selected ? (
             <>

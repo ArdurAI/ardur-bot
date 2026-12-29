@@ -75,6 +75,13 @@ export function modelDestination(endpoint?: string): ModelDestination {
     return { host: null, local: false };
   }
 }
+/** The host of a typed entry, which may be a whole address; null when it names no host. */
+export function allowedModelHost(entry: string): string | null {
+  const text = entry.trim();
+  // Rules match one exact host. A wildcard would open nothing, and "good@other" opens "other".
+  if (/[*@]/.test(text)) return null;
+  return modelDestination(text.includes("://") ? text : `http://${text}`).host || null;
+}
 export function delegationDifferences(
   parent: DelegationSnapshot,
   target: DelegationSnapshot,

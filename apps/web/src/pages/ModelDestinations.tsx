@@ -1,6 +1,6 @@
 import type { LocalityPolicy } from "@ardurbot/contracts";
 import { failureCategoryFromText } from "@ardurbot/contracts";
-import { rpcErrorMessage } from "@ardurbot/core";
+import { allowedModelHost, rpcErrorMessage } from "@ardurbot/core";
 import { Button, Input, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -72,6 +72,18 @@ export function ModelDestinations({ botId }: { botId?: string }) {
       );
     }
   };
+  const saveHosts = () => {
+    const entries = hosts.split(",").filter((entry) => entry.trim());
+    const names = entries.flatMap((entry) => allowedModelHost(entry) ?? []);
+    if (!names.length || names.length < entries.length) {
+      setBlockedNames([]);
+      setError(t`Enter hosts such as localhost or models.example.com, separated by commas.`);
+      return;
+    }
+    const unique = [...new Set(names)];
+    setHosts(unique.join(", "));
+    void save({ mode: "hosts", hosts: unique });
+  };
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="text-sm">
@@ -104,18 +116,7 @@ export function ModelDestinations({ botId }: { botId?: string }) {
             value={hosts}
             onChange={(event) => setHosts(event.target.value)}
           />
-          <Button
-            variant="outline"
-            onClick={() =>
-              void save({
-                mode: "hosts",
-                hosts: hosts
-                  .split(",")
-                  .map((host) => host.trim())
-                  .filter(Boolean),
-              })
-            }
-          >
+          <Button variant="outline" onClick={saveHosts}>
             <Trans>Save</Trans>
           </Button>
         </div>

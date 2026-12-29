@@ -4326,6 +4326,10 @@ msgstr "최대 출력 토큰 수는 1에서 {MAX_MODEL_MAX_TOKENS} 사이의 정
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "이미지 한도는 1에서 1000 사이의 정수로 입력하세요."
 
+#: src/pages/ModelDestinations.tsx
+msgid "Enter hosts such as localhost or models.example.com, separated by commas."
+msgstr ""
+
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
@@ -9728,7 +9732,6 @@ msgstr "이 컴퓨터"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/fleet/target-name.ts
@@ -9742,6 +9745,10 @@ msgstr "이 컴퓨터"
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This computer · {botName}'s folder"
 msgstr "이 컴퓨터 · {botName}의 폴더"
+
+#: src/pages/AccountSettingsOverlay.tsx
+msgid "This computer and trusted folders"
+msgstr ""
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "This configuration is too complex."
@@ -10052,6 +10059,10 @@ msgstr "오래된 컨텍스트 정리"
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Trusted folders"
+msgstr ""
+
+#: src/pages/HostComputerSettings.tsx
+msgid "Trusted folders are added and removed in the desktop app."
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx

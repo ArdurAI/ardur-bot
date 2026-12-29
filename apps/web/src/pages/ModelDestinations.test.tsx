@@ -110,3 +110,31 @@ it("formats affected names for the active locale", async () => {
   );
   expect(node.textContent).not.toContain("Alpha, Beta");
 });
+
+it("saves the host of a pasted address and refuses entries that name none", async () => {
+  api.policy.mockResolvedValue({ mode: "hosts", hosts: ["old.example.test"] });
+  api.setPolicy.mockResolvedValue({ ok: true });
+  await act(async () => root.render(<ModelDestinations />));
+  const input = node.querySelector("input")!;
+  const saveAs = async (value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => node.querySelector("button")!.click());
+  };
+  for (const value of ["", " , ", "localhost, bad host"]) {
+    await saveAs(value);
+    expect(node.querySelector('[role="alert"]')!.textContent).toBe(
+      "Enter hosts such as localhost or models.example.com, separated by commas.",
+    );
+  }
+  expect(api.setPolicy).not.toHaveBeenCalled();
+  await saveAs("http://localhost:11434/v1, models.example.test, localhost");
+  expect(api.setPolicy).toHaveBeenCalledWith({
+    botId: undefined,
+    policy: { mode: "hosts", hosts: ["localhost", "models.example.test"] },
+  });
+  expect(input.value).toBe("localhost, models.example.test");
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+});

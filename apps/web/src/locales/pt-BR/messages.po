@@ -4326,6 +4326,10 @@ msgstr "Digite um número inteiro de 1 a {MAX_MODEL_MAX_TOKENS} para o máximo d
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Digite um número inteiro de 1 a 1000 para o limite de imagens."
 
+#: src/pages/ModelDestinations.tsx
+msgid "Enter hosts such as localhost or models.example.com, separated by commas."
+msgstr ""
+
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
@@ -9728,7 +9732,6 @@ msgstr "Este computador"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/AccountSettingsOverlay.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/fleet/target-name.ts
@@ -9742,6 +9745,10 @@ msgstr "Este computador"
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This computer · {botName}'s folder"
 msgstr "Este computador · Pasta de {botName}"
+
+#: src/pages/AccountSettingsOverlay.tsx
+msgid "This computer and trusted folders"
+msgstr ""
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "This configuration is too complex."
@@ -10052,6 +10059,10 @@ msgstr "Cortar contexto antigo"
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Trusted folders"
+msgstr ""
+
+#: src/pages/HostComputerSettings.tsx
+msgid "Trusted folders are added and removed in the desktop app."
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx

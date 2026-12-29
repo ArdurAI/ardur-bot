@@ -736,7 +736,11 @@ export function PluginsOverlay({
               />
             </div>
           ) : null}
-          {catalogError ? <p className="mb-4 text-sm text-destructive">{catalogError}</p> : null}
+          {catalogError ? (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {catalogError}
+            </p>
+          ) : null}
 
           {detailItem ? (
             renderDetail(detailItem)
