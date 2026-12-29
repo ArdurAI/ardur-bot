@@ -1817,17 +1817,20 @@ describe("team chat bridge", () => {
         createdAt: new Date(start - secondsAgo * 1000),
       });
     const hourAgo = new Date(start - 3_600_000);
-    rows.push({
-      id: "last-group",
-      externalConversationId: "room",
-      senderId: "alerts",
-      senderIsBot: true,
-      status: "ignored",
-      judgedAt: hourAgo,
-      createdAt: hourAgo,
-    });
+    for (const senderId of ["alerts", "backups"])
+      rows.push({
+        id: `last-group-${senderId}`,
+        externalConversationId: "room",
+        senderId,
+        senderIsBot: true,
+        status: "ignored",
+        judgedAt: hourAgo,
+        createdAt: hourAgo,
+      });
     // More than one batch, and still coming in: the newest is only a second old.
     for (let n = 0; n < 150; n += 1) post(`alert-${n}`, 151 - n, "alerts");
+    // Posted before all of them by a program that rarely says anything.
+    post("backup-done", 400, "backups");
     post("question", 20);
     post("noise", 20, "other-program");
     post("colleague", 21, "helper-program");
@@ -1839,6 +1842,7 @@ describe("team chat bridge", () => {
     );
     const policies = (rollupHours: number) => ({
       alerts: { name: "alerts", mode: "rollup", rollupHours },
+      backups: { name: "backups", mode: "rollup", rollupHours },
       "helper-program": { name: "helper-program", mode: "user" },
     });
     const room = {
@@ -1910,15 +1914,16 @@ describe("team chat bridge", () => {
     expect(rows.find(({ id }) => id === "question")).toMatchObject({ status: "received" });
     expect(rows.find(({ id }) => id === "noise")).toMatchObject({ status: "ignored" });
     // The person did not use up the waiting updates.
-    expect(count("observed")).toBe(150);
+    expect(count("observed")).toBe(151);
 
     room.automatedSenderPolicies = policies(1);
     await listener.evaluateAmbient(new Date(start));
     expect(decide).toHaveBeenCalledTimes(2);
-    // The newest twenty that are at least fifteen seconds old.
-    expect(decide.mock.calls[1]![0].messages.map(({ eventId }) => eventId)).toEqual(
-      Array.from({ length: 20 }, (_, n) => `alert-${117 + n}`),
-    );
+    // The newest ones that are at least fifteen seconds old, with a fair share for each program.
+    expect(decide.mock.calls[1]![0].messages.map(({ eventId }) => eventId)).toEqual([
+      "backup-done",
+      ...Array.from({ length: 10 }, (_, n) => `alert-${127 + n}`),
+    ]);
     // The later ones wait for the next group.
     expect(count("observed")).toBe(13);
     await listener.evaluateAmbient(new Date(start));

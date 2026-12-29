@@ -924,7 +924,10 @@ export class TeamChatBridge {
       // keep people's messages from being heard, and a person speaking must not use them up.
       const grouped = sendersIn("rollup");
       const immediate = await this.deps.prisma.externalMessage.findMany({
-        where: { ...observed, OR: [{ senderIsBot: false }, { senderId: { notIn: grouped } }] },
+        where: {
+          ...observed,
+          OR: [{ senderIsBot: false }, { senderId: { in: sendersIn("action", "user") } }],
+        },
         orderBy: { createdAt: "asc" },
         take: AMBIENT_BATCH_SIZE,
       });
@@ -953,7 +956,10 @@ export class TeamChatBridge {
         );
       }
 
-      const due = await this.dueRollupSenders(conversation.id, grouped, policies, now);
+      const due = (await this.dueRollupSenders(conversation.id, grouped, policies, now)).slice(
+        0,
+        AMBIENT_CONTEXT_MESSAGES,
+      );
       if (due.length === 0) continue;
       // Up to the cutoff, not after a quiet moment: some programs never stop posting.
       const updates = {
@@ -962,20 +968,19 @@ export class TeamChatBridge {
         senderId: { in: due },
         createdAt: { lte: cutoff },
       };
-      const latestUpdates = await this.deps.prisma.externalMessage.findMany({
-        where: updates,
-        orderBy: { createdAt: "desc" },
-        take: AMBIENT_CONTEXT_MESSAGES,
-      });
-      if (latestUpdates.length)
-        await this.judgeAmbient(
-          policy,
-          conversation,
-          latestUpdates.reverse(),
-          policies,
-          now,
-          updates,
+      // An equal share for each program, so a chatty one does not hide the others.
+      const latestUpdates: ExternalMessage[] = [];
+      for (const senderId of due)
+        latestUpdates.push(
+          ...(await this.deps.prisma.externalMessage.findMany({
+            where: { ...updates, senderId },
+            orderBy: { createdAt: "desc" },
+            take: Math.floor(AMBIENT_CONTEXT_MESSAGES / due.length),
+          })),
         );
+      latestUpdates.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      if (latestUpdates.length)
+        await this.judgeAmbient(policy, conversation, latestUpdates, policies, now, updates);
     }
   }
 
