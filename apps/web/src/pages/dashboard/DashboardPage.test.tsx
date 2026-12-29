@@ -379,7 +379,16 @@ it("renders panel data and answers through the real chat approval card and threa
     health: null,
   });
   api.computers.mockResolvedValue([
-    { botId: "bot", name: "Team computer", status: { state: "running", computerId: "computer" } },
+    {
+      botId: "bot",
+      name: "First member",
+      status: { state: "running", computerId: "computer", mode: "team" },
+    },
+    {
+      botId: "other",
+      name: "Own computer bot",
+      status: { state: "stopped", computerId: "own", mode: "dedicated" },
+    },
   ]);
   api.engines.mockResolvedValue([{ id: "engine", name: "Local engine", status: "connected" }]);
   api.engine.mockResolvedValue({ name: "docker" });
@@ -420,7 +429,8 @@ it("renders panel data and answers through the real chat approval card and threa
     "Review the draft",
     "Waiting for your approval",
     "1 folders",
-    "Team computer",
+    "Team Computer",
+    "Own computer bot",
     "Running",
     "Local engine",
     "Needs sign-in",

@@ -760,7 +760,8 @@ it("saves Always allow only for a read tool, re-checked on the server", async ()
       update,
     },
     bot: { findFirst: vi.fn(async () => ({ id: "mine" })) },
-    actionApprovalRule: { upsert },
+    $executeRaw: vi.fn(),
+    actionApprovalRule: { deleteMany: vi.fn(async () => ({ count: 0 })), upsert },
   };
   const client = {
     ...prisma,

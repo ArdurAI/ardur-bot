@@ -1,3 +1,4 @@
+export * from "./approval-rules.js";
 export * from "./board-follow.js";
 export * from "./bootstrap-user.js";
 export * from "./bot-comms.js";

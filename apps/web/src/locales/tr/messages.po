@@ -54,6 +54,11 @@ msgstr ""
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {# grupta da farklı ayarlanmış} other {# grupta da farklı ayarlanmış}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr ""
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -868,11 +873,6 @@ msgstr ""
 msgid "Allow email actions without asking"
 msgstr "E-posta işlemlerine sormadan izin ver"
 
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr ""
-
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
 msgstr ""
@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Özet"
 
@@ -3827,6 +3829,7 @@ msgid "deleted"
 msgstr "silindi"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Silindi"
 
@@ -4859,6 +4862,7 @@ msgid "Group"
 msgstr "Grup"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Grup özeti"
 
@@ -5267,6 +5271,14 @@ msgstr "Entegrasyonlar"
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
+msgstr ""
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr ""
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
 msgstr ""
 
 #: src/pages/CallView.tsx
@@ -6221,12 +6233,13 @@ msgstr "Bu bilgisayara taşı"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
-msgstr ""
+msgstr "Belgelerim"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/account/AccountTables.tsx
@@ -6309,10 +6322,6 @@ msgstr "Devralma bekliyor"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "Size ihtiyaç var"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -7251,6 +7260,7 @@ msgstr ""
 msgid "Prefer the most free memory"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 msgid "Preferences"
@@ -7341,6 +7351,7 @@ msgid "Processes"
 msgstr "İşlemler"
 
 #: src/pages/account/AccountProfile.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -8106,11 +8117,6 @@ msgstr "Ardur'ya dön"
 msgid "Return to setup"
 msgstr "Kuruluma dön"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "rev {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr ""
@@ -8814,6 +8820,9 @@ msgstr ""
 msgid "Shared recall will use proposed facts after merge."
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
+#: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9062,11 +9071,6 @@ msgstr ""
 #: src/pages/CallView.tsx
 msgid "Space interrupts · Esc hangs up"
 msgstr "Boşluk keser · Esc aramayı sonlandırır"
-
-#: src/pages/MemoryImportExport.tsx
-#: src/pages/MemorySettingsOverlay.tsx
-msgid "Space shared"
-msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Spaces"
@@ -9389,7 +9393,9 @@ msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 msgid "Team"
 msgstr "Takım"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Takım Bilgisayarı"
@@ -10103,7 +10109,9 @@ msgid "Unknown"
 msgstr "Bilinmiyor"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Bilinmeyen bot"
 
@@ -10406,8 +10414,10 @@ msgstr ""
 msgid "Verifying…"
 msgstr "Doğrulanıyor…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Sürüm {0}"
 

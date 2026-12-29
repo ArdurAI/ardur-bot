@@ -57,7 +57,8 @@ export default function ComputersPanel({
             className="h-auto w-full justify-between whitespace-normal text-start"
             onClick={() => openSettings("computer")}
           >
-            <span>{computer.name}</span>
+            {/* The list names the first bot it finds, but this computer belongs to all of them. */}
+            <span>{computer.status.mode === "team" ? t`Team Computer` : computer.name}</span>
             <span className="text-muted-foreground">
               {states[COMPUTER_STATES[computer.status.state]]}
             </span>

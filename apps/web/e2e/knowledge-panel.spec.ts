@@ -50,7 +50,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
 
   // Bot creation seeds MEMORY.md (`# Chief`); edit it and assert the revision bumps.
   const botMemory = knowledge.getByTestId("bot-knowledge-memory");
-  const botMemoryRow = botMemory.getByRole("button", { name: /MEMORY\.md/ });
+  const botMemoryRow = botMemory.getByRole("button", { name: /^Memory/ });
   await expect(botMemoryRow).toBeVisible();
   await botMemoryRow.click();
   const botDocEditor = botMemory.locator("textarea");
@@ -60,7 +60,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await botMemory.getByRole("button", { name: "Save", exact: true }).scrollIntoViewIfNeeded();
   await captureScreenshot(page, testInfo, "80-knowledge-bot-memory");
   await botMemory.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(botMemory.getByText("rev 2")).toBeVisible();
+  await expect(botMemory.getByText("Version 2")).toBeVisible();
   expect(
     (
       await rpc<MemoryPage>(page, "memory/list", {
