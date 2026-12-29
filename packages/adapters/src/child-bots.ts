@@ -18,7 +18,7 @@ import {
   DelegationAdmissionError,
   expireComputerExecutionLeases,
   finishDelegation,
-  peerTrafficPaused,
+  lockPeerTrafficPolicy,
   recordStoppedGroupAskOutcomesInTransaction,
   withTransactionRetry,
 } from "@ardurbot/db";
@@ -90,21 +90,23 @@ export async function spawnBot(
       parentBotId: input.spawnedBy.id,
       spawnKey: input.spawnKey,
       computerMode: input.computerMode,
+      beforeCreate: async (tx) => {
+        if (!input.prompt?.trim()) return;
+        const source = await tx.run.findUnique({
+          where: { id: input.runId },
+          select: { thread: { select: { groupId: true } } },
+        });
+        // The lock keeps a pause that is saved at the same moment from missing this task.
+        if (
+          await lockPeerTrafficPolicy(tx, {
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            groupId: source?.thread.groupId,
+          })
+        )
+          throw new FirstTaskPausedError();
+      },
       onCreated: async (tx, botId, threadId) => {
-        if (input.prompt?.trim()) {
-          const source = await tx.run.findUnique({
-            where: { id: input.runId },
-            select: { thread: { select: { groupId: true } } },
-          });
-          if (
-            await peerTrafficPaused(tx, {
-              spaceId: actor.spaceId,
-              userId: actor.userId,
-              groupId: source?.thread.groupId,
-            })
-          )
-            throw new FirstTaskPausedError();
-        }
         const admission = await prepareDelegation(tx, {
           spaceId: actor.spaceId,
           userId: actor.userId,
@@ -182,7 +184,7 @@ export async function spawnBot(
       },
       include: { thread: true },
     });
-    if (error instanceof FirstTaskPausedError)
+    if (!existing && error instanceof FirstTaskPausedError)
       return {
         error:
           "Team messages are paused, so a new bot cannot start work. Nothing was created. Create it without a prompt, or tell the user.",
