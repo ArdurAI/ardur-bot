@@ -38,6 +38,7 @@ import { OllamaSettings } from "../components/OllamaSettings";
 import type { ModelCatalogEntry, ModelCredential } from "../lib/model-auth";
 import { modelContextLabel } from "../lib/model-context-label";
 import { modelSelectionErrorMessage } from "../lib/model-selection-error";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { thinkingLevelOptions } from "../lib/thinking-level-options";
 import { useFirstBotSetup } from "../lib/use-first-bot-setup";
@@ -285,8 +286,7 @@ export function OnboardingPage() {
         });
         setNotice(openAiCompatibleProbeSuccessMessage(models.length));
       },
-      onError: (err) =>
-        setError(err instanceof Error ? err.message : t`Could not reach this model server`),
+      onError: (err) => setError(errorMessage(err, t`Could not reach this model server`)),
     });
   }
 
@@ -394,7 +394,7 @@ export function OnboardingPage() {
     } catch (err) {
       if (!mountedRef.current) return;
       createStartedRef.current = false;
-      setError(err instanceof Error ? err.message : t`Could not create your bot`);
+      setError(errorMessage(err, t`Could not create your bot`));
     }
   }
 
@@ -720,7 +720,11 @@ export function OnboardingPage() {
                   )
                 ) : null}
                 {notice ? <p className="mt-3 text-sm text-success">{notice}</p> : null}
-                {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
+                {error ? (
+                  <p role="alert" className="mt-3 text-sm text-destructive">
+                    {error}
+                  </p>
+                ) : null}
                 <div className="mt-6 flex gap-3">
                   <Button disabled={!canSaveModel || savingModel} onClick={() => void saveModel()}>
                     <Trans>Continue</Trans>
@@ -748,7 +752,9 @@ export function OnboardingPage() {
           <div>
             {error ? (
               <div>
-                <p className="text-sm text-destructive">{error}</p>
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
                 <Button className="mt-4" onClick={() => void createFirstBot()}>
                   <Trans>Try again</Trans>
                 </Button>

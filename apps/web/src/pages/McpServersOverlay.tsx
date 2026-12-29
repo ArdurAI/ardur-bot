@@ -40,6 +40,7 @@ import {
 import { desktopBridge } from "../lib/desktop";
 import { connectMcpOauth, MCP_OAUTH_CHANNEL } from "../lib/mcp-connect";
 import { mcpFailureSentence, mcpOutcomeSentence, mcpSignIn } from "../lib/mcp-sign-in";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { McpConfigEditor } from "./customize/McpConfigEditor";
 import { McpCredentialFix } from "./customize/McpCredentialFix";
@@ -142,7 +143,7 @@ export function McpServersOverlay({
     const controller = new AbortController();
     void refresh(controller.signal).catch((err: unknown) => {
       if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : t`Could not load MCP servers`);
+      setError(errorMessage(err, t`Could not load MCP servers`));
     });
     return () => controller.abort();
   }, []);
@@ -238,7 +239,7 @@ export function McpServersOverlay({
             t`Could not load this account’s tools.`,
         );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not add MCP server`);
+      setError(errorMessage(err, t`Could not add MCP server`));
     } finally {
       setSaving(false);
     }
@@ -282,10 +283,7 @@ export function McpServersOverlay({
       if (mine !== oauthAttempt.current) return;
       const listed = await refresh().catch(() => []);
       const recorded = listed.find((item) => item.id === server.id)?.lastError;
-      setError(
-        mcpSignIn(recorded)?.sentence ??
-          (err instanceof Error ? err.message : t`Could not start OAuth`),
-      );
+      setError(mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not start OAuth`));
       setOauthWait(null);
       setOauthPending(null);
     }
@@ -313,7 +311,7 @@ export function McpServersOverlay({
       const updated = await rpc.mcp.assignments.replace({ botId, assignments: next });
       setBotAssignments((map) => ({ ...map, [botId]: updated }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not update agent access`);
+      setError(errorMessage(err, t`Could not update agent access`));
     }
   }
 
@@ -328,7 +326,7 @@ export function McpServersOverlay({
       await rpc.mcp.servers.remove({ id: server.id });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not delete MCP server`);
+      setError(errorMessage(err, t`Could not delete MCP server`));
     }
   }
 
@@ -339,7 +337,7 @@ export function McpServersOverlay({
       await rpc.mcp.oauth.disconnect({ serverId: server.id });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not disconnect OAuth`);
+      setError(errorMessage(err, t`Could not disconnect OAuth`));
     } finally {
       setOauthPending(null);
     }

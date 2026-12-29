@@ -4,6 +4,7 @@ import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@ardur
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { dictation } from "../lib/dictation";
+import { errorMessage } from "../lib/orpc-action-message";
 import { withSpeaker } from "../lib/tts-lazy";
 
 type Phase = "listening" | "thinking" | "speaking";
@@ -80,7 +81,7 @@ export function CallView({
         onFinal: (text) => void handleTranscript(text),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Microphone failed`);
+      setError(errorMessage(err, t`Microphone failed`));
     }
   }
 
@@ -111,7 +112,7 @@ export function CallView({
         await onSend(text);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not send that`);
+      setError(errorMessage(err, t`Could not send that`));
       void listen();
     }
   }
@@ -289,7 +290,11 @@ export function CallView({
         <p className="min-h-[3.2em] text-[14.5px] leading-[1.5] text-muted-foreground">
           {phase === "listening" ? heard || t`Say something. Silence sends it.` : caption}
         </p>
-        {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <div className="mt-2 flex justify-center gap-3">
           <Button variant="outline" className="rounded-full" onClick={interrupt}>
             <Trans>Interrupt</Trans>

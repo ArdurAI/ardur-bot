@@ -40,6 +40,7 @@ import type { ModelCatalogEntry, ModelCredential } from "../lib/model-auth";
 import { modelContextLabel } from "../lib/model-context-label";
 import { availableProviderModels } from "../lib/model-options";
 import { modelSelectionErrorMessage } from "../lib/model-selection-error";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { thinkingLevelOptions } from "../lib/thinking-level-options";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
@@ -185,7 +186,7 @@ export function ModelSettingsOverlay({
     void refresh()
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : t`Could not load model settings`);
+        setError(errorMessage(err, t`Could not load model settings`));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -297,8 +298,7 @@ export function ModelSettingsOverlay({
         setModelId((current) => current.trim() || models[0] || "");
         setNotice(openAiCompatibleProbeSuccessMessage(models.length));
       },
-      onError: (err) =>
-        setError(err instanceof Error ? err.message : t`Could not reach this model server`),
+      onError: (err) => setError(errorMessage(err, t`Could not reach this model server`)),
     });
   }
 

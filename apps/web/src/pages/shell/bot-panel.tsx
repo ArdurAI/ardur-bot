@@ -50,6 +50,7 @@ import { ShowAllModels } from "../../components/ShowAllModels";
 import { hermesContextMessage, hermesRefusalMessage } from "../../lib/hermes-refusal";
 import { modelUnavailable, spaceDefaultUnavailable } from "../../lib/model-availability";
 import { unavailableSubscriptionModel } from "../../lib/model-options";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 import { useCanRun } from "../../lib/use-can-run";
 import type { ModelSettings } from "../../lib/use-model-settings";
@@ -219,9 +220,7 @@ export function CreateBotForm({
             ? t`Connect the host service to choose This computer.`
             : refusal
               ? t`Set up a container for isolated work.`
-              : err instanceof Error
-                ? err.message
-                : t`Could not create bot`,
+              : errorMessage(err, t`Could not create bot`),
       );
       if (refusal) setLocationRevision((value) => value + 1);
     } finally {
@@ -670,7 +669,7 @@ export function BotSettings({
         }));
       }
     } catch (err) {
-      setError(err instanceof Error ? hermesContextMessage(err.message) : t`Could not save`);
+      setError(hermesContextMessage(errorMessage(err, t`Could not save`)));
     } finally {
       setSaving(false);
     }
@@ -1020,7 +1019,11 @@ export function BotSettings({
           </SettingsGroup>
         </div>
       </details>
-      {error ? <p className="mt-2 text-[13px] text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       {needsConnection ? (
         <p className="mt-2 text-[12px] text-muted-foreground">
           <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>

@@ -20,6 +20,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Lock, Users } from "lucide-react";
 import { useId, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 
 /** Each dialog is mounted only while open, so `open` is always true and the
  * parent unmounts it from `onCancel`. Escape and backdrop presses are ignored
@@ -49,7 +50,7 @@ export function NewSpaceDialog({
     setSaving(true);
     setError(null);
     void onConfirm(trimmed).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : t`Could not create space`);
+      setError(errorMessage(reason, t`Could not create space`));
       setSaving(false);
     });
   };
@@ -82,7 +83,11 @@ export function NewSpaceDialog({
             className="mt-2"
           />
         </label>
-        {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13.5px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={onCancel}>
             <Trans>Cancel</Trans>
@@ -170,7 +175,7 @@ export function NewBotSectionDialog({
             setSaving(true);
             setError(null);
             void onConfirm(trimmed).catch((err: unknown) => {
-              setError(err instanceof Error ? err.message : t`Could not create section`);
+              setError(errorMessage(err, t`Could not create section`));
               setSaving(false);
             });
           }}
@@ -193,7 +198,11 @@ export function NewBotSectionDialog({
               className="mt-2"
             />
           </label>
-          {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-[13.5px] text-destructive">
+              {error}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
               <Trans>Cancel</Trans>
@@ -236,7 +245,7 @@ export function RenameBotSectionDialog({
             setSaving(true);
             setError(null);
             void onConfirm(trimmed).catch((err: unknown) => {
-              setError(err instanceof Error ? err.message : t`Could not rename section`);
+              setError(errorMessage(err, t`Could not rename section`));
               setSaving(false);
             });
           }}
@@ -257,7 +266,11 @@ export function RenameBotSectionDialog({
               autoFocus
             />
           </label>
-          {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-[13.5px] text-destructive">
+              {error}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
               <Trans>Cancel</Trans>
@@ -299,7 +312,11 @@ export function ClearConversationDialog({
             </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13.5px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={clearing}>
             <Trans>Cancel</Trans>
@@ -311,7 +328,7 @@ export function ClearConversationDialog({
               setClearing(true);
               setError(null);
               void onConfirm().catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : t`Could not clear conversation`);
+                setError(errorMessage(err, t`Could not clear conversation`));
                 setClearing(false);
               });
             }}
@@ -390,7 +407,11 @@ export function DeleteBotDialog({
             </span>
           </label>
         </fieldset>
-        {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13.5px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>
             <Trans>Cancel</Trans>
@@ -402,7 +423,7 @@ export function DeleteBotDialog({
               setDeleting(true);
               setError(null);
               void onConfirm(deleteMemories).catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : t`Could not delete bot`);
+                setError(errorMessage(err, t`Could not delete bot`));
                 setDeleting(false);
               });
             }}
@@ -441,7 +462,11 @@ export function DeleteItemDialog({
             {description ?? <Trans>This cannot be undone.</Trans>}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {error ? <p className="text-[13.5px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-[13.5px] text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>
             <Trans>Cancel</Trans>

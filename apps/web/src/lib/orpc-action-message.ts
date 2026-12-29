@@ -11,3 +11,14 @@ export function actionMessage(error: unknown, fallback: string): string {
   const message = error instanceof ORPCError ? rpcErrorMessage(error, fallback) : fallback;
   return message === HERMES_CONTEXT_LIMIT_MESSAGE ? i18n._(HERMES_CONTEXT_LIMIT_MESSAGE) : message;
 }
+
+/**
+ * Like `actionMessage`, for calls that can also fail in the app itself, such as a microphone or a
+ * file: that error's own sentence stays. A lost connection gives the fallback instead of the
+ * browser's "Failed to fetch".
+ */
+export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ORPCError || error instanceof TypeError || !(error instanceof Error))
+    return actionMessage(error, fallback);
+  return error.message || fallback;
+}
