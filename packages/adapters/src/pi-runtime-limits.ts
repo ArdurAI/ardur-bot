@@ -13,6 +13,9 @@ export const MODEL_STREAM_TIMEOUT_MS = 120_000;
  * prompt before its first word, and native runtimes do not pass on that their model is thinking.
  */
 export const LONG_MODEL_STREAM_TIMEOUT_MS = 600_000;
+const REQUEST_GRACE_MS = 60_000;
+/** The longest silence of any request, for the connection underneath it. */
+export const MAX_REQUEST_SILENCE_MS = LONG_MODEL_STREAM_TIMEOUT_MS + REQUEST_GRACE_MS;
 
 /** How long a whole run may stay silent, whichever program runs the model. */
 export function runQuietLimitMs(
@@ -28,6 +31,14 @@ export function modelStreamTimeoutMs(model: { provider: string; baseUrl?: string
   return isPrivateOpenAiCompatibleHostname(new URL(model.baseUrl).hostname)
     ? LONG_MODEL_STREAM_TIMEOUT_MS
     : MODEL_STREAM_TIMEOUT_MS;
+}
+
+/**
+ * How long one request may stay silent. Longer than the run's own limit, so that the run ends a
+ * hung model with a clear message, before the request is sent a second time.
+ */
+export function modelRequestTimeoutMs(model: { provider: string; baseUrl?: string }): number {
+  return modelStreamTimeoutMs(model) + REQUEST_GRACE_MS;
 }
 /** One retry keeps a transient blip from killing the turn without outliving the lease. */
 export const MODEL_STREAM_MAX_RETRIES = 1;

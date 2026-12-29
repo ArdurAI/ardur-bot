@@ -51,7 +51,8 @@ export function createRuntimeWatchdog(controller: AbortController, shutdownSigna
           // A long-running tool has its own execution deadline. Do not mistake it
           // for a quiet model, or fail solely because a heartbeat renewed a lease.
           if (finishedAt === undefined && (tools > 0 || Date.now() < deadline())) {
-            touch();
+            // Only a running tool extends the wait. Activity has already moved the deadline.
+            if (tools > 0) touch();
             continue;
           }
           timedOut = true;

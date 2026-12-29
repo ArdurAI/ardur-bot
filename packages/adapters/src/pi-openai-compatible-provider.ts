@@ -31,7 +31,7 @@ import {
   normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "./openai-compatible-url.js";
-import { LONG_MODEL_STREAM_TIMEOUT_MS } from "./pi-runtime-limits.js";
+import { MAX_REQUEST_SILENCE_MS } from "./pi-runtime-limits.js";
 import { dispatcherFetch } from "./undici-fetch.js";
 
 export { OPENAI_COMPATIBLE_PROVIDER_ID };
@@ -180,8 +180,8 @@ export function createOpenAiCompatibleFetch(
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
     // The callers bound a silent server. The defaults here would cut a slow local model first.
     const dispatcher = new Agent({
-      headersTimeout: LONG_MODEL_STREAM_TIMEOUT_MS,
-      bodyTimeout: LONG_MODEL_STREAM_TIMEOUT_MS,
+      headersTimeout: MAX_REQUEST_SILENCE_MS,
+      bodyTimeout: MAX_REQUEST_SILENCE_MS,
       ...(isIP(hostname) === 0
         ? { connect: { lookup: createOpenAiCompatibleLookup(url, resolve) } }
         : {}),

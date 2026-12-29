@@ -122,3 +122,19 @@ it("keeps a run alive while the model thinks without visible text", async () => 
   finish();
   await waiting;
 });
+
+it("ends a model that hangs after it began, counted from its last sign of life", async () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const watchdog = createRuntimeWatchdog(controller);
+  const checked = expect(watchdog.next(() => new Promise(() => {}))).rejects.toMatchObject({
+    message: "The bot stopped responding. Retry the run.",
+  });
+  await vi.advanceTimersByTimeAsync(1_000);
+  watchdog.touch();
+  await vi.advanceTimersByTimeAsync(MODEL_STREAM_TIMEOUT_MS - 1);
+  expect(controller.signal.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await checked;
+  expect(controller.signal.aborted).toBe(true);
+});

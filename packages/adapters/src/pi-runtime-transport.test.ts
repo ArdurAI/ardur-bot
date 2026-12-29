@@ -6,12 +6,13 @@ import {
   LONG_MODEL_STREAM_TIMEOUT_MS,
   MODEL_STREAM_MAX_RETRIES,
   MODEL_STREAM_TIMEOUT_MS,
+  modelRequestTimeoutMs,
   modelStreamTimeoutMs,
   runQuietLimitMs,
 } from "./pi-runtime-limits.js";
 
 const streamDefaults = {
-  timeoutMs: MODEL_STREAM_TIMEOUT_MS,
+  timeoutMs: MODEL_STREAM_TIMEOUT_MS + 60_000,
   maxRetries: MODEL_STREAM_MAX_RETRIES,
   maxTokens: DEFAULT_MODEL_MAX_TOKENS,
 };
@@ -41,7 +42,7 @@ describe("Pi runtime transport", () => {
     expect(reliableStreamOptions(model, options)).toEqual({
       transport: "auto",
       maxRetries: 2,
-      timeoutMs: MODEL_STREAM_TIMEOUT_MS,
+      timeoutMs: MODEL_STREAM_TIMEOUT_MS + 60_000,
       maxTokens: DEFAULT_MODEL_MAX_TOKENS,
     });
   });
@@ -55,7 +56,9 @@ describe("Pi runtime transport", () => {
   ])("gives %s at %s its own time to start answering", (provider, baseUrl, expected) => {
     expect(modelStreamTimeoutMs({ provider, baseUrl })).toBe(expected);
     const model = { provider, baseUrl, api: "openai-completions" } as Model<Api>;
-    expect(reliableStreamOptions(model).timeoutMs).toBe(expected);
+    // The run's own limit comes first: it ends the run with a clear message.
+    expect(modelRequestTimeoutMs({ provider, baseUrl })).toBeGreaterThan(expected);
+    expect(reliableStreamOptions(model).timeoutMs).toBe(modelRequestTimeoutMs(model));
   });
 
   it("does not judge a native runtime by silence it cannot explain", () => {
@@ -108,7 +111,7 @@ describe("Pi runtime transport", () => {
     );
     expect(result.headers?.["x-opencode-session"]).toBe(result.sessionId);
     expect(result.headers?.["x-opencode-client"]).toBe("ardurbot");
-    expect(result.timeoutMs).toBe(MODEL_STREAM_TIMEOUT_MS);
+    expect(result.timeoutMs).toBe(MODEL_STREAM_TIMEOUT_MS + 60_000);
   });
 
   it("keeps a stable conversation session id per bot thread", () => {

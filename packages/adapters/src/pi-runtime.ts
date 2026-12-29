@@ -56,7 +56,7 @@ import {
   clipToolResultContent,
   clipToolResultText,
   MODEL_STREAM_MAX_RETRIES,
-  modelStreamTimeoutMs,
+  modelRequestTimeoutMs,
   REASONING_MODEL_MAX_TOKENS,
   resolveCompletionMaxTokens,
 } from "./pi-runtime-limits.js";
@@ -2091,7 +2091,7 @@ export function reliableStreamOptions(
 ): SimpleStreamOptions {
   let next: SimpleStreamOptions = {
     ...options,
-    timeoutMs: options?.timeoutMs ?? modelStreamTimeoutMs(model),
+    timeoutMs: options?.timeoutMs ?? modelRequestTimeoutMs(model),
     maxRetries: options?.maxRetries ?? MODEL_STREAM_MAX_RETRIES,
     maxTokens: resolveCompletionMaxTokens(
       model.maxTokens,
