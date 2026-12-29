@@ -4,11 +4,13 @@ import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import { type ContextSnapshot, DELEGATION_LIMITS, TaskCardSchema } from "@ardurbot/contracts";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
 import {
+  acceptDelegation,
   admitDelegation,
   confirmDispatchStop,
   createDb,
   finishDelegation,
   rejectDelegation,
+  requestCancel,
   sizeDelegationRootForAsk,
   updateWorkerTask,
 } from "@ardurbot/db";
@@ -1223,7 +1225,8 @@ postgres("request ledger on disposable PostgreSQL", () => {
     const third = await db.prisma.$transaction((tx) =>
       rejectDelegation(
         tx,
-        { spaceId: f.id, userId: f.run.userId },
+        // The executor passes its whole run here, not only the space and the user.
+        { ...f.run },
         delegation.id,
         f.id,
         "Revise the synthetic result again",
@@ -1283,6 +1286,21 @@ postgres("request ledger on disposable PostgreSQL", () => {
       finishDelegation(tx, delegation.id, "completed", "Final result", fourth.runId),
     );
     expect(await f.root()).toMatchObject({ reservedTokens: 0, usedTokens: 10_020 });
+
+    // The Team page passes the signed-in user, and a paired device passes its grant.
+    const owner = {
+      spaceId: f.id,
+      userId: f.run.userId,
+      email: "owner@example.test",
+      isDeploymentOwner: true,
+    };
+    await expect(
+      db.prisma.$transaction((tx) => acceptDelegation(tx, owner, delegation.id, f.id)),
+    ).resolves.toMatchObject({ accepted: true });
+    await requestCancel(db.prisma, { ...owner, id: "grant" } as never, f.id);
+    expect(
+      await db.prisma.delegationRoot.findUniqueOrThrow({ where: { rootTaskId: f.id } }),
+    ).toMatchObject({ cancelRequestedAt: expect.any(Date) });
   });
 
   it("rechecks the broker lease after waiting for the root lock", async () => {
