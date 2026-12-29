@@ -290,15 +290,6 @@ describe("integration RPC boundaries", () => {
       }),
     );
   });
-  it("rejects a blanket-grant request before database access", async () => {
-    const f = fixture();
-    const response = await f.request("mcp/assignments/replace", {
-      botId: "bot",
-      assignments: [{ serverId: "server", allowAllTools: true }],
-    });
-    expect(response?.status).toBe(400);
-    expect(f.prisma.$transaction).not.toHaveBeenCalled();
-  });
   it("rejects unauthenticated catalog mutations and untrusted callback redirects", async () => {
     const f = fixture();
     expect((await f.request("integrations/connect", { catalogId: "github" }, null))?.status).toBe(

@@ -299,6 +299,47 @@ describeJourneys("required product journeys", () => {
       });
       expect((await listed(third.id)).map((entry) => entry.route?.resourceId)).toContain(server.id);
       expect(await listed(outsider.id, await rpc<Me>(app, otherCookie, "me"))).toEqual([]);
+
+      const switched = (enabled: boolean) =>
+        rpc(app, cookie, "mcp/assignments/set", { botId: third.id, serverId: server.id, enabled });
+      const row = () =>
+        prisma.botMcpServer.findFirst({
+          where: { botId: third.id, serverId: server.id },
+          select: { access: true, needsReview: true, allowedTools: true },
+        });
+      await switched(false);
+      expect(await listed(third.id)).toEqual([]);
+      await switched(false);
+      expect(await row()).toEqual({ access: "none", needsReview: false, allowedTools: [] });
+      await switched(true);
+      expect(await row()).toBeNull();
+      expect(await listed(third.id)).toHaveLength(1);
+      // A bot limited to some tools, or to none, must not come back with all of them.
+      for (const toolIds of [[tool.name], []]) {
+        await rpc(app, cookie, "integrations/assign", {
+          connectionId: server.id,
+          revision: await toolRevision(server.id),
+          toolIds: [tool.name],
+          overrides: [{ botId: third.id, access: "custom", toolIds }],
+        });
+        await switched(false);
+        expect(await listed(third.id)).toEqual([]);
+        await switched(true);
+        expect(await row()).toEqual({
+          access: "custom",
+          needsReview: toolIds.length === 0,
+          allowedTools: toolIds,
+        });
+        expect(await listed(third.id)).toHaveLength(toolIds.length);
+      }
+      // A choice that waits for a review still waits for it.
+      await prisma.botMcpServer.updateMany({
+        where: { botId: third.id, serverId: server.id },
+        data: { needsReview: true, allowedTools: [tool.name] },
+      });
+      await switched(false);
+      await switched(true);
+      expect(await listed(third.id)).toEqual([]);
     } finally {
       await mcp.close();
     }

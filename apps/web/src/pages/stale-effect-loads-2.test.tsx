@@ -10,7 +10,7 @@ const rpc = vi.hoisted(() => ({
   bots: { list: vi.fn() },
   mcp: {
     servers: { tools: vi.fn(), list: vi.fn(), permissions: vi.fn() },
-    assignments: { all: vi.fn(), replace: vi.fn() },
+    assignments: { all: vi.fn(), set: vi.fn() },
   },
   integrations: { resourceTools: vi.fn(), searchResources: vi.fn(), toolReview: vi.fn() },
   integrationSetup: { get: vi.fn() },
@@ -196,7 +196,7 @@ it("ignores a failed setup request after the current integration options load", 
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
-it("preserves other server restrictions when toggling access after an abandoned refresh", async () => {
+it("sends only the switched server when toggling access after an abandoned refresh", async () => {
   vi.stubGlobal(
     "BroadcastChannel",
     class {
@@ -211,7 +211,7 @@ it("preserves other server restrictions when toggling access after an abandoned 
   rpc.mcp.assignments.all
     .mockReturnValueOnce(old.promise)
     .mockResolvedValueOnce([restricted, { ...restricted, serverId: server.id }]);
-  rpc.mcp.assignments.replace.mockResolvedValue([restricted]);
+  rpc.mcp.assignments.set.mockResolvedValue([restricted]);
   const { container } = await renderSettings(
     <StrictMode>
       <McpServersOverlay embedded onClose={vi.fn()} />
@@ -220,9 +220,10 @@ it("preserves other server restrictions when toggling access after an abandoned 
   expect(button(container, "Helper").getAttribute("aria-pressed")).toBe("false");
   await act(async () => old.resolve([]));
   await act(async () => button(container, "Helper").click());
-  expect(rpc.mcp.assignments.replace).toHaveBeenCalledExactlyOnceWith({
+  expect(rpc.mcp.assignments.set).toHaveBeenCalledExactlyOnceWith({
     botId: "bot",
-    assignments: [restricted],
+    serverId: "reports",
+    enabled: true,
   });
 });
 

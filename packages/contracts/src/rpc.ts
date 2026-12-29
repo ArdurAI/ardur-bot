@@ -1397,24 +1397,9 @@ export const appContract = {
       list: oc.input(botId).output(z.array(BotMcpServerSchema)),
       all: oc.output(z.array(BotMcpServerSchema)),
       approve: oc.input(z.object({ botId: Id, serverId: Id })).output(BotMcpServerSchema),
-      replace: oc
-        .input(
-          z.object({
-            botId: Id,
-            assignments: z.array(
-              z.object({
-                serverId: Id,
-                allowAllTools: z
-                  .boolean()
-                  .default(false)
-                  .refine((value) => !value, "Choose explicit tools"),
-                needsReview: z.boolean().default(false),
-                access: z.enum(["inherit", "custom", "none"]).default("custom"),
-                allowedTools: z.array(z.string().min(1).max(200)).max(500).default([]),
-              }),
-            ),
-          }),
-        )
+      /** Switches one server on or off for one bot; its other servers stay as they are. */
+      set: oc
+        .input(z.object({ botId: Id, serverId: Id, enabled: z.boolean() }))
         .output(z.array(BotMcpServerSchema)),
     },
     oauth: {
