@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   summary: vi.fn(),
   servers: vi.fn(),
   send: vi.fn(),
+  draftChange: vi.fn(),
   action: vi.fn(),
   routine: vi.fn(),
   stop: vi.fn(),
@@ -118,6 +119,7 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
           setAttachments(attachments.filter((item) => item.id !== removed.id))
         }
         onSend={fake.send}
+        onDraftChange={fake.draftChange}
         onStop={fake.stop}
         onComposerError={setNotice}
         onManage={fake.manage}
@@ -288,6 +290,21 @@ describe("composer controls", () => {
     expect(document.querySelector('[data-testid="skill-chip"]')?.textContent).toContain(
       "Daily review",
     );
+  });
+  it("reports a changed message, but not one that was put back", async () => {
+    fake.send.mockResolvedValue(false);
+    await mount();
+    await type("yes");
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("yes");
+    // Emptying the box reports before the failed send is known.
+    fake.draftChange.mockClear();
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("yes");
+    expect(fake.draftChange).toHaveBeenCalledTimes(1);
+    await type("");
+    await type("yes");
+    expect(fake.draftChange).toHaveBeenCalledTimes(3);
   });
   it("leaves the box empty after the message was sent", async () => {
     fake.send.mockResolvedValue(true);

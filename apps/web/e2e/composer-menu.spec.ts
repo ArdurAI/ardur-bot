@@ -49,10 +49,17 @@ test("a message that could not be sent stays in the box and is stored once", asy
   );
   await expect(input).toHaveValue("Water the plants");
   await captureScreenshot(page, testInfo, "composer-unsent-message");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => nonces.length).toBe(2);
+  await expect(input).toHaveValue("Water the plants");
+  expect(nonces[1]).toBe(nonces[0]);
+  // The same words typed again are a new message.
+  await input.fill("");
+  await input.fill("Water the plants");
   await page.unroute("**/rpc/threads/send", unavailable);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(input).toHaveValue("");
   await expect(page.getByTestId("composer-error")).toHaveCount(0);
-  expect(nonces).toHaveLength(2);
-  expect(nonces[1]).toBe(nonces[0]);
+  expect(nonces).toHaveLength(3);
+  expect(nonces[2]).not.toBe(nonces[0]);
 });

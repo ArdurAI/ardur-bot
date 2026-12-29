@@ -2504,8 +2504,26 @@ export function ShellPage({
     revokePendingAttachmentPreviews([attachment]);
     setPendingAttachments((current) => current.filter((item) => item.id !== attachment.id));
   }, []);
-  // Kept after a failed send, so sending the same message again cannot store it twice.
-  const failedSend = useRef<{ key: string; nonce: string } | null>(null);
+  // Kept after a failed send, so sending the restored message again cannot store it twice or
+  // start its routines twice. The key is null once the person has changed the message.
+  const failedSend = useRef<{
+    key: string | null;
+    nonce: string;
+    routineNonces: Record<string, string>;
+  } | null>(null);
+  /** A changed draft is a new message, even with the same words. Its routines may have started. */
+  const forgetFailedSend = useCallback((mentions: ComposerMention[]) => {
+    const failed = failedSend.current;
+    if (!failed) return;
+    const routineNonces = Object.fromEntries(
+      Object.entries(failed.routineNonces).filter(([id]) =>
+        mentions.some((mention) => mention.kind === "routine" && mention.id === id),
+      ),
+    );
+    failedSend.current = Object.keys(routineNonces).length
+      ? { key: null, nonce: failed.nonce, routineNonces }
+      : null;
+  }, []);
   /** Resolves to false when the message was not sent, so the composer can put it back. */
   const sendMessage = useCallback(
     async (text: string, mentions: ComposerMention[] = []): Promise<boolean> => {
@@ -2530,13 +2548,18 @@ export function ShellPage({
         groupTarget ?? botTarget,
         trimmed,
         plan.mentionPayload,
-        plan.routineIds,
         attachments.map((attachment) => attachment.id),
         activeReplyTarget?.id,
         activeReplyQuote,
       ]);
       const clientNonce =
         failedSend.current?.key === sendKey ? failedSend.current.nonce : newClientNonce();
+      const routineNonces = Object.fromEntries(
+        plan.routineIds.map((id) => [id, failedSend.current?.routineNonces[id] ?? clientNonce]),
+      );
+      const keepFailedSend = () => {
+        failedSend.current = { key: sendKey, nonce: clientNonce, routineNonces };
+      };
       setSending(true);
       setSendError(null);
       const dropDelayedSetup = () => {
@@ -2551,7 +2574,7 @@ export function ShellPage({
             plan.routineIds.map((routineId) =>
               rpc.routines.testRun({
                 routineId,
-                clientNonce: `routine-mention:${clientNonce}:${routineId}`,
+                clientNonce: `routine-mention:${routineNonces[routineId]}:${routineId}`,
               }),
             ),
           );
@@ -2580,6 +2603,7 @@ export function ShellPage({
         for (const pending of attachments) {
           const mimeType = inferAttachmentMimeType(pending.file.name, pending.file.type);
           if (!mimeType) {
+            keepFailedSend();
             setSendError(t`Unsupported file type: ${pending.file.name}`);
             return false;
           }
@@ -2649,7 +2673,7 @@ export function ShellPage({
         else if (botTarget) void refreshThreadRef.current(botTarget).catch(() => undefined);
         return true;
       } catch (error) {
-        failedSend.current = { key: sendKey, nonce: clientNonce };
+        keepFailedSend();
         const message = actionMessage(error, t`Could not send your message; try again.`);
         if (reroutedToGroup && groupTarget) {
           setSendError(message);
@@ -4221,6 +4245,7 @@ export function ShellPage({
               onAttachmentPick={onAttachmentPick}
               onRemoveAttachment={removeAttachment}
               onSend={sendMessage}
+              onDraftChange={forgetFailedSend}
               onStop={stopRun}
               onVoice={
                 !inGroup && active
@@ -5296,6 +5321,7 @@ export function ShellPage({
             transcribe={Boolean(voiceStatus?.transcribe)}
             snapshot={activeSnapshot}
             onSend={async (text) => {
+              failedSend.current = null;
               if (!(await sendMessage(text))) throw new Error(t`Could not send that`);
             }}
             onFollowUp={followUpMessage}
@@ -6055,6 +6081,7 @@ export const Composer = memo(function Composer({
   onAttachmentPick,
   onRemoveAttachment,
   onSend,
+  onDraftChange,
   onStop,
   onVoice,
   replyTarget,
@@ -6101,6 +6128,8 @@ export const Composer = memo(function Composer({
   onRemoveAttachment: (attachment: PendingAttachment) => void;
   /** Resolves to false when the message was not sent. */
   onSend: (text: string, mentions?: ComposerMention[]) => Promise<boolean>;
+  /** The person changed the message. Not called when an unsent one is put back. */
+  onDraftChange?: (mentions: ComposerMention[]) => void;
   onStop: () => Promise<void>;
   onVoice?: () => void;
   replyTarget?: ThreadMessage | null;
@@ -6285,6 +6314,12 @@ export const Composer = memo(function Composer({
     ? `${mentionListboxId}-option-${activeMentionIndex}`
     : undefined;
 
+  const restoredDraft = useRef(false);
+  useEffect(() => {
+    if (restoredDraft.current) restoredDraft.current = false;
+    else onDraftChange?.(selectedMentions);
+  }, [draft, selectedSkill, selectedMentions, onDraftChange]);
+
   async function send() {
     if (!canSend || sending || disabled) return;
     if (commands.submitCommand()) return;
@@ -6298,6 +6333,7 @@ export const Composer = memo(function Composer({
     setSelectedMentions([]);
     if ((await onSend(text, mentions)) !== false) return;
     // Put the unsent message back, ahead of anything typed since.
+    restoredDraft.current = true;
     setDraft((current) => (current && draft ? `${draft}\n${current}` : draft || current));
     setSelectedSkill((current) => current ?? selectedSkill);
     setSelectedMentions((current) => [
