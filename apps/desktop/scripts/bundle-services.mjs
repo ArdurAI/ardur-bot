@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { thirdPartyNotices } from "./third-party-notices.mjs";
 
 /**
  * Packages the API and worker as ESM bundles. Top-level await in the API entry
@@ -26,12 +27,15 @@ export const PRISMA_RUNTIME_FILES = [
 ];
 
 const PRISMA_CLIENT_FILES = [
+  "LICENSE",
   "package.json",
   "runtime/client.js",
   "runtime/client.mjs",
   "runtime/query_compiler_fast_bg.postgresql.mjs",
   "runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs",
 ];
+
+export const THIRD_PARTY_NOTICES_FILE = "THIRD_PARTY_NOTICES.txt";
 
 /** Runs before each service entry, so sign-in flows are in the bundle and registered. */
 export const SERVICE_PRELUDE = "packages/adapters/src/bundled-oauth-flows.ts";
@@ -237,6 +241,7 @@ export async function bundleServices() {
   await rm(servicesDir, { recursive: true, force: true });
   await mkdir(servicesDir, { recursive: true });
   const externals = new Set();
+  const metafiles = [];
   const entries = [
     ["apps/api/src/index.ts", "api.mjs"],
     ["apps/worker/src/index.ts", "worker.mjs"],
@@ -278,6 +283,7 @@ export async function bundleServices() {
       ],
       logLevel: "warning",
     });
+    metafiles.push(result.metafile);
     const inputs = Object.keys(result.metafile.inputs);
     for (const [suffix, consequence] of PRELUDE_INPUTS) {
       if (!inputs.some((input) => input.endsWith(suffix))) {
@@ -309,7 +315,16 @@ export async function bundleServices() {
     fileURLToPath(new URL("./services-loader.mjs", import.meta.url)),
     path.join(servicesDir, plan.loader),
   );
-  return { servicesDir, externals: [...externals].sort() };
+  // Bundling merges many packages into two files, so their licence texts are gathered here
+  // and shipped beside those files. Packages copied whole into modules/ keep their own.
+  const known = JSON.parse(
+    await readFile(path.join(desktopDir, "licenses", "no-licence-text.json"), "utf8"),
+  );
+  const notices = await thirdPartyNotices(metafiles, repoRoot, {
+    knownWithoutText: known.packages,
+  });
+  await writeFile(path.join(servicesDir, THIRD_PARTY_NOTICES_FILE), notices.text);
+  return { servicesDir, externals: [...externals].sort(), noticePackages: notices.packages };
 }
 
 /**
