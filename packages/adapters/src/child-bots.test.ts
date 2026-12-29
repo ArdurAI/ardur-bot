@@ -146,6 +146,73 @@ describe("spawned bot creation", () => {
     });
     createReposSpy.mockRestore();
   });
+
+  async function spawnWhilePaused(existing: unknown) {
+    const findMany = vi.fn().mockResolvedValue([{ paused: true, enabled: true }]);
+    const lock = vi.fn().mockResolvedValue([]);
+    const tx = {
+      run: { findUnique: vi.fn().mockResolvedValue({ thread: { groupId: "group-1" } }) },
+      botCommunicationPolicy: { createMany: vi.fn(), findMany },
+      $queryRaw: lock,
+    };
+    // The real one runs this hook at the start of the transaction that creates the bot.
+    const createBot = vi.fn(async (_actor, input) => {
+      await input.beforeCreate(tx);
+      return { id: "child-3" };
+    });
+    const createReposSpy = vi.spyOn(await import("@ardurbot/db"), "createRepos").mockReturnValue({
+      createBot,
+    } as unknown as ReturnType<typeof createRepos>);
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const result = await spawnBot(
+      {
+        prisma: {
+          bot: { findUnique: vi.fn().mockResolvedValue(existing) },
+          run: { findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "child-run-3" }) },
+        } as unknown as PrismaClient,
+        jobs: { enqueue } as unknown as JobPublisher,
+        sandbox: new FakeSandboxProvider(),
+      },
+      {
+        spawnedBy: {
+          id: "parent-1",
+          name: "Chief",
+          spaceId: "workspace-1",
+          userId: "user-1",
+        },
+        runId: "run-1",
+        spawnKey: "tool-call-3",
+        name: "Painter",
+        prompt: "Start now",
+      },
+    );
+    createReposSpy.mockRestore();
+    return { result, enqueue, findMany, lock };
+  }
+
+  it("refuses a first task while team messages are paused, and creates nothing", async () => {
+    const { result, enqueue, findMany, lock } = await spawnWhilePaused(null);
+
+    expect(result).toEqual({ error: expect.stringContaining("Team messages are paused") });
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(lock.mock.invocationCallOrder[0]).toBeLessThan(findMany.mock.invocationCallOrder[0]!);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ scopeKey: { in: ["space", "group:group-1"] } }),
+      }),
+    );
+  });
+
+  it("returns the bot of a repeated spawn that was created before the pause", async () => {
+    const { result } = await spawnWhilePaused({
+      id: "child-3",
+      name: "Painter",
+      title: "",
+      thread: { id: "thread-3" },
+    });
+
+    expect(result).toMatchObject({ ok: true, duplicate: true, botId: "child-3" });
+  });
 });
 describe("spawned bot archival", () => {
   it("refuses when confirm_name does not match exactly", () => {
