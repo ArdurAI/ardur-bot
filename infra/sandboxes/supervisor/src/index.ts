@@ -24,7 +24,7 @@ import { createRootLogger } from "@ardurbot/logging/axiom";
 import { requestLogging } from "@ardurbot/logging/hono";
 import { serve } from "@hono/node-server";
 import Docker from "dockerode";
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -273,6 +273,75 @@ app.use("/computers/*", limitSupervisorRequestBody);
 
 mountTerminalRoutes(app, terminals, managedContainer);
 
+function computerSetupFailure(c: Context, error: unknown): Response {
+  const message = error instanceof Error ? error.message : String(error);
+  return c.json(
+    error instanceof ComputerImageDownloadError
+      ? { error: message, code: COMPUTER_IMAGE_DOWNLOAD_FAILED_CODE, reason: error.reason }
+      : { error: message },
+    500,
+  );
+}
+
+/** Runs work that may download the computer image; a caller that asks for it sees the progress. */
+function withImageProgress(
+  c: Context,
+  work: (onProgress?: ImagePullProgress) => Promise<Response>,
+): Response | Promise<Response> {
+  if (c.req.header("accept") !== "application/x-ndjson") return work();
+  const bodyStream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      const write = (frame: object) =>
+        controller.enqueue(encoder.encode(`${JSON.stringify(frame)}\n`));
+      try {
+        const response = await work(async (percent) => write({ type: "progress", percent }));
+        const result = (await response.json()) as {
+          error?: string;
+          code?: string;
+          reason?: string;
+        };
+        write(
+          response.ok
+            ? { type: "result", value: result }
+            : { type: "error", error: result.error, code: result.code, reason: result.reason },
+        );
+      } catch {
+        write({ type: "error", error: "Computer provisioning failed." });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(bodyStream, { headers: { "content-type": "application/x-ndjson" } });
+}
+
+async function requestedEngine(c: Context) {
+  const engine = engineFromResponses(await docker.version(), await docker.info());
+  const expected = c.req.header("x-ardurbot-engine");
+  if (expected && expected !== engine.name)
+    throw new Error("The selected engine does not match this connection.");
+  return engine;
+}
+
+/** Gets the image ready while the bot's current computer still runs. */
+app.post("/computers/image", async (c) => {
+  const { imageProfile } = z
+    .object({ imageProfile: ComputerProfileSchema.default("base") })
+    .parse(await c.req.json());
+  return withImageProgress(c, async (onProgress) => {
+    try {
+      const image = await resolvedComputerImage(imageProfile);
+      const engine = await requestedEngine(c);
+      await ensureComputerImage(image, engine.name, onProgress);
+      return c.json({ ready: true });
+    } catch (error) {
+      if (error instanceof ComputerImageMissingError) return c.json({ ready: false });
+      return computerSetupFailure(c, error);
+    }
+  });
+});
+
 app.post("/computers", async (c) => {
   const body = z
     .object({
@@ -295,10 +364,7 @@ app.post("/computers", async (c) => {
       );
       return await withBotLifecycleLock(body.botId, async () => {
         const image = await resolvedComputerImage(body.imageProfile);
-        const engine = engineFromResponses(await docker.version(), await docker.info());
-        const expectedEngine = c.req.header("x-ardurbot-engine");
-        if (expectedEngine && expectedEngine !== engine.name)
-          throw new Error("The selected engine does not match this connection.");
+        const engine = await requestedEngine(c);
         await ensureComputerImage(image, engine.name, onProgress);
         const runtimeInfo = await inspectSupervisorContainer();
         const networkMode = body.networkEgress
@@ -422,41 +488,10 @@ app.post("/computers", async (c) => {
         return await createComputer();
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return c.json(
-        error instanceof ComputerImageDownloadError
-          ? { error: message, code: COMPUTER_IMAGE_DOWNLOAD_FAILED_CODE, reason: error.reason }
-          : { error: message },
-        500,
-      );
+      return computerSetupFailure(c, error);
     }
   };
-  if (c.req.header("accept") !== "application/x-ndjson") return provision();
-  const bodyStream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const encoder = new TextEncoder();
-      const write = (frame: object) =>
-        controller.enqueue(encoder.encode(`${JSON.stringify(frame)}\n`));
-      try {
-        const response = await provision(async (percent) => write({ type: "progress", percent }));
-        const result = (await response.json()) as {
-          error?: string;
-          code?: string;
-          reason?: string;
-        };
-        write(
-          response.ok
-            ? { type: "result", value: result }
-            : { type: "error", error: result.error, code: result.code, reason: result.reason },
-        );
-      } catch {
-        write({ type: "error", error: "Computer provisioning failed." });
-      } finally {
-        controller.close();
-      }
-    },
-  });
-  return new Response(bodyStream, { headers: { "content-type": "application/x-ndjson" } });
+  return withImageProgress(c, provision);
 });
 
 app.get("/computers/:id", async (c) => {
@@ -1005,6 +1040,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   startSupervisor();
 }
 
+class ComputerImageMissingError extends Error {
+  constructor(options?: ErrorOptions) {
+    super(
+      "Computer image is missing; run pnpm sandbox:build or load the pinned image into this engine.",
+      options,
+    );
+    this.name = "ComputerImageMissingError";
+  }
+}
+
 async function ensureComputerImage(
   image: string,
   engineName: "docker" | "podman",
@@ -1021,10 +1066,8 @@ async function ensureComputerImage(
   // Preserve Podman and explicitly selected local/profile images as inspect-only.
   try {
     await docker.getImage(image).inspect();
-  } catch {
-    throw new Error(
-      "Computer image is missing; run pnpm sandbox:build or load the pinned image into this engine.",
-    );
+  } catch (error) {
+    throw new ComputerImageMissingError({ cause: error });
   }
 }
 

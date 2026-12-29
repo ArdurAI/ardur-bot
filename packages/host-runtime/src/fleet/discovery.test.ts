@@ -1,4 +1,5 @@
 import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
+import { unreachableStatus } from "@ardurbot/contracts/fleet";
 import { expect, it, vi } from "vitest";
 import {
   discoverFleet,
@@ -111,9 +112,39 @@ it.each([
   "timed-out",
   "engine-not-running",
   "not-reachable",
+  "program-missing",
+  "sign-in-refused",
+  "host-key-unknown",
+  "host-key-changed",
 ] as const)("keeps the stable %s engine failure reason", (reason) =>
   expect(engineFailureReason(new Error(reason))).toBe(reason),
 );
+it.each([
+  ["Install docker on this computer and try again.", "program-missing"],
+  ["Install ssh on this computer and try again.", "program-missing"],
+  ["Host key verification failed.", "host-key-unknown"],
+  [
+    "@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.",
+    "host-key-changed",
+  ],
+  ["ssh: connect to host engine.example port 22: Connection refused", "not-reachable"],
+  ["ssh: connect to host engine.example port 22: Operation timed out", "timed-out"],
+  ["runner@example: Permission denied (publickey,password).", "sign-in-refused"],
+  ["ssh: Could not resolve hostname engine.example: Name or service not known", "not-reachable"],
+  ["dial unix /var/run/docker.sock: connect: permission denied", "permission-denied"],
+] as const)("names the cause of %j", (message, reason) =>
+  expect(engineFailureReason(new Error(message))).toBe(reason),
+);
+it("calls only a local engine installed but not running", () => {
+  expect(unreachableStatus({ engine: "docker" }, "engine-not-running")).toBe(
+    "installed-not-running",
+  );
+  expect(unreachableStatus({ endpoint: "ssh://runner@example" }, "timed-out")).toBe(
+    "not-reachable",
+  );
+  expect(unreachableStatus({ engine: "ssh" }, "sign-in-refused")).toBe("not-reachable");
+  expect(unreachableStatus({ engine: "docker" }, "program-missing")).toBe("not-reachable");
+});
 it("recognizes the structured engine unavailable sentence", () => {
   expect(
     engineFailureReason(new Error("Docker is not running or not reachable at a socket.")),

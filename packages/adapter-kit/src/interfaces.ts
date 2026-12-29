@@ -101,8 +101,9 @@ export interface SandboxProvider {
     context: AdapterContext,
   ): Promise<PageBrowserResult>;
   /**
-   * Whether this engine can create the computer now. Read-only: it answers before an existing
-   * computer is replaced. False means its image is missing; an engine that cannot answer rejects.
+   * Whether this engine can create the computer now, asked before an existing computer is
+   * replaced. It changes no computer; the built-in Docker engine may download its image. False
+   * means the image is missing; an engine that cannot answer rejects.
    */
   canProvision?(
     request: Pick<

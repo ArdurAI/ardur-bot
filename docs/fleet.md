@@ -38,8 +38,10 @@ Probes are cached for 30 seconds, have time and output limits, and run four at a
 Before a computer is updated on, or moved to, a saved connection, the app asks it whether it can
 start one. When the image is missing or the engine does not answer, nothing is changed: an update or move chosen
 in Settings fails with the reason, and an automatic move is skipped, so the bot answers from the
-computer it has. A host service from an earlier version does not report missing images, so there the
-missing image shows only when the new computer is created. Update that host first.
+computer it has. The built-in Docker engine is asked too, and downloads a missing image at this point,
+so a failed download does not cost the bot its computer. A host service from an earlier version does
+not report missing images, so there the missing image shows only when the new computer is created.
+Update that host first.
 
 Computers shows the host, the local Docker engine, the deployment default when it is neither of
 those, and each saved connection. Clients name these built-in rows in their own language from a
@@ -60,8 +62,10 @@ explicit `tag:ardurbot-user-<login>` convention prefills a different login. Othe
 current login is used and remains editable. An advertised `sshHostKeys` list selects Tailscale SSH.
 
 SSH and remote engine processes originate on the owner's machine in packaged installations.
-Development uses the worker's system clients. No incoming listener or published container port is
-added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
+Development and a [server install](self-host.md) use the worker's system clients. The server image
+has an SSH client but no Docker or Podman program and no SSH agent. There, add another computer as
+an **SSH machine** with a private key; for an engine on another computer, connect the desktop app.
+No incoming listener or published container port is added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
 Existing Kubernetes connections created before Fleet keep their original transport; add the
 context again to use host transport for a loopback-only kind API.
 

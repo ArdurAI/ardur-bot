@@ -11,6 +11,7 @@ import {
   FleetTargetSchema,
   PlacementDecisionSchema,
   PlacementSettingsSchema,
+  unreachableStatus,
 } from "@ardurbot/contracts/fleet";
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
@@ -301,7 +302,7 @@ export async function testFleetTarget(
       const reason = engineFailureReason(error);
       if (!reason) throw error;
       fleetCatalog(deps).recordTest("default", {
-        reachability: { status: "installed-not-running", reason, checkedAt },
+        reachability: { status: unreachableStatus({}, reason), reason, checkedAt },
       });
       return {
         ok: false as const,
@@ -341,10 +342,7 @@ export async function testFleetTarget(
     if (!reason) throw error;
     fleetCatalog(deps).recordTest(connectionId, {
       reachability: {
-        status:
-          settings.endpoint?.startsWith("ssh://") || settings.endpoint?.startsWith("tcp://")
-            ? "not-reachable"
-            : "installed-not-running",
+        status: unreachableStatus(settings, reason),
         reason,
         checkedAt,
       },

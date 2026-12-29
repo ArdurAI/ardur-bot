@@ -7,6 +7,7 @@ import type {
   JobPublisher,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
+import { ComputerImageDownloadError } from "@ardurbot/contracts";
 import { clearThread, type PrismaClient, type ThreadEvents } from "@ardurbot/db";
 import { describe, expect, it, vi } from "vitest";
 import { assertCanProvision, MissingComputerProviderError } from "./computer-connections.js";
@@ -2201,6 +2202,11 @@ describe("computer replacement", () => {
   it.each([
     ["has no image", async () => false, "does not have the Ardur computer image yet"],
     ["does not answer", () => Promise.reject(new Error("private detail")), "did not answer"],
+    [
+      "cannot download the image",
+      () => Promise.reject(new ComputerImageDownloadError("network error")),
+      "could not be downloaded. Nothing was changed.",
+    ],
   ])("leaves the computer untouched when its destination %s", async (_case, answer, sentence) => {
     const updateMany = vi.fn();
     const source = new FakeSandboxProvider();

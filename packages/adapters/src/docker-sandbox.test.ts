@@ -89,6 +89,25 @@ describe("Docker sandbox", () => {
     expect(computer.providerRef).toBe("computer");
   });
 
+  it.each([
+    ['{"type":"progress","percent":null}\n{"type":"result","value":{"ready":true}}\n', 200, true],
+    ['{"type":"result","value":{"ready":false}}\n', 200, false],
+    // A supervisor from an earlier version does not know the question.
+    ["404 Not Found", 404, true],
+  ])("asks for the image before a computer is given up (%s)", async (body, status, ready) => {
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => {
+      return new Response(body, { status, headers: { "content-type": "application/x-ndjson" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new DockerSandboxProvider("http://supervisor.test", "test-token");
+    await expect(provider.canProvision({ imageProfile: "developer" }, context)).resolves.toBe(
+      ready,
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://supervisor.test/computers/image");
+    expect(fetchMock.mock.calls[0]![1]?.body).toBe('{"imageProfile":"developer"}');
+  });
+
   it("surfaces a streamed pull failure without accepting a computer", async () => {
     vi.stubGlobal(
       "fetch",

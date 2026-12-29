@@ -138,6 +138,24 @@ describe.each(Object.entries(modes))("setup window with %s", (_name, { starting,
   });
 });
 
+it("takes no press until the window knows its state, then starts and saves", async () => {
+  const { stack } = modes["local mode"];
+  const setup = openSetup({ stack: stack("idle") });
+  expect(html).toMatch(/id="continue"[^>]* disabled>/);
+  expect(setup.continueButton().disabled).toBe(true);
+  setup.continueButton().click();
+  await settle();
+  expect(setup.bridge.stack.start).not.toHaveBeenCalled();
+  expect(setup.continueButton().disabled).toBe(false);
+
+  setup.continueButton().click();
+  await settle();
+  expect(setup.bridge.stack.start).toHaveBeenCalledOnce();
+  setup.push(stack("ready"));
+  await settle();
+  expect(setup.bridge.save).toHaveBeenCalledOnce();
+});
+
 it("sends Retry from a resumed saved-local failure to the stack bridge", async () => {
   const failed: Stack = {
     ...modes["local mode"].stack("failed"),

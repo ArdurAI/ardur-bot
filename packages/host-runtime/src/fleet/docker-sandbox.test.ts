@@ -239,9 +239,9 @@ it("answers whether it can start a computer, and names missing images in its tes
   broken = "";
   // A computer behind SSH that is switched off is not an engine without the image.
   failure = "ssh: Could not resolve hostname engine.example: Name or service not known";
-  await expect(provider.canProvision({}, context)).rejects.toThrow("Engine command failed.");
+  await expect(provider.canProvision({}, context)).rejects.toThrow("not-reachable");
   await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, context)).rejects.toThrow(
-    "Engine command failed.",
+    "not-reachable",
   );
   failure = "";
   podman = true;
