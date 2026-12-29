@@ -161,7 +161,7 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await captureScreenshot(page, testInfo, "group-creation");
   await page.route("**/rpc/groups/create", async (route) => route.abort("failed"));
   await page.getByRole("button", { name: "Create group", exact: true }).click();
-  await expect(panel.getByRole("alert")).toHaveText("Failed to fetch");
+  await expect(panel.getByRole("alert")).toHaveText("Could not create group");
   await expect(page.getByRole("button", { name: "Create group", exact: true })).toBeEnabled();
   await page.unroute("**/rpc/groups/create");
   await page.getByRole("button", { name: "Create group", exact: true }).click();

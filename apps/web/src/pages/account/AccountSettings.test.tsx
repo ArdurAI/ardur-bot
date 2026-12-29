@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 // @vitest-environment jsdom
 
 import { readFileSync } from "node:fs";
@@ -421,4 +422,16 @@ it("shows a follow-up failure with a Retry that reruns only the follow-up", asyn
   expect(onAvatarStyleChange).toHaveBeenCalledTimes(2);
   expect(api.updateProfile).toHaveBeenCalledTimes(1);
   expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("asks for a new sign-in only when the server says so", async () => {
+  api.sessions.mockRejectedValueOnce(new ORPCError("BAD_GATEWAY", { status: 502 }));
+  await act(async () => root.render(<AccountSettings />));
+  expect(container.textContent).toContain("Could not load sessions.");
+  expect(container.textContent).not.toContain("Sign in again");
+  api.sessions.mockRejectedValueOnce(
+    new ORPCError("FORBIDDEN", { message: "Sign in again to manage sessions." }),
+  );
+  await click("Retry");
+  expect(container.textContent).toContain("Sign in again to manage sessions.");
 });

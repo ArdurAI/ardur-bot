@@ -3031,6 +3031,10 @@ msgstr ""
 msgid "Could not load data"
 msgstr "无法加载数据"
 
+#: src/pages/ModelDestinations.tsx
+msgid "Could not load destinations; reload the page."
+msgstr ""
+
 #: src/components/integrations/catalog/ResourcePicker.tsx
 msgid "Could not load destinations."
 msgstr ""
@@ -3052,6 +3056,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "无法加载集成"
+
+#: src/pages/LearningInbox.tsx
+msgid "Could not load learning. Try again."
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Could not load MCP servers"
@@ -3092,6 +3100,10 @@ msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
 msgid "Could not load server diagnostics."
+msgstr ""
+
+#: src/pages/account/AccountSettings.tsx
+msgid "Could not load sessions."
 msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
@@ -3219,6 +3231,10 @@ msgstr "无法读取存储使用情况,请重试。"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Could not read system settings; try again."
+msgstr ""
+
+#: src/lib/tts.ts
+msgid "Could not read this aloud"
 msgstr ""
 
 #: src/pages/MemoryImportExport.tsx

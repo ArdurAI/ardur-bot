@@ -18,7 +18,13 @@ export function actionMessage(error: unknown, fallback: string): string {
  * browser's "Failed to fetch".
  */
 export function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ORPCError || error instanceof TypeError || !(error instanceof Error))
+  if (
+    error instanceof ORPCError ||
+    error instanceof TypeError ||
+    !(error instanceof Error) ||
+    // The client's own text when the connection drops in the middle of an answer.
+    error.message.startsWith("Cannot parse response body")
+  )
     return actionMessage(error, fallback);
   return error.message || fallback;
 }

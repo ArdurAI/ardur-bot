@@ -118,6 +118,7 @@ export function McpServersOverlay({
     [],
   );
 
+  const [loaded, setLoaded] = useState(false);
   async function refresh(signal?: AbortSignal): Promise<McpServer[]> {
     const [nextServers, nextBots, assignments] = await Promise.all([
       rpc.mcp.servers.list(undefined, { signal }),
@@ -125,6 +126,7 @@ export function McpServersOverlay({
       rpc.mcp.assignments.all(undefined, { signal }),
     ]);
     if (signal?.aborted) return nextServers;
+    setLoaded(true);
     const activeBots = nextBots.filter((bot) => !bot.archivedAt);
     setServers(nextServers.filter((server) => !server.catalogId));
     setBots(activeBots);
@@ -558,7 +560,7 @@ export function McpServersOverlay({
               <Trans>Manage MCP servers</Trans>
             </h2>
             <div className="mt-3 space-y-2">
-              {servers.length === 0 ? (
+              {!loaded ? null : servers.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
                   <Trans>No MCP servers yet.</Trans>
                 </p>

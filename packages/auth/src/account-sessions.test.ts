@@ -1,8 +1,8 @@
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { bearer } from "better-auth/plugins";
-import { describe, expect, it } from "vitest";
-import { accountSessions } from "./account-sessions.js";
+import { describe, expect, it, vi } from "vitest";
+import { accountSessions, SignInAgainError } from "./account-sessions.js";
 import type { Auth } from "./index.js";
 
 async function fixture() {
@@ -52,6 +52,15 @@ describe("account sessions with the installed Better Auth", () => {
         headers: new Headers({ authorization: `Bearer ${f.otherToken}` }),
       }),
     ).toBeNull();
+  });
+  it("asks for a new sign-in only when the sign-in is the reason", async () => {
+    const f = await fixture();
+    await expect(f.api.list("different-user", f.headers)).rejects.toBeInstanceOf(SignInAgainError);
+    const list = vi.spyOn(f.auth.api, "listSessions");
+    list.mockRejectedValueOnce(Object.assign(new Error("not fresh"), { statusCode: 403 }));
+    await expect(f.api.list(f.userId, f.headers)).rejects.toBeInstanceOf(SignInAgainError);
+    list.mockRejectedValueOnce(new Error("database is away"));
+    await expect(f.api.list(f.userId, f.headers)).rejects.toThrow("database is away");
   });
   it("revokes by opaque id and refuses another user's session scope", async () => {
     const f = await fixture();

@@ -336,11 +336,7 @@ export function GroupSettings({
       await action();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : kind === "save"
-            ? t`Could not save group`
-            : t`Could not remove group`,
+        errorMessage(cause, kind === "save" ? t`Could not save group` : t`Could not remove group`),
       );
     } finally {
       setPending(null);

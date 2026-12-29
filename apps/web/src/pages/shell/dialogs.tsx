@@ -479,13 +479,14 @@ export function DeleteItemDialog({
               setError(null);
               void onConfirm().catch((err: unknown) => {
                 setError(
-                  err instanceof Error
-                    ? err.message
-                    : noun === "group"
+                  errorMessage(
+                    err,
+                    noun === "group"
                       ? t`Could not delete group`
                       : noun === "space"
                         ? t`Could not delete space`
                         : t`Could not delete routine`,
+                  ),
                 );
                 setDeleting(false);
               });

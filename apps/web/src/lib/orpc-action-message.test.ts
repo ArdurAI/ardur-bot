@@ -56,6 +56,12 @@ it("keeps an error the app raised itself, but not a lost connection or a bare se
   expect(errorMessage(new Error("Microphone failed"), fallback)).toBe("Microphone failed");
   expect(errorMessage(new Error(""), fallback)).toBe(fallback);
   expect(errorMessage(new TypeError("Failed to fetch"), fallback)).toBe(fallback);
+  expect(
+    errorMessage(
+      new Error("Cannot parse response body, please check the response body and content-type."),
+      fallback,
+    ),
+  ).toBe(fallback);
   expect(errorMessage(new ORPCError("BAD_GATEWAY", { status: 502 }), fallback)).toBe(fallback);
   expect(errorMessage(new ORPCError("INTERNAL_SERVER_ERROR"), fallback)).toBe(fallback);
   expect(
