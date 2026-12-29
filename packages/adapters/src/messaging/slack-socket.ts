@@ -35,9 +35,10 @@ export function slackEvent(envelope: unknown, botUserId?: string): ChatEvent | n
   const parsed = ChatEventSchema.safeParse({
     provider: "slack",
     // Slack sends a mention in a channel twice, as "message" and as "app_mention", each with an
-    // id of its own. Both name the same message, so the work is accepted once.
+    // id of its own. Both name the same message, so the work is accepted once. An edited message
+    // keeps its time but says something else: it is a request of its own.
     eventId:
-      addressed && !isPrivate && !interactive && string(event.ts)
+      addressed && !isPrivate && !interactive && !event.edited && string(event.ts)
         ? `message:${channel}:${string(event.ts)}`
         : string(payload.event_id) || string(frame.envelope_id),
     workspaceId: string(payload.team_id ?? record(payload.team).id),

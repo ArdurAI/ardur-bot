@@ -94,6 +94,10 @@ describe("offline transport fixtures", () => {
     expect(event("message", { channel_type: "channel" })).toMatchObject({ addressed: true });
     expect(event("message", { channel_type: "channel" })).toEqual(event("app_mention"));
     expect(event("message", { ts: "100.2" })?.eventId).not.toBe(event("app_mention")?.eventId);
+    // An edited message is not the same request.
+    expect(event("app_mention", { text: "<@UBOT> cake?", edited: { ts: "101.1" } })?.eventId).toBe(
+      "event-app_mention",
+    );
     // Background talk keeps Slack's own id, so it can never hide a mention.
     expect(event("message", { text: "tea?" })).toMatchObject({
       addressed: false,
