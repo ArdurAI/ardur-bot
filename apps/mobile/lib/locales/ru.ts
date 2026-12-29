@@ -124,6 +124,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not update team messages": "Не удалось обновить сообщения команды",
   "Updated 1m ago": "Обновлено минуту назад",
   "Latest message": "Последнее сообщение",
+  "Kept from {bot}": "Сохранено от {bot}",
   "Conversation with {name}": "Диалог с {name}",
   "{count} active tasks": "{count} активных задач",
   "{count} peer messages waiting": "{count} сообщений от ботов ожидают",

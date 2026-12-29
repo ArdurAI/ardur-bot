@@ -4,7 +4,12 @@ import type {
   MemoryDocumentHead,
   MemoryPage,
 } from "@ardurbot/contracts";
-import { memoryDocumentSummary, memoryTopicTitle, parseSkillMd } from "@ardurbot/core";
+import {
+  keptMemorySource,
+  memoryDocumentSummary,
+  memoryTopicTitle,
+  parseSkillMd,
+} from "@ardurbot/core";
 import {
   Button,
   Skeleton,
@@ -35,13 +40,6 @@ function taughtSkillUse(content: string): string {
   } catch {
     return "";
   }
-}
-
-/** Memory kept from a deleted bot lies in a folder with that bot's name and id. */
-function keptMemory(doc: MemoryDocumentHead): { bot: string; path: string } | null {
-  if (doc.scopeKey.kind === "bot") return null;
-  const match = /^Archived bots\/([^/]+) \([^/()]+\)\/(.+)$/.exec(doc.path);
-  return match ? { bot: match[1]!, path: match[2]! } : null;
 }
 
 /**
@@ -187,7 +185,7 @@ function MemoryDocumentList({
   }, [showOwner]);
   /** Files are named by id, so a person needs what the document is instead of its path. */
   function documentTitle(stored: MemoryDocumentHead) {
-    const doc = { ...stored, path: keptMemory(stored)?.path ?? stored.path };
+    const doc = { ...stored, path: keptMemorySource(stored)?.path ?? stored.path };
     if (doc.path.startsWith("skills/")) {
       const skill = parseSkillMd(doc.content);
       return "error" in skill ? taughtSkillUse(doc.content) || t`Skills` : skill.name;
@@ -203,7 +201,7 @@ function MemoryDocumentList({
   }
   function documentOwner(doc: MemoryDocumentHead) {
     const scope = doc.scopeKey;
-    const kept = keptMemory(doc)?.bot;
+    const kept = keptMemorySource(doc)?.bot;
     if (kept) return t`Kept from ${kept}`;
     if (scope.kind === "space-shared") return t`Shared with team`;
     if (scope.kind === "user") return t`My documents`;
