@@ -11,6 +11,7 @@ import {
   FLEET_KINDS,
   PlacementSettingsSchema,
   unknownCapacity,
+  unreachableStatus,
 } from "@ardurbot/contracts/fleet";
 import { sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
@@ -339,6 +340,9 @@ export class FleetCatalog {
         if (recent && diagnostic?.reachability?.status !== "running") capacity = unknownCapacity();
         if (rowState(settings.engine, capacity) === "unavailable") {
           state = "unavailable";
+          // An SSH machine is asked only by Test. Its last answer stays, with the time of the check.
+          if (settings.engine === "ssh" && diagnostic?.reachability?.status !== "running")
+            reachability ??= diagnostic?.reachability;
           if (!reachability && (settings.engine === "docker" || settings.engine === "podman")) {
             const checkedAt = new Date().toISOString();
             try {
@@ -353,14 +357,8 @@ export class FleetCatalog {
                 reachability = { status: "running", checkedAt };
               }
             } catch (error) {
-              reachability = {
-                status:
-                  settings.endpoint?.startsWith("ssh://") || settings.endpoint?.startsWith("tcp://")
-                    ? "not-reachable"
-                    : "installed-not-running",
-                reason: engineFailureReason(error) ?? "not-reachable",
-                checkedAt,
-              };
+              const reason = engineFailureReason(error) ?? "not-reachable";
+              reachability = { status: unreachableStatus(settings, reason), reason, checkedAt };
             }
           }
         } else if (!recent && (settings.engine === "docker" || settings.engine === "podman")) {

@@ -649,12 +649,89 @@ it("names built-in rows by their key and the API's host label, and saved connect
     );
     const translated = ["Этот Mac", "Компьютер по умолчанию", "Docker на этом Mac", "This Mac"];
     expect(names).toEqual(translated);
-    const preferred = element.querySelector<HTMLSelectElement>(
-      '[aria-label="Preferred computer"]',
-    )!;
+    const preferred = element.querySelector<HTMLSelectElement>("#placement-preferred")!;
+    expect(preferred.labels?.[0]?.textContent).toContain("Preferred computer");
     expect([...preferred.options].map((option) => option.textContent)).toEqual(translated);
   } finally {
     await act(async () => root.unmount());
+  }
+});
+it("saves a new memory limit once, and puts back what was not saved", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  const saved = { mode: "threshold", preferredTargetId: "gone", minimumFreeGb: 4 };
+  api.placement.mockReset().mockResolvedValue(saved);
+  api.list.mockResolvedValue({
+    targets: [
+      {
+        id: "gone",
+        name: "Workshop",
+        kind: "ssh",
+        connectionId: "gone",
+        state: "unavailable",
+        capacity: unknownCapacity(),
+        bots: [],
+      },
+    ],
+    placement: saved,
+    bots: [],
+  });
+  const element = document.createElement("div"),
+    root = createRoot(element);
+  document.body.append(element);
+  try {
+    await act(async () => root.render(<FleetSettings />));
+    const minimum = () => element.querySelector<HTMLInputElement>("#placement-minimum")!;
+    expect(minimum().labels?.[0]?.textContent).toContain("Minimum free memory (GB)");
+    // A preferred computer that is off is still the one that was chosen.
+    expect(element.querySelector<HTMLSelectElement>("#placement-preferred")!.value).toBe("gone");
+    const leave = async (value: string) => {
+      await act(async () => minimum().focus());
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          minimum(),
+          value,
+        );
+        minimum().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => minimum().blur());
+    };
+    await leave("");
+    expect(minimum().value).toBe("4");
+    // The list reloads by itself and must leave alone what somebody is typing.
+    const type = async (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          minimum(),
+          value,
+        );
+        minimum().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await type("1");
+    api.list.mockImplementation(async () => ({
+      targets: [],
+      placement: { ...saved },
+      bots: [],
+    }));
+    const poll = intervals.mock.calls.find(([, delay]) => delay === 30000)![0] as () => void;
+    await act(async () => poll());
+    expect(minimum().value).toBe("1");
+    await leave("4");
+    expect(api.placement).not.toHaveBeenCalled();
+    await leave("8");
+    expect(api.placement).toHaveBeenCalledExactlyOnceWith({ ...saved, minimumFreeGb: 8 });
+
+    api.placement.mockRejectedValue(
+      new ORPCError("BAD_REQUEST", { message: "Choose a connected computer for placement." }),
+    );
+    await leave("16");
+    expect(element.querySelector('[role="alert"]')?.textContent).toBe(
+      "Choose a connected computer for placement.",
+    );
+    expect(minimum().value).toBe("4");
+  } finally {
+    await act(async () => root.unmount());
+    element.remove();
   }
 });
 it("shows probe reasons and checks without reporting memory for unreachable engines", async () => {
@@ -678,6 +755,15 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
         connectionId: "remote",
         state: "unavailable",
         reachability: { status: "not-reachable", reason: "timed-out", checkedAt },
+      },
+      {
+        ...base,
+        id: "changed",
+        name: "Workshop",
+        kind: "ssh",
+        connectionId: "changed",
+        state: "unavailable",
+        reachability: { status: "not-reachable", reason: "host-key-changed", checkedAt },
       },
       {
         ...base,
@@ -724,6 +810,8 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
     expect(row("saved")).toContain("Checked");
     expect(row("remote")).toContain("Not reachable · Timed out");
     expect(row("found")).toContain("Socket missing");
+    expect(row("changed")).toContain("SSH host key has changed");
+    expect(row("changed")).not.toContain("Start the engine");
     expect(row("saved")).not.toContain("Memory not reported");
     expect(row("running")).toContain("Memory not reported");
     expect(row("running")).toContain("Bots with the Standard profile cannot start here yet.");

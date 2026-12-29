@@ -60,8 +60,10 @@ explicit `tag:ardurbot-user-<login>` convention prefills a different login. Othe
 current login is used and remains editable. An advertised `sshHostKeys` list selects Tailscale SSH.
 
 SSH and remote engine processes originate on the owner's machine in packaged installations.
-Development uses the worker's system clients. No incoming listener or published container port is
-added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
+Development and a [server install](self-host.md) use the worker's system clients. The server image
+has an SSH client but no Docker or Podman program and no SSH agent. There, add another computer as
+an **SSH machine** with a private key; for an engine on another computer, connect the desktop app.
+No incoming listener or published container port is added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
 Existing Kubernetes connections created before Fleet keep their original transport; add the
 context again to use host transport for a loopback-only kind API.
 
