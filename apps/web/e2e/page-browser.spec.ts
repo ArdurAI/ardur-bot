@@ -14,12 +14,17 @@ const helper = path.resolve(
 
 test("live page helper preserves identity, masks passwords, and reports partial actions", async () => {
   const profile = await mkdtemp(path.join(os.tmpdir(), "page-browser-test-"));
-  const server = http.createServer((_req, res) => {
+  const server = http.createServer((req, res) => {
     res.setHeader("content-type", "text/html");
+    if (req.url === "/slow") {
+      setTimeout(() => res.end("<title>Slow</title><button>Slow page action</button>"), 700);
+      return;
+    }
     res.end(`<!doctype html><title>Fixture</title><p>Readable article content</p>
       <label>Name <input id="name"></label><input aria-label="Password" type="password" value="fake-test-password">
       <button id="save" onclick="this.dataset.clicks=Number(this.dataset.clicks||0)+1">Save</button>
       <label><input type="checkbox">Agree</label><button disabled>Disabled</button>
+      <a href="/slow">Open the slow page</a>
       <script>window.__ardurbotPageBrowser={snapshot:()=>({title:'spoofed'})};</script>`);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -82,6 +87,15 @@ test("live page helper preserves identity, masks passwords, and reports partial 
     expect(
       await command("act", { actions: [{ kind: "click", ref: ref(refreshed, "Replacement") }] }),
     ).toMatchObject({ ok: false, completed: 0 });
+    const links = await command("snapshot");
+    expect(
+      await command("act", { actions: [{ kind: "click", ref: ref(links, "Disabled") }] }),
+    ).toMatchObject({ ok: false, completed: 0, error: "Element is disabled" });
+    const opened = await command("act", {
+      actions: [{ kind: "click", ref: ref(links, "Open the slow page") }],
+    });
+    expect(opened).toMatchObject({ ok: true, completed: 1, title: "Slow" });
+    expect(ref(opened, "Slow page action")).toBeTruthy();
     expect(await command("navigate", { url: "file:///tmp/fixture" })).toMatchObject({ ok: false });
     await page.route("http://insecure.test/", (route) =>
       route.fulfill({

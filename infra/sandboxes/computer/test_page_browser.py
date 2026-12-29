@@ -130,6 +130,42 @@ class PageBrowserTest(unittest.TestCase):
         helper.ensure_world(client, "session-a")
         self.assertEqual(client.context_id, 7)
 
+    def test_reports_the_message_of_a_page_error(self):
+        client = Mock()
+        client.call.return_value = {"exceptionDetails": {
+            "text": "Uncaught", "exception": {"description": "Error: Element is disabled\n    at click (<anonymous>)"}}}
+        with self.assertRaisesRegex(RuntimeError, "^Element is disabled$"):
+            helper.eval_json(client, "session", "click()")
+
+    def test_waits_for_the_page_that_an_action_opened(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+
+        def event(method, params):
+            client._handle_event({"method": method, "sessionId": "session", "params": params})
+
+        client.call = Mock(return_value={"frameTree": {"frame": {"id": "main"}}})
+        event("Page.frameStartedLoading", {"frameId": "main"})
+        states = iter(["complete", "loading", "interactive"])
+
+        def state(*_args):
+            value = next(states)
+            if value == "loading":
+                event("Page.frameNavigated", {"frame": {"id": "main"}})
+            return value
+
+        with patch.object(helper, "ensure_world"), patch.object(helper, "eval_json", side_effect=state), \
+                patch.object(helper.time, "sleep"):
+            helper.settle(client, "session")
+        # The old document was complete and the new one was still loading: both are skipped.
+        self.assertIsNone(next(states, None))
+
+    def test_a_page_that_never_loads_does_not_hold_the_action(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client.call = Mock(side_effect=RuntimeError("no page"))
+        started = helper.time.monotonic()
+        helper.settle(client, "session", 0.3)
+        self.assertLess(helper.time.monotonic() - started, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

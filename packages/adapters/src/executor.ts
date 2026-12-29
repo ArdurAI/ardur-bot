@@ -864,6 +864,17 @@ function isAuditableToolResult(value: unknown): value is {
   );
 }
 
+/** Database errors quote our source code. A bot can only act on what they mean. */
+export function toolErrorForBot(error: unknown): unknown {
+  if (!(error instanceof Error) || !error.name.startsWith("PrismaClient")) return error;
+  return new Error(
+    (error as { code?: unknown }).code === "P2025"
+      ? "Not found. Check the id or name."
+      : "The server could not finish this step. Check the current state before trying again.",
+    { cause: error },
+  );
+}
+
 function isFailedToolResult(value: unknown): value is { error: unknown } {
   if (!value || typeof value !== "object" || !("error" in value)) return false;
   const error = (value as { error?: unknown }).error;
@@ -6602,6 +6613,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               await toolCallTurn(executionId);
               await recordToolCall({ name, args, executionId, delegationId });
               return await runRecordedTool(name, args, executionId);
+            } catch (error) {
+              throw toolErrorForBot(error);
             } finally {
               finishActivity();
             }
