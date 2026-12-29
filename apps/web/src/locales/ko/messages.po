@@ -1050,10 +1050,6 @@ msgstr ""
 msgid "API attempts"
 msgstr "API 시도"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "API is back, but the update did not finish. Check the host logs."
-msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니다. 호스트 로그를 확인하세요."
-
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -1892,7 +1888,6 @@ msgid "Check again"
 msgstr ""
 
 #: src/components/RunEvidence.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Check failed"
 msgstr "확인 실패"
 
@@ -2502,10 +2497,6 @@ msgstr "Linear를 연결하거나 팀원에게 읽기 및 쓰기 권한을 부�
 msgid "Connect MCP server “{name}”"
 msgstr "MCP 서버 ‘{name}’ 연결"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Connect OAuth"
-msgstr "OAuth 연결"
-
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "Connect remote account"
 msgstr ""
@@ -2831,6 +2822,10 @@ msgstr ""
 
 #: src/pages/system/SystemPage.tsx
 msgid "Could not check browsers; try Recheck."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not check for updates. Try again."
 msgstr ""
 
 #: src/components/teach/TeachComputerOverlay.tsx
@@ -3172,6 +3167,10 @@ msgstr ""
 msgid "Could not load the server configuration."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not load the update status. Refresh this page."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/lib/mcp-sign-in.ts
 #: src/pages/McpServersOverlay.tsx
@@ -3193,10 +3192,6 @@ msgstr "파일을 불러오지 못했습니다."
 #: src/pages/LearningTimeline.tsx
 msgid "Could not load timeline."
 msgstr ""
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Could not load update status"
-msgstr "업데이트 상태를 불러올 수 없습니다"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not load voice settings"
@@ -6853,17 +6848,9 @@ msgstr "지금"
 msgid "Now using {0}."
 msgstr "이제 {0} 모델을 사용합니다."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth connected"
-msgstr "OAuth 연결됨"
-
 #: src/pages/McpOAuthCallback.tsx
 msgid "OAuth connection failed"
 msgstr "OAuth 연결 실패"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth expired"
-msgstr ""
 
 #: src/pages/GoalForm.tsx
 msgid "Objective"
@@ -7637,10 +7624,6 @@ msgstr ""
 #: src/pages/shell/terminal-session.tsx
 msgid "Reconnect"
 msgstr ""
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Reconnect OAuth"
-msgstr "OAuth 다시 연결"
 
 #: src/pages/ChatTaskReview.tsx
 msgid "Reconnect to your home."
@@ -8961,10 +8944,15 @@ msgstr ""
 #: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
+#: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Sign in"
 msgstr "로그인"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Sign in again"
+msgstr ""
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Sign in again to manage sessions."
@@ -9004,6 +8992,10 @@ msgstr "로그인 및 보안"
 msgid "Sign-in did not finish. Try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "sign-in expired"
+msgstr ""
+
 #: src/pages/shell/runtime-settings.tsx
 msgid "Sign-in expired. Connect Codex again."
 msgstr ""
@@ -9040,6 +9032,10 @@ msgstr "다른 키로 서명됨"
 #: src/components/RunEvidence.tsx
 msgid "Signed by the expected key"
 msgstr "예상한 키로 서명됨"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "signed in"
+msgstr ""
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Signed in"
@@ -9585,10 +9581,6 @@ msgstr ""
 msgid "That token was not accepted. Check it and try again."
 msgstr ""
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "The API did not come back. Refresh this page."
-msgstr "API가 다시 작동하지 않습니다. 이 페이지를 새로 고침하세요."
-
 #: src/pages/workspace/terminal-controller.ts
 msgid "The bot is working — wait or stop it"
 msgstr ""
@@ -9681,8 +9673,29 @@ msgstr ""
 msgid "The saved sign-in is no longer accepted. Sign in again."
 msgstr ""
 
+#: src/components/SoftwareUpdateSection.tsx
+#: src/lib/updater-recreate.ts
+msgid "The server did not come back. Refresh this page."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The server is back, but its update service does not answer. Check the server's logs."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server is back, but the update did not finish. Check the server's logs."
+msgstr ""
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed. Try again."
+msgstr ""
+
+#: src/lib/updater-recreate.ts
+msgid "The update is taking longer than expected. Refresh this page in a few minutes."
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
@@ -10329,7 +10342,6 @@ msgid "Update credentials"
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Update failed"
 msgstr "업데이트 실패"
 
@@ -10617,13 +10629,13 @@ msgstr ""
 msgid "Waiting for sign-in…"
 msgstr "로그인 완료를 기다리는 중…"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Waiting for the API to come back…"
-msgstr "API가 다시 작동하기를 기다리는 중…"
-
 #: src/lib/working-indicator.ts
 msgid "Waiting for the model"
 msgstr "모델을 기다리는 중"
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Waiting for the server to come back…"
+msgstr ""
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"

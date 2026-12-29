@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+
 /**
  * Apply recreates the API container mid-request. ORPC then surfaces a generic transport
  * failure instead of the sidecar's completed run. Treat those as "wait for the new API".
@@ -65,19 +67,15 @@ export function confirmUpdaterRecreate(input: {
   return { confirmed: false, reason: "unchanged" };
 }
 
-/** Timeout copy after recreate reconnect polling. */
-export function recreateWaitTimeoutError(input: {
-  sawApi: boolean;
-  sawSidecar: boolean;
-  lastError?: unknown;
-}): Error {
-  if (input.sawSidecar) {
-    return new Error("The updater was still running when the wait timed out.");
-  }
-  if (input.sawApi) {
-    return new Error("The updater sidecar was unavailable after reconnect.");
-  }
-  return input.lastError instanceof Error
-    ? input.lastError
-    : new Error("The API did not come back after the update.");
+/** What to tell the person when the wait after an update ends without an answer. */
+export function recreateWaitTimeoutError(input: { sawApi: boolean; sawSidecar: boolean }): Error {
+  if (input.sawSidecar)
+    return new Error(
+      t`The update is taking longer than expected. Refresh this page in a few minutes.`,
+    );
+  if (input.sawApi)
+    return new Error(
+      t`The server is back, but its update service does not answer. Check the server's logs.`,
+    );
+  return new Error(t`The server did not come back. Refresh this page.`);
 }

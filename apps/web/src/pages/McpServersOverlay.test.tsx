@@ -237,7 +237,7 @@ it("shows the plain sentence when the server offers no browser sign-in", async (
     throw new Error(provider);
   });
   const container = await mount();
-  await click("Connect OAuth");
+  await click("Sign in");
   expect(container.textContent).toContain(
     "This server did not offer browser sign-in. Enter a token instead.",
   );
@@ -289,9 +289,9 @@ it("shows a recorded discovery failure instead of a connected label", async () =
     return "sign-in-failed";
   });
   const container = await mount();
-  await click("Connect OAuth");
+  await click("Sign in");
   expect(container.textContent).toContain("Could not reach this integration. Try again.");
-  expect(container.textContent).not.toContain("OAuth connected");
+  expect(container.textContent).not.toContain("signed in");
 });
 
 it("shows an expired sign-in as a sentence, never its diagnostic code", async () => {
@@ -319,7 +319,7 @@ it("shows an expired sign-in as a sentence, never its diagnostic code", async ()
     return "sign-in-failed";
   });
   const container = await mount();
-  await click("Reconnect OAuth");
+  await click("Sign in again");
   expect(container.textContent).toContain("The saved sign-in expired. Sign in again.");
   expect(container.textContent).not.toContain("refresh_unavailable");
 });
@@ -340,7 +340,7 @@ it("says a replaced sign-in window was replaced", async () => {
   fake.list.mockResolvedValue([unchecked]);
   oauth.mockResolvedValue("replaced");
   const container = await mount();
-  await click("Connect OAuth");
+  await click("Sign in");
   expect(container.textContent).toContain(
     "This sign-in window was replaced by a newer one. Finish signing in there, or start again.",
   );
@@ -350,7 +350,7 @@ it("says to enable a disabled server first, instead of a replaced sign-in window
   fake.list.mockResolvedValue([{ ...unchecked, enabled: false }]);
   oauth.mockResolvedValue("disabled");
   const container = await mount();
-  await click("Connect OAuth");
+  await click("Sign in");
   expect(container.textContent).toContain("Enable this server first, then sign in.");
   expect(container.textContent).not.toContain("was replaced by a newer one");
 });
@@ -374,7 +374,7 @@ it("stays busy with Cancel while sign-in waits, and stops waiting when the page 
   );
   const busy = vi.fn();
   const container = await mount(busy);
-  await click("Connect OAuth");
+  await click("Sign in");
   expect(container.textContent).toContain("Waiting for sign-in in the other window.");
   expect([...container.querySelectorAll("button")].map((item) => item.textContent)).toContain(
     "Cancel sign-in",

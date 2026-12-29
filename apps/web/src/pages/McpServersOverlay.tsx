@@ -50,14 +50,14 @@ import { ImportedServerCredentials } from "./import/ImportedServerCredentials";
 
 function oauthStatusText(server: McpServer): string | null {
   if (server.connectionState === "discovery-failed") return null;
-  if (server.oauthStatus === "connected") return t`OAuth connected`;
-  if (server.oauthStatus === "reconnect") return t`OAuth expired`;
+  if (server.oauthStatus === "connected") return t`signed in`;
+  if (server.oauthStatus === "reconnect") return t`sign-in expired`;
   return server.hasSecret ? t`credential saved` : null;
 }
 
 function oauthActionLabel(server: McpServer, pending: boolean): string {
   if (pending) return t`Connecting…`;
-  return server.oauthStatus === "none" ? t`Connect OAuth` : t`Reconnect OAuth`;
+  return server.oauthStatus === "none" ? t`Sign in` : t`Sign in again`;
 }
 
 export function McpServersOverlay({
