@@ -276,6 +276,10 @@ describe("skill prompt helpers", () => {
       "Fold napkins",
       "Fold",
     ]);
+    for (const mark of [":", ";", "!", "?", ")"])
+      expect(extractRoutineSkillMentions(`@Fold napkins${mark} six guests`, names)).toEqual([
+        "Fold napkins",
+      ]);
     expect(extractForcedSkillName("/Fold: six guests", names)).toEqual({
       name: "Fold",
       rest: "six guests",

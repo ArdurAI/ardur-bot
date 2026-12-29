@@ -192,7 +192,7 @@ export function extractRoutineSkillMentions(prompt: string, knownNames?: string[
     // A longer name takes its mention away, so a shorter name inside it does not match as well.
     let rest = prompt;
     for (const name of sorted) {
-      const re = new RegExp(`(?:^|[\\s(,])@${escapeRegExp(name)}(?=[\\s,.)]|$)`, "gi");
+      const re = new RegExp(`(?:^|[\\s(,])@${escapeRegExp(name)}${MENTION_END}`, "gi");
       if (!re.test(rest)) continue;
       rest = rest.replace(re, " ");
       const key = name.toLowerCase();
@@ -295,7 +295,7 @@ export function expandSkillReferencesInPrompt(
     blocks.push(formatForcedSkillPrompt(skill.name, skill.content));
     // Strip the @mention token so the agent is not confused by a dangling pointer.
     remaining = remaining.replace(
-      new RegExp(`(^|[\\s(,])@${escapeRegExp(mention)}(?=[\\s,.)]|$)`, "gi"),
+      new RegExp(`(^|[\\s(,])@${escapeRegExp(mention)}${MENTION_END}`, "gi"),
       "$1",
     );
   }
@@ -303,6 +303,9 @@ export function expandSkillReferencesInPrompt(
   const rest = remaining.replace(/[ \t]{2,}/g, " ").trim();
   return [...blocks, rest].filter(Boolean).join("\n\n");
 }
+
+/** What may follow a mentioned name, so that "@Fold napkins: six" is not read as "@Fold". */
+const MENTION_END = "(?=[\\s,.)!?:;]|$)";
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
