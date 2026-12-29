@@ -10,6 +10,7 @@ Telegram, Discord and Slack can send work to a running home without an inbound p
 The home and worker must stay awake. Execution keeps the bot's selected model and computer.
 Messaging providers receive channel content; this optional feature does not make them necessary
 for the rest of the product.
+To let a whole Slack channel talk to one bot, see [Use a bot in Slack](/docs/slack/).
 
 ## Owner verification
 

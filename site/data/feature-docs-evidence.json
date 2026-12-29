@@ -1134,7 +1134,8 @@
         "apps/web/src/pages/MessagingSettingsOverlay.tsx",
         "apps/web/src/pages/Shell.tsx",
         "packages/contracts/src/rpc.ts",
-        "docs/dispatch-messaging.md"
+        "docs/dispatch-messaging.md",
+        "docs/slack.md"
       ],
       "tests": []
     },

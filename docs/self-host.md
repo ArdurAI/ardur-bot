@@ -332,7 +332,7 @@ support. Existing token limits still apply; effort is not a separate reasoning-t
 
 Do not commit `.env`. Never put `COMPOSIO_API_KEY`, OpenRouter keys, or provider tokens in git, logs, or chat.
 
-Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) mount when their env credentials are set — see `.env.example`. Point a Feishu/Lark bot event subscription at `/api/v1/messaging/webhook/lark` (webhook/HTTP inbound only; do not enable long connection). Personal bots join groups only on iMessage. In Slack they answer direct messages; to have a bot in Slack channels, set `TEAM_CHAT_BOT_ID` to the ID of the bot that serves the whole team.
+Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) mount when their env credentials are set — see `.env.example`. Point a Feishu/Lark bot event subscription at `/api/v1/messaging/webhook/lark` (webhook/HTTP inbound only; do not enable long connection). Personal bots join groups only on iMessage. In Slack they answer direct messages; to have a bot in Slack channels, set `TEAM_CHAT_BOT_ID` to the ID of the bot that serves the whole team. [Use a bot in Slack](./slack.md) has the steps.
 
 ## Where bots run
 
