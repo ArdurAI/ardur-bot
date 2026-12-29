@@ -417,7 +417,7 @@ describe("arguments the card has no words for", () => {
       "read_wiki",
       { repoName: "example/tea", page: 2, deep: false, note: "", none: null },
       integration("Get a list of topics."),
-      ["repoName: example/tea", "page: 2", "deep: false"],
+      ["repoName: example/tea", "page: 2", "deep: false", "note: (empty)", "none: (empty)"],
     ],
     [
       "a write",
@@ -426,11 +426,17 @@ describe("arguments the card has no words for", () => {
       integration("Create a transfer."),
       ["Rent", "recipient.iban: XX00 1234", "value: 1200", "api_key: [redacted]"],
     ],
-    ["a command", "shell", { command: "rm -r notes\nls" }, undefined, ["command: rm -r notes\nls"]],
+    [
+      "a command",
+      "shell",
+      { command: "rm -r notes\nls" },
+      undefined,
+      ["command: rm -r notes\n  ls"],
+    ],
   ] as const)("shows them for %s", (_name, toolName, args, options, lines) => {
     const block = buildApprovalAskBlock("effect", toolName, args, [], options);
     for (const line of lines) expect(block.detail).toContain(line);
-    expect(block.detail).not.toMatch(/note:|none:|title: |placeholder/);
+    expect(block.detail).not.toMatch(/title: |placeholder/);
   });
   it("shows a short argument after a very long one, and how much is left out", () => {
     const block = buildApprovalAskBlock(
@@ -439,7 +445,124 @@ describe("arguments the card has no words for", () => {
       { content: "x".repeat(50_000), path: "/etc/tea" },
       [],
     );
-    expect(block.detail).toContain("… (49000 more characters)\npath: /etc/tea");
+    expect(block.detail).toContain("… (48000 more characters)\npath: /etc/tea");
+  });
+  it.each([
+    ["tool --password placeholder --force", "tool --password [redacted] --force"],
+    ["tool --password 'place holder' go", "tool --password [redacted] go"],
+    ['tool --db-password "place \\" holder"', "tool --db-password [redacted]"],
+    ["tool --api-key=placeholder run", "tool --api-key [redacted] run"],
+    ["tool -token placeholder", "tool -token [redacted]"],
+    ["curl -u me:placeholder https://example.test", "curl -u [redacted] https://example.test"],
+    ["docker run -u 1000 --user root tea", "docker run -u 1000 --user root tea"],
+    ["ls -la notes && rm -r tea", "ls -la notes && rm -r tea"],
+  ])("hides the value of a secret flag in %s", (command, shown) => {
+    expect(buildApprovalAskBlock("effect", "shell", { command }, []).detail).toBe(
+      `command: ${shown}`,
+    );
+  });
+  it.each([
+    "pin",
+    "otp",
+    "passcode",
+    "passphrase",
+    "pwd",
+    "pass",
+    "cvv",
+    "bearer",
+    "jwt",
+    "auth",
+    "ssh_key",
+    "encryptionKey",
+    "X-Auth",
+    "userPin",
+  ])("hides the value of a field named %s", (name) => {
+    for (const args of [{ [name]: "4711" }, { [name]: 4711 }, { [name]: "4711", ids: ["a"] }])
+      expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("4711");
+  });
+  it.each([
+    "Authorization: Basic cGxhY2Vob2xkZXI=",
+    "mysql -u root -pcGxhY2Vob2xkZXI= tea",
+    "https://example.test/file?sig=cGxhY2Vob2xkZXI=&x=1",
+    "https://hooks.slack.com/services/T0/B0/cGxhY2Vob2xkZXI=",
+  ])("hides the secret in %s", (text) => {
+    for (const args of [{ text }, { title: text }, { list: [text] }])
+      for (const options of [undefined, integration("Create an item."), integration("Get it.")]) {
+        const block = buildApprovalAskBlock("effect", "tool", args, [], options);
+        expect(JSON.stringify(block)).not.toContain("cGxhY2Vob2xkZXI");
+      }
+  });
+  it("hides a secret that is named beside its value, and all but the end of a card number", () => {
+    const header = { name: "Authorization", value: "placeholder" };
+    for (const args of [
+      { header, card_number: "4111 1111 1111 1111" },
+      { headers: [header], cardNumber: 4111111111111111 },
+    ]) {
+      const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+      expect(detail).not.toMatch(/placeholder|4111 ?1111/);
+      expect(detail).toContain("[card ending 1111]");
+    }
+  });
+  it("does not take a short setting for a secret", () => {
+    const args = { pin: true, author: "Ada", key: "TEA-1", spin: "left" };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
+      "pin: true\nauthor: Ada\nkey: TEA-1\nspin: left",
+    );
+  });
+  it("shows an amount or a recipient that is an object", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "pay",
+      { amount: { value: 5, currency: "EUR" }, to: { name: "Ada" }, filter: {} },
+      [],
+    );
+    expect(block.text).toBe("Review before pay");
+    expect(block.detail).toBe("to.name: Ada\namount.value: 5\namount.currency: EUR\nfilter: {}");
+  });
+  it("lists what a write preview cuts or leaves out", () => {
+    const body = Array.from({ length: 8 }, (_, line) => `line ${line}`).join("\n");
+    const { detail } = buildApprovalAskBlock(
+      "effect",
+      "example_tool",
+      {
+        title: "Tea",
+        body,
+        text: "See <https://example.test/hidden>",
+        page_id: "p".repeat(201),
+        parts: { a: { summary: "second" }, b: { summary: "third" } },
+      },
+      [],
+      integration("Create a page."),
+    );
+    expect(detail).toContain("body: line 0\n  line 1");
+    expect(detail).toContain("\n  line 7");
+    expect(detail).toContain("text: See <https://example.test/hidden>");
+    expect(detail).toContain(`page_id: ${"p".repeat(201)}`);
+    expect(detail).toContain("parts.b.summary: third");
+    expect(detail).not.toMatch(/^title: |parts\.a/m);
+  });
+  it("keeps a line break from looking like another argument", () => {
+    for (const end of ["\n", "\r", "\u2028"])
+      expect(
+        buildApprovalAskBlock("effect", "shell", { command: `ls${end}to: safe@example.test` }, [])
+          .detail,
+      ).toBe("command: ls\n  to: safe@example.test");
+  });
+  it.each(["mysql ", "--token ", "-u ", "?sig=", "authorization ", "-a"])(
+    "reads a long text of %j quickly",
+    (part) => {
+      const start = performance.now();
+      buildApprovalAskBlock("effect", "shell", { command: part.repeat(20_000) }, []);
+      expect(performance.now() - start).toBeLessThan(1000);
+    },
+  );
+  it("limits the whole list and says how much is left out", () => {
+    const args = Object.fromEntries(
+      Array.from({ length: 300 }, (_, index) => [`field${index}`, "x".repeat(990)]),
+    );
+    const { detail } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail!.length).toBeLessThan(21_000);
+    expect(detail).toMatch(/… \(2\d\d more arguments\)$/);
   });
   it("hides known secrets and secret-looking values", () => {
     const block = buildApprovalAskBlock(
