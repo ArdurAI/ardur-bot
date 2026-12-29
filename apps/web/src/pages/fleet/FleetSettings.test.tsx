@@ -92,6 +92,9 @@ it("says which engine addresses work, then passes on the server's own reason", a
         .click(),
     );
     await act(async () => change("Connection type", "docker"));
+    await act(async () => change("Name", "  "));
+    await submit();
+    expect(alert()).toBe("Check this field: Name");
     await act(async () => change("Name", "Workshop"));
     for (const address of ["tea", "tcp://127.0.0.1:2375"]) {
       await act(async () => change("Engine endpoint", address));

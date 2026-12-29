@@ -586,6 +586,11 @@ function AddComputer({
     setBusy(true);
     setError("");
     try {
+      if (!name.trim()) {
+        const label = t`Name`;
+        setError(t`Check this field: ${label}`);
+        return;
+      }
       const parsed = ComputerConnectionSettingsSchema.safeParse({
         ...resources,
         storageClass: resources.storageClass || undefined,
