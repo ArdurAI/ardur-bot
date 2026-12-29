@@ -61,7 +61,6 @@ request numbers are in brackets.
 - The web app starts in English instead of following the browser's language, because the other
   eight languages are only partly translated. Pick one in Settings, General; a language you
   already picked is kept (#402).
-- A Windows app that does not install, open and uninstall stops a release (#414).
 - On Debian and Ubuntu the package installs its licence where the system expects it (#405).
 - The mobile app no longer names another project's Expo account; a preview or production build
   needs your own (#372).
