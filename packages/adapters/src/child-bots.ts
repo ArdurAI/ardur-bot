@@ -515,6 +515,17 @@ export async function destroyBot(
         await tx.bot.delete({ where: { id: bot.id } });
         // Insights about this bot, and any request text they quote, go with it.
         await tx.learningInsight.deleteMany({ where: { spaceId: bot.spaceId, botId: bot.id } });
+        // Suggestions from a group chat would outlive the bot, and nobody could apply or undo them.
+        await tx.learningProposal.deleteMany({ where: { spaceId: bot.spaceId, botId: bot.id } });
+        // A learned skill follows the memories. A kept one belongs to the person from here on; it
+        // stays off, because the other bots never had it.
+        const learnedSkills = { spaceId: bot.spaceId, botId: bot.id };
+        if (options.deleteMemories) await tx.agentSkill.deleteMany({ where: learnedSkills });
+        else
+          await tx.agentSkill.updateMany({
+            where: learnedSkills,
+            data: { botId: null, enabled: false },
+          });
         if (webhookSecretId) {
           await tx.secret.deleteMany({
             where: { id: webhookSecretId, kind: "webhook", spaceId: bot.spaceId },
