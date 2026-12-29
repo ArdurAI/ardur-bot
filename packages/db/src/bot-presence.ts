@@ -2,6 +2,7 @@ import type { BotAvailability, BotPresence } from "@ardurbot/contracts";
 import { projectBotPresence } from "@ardurbot/core";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./generated/prisma/client.js";
+import { newestRunIds } from "./newest-per-bot.js";
 
 export async function loadBotPresence(
   prisma: PrismaClient,
@@ -101,15 +102,18 @@ export async function loadBotPresence(
         ...scopedBots,
         status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
       },
+      omit: { turnCheckpoint: true },
       include: { thread: { select: { groupId: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
-    prisma.run.findMany({
-      where: scopedBots,
-      distinct: ["botId"],
-      include: { thread: { select: { groupId: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
+    newestRunIds(prisma, scope, botIds).then((ids) =>
+      prisma.run.findMany({
+        where: { ...scope, id: { in: ids } },
+        omit: { turnCheckpoint: true },
+        include: { thread: { select: { groupId: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    ),
     prisma.delegation.findMany({
       where: {
         ...scope,
