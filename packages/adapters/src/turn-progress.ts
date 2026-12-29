@@ -92,6 +92,25 @@ function isRepeatedFile(lines: string[]): boolean {
   );
 }
 
+/** A path or a hash, for example. Encoded data has more capitals, or few different characters. */
+function isOrdinaryLine(line: string): boolean {
+  const capitals = line.match(/[A-Z]/g)?.length ?? 0;
+  return capitals < line.length * 0.1 && new Set(line).size >= 10;
+}
+
+/** How many ordinary lines stand directly before and after encoded ones. */
+function ordinaryEdges(lines: string[]): { before: number; after: number } {
+  const seen = new Map<string, number>();
+  for (const line of lines) seen.set(line, (seen.get(line) ?? 0) + 1);
+  // Silence at the end of a recording repeats its lines more often than a name does.
+  const ordinary = (line: string) => seen.get(line)! <= 2 && isOrdinaryLine(line);
+  let before = 0;
+  while (before < lines.length && ordinary(lines[before]!)) before += 1;
+  let after = 0;
+  while (after < lines.length - before && ordinary(lines[lines.length - 1 - after]!)) after += 1;
+  return before + after < lines.length ? { before, after } : { before: 0, after: 0 };
+}
+
 /** How many characters at one end of a line can belong to encoded data. */
 function encodedEdge(line: string, end: "start" | "end"): number {
   let length = 0;
@@ -131,8 +150,23 @@ function withoutEncodedText(text: string): string {
     const encoded =
       all.length >= ENCODED_MIN_LENGTH &&
       (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isRepeatedFile(data)));
-    if (encoded) kept.push(withoutLongData(line.slice(0, line.length - tail)), DATA_LEFT_OUT);
-    else if (data.length > 1)
+    if (encoded) {
+      const { before, after } = ordinaryEdges(data);
+      if (after) {
+        // These lines are looked at again on their own.
+        next -= 2 * (endsInside ? after - 1 : after);
+        endsInside = 0;
+      }
+      if (before)
+        kept.push(
+          pieces
+            .slice(at, at + 2 * before)
+            .map(withoutLongData)
+            .join(""),
+        );
+      else kept.push(withoutLongData(line.slice(0, line.length - tail)));
+      kept.push(DATA_LEFT_OUT);
+    } else if (data.length > 1)
       kept.push(
         pieces
           .slice(at, next - 1)

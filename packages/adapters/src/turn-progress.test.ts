@@ -131,6 +131,30 @@ describe("resumedTurnHistory", () => {
   });
 
   it.each([
+    ["a path", "/srv/projects/customer-records/generated/reports/quarterly-report-2026-0001"],
+    [
+      "a path with words after it",
+      `/srv/projects/Customer-records/${"generated/".repeat(5)}a.txt ok`,
+    ],
+    ["a file hash", createHash("sha256").update("a").digest("hex")],
+  ])("keeps %s directly before and after encoded output", (_name, line) => {
+    // 64 full lines, so nothing but the text shows where the data ends.
+    const data = Buffer.alloc(3_648, createHash("sha512").update("file").digest())
+      .toString("base64")
+      .match(/.{76}/g)!
+      .join("\n");
+    const text = `${line}\n${line}/b\n${data}\n${line}\n${line}/b\nDone`;
+    for (const content of [text, JSON.stringify({ stdout: text })]) {
+      const progress = resumedTurnHistory(
+        checkpoint({ runtimeState: [{ role: "user", content }] }),
+      ).at(-1)!.content;
+      expect(progress.split("[encoded data left out]")).toHaveLength(2);
+      expect(progress.split(line)).toHaveLength(5);
+      expect(progress.length).toBeLessThan(1_500);
+    }
+  });
+
+  it.each([
     ["words", "The build passed and the page opens. ".repeat(200)],
     ["file names", "packages_adapters_index\n".repeat(200)],
     ["commit ids", `${"0a1b2c3d4e".repeat(4)}\n`.repeat(200)],
