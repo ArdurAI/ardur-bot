@@ -646,8 +646,11 @@ export class McpOAuthBroker {
   async restorePriorConnected(
     serverId: string,
     sessionId: string,
-    context: ActorRef,
+    actor: ActorRef,
   ): Promise<boolean> {
+    // Callers pass whole records (a signed-in user, a sign-in session). Only these two are
+    // columns of the server, and any other field makes the database refuse the filter.
+    const context = { spaceId: actor.spaceId, userId: actor.userId };
     const prior = this.priorConnectedMaterial.get(sessionId);
     if (!prior?.material.oauth?.tokens) return false;
     const current = await this.prisma.mcpServer.findFirst({
