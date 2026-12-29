@@ -169,6 +169,21 @@ it.each([
   expect(button("Accept result").disabled).toBe(false);
 });
 
+it("asks for new notes when the next result arrives", async () => {
+  const show = (next: Goal) =>
+    root.render(<GroupGoalStrip goal={next} onStop={vi.fn()} onRefresh={vi.fn()} />);
+  await act(async () => show(goal));
+  await typeNotes("Fix the summary");
+  await act(async () => button("Reject result").click());
+  expect(decisions.reject).toHaveBeenCalledTimes(1);
+  await act(async () => show({ ...goal, status: "running" }));
+  await act(async () =>
+    show({ ...goal, currentRevision: { ...goal.currentRevision!, id: "revision-2" } }),
+  );
+  expect(node.querySelector("textarea")?.value).toBe("");
+  expect(button("Reject result").disabled).toBe(true);
+});
+
 it("surfaces a refresh failure after a saved decision", async () => {
   const onRefresh = vi.fn().mockRejectedValue(new Error("read failed"));
   await act(async () =>

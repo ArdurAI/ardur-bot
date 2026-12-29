@@ -613,7 +613,11 @@ export function GroupGoalStrip({
     try {
       const input = { goalId: goal.id, revisionId: goal.currentRevision.id };
       if (action === "accept") await rpc.goals.accept(input);
-      else await rpc.goals.reject({ ...input, reworkNotes });
+      else {
+        await rpc.goals.reject({ ...input, reworkNotes });
+        // The next result needs its own notes; old ones would let one click reject it.
+        setNotes("");
+      }
       await onRefresh();
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
@@ -780,6 +784,7 @@ export function GroupGoalStrip({
               <>
                 <textarea
                   aria-label={t`Rework notes`}
+                  placeholder={t`Rework notes`}
                   value={notes}
                   rows={2}
                   maxLength={4000}
