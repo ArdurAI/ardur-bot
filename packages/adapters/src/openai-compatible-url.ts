@@ -113,7 +113,7 @@ export function assertAllowedOpenAiCompatibleRequestUrl(
   if (isPrivateOpenAiCompatibleHostname(hostname)) return url;
   if (!allowPublic) {
     throw new Error(
-      "Public model endpoints are blocked. Set ARDURBOT_OPENAI_COMPAT_ALLOW_PUBLIC=1 to allow them. A private reverse proxy on localhost or an RFC1918 address does not need that gate.",
+      "This address is not known to be on your own network. Use localhost, host.docker.internal or a private IP address such as 192.168.1.20. To allow public addresses and other names, the person who runs the server sets ARDURBOT_OPENAI_COMPAT_ALLOW_PUBLIC=1.",
     );
   }
   return url;

@@ -106,7 +106,8 @@ export function OllamaSettings({
                 ...state,
                 credentialId: state.baseUrl === status?.baseUrl ? status.credentialId : undefined,
               });
-              setUrl(state.baseUrl);
+              // A refused address stays in the field, so the person can correct it.
+              if (!state.issue) setUrl(state.baseUrl);
               setModel(state.models[0]?.id ?? "");
             })
           }
@@ -166,6 +167,14 @@ export function OllamaSettings({
             ))}
           </NativeSelect>
         </label>
+      ) : null}
+      {status?.models.length ? (
+        <p className="text-sm text-muted-foreground">
+          <Trans>
+            Bots need a context length of at least 16,384 tokens. Ollama often starts with 4,096.
+            You can raise it in Ollama's settings.
+          </Trans>
+        </p>
       ) : null}
       {saved && model ? (
         <Button

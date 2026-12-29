@@ -399,12 +399,7 @@ import {
   modelAcceptsImageInput,
   modelIdSupportsImages,
 } from "./model-vision.js";
-import {
-  listOllamaModels,
-  normalizeOllamaUrl,
-  ollamaErrorMessage,
-  showOllamaModel,
-} from "./ollama.js";
+import { normalizeOllamaUrl, ollamaErrorMessage, resolveOllamaRunModel } from "./ollama.js";
 import { claimPeerBoundEffect, loadPeerBoundEffect } from "./peer-bound-effect.js";
 import {
   peerArtifactWhere,
@@ -9301,14 +9296,9 @@ export async function resolveModelKey(
             runtimePinProblem(requestedPin, "pin-credential-missing", "Connect Ollama again."),
           );
         const baseUrl = normalizeOllamaUrl(resolved.secret.baseUrl);
-        let metadata: Awaited<ReturnType<typeof showOllamaModel>>;
+        let metadata: Awaited<ReturnType<typeof resolveOllamaRunModel>>;
         try {
-          const models = await listOllamaModels(baseUrl);
-          if (!models.some((model) => model.name === modelId))
-            throw new Error("This Ollama model is not installed. Change pin.");
-          metadata = await showOllamaModel(baseUrl, modelId);
-          if (!metadata.contextWindow)
-            throw new Error("Ollama did not report this model's context length. Change pin.");
+          metadata = await resolveOllamaRunModel(baseUrl, modelId);
         } catch (error) {
           throw new RuntimePinError(
             runtimePinProblem(requestedPin, "pin-model-unknown", ollamaErrorMessage(error)),

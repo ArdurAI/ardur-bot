@@ -1593,6 +1593,10 @@ msgstr "Bots arbeiten"
 msgid "Bots keep the board and memory current"
 msgstr ""
 
+#: src/components/OllamaSettings.tsx
+msgid "Bots need a context length of at least 16,384 tokens. Ollama often starts with 4,096. You can raise it in Ollama's settings."
+msgstr ""
+
 #. placeholder {0}: removing.bots.map((bot) => bot.name).join(", ")
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Bots on this computer: {0}"

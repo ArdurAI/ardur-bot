@@ -10,6 +10,7 @@ import {
   ollamaCatalog,
   ollamaCheckUnavailable,
   pullOllamaModel,
+  resolveOllamaRunModel,
   showOllamaModel,
 } from "./ollama.js";
 
@@ -131,6 +132,82 @@ describe("Ollama discovery", () => {
         plaintext,
       ),
     ).toMatchObject({ hasKey: true, baseUrl });
+  });
+});
+
+describe("Ollama context for a run", () => {
+  function server(options: { limit?: number; loaded?: number; before?: boolean; ps?: number }) {
+    let loaded = options.before ?? false;
+    const paths: string[] = [];
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      const path = new URL(String(url)).pathname.replace("/api/", "");
+      paths.push(path);
+      if (path === "tags") return Response.json({ models: [{ name: "tea:1b" }] });
+      if (path === "show")
+        return Response.json({ model_info: { "tea.context_length": options.limit ?? 40960 } });
+      if (path === "ps")
+        return options.ps
+          ? new Response("no", { status: options.ps })
+          : Response.json({
+              models: [
+                { name: "other:1b", context_length: 2048 },
+                ...(loaded ? [{ name: "tea:1b", context_length: options.loaded }] : []),
+              ],
+            });
+      if (path === "generate") {
+        expect(JSON.parse(String(init?.body))).toEqual({ model: "tea:1b", stream: false });
+        loaded = true;
+        return Response.json({ done: true });
+      }
+      throw new Error(`Unexpected test request: ${path}`);
+    });
+    return { fetch, paths };
+  }
+  const resolve = (fetch: typeof globalThis.fetch, id = "tea:1b", signal?: AbortSignal) =>
+    resolveOllamaRunModel(baseUrl, id, signal, fetch);
+
+  it("loads the model once and uses the smaller of its limit and the server's setting", async () => {
+    const small = server({ loaded: 32768 });
+    expect(await resolve(small.fetch)).toMatchObject({ contextWindow: 32768 });
+    expect(small.paths).toEqual(["tags", "show", "ps", "generate", "ps"]);
+    const large = server({ loaded: 131072, before: true });
+    expect(await resolve(large.fetch)).toMatchObject({ contextWindow: 40960 });
+    expect(large.paths).toEqual(["tags", "show", "ps"]);
+  });
+  it("says what to change when the server gives too little room", async () => {
+    await expect(resolve(server({ loaded: 4096 }).fetch)).rejects.toThrow(
+      "Ollama gives this model room for only 4,096 tokens, and a bot needs at least 16,384.",
+    );
+  });
+  it("asks for another model when its own limit is too small, without loading it", async () => {
+    const { fetch, paths } = server({ limit: 8192, loaded: 8192 });
+    await expect(resolve(fetch)).rejects.toThrow("This model can read only 8,192 tokens");
+    expect(paths).toEqual(["tags", "show"]);
+  });
+  it("keeps the model's limit when the server does not report the loaded context", async () => {
+    expect(await resolve(server({ ps: 404 }).fetch)).toMatchObject({ contextWindow: 40960 });
+    expect(await resolve(server({ loaded: undefined }).fetch)).toMatchObject({
+      contextWindow: 40960,
+    });
+  });
+  it("stops when the caller stops", async () => {
+    const controller = new AbortController();
+    const { fetch } = server({ loaded: 32768 });
+    const stopping: typeof globalThis.fetch = async (url, init) => {
+      if (String(url).endsWith("/ps")) {
+        controller.abort(new Error("stopped"));
+        throw controller.signal.reason;
+      }
+      return fetch(url, init);
+    };
+    await expect(resolve(stopping, "tea:1b", controller.signal)).rejects.toThrow("stopped");
+  });
+  it("tells a missing model from a wrong address", async () => {
+    await expect(resolve(server({}).fetch, "cup:1b")).rejects.toThrow("is not installed");
+    const elsewhere = vi.fn(async () => new Response("no", { status: 404 }));
+    await expect(discoverOllama(baseUrl, undefined, elsewhere)).rejects.toThrow(
+      "There is no Ollama server at this address.",
+    );
   });
 });
 

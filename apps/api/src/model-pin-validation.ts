@@ -28,6 +28,8 @@ import {
   failureCategoryMessage,
   nativeRuntimeProviders,
   normalizedThinkingLevel,
+  OLLAMA_NO_CONTEXT_LENGTH,
+  OLLAMA_NOT_INSTALLED,
   ollamaThink,
   RuntimePinSchema,
   runtimeNames,
@@ -165,11 +167,9 @@ export async function normalizeModelPinUpdate(
       throw new ORPCError("BAD_REQUEST", { message: "Connect Ollama again." });
     try {
       const models = await listOllamaModels(connection.baseUrl);
-      if (!models.some((model) => model.name === modelId))
-        throw new Error("This Ollama model is not installed. Change pin.");
+      if (!models.some((model) => model.name === modelId)) throw new Error(OLLAMA_NOT_INSTALLED);
       const model = await showOllamaModel(connection.baseUrl, modelId);
-      if (!model.contextWindow)
-        throw new Error("Ollama did not report this model's context length. Change pin.");
+      if (!model.contextWindow) throw new Error(OLLAMA_NO_CONTEXT_LENGTH);
       const effort = model.reasoning
         ? (input.thinkingLevel ?? (unchanged ? existing.thinkingLevel : null) ?? "medium")
         : null;
