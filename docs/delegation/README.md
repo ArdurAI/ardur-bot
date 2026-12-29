@@ -62,7 +62,8 @@ model destinations, not every possible network operation performed by tools.
 
 The bot the human addressed is the coordinator. Peer progress is retained as
 `delegation.progress` events without notifications. Finishing a worker writes one
-durable message in the coordinator's thread, keyed by the delegation id. Completion
+durable message in the coordinator's thread, keyed by the delegation id. A bot created
+with a first task also keeps its answer in its own chat. Completion
 says "completed, awaiting acceptance". `accept_delegation` explicitly accepts it and
 updates that same summary; completion never implies acceptance. An owner can ask
 the coordinator to accept a specific handoff.
