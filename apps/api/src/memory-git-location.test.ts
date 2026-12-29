@@ -11,6 +11,7 @@ const fixtureStores = vi.hoisted(() => ({
   source: { version: 1, documents: [] } as MemoryBundle,
   target: { version: 1, documents: [] } as MemoryBundle,
   fetch: vi.fn(),
+  startOver: vi.fn(),
   writes: vi.fn(),
 }));
 vi.mock("@ardurbot/adapters", async (original) => {
@@ -18,6 +19,7 @@ vi.mock("@ardurbot/adapters", async (original) => {
   return {
     ...actual,
     configuredGitStore: async () => ({
+      startOver: fixtureStores.startOver,
       startSession: fixtureStores.fetch,
       syncState: async () => fixtureStores.state,
     }),
@@ -176,6 +178,37 @@ describe("Git Settings preview and connection", () => {
       await f.dispose();
     }
   });
+  it("explains a rewritten repository and connects it again only once memory lives elsewhere", async () => {
+    const f = await fixture();
+    try {
+      // The rewrite may only show up in this very fetch.
+      fixtureStores.fetch.mockImplementationOnce(() => {
+        fixtureStores.state = { status: "quarantined" };
+      });
+      fixtureStores.startOver.mockImplementationOnce(() => {
+        fixtureStores.state = { status: "ready" };
+      });
+      const preview = await changeGitMemoryLocation(f.deps, f.actor, f.input);
+      expect(fixtureStores.startOver).toHaveBeenCalledOnce();
+      const { credential: _credential, ...input } = f.input;
+      await changeGitMemoryLocation(f.deps, f.actor, {
+        ...input,
+        connectionId: preview.connectionId,
+        expectedHash: preview.hash,
+      });
+      fixtureStores.startOver.mockClear();
+      fixtureStores.state = { status: "quarantined" };
+      await expect(
+        changeGitMemoryLocation(f.deps, f.actor, { ...input, expectedGeneration: 1 }),
+      ).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+        message: expect.stringContaining("Move memory to Built-in"),
+      });
+      expect(fixtureStores.startOver).not.toHaveBeenCalled();
+    } finally {
+      await f.dispose();
+    }
+  });
   it("says what is wrong with an address, a branch or a missing credential", async () => {
     const f = await fixture();
     try {
@@ -246,6 +279,7 @@ describe("Git Settings preview and connection", () => {
         ],
       };
       const preview = await changeGitMemoryLocation(f.deps, f.actor, f.input);
+      expect(preview).toMatchObject({ documents: 1, newDocuments: 1 });
       const { credential: _credential, ...input } = f.input;
       const result = await changeGitMemoryLocation(f.deps, f.actor, {
         ...input,
@@ -254,6 +288,46 @@ describe("Git Settings preview and connection", () => {
       });
       expect(result.config?.documentStore).toBe("git");
       expect(fixtureStores.target.documents[0]?.revisions[0]?.imported).toEqual(provenance);
+      expect(
+        await changeGitMemoryLocation(f.deps, f.actor, {
+          ...input,
+          connectionId: preview.connectionId,
+          expectedGeneration: 1,
+        }),
+      ).toMatchObject({ documents: 1, newDocuments: 0 });
+    } finally {
+      await f.dispose();
+    }
+  });
+  it("counts a document when the repository lost only its latest edit", async () => {
+    const f = await fixture();
+    try {
+      const revision = {
+        documentId: "doc-edited",
+        revision: 1,
+        scopeKey: { kind: "space-shared" as const, spaceId: "space" },
+        path: "notes.md",
+        content: "First text",
+        author: { kind: "user" as const, userId: "user" },
+        model: null,
+        runId: null,
+        threadId: null,
+        references: [],
+        createdAt: "2026-09-23T12:00:00.000Z",
+        deletedAt: null,
+      };
+      const bundle = (...revisions: (typeof revision)[]): MemoryBundle => ({
+        version: 1,
+        documents: [{ id: "doc-edited", revisions }],
+      });
+      fixtureStores.source = bundle(revision, { ...revision, revision: 2, content: "Edited text" });
+      fixtureStores.target = bundle(revision);
+      expect(await changeGitMemoryLocation(f.deps, f.actor, f.input)).toMatchObject({
+        documents: 1,
+        revisions: 2,
+        newDocuments: 1,
+        conflicts: [],
+      });
     } finally {
       await f.dispose();
     }

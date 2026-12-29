@@ -298,6 +298,36 @@ describe("Git document store", () => {
         "history changed",
       );
       await expect(store.push(access)).rejects.toThrow();
+
+      // Memory moved elsewhere, the repository was reviewed, and the owner connects it again.
+      const kept = await store.exportBundle(access);
+      const again = f.store();
+      await again.startOver(access);
+      await again.startSession(access);
+      expect((await again.syncState(access)).status).toBe("ready");
+      expect((await again.read(original.id, access))?.content).toBe("Shared fact");
+      await again.importBundle(kept, request().delivery, access);
+      await again.push(access);
+      expect((await again.read(original.id, access))?.content).toBe("Still local");
+      expect(await f.git("--git-dir=remote-space-a.git", "log", "--format=%s", "main")).toBe(
+        "Save shared memory.\nReplace fixture history.",
+      );
+      expect(
+        (await readdir(path.join(f.root, "quarantine"))).some((name) =>
+          name.startsWith("repository-"),
+        ),
+      ).toBe(true);
+    } finally {
+      await f.dispose();
+    }
+  });
+  it("keeps a healthy clone, with its unpublished notes, when asked to start over", async () => {
+    const f = await fixture();
+    try {
+      const store = f.store();
+      const saved = await store.commit(request(), access);
+      await store.startOver(access);
+      expect((await store.read(saved.id, access))?.commitId).toBe(saved.commitId);
     } finally {
       await f.dispose();
     }

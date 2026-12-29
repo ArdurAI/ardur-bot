@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DocumentRevision, MemoryAccess, MemorySyncState } from "@ardurbot/adapter-kit";
 import type { JournalDocument } from "@ardurbot/memory";
+import { portableRevision } from "@ardurbot/memory";
 import type { GitTransport } from "./git-transport.js";
 import { contentHash } from "./markdown-files.js";
 
@@ -28,8 +29,7 @@ export interface GitSyncRepository {
   quarantine(state: GitLocalState): Promise<void>;
 }
 export function revisionHash(revision: DocumentRevision): string {
-  const { commitId: _commitId, ...portable } = revision;
-  return contentHash(JSON.stringify(portable));
+  return contentHash(portableRevision(revision));
 }
 /** Upstream keeps its identity. A divergent local history becomes a complete sibling document. */
 export function reconcileGitDocuments(

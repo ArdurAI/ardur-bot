@@ -4126,6 +4126,11 @@ msgstr ""
 msgid "Documents stay in the local journal."
 msgstr ""
 
+#. placeholder {0}: preview.newDocuments
+#: src/pages/GitMemorySettings.tsx
+msgid "Documents with text the repository does not hold yet: {0}. They are written there with their full history, including the old text of deleted documents."
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Don’t have an account?"
 msgstr "Du hast noch kein Konto?"
@@ -7938,7 +7943,7 @@ msgid "Repository authentication"
 msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
-msgid "Repository history changed. Review the saved copy before continuing."
+msgid "Repository history changed, so shared notes can't be saved. Move memory to Built-in, review the repository, then connect it again."
 msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
