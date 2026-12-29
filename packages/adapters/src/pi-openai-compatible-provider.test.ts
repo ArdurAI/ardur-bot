@@ -1,5 +1,6 @@
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@ardurbot/contracts";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import { Agent } from "undici";
 import { describe, expect, it } from "vitest";
 import { buildModelConnectPlaintext } from "./model-connect.js";
 import { listPiCatalog } from "./pi-models.js";
@@ -196,6 +197,17 @@ describe("openai-compatible provider", () => {
     expect(seen?.init?.method).toBe("POST");
     expect(new Headers(seen?.init?.headers).get("x-trace")).toBe("2");
     expect(Buffer.from(seen?.init?.body as ArrayBuffer).toString()).toBe("payload");
+  });
+
+  it("never leaves a slow server to the shorter default limits of the transport", async () => {
+    const agents: unknown[] = [];
+    const safeFetch = createOpenAiCompatibleFetch(async (_input, init) => {
+      agents.push((init as { dispatcher?: unknown }).dispatcher);
+      return new Response("{}", { status: 200 });
+    });
+    await safeFetch("http://127.0.0.1:8000/v1/models");
+    await safeFetch("http://localhost:8000/v1/models");
+    expect(agents).toEqual([expect.any(Agent), expect.any(Agent)]);
   });
 
   it("rejects public hostnames that resolve to private addresses", async () => {
