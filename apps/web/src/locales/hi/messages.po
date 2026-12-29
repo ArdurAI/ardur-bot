@@ -7108,6 +7108,10 @@ msgstr "आंशिक लागत"
 msgid "Partially reported"
 msgstr "आंशिक रूप से रिपोर्ट किया गया"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "पूरा हुआ"

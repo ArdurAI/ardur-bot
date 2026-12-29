@@ -64,7 +64,7 @@ it("preserves the language picker and applies its selection", async () => {
   // The portalled listbox renders outside the settings container.
   const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
   expect(options().length).toBeGreaterThan(0);
-  const russian = options().find((option) => option.textContent === "Русский")!;
+  const russian = options().find((option) => option.textContent?.startsWith("Русский"))!;
   expect(russian).toBeTruthy();
   await act(async () => russian.click());
   expect(fake.setUiLocale).toHaveBeenCalledWith("ru");
@@ -112,9 +112,9 @@ it("keyboard-drives the language picker inside the real settings dialog", async 
   for (let step = 0; step < 9; step++) {
     await act(async () => press("ArrowDown"));
     expect(document.activeElement?.getAttribute("role")).toBe("option");
-    if (document.activeElement?.textContent === "Deutsch") break;
+    if (document.activeElement?.textContent?.startsWith("Deutsch")) break;
   }
-  expect(document.activeElement?.textContent).toBe("Deutsch");
+  expect(document.activeElement?.textContent).toBe("Deutsch · partly translated");
   // Enter commits the highlighted option through useButton's virtual click.
   await act(async () => press("Enter"));
   await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
@@ -125,7 +125,7 @@ it("keyboard-drives the language picker inside the real settings dialog", async 
   await vi.waitFor(() =>
     expect(
       options().find((option) => option.getAttribute("aria-selected") === "true")?.textContent,
-    ).toBe("Deutsch"),
+    ).toBe("Deutsch · partly translated"),
   );
   expect(container.querySelector('[data-settings-section="general"]')).not.toBeNull();
 });

@@ -16,6 +16,14 @@ export const UI_LOCALE_LABELS: Record<UiLocale, string> = {
   ru: "Русский",
 };
 
+/**
+ * Whether a good part of this language still shows English text. Every language but English
+ * does today; take one off here when its catalogue is complete.
+ */
+export function isPartlyTranslated(locale: UiLocale): boolean {
+  return locale !== "en";
+}
+
 /** Return whether a value is one of the supported web UI locales. */
 export function isUiLocale(value: string | null | undefined): value is UiLocale {
   return (
@@ -66,27 +74,17 @@ function readEnvDefault(env: { VITE_DEFAULT_UI_LOCALE?: string } | undefined): s
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function readNavigatorLanguage(
-  nav: Pick<Navigator, "language" | "languages"> | null | undefined,
-): string | null {
-  if (!nav) return null;
-  if (typeof nav.language === "string" && nav.language) return nav.language;
-  const first = nav.languages?.[0];
-  return typeof first === "string" && first ? first : null;
-}
-
 export type ResolveUiLocaleOptions = {
   stored?: string | null;
   envDefault?: string | null;
-  navigatorLanguage?: string | null;
   storage?: Pick<Storage, "getItem"> | null;
   env?: { VITE_DEFAULT_UI_LOCALE?: string };
-  navigator?: Pick<Navigator, "language" | "languages"> | null;
 };
 
 /**
- * Order: saved choice (`localStorage`) → `VITE_DEFAULT_UI_LOCALE` →
- * `navigator.language` → English.
+ * Order: saved choice (`localStorage`) → `VITE_DEFAULT_UI_LOCALE` → English.
+ * The browser's language is not used: the other languages are only partly translated, so a
+ * person picks one in Settings knowing that.
  */
 export function resolveUiLocale(options: ResolveUiLocaleOptions = {}): UiLocale {
   const stored =
@@ -109,14 +107,6 @@ export function resolveUiLocale(options: ResolveUiLocaleOptions = {}): UiLocale 
               : undefined),
         );
   if (envDefault) return normalizeUiLocale(envDefault);
-
-  const navigatorLanguage =
-    options.navigatorLanguage !== undefined
-      ? options.navigatorLanguage
-      : readNavigatorLanguage(
-          options.navigator ?? (typeof navigator !== "undefined" ? navigator : null),
-        );
-  if (navigatorLanguage) return normalizeUiLocale(navigatorLanguage);
 
   return "en";
 }

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { SettingsRow } from "../../components/SettingsRow";
 import { getActiveUiLocale, setUiLocale } from "../../lib/i18n";
 import type { UiLocale } from "../../lib/ui-locale";
-import { UI_LOCALE_LABELS, UI_LOCALES } from "../../lib/ui-locale";
+import { isPartlyTranslated, UI_LOCALE_LABELS, UI_LOCALES } from "../../lib/ui-locale";
 
 export function AccountLanguage() {
   const { t } = useLingui();
@@ -43,6 +43,9 @@ function UiLocalePicker({
           {UI_LOCALES.map((code) => (
             <SelectItem key={code} value={code}>
               {UI_LOCALE_LABELS[code]}
+              {isPartlyTranslated(code) ? (
+                <span className="text-muted-foreground"> · {t`partly translated`}</span>
+              ) : null}
             </SelectItem>
           ))}
         </SelectContent>

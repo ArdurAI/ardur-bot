@@ -7108,6 +7108,10 @@ msgstr "Частичная стоимость"
 msgid "Partially reported"
 msgstr "Частично зафиксировано"
 
+#: src/pages/account/AccountLanguage.tsx
+msgid "partly translated"
+msgstr ""
+
 #: src/pages/GroupPanel.tsx
 msgid "Pass"
 msgstr "Выполнено"

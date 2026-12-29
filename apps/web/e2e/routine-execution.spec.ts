@@ -101,7 +101,7 @@ test("Korean webhook routine keeps technical field labels in English", async ({
   await page.locator("header.app-drag").getByRole("button", { name: "Settings" }).click();
   const settings = page.getByTestId("user-settings");
   await settings.getByTestId("ui-locale-select").click();
-  await page.getByRole("option", { name: "한국어", exact: true }).click();
+  await page.getByRole("option", { name: /^한국어/ }).click();
   await page.getByRole("button", { name: "계정 설정 닫기" }).click();
 
   await openAgentComputer(page);

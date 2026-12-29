@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   normalizeUiLocale,
   persistUiLocale,
@@ -54,12 +54,11 @@ describe("normalizeUiLocale", () => {
 });
 
 describe("resolveUiLocale", () => {
-  it("prefers the saved choice over env and navigator", () => {
+  it("prefers the saved choice over the deployment default", () => {
     expect(
       resolveUiLocale({
         stored: "ko",
         envDefault: "de",
-        navigatorLanguage: "en-US",
       }),
     ).toBe("ko");
   });
@@ -69,61 +68,26 @@ describe("resolveUiLocale", () => {
       resolveUiLocale({
         stored: null,
         envDefault: "de-AT",
-        navigatorLanguage: "ko-KR",
       }),
     ).toBe("de");
   });
 
-  it("uses navigator.language next, then English", () => {
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: "ko-KR",
-      }),
-    ).toBe("ko");
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: "zh-CN",
-      }),
-    ).toBe("zh-CN");
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: "es-MX",
-      }),
-    ).toBe("es");
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: "ru-RU",
-      }),
-    ).toBe("ru");
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: "fr-FR",
-      }),
-    ).toBe("en");
-    expect(
-      resolveUiLocale({
-        stored: null,
-        envDefault: null,
-        navigatorLanguage: null,
-      }),
-    ).toBe("en");
+  it("starts in English whatever the browser's language is", () => {
+    vi.stubGlobal("navigator", { language: "de-DE", languages: ["de-DE", "ko-KR"] });
+    try {
+      expect(resolveUiLocale({ stored: null, envDefault: null })).toBe("en");
+      // A saved choice still wins.
+      expect(resolveUiLocale({ stored: "de", envDefault: null })).toBe("de");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("reads localStorage via the storage helper", () => {
     const storage = {
       getItem: (key: string) => (key === UI_LOCALE_STORAGE_KEY ? "de" : null),
     };
-    expect(resolveUiLocale({ storage, envDefault: null, navigatorLanguage: null })).toBe("de");
+    expect(resolveUiLocale({ storage, envDefault: null })).toBe("de");
   });
 });
 
