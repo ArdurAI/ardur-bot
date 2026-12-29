@@ -299,4 +299,37 @@ describe("Git Settings preview and connection", () => {
       await f.dispose();
     }
   });
+  it("counts a document when the repository lost only its latest edit", async () => {
+    const f = await fixture();
+    try {
+      const revision = {
+        documentId: "doc-edited",
+        revision: 1,
+        scopeKey: { kind: "space-shared" as const, spaceId: "space" },
+        path: "notes.md",
+        content: "First text",
+        author: { kind: "user" as const, userId: "user" },
+        model: null,
+        runId: null,
+        threadId: null,
+        references: [],
+        createdAt: "2026-09-23T12:00:00.000Z",
+        deletedAt: null,
+      };
+      const bundle = (...revisions: (typeof revision)[]): MemoryBundle => ({
+        version: 1,
+        documents: [{ id: "doc-edited", revisions }],
+      });
+      fixtureStores.source = bundle(revision, { ...revision, revision: 2, content: "Edited text" });
+      fixtureStores.target = bundle(revision);
+      expect(await changeGitMemoryLocation(f.deps, f.actor, f.input)).toMatchObject({
+        documents: 1,
+        revisions: 2,
+        newDocuments: 1,
+        conflicts: [],
+      });
+    } finally {
+      await f.dispose();
+    }
+  });
 });

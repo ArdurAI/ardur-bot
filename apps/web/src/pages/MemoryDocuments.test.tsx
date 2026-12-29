@@ -381,7 +381,9 @@ describe("memory settings lifecycle views", () => {
         });
         await act(async () => button(container, "Test connection and preview").click());
         expect(changed).not.toHaveBeenCalled();
-        expect(container.textContent).toContain("Not in the repository yet: 1.");
+        expect(container.textContent).toContain(
+          "Documents with text the repository does not hold yet: 1.",
+        );
         expect(container.textContent).toContain("including the old text of deleted documents");
         expect(
           container.querySelector<HTMLInputElement>('input[aria-label="Repository token"]')!.value,

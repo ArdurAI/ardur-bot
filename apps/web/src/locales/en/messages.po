@@ -4126,6 +4126,11 @@ msgstr "Documents"
 msgid "Documents stay in the local journal."
 msgstr "Documents stay in the local journal."
 
+#. placeholder {0}: preview.newDocuments
+#: src/pages/GitMemorySettings.tsx
+msgid "Documents with text the repository does not hold yet: {0}. They are written there with their full history, including the old text of deleted documents."
+msgstr "Documents with text the repository does not hold yet: {0}. They are written there with their full history, including the old text of deleted documents."
+
 #: src/pages/Auth.tsx
 msgid "Don’t have an account?"
 msgstr "Don’t have an account?"
@@ -6713,11 +6718,6 @@ msgstr "Not granted"
 #: src/pages/PluginsOverlay.tsx
 msgid "Not in the plugin catalog"
 msgstr "Not in the plugin catalog"
-
-#. placeholder {0}: preview.newDocuments
-#: src/pages/GitMemorySettings.tsx
-msgid "Not in the repository yet: {0}. These are written there with their full history, including the old text of deleted documents."
-msgstr "Not in the repository yet: {0}. These are written there with their full history, including the old text of deleted documents."
 
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"

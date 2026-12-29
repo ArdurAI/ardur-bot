@@ -147,10 +147,14 @@ export async function changeGitMemoryLocation(
       const target = await selectDocumentStore(tx, targetConfig, deps.dataDir, deps.secrets);
       const bundle = await source.exportBundle(access);
       const destination = await target.exportBundle(access);
-      const held = new Set(destination.documents.map((document) => document.id));
+      const held = new Map(
+        destination.documents.map((document) => [document.id, document.revisions.length]),
+      );
       const preview = {
         ...previewImport(bundle, destination, access).preview,
-        newDocuments: bundle.documents.filter((document) => !held.has(document.id)).length,
+        newDocuments: bundle.documents.filter(
+          (document) => (held.get(document.id) ?? 0) < document.revisions.length,
+        ).length,
       };
       const hash = createHash("sha256")
         .update(

@@ -275,8 +275,9 @@ export function GitMemorySettings({
           {preview.newDocuments > 0 ? (
             <p>
               <Trans>
-                Not in the repository yet: {preview.newDocuments}. These are written there with
-                their full history, including the old text of deleted documents.
+                Documents with text the repository does not hold yet: {preview.newDocuments}. They
+                are written there with their full history, including the old text of deleted
+                documents.
               </Trans>
             </p>
           ) : null}
