@@ -66,7 +66,7 @@ export function renderTeamChatEngagementPrompt(input: {
   messages: TeamChatEngagementMessage[];
 }): string {
   const channel = input.channelName
-    ? `#${input.channelName} (${input.channelId})`
+    ? `#${input.channelName.replace(/^#/, "")} (${input.channelId})`
     : input.channelId;
   const messages = input.messages
     .slice(-MAX_MESSAGES)

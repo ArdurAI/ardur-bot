@@ -24,6 +24,7 @@ const webhookDrain = new AsyncLocalStorage<{
 /** A platform expects its answer within seconds, so a name that takes longer comes later. */
 const CHANNEL_NAME_WAIT_MS = 1_000;
 const CHANNEL_NAME_TTL_MS = 60 * 60_000;
+const CHANNEL_NAME_RETRY_MS = 5 * 60_000;
 const MAX_CHANNEL_NAMES = 1_000;
 
 /** Inbound webhook bodies larger than this are rejected before parsing. */
@@ -280,10 +281,17 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     let known = this.channelNames.get(key);
     if (!known || known.expiresAt <= Date.now()) {
       if (this.channelNames.size >= MAX_CHANNEL_NAMES) this.channelNames.clear();
-      known = {
-        name: fetchName(event.threadId).catch(() => null),
+      const entry = {
+        name: fetchName(event.threadId)
+          .catch(() => null)
+          .then((name) => {
+            // A refusal or a network error may pass, so it is not kept for the whole hour.
+            if (!name) entry.expiresAt = Date.now() + CHANNEL_NAME_RETRY_MS;
+            return name;
+          }),
         expiresAt: Date.now() + CHANNEL_NAME_TTL_MS,
       };
+      known = entry;
       this.channelNames.set(key, known);
     }
     return raceWithSignal(known.name, AbortSignal.timeout(CHANNEL_NAME_WAIT_MS)).catch(() => null);

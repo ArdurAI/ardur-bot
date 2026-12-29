@@ -106,7 +106,9 @@ export function teamChatAmbientPrompt(input: {
   messages: Array<{ senderName: string; senderId: string; content: string }>;
 }): string {
   const label = input.provider.charAt(0).toUpperCase() + input.provider.slice(1);
-  const channel = input.channelName ? `#${input.channelName}` : "the conversation";
+  const channel = input.channelName
+    ? `#${input.channelName.replace(/^#/, "")}`
+    : "the conversation";
   return [
     `${label} channel update from ${channel}.`,
     input.reason ? `Why this may need you: ${input.reason}` : "This conversation may need you.",
