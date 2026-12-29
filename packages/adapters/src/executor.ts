@@ -317,6 +317,7 @@ import { sanitizeConnectorError } from "./connector-safety.js";
 import { assembleTurnContext, boundMessages, runIdentityText } from "./context/assemble.js";
 import { claimBotRun } from "./context/concurrency.js";
 import {
+  inOrder,
   persistBrokerContextUsage,
   recordAndForwardBrokerUsage,
   recordContextUsage,
@@ -6951,7 +6952,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             for (const exposure of pendingExposures)
               await recordKnowledgeExposure(deps.prisma, { ...context, attempt: fence }, exposure);
           turnContext.snapshot = resumeContextSnapshot(turnContext.snapshot, run.contextSnapshot);
-          const saveContextSnapshot = async () => {
+          const saveContextSnapshot = inOrder(async () => {
             const saved = await deps.prisma.run.updateMany({
               where: { id: runId, leaseOwner: workerId, leaseFence: fence },
               data: { contextSnapshot: turnContext.snapshot },
@@ -6967,7 +6968,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   payload: turnContext.snapshot,
                 })
                 .catch(() => undefined);
-          };
+          });
           recordRecallCall = async () => {
             turnContext.snapshot.recallCalls++;
             return saveContextSnapshot();
