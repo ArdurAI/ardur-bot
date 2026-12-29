@@ -5204,7 +5204,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "list_secrets") return listBotSecrets(deps.prisma, run);
           if (name === "forget_secret") {
             const parsed = BotSecretName.safeParse(args.name);
-            if (!parsed.success) return finish({ error: "A valid credential name is required." });
+            if (!parsed.success)
+              return finish({
+                error: "Use the credential name that list_secrets returns, such as example_api.",
+              });
             return finish(await forgetBotSecret(deps.prisma, run, parsed.data));
           }
           if (name === "secret_request") {
@@ -5226,7 +5229,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
               return finish(result);
             } catch {
-              return finish({ error: "Invalid authenticated request." });
+              return finish({
+                error:
+                  "Use a saved credential name such as example_api, a full HTTPS URL and, for GET or HEAD, no body.",
+              });
             }
           }
           if (name === "request_secret") {
@@ -5236,7 +5242,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 destination = normalizeSecretDestination(args.credential);
               } catch {
                 return finish({
-                  error: "Specify a credential name, HTTPS origin, and auth method.",
+                  error:
+                    "Use a lowercase name with underscores such as example_api, an HTTPS origin without a path, and an auth method.",
                 });
               }
             }
