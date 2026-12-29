@@ -81,17 +81,14 @@ function isEncoded(data: string): boolean {
 }
 
 /**
- * A recording with long silences, for example, repeats one character and does not look encoded.
- * Encoders break lines at a fixed length, only the last one may be shorter. Paths do not line up
- * like that, and lists of hashes have only 0-9 and a-f.
+ * A recording with long silences, for example, does not look encoded: it repeats the same lines.
+ * Lists of paths, hashes or names have a different text on each line.
  */
-function isWrappedFile(lines: string[]): boolean {
-  const length = lines[0]!.length;
-  const last = lines.length - 1;
+function isRepeatedFile(lines: string[]): boolean {
   return (
-    ENCODED_LINE_LENGTHS.includes(length) &&
-    lines.every((line, index) => (index < last ? line.length === length : line.length <= length)) &&
-    lines.some((line) => /[^\da-f]/i.test(line))
+    ENCODED_LINE_LENGTHS.includes(lines[0]!.length) &&
+    lines.slice(0, -1).every((line) => line.length === lines[0]!.length) &&
+    new Set(lines).size * 2 <= lines.length
   );
 }
 
@@ -133,7 +130,7 @@ function withoutEncodedText(text: string): string {
     const all = data.join("");
     const encoded =
       all.length >= ENCODED_MIN_LENGTH &&
-      (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isWrappedFile(data)));
+      (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isRepeatedFile(data)));
     if (encoded) kept.push(withoutLongData(line.slice(0, line.length - tail)), DATA_LEFT_OUT);
     else if (data.length > 1)
       kept.push(
