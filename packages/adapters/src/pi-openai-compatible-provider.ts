@@ -353,7 +353,7 @@ export type OpenAiCompatibleModelsResponse = {
 };
 
 /** Shared suffix: /models probe is optional when the user already knows a model id. */
-const OPENAI_COMPAT_PROBE_HAND_FILL_HINT = "You can still Connect with an explicit model id.";
+const OPENAI_COMPAT_PROBE_HAND_FILL_HINT = "You can also type the model id yourself.";
 
 function probeModelIds(body: OpenAiCompatibleModelsResponse): string[] {
   const entries = Array.isArray(body.data)
@@ -411,6 +411,20 @@ async function readBoundedJson(response: Response): Promise<OpenAiCompatibleMode
   }
 }
 
+function unreachableModelServer(baseUrl: URL, cause: unknown): string {
+  if (cause instanceof Error && /redirect/i.test(cause.message))
+    return `Model server redirects are not allowed. ${OPENAI_COMPAT_PROBE_HAND_FILL_HINT}`;
+  const loopback = /^(localhost|127(\.\d+){3}|\[::1\])$/.test(baseUrl.hostname);
+  return [
+    "Could not reach the model server. Check the address and that the server is running.",
+    ...(loopback
+      ? [
+          `If Ardur runs in Docker, use host.docker.internal instead of ${baseUrl.hostname} for a server on the same computer.`,
+        ]
+      : []),
+  ].join(" ");
+}
+
 export async function probeOpenAiCompatibleModels(
   input: { baseUrl: string; apiKey?: string },
   fetchImpl?: typeof fetch,
@@ -436,6 +450,14 @@ export async function probeOpenAiCompatibleModels(
         `Model server redirects are not allowed. ${OPENAI_COMPAT_PROBE_HAND_FILL_HINT}`,
       );
     }
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error(
+        input.apiKey?.trim()
+          ? "The model server refused the API key. Check the key and try again."
+          : "The model server needs an API key. Enter it and try again.",
+      );
+    }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
       throw new Error(
@@ -455,6 +477,8 @@ export async function probeOpenAiCompatibleModels(
       if (signal?.aborted) throw error;
       throw new Error(`Model server probe timed out. ${OPENAI_COMPAT_PROBE_HAND_FILL_HINT}`);
     }
+    // Fetch says only "fetch failed" for every connection problem; the cause has the reason.
+    if (error instanceof TypeError) throw new Error(unreachableModelServer(baseUrl, error.cause));
     throw error;
   } finally {
     clearTimeout(timeout);

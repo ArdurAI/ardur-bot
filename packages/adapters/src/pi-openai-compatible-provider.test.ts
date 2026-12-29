@@ -309,42 +309,42 @@ describe("openai-compatible provider", () => {
     };
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/redirect.*explicit model id/is);
+    ).rejects.toThrow(/redirect.*type the model id/is);
   });
 
   it("clarifies non-2xx probe failures with status and hand-fill hint", async () => {
     const fetchImpl = async () => new Response("nope", { status: 404 });
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/returned 404.*You can still Connect with an explicit model id/s);
+    ).rejects.toThrow(/returned 404.*You can also type the model id yourself/s);
   });
 
   it("clarifies missing models list with hand-fill hint", async () => {
     const fetchImpl = async () => new Response(JSON.stringify({ object: "list" }), { status: 200 });
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/did not include a models list.*explicit model id/s);
+    ).rejects.toThrow(/did not include a models list.*type the model id/s);
   });
 
   it("clarifies invalid JSON probe bodies with hand-fill hint", async () => {
     const fetchImpl = async () => new Response("{not-json", { status: 200 });
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/invalid JSON.*explicit model id/s);
+    ).rejects.toThrow(/invalid JSON.*type the model id/s);
   });
 
   it("clarifies empty probe responses with hand-fill hint", async () => {
     const fetchImpl = async () => new Response(null, { status: 200 });
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/empty response.*explicit model id/s);
+    ).rejects.toThrow(/empty response.*type the model id/s);
   });
 
   it("rejects oversized model lists", async () => {
     const fetchImpl = async () => new Response("x".repeat(64 * 1024 + 1));
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/too large.*explicit model id/is);
+    ).rejects.toThrow(/too large.*type the model id/is);
   });
 
   it("cancels model responses whose declared size exceeds the limit", async () => {
@@ -360,8 +360,40 @@ describe("openai-compatible provider", () => {
       );
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/too large.*explicit model id/is);
+    ).rejects.toThrow(/too large.*type the model id/is);
     expect(cancelled).toBe(true);
+  });
+
+  it("says what to check when the server cannot be reached", async () => {
+    const reason = (baseUrl: string, cause: Error) =>
+      probeOpenAiCompatibleModels({ baseUrl }, async () => {
+        throw new TypeError("fetch failed", { cause });
+      }).then(
+        () => "reached",
+        (error: Error) => error.message,
+      );
+    const refused = new Error("connect ECONNREFUSED 127.0.0.1:11434");
+    const check =
+      "Could not reach the model server. Check the address and that the server is running.";
+    expect(await reason("http://192.168.1.20:11434/v1", refused)).toBe(check);
+    expect(await reason("http://localhost:11434/v1", refused)).toBe(
+      `${check} If Ardur runs in Docker, use host.docker.internal instead of localhost for a server on the same computer.`,
+    );
+    expect(await reason("http://127.0.0.1:11434/v1", new Error("unexpected redirect"))).toMatch(
+      /redirects are not allowed/,
+    );
+  });
+
+  it.each([
+    [undefined, "The model server needs an API key. Enter it and try again."],
+    ["example", "The model server refused the API key. Check the key and try again."],
+  ])("tells a missing key from a refused one (%s)", async (apiKey, message) => {
+    await expect(
+      probeOpenAiCompatibleModels(
+        { baseUrl: "http://127.0.0.1:8000/v1", apiKey },
+        async () => new Response("secret detail", { status: 401 }),
+      ),
+    ).rejects.toThrow(message);
   });
 
   it("clarifies probe timeouts with hand-fill hint", async () => {
@@ -373,7 +405,7 @@ describe("openai-compatible provider", () => {
       });
     await expect(
       probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/timed out.*explicit model id/is);
+    ).rejects.toThrow(/timed out.*type the model id/is);
   });
 
   it("preserves caller AbortError without rewriting as timeout", async () => {
