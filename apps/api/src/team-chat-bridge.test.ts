@@ -1844,6 +1844,14 @@ describe("team chat bridge", () => {
       alerts: { name: "alerts", mode: "rollup", rollupHours },
       backups: { name: "backups", mode: "rollup", rollupHours },
       "helper-program": { name: "helper-program", mode: "user" },
+      monitor: { name: "monitor", mode: "action" },
+      // Never post anything, so they must not take the place of those that do.
+      ...Object.fromEntries(
+        Array.from({ length: 20 }, (_, n) => [
+          `${n}-silent`,
+          { name: "silent", mode: "rollup", rollupHours },
+        ]),
+      ),
     });
     const room = {
       id: "room",
@@ -1857,12 +1865,15 @@ describe("team chat bridge", () => {
       where: Record<string, unknown>;
       orderBy: Record<string, "asc" | "desc">;
       take?: number;
+      distinct?: string[];
     }) => {
+      const seen = new Set<unknown>();
       const [[key, order]] = Object.entries(query.orderBy) as [[string, string]];
       const sign = order === "asc" ? 1 : -1;
       return rows
         .filter((row) => matches(row, query.where))
         .sort((a, b) => sign * ((a[key] as Date).getTime() - (b[key] as Date).getTime()))
+        .filter(({ senderId }) => !query.distinct || (!seen.has(senderId) && seen.add(senderId)))
         .slice(0, query.take);
     };
     const prisma = {
@@ -1928,6 +1939,16 @@ describe("team chat bridge", () => {
     expect(count("observed")).toBe(13);
     await listener.evaluateAmbient(new Date(start));
     expect(decide).toHaveBeenCalledTimes(2);
+
+    // A program set to act at once is not lost behind a lot of talk.
+    post("disk-full", 60, "monitor");
+    for (let n = 0; n < 30; n += 1) post(`talk-${n}`, 50 - n);
+    await listener.evaluateAmbient(new Date(start));
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(rows.find(({ id }) => id === "disk-full")).toMatchObject({
+      status: "received",
+      batchContext: expect.stringContaining("disk-full"),
+    });
   });
 
   it("posts another bot's answer once, after the team bot's own reply", async () => {

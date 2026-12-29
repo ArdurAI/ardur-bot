@@ -956,24 +956,31 @@ export class TeamChatBridge {
         );
       }
 
-      const due = (await this.dueRollupSenders(conversation.id, grouped, policies, now)).slice(
-        0,
-        AMBIENT_CONTEXT_MESSAGES,
-      );
-      if (due.length === 0) continue;
+      if (grouped.length === 0) continue;
       // Up to the cutoff, not after a quiet moment: some programs never stop posting.
-      const updates = {
-        ...observed,
-        senderIsBot: true,
-        senderId: { in: due },
-        createdAt: { lte: cutoff },
-      };
+      const waiting = { ...observed, senderIsBot: true, createdAt: { lte: cutoff } };
+      const senders = await this.deps.prisma.externalMessage.findMany({
+        where: { ...waiting, senderId: { in: grouped } },
+        orderBy: { createdAt: "asc" },
+        distinct: ["senderId"],
+        select: { senderId: true },
+      });
+      const due = (
+        await this.dueRollupSenders(
+          conversation.id,
+          senders.map(({ senderId }) => senderId),
+          policies,
+          now,
+        )
+      ).slice(0, AMBIENT_CONTEXT_MESSAGES);
+      if (due.length === 0) continue;
+      const updates = { ...waiting, senderId: { in: due } };
       // An equal share for each program, so a chatty one does not hide the others.
       const latestUpdates: ExternalMessage[] = [];
       for (const senderId of due)
         latestUpdates.push(
           ...(await this.deps.prisma.externalMessage.findMany({
-            where: { ...updates, senderId },
+            where: { ...waiting, senderId },
             orderBy: { createdAt: "desc" },
             take: Math.floor(AMBIENT_CONTEXT_MESSAGES / due.length),
           })),
@@ -998,15 +1005,18 @@ export class TeamChatBridge {
     background: ExternalMessage[] = [],
   ): Promise<void> {
     const rules = conversation.teamChatRules ?? bot.teamChatRules;
-    const judgedMessages = messages.slice(-(AMBIENT_CONTEXT_MESSAGES - background.length));
+    const judgedMessages = messages.slice(-AMBIENT_CONTEXT_MESSAGES);
     const latest = judgedMessages.at(-1);
     if (!latest) return;
-    const shownMessages = [...background, ...judgedMessages].sort(
-      (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-    );
-    const actionable = [...judgedMessages]
+    // Looked for in all of them: "at once" must not depend on how much was said afterwards.
+    const actionable = [...messages]
       .reverse()
       .find((message) => message.senderIsBot && policies[message.senderId]?.mode === "action");
+    const shownMessages = [
+      ...background,
+      ...(actionable && !judgedMessages.includes(actionable) ? [actionable] : []),
+      ...judgedMessages,
+    ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     const decision = actionable
       ? {
           act: true,
@@ -1033,6 +1043,7 @@ export class TeamChatBridge {
       return;
     }
     const trigger =
+      actionable ??
       judgedMessages.find((message) => message.providerEventId === decision.askedByEventId) ??
       latest;
     const promoted = await this.promoteAmbientTrigger(trigger.id, {

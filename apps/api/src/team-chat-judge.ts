@@ -12,7 +12,8 @@ import { findModelCredential, type PrismaClient } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 
 const MAX_RULES_CHARS = 4_000;
-const MAX_MESSAGES = 20;
+/** Twenty messages to decide about, and up to five in the background. */
+const MAX_MESSAGES = 25;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_REASON_CHARS = 240;
 const DEFAULT_TIMEOUT_MS = 20_000;
