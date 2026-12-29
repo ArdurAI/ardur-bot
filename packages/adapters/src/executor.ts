@@ -1116,6 +1116,22 @@ export function buildApprovalContinuation(
   ].join("\n");
 }
 
+const SHUTDOWN_SCREEN_RELEASE_MS = 1_000;
+/** Shorter than the 5 seconds the worker gives its jobs to return after the drain deadline. */
+const SHUTDOWN_CLEANUP_MS = 3_000;
+
+/** Waits until the work settles or the time is up, whichever comes first. Never rejects. */
+async function settledWithin(work: Promise<unknown> | undefined, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.resolve(work).catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 export function createRunExecutor(deps: ExecutorDeps) {
   // A runtime abort still drains already-emitted text. Only service shutdown's
   // deadline (after preparation was closed) interrupts persistence/cleanup waits.
@@ -8143,9 +8159,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !(correctionAttempt?.supersededAt && stopping?.cancelRequestedAt && !stopConfirmed)
           ) {
             if (screenRelease && !stopConfirmed) {
-              await deps.sandbox
+              const screenReleased = deps.sandbox
                 .releaseScreen?.(screenRelease.computer, screenRelease.context)
                 .catch(() => undefined);
+              // The process is about to end: a slow computer must not keep the run held below.
+              await (deps.shutdownSignal?.aborted
+                ? settledWithin(screenReleased, SHUTDOWN_SCREEN_RELEASE_MS)
+                : screenReleased);
             }
             await releaseComputerExecutionLease(deps.prisma, computerLease).catch(() => undefined);
           }
@@ -8202,11 +8222,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             })
             .catch(() => undefined);
         })();
-        // An expired drain skips the wait; still observe a late cleanup failure.
+        // Still observe a late cleanup failure.
         void cleanup.catch(() => undefined);
-        await runStep("cleanup", () => cleanup).catch((error) => {
-          if (!(error instanceof StepDeadlineExceeded) && !deps.shutdownSignal?.aborted)
-            throw error;
+        await runStep("cleanup", () => cleanup).catch(async (error) => {
+          // An expired drain ends the step above at once, and the process ends soon after this
+          // returns. Give the cleanup a moment, so the run is released before that.
+          if (deps.shutdownSignal?.aborted) await settledWithin(cleanup, SHUTDOWN_CLEANUP_MS);
+          else if (!(error instanceof StepDeadlineExceeded)) throw error;
         });
       }
     },
