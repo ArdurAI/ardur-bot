@@ -490,6 +490,27 @@ describe("independent learning consent", () => {
       expect.stringMatching(/^Checklist \(deleted /),
     ]);
   });
+  it("refuses a name which another skill uses", async () => {
+    const f = fixture();
+    const skill = (name: string) => `---\nname: ${name}\ndescription: Steps\n---\nUse a list.`;
+    const suggest = (name: string, documentId?: string) =>
+      f.proposal(undefined, {
+        type: "skill",
+        ...(documentId ? { target: { documentId }, expectedBaseRevision: 1 } : {}),
+        proposedContent: skill(name),
+      });
+    await f.apply.approve((await suggest("Procedure")).id, actor);
+    await f.apply.approve((await suggest("Checklist")).id, actor);
+    const checklist = f.skills.at(-1)!.documentId as string;
+    const taken = "A skill with that name already exists.";
+    await expect(f.apply.approve((await suggest("procedure")).id, actor)).rejects.toThrow(taken);
+    await expect(
+      f.apply.approve((await suggest("Procedure", checklist)).id, actor),
+    ).rejects.toThrow(taken);
+    // A change which keeps the name is still fine.
+    const same = await f.apply.approve((await suggest("Checklist", checklist)).id, actor);
+    expect(same.proposal.status).toBe("applied");
+  });
   it("only applies typed visible settings and safely undoes them", async () => {
     const f = fixture(),
       p = await f.proposal(undefined, {

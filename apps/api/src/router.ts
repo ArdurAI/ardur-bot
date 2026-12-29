@@ -105,6 +105,7 @@ import {
   resolveBotWorkspacePath,
   revokeScreenControl,
   runtimeComputerLocation,
+  SkillNameTakenError,
   sanitizeComposioError,
   savePushToken,
   scheduleComputerControlExpiry,
@@ -4168,6 +4169,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             learning.approve(input.proposalId, context.actor, input.edits),
           );
         } catch (error) {
+          if (error instanceof SkillNameTakenError)
+            throw new ORPCError("CONFLICT", { message: error.message });
           if (error instanceof MemoryRedactionError && error.proposalId && error.lineNumber)
             throw new ORPCError("BAD_REQUEST", {
               message: "Edit or reject this line.",
@@ -4187,9 +4190,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       edit: authed.learning.edit.handler(({ context, input }) =>
         learning.edit(input.proposalId, context.actor, input.edits),
       ),
-      revert: authed.learning.revert.handler(({ context, input }) =>
-        boardCall(() => learning.revert(input.proposalId, context.actor)),
-      ),
+      revert: authed.learning.revert.handler(async ({ context, input }) => {
+        try {
+          return await boardCall(() => learning.revert(input.proposalId, context.actor));
+        } catch (error) {
+          if (error instanceof SkillNameTakenError)
+            throw new ORPCError("CONFLICT", { message: error.message });
+          throw error;
+        }
+      }),
       evidence: authed.learning.evidence.handler(({ context, input }) =>
         learning.evidence(context.actor, input.proposalId, input.evidenceId),
       ),
