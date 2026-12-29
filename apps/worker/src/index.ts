@@ -341,34 +341,60 @@ async function main() {
   });
   chatReceivers.start();
 
-  let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
+  const stopOnce = async () => {
     const drained = drainForShutdown(restartDrain, shutdown);
+    // Takes no new jobs from here on, and settles when the running ones have returned.
+    const jobsStopped = jobHost.stop();
+    jobsStopped.catch(() => undefined);
+    let finished = false;
     try {
       await chatReceivers.stop();
       await boardNotifications.stop();
       await reconciler.stop();
       await drained;
       await jobHost.drain?.(5_000);
-      await Promise.race([
-        jobHost.stop(),
-        new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
+      finished = await Promise.race([
+        jobsStopped.then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5_000)),
       ]);
       await jobs.close();
       await realtime.close();
       await connector.stop();
       await mcp.close();
       await prisma.$disconnect().catch(() => undefined);
-      await pool.end().catch(() => undefined);
-      await lockPool.end().catch(() => undefined);
+      if (finished) {
+        await pool.end().catch(() => undefined);
+        await lockPool.end().catch(() => undefined);
+      }
     } finally {
       await logger.flush({ timeoutMs: 2_000 });
+      // Last, because the unfinished jobs still run until the process ends: another worker must not
+      // take one while it can still have an effect here. Every caller exits right after this.
+      if (!finished) {
+        await Promise.race([
+          jobHost.releaseUnfinishedJobs?.().catch(() => undefined),
+          new Promise<void>((resolve) => setTimeout(resolve, 2_000)),
+        ]);
+      }
     }
   };
-  process.once("SIGTERM", () => void stop());
-  process.once("SIGINT", () => void stop());
+  // Every caller waits for the same stop: an error meanwhile must not end the process early.
+  let stopping: Promise<void> | undefined;
+  const stop = () => (stopping ??= stopOnce());
+  const stopAndExit = () =>
+    void stop().then(
+      () => process.exit(0),
+      (error) => {
+        logger.error("worker did not stop cleanly", error);
+        process.exit(1);
+      },
+    );
+  // Not `once`: without a listener, a second signal would end the process in the middle of this.
+  process.on("SIGTERM", stopAndExit);
+  process.on("SIGINT", stopAndExit);
+  // When the program that started this one is gone, nobody reads the output any more. Each log line
+  // then fails, and logging that failure fails again, without an end.
+  for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);
   // graphile-worker fires completeJob() without awaiting it. When pool.connect()
   // then hits Postgres 53300, that rejection is unhandled. Exiting here is the
   // crash loop: Docker restarts the process before Postgres has reaped the old
