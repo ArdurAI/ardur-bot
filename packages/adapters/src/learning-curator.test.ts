@@ -206,3 +206,62 @@ it("links a routine to the skill it calls, not to a shorter name inside it", () 
   expect(routineUsesSkill("/Fold the towels", "Fold", catalog)).toBe(true);
   expect(routineUsesSkill("Then @Fold the towels", "Fold", catalog)).toBe(true);
 });
+
+it("does not let a skill another bot learned hide the one a routine calls", async () => {
+  const old = new Date("2026-01-01T00:00:00Z");
+  const learned = (id: string, name: string, botId: string) => ({
+    id,
+    name,
+    botId,
+    documentId: `doc-${id}`,
+    origin: "learned",
+    enabled: true,
+    protected: false,
+    lifecycleTag: null,
+    staleAt: null,
+    createdAt: old,
+    updatedAt: old,
+  });
+  const skills = [learned("fold", "Fold", "bot-a"), learned("napkins", "Fold napkins", "bot-b")];
+  const report = vi.fn();
+  const deps = {
+    memoryDocuments: {
+      read: async (id: string) => ({
+        id,
+        revision: 1,
+        createdAt: old.toISOString(),
+        deletedAt: null,
+      }),
+    },
+    prisma: {
+      spaceMember: { findUnique: async () => ({ role: "owner" }) },
+      spaceLearningConfig: {
+        findUnique: async () => ({
+          enabled: true,
+          consolidationEnabled: false,
+          configuredBy: "user",
+          reviewerPin: {
+            provider: null,
+            modelId: null,
+            credentialId: null,
+            effort: "medium",
+            revision: 0,
+          },
+        }),
+      },
+      learningCuratorRun: { createMany: async () => ({ count: 1 }), update: report },
+      learningAudit: { create: vi.fn() },
+      runKnowledgeExposure: { findFirst: async () => null },
+      agentSkill: { findMany: async () => skills, updateMany: vi.fn() },
+      routine: { findMany: async () => [{ botId: "bot-a", prompt: "/Fold napkins for six" }] },
+      learningProposal: { findMany: async () => [] },
+      externalEffect: { findMany: async () => [] },
+    },
+  };
+  await runLearningCurator(deps as never, { spaceId: "space", userId: "user" }, "check", now);
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ status: "completed", checked: 2, staleIds: ["napkins"] }),
+    }),
+  );
+});
