@@ -15,6 +15,7 @@ export interface EmbeddedPostgresOptions {
   password: string;
   persistent: true;
   authMethod: "scram-sha-256";
+  initdbFlags: string[];
   postgresFlags: string[];
   onLog?: (message: string) => void;
   onError?: (error: unknown) => void;
@@ -44,6 +45,16 @@ export const EMBEDDED_POSTGRES_FLAGS = [
   "-c",
   "unix_socket_directories=",
 ] as const;
+
+/**
+ * Without these, initdb takes the encoding from the system's locale. On Windows that is a
+ * code page such as WIN1252, which cannot store most scripts, emoji, or an arrow in a
+ * migration. Windows locale names can also hold characters initdb refuses, so the cluster
+ * uses the C locale there.
+ */
+export function embeddedInitdbFlags(platform: NodeJS.Platform): string[] {
+  return platform === "win32" ? ["--encoding=UTF8", "--locale=C"] : ["--encoding=UTF8"];
+}
 
 type EmbeddedPostgresConstructor = new (options: EmbeddedPostgresOptions) => EmbeddedPostgresLike;
 

@@ -292,6 +292,7 @@ export async function runSmoke(env = process.env) {
         password,
         persistent: true,
         authMethod: "scram-sha-256",
+        initdbFlags: ["--encoding=UTF8"],
         postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
       });
       await postgres.initialise();

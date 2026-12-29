@@ -73,6 +73,7 @@ describe("local mode start", () => {
     const envs: NodeJS.ProcessEnv[] = [];
     let port = 0;
     let flags: string[] = [];
+    let initdbFlags: string[] = [];
     const controller = new LocalModeController(
       harness(root, {
         allocatePort: async () => 23456,
@@ -85,6 +86,7 @@ describe("local mode start", () => {
         postgresFactory: (options) => {
           port = options.port;
           flags = options.postgresFlags;
+          initdbFlags = options.initdbFlags;
           return runningPostgres();
         },
       }),
@@ -94,6 +96,7 @@ describe("local mode start", () => {
     // The database listens on loopback TCP only; no unix socket exists for a
     // sandboxed host command to connect to.
     expect(flags).toEqual([...EMBEDDED_POSTGRES_FLAGS]);
+    expect(initdbFlags).toContain("--encoding=UTF8");
     expect(spawned.some((args) => args.some((arg) => /docker|compose/.test(arg)))).toBe(false);
     expect(spawned.length).toBeGreaterThan(0);
     expect(controller.origin()).toBe(`http://127.0.0.1:${port}`);
@@ -1420,6 +1423,11 @@ describe("database lifecycle", () => {
       "modified",
       "This version of Ardur does not match its database. Install the latest version of Ardur, then Retry.",
       undefined,
+    ],
+    [
+      "encoding",
+      "The app's database cannot store all characters, so it could not be updated. Choose Reset local data to create it again.",
+      true,
     ],
     [
       "unfinished",

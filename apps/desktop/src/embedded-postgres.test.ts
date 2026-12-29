@@ -87,6 +87,44 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
     expect(rows[0]).toEqual({ unfinished: 0, steps: [1] });
   });
 
+  it("offers a reset for a database made in a Windows code page, and the new one is UTF-8", {
+    timeout: 240_000,
+  }, async () => {
+    const userData = await temporary("local-mode-");
+    let created = 0;
+    let databaseUrl = "";
+    const controller = new LocalModeController(
+      dependencies(userData, {
+        allocatePort: freePort,
+        portAvailable: loopbackPortAvailable,
+        migrate: (input) => {
+          databaseUrl = input.databaseUrl;
+          return migrateWith(repoMigrations)(input);
+        },
+        postgresFactory: (options) => {
+          created += 1;
+          const postgres = new real.EmbeddedPostgres({
+            ...options,
+            // What initdb picks by itself on a Windows PC set to English.
+            ...(created === 1 ? { initdbFlags: ["--encoding=WIN1252", "--locale=C"] } : {}),
+            onLog: () => undefined,
+          });
+          clusters.push(postgres);
+          return postgres;
+        },
+      }),
+    );
+    expect(await controller.start()).toMatchObject({
+      phase: "failed",
+      message: expect.stringContaining("cannot store all characters"),
+      offerReset: true,
+    });
+    await controller.resetData();
+    expect(await controller.start()).toMatchObject({ phase: "ready" });
+    expect(await query(databaseUrl, "SHOW server_encoding")).toEqual([{ server_encoding: "UTF8" }]);
+    await controller.stop();
+  });
+
   it("sends each migration file as one query, so escaped strings and concurrent indexes apply", {
     timeout: 120_000,
   }, async () => {
@@ -544,6 +582,7 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
       password,
       persistent: true,
       authMethod: "scram-sha-256",
+      initdbFlags: ["--encoding=UTF8"],
       postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
       onLog: () => undefined,
       onError: () => undefined,

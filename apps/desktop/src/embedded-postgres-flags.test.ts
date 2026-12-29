@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
-import { EMBEDDED_POSTGRES_FLAGS } from "./local-postgres.js";
+import { EMBEDDED_POSTGRES_FLAGS, embeddedInitdbFlags } from "./local-postgres.js";
 
 const FAKE_PID = 424242;
 
@@ -81,6 +81,7 @@ it("passes listen and socket flags to the embedded server", async () => {
       password,
       persistent: true,
       authMethod: "scram-sha-256",
+      initdbFlags: embeddedInitdbFlags("win32"),
       postgresFlags: [...EMBEDDED_POSTGRES_FLAGS],
       onLog: () => undefined,
       onError: () => undefined,
@@ -100,6 +101,9 @@ it("passes listen and socket flags to the embedded server", async () => {
       expect.arrayContaining([`--pgdata=${databaseDir}`, "--auth=scram-sha-256"]),
     );
     expect(initdb?.args.some((arg) => arg.startsWith("--pwfile="))).toBe(true);
+    // Never the system's own encoding: on Windows that is a code page such as WIN1252.
+    expect(initdb?.args).toEqual(expect.arrayContaining(["--encoding=UTF8", "--locale=C"]));
+    expect(embeddedInitdbFlags("linux")).toEqual(["--encoding=UTF8"]);
     expect(postgres?.args.slice(1)).toEqual([
       "-D",
       databaseDir,

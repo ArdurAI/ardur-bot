@@ -153,6 +153,7 @@ export async function runDev(options: DevOptions = {}): Promise<ChildProcess> {
       password: adminPassword,
       persistent: true,
       authMethod: "scram-sha-256",
+      initdbFlags: localPostgres.embeddedInitdbFlags(process.platform),
       postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
     });
 
