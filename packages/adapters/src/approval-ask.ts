@@ -5,6 +5,12 @@ import { shellQuote } from "@ardurbot/core/node/desktop-runtime";
 
 const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
+const MAX_ARGUMENT_LENGTH = 1_000;
+const DETAIL_KEYS = ["collection", "title", "to", "subject", "amount", "body"];
+const DESTINATION_KEY =
+  /^(parent|parent_id|page_id|pageId|database_id|databaseId|project|projectKey|project_key|space|spaceKey|space_key|channel|channel_id|channelId|to)$/;
+const TITLE_KEY = /^(title|subject|summary)$/;
+const CONTENT_KEY = /^(body|content|text|markdown|new_str)$/;
 
 export type IntegrationApprovalAction = {
   vendorName: string;
@@ -93,6 +99,9 @@ export function buildApprovalAskBlock(
     .filter(Boolean)
     .join("\n");
   const safeDetail = detail ? redactSecrets(detail, hidden) : undefined;
+  const others = arrayDetail
+    ? undefined
+    : otherArguments(args, hidden, shownKeys(toolName, args, options?.integration, preview));
   return {
     kind: "ask",
     approvalEffectId: effectId,
@@ -107,11 +116,13 @@ export function buildApprovalAskBlock(
       ),
       MAX_APPROVAL_SUMMARY_LENGTH,
     ),
-    detail: safeDetail
-      ? arrayDetail
-        ? safeDetail
-        : truncate(safeDetail, MAX_APPROVAL_DETAIL_LENGTH)
-      : undefined,
+    detail:
+      [
+        safeDetail && !arrayDetail ? truncate(safeDetail, MAX_APPROVAL_DETAIL_LENGTH) : safeDetail,
+        others,
+      ]
+        .filter(Boolean)
+        .join("\n") || undefined,
     ...(arrayDetail ? { preformatted: true } : {}),
     status: "pending",
     actions: preview
@@ -180,6 +191,64 @@ function arrayApprovalDetail(args: Record<string, unknown>, secrets: string[]): 
   return `Arguments:\n${json}`;
 }
 
+/** Arguments the card already names in its question or its details. */
+function shownKeys(
+  toolName: string,
+  args: Record<string, unknown>,
+  integration: IntegrationApprovalAction | undefined,
+  preview: unknown,
+): (key: string, value: unknown, depth: number) => boolean {
+  const top = new Set<string>(preview ? [] : DETAIL_KEYS);
+  if (toolName === "create_space") top.add("name");
+  if (toolName === "delete_bot" || toolName === "archive_bot")
+    top.add(args.confirm_name == null ? "confirmName" : "confirm_name");
+  if (integration) {
+    const pair = typeof args.owner === "string" && typeof args.repo === "string";
+    if (pair) top.add("owner").add("repo");
+    if (pair || typeof args.repository === "string") {
+      if (!pair) top.add("repository");
+      const number = args.pull_number ?? args.issue_number;
+      if (/^[1-9][0-9]*$/.test(String(number)))
+        top.add(args.pull_number == null ? "issue_number" : "pull_number");
+    }
+  }
+  return (key, value, depth) =>
+    (depth === 0 && top.has(key)) ||
+    Boolean(
+      preview &&
+        typeof value === "string" &&
+        (DESTINATION_KEY.test(key) || TITLE_KEY.test(key) || CONTENT_KEY.test(key)),
+    );
+}
+
+/** Whatever else is sent, one per line: nobody should allow an action without seeing all of it. */
+function otherArguments(
+  args: Record<string, unknown>,
+  secrets: string[],
+  shown: (key: string, value: unknown, depth: number) => boolean,
+): string | undefined {
+  const lines: string[] = [];
+  function walk(value: Record<string, unknown>, path: string[]) {
+    for (const [key, item] of Object.entries(value)) {
+      if (item == null || item === "" || shown(key, item, path.length)) continue;
+      const name = redactSecrets([...path, key].join("."), secrets);
+      if (SECRET_ARGUMENT.test(key)) lines.push(`${name}: [redacted]`);
+      else if (typeof item === "object") walk(item as Record<string, unknown>, [...path, key]);
+      else {
+        const text = redactApprovalText(String(item), secrets);
+        const cut = text.length - MAX_ARGUMENT_LENGTH;
+        lines.push(
+          cut > 0
+            ? `${name}: ${text.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)`
+            : `${name}: ${text}`,
+        );
+      }
+    }
+  }
+  walk(args, []);
+  return lines.join("\n") || undefined;
+}
+
 function containsArray(value: unknown): boolean {
   return (
     Array.isArray(value) ||
@@ -221,14 +290,12 @@ function integrationWritePreview(
       if (/secret|token|password|credential|authorization|api.?key/i.test(key)) continue;
       if (typeof item === "string" && item) {
         if (
-          /^(parent|parent_id|page_id|pageId|database_id|databaseId|project|projectKey|project_key|space|spaceKey|space_key|channel|channel_id|channelId|to)$/.test(
-            key,
-          ) ||
+          DESTINATION_KEY.test(key) ||
           (/^(id|key)$/.test(key) && /parent|project|space|channel/.test(parent))
         )
           destinations.push(plain(item).slice(0, 200));
-        if (/^(title|subject|summary)$/.test(key)) titles.push(plain(item).slice(0, 240));
-        else if (/^(body|content|text|markdown|new_str)$/.test(key))
+        if (TITLE_KEY.test(key)) titles.push(plain(item).slice(0, 240));
+        else if (CONTENT_KEY.test(key))
           content.push(plain(item).split("\n").slice(0, 6).join("\n").slice(0, 1200));
       } else if (typeof item === "object") walk(item, depth + 1, key);
     }
@@ -335,7 +402,7 @@ function formatApprovalDetail(
       "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces.",
     );
   }
-  for (const key of ["collection", "title", "to", "subject", "amount", "body"]) {
+  for (const key of DETAIL_KEYS) {
     const value = args[key];
     if (value == null || value === "") continue;
     lines.push(`${key}: ${String(value)}`);

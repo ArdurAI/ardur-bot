@@ -406,3 +406,49 @@ it("redacts a secret before truncating content and uses channel-specific Post co
   });
   expect(JSON.stringify(block)).not.toContain("zzz");
 });
+
+describe("arguments the card has no words for", () => {
+  const integration = (description: string) => ({
+    integration: { vendorName: "Example", toolId: "example_tool", description },
+  });
+  it.each([
+    [
+      "a lookup",
+      "read_wiki",
+      { repoName: "example/tea", page: 2, deep: false, note: "", none: null },
+      integration("Get a list of topics."),
+      ["repoName: example/tea", "page: 2", "deep: false"],
+    ],
+    [
+      "a write",
+      "transfer",
+      { title: "Rent", recipient: { iban: "XX00 1234" }, value: 1200, api_key: "placeholder" },
+      integration("Create a transfer."),
+      ["Rent", "recipient.iban: XX00 1234", "value: 1200", "api_key: [redacted]"],
+    ],
+    ["a command", "shell", { command: "rm -r notes\nls" }, undefined, ["command: rm -r notes\nls"]],
+  ] as const)("shows them for %s", (_name, toolName, args, options, lines) => {
+    const block = buildApprovalAskBlock("effect", toolName, args, [], options);
+    for (const line of lines) expect(block.detail).toContain(line);
+    expect(block.detail).not.toMatch(/note:|none:|title: |placeholder/);
+  });
+  it("shows a short argument after a very long one, and how much is left out", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "write_file",
+      { content: "x".repeat(50_000), path: "/etc/tea" },
+      [],
+    );
+    expect(block.detail).toContain("… (49000 more characters)\npath: /etc/tea");
+  });
+  it("hides known secrets and secret-looking values", () => {
+    const block = buildApprovalAskBlock(
+      "effect",
+      "shell",
+      { command: "curl -H 'Authorization: Bearer placeholder' known-value" },
+      ["known-value"],
+    );
+    expect(block.detail).toContain("command: curl");
+    expect(block.detail).not.toMatch(/placeholder|known-value/);
+  });
+});
