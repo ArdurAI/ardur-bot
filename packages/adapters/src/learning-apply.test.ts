@@ -456,6 +456,40 @@ describe("independent learning consent", () => {
       "Procedure",
     ]);
   });
+  it("renames a skill to the name of a deleted one, and back", async () => {
+    const f = fixture();
+    const skill = (name: string) => `---\nname: ${name}\ndescription: Steps\n---\nUse a list.`;
+    const add = async (name: string) => {
+      const p = await f.proposal(undefined, { type: "skill", proposedContent: skill(name) });
+      await f.apply.approve(p.id, actor);
+      return f.skills.at(-1)!;
+    };
+    const remove = async (row: Record<string, unknown>) =>
+      f.service.delete(row.documentId as string, 1, f.context);
+    const old = await add("Procedure");
+    await remove(old);
+    const current = await add("Checklist");
+    const rename = await f.proposal(undefined, {
+      type: "skill",
+      target: { documentId: current.documentId as string },
+      expectedBaseRevision: 1,
+      proposedContent: skill("Procedure"),
+    });
+    expect((await f.apply.approve(rename.id, actor)).proposal.status).toBe("applied");
+    expect(f.skills.map((row) => row.name)).toEqual([
+      expect.stringMatching(/^Procedure \(deleted /),
+      "Procedure",
+    ]);
+    // Undo gives the earlier name back, also when a deleted skill has it by now.
+    const other = await add("Checklist");
+    await remove(other);
+    await f.apply.revert(rename.id, actor);
+    expect(f.skills.map((row) => row.name)).toEqual([
+      expect.stringMatching(/^Procedure \(deleted /),
+      "Checklist",
+      expect.stringMatching(/^Checklist \(deleted /),
+    ]);
+  });
   it("only applies typed visible settings and safely undoes them", async () => {
     const f = fixture(),
       p = await f.proposal(undefined, {
