@@ -151,8 +151,15 @@ export class ArdurAdapter implements VersusAdapter {
                 },
               );
               await fixtureRpc(handles, cookie, "mcp/servers/tools", { serverId: server.id });
+              const { revision } = await fixtureRpc<{ revision: number }>(
+                handles,
+                cookie,
+                "integrations/toolReview",
+                { connectionId: server.id },
+              );
               await fixtureRpc(handles, cookie, "mcp/servers/permissions", {
                 serverId: server.id,
+                revision,
                 botIds: [botId],
                 toolIds: [...context.task.allowedTools],
                 spaceToolPolicies: Object.fromEntries(
