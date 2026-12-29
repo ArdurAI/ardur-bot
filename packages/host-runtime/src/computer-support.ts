@@ -67,10 +67,28 @@ export function clampRounded(value: number, min: number, max: number): number {
   return Math.min(Math.max(Math.round(value), min), max);
 }
 
+/** Where a sandbox keeps the workspace: what `pwd` prints, so bots use it in file paths too. */
+const WORKSPACE_HOME = /^\/home\/(?:ardurbot|[^/]+\/ardurbot-home)(?=\/|$)/;
+
+/** Absolute paths start at the workspace, so these would silently name a different folder. */
+const SYSTEM_FOLDER =
+  /^\/(?:bin|boot|dev|etc|home|lib|lib64|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var)(?=\/|$)/;
+
+function withoutWorkspaceHome(value: string): string {
+  const portable = value.replace(/\\/g, "/").replace(/^\/+/, "/");
+  if (WORKSPACE_HOME.test(portable)) return portable.replace(WORKSPACE_HOME, "");
+  if (SYSTEM_FOLDER.test(portable))
+    throw new Error(
+      `${value} is outside this computer's workspace. Use a path inside the workspace, or reach it with a shell command.`,
+    );
+  return portable;
+}
+
 export function normalizeWorkspacePath(value: string): string {
-  const normalized = value.replace(/\\/g, "/").replace(/^\/+/, "");
-  const segments = normalized.split("/").filter(Boolean);
-  if (segments.some((segment) => segment === "." || segment === "..")) {
+  const segments = withoutWorkspaceHome(value)
+    .split("/")
+    .filter((segment) => segment !== "" && segment !== ".");
+  if (segments.includes("..")) {
     throw new Error("Path escapes the computer workspace");
   }
   return segments.join("/");
@@ -138,9 +156,8 @@ function isTeamRootPath(value: string): boolean {
 }
 
 function stripVirtualWorkspaceRoot(value: string): string | null {
-  const portable = value.replace(/\\/g, "/");
-  if (portable === "/") return "";
-  return portable.startsWith("/") ? portable.slice(1) : null;
+  if (!/^[\\/]/.test(value)) return null;
+  return withoutWorkspaceHome(value).replace(/^\//, "");
 }
 
 export { shellQuote } from "@ardurbot/core/node/desktop-runtime";
