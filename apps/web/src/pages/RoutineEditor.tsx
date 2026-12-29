@@ -536,7 +536,10 @@ function MessageTriggerCard({ provider, onRemove }: { provider: string; onRemove
         </Button>
       </div>
       <p className="mt-2.5 text-[13.5px] text-muted-foreground/70">
-        <Trans>Runs when a person with a linked chat account writes to this bot.</Trans>
+        <Trans>
+          Runs when a person with a linked chat account writes to this bot. The answer appears in
+          the app, not in the chat account.
+        </Trans>
       </p>
     </div>
   );

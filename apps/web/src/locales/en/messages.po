@@ -8372,8 +8372,8 @@ msgid "Runs on"
 msgstr "Runs on"
 
 #: src/pages/RoutineEditor.tsx
-msgid "Runs when a person with a linked chat account writes to this bot."
-msgstr "Runs when a person with a linked chat account writes to this bot."
+msgid "Runs when a person with a linked chat account writes to this bot. The answer appears in the app, not in the chat account."
+msgstr "Runs when a person with a linked chat account writes to this bot. The answer appears in the app, not in the chat account."
 
 #: src/pages/group-model-control.tsx
 #: src/pages/TeamBoard.tsx
