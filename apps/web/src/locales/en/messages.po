@@ -54,6 +54,11 @@ msgstr "{0, plural, one {1 item was not scanned because of the scan limits.} oth
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr "{0, plural, one {Used by # bot} other {Used by # bots}}"
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -867,11 +872,6 @@ msgstr "Allow device"
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Allow email actions without asking"
 msgstr "Allow email actions without asking"
-
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr "Allow network egress for {0}"
 
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
@@ -5268,6 +5268,14 @@ msgstr "Integrations"
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
 msgstr "Interactive visualizations, charts, and diagrams directly in the conversation."
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr "Internet access for {name}"
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+msgstr "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+
 #: src/pages/CallView.tsx
 msgid "Interrupt"
 msgstr "Interrupt"
@@ -6308,10 +6316,6 @@ msgstr "Needs takeover"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "Needs you"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr "Network access lets a bot install packages and reach the internet. This comes with security risks."
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -9388,6 +9392,7 @@ msgstr "Teaching in progress. Stop teaching before sending a new message."
 msgid "Team"
 msgstr "Team"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"

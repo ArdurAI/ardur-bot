@@ -54,6 +54,11 @@ msgstr ""
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {También configurado de otra manera en # grupo} other {También configurado de otra manera en # grupos}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr ""
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -867,11 +872,6 @@ msgstr ""
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Allow email actions without asking"
 msgstr "Permitir acciones de correo sin preguntar"
-
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
@@ -5268,6 +5268,14 @@ msgstr "Integraciones"
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
 msgstr ""
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr ""
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+msgstr ""
+
 #: src/pages/CallView.tsx
 msgid "Interrupt"
 msgstr "Interrumpir"
@@ -6308,10 +6316,6 @@ msgstr "Necesita toma de control"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "Te necesita"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -9388,6 +9392,7 @@ msgstr "Enseñanza en curso: detén la enseñanza antes de enviar un nuevo mensa
 msgid "Team"
 msgstr "Equipo"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"

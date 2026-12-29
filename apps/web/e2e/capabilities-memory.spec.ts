@@ -189,15 +189,13 @@ test("capabilities and memory use persisted settings, confirmation, and proposal
   });
   await page.goto("/src/pages/capabilities/__fixtures__/settings.html");
   await expect(page.getByTestId("capabilities-settings")).toBeVisible();
-  await expect(
-    page.getByRole("switch", { name: "Allow network egress for Computer" }),
-  ).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Internet access for Computer" })).toBeVisible();
   await expect(
     page.getByRole("switch", { name: "Connector search", exact: true }),
   ).not.toBeChecked();
   await page.getByRole("switch", { name: "Connector search", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Connector search", exact: true })).toBeChecked();
-  await page.getByRole("switch", { name: "Allow network egress for Computer" }).click();
+  await page.getByRole("switch", { name: "Internet access for Computer" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   expect(calls.some((call) => call.path === "capabilities/network")).toBe(false);
   await page.getByRole("button", { name: "Continue", exact: true }).click();

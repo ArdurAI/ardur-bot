@@ -9,6 +9,9 @@ export type CapabilityPreferences = z.infer<typeof CapabilityPreferencesSchema>;
 export const ComputerNetworkSettingSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** The computer that bots share, so its switch counts for all of them. */
+  team: z.boolean().default(false),
+  botCount: z.number().int().nonnegative().default(1),
   networkEgress: z.boolean(),
   supported: z.boolean(),
   pending: z.boolean(),

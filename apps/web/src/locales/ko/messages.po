@@ -54,6 +54,11 @@ msgstr ""
 msgid "{0, plural, one {Also set differently in # group} other {Also set differently in # groups}}"
 msgstr "{0, plural, one {#개 그룹에서 다르게 설정됨} other {#개 그룹에서 다르게 설정됨}}"
 
+#. placeholder {0}: computer.botCount
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "{0, plural, one {Used by # bot} other {Used by # bots}}"
+msgstr ""
+
 #. placeholder {0}: preset.n
 #: src/pages/RoutineSchedule.tsx
 msgid "{0} {unitLabel}"
@@ -867,11 +872,6 @@ msgstr ""
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Allow email actions without asking"
 msgstr "확인 없이 이메일 동작 허용"
-
-#. placeholder {0}: computer.name
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Allow network egress for {0}"
-msgstr ""
 
 #: src/pages/settings/GeneralSettings.tsx
 msgid "Allow notifications"
@@ -5268,6 +5268,14 @@ msgstr "앱·도구 연동"
 msgid "Interactive visualizations, charts, and diagrams directly in the conversation."
 msgstr ""
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access for {name}"
+msgstr ""
+
+#: src/pages/capabilities/CapabilitiesPage.tsx
+msgid "Internet access lets a bot install packages and open websites from its computer. This comes with security risks. Without it, web search, reading web pages and connected apps still work, because they run on the server."
+msgstr ""
+
 #: src/pages/CallView.tsx
 msgid "Interrupt"
 msgstr "끼어들기"
@@ -6308,10 +6316,6 @@ msgstr "인수 필요"
 #: src/pages/Shell.tsx
 msgid "Needs you"
 msgstr "확인 필요"
-
-#: src/pages/capabilities/CapabilitiesPage.tsx
-msgid "Network access lets a bot install packages and reach the internet. This comes with security risks."
-msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 msgid "Network control is unavailable on this computer."
@@ -9388,6 +9392,7 @@ msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼�
 msgid "Team"
 msgstr "팀 공용"
 
+#: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
