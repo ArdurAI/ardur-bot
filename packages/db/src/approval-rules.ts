@@ -14,12 +14,14 @@ export type ApprovalRuleInput = {
  * "ask" would keep winning after the owner chose "always allow".
  */
 export async function setApprovalRule(
-  tx: Pick<Prisma.TransactionClient, "actionApprovalRule">,
+  tx: Pick<Prisma.TransactionClient, "actionApprovalRule" | "$executeRaw">,
   { botId, ...rule }: ApprovalRuleInput,
   options: { overridesBotId?: string } = {},
 ) {
   const scopeKey = botId ? `bot:${botId}` : "all";
   const { effect, ...match } = rule;
+  // Two opposite choices at the same moment would each delete the other's rule, or keep both.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('approval-rules'), hashtext(${`${rule.spaceId}:${rule.createdByUserId}`}))`;
   await tx.actionApprovalRule.deleteMany({
     where: {
       ...match,

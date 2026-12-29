@@ -1714,6 +1714,7 @@ describe("answerRunInput", () => {
           .mockResolvedValue({ id: "effect-1", status: "intended", kind: "destination.write" }),
         update: vi.fn().mockResolvedValue({ id: "effect-1" }),
       },
+      $executeRaw: vi.fn().mockResolvedValue(0),
       actionApprovalRule: {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
         upsert: vi.fn().mockResolvedValue({ id: "rule-1" }),

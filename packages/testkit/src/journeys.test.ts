@@ -6728,6 +6728,22 @@ describeJourneys("required product journeys", () => {
         await rpc<Array<{ effect: string; matchKind: string }>>(app, cookie, "approvalRules/list")
       ).map(({ effect, matchKind }) => `${matchKind}:${effect}`),
     ).toEqual(["connector:require_approval", "tool:always_allow"]);
+
+    // Opposite choices at the same moment leave exactly one of them, never none or both.
+    for (let round = 0; round < 10; round += 1) {
+      await Promise.all(
+        (["always_allow", "require_approval", "always_allow", "require_approval"] as const).map(
+          (effect) =>
+            rpc(app, cookie, "approvalRules/set", {
+              effect,
+              matchKind: "tool",
+              matchValue: "shell",
+            }),
+        ),
+      );
+      const rules = await rpc<Array<{ matchValue: string }>>(app, cookie, "approvalRules/list");
+      expect(rules.filter((rule) => rule.matchValue === "shell")).toHaveLength(1);
+    }
   });
 
   it("21: routine destination writes pause on the same approval card", async () => {
