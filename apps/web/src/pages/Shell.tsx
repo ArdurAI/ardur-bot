@@ -3221,7 +3221,9 @@ export function ShellPage({
         event.stopPropagation();
         void openWorkspaceTarget(value, message.dataset.messageBotId || active?.id || "");
       }}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background text-foreground/90"
+      // `clip`, not `hidden`: a closed side panel waits outside the edge, and a hidden overflow can
+      // still be scrolled to it, for example by selecting text to the right.
+      className="relative flex min-h-0 min-w-0 flex-1 overflow-clip bg-background text-foreground/90"
       onTouchStartCapture={(event) => {
         if (
           dashboard ||

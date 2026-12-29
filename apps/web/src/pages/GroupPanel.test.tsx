@@ -169,6 +169,54 @@ it.each([
   expect(button("Accept result").disabled).toBe(false);
 });
 
+it("asks for new notes when the next result arrives", async () => {
+  const show = (next: Goal) =>
+    root.render(<GroupGoalStrip goal={next} onStop={vi.fn()} onRefresh={vi.fn()} />);
+  await act(async () => show(goal));
+  await typeNotes("Fix the summary");
+  await act(async () => button("Reject result").click());
+  expect(decisions.reject).toHaveBeenCalledTimes(1);
+  await act(async () => show({ ...goal, status: "running" }));
+  await act(async () =>
+    show({ ...goal, currentRevision: { ...goal.currentRevision!, id: "revision-2" } }),
+  );
+  expect(node.querySelector("textarea")?.value).toBe("");
+  expect(button("Reject result").disabled).toBe(true);
+});
+
+it.each([
+  ["a new goal starts after the result was accepted", { id: "goal-2" }],
+  ["the result was rejected on another device", {}],
+])("does not carry notes over when %s", async (_name, change) => {
+  const show = (next: Goal) =>
+    root.render(<GroupGoalStrip goal={next} onStop={vi.fn()} onRefresh={vi.fn()} />);
+  await act(async () => show(goal));
+  await typeNotes("Fix the summary");
+  await act(async () =>
+    show({
+      ...goal,
+      ...change,
+      currentRevision: { ...goal.currentRevision!, id: "revision-2" },
+    } as Goal),
+  );
+  expect(node.querySelector("textarea")?.value).toBe("");
+  expect(button("Reject result").disabled).toBe(true);
+});
+
+it("keeps the accepted result readable without the decision buttons", async () => {
+  await act(async () =>
+    root.render(
+      <GroupGoalStrip
+        goal={{ ...goal, status: "accepted" }}
+        onStop={vi.fn()}
+        onRefresh={vi.fn()}
+      />,
+    ),
+  );
+  expect(node.textContent).toContain("Candidate");
+  expect(node.querySelectorAll("button")).toHaveLength(0);
+});
+
 it("surfaces a refresh failure after a saved decision", async () => {
   const onRefresh = vi.fn().mockRejectedValue(new Error("read failed"));
   await act(async () =>
