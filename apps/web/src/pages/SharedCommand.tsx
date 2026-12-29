@@ -1,7 +1,7 @@
 import type { CommandBlock } from "@ardurbot/contracts";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ThreadCommandBlock } from "../components/ThreadCommandBlock";
 import { rpc } from "../lib/rpc";
 
@@ -31,12 +31,17 @@ export function SharedCommandPage() {
   return (
     <main className="mx-auto max-w-3xl p-6">
       {block ? (
-        <ThreadCommandBlock block={block} spaceId={spaceId} />
+        <ThreadCommandBlock key={block.commandId} block={block} spaceId={spaceId} fresh />
       ) : (
         <p role="status">
           {denied ? t`This command is not available to this account.` : t`Loading…`}
         </p>
       )}
+      {block || denied ? (
+        <Link to="/app" className="mt-4 inline-block text-sm underline">
+          <Trans>Back to home</Trans>
+        </Link>
+      ) : null}
     </main>
   );
 }

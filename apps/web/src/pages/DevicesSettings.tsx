@@ -6,6 +6,7 @@ import type {
 } from "@ardurbot/contracts";
 import { DEFAULT_DEVICE_SCOPES } from "@ardurbot/contracts";
 import { Button, Input, Switch } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { toQR } from "toqr";
@@ -193,9 +194,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() =>
-              void act(() => navigator.clipboard.writeText(JSON.stringify(pairing.payload)))
-            }
+            onClick={() => void act(() => copyText(JSON.stringify(pairing.payload)))}
           >{t`Copy pairing code`}</Button>
           <p>
             {t`Pairing code`}: <strong className="font-mono">{pairing.shortCode}</strong>
