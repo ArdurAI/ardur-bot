@@ -103,7 +103,7 @@ describe("capability settings controls", () => {
       await act(async () => toggle.click());
       expect(input.onNetworkChange).not.toHaveBeenCalled();
       expect(container.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        "This replaces the computer's files. Continue?",
+        "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
       );
       expect(toggle.getAttribute("aria-checked")).toBe("true");
       await act(async () => button(container, "Continue").click());

@@ -9790,6 +9790,9 @@ msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "Bilgisayar yeniden oluşturulur. Kullanıcı klasöründeki dosyalar kalır; bu klasörün dışındaki her şey kaldırılır. Devam edilsin mi?"
+
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"
 msgstr "Bu işlem bilgisayarın dosyalarını değiştirir. Devam edilsin mi?"

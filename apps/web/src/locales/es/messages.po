@@ -9790,6 +9790,9 @@ msgstr "Esto elimina de forma permanente todos los mensajes y detiene el trabajo
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "El ordenador se reconstruye. Los archivos de su carpeta de inicio se conservan; todo lo que está fuera de ella se elimina. ¿Continuar?"
+
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"
 msgstr "Esto reemplaza los archivos del ordenador. ¿Continuar?"

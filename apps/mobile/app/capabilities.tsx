@@ -163,7 +163,9 @@ export default function Capabilities() {
                     onValueChange={(networkEgress) =>
                       Alert.alert(
                         t("Change computer"),
-                        t("This replaces the computer's files. Continue?"),
+                        t(
+                          "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
+                        ),
                         [
                           { text: t("Cancel"), style: "cancel" },
                           {

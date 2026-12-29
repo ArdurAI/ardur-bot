@@ -9790,6 +9790,9 @@ msgstr "This permanently removes every message and stops current work. The chat 
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"
 msgstr "This replaces the computer's files. Continue?"
