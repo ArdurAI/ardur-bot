@@ -74,8 +74,9 @@ function withoutImageData(value: unknown, inImage = false): unknown {
   }
   if (Array.isArray(value)) return value.map((item) => withoutImageData(item, inImage));
   if (typeof value !== "object" || value === null) return value;
-  const type = (value as { type?: unknown }).type;
-  const image = inImage || (typeof type === "string" && /image/i.test(type));
+  const { type, mimeType, media_type } = value as Record<string, unknown>;
+  const image =
+    inImage || [type, mimeType, media_type].some((kind) => /image/i.test(String(kind ?? "")));
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, withoutImageData(item, image)]),
   );

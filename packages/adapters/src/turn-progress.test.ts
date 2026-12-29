@@ -21,6 +21,7 @@ describe("resumedTurnHistory", () => {
       { type: "image", source: { type: "base64", media_type: "image/png", data: picture } },
     ],
     ["a data address", { type: "input", image_url: `data:image/png;base64,${picture}` }],
+    ["a tool call", { data: picture, mimeType: "image/png" }],
     ["a generated picture", { type: "imageGeneration", status: "completed", result: picture }],
   ])("leaves out picture data saved by %s and keeps the words around it", (_name, image) => {
     const saved = checkpoint({
@@ -43,7 +44,8 @@ describe("resumedTurnHistory", () => {
     expect(progress.split("[image data left out]")).toHaveLength(3);
     expect(progress.length).toBeLessThan(2_000);
     // The saved turn keeps the picture: a repeated call is still answered with it.
-    expect(JSON.stringify(saved)).toContain(picture);
+    expect(JSON.stringify(saved.runtimeState)).toContain(picture);
+    expect(JSON.stringify(saved.effects)).toContain(picture);
   });
 
   it("keeps long text that is not a picture", () => {
