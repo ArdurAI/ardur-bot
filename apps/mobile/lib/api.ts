@@ -496,7 +496,10 @@ async function fetchMobileJson<T>(
     const response = await withAbort(
       fetch(input, { ...init, signal: controller.signal }),
       controller.signal,
-    );
+    ).catch((error: unknown) => {
+      if (controller.signal.aborted) throw error;
+      throw new RpcError(error instanceof Error ? error.message : "The request failed");
+    });
     try {
       const body = await readBoundedJsonResponse<T>(
         response,
@@ -626,8 +629,11 @@ export async function rpc<T>(
           () => controller.abort(new Error("Request timed out")),
           options.timeoutMs ?? RPC_TIMEOUT_MS,
         );
+  // Any other failure is a technical detail of the connection, never a sentence for people.
   const abortReason = (error: unknown) =>
-    controller.signal.aborted ? (controller.signal.reason ?? error) : error;
+    controller.signal.aborted
+      ? (controller.signal.reason ?? error)
+      : new RpcError(error instanceof Error ? error.message : `rpc ${proc} failed`);
   // Bind recovery to the Space + selection epoch this request was sent with:
   // a 401 arriving after the user switched Spaces — including A → B → A —
   // belongs to a stale request and must not touch the current selection.

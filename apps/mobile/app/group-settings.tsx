@@ -27,6 +27,7 @@ import { hasPairedDevice } from "../lib/dispatch";
 import { useI18n } from "../lib/i18n";
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function GroupSettingsScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -146,7 +147,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
         setBots(nextBots.filter((bot) => !bot.archivedAt));
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : t("Could not load group"));
+        if (active) setError(errorMessage(err, t("Could not load group")));
       });
     return () => {
       active = false;
@@ -218,7 +219,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
       await rpc("groups/update", input);
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save group"));
+      setError(errorMessage(err, t("Could not save group")));
     } finally {
       setPending(false);
     }
@@ -235,10 +236,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
           void rpc("groups/remove", { groupId })
             .then(() => router.replace("/"))
             .catch((err) =>
-              Alert.alert(
-                t("Could not delete group"),
-                err instanceof Error ? err.message : t("Try again."),
-              ),
+              Alert.alert(t("Could not delete group"), errorMessage(err, t("Try again."))),
             ),
       },
     ]);

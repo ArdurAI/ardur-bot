@@ -8,6 +8,7 @@ import { BuiCard, SuccessPop } from "../../components/ai/primitives";
 import { type ArtifactTarget, decodeArtifactBase64 } from "../../lib/artifact-open";
 import { chartViewport } from "../../lib/chart-viewport";
 import { mcpOutcomeSentence, mcpSignIn } from "../../lib/mcp-sign-in";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 export function ChoiceCard({
@@ -32,7 +33,7 @@ export function ChoiceCard({
       await rpc.onboarding.choose({ botId, optionId });
       await onBotChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not save this choice`);
+      setError(errorMessage(err, t`Could not save this choice`));
       setPending(false);
     }
   }
@@ -45,7 +46,7 @@ export function ChoiceCard({
       setLocallyDismissed(true);
       void onBotChanged().catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not dismiss`);
+      setError(errorMessage(err, t`Could not dismiss`));
       setPending(false);
     }
   }
@@ -102,7 +103,11 @@ export function ChoiceCard({
               </button>
             ))}
         </div>
-        {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-2 text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -188,7 +193,7 @@ export function AppConnectCard({
       if (!controller.signal.aborted) setError(t`Authorization timed out. Please try again.`);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : t`Could not authorize this app`);
+        setError(errorMessage(error, t`Could not authorize this app`));
       }
     } finally {
       if (connectionAttempt.current === controller) {
@@ -234,7 +239,11 @@ export function AppConnectCard({
           </Button>
         )}
       </div>
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
     </BuiCard>
   );
 }
@@ -283,7 +292,7 @@ function ChartCanvas({
         setError(null);
         ref.current.replaceChildren(parts.plotted);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : t`Could not render chart`);
+        if (!cancelled) setError(errorMessage(err, t`Could not render chart`));
       }
     })();
     return () => {
@@ -416,8 +425,7 @@ export function McpApprovalCard({
       if (mine !== attempt.current) return;
       const recorded = await recordedError();
       setError(
-        mcpSignIn(recorded)?.sentence ??
-          (err instanceof Error ? err.message : t`Could not approve this server`),
+        mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not approve this server`),
       );
       setCredentialFix(mcpSignIn(recorded)?.credential === true);
       setState("pending");
@@ -446,7 +454,7 @@ export function McpApprovalCard({
                 : t`Approve this server to let your agent use its tools.`}
           </p>
           {error ? (
-            <p className="mt-2 text-xs text-destructive">
+            <p role="alert" className="mt-2 text-xs text-destructive">
               {error}
               {credentialFix && onOpenMcp ? (
                 <>

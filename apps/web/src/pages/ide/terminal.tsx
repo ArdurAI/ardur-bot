@@ -2,6 +2,7 @@ import type { ComputerStatus, IdeRoot } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 import { useTerminalController } from "../workspace/terminal-controller";
 
@@ -22,10 +23,7 @@ export function IdeTerminal({ root }: { root: IdeRoot }) {
           if (live) setComputer(status);
         })
         .catch((error) => {
-          if (live)
-            setLoadError(
-              error instanceof Error ? error.message : t`This action could not finish; try again.`,
-            );
+          if (live) setLoadError(errorMessage(error, t`This action could not finish; try again.`));
         });
     return () => {
       live = false;

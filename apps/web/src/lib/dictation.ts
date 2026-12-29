@@ -1,4 +1,5 @@
 import { readBoundedResponseBytes } from "@ardurbot/core";
+import { errorMessage } from "./orpc-action-message";
 import { selectedSpaceId, withSpaceHeaders } from "./rpc.js";
 
 export type DictationMode = "hold" | "endpoint";
@@ -206,7 +207,7 @@ export class Dictation {
       if (this.token !== mine) return;
       this.set({
         ...IDLE,
-        error: error instanceof Error ? error.message : "Microphone failed",
+        error: errorMessage(error, "Microphone failed"),
       });
       return;
     }
@@ -343,7 +344,7 @@ export class Dictation {
       }
       this.set({
         ...IDLE,
-        error: error instanceof Error ? error.message : "Could not transcribe that recording.",
+        error: errorMessage(error, "Could not transcribe that recording."),
       });
     } finally {
       clearTimeout(timer);

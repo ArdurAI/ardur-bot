@@ -9,7 +9,7 @@ import { hermesRefusalMessage } from "../lib/hermes-refusal";
 import { useI18n } from "../lib/i18n";
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
-import { RpcError } from "../lib/rpc-error";
+import { errorMessage, RpcError } from "../lib/rpc-error";
 
 type Choice = { label: string; pin: SetGroupMemberModelPinInput["pin"] };
 
@@ -228,10 +228,7 @@ export function GroupMemberModelControl({
         } catch {
           // ignore reload failure, still show conflict message
         }
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : "This member's model changed. Reload the group.";
+        const message = errorMessage(error, "This member's model changed. Reload the group.");
         const confirmed = refreshedMember ?? activeMember;
         setDraftKind(
           confirmed.runtimePin?.runtimeKind ??

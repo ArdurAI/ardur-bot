@@ -6,6 +6,7 @@ import { Check, CheckIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import type { McpOauthWait } from "../../lib/mcp-connect";
 import { mcpOutcomeSentence } from "../../lib/mcp-sign-in";
+import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 const DirectMcpSearch = lazy(() =>
@@ -76,7 +77,7 @@ export function IntegrationSetup({
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect`);
+      setError(errorMessage(err, t`Could not connect`));
     } finally {
       setBusy(false);
     }

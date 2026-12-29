@@ -6,6 +6,7 @@ import { BotMemberPicker } from "../components/bot-member-picker";
 import { type MobileBot, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function NewGroup() {
   const { t } = useI18n();
@@ -47,7 +48,7 @@ export default function NewGroup() {
         params: { groupId: group.id, name: group.name },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create group"));
+      setError(errorMessage(err, t("Could not create group")));
     } finally {
       setPending(false);
     }

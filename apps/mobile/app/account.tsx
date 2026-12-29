@@ -47,6 +47,7 @@ import {
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native";
 import { registerPushToken } from "../lib/push";
+import { errorMessage } from "../lib/rpc-error";
 import type { AccountUiLocale } from "../lib/ui-locale";
 import { ACCOUNT_UI_LOCALES, UI_LOCALE_LABELS } from "../lib/ui-locale";
 import type { MobileUsage } from "../lib/usage-summary";
@@ -117,10 +118,7 @@ export default function Account() {
       await rpc("bots/restore", { botId });
       setArchivedBots((bots) => bots.filter((bot) => bot.id !== botId));
     } catch (restoreError) {
-      Alert.alert(
-        t("Could not restore bot"),
-        restoreError instanceof Error ? restoreError.message : t("Try again."),
-      );
+      Alert.alert(t("Could not restore bot"), errorMessage(restoreError, t("Try again.")));
     }
   }
 
@@ -145,7 +143,7 @@ export default function Account() {
       router.dismissAll();
       router.replace(explicitSignInRoute);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not sign out"));
+      setError(errorMessage(err, t("Could not sign out")));
       setPending(false);
     }
   }
@@ -168,9 +166,7 @@ export default function Account() {
       await registerPushToken();
     } catch (cause) {
       setNotifications(previous);
-      setNotificationError(
-        cause instanceof Error ? cause.message : t("Could not update notifications"),
-      );
+      setNotificationError(errorMessage(cause, t("Could not update notifications")));
     } finally {
       setNotificationPending(false);
     }
@@ -227,7 +223,7 @@ export default function Account() {
       router.dismissAll();
       router.replace("/sign-in");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not delete account"));
+      setError(errorMessage(err, t("Could not delete account")));
     } finally {
       setPending(false);
     }

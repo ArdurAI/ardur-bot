@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Pressable, Text, View, type ViewProps } from "react-native";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
+import { errorMessage } from "../lib/rpc-error";
 
 type AskAction = { id: string; label: string };
 
@@ -39,10 +40,7 @@ export function AskActions({
     try {
       await onAnswer(answer);
     } catch (error) {
-      Alert.alert(
-        t("Could not submit answer"),
-        error instanceof Error ? error.message : t("Please try again."),
-      );
+      Alert.alert(t("Could not submit answer"), errorMessage(error, t("Please try again.")));
     } finally {
       setPendingAction(null);
     }

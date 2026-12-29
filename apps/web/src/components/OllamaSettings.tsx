@@ -3,6 +3,7 @@ import { ollamaModelLabel } from "@ardurbot/contracts";
 import { Button, Input, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { LoadingState } from "./ai/primitives";
 
@@ -61,7 +62,7 @@ export function OllamaSettings({
       await action(controller.signal);
     } catch (error) {
       if (!controller.signal.aborted)
-        setError(error instanceof Error ? error.message : t`Could not complete the request.`);
+        setError(errorMessage(error, t`Could not complete the request.`));
     } finally {
       if (savesModel) onSavePendingChange?.(false);
       if (operation.current === controller) {

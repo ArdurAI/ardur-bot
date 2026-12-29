@@ -112,7 +112,11 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
           </DialogClose>
         </div>
 
-        {error ? <p className="mt-4 text-[13px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-4 text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
 
         <section className="mt-8 rounded-xl border border-border px-4 py-4">
           <h3 className="text-[15px] font-medium text-foreground">

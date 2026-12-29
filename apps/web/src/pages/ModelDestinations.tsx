@@ -26,7 +26,7 @@ export function ModelDestinations({ botId }: { botId?: string }) {
         }
       })
       .catch(() => {
-        if (live) setError(t`Could not save destinations; try again.`);
+        if (live) setError(t`Could not load destinations; reload the page.`);
       });
     return () => {
       live = false;

@@ -35,6 +35,7 @@ import {
 } from "react";
 import { BotContext } from "../components/ContextEntry";
 import { GoalConditionSupportChips, goalSupportLinkKey } from "../components/GoalConditionSupport";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import type { ModelSettings } from "../lib/use-model-settings";
 import { GroupModelControl } from "./group-model-control";
@@ -135,7 +136,7 @@ export function CreateGroupForm({
     try {
       await onCreate({ name: name.trim(), botIds: selected });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t`Could not create group`);
+      setError(errorMessage(cause, t`Could not create group`));
     } finally {
       setSubmitting(false);
     }
@@ -335,11 +336,7 @@ export function GroupSettings({
       await action();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : kind === "save"
-            ? t`Could not save group`
-            : t`Could not remove group`,
+        errorMessage(cause, kind === "save" ? t`Could not save group` : t`Could not remove group`),
       );
     } finally {
       setPending(null);

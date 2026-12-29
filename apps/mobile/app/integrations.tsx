@@ -28,6 +28,7 @@ import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { loadLastBotId } from "../lib/last-bot";
 import { native, useThemedStyles } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 type SourceKind = "treg" | "executor" | "mcp" | "api" | "graphql";
 type ConnectionTool = { name: string; description: string };
@@ -169,7 +170,7 @@ export default function Integrations() {
     void request.catch((reason) => {
       if (revision !== refreshRevision.current) return;
       setCatalogReady(false);
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not load integrations"));
+      setCatalogError(errorMessage(reason, t("Could not load integrations")));
     });
     void loadLastBotId().then((id) => {
       if (revision === refreshRevision.current) setLastBotId(id);
@@ -292,7 +293,7 @@ export default function Integrations() {
       );
     } catch (reason) {
       if (controller.signal.aborted) return;
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not connect"));
+      setCatalogError(errorMessage(reason, t("Could not connect")));
     } finally {
       if (connectionAttempt.current === controller) {
         connectionAttempt.current = null;
@@ -309,7 +310,7 @@ export default function Integrations() {
       await refresh();
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not revoke connection"));
+      setCatalogError(errorMessage(reason, t("Could not revoke connection")));
     } finally {
       setPending(null);
     }
@@ -332,7 +333,7 @@ export default function Integrations() {
       );
       setLabelDrafts((current) => ({ ...current, [row.id]: updated.displayName }));
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not rename connection"));
+      setCatalogError(errorMessage(reason, t("Could not rename connection")));
     } finally {
       setPending(null);
     }
@@ -354,7 +355,7 @@ export default function Integrations() {
       await refresh();
       closeDetail();
     } catch (reason) {
-      setCatalogError(reason instanceof Error ? reason.message : t("Could not revoke connection"));
+      setCatalogError(errorMessage(reason, t("Could not revoke connection")));
       await refresh().catch(() => undefined);
     } finally {
       setPending(null);
@@ -404,7 +405,7 @@ export default function Integrations() {
       setSourceKind(null);
       await refresh();
     } catch (reason) {
-      setSourceError(reason instanceof Error ? reason.message : t("Could not add source"));
+      setSourceError(errorMessage(reason, t("Could not add source")));
     } finally {
       setPending(null);
     }
@@ -417,7 +418,7 @@ export default function Integrations() {
       await rpc("capabilities/remove", { id: source.id });
       setSources((current) => current.filter((item) => item.id !== source.id));
     } catch (reason) {
-      setSourceError(reason instanceof Error ? reason.message : t("Could not remove source"));
+      setSourceError(errorMessage(reason, t("Could not remove source")));
     } finally {
       setPending(null);
     }

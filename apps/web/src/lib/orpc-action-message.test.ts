@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import { expect, it } from "vitest";
-import { actionMessage } from "./orpc-action-message";
+import { actionMessage, errorMessage } from "./orpc-action-message";
 
 const fallback = "Could not update learning. Try again.";
 
@@ -50,4 +50,22 @@ it("falls back when a user-facing code arrives with no sentence of its own", () 
 it("falls back for anything that is not a server error", () => {
   expect(actionMessage(new TypeError("Failed to fetch"), fallback)).toBe(fallback);
   expect(actionMessage("not an error", fallback)).toBe(fallback);
+});
+
+it("keeps an error the app raised itself, but not a lost connection or a bare server error", () => {
+  expect(errorMessage(new Error("Microphone failed"), fallback)).toBe("Microphone failed");
+  expect(errorMessage(new Error(""), fallback)).toBe(fallback);
+  expect(errorMessage(new TypeError("Failed to fetch"), fallback)).toBe(fallback);
+  expect(
+    errorMessage(
+      new Error("Cannot parse response body, please check the response body and content-type."),
+      fallback,
+    ),
+  ).toBe(fallback);
+  expect(errorMessage(new ORPCError("BAD_GATEWAY", { status: 502 }), fallback)).toBe(fallback);
+  expect(errorMessage(new ORPCError("INTERNAL_SERVER_ERROR"), fallback)).toBe(fallback);
+  expect(
+    errorMessage(new ORPCError("CONFLICT", { message: "This bot is working." }), fallback),
+  ).toBe("This bot is working.");
+  expect(errorMessage("not an error", fallback)).toBe(fallback);
 });

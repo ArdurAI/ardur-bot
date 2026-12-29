@@ -8,6 +8,7 @@ import {
 } from "../lib/dispatch";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export function DispatchStatus() {
   const { t } = useI18n();
@@ -46,7 +47,7 @@ export function DispatchStatus() {
             onPress={() =>
               void dispatchClient
                 .retry()
-                .catch((e) => setError(e instanceof Error ? e.message : t("Home is unreachable.")))
+                .catch((e) => setError(errorMessage(e, t("Home is unreachable."))))
             }
           />
           <Button

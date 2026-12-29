@@ -36,6 +36,7 @@ import {
 import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function SignIn() {
   const { t } = useI18n();
@@ -128,7 +129,7 @@ export default function SignIn() {
           : null;
       router.replace(setup?.needsSetup ? "/integration-setup" : "/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not continue"));
+      setError(errorMessage(err, t("Could not continue")));
     } finally {
       setPending(false);
     }

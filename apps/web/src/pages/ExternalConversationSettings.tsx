@@ -10,6 +10,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SuccessPop } from "../components/ai/primitives";
+import { errorMessage } from "../lib/orpc-action-message";
 
 type ListenMode = "inherit" | "listen" | "mentions";
 
@@ -232,7 +233,11 @@ export function ExternalConversationSettings({
           <Trans>{bot.name} will still respond to direct mentions.</Trans>
         </p>
       ) : null}
-      {error ? <p className="mt-3 text-[13px] text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <div className="mt-6 flex min-h-10 items-center gap-3">
         <Button
           disabled={saving}
@@ -246,9 +251,7 @@ export function ExternalConversationSettings({
               automatedSenderPolicies: policies,
             })
               .then(() => setSaved(true))
-              .catch((cause) =>
-                setError(cause instanceof Error ? cause.message : t`Could not save`),
-              )
+              .catch((cause) => setError(errorMessage(cause, t`Could not save`)))
               .finally(() => setSaving(false));
           }}
         >
