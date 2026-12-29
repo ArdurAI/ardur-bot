@@ -559,7 +559,9 @@ describe("local import lifecycle", () => {
       } else {
         await broker.complete({ ...attempt, state: session.id, code: "fixture-code" });
         // Discovery failed after the exchange, so capture puts the working tokens back.
-        expect(await broker.restorePriorConnected(String(server.id), session.id, owner)).toBe(true);
+        // The API passes the whole signed-in user, not only the two ids.
+        const actor = { ...owner, email: "owner@example.test", isDeploymentOwner: true };
+        expect(await broker.restorePriorConnected(String(server.id), session.id, actor)).toBe(true);
       }
       const current = f.servers.rows[0]!;
       const stored = f.secrets.rows.find((row) => row.id === current.secretId)!;

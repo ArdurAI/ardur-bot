@@ -666,11 +666,13 @@ export async function requestSelectiveCancelInTransaction(
 /** Shares the caller's transaction so a terminal goal and its cancellation commit together. */
 export async function requestCancelInTransaction(
   tx: Prisma.TransactionClient,
-  scope: Scope,
+  { spaceId, userId }: Scope,
   rootTaskId: string,
   now = new Date(),
   reason: DelegationStopReason = "stopped",
 ) {
+  // Callers pass a whole run, user or device: only these two fields belong in a filter.
+  const scope = { spaceId, userId };
   // Check ownership before locking, then read the latest cancellation state under the lock.
   const where = { rootTaskId, spaceId: scope.spaceId, userId: scope.userId };
   const target = await scopedLookup(
@@ -912,10 +914,11 @@ export async function finishDelegation(
 }
 export async function acceptDelegation(
   tx: Prisma.TransactionClient,
-  scope: Scope,
+  { spaceId, userId }: Scope,
   id: string,
   coordinatorBotId: string,
 ) {
+  const scope = { spaceId, userId };
   let row = await tx.delegation.findFirstOrThrow({ where: { id, ...scope } });
   const root = await tx.delegationRoot.findFirstOrThrow({
     where: { rootTaskId: row.rootTaskId, coordinatorBotId, ...scope },

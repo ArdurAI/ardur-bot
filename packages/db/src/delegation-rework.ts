@@ -13,11 +13,12 @@ import { appendTaskEvent } from "./task-cards.js";
 /** Rework keeps identity, authority and the pin; only the reservation and hop advance. */
 export async function rejectDelegation(
   tx: Prisma.TransactionClient,
-  scope: Pick<Actor, "spaceId" | "userId">,
+  { spaceId, userId }: Pick<Actor, "spaceId" | "userId">,
   id: string,
   coordinatorBotId: string,
   reason: string,
 ) {
+  const scope = { spaceId, userId };
   reason = redactTaskValue(reason).trim();
   if (!reason || reason.length > 2000)
     throw new Error("Give a rejection reason of at most 2,000 characters.");
