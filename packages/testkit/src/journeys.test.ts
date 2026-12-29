@@ -6650,6 +6650,32 @@ describeJourneys("required product journeys", () => {
       (snap) => !snap.run || ["completed", "failed", "cancelled"].includes(snap.run.status),
     );
     expect(connector.records.length).toBe(recordsAfterDefault + 3);
+
+    // "Always allow" replaces the rule that asked, so the next action runs at once.
+    const fifth = await rpc<{ runId: string }>(app, cookie, "threads/send", {
+      botId: bot.id,
+      text: "write this to the destination crm and stop asking",
+    });
+    const waitingLast = await waitFor(
+      app,
+      cookie,
+      bot.id,
+      (snap) => snap.run?.status === "waiting_input",
+    );
+    await answerPendingApproval(app, cookie, bot.id, fifth.runId, "always", waitingLast);
+    await waitFor(
+      app,
+      cookie,
+      bot.id,
+      (snap) => !snap.run || ["completed", "failed", "cancelled"].includes(snap.run.status),
+    );
+    await sendAndWait(app, cookie, bot.id, "write this to the destination crm without asking");
+    expect(connector.records.length).toBe(recordsAfterDefault + 5);
+    expect(
+      (
+        await rpc<Array<{ effect: string; matchKind: string }>>(app, cookie, "approvalRules/list")
+      ).map(({ effect, matchKind }) => `${matchKind}:${effect}`),
+    ).toEqual(["connector:require_approval", "tool:always_allow"]);
   });
 
   it("21: routine destination writes pause on the same approval card", async () => {

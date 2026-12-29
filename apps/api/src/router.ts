@@ -227,6 +227,7 @@ import {
   SpaceNotFoundError,
   selectSpaceModelPreference,
   selectSpaceVoicePreference,
+  setApprovalRule,
   setBotCommunicationPaused,
   settleGoalBoardDelivery,
   settleGoalPlanStep,
@@ -6268,28 +6269,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       set: authed.approvalRules.set.handler(async ({ context, input }) => {
         if (input.botId) await learning.assertBot(context.actor, input.botId);
-        const row = await deps.prisma.actionApprovalRule.upsert({
-          where: {
-            spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: {
-              spaceId: context.actor.spaceId,
-              createdByUserId: context.actor.userId,
-              effect: input.effect,
-              matchKind: input.matchKind,
-              matchValue: input.matchValue,
-              scopeKey: input.botId ? `bot:${input.botId}` : "all",
-            },
-          },
-          create: {
+        const row = await deps.prisma.$transaction((tx) =>
+          setApprovalRule(tx, {
             spaceId: context.actor.spaceId,
             createdByUserId: context.actor.userId,
             effect: input.effect,
             matchKind: input.matchKind,
             matchValue: input.matchValue,
             botId: input.botId,
-            scopeKey: input.botId ? `bot:${input.botId}` : "all",
-          },
-          update: {},
-        });
+          }),
+        );
         return {
           id: row.id,
           effect: row.effect as "always_allow" | "require_approval",
