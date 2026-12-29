@@ -50,6 +50,7 @@ describe("team chat bridge", () => {
     const updateMany = vi.fn(async () => ({ count: 1 }));
     const prisma = {
       externalConversation: {
+        findMany: vi.fn(async () => []),
         upsert: vi.fn(async () => ({
           id: "conversation-1",
           provider: "slack",
@@ -144,6 +145,7 @@ describe("team chat bridge", () => {
     const findUnique = vi.fn(async () => null);
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           updateMany,
           findMany,
@@ -215,6 +217,7 @@ describe("team chat bridge", () => {
     const findUnique = vi.fn(async () => ({ id: "msg-routine-wake" }));
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           updateMany,
           findMany,
@@ -307,6 +310,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany, findMany },
         message: { findUnique },
         run: { findMany: vi.fn(async () => []) },
@@ -444,6 +448,7 @@ describe("team chat bridge", () => {
       );
       const bridge = new TeamChatBridge({
         prisma: {
+          externalConversation: { findMany: vi.fn(async () => []) },
           externalMessage: { updateMany, findMany },
           message: { findUnique: vi.fn(async () => null) },
           run: { findMany: vi.fn(async () => []) },
@@ -590,6 +595,7 @@ describe("team chat bridge", () => {
       });
       const bridge = new TeamChatBridge({
         prisma: {
+          externalConversation: { findMany: vi.fn(async () => []) },
           externalMessage: { updateMany, findMany },
           message: { findUnique: vi.fn(async () => null) },
           run: { findMany: vi.fn(async () => []) },
@@ -738,6 +744,7 @@ describe("team chat bridge", () => {
       );
       const bridge = new TeamChatBridge({
         prisma: {
+          externalConversation: { findMany: vi.fn(async () => []) },
           externalMessage: {
             updateMany,
             findMany,
@@ -810,6 +817,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
@@ -872,6 +880,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
@@ -928,6 +937,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany, findMany },
         message: { findUnique: vi.fn(async () => null) },
         run: { findMany: vi.fn(async () => []) },
@@ -978,6 +988,7 @@ describe("team chat bridge", () => {
             modelId: null,
           })),
         },
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           findMany,
           updateMany,
@@ -1016,6 +1027,7 @@ describe("team chat bridge", () => {
     });
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         bot: {
           findFirst: vi.fn(async () => ({
             id: "bot-1",
@@ -1056,6 +1068,7 @@ describe("team chat bridge", () => {
     const sendUserMessage = vi.fn();
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany },
         message: { findUnique },
       } as unknown as PrismaClient,
@@ -1119,6 +1132,7 @@ describe("team chat bridge", () => {
     const sendUserMessage = vi.fn();
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany },
         message: { findUnique },
       } as unknown as PrismaClient,
@@ -1211,6 +1225,7 @@ describe("team chat bridge", () => {
     const sendUserMessage = vi.fn();
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           updateMany,
           findUnique: vi.fn(async () => ({
@@ -1292,6 +1307,7 @@ describe("team chat bridge", () => {
     });
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           updateMany,
           findUnique: vi.fn(async () => ({
@@ -1404,6 +1420,7 @@ describe("team chat bridge", () => {
     const sendUserMessage = vi.fn();
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: {
           updateMany,
           findUnique: vi.fn(async () => ({
@@ -1471,6 +1488,7 @@ describe("team chat bridge", () => {
     const sendUserMessage = vi.fn();
     const bridge = new TeamChatBridge({
       prisma: {
+        externalConversation: { findMany: vi.fn(async () => []) },
         externalMessage: { updateMany },
         message: { findUnique: vi.fn(async () => null) },
       } as unknown as PrismaClient,
@@ -1565,7 +1583,10 @@ describe("team chat bridge", () => {
           teamChatRules: "",
         })),
       },
-      externalConversation: { upsert: vi.fn(async () => conversation) },
+      externalConversation: {
+        findMany: vi.fn(async () => []),
+        upsert: vi.fn(async () => conversation),
+      },
       externalMessage: {
         upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => {
           const existing = records.find((r) => r.providerEventId === create.providerEventId);
@@ -1765,6 +1786,176 @@ describe("team chat bridge", () => {
     expect(records[0]).toMatchObject({ status: "delivered" });
   });
 
+  it("keeps hearing people while grouped updates wait, and groups them without a quiet moment", async () => {
+    type Row = Record<string, unknown> & { id: string; status: string; createdAt: Date };
+    const matches = (row: Record<string, unknown>, where: Record<string, unknown>): boolean =>
+      Object.entries(where).every(([key, want]) => {
+        if (key === "OR") return (want as Record<string, unknown>[]).some((w) => matches(row, w));
+        const have = row[key];
+        if (want === null || typeof want !== "object") return have === want;
+        const filter = want as { in?: unknown[]; notIn?: unknown[]; lte?: Date; not?: null };
+        return (
+          (!filter.in || filter.in.includes(have)) &&
+          !filter.notIn?.includes(have) &&
+          (!filter.lte || (have as Date) <= filter.lte) &&
+          (!("not" in filter) || have != null)
+        );
+      });
+    const start = Date.now();
+    const rows: Row[] = [];
+    const post = (id: string, secondsAgo: number, senderId?: string) =>
+      rows.push({
+        id,
+        providerEventId: id,
+        externalConversationId: "room",
+        senderId: senderId ?? "ada",
+        senderName: senderId ?? "Ada",
+        senderIsBot: Boolean(senderId),
+        content: id,
+        status: "observed",
+        judgedAt: null,
+        createdAt: new Date(start - secondsAgo * 1000),
+      });
+    const hourAgo = new Date(start - 3_600_000);
+    for (const senderId of ["alerts", "backups"])
+      rows.push({
+        id: `last-group-${senderId}`,
+        externalConversationId: "room",
+        senderId,
+        senderIsBot: true,
+        status: "ignored",
+        judgedAt: hourAgo,
+        createdAt: hourAgo,
+      });
+    // More than one batch, and still coming in: the newest is only a second old.
+    for (let n = 0; n < 150; n += 1) post(`alert-${n}`, 151 - n, "alerts");
+    // Posted before all of them by a program that rarely says anything.
+    post("backup-done", 400, "backups");
+    post("question", 20);
+    post("noise", 20, "other-program");
+    post("colleague", 21, "helper-program");
+    const decide = vi.fn(
+      async (input: { messages: { eventId: string; background?: boolean }[] }) => {
+        const asked = input.messages.find(({ eventId }) => eventId === "question");
+        return asked ? { act: true, askedByEventId: "question" } : { act: false };
+      },
+    );
+    const policies = (rollupHours: number) => ({
+      alerts: { name: "alerts", mode: "rollup", rollupHours },
+      backups: { name: "backups", mode: "rollup", rollupHours },
+      "helper-program": { name: "helper-program", mode: "user" },
+      monitor: { name: "monitor", mode: "action" },
+      // Never post anything, so they must not take the place of those that do.
+      ...Object.fromEntries(
+        Array.from({ length: 20 }, (_, n) => [
+          `${n}-silent`,
+          { name: "silent", mode: "rollup", rollupHours },
+        ]),
+      ),
+    });
+    const room = {
+      id: "room",
+      conversationId: "C-1",
+      displayName: "Room",
+      teamChatAmbientEnabled: null,
+      teamChatRules: null,
+      automatedSenderPolicies: policies(6),
+    };
+    const find = async (query: {
+      where: Record<string, unknown>;
+      orderBy: Record<string, "asc" | "desc">;
+      take?: number;
+      distinct?: string[];
+    }) => {
+      const seen = new Set<unknown>();
+      const [[key, order]] = Object.entries(query.orderBy) as [[string, string]];
+      const sign = order === "asc" ? 1 : -1;
+      return rows
+        .filter((row) => matches(row, query.where))
+        .sort((a, b) => sign * ((a[key] as Date).getTime() - (b[key] as Date).getTime()))
+        .filter(({ senderId }) => !query.distinct || (!seen.has(senderId) && seen.add(senderId)))
+        .slice(0, query.take);
+    };
+    const prisma = {
+      bot: { findFirst: vi.fn(async () => ({ teamChatAmbientEnabled: true, teamChatRules: "" })) },
+      externalConversation: { findMany: vi.fn(async () => [room]) },
+      externalMessage: {
+        findMany: find,
+        findFirst: async (query: Parameters<typeof find>[0]) => (await find(query))[0] ?? null,
+        updateMany: async (query: { where: Record<string, unknown>; data: object }) => {
+          const hit = rows.filter((row) => matches(row, query.where));
+          for (const row of hit) Object.assign(row, query.data);
+          return { count: hit.length };
+        },
+      },
+    } as unknown as PrismaClient;
+    const bridge = new TeamChatBridge({
+      prisma,
+      events: { sendUserMessage: vi.fn() },
+      jobs: { enqueue: vi.fn() },
+      send: vi.fn(),
+      judge: { decide },
+      providerId: "slack",
+      botId: "team",
+    });
+    const listener = bridge as unknown as {
+      target: { id: string };
+      evaluateAmbient(now: Date): Promise<void>;
+    };
+    listener.target = { id: "team" };
+    const count = (status: string) => rows.filter((row) => row.status === status).length;
+
+    await listener.evaluateAmbient(new Date(start));
+    expect(decide).toHaveBeenCalledTimes(1);
+    // "Treat like a person" is heard at once, like a person.
+    // The newest waiting updates are shown too: the question may be about them.
+    expect(
+      decide.mock.calls[0]![0].messages.map(({ eventId, background }) =>
+        background ? `(${eventId})` : eventId,
+      ),
+    ).toEqual([
+      "(alert-127)",
+      "(alert-128)",
+      "(alert-129)",
+      "(alert-130)",
+      "colleague",
+      "(alert-131)",
+      "question",
+    ]);
+    expect(rows.find(({ id }) => id === "question")).toMatchObject({
+      status: "received",
+      batchContext: expect.stringMatching(
+        /alerts \(background\): alert-130.*Ada: question.*Do not act because of them/s,
+      ),
+    });
+    expect(rows.find(({ id }) => id === "noise")).toMatchObject({ status: "ignored" });
+    // The person did not use up the waiting updates.
+    expect(count("observed")).toBe(151);
+
+    room.automatedSenderPolicies = policies(1);
+    await listener.evaluateAmbient(new Date(start));
+    expect(decide).toHaveBeenCalledTimes(2);
+    // The newest ones that are at least fifteen seconds old, with a fair share for each program.
+    expect(decide.mock.calls[1]![0].messages.map(({ eventId }) => eventId)).toEqual([
+      "backup-done",
+      ...Array.from({ length: 10 }, (_, n) => `alert-${127 + n}`),
+    ]);
+    // The later ones wait for the next group.
+    expect(count("observed")).toBe(13);
+    await listener.evaluateAmbient(new Date(start));
+    expect(decide).toHaveBeenCalledTimes(2);
+
+    // A program set to act at once is not lost behind a lot of talk.
+    post("disk-full", 60, "monitor");
+    for (let n = 0; n < 30; n += 1) post(`talk-${n}`, 50 - n);
+    await listener.evaluateAmbient(new Date(start));
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(rows.find(({ id }) => id === "disk-full")).toMatchObject({
+      status: "received",
+      batchContext: expect.stringContaining("disk-full"),
+    });
+  });
+
   it("posts another bot's answer once, after the team bot's own reply", async () => {
     const answer = (text: string, truncated = false) => [
       { kind: "bot_message_received", fromBotId: "mia", fromBotName: "Mia", text, truncated },
@@ -1808,6 +1999,7 @@ describe("team chat bridge", () => {
     const prisma = {
       bot: { findFirst: vi.fn(async () => ({ id: "team", spaceId: "space-1", name: "Teamy" })) },
       delegation: { findMany: findDelegations },
+      externalConversation: { findMany: vi.fn(async () => []) },
       externalMessage: {
         findMany: vi.fn(async () => []),
         updateMany: vi.fn(async () => ({ count: 0 })),
@@ -1900,6 +2092,7 @@ describe("team chat bridge", () => {
           modelId: null,
         })),
       },
+      externalConversation: { findMany: vi.fn(async () => []) },
       externalMessage: {
         findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
           if (where.threadMessageId === null && record.threadMessageId === null) {
@@ -1943,6 +2136,7 @@ describe("team chat bridge", () => {
     const update = vi.fn();
     const updateMany = vi.fn(async () => ({ count: 0 }));
     const prisma = {
+      externalConversation: { findMany: vi.fn(async () => []) },
       externalMessage: {
         findUnique: vi.fn(async () => ({
           status: "delivered",
@@ -1979,6 +2173,7 @@ describe("team chat bridge", () => {
   it("only retries rows that are still delivering without a provider handle", async () => {
     const updateMany = vi.fn(async () => ({ count: 0 }));
     const prisma = {
+      externalConversation: { findMany: vi.fn(async () => []) },
       externalMessage: {
         findUnique: vi.fn(async () => ({
           status: "delivering",
@@ -2027,6 +2222,7 @@ describe("team chat bridge", () => {
   it("does not reopen a linked run from a stale received snapshot", async () => {
     const updateMany = vi.fn(async () => ({ count: 1 }));
     const prisma = {
+      externalConversation: { findMany: vi.fn(async () => []) },
       externalMessage: {
         findUnique: vi.fn(async () => ({
           status: "running",
