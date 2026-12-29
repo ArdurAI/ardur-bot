@@ -58,9 +58,9 @@ may use, and set [approval rules](./governance.md) for anything that should wait
 
 ## Listen without a mention
 
-The bot normally reacts only when it is mentioned. To let it follow a channel, open **Messaging** in
-Ardur, choose the channel under **Team conversations** and select **Settings**. A channel appears there
-after its first message.
+The bot normally reacts only when it is mentioned. To let it follow a channel, open **Settings**,
+**Account**, **Manage messaging settings**. Find the channel under **Team conversations** and select
+**Settings** next to it. A channel appears there after its first message.
 
 - **Listening:** choose **Listen**. A model then reads new messages and decides whether the bot should
   speak. This uses model tokens for messages the bot does not answer too.
@@ -75,7 +75,8 @@ By default the bot's own model decides. Set `TEAM_CHAT_JUDGE_PROVIDER` and `TEAM
 
 A routine with a message trigger can start from Slack, for the person who linked their Slack account:
 
-1. Open **Messaging**, choose a bot and select **Link a chat app**.
+1. Open **Settings**, **Account**, **Manage messaging settings**, choose a bot and select
+   **Link a chat app**.
 2. Send the code to the bot in a **private message** within 10 minutes. In a channel, others could read
    and use it.
 
