@@ -490,26 +490,26 @@ export function markFailedToolSteps(
 }
 
 /**
- * Takes the latest call of `name` out of the steps. A tool that waits for permission has not run
- * yet, so the message must not list it among the finished ones.
+ * The same without the calls that have no result yet: a tool that waits for permission has not
+ * run, so the message must not list it among the finished ones.
  */
-export function withoutWaitingToolStep(
+export function withoutUnfinishedToolSteps(
   blocks: readonly MessageBlock[],
-  name: string,
+  calls: readonly { name: string; failed: boolean; finished: boolean }[],
 ): MessageBlock[] {
-  const label = humanizeToolName(name);
-  const at = blocks.findLastIndex(
-    (block) => block.kind === "steps" && block.steps.some((step) => step.label === label),
-  );
-  const block = blocks[at];
-  if (block?.kind !== "steps") return [...blocks];
-  const stepAt = block.steps.findLastIndex((step) => step.label === label);
-  const steps = block.steps.flatMap((step, index) => {
-    if (index !== stepAt) return [step];
-    return step.count > 1 ? [{ ...step, count: step.count - 1 }] : [];
-  });
-  return blocks.flatMap((other, index) => {
-    if (index !== at) return [other];
+  const queues = new Map<string, { failed: boolean; finished: boolean }[]>();
+  for (const call of calls) {
+    const label = humanizeToolName(call.name);
+    queues.set(label, [...(queues.get(label) ?? []), call]);
+  }
+  return blocks.flatMap((block): MessageBlock[] => {
+    if (block.kind !== "steps") return [block];
+    const steps = block.steps.flatMap(({ label, count }) => {
+      const taken = queues.get(label)?.splice(0, count) ?? [];
+      const left = count - taken.filter((call) => !call.finished).length;
+      const failed = taken.filter((call) => call.finished && call.failed).length;
+      return left > 0 ? [{ label, count: left, ...(failed > 0 ? { failed } : {}) }] : [];
+    });
     return steps.length > 0 ? [{ ...block, steps }] : [];
   });
 }

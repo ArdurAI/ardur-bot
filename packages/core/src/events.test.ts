@@ -19,7 +19,7 @@ import {
   sanitizeUtf16ForJson,
   trackToolCallStreak,
   trackToolNameStreak,
-  withoutWaitingToolStep,
+  withoutUnfinishedToolSteps,
 } from "./events.js";
 import { redactLearningText } from "./learning-signals.js";
 import {
@@ -1654,27 +1654,35 @@ describe("markFailedToolSteps", () => {
   });
 });
 
-describe("withoutWaitingToolStep", () => {
+describe("withoutUnfinishedToolSteps", () => {
   const text = { kind: "text" as const, text: "I will look." };
+  const steps = (...list: { label: string; count: number; failed?: number }[]): MessageBlock => ({
+    kind: "steps",
+    steps: list,
+  });
+  const call = (name: string, finished = true, failed = false) => ({ name, finished, failed });
 
   it("removes the only step together with its line", () => {
-    const blocks: MessageBlock[] = [text, { kind: "steps", steps: [{ label: "Shell", count: 1 }] }];
-    expect(withoutWaitingToolStep(blocks, "shell")).toEqual([text]);
+    const blocks = [text, steps({ label: "Shell", count: 2 })];
+    const calls = [call("shell", false), call("shell", false)];
+    expect(withoutUnfinishedToolSteps(blocks, calls)).toEqual([text]);
   });
 
-  it("keeps earlier calls of the same tool and all other tools", () => {
-    const steps = (...list: { label: string; count: number; failed?: number }[]): MessageBlock => ({
-      kind: "steps",
-      steps: list,
-    });
+  it("keeps the finished calls of the same tool and all other tools", () => {
     expect(
-      withoutWaitingToolStep(
+      withoutUnfinishedToolSteps(
         [
           steps({ label: "Shell", count: 1 }),
           text,
-          steps({ label: "Read file", count: 1 }, { label: "Shell", count: 3, failed: 1 }),
+          steps({ label: "Read file", count: 1 }, { label: "Shell", count: 3 }),
         ],
-        "shell",
+        [
+          call("shell"),
+          call("read_file"),
+          call("shell", true, true),
+          call("shell"),
+          call("shell", false),
+        ],
       ),
     ).toEqual([
       steps({ label: "Shell", count: 1 }),
@@ -1684,7 +1692,7 @@ describe("withoutWaitingToolStep", () => {
   });
 
   it("changes nothing when the tool is not listed", () => {
-    expect(withoutWaitingToolStep([text], "shell")).toEqual([text]);
+    expect(withoutUnfinishedToolSteps([text], [call("shell", false)])).toEqual([text]);
   });
 });
 

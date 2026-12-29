@@ -3181,6 +3181,23 @@ describe("executor restart journeys without a database", () => {
     );
     expect(f.sandboxExecute).not.toHaveBeenCalled();
   });
+  it("lists neither of two calls that wait for the same permission", async () => {
+    const f = fixture("ask-steps-twice");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    f.runtimeRun.mockImplementation(async function* (request) {
+      yield { type: "tool", name: "shell", args: { command: "echo one" }, executionId: "one" };
+      yield { type: "tool", name: "shell", args: { command: "echo two" }, executionId: "two" };
+      await request.executeTool!("shell", { command: "echo one" }, "one").catch(() => undefined);
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [expect.objectContaining({ kind: "ask", text: "Review before shell" })],
+      }),
+    );
+  });
   it("marks only the call that failed when a provider reuses its call id", async () => {
     const f = fixture("reused-call-id");
     const calls = [

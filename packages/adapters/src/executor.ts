@@ -125,7 +125,7 @@ import {
   truncatedPlainText,
   unattendedTriggerToolRequiresApproval,
   userTurnBlocksForRun,
-  withoutWaitingToolStep,
+  withoutUnfinishedToolSteps,
 } from "@ardurbot/core";
 import {
   approvalEffectKey,
@@ -3306,34 +3306,39 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let messageSegments: MessageBlock[] = [];
         const turnToolCalls: { name: string; executionId: string }[] = [];
         // Providers can reuse a call id within a turn, so every call keeps its own outcome, in order.
-        const toolOutcomes = new Map<string, { failed: boolean }[]>();
+        const toolOutcomes = new Map<string, { failed: boolean; finished: boolean }[]>();
         const toolOutcomeKey = (name: string, executionId: string) =>
           JSON.stringify([name, executionId]);
         const startToolOutcome = (name: string, executionId: string) => {
           const key = toolOutcomeKey(name, executionId);
-          const outcome = { failed: false };
+          const outcome = { failed: false, finished: false };
           toolOutcomes.set(key, [...(toolOutcomes.get(key) ?? []), outcome]);
           return outcome;
         };
-        /** What the turn shows so far, with the tool calls that failed marked as such. */
-        const turnSegments = () => {
+        const turnCalls = () => {
           const seen = new Map<string, number>();
-          return markFailedToolSteps(
+          return turnToolCalls.map(({ name, executionId }) => {
+            const key = toolOutcomeKey(name, executionId);
+            const index = seen.get(key) ?? 0;
+            seen.set(key, index + 1);
+            const outcome = toolOutcomes.get(key)?.[index];
+            return { name, failed: outcome?.failed ?? false, finished: outcome?.finished ?? false };
+          });
+        };
+        /** What the turn shows so far, with the tool calls that failed marked as such. */
+        const turnSegments = () => markFailedToolSteps(messageSegments, turnCalls());
+        /**
+         * The same while a call of `waiting` waits for a person. Its calls without a result are not
+         * listed: they wait too. Another tool that started beside it still runs to its end.
+         */
+        const segmentsBeforeAsk = (waiting: string) =>
+          withoutUnfinishedToolSteps(
             messageSegments,
-            turnToolCalls.map(({ name, executionId }) => {
-              const key = toolOutcomeKey(name, executionId);
-              const index = seen.get(key) ?? 0;
-              seen.set(key, index + 1);
-              return { name, failed: toolOutcomes.get(key)?.[index]?.failed ?? false };
-            }),
+            turnCalls().map((call) => ({
+              ...call,
+              finished: call.finished || call.name !== waiting,
+            })),
           );
-        };
-        /** The same while a call waits for permission: it is not one of the finished steps. */
-        const segmentsBeforeAsk = (executionId: string) => {
-          const waiting = turnToolCalls.findLast((call) => call.executionId === executionId);
-          if (!waiting || pendingToolNames.includes(waiting.name)) return turnSegments();
-          return withoutWaitingToolStep(turnSegments(), waiting.name);
-        };
         // Terminal subagent rows are published as their own messages (not appended to
         // messageSegments). Treat that like tool/step durable activity so we do not invent
         // an empty-run "done." completion afterward.
@@ -3522,7 +3527,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(turnSegments(), runSecrets),
+                  ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
                   {
                     kind: "ask",
                     text: reason,
@@ -4307,7 +4312,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(segmentsBeforeAsk(executionId), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:
@@ -5499,7 +5504,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(turnSegments(), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
                 {
                   kind: "ask",
                   text: String(args.label ?? "Code"),
@@ -6639,6 +6644,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   }));
               if (replay.kind === "completed" && !recordedCommand) {
                 outcome.failed = toolResultError(replay.result) !== undefined;
+                outcome.finished = true;
                 return replay.result;
               }
               if (replay.kind === "uncertain" && !recordedCommand) {
@@ -6679,6 +6685,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               );
               chiefFailed = toolResultError(result) !== undefined;
               outcome.failed = chiefFailed;
+              outcome.finished = !isToolPauseResult(result);
               briefToolResults = appendBriefToolResult(briefToolResults, name, result, runSecrets);
               tracePoint(runId, "tool.finished", {
                 ...trace,
@@ -6692,6 +6699,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               return result;
             } catch (error) {
               outcome.failed = true;
+              outcome.finished = true;
               tracePoint(runId, "tool.finished", { ...trace, outcome: "failed" });
               throw error;
             } finally {
