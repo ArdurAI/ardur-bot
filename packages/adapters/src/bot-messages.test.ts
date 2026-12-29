@@ -42,6 +42,7 @@ function deps(
     /** Simulate a unique (threadId, clientNonce) race after both retries miss. */
     uniqueConflictOnCommit?: boolean;
     transactionConflictOnce?: boolean;
+    paused?: boolean;
   } = {},
 ) {
   const enqueue = vi.fn().mockResolvedValue(undefined);
@@ -54,6 +55,10 @@ function deps(
         : { blocks: options.hopBlocks ?? [] },
     );
   const tx = {
+    botCommunicationPolicy: {
+      createMany: vi.fn(),
+      findMany: vi.fn(async () => (options.paused ? [{ paused: true, enabled: true }] : [])),
+    },
     delegation: { update: vi.fn(async () => ({})) },
     delegationRoot: { findUnique: vi.fn().mockResolvedValue(null) },
     $queryRaw: vi.fn().mockResolvedValue([{ id: "thread" }]),
@@ -328,7 +333,7 @@ describe("messaging another bot", () => {
       { allowTerminalSource: true },
     );
     expect(sent.ok).toBe(true);
-    expect(harness.tx.$queryRaw).toHaveBeenCalledTimes(3);
+    expect(harness.tx.$queryRaw).toHaveBeenCalledTimes(4);
     expect(harness.tx.message.create).toHaveBeenLastCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -470,6 +475,30 @@ describe("messaging another bot", () => {
       { bot_id: "bot-target", message: "still working", intent: "status" },
     );
     expect(sent.ok).toBe(false);
+  });
+
+  it("starts nothing while team messages are paused", async () => {
+    const { deps: d, tx, enqueue } = deps({ paused: true });
+    const result = await messageBot(d, run, sender, { bot_id: "bot-target", message: "Hello" });
+    expect(result).toEqual({ ok: false, error: "Team messages are paused." });
+    expect(tx.botCommunicationPolicy.createMany).toHaveBeenCalledOnce();
+    expect(tx.message.create).not.toHaveBeenCalled();
+    expect(tx.run.create).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("still recognises a message sent before the pause", async () => {
+    const { deps: d, tx } = deps({
+      paused: true,
+      alreadyDelivered: { id: "message-1", runId: "run-2", blocks: [] },
+    });
+    const result = await messageBot(d, run, sender, {
+      bot_id: "bot-target",
+      message: "Hello",
+      deliveryKey: "call-1",
+    });
+    expect(result).toMatchObject({ ok: true, replayed: true, runId: "run-2" });
+    expect(tx.message.create).not.toHaveBeenCalled();
   });
 
   it("keeps a person-started chain going", async () => {
@@ -695,6 +724,33 @@ describe("automatic outcome return", () => {
       },
       data: { botOutcomeReturnedAt: expect.any(Date) },
     });
+  });
+
+  it("keeps an automatic result for later while team messages are paused", async () => {
+    const harness = deps({
+      paused: true,
+      hopBlocks: [
+        {
+          kind: "bot_message_received",
+          fromBotId: "bot-target",
+          fromBotName: "Coordinator",
+          text: "research this",
+          hop: 1,
+          intent: "request",
+          returnToMessageId: "message-request",
+        },
+      ],
+    });
+    const returned = await returnBotMessageOutcome(
+      harness.deps,
+      { ...run, sourceMessageId: "message-source" },
+      sender,
+      "The answer is 42.",
+    );
+    expect(returned).toBe(false);
+    expect(harness.tx.run.create).not.toHaveBeenCalled();
+    // Not marked as returned, so the job reconciler tries again.
+    expect(harness.deps.prisma.run.updateMany).not.toHaveBeenCalled();
   });
 
   it("still returns a final result after an interim status update", async () => {

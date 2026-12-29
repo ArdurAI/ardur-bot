@@ -407,15 +407,12 @@ export async function messageBot(
     committed = await withTransactionRetry(() =>
       deps.prisma.$transaction(async (tx) => {
         // All quota-sensitive senders take this lock before any bot, thread or root lock.
-        if (
-          goal &&
-          (await lockPeerTrafficPolicy(tx, {
-            spaceId: run.spaceId,
-            userId: run.userId,
-            groupId: goal.groupId,
-          }))
-        )
-          return { ok: false as const, error: "Team messages are paused." };
+        const paused = await lockPeerTrafficPolicy(tx, {
+          spaceId: run.spaceId,
+          userId: run.userId,
+          groupId,
+        });
+        if (goal && paused) return { ok: false as const, error: "Team messages are paused." };
         // Both sender and recipient foreign keys are used below. Bots precede
         // the optional goal group and all coordinator/recipient thread locks.
         await tx.$queryRaw`SELECT id FROM bots WHERE id IN (${run.botId}, ${target.id}) AND "spaceId" = ${run.spaceId} AND "userId" = ${run.userId} ORDER BY id FOR UPDATE`;
@@ -535,6 +532,11 @@ export async function messageBot(
             };
           }
         }
+
+        // Checked after a repeat of a sent message, which starts nothing. The automatic result
+        // of a run without a task card stays unreturned here, so the job reconciler sends it
+        // after the pause.
+        if (paused) return { ok: false as const, error: "Team messages are paused." };
 
         const senderStillRunning = await tx.run.findFirst({
           where: {
