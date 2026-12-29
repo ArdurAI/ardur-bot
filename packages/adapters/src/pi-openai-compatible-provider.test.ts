@@ -46,6 +46,15 @@ describe("model connect", () => {
     expect(secretValuesToRedact(parsed)).toEqual(["local-secret"]);
   });
 
+  it("does not treat a placeholder for a missing key as a secret", () => {
+    const values = (apiKey: string) =>
+      secretValuesToRedact({ kind: "openai_compatible", baseUrl: "http://127.0.0.1:8000", apiKey });
+    for (const word of ["none", "EMPTY", "ollama", " not-needed "])
+      expect(values(word)).toEqual([]);
+    expect(values("none-9f2c")).toEqual(["none-9f2c"]);
+    expect(secretValuesToRedact({ kind: "api_key", key: "none" })).toEqual(["none"]);
+  });
+
   it("keeps private http openai-compatible connects when an API key is set", () => {
     const plaintext = buildModelConnectPlaintext({
       provider: OPENAI_COMPATIBLE_PROVIDER_ID,

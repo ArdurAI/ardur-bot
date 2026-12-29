@@ -9319,9 +9319,11 @@ export async function resolveModelKey(
               });
             }
           : undefined,
-        redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-          (value): value is string => Boolean(value),
-        ),
+        // A sign-in can turn into another key than the saved one.
+        redact: [
+          ...secretValuesToRedact(resolved.secret),
+          ...(oauth && resolved.apiKey ? [resolved.apiKey] : []),
+        ],
       };
     });
   }
