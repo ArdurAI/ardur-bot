@@ -18,9 +18,11 @@ shared channel, count too.
 So use a separate bot for Slack. Give it its own computer, and connect only services the whole channel
 may use.
 
-**A bot acts without asking by default.** To review some actions first, open **Settings**, **Account**
-and, under **Advanced**, **Action confirmations**. There you can choose **Ask before sending external
-email** and **Ask before purchases**. The bot then waits until you answer in Ardur.
+**By default a bot uses its own tools, such as its computer, without asking.** Integrations and tool
+servers whose tools you have reviewed ask before they change something. Other connected services may not
+ask. To review more actions first, open **Settings**, **Account** and, under **Advanced**, **Action
+confirmations**. There you can choose **Ask before sending external email** and **Ask before purchases**.
+The bot then waits until you answer in Ardur.
 
 ## Set up a team bot
 
