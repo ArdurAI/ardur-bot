@@ -214,14 +214,19 @@ existing `AskCard` answers a particular run using its original approval record;
 the other participants continue. Mobile exposes authenticated read-only lists and
 horizontally paged results, including existing merge results.
 
+Each answer also appears in the current bot's chat as "Comparison, <bot>: completed."
+A comparison never waits for acceptance, and a finished one does not take a bot's place
+on the Team page.
+
 **Merge selected** first previews the selected merge bot's resolved pin. Confirmation
 creates one separate P2 run. Its input contains only the selected completed outputs,
-their source message/artifact ids, citations and provenance, plus the instruction
-to preserve disagreements. It gets no original task, ambient history or unselected
-outputs. The merge consumes the held reservation, or confirmation explicitly
-authorizes another reservation under the original root caps and deadline. A
-comparison has at most one merge. Rework of a comparison task is refused; a new
-comparison freezes a new task instead of silently revising this experiment.
+the name and model of the bot behind each one, their source message/artifact ids,
+citations and provenance, plus the instruction to preserve disagreements. It gets no
+original task, ambient history or unselected outputs. The merge consumes the held
+reservation, or confirmation explicitly authorizes another reservation under the
+original root caps and deadline. A comparison has at most one merge. Rework of a
+comparison task is refused; a new comparison freezes a new task instead of silently
+revising this experiment.
 
 `export.comparison` is the existing export router's versioned JSON path. It contains
 the frozen inputs, participants, output message/artifact ids and text, usage,

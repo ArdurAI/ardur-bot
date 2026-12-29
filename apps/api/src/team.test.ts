@@ -292,10 +292,18 @@ describe("team.board", () => {
             { status: { in: ["queued", "running", "cancel-requested"] } },
             {
               status: { in: ["completed", "failed", "cancelled"] },
+              comparisonId: null,
               createdAt: { gte: expect.any(Date) },
             },
           ],
         }),
+      }),
+    );
+    // A finished comparison never becomes a bot's card that waits for an OK.
+    expect(f.db.delegation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { spaceId: "space", userId: "owner", comparisonId: null },
+        distinct: ["actingBotId"],
       }),
     );
   });
