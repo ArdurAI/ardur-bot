@@ -75,7 +75,7 @@ ${EVIDENCE_CHECK_COMMAND}
 
 A bundle that passes prints VERIFIED_CHAIN_ONLY. This means the records were not changed after they were sealed with this key. Compare the key with one you trust to know whose records they are. A changed bundle prints "valid": false with the reason.
 
-If you see a list of commands such as "ardur pair" and "ardur send" instead, that is the tool that sends tasks to your bots, which is also called ardur. Activate the checker's environment again (the second line above) and repeat the command.
+If you see a list of commands such as "ardur pair" and "ardur send" instead, that is the tool that sends tasks to your bots, which is also called ardur. Go back to the folder where you created ardur-checker, activate it again (the second line above), then return to this folder and repeat the command.
 `,
     },
   ];
