@@ -21,7 +21,7 @@ vi.mock("../lib/rpc", () => ({
   rpc: {
     memory: api,
     me: async () => ({ spaceId: "space", userId: "user" }),
-    bots: { list: async () => [] },
+    bots: { list: async () => [{ id: "bot", name: "Scout" }] },
   },
 }));
 vi.mock("../lib/artifact-open", () => ({ downloadArtifactBytes: vi.fn() }));
@@ -130,6 +130,30 @@ describe("memory settings lifecycle views", () => {
         expectedRevision: 2,
       });
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ revision: 3 }));
+    });
+  });
+  it("names who wrote each revision instead of showing ids", async () => {
+    const revision = { ...doc, runId: null, model: null };
+    api.history.mockResolvedValue({
+      items: [
+        { ...revision, revision: 5, author: { kind: "user", userId: "user" } },
+        { ...revision, revision: 4, author: { kind: "runtime", userId: "user", botId: "bot" } },
+        { ...revision, revision: 3, author: { kind: "bot", userId: "user", botId: "gone" } },
+        { ...revision, revision: 2, author: { kind: "learning-loop", userId: "user" } },
+        { ...revision, revision: 1, author: { kind: "runtime", userId: "user" } },
+      ],
+      nextCursor: null,
+    });
+    await mounted(<MemoryHistory document={doc} onChange={vi.fn()} />, async (container) => {
+      const author = () => container.querySelector("dd")?.textContent;
+      const names = [];
+      for (const number of [5, 4, 3, 2, 1]) {
+        await act(async () => button(container, `Revision ${number}`).click());
+        names.push(author());
+      }
+      expect(names).toEqual(["You", "Scout", "Unknown bot", "Learning", "System"]);
+      expect(container.textContent).not.toContain("Run");
+      expect(container.textContent).not.toContain("Model");
     });
   });
   it("keeps a failed history fetch inline and retries without losing the surrounding screen", async () => {
