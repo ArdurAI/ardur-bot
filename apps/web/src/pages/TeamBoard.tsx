@@ -4,6 +4,7 @@ import {
   runtimeEffortLabel,
   sortTeamRows,
   TEAM_REFRESH_MS,
+  teamTaskGoal,
 } from "@ardurbot/core";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -420,6 +421,7 @@ export function TeamBoardRow({
 }
 function TeamStatus({ row, now }: { row: TeamRow; now: number }) {
   const { i18n, t } = useLingui();
+  const goal = teamTaskGoal(row);
   if (
     row.state !== "blocked" &&
     row.state !== "waiting-approval" &&
@@ -473,8 +475,18 @@ function TeamStatus({ row, now }: { row: TeamRow; now: number }) {
         </Trans>
       );
     case "completed":
-      return <Trans>Done — waiting for your OK</Trans>;
+      return (
+        <>
+          <Trans>Done — waiting for your OK</Trans>
+          {goal ? ` · ${goal}` : null}
+        </>
+      );
     case "accepted":
-      return <Trans>Accepted</Trans>;
+      return (
+        <>
+          <Trans>Accepted</Trans>
+          {goal ? ` · ${goal}` : null}
+        </>
+      );
   }
 }

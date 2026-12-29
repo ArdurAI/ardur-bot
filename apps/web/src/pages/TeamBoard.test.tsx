@@ -176,6 +176,72 @@ it("renders a board row with expansion, quiet completion and distinct native act
   node.remove();
 });
 
+it("names the task whose result waits for the owner", async () => {
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  const snapshot = {
+    pin: {
+      runtimeKind: "pi",
+      provider: "fixture",
+      modelId: "fixture",
+      effort: "high",
+      credentialId: "connection",
+      revision: 1,
+    },
+    computer: { id: "computer", kind: "test", mode: "team" },
+    destination: { host: "localhost", local: true },
+  };
+  const authority = { scopes: [], connectors: [] };
+  const budget = { tokens: 10_000, deadlineAt: "2026-09-26T18:00:00.000Z" };
+  const waiting = TeamRowSchema.parse({
+    ...row,
+    delegations: [
+      {
+        id: "handoff",
+        rootTaskId: "root",
+        parentRunId: "parent",
+        runId: "run",
+        requesterBotId: "chief",
+        actingBotId: "worker",
+        requesterName: "Chief",
+        actingName: "Reviewer",
+        kind: "message",
+        depth: 1,
+        hop: 1,
+        status: "completed",
+        snapshot,
+        authority,
+        differences: [],
+        budget,
+        createdAt: "2026-09-26T16:00:00.000Z",
+        completedAt: "2026-09-26T17:00:00.000Z",
+        acceptedAt: null,
+        card: {
+          goal: "Count the spoons",
+          requesterBotId: "chief",
+          workerBotId: "worker",
+          approvalBoundaries: authority,
+          snapshot,
+          budget,
+          artifacts: [],
+          timeline: [],
+        },
+      },
+    ],
+  });
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <TeamBoardRow row={waiting} refresh={async () => {}} />
+      </MemoryRouter>,
+    ),
+  );
+  expect(node.querySelector("summary")?.textContent).toContain(
+    "Done — waiting for your OK · Count the spoons",
+  );
+  await act(async () => root.unmount());
+});
+
 it("shows unknown and stale presence honestly, and returns from a peer conversation", async () => {
   const node = document.createElement("div");
   const root = createRoot(node);

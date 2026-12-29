@@ -77,3 +77,16 @@ it("names the provider on a blocked rate-limit card", () => {
   expect(text).not.toContain("Hermes");
   expect(text).not.toContain("{provider}");
 });
+
+describe("teamRowText for finished work", () => {
+  it("names the task that waits for the owner", () => {
+    const delegations = [
+      { id: "other", card: { goal: "Fold napkins" } },
+      { id: "handoff", card: { goal: "Count the spoons" } },
+    ] as unknown as TeamRow["delegations"];
+    expect(teamRowText({ ...blocked, state: "completed", delegations })).toBe(
+      "Done — waiting for your OK · Count the spoons",
+    );
+    expect(teamRowText({ ...blocked, state: "completed" })).toBe("Done — waiting for your OK");
+  });
+});
