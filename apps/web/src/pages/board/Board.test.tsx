@@ -874,3 +874,12 @@ it("offers Send only for bots that can reach the board, and says when none can",
   expect(nonePanel.textContent).not.toContain("Send to");
   expect(nonePanel.textContent).toContain("No bot here can reach this board's computer.");
 });
+it("tells the five new-item fields apart by their column", async () => {
+  const node = await render(<Board />);
+  const fields = [...node.querySelectorAll<HTMLInputElement>('input[placeholder="New item"]')];
+  expect(fields).toHaveLength(5);
+  const columns = fields.map(
+    (field) => node.querySelector(`[id="${field.getAttribute("aria-describedby")}"]`)?.textContent,
+  );
+  expect(columns).toEqual(["Ready", "In progress", "Blocked", "Deferred", "Done"]);
+});
