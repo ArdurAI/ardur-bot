@@ -324,6 +324,13 @@ describeJourneys("required product journeys", () => {
         });
         await switched(false);
         expect(await listed(third.id)).toEqual([]);
+        // Saving the choices for the server in the meantime sends "off" without the limit.
+        await rpc(app, cookie, "integrations/assign", {
+          connectionId: server.id,
+          revision: await toolRevision(server.id),
+          toolIds: [tool.name],
+          overrides: [{ botId: third.id, access: "none", toolIds: [] }],
+        });
         await switched(true);
         expect(await row()).toEqual({
           access: "custom",

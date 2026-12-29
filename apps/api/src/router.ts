@@ -330,7 +330,13 @@ import { sourceHostStatus } from "./host-status.js";
 import { createIdeChanges } from "./ide-changes.js";
 import { createIdeFiles } from "./ide-files.js";
 import { searchIntegrationCatalog } from "./integration-catalog.js";
-import { connectionDto, IntegrationConnections } from "./integration-connections.js";
+import {
+  connectionDto,
+  IntegrationConnections,
+  limitedToSomeTools,
+  switchServerOff,
+  switchServerOn,
+} from "./integration-connections.js";
 import { createLearningService } from "./learning.js";
 import { saveImportedServerCredentials } from "./local-import-credentials.js";
 import type { LocalImportRequests } from "./local-import-requests.js";
@@ -4706,7 +4712,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                   serverId: existing.id,
                   spaceId: context.actor.spaceId,
                   userId: context.actor.userId,
-                  access: "custom",
+                  ...limitedToSomeTools,
                 },
                 data: { needsReview: true, allowAllTools: false, allowedTools: [] },
               });
@@ -5030,36 +5036,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ]);
             if (!bot || !server) throw new IsolationError();
             const row = { botId: bot.id, serverId: server.id, ...actor };
-            if (input.enabled) {
-              // A bot that was limited to some tools comes back with that limit.
-              await tx.botMcpServer.updateMany({
-                where: {
-                  ...row,
-                  access: "none",
-                  OR: [{ needsReview: true }, { NOT: { allowedTools: { equals: [] } } }],
-                },
-                data: { access: "custom" },
-              });
-              await tx.botMcpServer.deleteMany({ where: { ...row, access: "none" } });
-            } else {
-              await tx.botMcpServer.updateMany({
-                where: { ...row, access: "inherit" },
-                data: { access: "none", needsReview: false, allowedTools: [] },
-              });
-              // "No tools" is a limit too; without this mark it would look like "no limit".
-              await tx.botMcpServer.updateMany({
-                where: { ...row, access: "custom", allowedTools: { equals: [] } },
-                data: { access: "none", needsReview: true },
-              });
-              await tx.botMcpServer.updateMany({
-                where: { ...row, access: "custom" },
-                data: { access: "none" },
-              });
-              await tx.botMcpServer.createMany({
-                data: [{ ...row, access: "none" }],
-                skipDuplicates: true,
-              });
-            }
+            if (input.enabled) await switchServerOn(tx, row);
+            else await switchServerOff(tx, row);
             return tx.botMcpServer.findMany({
               where: { botId: bot.id, ...actor },
               orderBy: { createdAt: "asc" },
