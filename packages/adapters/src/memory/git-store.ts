@@ -9,7 +9,7 @@ import type {
   MemoryDocumentStore,
   MemorySyncState,
 } from "@ardurbot/adapter-kit";
-import { MemoryAccessError } from "@ardurbot/adapter-kit";
+import { MemoryAccessError, MemoryRepositoryChangedError } from "@ardurbot/adapter-kit";
 import type { JournalDocument, MemoryJournal } from "@ardurbot/memory";
 import {
   assertMemorySafe,
@@ -121,6 +121,14 @@ class GitJournal implements MemoryJournal, GitSyncRepository {
     state.quarantined = true;
     state.status = "quarantined";
     await this.saveState(state);
+  }
+  /** Forgets a clone whose repository was rewritten. Its complete copy stays in quarantine. */
+  async startOver() {
+    if (!(await this.state()).quarantined) return;
+    await rm(this.transport.files.root, { recursive: true, force: true });
+    this.initialized = false;
+    this.placements.clear();
+    await this.transport.control.remove("state.json");
   }
   private async head(signal?: AbortSignal): Promise<string | null> {
     try {
@@ -482,8 +490,7 @@ class GitJournal implements MemoryJournal, GitSyncRepository {
           JSON.stringify(snapshot.documents.find((old) => old.id === doc.id)?.revisions),
       );
       if (changed.length) {
-        if (state.quarantined || access.recall)
-          throw new Error("Repository history changed. Review the saved copy before continuing.");
+        if (state.quarantined || access.recall) throw new MemoryRepositoryChangedError();
         for (const doc of documents)
           for (const revision of doc.revisions) {
             this.assertShared(revision);
@@ -598,6 +605,10 @@ export class GitDocumentStore extends JournalDocumentStore {
   startSession(access: MemoryAccess, deadlineMs?: number) {
     if (access.spaceId !== this.options.spaceId) throw new MemoryAccessError();
     return this.options.exclusive(() => pullGitMemory(this.gitJournal, access, deadlineMs));
+  }
+  startOver(access: MemoryAccess) {
+    if (access.spaceId !== this.options.spaceId) throw new MemoryAccessError();
+    return this.options.exclusive(() => this.gitJournal.startOver());
   }
   push(access: MemoryAccess) {
     if (access.spaceId !== this.options.spaceId) throw new MemoryAccessError();

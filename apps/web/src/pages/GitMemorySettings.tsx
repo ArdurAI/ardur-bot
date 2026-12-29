@@ -63,7 +63,7 @@ export function GitMemoryStatus() {
       : state?.status === "last-copy"
         ? t`Working from the last copy`
         : state?.status === "quarantined"
-          ? t`Repository history changed. Review the saved copy before continuing.`
+          ? t`Repository history changed, so shared notes can't be saved. Move memory to Built-in, review the repository, then connect it again.`
           : state?.status === "pending"
             ? t`Saved locally. Sync pending.`
             : null;
@@ -113,9 +113,9 @@ export function GitMemorySettings({
     settings.url?.startsWith("ssh:") ? "ssh" : "token",
   );
   const [credential, setCredential] = useState("");
-  const [preview, setPreview] = useState<(MemoryImportPreview & { connectionId: string }) | null>(
-    null,
-  );
+  const [preview, setPreview] = useState<
+    (MemoryImportPreview & { connectionId: string; newDocuments: number }) | null
+  >(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   function changed() {
@@ -272,6 +272,15 @@ export function GitMemorySettings({
               ? t`Shared recall will use proposed facts after merge.`
               : t`Shared documents will be published directly.`}
           </p>
+          {preview.newDocuments > 0 ? (
+            <p>
+              <Trans>
+                Documents with text the repository does not hold yet: {preview.newDocuments}. They
+                are written there with their full history, including the old text of deleted
+                documents.
+              </Trans>
+            </p>
+          ) : null}
           {preview.conflicts.map((conflict) => (
             <p key={conflict.id} className="text-destructive">
               <Trans>Conflict: {conflict.path}</Trans>

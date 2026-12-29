@@ -129,6 +129,14 @@ export class MemoryAccessError extends Error {
     super("This memory is not available to you.");
   }
 }
+export class MemoryRepositoryChangedError extends Error {
+  readonly code = "MEMORY_REPOSITORY_CHANGED";
+  constructor() {
+    super(
+      "Repository history changed, so shared notes can't be saved. Move memory to Built-in, review the repository, then connect it again.",
+    );
+  }
+}
 export class MemoryGenerationError extends Error {
   readonly code = "MEMORY_GENERATION";
   constructor() {
