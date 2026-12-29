@@ -114,14 +114,32 @@ export function sensitiveFilePath(value: string): boolean {
   return /(?:^|\/)\.env(?:[./]|$)/i.test(portable) || sensitiveCredentialDirectory(portable);
 }
 
-/** Where command-line tools keep a sign-in. Works for a folder as well as for the files in it. */
+/** Where command-line tools keep a sign-in: a file, or a folder with everything in it. */
+const SIGN_IN_PATHS = [
+  ".ssh",
+  ".aws",
+  ".kube",
+  ".gnupg",
+  ".azure",
+  ".config/gcloud",
+  ".config/gh/hosts.yml",
+  ".docker/config.json",
+  ".git-credentials",
+  ".netrc",
+  ".npmrc",
+  ".pgpass",
+  ".pypirc",
+  ".cargo/credentials",
+  ".cargo/credentials.toml",
+  ".codex/auth.json",
+  ".claude/.credentials.json",
+];
+
 export function signInFilePath(value: string): boolean {
-  const portable = value.replaceAll("\\", "/");
+  const path = `/${value.replaceAll("\\", "/")}/`.toLowerCase();
   return (
-    sensitiveCredentialDirectory(`${portable}/`) ||
-    /(?:^|\/)(?:\.azure|\.config\/gcloud|\.pypirc|\.cargo\/credentials(?:\.toml)?|\.codex\/auth\.json|\.claude\/\.credentials\.json)(?:\/|$)/i.test(
-      portable,
-    )
+    SIGN_IN_PATHS.some((entry) => path.includes(`/${entry}/`)) ||
+    /\/\.terraform\.d\/credentials[^/]*\//.test(path)
   );
 }
 
