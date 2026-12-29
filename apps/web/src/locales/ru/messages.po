@@ -9790,8 +9790,8 @@ msgstr "Это навсегда удалит все сообщения и ост
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
-msgid "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?"
-msgstr "Компьютер будет создан заново. Файлы в его домашней папке сохранятся; программы, установленные вне её, будут удалены. Продолжить?"
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "Компьютер будет создан заново. Файлы в его домашней папке сохранятся; всё остальное будет удалено. Продолжить?"
 
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"

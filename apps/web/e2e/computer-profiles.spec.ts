@@ -77,7 +77,7 @@ test("computer profiles require confirmation before replacement", async ({ page 
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText(
-    "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?",
+    "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
   );
   await captureScreenshot(page, testInfo, "computer-profile-confirmation");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();

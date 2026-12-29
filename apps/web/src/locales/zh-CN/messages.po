@@ -9790,8 +9790,8 @@ msgstr "将永久删除全部消息并停止当前工作。聊天仍可使用。
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
-msgid "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?"
-msgstr "这将重建计算机。其主目录中的文件会保留；安装在主目录之外的程序会被删除。是否继续？"
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "这将重建计算机。其主目录中的文件会保留；主目录之外的所有内容都会被删除。是否继续？"
 
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"

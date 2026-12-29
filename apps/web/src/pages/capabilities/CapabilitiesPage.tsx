@@ -207,8 +207,8 @@ export function CapabilitiesPage({
             </AlertDialogTitle>
             <AlertDialogDescription>
               <Trans>
-                This rebuilds the computer. Files in its home folder stay; programs installed
-                outside it are removed. Continue?
+                This rebuilds the computer. Files in its home folder stay; everything outside it is
+                removed. Continue?
               </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>

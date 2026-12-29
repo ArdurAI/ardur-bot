@@ -164,7 +164,7 @@ export default function Capabilities() {
                       Alert.alert(
                         t("Change computer"),
                         t(
-                          "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?",
+                          "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
                         ),
                         [
                           { text: t("Cancel"), style: "cancel" },

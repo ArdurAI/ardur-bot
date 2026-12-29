@@ -9790,8 +9790,8 @@ msgstr "모든 메시지를 영구적으로 삭제하고 진행 중인 작업을
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
-msgid "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?"
-msgstr "컴퓨터를 다시 만듭니다. 홈 폴더의 파일은 유지되고, 그 밖에 설치된 프로그램은 제거됩니다. 계속할까요?"
+msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
+msgstr "컴퓨터를 다시 만듭니다. 홈 폴더의 파일은 유지되고, 그 밖의 모든 항목은 제거됩니다. 계속할까요?"
 
 #: src/pages/shell/move-to-host.tsx
 msgid "This replaces the computer's files. Continue?"

@@ -447,7 +447,7 @@ export function ComputerProfile({
               {selection !== savedConnectionId
                 ? // biome-ignore format: one catalog sentence
                   t`This moves the computer from ${sourceLabel} to ${destinationLabel} and replaces its files. Continue?`
-                : t`This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?`}
+                : t`This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

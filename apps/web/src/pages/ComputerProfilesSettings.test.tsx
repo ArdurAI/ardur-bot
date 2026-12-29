@@ -92,7 +92,7 @@ it("does not request recreation until the profile confirmation is accepted", asy
     [...element.querySelectorAll("button")].find((entry) => entry.textContent === name)!;
   await act(async () => button("Apply").click());
   expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
-    "This rebuilds the computer. Files in its home folder stay; programs installed outside it are removed. Continue?",
+    "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?",
   );
   expect(api.configure).not.toHaveBeenCalled();
   await act(async () => button("Continue").click());
