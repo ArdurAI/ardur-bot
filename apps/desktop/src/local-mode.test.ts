@@ -139,6 +139,7 @@ describe("local mode start", () => {
       expect(guarded).toContain(path.join(root, "stack", ".env"));
       expect(guarded).toContain(path.join(root, "host-service", "host-service.enc"));
       expect(env.LOG_FORMAT).toBe("json");
+      expect(env.ARDURBOT_LOCAL_WORKER).toBe("true");
     }
     expect(port).not.toBe(5432);
     expect(port).not.toBe(5433);
@@ -910,6 +911,75 @@ describe("reset", () => {
         await vi.waitFor(() => expect(command).toBeGreaterThan(0));
         expect(alive(command)).toBe(true);
         await controller.resetData();
+        await vi.waitFor(
+          () => {
+            for (const pid of trackedPids) {
+              expect(alive(pid)).toBe(false);
+            }
+          },
+          { timeout: 5_000 },
+        );
+      } finally {
+        // Supervision would respawn a worker killed here; stop it before reaping.
+        await controller.stop().catch(() => {});
+        await reapFixtureProcesses(trackedPids);
+        for (const pid of trackedPids) {
+          expect(alive(pid)).toBe(false);
+        }
+      }
+    },
+  );
+
+  it.skipIf(psUnavailable !== null)(
+    `ends a bot command with a worker that is still busy when the app quits${psUnavailable ? ` (${psUnavailable})` : ""}`,
+    { timeout: 30_000 },
+    async (context) => {
+      const denied = psDeniedReason();
+      if (denied) {
+        context.skip(`Skipping: ${denied}`);
+        return;
+      }
+      const root = await userData();
+      const trackedPids = new Set<number>();
+      let command = 0;
+      const worker = [
+        'const { spawn } = require("node:child_process");',
+        // Like a bot command: its own process group, working in the data folder.
+        'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd: process.env.DATA_DIR, detached: true, stdio: "ignore" });',
+        'process.stdout.write("command " + child.pid + "\\n");',
+        // Still draining the run when the wait ends, as a worker with a long command is.
+        "process.on('SIGINT', () => undefined);",
+        "setInterval(() => {}, 1000);",
+      ].join("\n");
+      const controller = new LocalModeController(
+        harness(root, {
+          allocatePort: async () => 23456,
+          portAvailable: async () => true,
+          postgresFactory: () => runningPostgres(),
+          spawn: (_command, args, options) => {
+            if (!isWorker(args)) return fakeChild();
+            const child = spawn(process.execPath, ["-e", worker], options);
+            if (child.pid) {
+              trackedPids.add(child.pid);
+              fixturePids.add(child.pid);
+            }
+            child.stdout?.on("data", (chunk: Buffer) => {
+              const found = /command (\d+)/u.exec(chunk.toString());
+              if (found) {
+                command = Number(found[1]);
+                trackedPids.add(command);
+                fixturePids.add(command);
+              }
+            });
+            return child;
+          },
+        }),
+      );
+      try {
+        expect(await controller.start()).toMatchObject({ phase: "ready" });
+        await vi.waitFor(() => expect(command).toBeGreaterThan(0));
+        expect(alive(command)).toBe(true);
+        await controller.quit();
         await vi.waitFor(
           () => {
             for (const pid of trackedPids) {

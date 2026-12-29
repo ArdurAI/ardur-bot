@@ -57,6 +57,7 @@ import {
   reconcileCloudAgents,
   reconcileComputerUpdates,
   reconcileMemoryDelivery,
+  releaseRunsOfStoppedWorkers,
   resolveDeploymentModel,
   resolvePiSessionRoot,
   resolveSandboxProvider,
@@ -278,6 +279,19 @@ async function main() {
     messaging,
     cloudAgent,
   });
+  // The desktop app starts one worker on this machine. A run that a closed app left behind
+  // continues now instead of when its hold runs out.
+  // Never set this for workers in containers; releaseRunsOfStoppedWorkers says why.
+  if (env.ARDURBOT_LOCAL_WORKER === "true") {
+    try {
+      const runIds = await releaseRunsOfStoppedWorkers(prisma, { ownId: process.pid.toString() });
+      if (runIds.length) logger.info("runs of a stopped worker released", { runIds });
+    } catch (error) {
+      logger.warn("runs of a stopped worker keep their hold", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
   // graphile-worker run() connects through the shared pool. createPool already
   // retries connect() on 53300 a finite number of times. Keep retrying start
   // until Postgres has capacity: exhausting then returning from main().catch

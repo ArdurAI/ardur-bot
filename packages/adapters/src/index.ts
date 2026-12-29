@@ -177,6 +177,7 @@ export { SerenityMemoryProvider } from "./serenity-memory-provider.js";
 export * from "./skill-documents.js";
 export * from "./skill-tools.js";
 export * from "./smtp-email.js";
+export { releaseRunsOfStoppedWorkers } from "./stopped-worker-runs.js";
 export { SupermemoryMemoryProvider } from "./supermemory-memory-provider.js";
 export * from "./teaching-session.js";
 export * from "./team-chat-messaging.js";

@@ -935,8 +935,10 @@ export class LocalModeController {
     const child = this.children.get(service);
     this.children.delete(service);
     if (!child) return;
-    if (this.stopTrees) await this.endProcessTree(child);
-    else await signalChild(child, "SIGINT", STOP_TIMEOUT_MS);
+    // A worker still busy after the wait has a bot's command running. Ending only the worker
+    // would leave that command behind, so what is left of the tree ends with it.
+    if (this.stopTrees || !(await signalChild(child, "SIGINT", STOP_TIMEOUT_MS)))
+      await this.endProcessTree(child);
   }
 
   /**
@@ -1189,6 +1191,9 @@ function serviceEnvironment(
     ARDURBOT_SECRETS_FILE: path.join(settings.userDataDir, "secrets.env"),
     DATA_DIR: settings.dataDir,
     SANDBOX_PROVIDER: "desktop",
+    // Every worker of this database runs on this machine, so a new one can tell that the
+    // worker holding a run is gone.
+    ARDURBOT_LOCAL_WORKER: "true",
     ARDURBOT_HOST_ROOTS_FILE: localFoldersFile(settings.userDataDir),
     BETTER_AUTH_URL: settings.origin,
     WEB_ORIGIN: settings.origin,
@@ -1225,12 +1230,13 @@ function passwordlessDatabaseUrl(databaseUrl: string): string {
   return url.toString();
 }
 
+/** Signals a service and waits for it. False when it is still running after `timeoutMs`. */
 function signalChild(
   child: ChildProcess,
   signal: NodeJS.Signals,
   timeoutMs: number,
-): Promise<void> {
-  if (child.exitCode != null || child.signalCode != null) return Promise.resolve();
+): Promise<boolean> {
+  if (child.exitCode != null || child.signalCode != null) return Promise.resolve(true);
   const exited = new Promise<void>((resolve) => {
     child.once("exit", () => resolve());
   });
@@ -1244,13 +1250,10 @@ function signalChild(
     child.kill(signal);
   }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      resolve();
-    }, timeoutMs);
+    const timer = setTimeout(() => resolve(false), timeoutMs);
     void exited.then(() => {
       clearTimeout(timer);
-      resolve();
+      resolve(true);
     });
   });
 }
