@@ -76,6 +76,17 @@ describe("resumedTurnHistory", () => {
     expect(progress.length).toBeLessThan(1_000);
   });
 
+  it.each([
+    ["in one piece", encoded.repeat(4_000)],
+    ["in lines inside JSON", JSON.stringify(encoded.repeat(4_000).replace(/.{76}/g, "$&\n"))],
+  ])("leaves out a file of 20 megabytes %s", (_name, data) => {
+    expect(data.length).toBeGreaterThan(20_000_000);
+    const progress = resumedTurnHistory(
+      checkpoint({ runtimeState: [{ role: "user", content: [{ type: "document", data }] }] }),
+    ).at(-1)!.content;
+    expect(progress.length).toBeLessThan(1_000);
+  });
+
   it("keeps the words next to encoded output", () => {
     const content = `Output\n${wrapped}\nDone`;
     const progress = resumedTurnHistory(

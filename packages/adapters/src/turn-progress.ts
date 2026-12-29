@@ -78,10 +78,11 @@ function looksEncoded(data: string): boolean {
 /** Encoded files, also inside other text. Long output with ordinary words or short lines stays. */
 function withoutEncodedText(text: string): string {
   // Tool results are saved as JSON text, so their line breaks can be written as \n.
-  return text.replace(/(?:[\w+/=\r\n-]|\\+[rn])+/g, (part) => {
+  // One plain character set: alternatives in a repeated group run out of stack on a large file.
+  return text.replace(/[\w+/=\r\n\\-]+/g, (part) => {
     if (part.length < ENCODED_MIN_LENGTH) return part;
     // Lines at even places, the breaks between them at odd ones.
-    const pieces = part.split(/(\r?\n|(?:\\+r)?\\+n)/);
+    const pieces = part.split(/(\r?\n|(?:\\{1,8}r)?\\{1,8}n)/);
     const lines = pieces.filter((_, index) => index % 2 === 0);
     // Short lines at the start and the end are words next to the data, or the end of the data.
     const start = lines.findIndex((line) => line.length >= ENCODED_LINE_LENGTH);
