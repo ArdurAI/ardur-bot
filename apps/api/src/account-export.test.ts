@@ -326,7 +326,14 @@ it("leaves out the sign-ins of command-line tools, but keeps the owner's project
     ".terraform.d/credentials.tfrc.json",
     ".cargo/credentials.toml",
     ".codex/auth.json",
-    ".claude/.credentials.json",
+    ".tool/.credentials.json",
+    ".vault-token",
+    ".config/rclone/rclone.conf",
+    ".config/containers/auth.json",
+    ".local/share/keyrings/login.keyring",
+    ".my.cnf",
+    ".m2/settings.xml",
+    "bots/bot/.gradle/gradle.properties",
   ])
     expect(exportExclusion(path), path).toBe("Sign-in files of command-line tools");
   for (const path of [
@@ -343,6 +350,12 @@ it("leaves out the sign-ins of command-line tools, but keeps the owner's project
     ".codex/config.toml",
     ".cargo/config.toml",
     "docs/my.netrc.txt",
+    "project/.m2/settings.xml",
+    "bots/bot/project/.gradle/gradle.properties",
+    "project/gradle.properties",
+    ".config/rclone/notes.txt",
+    ".local/share/notes.txt",
+    ".bash_history",
   ])
     expect(exportExclusion(path), path).toBeNull();
 });

@@ -132,14 +132,52 @@ const SIGN_IN_PATHS = [
   ".cargo/credentials",
   ".cargo/credentials.toml",
   ".codex/auth.json",
-  ".claude/.credentials.json",
+  ".oci",
+  ".password-store",
+  ".snowflake",
+  ".config/.wrangler",
+  ".config/composer/auth.json",
+  ".config/containers/auth.json",
+  ".config/doctl/config.yaml",
+  ".config/git/credentials",
+  ".config/github-copilot",
+  ".config/glab-cli/config.yml",
+  ".config/helm/registry",
+  ".config/hub",
+  ".config/pypoetry/auth.toml",
+  ".config/rclone/rclone.conf",
+  ".config/sops/age",
+  ".config/stripe/config.toml",
+  ".local/share/com.vercel.cli/auth.json",
+  ".local/share/gem/credentials",
+  ".local/share/keyrings",
+  ".local/share/opencode/auth.json",
+  ".boto",
+  ".composer/auth.json",
+  ".credentials.json",
+  ".databrickscfg",
+  ".fly/config.yml",
+  ".gem/credentials",
+  ".gemini/oauth_creds.json",
+  ".huggingface/token",
+  ".kaggle/kaggle.json",
+  ".my.cnf",
+  ".mylogin.cnf",
+  ".netlify/config.json",
+  ".s3cfg",
+  ".terraformrc",
+  ".vault-token",
 ];
+/** The same, but only at the top of a home: projects keep ordinary files under these names. */
+const HOME_SIGN_IN_FILES =
+  /^\/(?:bots\/[^/]+\/)?\.(?:m2\/settings\.xml|gradle\/gradle\.properties)\/$/;
 
 export function signInFilePath(value: string): boolean {
   const path = `/${value.replaceAll("\\", "/")}/`.toLowerCase();
   return (
     SIGN_IN_PATHS.some((entry) => path.includes(`/${entry}/`)) ||
-    /\/\.terraform\.d\/credentials[^/]*\//.test(path)
+    /\/\.terraform\.d\/credentials[^/]*\//.test(path) ||
+    HOME_SIGN_IN_FILES.test(path)
   );
 }
 
