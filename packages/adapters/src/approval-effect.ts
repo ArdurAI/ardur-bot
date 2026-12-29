@@ -390,11 +390,12 @@ export const EARLIER_RESULT_NOTE =
 /**
  * A turn that goes on after an answer starts without its earlier tool results. Repeating an
  * action by accident must not run it twice, but the old result must not pass for a new one.
+ * The note comes first, because a long result is cut at its end.
  */
 export function earlierActionResult(result: unknown): unknown {
   return result && typeof result === "object" && !Array.isArray(result)
-    ? { ...result, note: EARLIER_RESULT_NOTE }
-    : { result, note: EARLIER_RESULT_NOTE };
+    ? Object.assign({ note: EARLIER_RESULT_NOTE }, result, { note: EARLIER_RESULT_NOTE })
+    : { note: EARLIER_RESULT_NOTE, result };
 }
 
 export type UncertainEffectResult = { error: string; uncertain: true };

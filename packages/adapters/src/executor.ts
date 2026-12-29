@@ -4335,7 +4335,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   return gate.result;
                 }
               } else {
-                return applied.effect.status === "completed" && !recoveringActiveTurn
+                return applied.effect.status === "completed"
                   ? earlierActionResult(gate.result)
                   : gate.result;
               }
