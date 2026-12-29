@@ -54,10 +54,13 @@ describe("resumedTurnHistory", () => {
     Array.from({ length: 60 }, (_, index) => createHash("sha512").update(`${index}`).digest()),
   ).toString("base64");
   const wrapped = encoded.repeat(10).replace(/.{76}/g, "$&\n");
+  // Silence in a recording is one repeated value.
+  const silence = Buffer.alloc(300_000, 0xff).toString("base64").replace(/.{76}/g, "$&\n");
   it.each([
     ["a document", { type: "document", source: { media_type: "application/pdf", data: picture } }],
     ["audio", { type: "audio", data: picture, mimeType: "audio/wav" }],
     ["a file inside text", { type: "text", text: `Saved as data:font/woff2;base64,${picture} ok` }],
+    ["a silent recording with line breaks", { type: "text", text: `Output\n${silence}\nDone` }],
     ["encoded output with line breaks", { type: "text", text: `Output\n${wrapped}\nDone` }],
     ["lines of 60", { type: "text", text: encoded.replace(/.{60}/g, "$&\n") }],
     ["lines of 64", { type: "text", text: encoded.replace(/.{64}/g, "$&\r\n") }],
@@ -136,6 +139,7 @@ describe("resumedTurnHistory", () => {
       "very many folder paths",
       `${"/srv/projects/2026-Reports/shared_files".repeat(3)}\n`.repeat(400),
     ],
+    ["many file hashes of one line length", `${"0a1b2c3d".repeat(8)}\n`.repeat(400)],
     ["separators", `${"=".repeat(80)}\n`.repeat(40)],
     ["digits", "0123456789".repeat(400)],
     ["a table inside JSON", JSON.stringify("Berlin\t2026\tOpen\tA1\n".repeat(200))],

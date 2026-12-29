@@ -66,8 +66,8 @@ const DATA_LEFT_OUT = "[encoded data left out]";
 const ENCODED_MIN_LENGTH = 2_000;
 /** From here on a part without spaces is too large to keep, whatever it is. */
 const ENCODED_MAX_LENGTH = 20_000;
-/** Encoders break lines at 60, 64 or 76 characters. */
-const ENCODED_LINE_LENGTH = 60;
+const ENCODED_LINE_LENGTHS = [60, 64, 72, 76];
+const ENCODED_LINE_LENGTH = ENCODED_LINE_LENGTHS[0]!;
 
 /** Base64 mixes capitals, small letters and digits. Paths, hashes, names and separators do not. */
 function looksEncoded(data: string): boolean {
@@ -78,6 +78,21 @@ function looksEncoded(data: string): boolean {
 function isEncoded(data: string): boolean {
   if (data.length < ENCODED_MIN_LENGTH) return false;
   return data.length >= ENCODED_MAX_LENGTH || looksEncoded(data);
+}
+
+/**
+ * A recording with long silences, for example, repeats one character and does not look encoded.
+ * Encoders break lines at a fixed length, only the last one may be shorter. Paths do not line up
+ * like that, and lists of hashes have only 0-9 and a-f.
+ */
+function isWrappedFile(lines: string[]): boolean {
+  const length = lines[0]!.length;
+  const last = lines.length - 1;
+  return (
+    ENCODED_LINE_LENGTHS.includes(length) &&
+    lines.every((line, index) => (index < last ? line.length === length : line.length <= length)) &&
+    lines.some((line) => /[^\da-f]/i.test(line))
+  );
 }
 
 /** How many characters at one end of a line can belong to encoded data. */
@@ -116,7 +131,9 @@ function withoutEncodedText(text: string): string {
     }
     // Many lines together may be a long list of hashes or paths, so size alone decides nothing here.
     const all = data.join("");
-    const encoded = all.length >= ENCODED_MIN_LENGTH && looksEncoded(all);
+    const encoded =
+      all.length >= ENCODED_MIN_LENGTH &&
+      (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isWrappedFile(data)));
     if (encoded) kept.push(withoutLongData(line.slice(0, line.length - tail)), DATA_LEFT_OUT);
     else if (data.length > 1)
       kept.push(
