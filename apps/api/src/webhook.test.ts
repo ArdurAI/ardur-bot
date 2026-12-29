@@ -331,6 +331,22 @@ describe("inbound webhook HTTP route", () => {
     );
   });
 
+  it("records the run in the history of the routine that the event starts", async () => {
+    const request = {
+      method: "POST",
+      headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ event: "ping" }),
+    };
+    const routines = [{ id: "routine-1", name: "Tea", prompt: "Make tea." }];
+    for (const [deps, routineId] of [
+      [createDeps({ routines }), "routine-1"],
+      [createDeps(), undefined],
+    ] as const) {
+      await mount(deps).request("/api/v1/bots/bot-1/webhook", request);
+      expect(deps.sendUserMessage).toHaveBeenCalledWith(expect.objectContaining({ routineId }));
+    }
+  });
+
   it("hashes idempotency keys into a fixed-length clientNonce", async () => {
     const deps = createDeps();
     const app = mount(deps);

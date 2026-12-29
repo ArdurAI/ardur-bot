@@ -2234,6 +2234,7 @@ describe("sendUserMessage", () => {
             prompt: "hello",
             ...{ origin: "human-typed", actorId: "forged-author" },
             trigger,
+            routineId: "routine-1",
             clientNonce: "nonce-1",
             linkMessageToRun: true,
           },
@@ -2244,6 +2245,7 @@ describe("sendUserMessage", () => {
       expect(tx.run.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
+            routineId: "routine-1",
             trigger,
             clientNonce: "send:message-1",
             sourceMessageId: "message-1",
