@@ -197,7 +197,8 @@ function redactApprovalArgument(value: string, secrets: string[], previous?: unk
     : redactApprovalText(value, secrets);
 }
 
-const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)`;
+/** Without the `;`, `|` or `&` that ends a command, so that two commands do not look like one. */
+const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+?(?=[;|&]{0,2}(?:\s|$)))`;
 const SECRET_FLAG = new RegExp(
   String.raw`(?<![\w-])(--?(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key))[\w-]+)(?:\s*=\s*|\s+)${VALUE}`,
   "gi",

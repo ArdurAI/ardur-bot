@@ -556,18 +556,34 @@ describe("arguments the card has no words for", () => {
       expect(performance.now() - start).toBeLessThan(1000);
     },
   );
-  it.each(["-u", "--token", "mysql", "sshpass -p", "authorization", "password", "<"])(
-    "reads %j with a very long rest quickly",
-    (start) => {
-      for (const rest of [" ", "\n", "<", "a"])
-        for (const options of [undefined, integration("Create an item.")]) {
-          const began = performance.now();
-          const text = start + rest.repeat(100_000);
-          buildApprovalAskBlock("effect", "tool", { command: text, title: text }, [], options);
-          expect(performance.now() - began).toBeLessThan(1000);
-        }
-    },
-  );
+  it.each([
+    "-u",
+    "-u ",
+    "--token",
+    "--token ",
+    "mysql",
+    "sshpass -p",
+    "authorization",
+    "password",
+    "<",
+  ])("reads %j with a very long rest quickly", (start) => {
+    for (const rest of [" ", "\n", "<", "a", ";", "a;"])
+      for (const options of [undefined, integration("Create an item.")]) {
+        const began = performance.now();
+        const text = start + rest.repeat(100_000);
+        buildApprovalAskBlock("effect", "tool", { command: text, title: text }, [], options);
+        expect(performance.now() - began).toBeLessThan(1000);
+      }
+  });
+  it("keeps the end of a command visible after a hidden value", () => {
+    const command = "a --password one; b -u me:two && c --token three|d;";
+    expect(buildApprovalAskBlock("effect", "shell", { command }, []).detail).toBe(
+      "command: a --password [redacted]; b -u [redacted] && c --token [redacted];",
+    );
+    expect(buildApprovalAskBlock("effect", "shell", { command: "a -u me:two; b" }, []).detail).toBe(
+      "command: a -u [redacted]; b",
+    );
+  });
   it("hides secrets in deeply nested values", () => {
     let args: Record<string, unknown> = {
       userPin: 4711,
