@@ -33,13 +33,17 @@ request numbers are in brackets.
 - Tasks handed to another bot can be accepted, sent back and stopped again (#433). A stopped task
   is shown as cancelled instead of failed (#434), and the Team page names the task that waits for
   your OK (#435).
-- A pause for the group or the space also holds handovers between bots (#436).
+- A pause for the group or the space also holds handovers between bots (#436) and the first task
+  of a new bot that another bot creates (#441).
 - A group can start a new goal after an accepted one, and each result gets its own notes (#429).
 - The bot's file tool accepts the file paths that the bot sees in its own shell (#427).
 - The model gets an explanation of every tool setting, so it guesses less (#428).
 - A bot's browser continues on the page that a click opened, and says why an action was refused
   (#431).
-- The name of a deleted skill can be used again, also by a learned change (#432, #437).
+- The name of a deleted skill can be used again, also by a learned change (#432, #437). When a
+  name is taken, the app says so (#440).
+- A word such as `none` in the key field of a local model no longer counts as a secret. Before,
+  it was hidden in answers, and skills that contain it were refused (#442).
 - The question before a computer change says what stays and what is removed (#438).
 - In the palette, the number beside a bot opens that bot (#439).
 - A board of up to 6 MB can be shown and exported. Before, the limit was 2 MB and the message
