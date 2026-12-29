@@ -119,6 +119,10 @@ leaves an incomplete audit and a conservative reservation, rather than repeating
 billed call. New evidence produces a new key. Review proposals carry a 30-day expiry. Approval, rejection, undo and explicit personal grants
 are available in the Learning inbox described below.
 
+Skills a bot learned follow the choice made for its memories when the bot is deleted. Kept skills
+move to the person's own list, switched off; otherwise they are deleted with the memories.
+Skills a person taught the bot with "Teach a task" belong to that bot and are deleted in both cases.
+
 The database migration moves existing PostgreSQL skill bodies into the revision journal and
 clears compatibility body columns. Other document locations migrate lazily through the selected
 store. Old message roles are not retroactively promoted to authenticated human origins.
