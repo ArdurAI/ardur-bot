@@ -2843,6 +2843,7 @@ msgstr ""
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/McpConfigEditor.tsx
+#: src/pages/customize/PluginsPage.tsx
 msgid "Could not complete this action."
 msgstr ""
 
@@ -9569,6 +9570,10 @@ msgstr "작업 공간을 저장할 수 없습니다."
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The workspace is too large to save."
 msgstr "작업 공간이 너무 커서 저장할 수 없습니다."
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "The ZIP is too large."
+msgstr ""
 
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx

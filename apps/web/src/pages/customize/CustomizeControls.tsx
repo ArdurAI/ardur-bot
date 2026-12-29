@@ -164,11 +164,14 @@ export function EmptyList() {
   const { t } = useLingui();
   return <p className="py-6 text-sm text-muted-foreground">{t`No items found.`}</p>;
 }
-export function PageError({ retry }: { retry(): void }) {
+/** `message` is the server's own reason, when it gave one. */
+export function PageError({ message, retry }: { message?: string; retry(): void }) {
   const { t } = useLingui();
   return (
     <div role="alert" className="flex items-center justify-between gap-2 text-sm">
-      <p className="text-destructive">{t`Could not complete this action.`}</p>
+      <p className="min-w-0 break-words text-destructive">
+        {message || t`Could not complete this action.`}
+      </p>
       <Button variant="outline" onClick={retry}>{t`Try again`}</Button>
     </div>
   );

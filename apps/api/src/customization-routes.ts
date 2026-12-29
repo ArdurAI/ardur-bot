@@ -8,6 +8,7 @@ import { uploadedBundle } from "./customization-files.js";
 import { createCustomizationPlugins } from "./customization-plugins.js";
 import { createCustomizationSkills, customizationCatalog } from "./customization-skills.js";
 import { createMcpSettings } from "./mcp-settings.js";
+import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
 
 export type RouterContext = {
@@ -83,22 +84,20 @@ export function createCustomizationRoutes(
         skills.remove(context.actor, input),
       ),
       import: authed.customizationSkills.import.handler(({ context, input }) =>
-        skills.import(
-          context.actor,
+        readableCheck(() =>
           input.files
             ? uploadedBundle(input.files)
             : readBundleZip(Buffer.from(input.zip!, "base64")),
-        ),
+        ).then((files) => skills.import(context.actor, files)),
       ),
       catalog: authed.customizationSkills.catalog.handler(() => customizationCatalog),
     },
     plugins: {
       list: authed.plugins.list.handler(({ context }) => plugins.list(context.actor)),
       addMarketplace: authed.plugins.addMarketplace.handler(({ context, input }) =>
-        plugins.addMarketplace(context.actor, {
-          url: input.url,
-          files: input.files ? uploadedBundle(input.files) : undefined,
-        }),
+        readableCheck(() => (input.files ? uploadedBundle(input.files) : undefined)).then((files) =>
+          plugins.addMarketplace(context.actor, { url: input.url, files }),
+        ),
       ),
       removeMarketplace: authed.plugins.removeMarketplace.handler(({ context, input }) =>
         plugins.removeMarketplace(context.actor, input.id),

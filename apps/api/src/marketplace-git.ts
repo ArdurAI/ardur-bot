@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { GitTransport, validateGitRemote } from "@ardurbot/adapters";
+import { GitOperationError, GitTransport, validateGitRemote } from "@ardurbot/adapters";
 import type { BundleFile } from "@ardurbot/contracts/bundles/files";
 import { bundlePath, validateBundleFiles } from "@ardurbot/contracts/bundles/files";
 
@@ -64,6 +64,12 @@ export async function fetchMarketplaceGit(
     }
     validateBundleFiles(files);
     return files;
+  } catch (error) {
+    if (error instanceof GitOperationError)
+      throw new Error(
+        "The repository could not be read. Check the address, and that the repository is public.",
+      );
+    throw error;
   } finally {
     await rm(root, { recursive: true, force: true });
   }
