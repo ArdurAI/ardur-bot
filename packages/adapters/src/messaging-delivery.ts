@@ -70,9 +70,14 @@ export async function mirrorMessagingOutbound(
 async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<void> {
   const run = await deps.prisma.run.findUnique({
     where: { id: runId },
-    include: { sourceMessage: true },
+    include: {
+      sourceMessage: true,
+      thread: { select: { externalConversation: { select: { id: true } } } },
+    },
   });
   if (!run || run.originDeviceGrantId) return;
+  // The team bot already answers where it was asked. A copy would show its owner every answer.
+  if (run.thread?.externalConversation) return;
 
   if (run.trigger === "messaging") {
     const sourceBlocks = (run.sourceMessage?.blocks ?? []) as MessageBlock[];
