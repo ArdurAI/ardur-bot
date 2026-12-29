@@ -92,6 +92,11 @@ request numbers are in brackets.
   Answers of the team bot are no longer copied to the private chat of that person (#483).
 - The run history of a routine also lists runs that a webhook, GitHub or a chat message started
   (#484).
+- In Slack, the answer of another bot that a team bot asked appears in the same thread (#487).
+- Before a bot moves to another computer, Ardur checks that the new one can start. If it cannot,
+  the bot keeps the computer it has; before, the old one was already gone (#485).
+- When a remote computer cannot be reached, Computers says whether the program is missing, the
+  sign-in was refused or the computer is not known yet (#486).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
