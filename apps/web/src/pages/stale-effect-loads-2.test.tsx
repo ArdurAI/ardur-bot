@@ -12,7 +12,7 @@ const rpc = vi.hoisted(() => ({
     servers: { tools: vi.fn(), list: vi.fn(), permissions: vi.fn() },
     assignments: { all: vi.fn(), replace: vi.fn() },
   },
-  integrations: { resourceTools: vi.fn(), searchResources: vi.fn() },
+  integrations: { resourceTools: vi.fn(), searchResources: vi.fn(), toolReview: vi.fn() },
   integrationSetup: { get: vi.fn() },
   capabilities: { settings: vi.fn(), configure: vi.fn() },
   artifacts: { uploaded: vi.fn() },
@@ -84,6 +84,11 @@ it.each(["assignments", "servers"])(
     rpc.mcp.servers.tools.mockImplementation(async ({ serverId }) => ({
       tools: [{ id: `get_${serverId}`, description: "Read item" }],
     }));
+    rpc.integrations.toolReview.mockImplementation(async ({ connectionId }) => ({
+      revision: 3,
+      manifest: { tools: [{ id: `get_${connectionId}`, description: "Read item" }] },
+      spaceAllowedTools: [`get_${connectionId}`],
+    }));
     rpc.mcp.assignments.all.mockResolvedValue(assignments);
     rpc.mcp.servers.list.mockResolvedValue(servers);
     const old = deferred<void>();
@@ -114,6 +119,7 @@ it.each(["assignments", "servers"])(
     await act(async () => button(container, "Save").click());
     expect(rpc.mcp.servers.permissions).toHaveBeenCalledExactlyOnceWith({
       serverId: "current",
+      revision: 3,
       toolIds: ["get_current"],
       overrides: [{ botId: "bot", access: "custom", toolIds: ["get_current"] }],
       spaceToolPolicies: { get_current: "allow" },

@@ -1307,6 +1307,8 @@ export const appContract = {
       .input(
         z.object({
           connectionId: Id,
+          /** The tools the person saw. A later change must be reviewed again. */
+          revision: z.number().int().nonnegative(),
           botIds: z.array(Id).max(500).optional(),
           overrides: z
             .array(
@@ -1355,6 +1357,8 @@ export const appContract = {
         .input(
           z.object({
             serverId: Id,
+            /** The tools the person saw. A later change must be reviewed again. */
+            revision: z.number().int().nonnegative(),
             botIds: z.array(Id).max(100).optional(),
             overrides: z
               .array(

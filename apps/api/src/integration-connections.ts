@@ -56,6 +56,7 @@ export function connectionDto(
     id: server.id,
     catalogId: server.catalogId ?? "",
     state: IntegrationStateSchema.parse(server.connectionState),
+    revision: server.revision,
     manifest: manifest.success ? manifest.data : null,
     needsReview,
     spaceAllowedTools: Array.isArray(server.spaceAllowedTools)
@@ -555,7 +556,9 @@ export class IntegrationConnections {
           return (
             !next ||
             (next.inputSchemaDigest === tool.inputSchemaDigest &&
-              next.description === tool.description)
+              next.description === tool.description &&
+              next.annotations?.readOnlyHint === tool.annotations?.readOnlyHint &&
+              next.annotations?.destructiveHint === tool.annotations?.destructiveHint)
           );
         });
       const keptAllowed = (Array.isArray(server.spaceAllowedTools) ? server.spaceAllowedTools : [])
@@ -780,6 +783,7 @@ export class IntegrationConnections {
     actor: Owner,
     input: {
       connectionId: string;
+      revision?: number;
       botIds?: string[];
       overrides?: Array<{
         botId: string;
@@ -809,9 +813,15 @@ export class IntegrationConnections {
           : Boolean(server.catalogId))
       )
         throw new IsolationError();
+      if (input.revision !== undefined && server.revision !== input.revision)
+        throw new ORPCError("CONFLICT", {
+          message: "Tools changed. Review them again before allowing access.",
+        });
       const manifest = IntegrationManifestSchema.safeParse(server.manifest);
       if (server.connectionState !== "connected" || !manifest.success)
-        throw new Error("Connect this integration before choosing tools.");
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Connect this integration before choosing tools.",
+        });
       const descriptor = server.catalogId ? integrationById(server.catalogId) : undefined;
       const constraints =
         input.resourceConstraints === undefined
@@ -832,7 +842,9 @@ export class IntegrationConnections {
           .map((tool) => tool.id),
       );
       if (input.toolIds.some((id) => !names.has(id)))
-        throw new Error("Review the available tools and try again.");
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Review the available tools and try again.",
+        });
       let spaceToolPolicies: SpaceToolPolicies | undefined;
       if (input.spaceToolPolicies !== undefined) {
         const member = await tx.spaceMember.findUnique({
@@ -877,7 +889,9 @@ export class IntegrationConnections {
             (override.access !== "custom" && override.toolIds.length > 0),
         )
       )
-        throw new Error("Review the available tools and try again.");
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Review the available tools and try again.",
+        });
       const candidates = await tx.bot.findMany({
         where: {
           id: { in: botIds },

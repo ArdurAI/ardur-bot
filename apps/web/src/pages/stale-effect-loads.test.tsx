@@ -198,6 +198,7 @@ it.each(["success", "failure"])(
           id,
           catalogId: "test",
           state: "connected",
+          revision: 1,
           needsReview: false,
           spaceToolPolicies: {},
           manifest: null,

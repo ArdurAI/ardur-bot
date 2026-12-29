@@ -114,6 +114,7 @@ it("keeps connection health while flagging space tools awaiting review", () => {
             id: "notes",
             catalogId: "notes",
             state: "connected",
+            revision: 1,
             spaceAllowedTools: [...spaceAllowedTools],
             needsReview,
             manifest: null,
