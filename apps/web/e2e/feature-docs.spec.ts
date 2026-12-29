@@ -465,9 +465,8 @@ test("integrations: inspect the catalog, tool access, and connection form", asyn
   await manage.getByRole("button", { name: "Review tools", exact: true }).first().click();
   const review = page.getByTestId("bot-tool-review");
   await expect(review.getByRole("checkbox", { name: "read_notes", exact: true })).toBeChecked();
-  await expect(
-    review.getByRole("checkbox", { name: "update_notes", exact: true }),
-  ).not.toBeChecked();
+  // Already allowed for the space, so the review starts with it.
+  await expect(review.getByRole("checkbox", { name: "update_notes", exact: true })).toBeChecked();
   await capture(page, "docs-integrations-review");
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);

@@ -620,7 +620,7 @@ export function McpServersOverlay({
                         {server.transport === "stdio" ? <McpDiagnostics server={server} /> : null}
                         <div className="mt-3 flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] text-muted-foreground">
-                            <Trans>Agents:</Trans>
+                            <Trans>Bots:</Trans>
                           </span>
                           {bots.map((bot) => {
                             const assigned =
@@ -676,6 +676,12 @@ export function McpServersOverlay({
                               <Button
                                 type="button"
                                 size="sm"
+                                variant={
+                                  server.connectionState === "connected" &&
+                                  server.oauthStatus === "none"
+                                    ? "outline"
+                                    : "default"
+                                }
                                 disabled={oauthPending === server.id}
                                 onClick={() => void connectOAuth(server)}
                               >

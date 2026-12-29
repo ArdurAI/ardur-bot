@@ -28,6 +28,8 @@ export function McpToolReview({
 }) {
   const { t } = useLingui();
   const controlId = useId();
+  // The caller's copy can be from before the server was connected.
+  const [current, setCurrent] = useState(server);
   const [manifest, setManifest] = useState<IntegrationManifest | null>(null);
   const [overrides, setOverrides] = useState<
     Array<{
@@ -55,12 +57,12 @@ export function McpToolReview({
     try {
       const manifest = await rpc.mcp.servers.tools({ serverId: server.id });
       if (revision !== loadRevision.current) return;
-      const current = (await rpc.mcp.assignments.all()).filter(
+      const assigned = (await rpc.mcp.assignments.all()).filter(
         (entry) => entry.serverId === server.id,
       );
       if (revision !== loadRevision.current) return;
       setOverrides(
-        current.map((entry) => ({
+        assigned.map((entry) => ({
           botId: entry.botId,
           access: entry.access,
           toolIds: entry.allowedTools,
@@ -69,6 +71,7 @@ export function McpToolReview({
       );
       const latest = (await rpc.mcp.servers.list()).find((entry) => entry.id === server.id);
       if (revision !== loadRevision.current) return;
+      if (latest) setCurrent(latest);
       setToolIds(latest?.spaceAllowedTools ?? []);
       setSpaceToolPolicies(latest?.spaceToolPolicies ?? {});
       setSavedPolicies(latest?.spaceToolPolicies ?? {});
@@ -145,6 +148,7 @@ export function McpToolReview({
           {bots.map((bot) => {
             const override = overrides.find((entry) => entry.botId === bot.id);
             const removed = override?.access === "none";
+            const needsReview = integrationToolsNeedReview(current, override);
             return (
               <div key={bot.id} className="space-y-2">
                 <label
@@ -162,16 +166,12 @@ export function McpToolReview({
                     }
                   />
                   {bot.name}
-                  {!removed && server.connectionState === "connected" ? (
-                    <span>
-                      {integrationToolsNeedReview(server, override)
-                        ? t`Connected · tools need review`
-                        : t`Connected`}
-                    </span>
+                  {!removed && manifest && current.connectionState === "connected" ? (
+                    <span>{needsReview ? t`Connected · tools need review` : t`Connected`}</span>
                   ) : null}
                   {removed ? <span className="text-muted-foreground">{t`Removed`}</span> : null}
                 </label>
-                {!removed && integrationToolsNeedReview(server, override) ? (
+                {!removed && manifest && needsReview ? (
                   <Button onClick={() => setReviewBotId(bot.id)}>{t`Review tools`}</Button>
                 ) : null}
                 {!removed && manifest ? (

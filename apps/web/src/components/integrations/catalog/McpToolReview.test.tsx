@@ -183,3 +183,39 @@ it.each(["connected", "needs-sign-in", "discovery-failed"] as const)(
     }
   },
 );
+
+it("shows the state the server has now, not the one from before it was connected", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const before = {
+    id: "server",
+    connectionState: "unknown",
+    needsReview: false,
+    spaceAllowedTools: [],
+    spaceToolPolicies: {},
+  } as unknown as McpServer;
+  api.all.mockResolvedValue([]);
+  api.list.mockResolvedValue([
+    { ...before, connectionState: "connected", spaceAllowedTools: ["get_item"] },
+  ]);
+  api.tools.mockResolvedValue({
+    tools: [{ id: "get_item", description: "Read an item", inputSchemaDigest: "a".repeat(64) }],
+  });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(
+      <McpToolReview
+        server={before}
+        bots={[{ id: "bot", name: "Helper" } as Bot]}
+        assignments={{}}
+        onClose={vi.fn()}
+        onSaved={vi.fn(async () => undefined)}
+      />,
+    ),
+  );
+  expect(node.querySelector("label")!.textContent).toBe("HelperConnected");
+  expect([...node.querySelectorAll("button")].map((button) => button.textContent)).not.toContain(
+    "Review tools",
+  );
+  await act(async () => root.unmount());
+});
