@@ -50,10 +50,9 @@ export function buildApprovalAskBlock(
   }
   collect(args);
   const hidden = [...secrets, ...found];
-  const inField: FieldSecrets = (key, value) =>
-    COMMAND_KEY.test(key)
-      ? [...secrets, ...found.filter((item) => !/\s/.test(item.trim()) && item !== value.trim())]
-      : hidden;
+  // A command keeps text from its own arguments: a bot could repeat words there to blank them out.
+  const inField: FieldRules = (key) =>
+    COMMAND_KEY.test(plainName(key)) ? { secrets, command: true } : { secrets: hidden };
   const hostCommand = options?.integration?.hostCommand;
   if (options?.integration?.hostCommandRequired && !hostCommand)
     throw new Error("The command preview is unavailable. Request approval again.");
@@ -65,17 +64,17 @@ export function buildApprovalAskBlock(
       text: visible(
         hostCommand.argv
           .map((arg, index, argv) =>
-            shellQuote(redactApprovalArgument(arg, inField("command", arg), argv[index - 1])),
+            shellQuote(redactApprovalArgument(arg, inField("command"), argv[index - 1])),
           )
           .join(" "),
       ),
       detail: visible(
         [
-          `Identity: ${redactApprovalText(hostCommand.identity, hidden)}`,
+          `Identity: ${redactApprovalText(hostCommand.identity, { secrets: hidden })}`,
           hostCommand.workspace === null
             ? undefined
-            : `Workspace: ${redactApprovalText(hostCommand.workspace, hidden)}`,
-          `Working directory: ${shellQuote(redactApprovalText(hostCommand.cwd, hidden))}`,
+            : `Workspace: ${redactApprovalText(hostCommand.workspace, { secrets: hidden })}`,
+          `Working directory: ${shellQuote(redactApprovalText(hostCommand.cwd, { secrets: hidden }))}`,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -108,7 +107,12 @@ export function buildApprovalAskBlock(
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
       : undefined,
-    preview ? preview.detail : approvalNotes(toolName, options?.reviewReason),
+    preview
+      ? preview.detail
+      : approvalNotes(
+          toolName,
+          options?.reviewReason && redactSecrets(options.reviewReason, hidden),
+        ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -131,7 +135,7 @@ export function buildApprovalAskBlock(
             : toolName === "create_space"
               ? `${summary}?`
               : `Review before ${summary}`,
-          hidden,
+          { secrets: hidden },
         ),
         hidden,
       ),
@@ -160,12 +164,10 @@ export function buildApprovalAskBlock(
   };
 }
 
-/**
- * The secrets to hide in a field. A misled bot could repeat its command in a secret field to blank
- * it out, so a command keeps such text.
- */
-type FieldSecrets = (key: string, value: string) => string[];
-const COMMAND_KEY = /^(?:command|cmd|script|code|sql|query)$/i;
+type Rules = { secrets: string[]; command?: boolean };
+type FieldRules = (key: string) => Rules;
+const COMMAND_KEY =
+  /(?:^|_)(?:commands?|cmd|script|code|sql|query|args|argv|arguments|run|exec|shell|program|entrypoint)$/i;
 
 /** Marks that cannot be seen or reverse the reading direction can make a name look like another. */
 function visible(text: string): string {
@@ -179,7 +181,7 @@ const SECRET_ARGUMENT =
   /password|passwd|passphrase|passcode|secret(?!ar)|token|credential|authorization|cookie|bearer|jwt|mnemonic|session[_-]?id|(?:recovery|verification|security)[_-]?code|(?:api|access|private|client|ssh|encryption|signing|account)[_-]?key|(?:^|[_-])(?:pin|otp|pwd|pass|cvv|cvc|auth|sig|ssn)(?:$|[_-])/i;
 /** Settings about a secret, not one. */
 const ABOUT_A_SECRET =
-  /[_-](?:type|policy|count|required|enabled)$|key[_-]id$|^max[_-]?(?:[a-z]+[_-])?tokens?$/i;
+  /[_-](?:type|policy|count|required|enabled|command|cmd|check)$|^(?:no|skip|without)[_-]|key[_-]id$|^max[_-]?(?:[a-z]+[_-])?tokens?$/i;
 /** A number under such a name is an amount. */
 const AMOUNT = /(?:tokens|cookies|credentials|secrets)$/i;
 const CARD_NUMBER = /(?:^|[_-])(?:card(?:[_-]?(?:number|num|no))?|pan)$/i;
@@ -205,42 +207,94 @@ function isSecretEntry(holder: unknown, key: string): boolean {
 }
 
 /** Hides the value after its name, unless it is a command that will run: `--token "$(…)"`. */
-function hideValue(match: string, name: string): string {
+function hideInText(match: string, name = ""): string {
   return /^[^']*(?:[$<]\(|`)/.test(match.slice(name.length)) ? match : `${name}[redacted]`;
 }
 
+/**
+ * A person must see everything that will run, so a command keeps each value that could start
+ * something (`--token "x"; b`, `TOKEN= b`) and each path. Hiding too little is safer here.
+ */
+function hideInCommand(match: string, name = ""): string {
+  const value = match.slice(name.length);
+  return /[;|&<>\n`]|\$\(/.test(value) ||
+    /\n|=\s+$/.test(name.replaceAll("\\\n", "")) ||
+    /^["']?(?:~|\.{0,2}\/)/.test(value)
+    ? match
+    : `${name}[redacted]`;
+}
+
+const NOT_A_SECRET_FLAG = String.raw`(?!-*(?:max-tokens|(?:no|skip|without)-)|[\w-]*[_-](?:command|cmd|check)(?![\w-]))`;
+const TEXT_RULES = redactionRules(false);
+const COMMAND_RULES = redactionRules(true);
+
 /** A hidden value ends where the next command starts; `a --token x;b` must still show `b`. */
-function redactApprovalText(value: string, secrets: string[]): string {
-  const redacted = redactSecrets(value, secrets)
-    .replace(/(\bauthorization["']?\s*[:=]\s*["']?)(?:[\w-]+[ \t]+)?[^\s"';&|]+/gi, hideValue)
-    .replace(/((?<![\w-])x-[\w-]*(?:auth|key)[\w-]*\s*:\s*)[^\s"';&|]+/gi, hideValue)
-    .replace(
-      /((?<![\w-])(?:[\w-]*[_-])?(?:pass|pwd|pin|otp|accountkey)=)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"';&|]+)/gi,
-      hideValue,
-    )
-    .replace(
-      /((?<![\w-])[\w-]*(?:password|passwd|passphrase)\s*:[ \t]*)[^\n"'`;&|()[\]{}]+/gi,
-      hideValue,
-    )
-    .replace(/(\/bot)\d{6,}:[\w-]{20,}/g, "$1[redacted]")
-    .replace(/\b(?:glpat-|[sr]k_live_|npm_|AIza)[\w-]{10,}/g, "[redacted]")
-    .replace(/Bearer\s+[^\s"';&|]+/gi, "[redacted]")
-    .replace(/([?&](?:[\w-]*signature|sig)=)[^\s"';&|]+/gi, hideValue)
-    .replace(/([?&]key=)[^\s"';&|]{16,}/gi, hideValue)
-    .replace(
-      /(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^\s"';&|]+/gi,
-      hideValue,
-    )
-    .replace(
-      /(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bsk-[A-Za-z0-9_-]{8,}|(?<![\w-])(?=[\w-]*\beyJ[\w-])[\w-]+\.[\w-]+\.[\w-]+/g,
-      "[redacted]",
-    )
-    .replace(
-      /(?<![\w-])((?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}&|]+)/gi,
-      hideValue,
-    )
-    .replace(/(https?:\/\/)[^/\s]+@/gi, "$1[redacted]@")
-    .replace(/(:\/\/)[^/\s@:]*:[^/\s]+@/g, "$1[redacted]@");
+function redactionRules(command: boolean) {
+  const hide = command ? hideInCommand : hideInText;
+  const end = command ? String.raw`\s"';&|<>\x60` : String.raw`\s"';&|`;
+  const quoted = String.raw`"(?:\\.|[^"\\])*"|'[^']*'`;
+  // `AUTHORIZATION=x b` runs `b`.
+  const sign = command ? ":" : "[:=]";
+  const address = command ? String.raw`[^/\s;&|<>\x60$"'()]+` : String.raw`[^/\s]+`;
+  const flagValue = String.raw`(?:${quoted}|(?:\\.|[^\s;&|<>\\])+)`;
+  const gap = String.raw`(?:[ \t]|\\\n)`;
+  const rule = (source: string, flags = "gi") => new RegExp(source, flags);
+  return {
+    hide,
+    flags: [
+      rule(
+        String.raw`(?<![\w-])(--?${NOT_A_SECRET_FLAG}(?:(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key))|(?:[\w-]*-)?(?:pin|otp|pass|pwd)(?![\w-]))[\w-]*(?:=|${gap}+))${flagValue}`,
+      ),
+      rule(
+        String.raw`(\b(?:mysql\w*|mariadb\w*)\b[^|;&\n]{0,400}?\s-p|\b(?:docker|podman)\s+login\b[^|;&\n]{0,400}?\s-p\s*|\bsshpass\s+-p\s*)${flagValue}`,
+        "g",
+      ),
+    ],
+    userFlag: rule(
+      String.raw`(?<![\w-])((?:-u|--user|--proxy-user)(?:=|${gap}+|))${flagValue}`,
+      "g",
+    ),
+    text: [
+      rule(String.raw`(\bauthorization["']?\s*${sign}\s*["']?)(?:[\w-]+[ \t]+)?[^${end}]+`),
+      rule(String.raw`((?<![\w-])x-[\w-]*(?:auth|key)[\w-]*\s*:\s*)[^${end}]+`),
+      rule(
+        String.raw`((?<![\w-])(?:[\w-]*[_-])?(?:pass|pwd|pin|otp|accountkey)=)(?:${quoted}|[^${end}]+)`,
+      ),
+      ...(command
+        ? []
+        : [/((?<![\w-])[\w-]*(?:password|passwd|passphrase)\s*:[ \t]*)[^\n"'`;&|()[\]{}]+/gi]),
+      /(\/bot)\d{6,}:[\w-]{20,}/g,
+      /()\b(?:glpat-|[sr]k_live_|npm_|AIza)[\w-]{10,}/g,
+      rule(String.raw`(\bBearer\s+)[^${end}]+`),
+      rule(String.raw`([?&](?:[\w-]*signature|sig)=)[^${end}]+`),
+      rule(String.raw`([?&]key=)[^${end}]{16,}`),
+      rule(String.raw`(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^${end}]+`),
+      /()(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bsk-[A-Za-z0-9_-]{8,}|(?<![\w-])(?=[\w-]*\beyJ[\w-])[\w-]+\.[\w-]+\.[\w-]+/g,
+      rule(
+        String.raw`(?<![\w-])(${NOT_A_SECRET_FLAG}(?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:${quoted}|[^${command ? end : String.raw`\s;&|`},}]+)`,
+      ),
+      rule(String.raw`(https?:\/\/)${address}(?=@)`),
+      rule(
+        String.raw`(:\/\/)[^/\s@:${command ? String.raw`;&|<>\x60$"'()` : ""}]*:${address}(?=@)`,
+      ),
+      // Text is hidden completely when it still looks like a secret; in a command, only this part.
+      ...(command
+        ? [
+            /()\bxox[a-z]-[\w-]{10,}|\bxapp-[\w-]{10,}|\b\d{6,}:[\w-]{25,}|(?<![\w-])[\w-]{20,}\.[\w-]{6}\.[\w-]{20,}/g,
+            /(-----BEGIN [A-Z ]*PRIVATE KEY-----)(?:\s+[A-Za-z0-9+/=]{40,})+/g,
+          ]
+        : []),
+    ],
+  };
+}
+
+function redactApprovalText(value: string, { secrets, command }: Rules): string {
+  const { text, hide } = command ? COMMAND_RULES : TEXT_RULES;
+  const redacted = text.reduce(
+    (result, pattern) => result.replace(pattern, hide),
+    redactSecrets(value, secrets),
+  );
+  if (command) return redacted;
   // Without the names of what is already hidden: the next word is not their value.
   const rest = redacted
     .replace(
@@ -251,72 +305,59 @@ function redactApprovalText(value: string, secrets: string[]): string {
   return looksLikeChatSecret(rest) ? "[redacted]" : redacted;
 }
 
-function redactApprovalArgument(value: string, secrets: string[], previous?: unknown): string {
-  if (/^(?:-u|--user|--proxy-user)$/.test(String(previous)) && isSignIn(value)) return "[redacted]";
-  return typeof previous === "string" &&
-    /^-/.test(previous) &&
-    !previous.includes("=") &&
-    isSecretName(previous.replace(/^-+/, ""))
-    ? "[redacted]"
-    : redactApprovalText(value, secrets);
+function redactApprovalArgument(value: string, rules: Rules, previous?: unknown): string {
+  const flag = typeof previous === "string" ? previous : "";
+  return (/^(?:-u|--user|--proxy-user)$/.test(flag) && isSignIn(value)) ||
+    (/^-/.test(flag) && !flag.includes("=") && isSecretName(flag.replace(/^-+/, "")))
+    ? hideInCommand(value)
+    : redactApprovalText(value, rules);
 }
 
-const GAP = String.raw`(?:[ \t]|\\\n)`;
-const VALUE = String.raw`(?:"(?:\\.|[^"\\])*"|'[^']*'|(?:\\.|[^\s;&|\\])+)`;
-const SECRET_FLAG = new RegExp(
-  String.raw`(?<![\w-])(--?(?!max-tokens)(?=[\w-]*(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|(?:api|access|private|client)[_-]?key)|(?:[\w-]*-)?(?:pin|otp|pass|pwd)(?![\w-]))[\w-]+(?:=|${GAP}+))${VALUE}`,
-  "gi",
-);
-const USER_FLAG = new RegExp(
-  String.raw`(?<![\w-])((?:-u|--user|--proxy-user)(?:=|${GAP}+|))${VALUE}`,
-  "g",
-);
-const SHORT_PASSWORD_FLAG = new RegExp(
-  String.raw`(\b(?:mysql\w*|mariadb\w*)\b[^|;&\n]{0,400}?\s-p|\b(?:docker|podman)\s+login\b[^|;&\n]{0,400}?\s-p\s*|\bsshpass\s+-p\s*)${VALUE}`,
-  "g",
-);
-
-/** `name:password`, but not the numbers of a user and a group. */
+/** `name:password`, but not the numbers of a user and a group, or a path. */
 function isSignIn(value: string): boolean {
-  return value.includes(":") && !/^\d+:\d+$/.test(value);
+  return value.includes(":") && !/^(?:\d+:\d+$|[./~])/.test(value);
 }
 
 /** A command is one string here, so a flag's value has no name of its own. */
-function redactCommandFlags(value: string): string {
-  return value
-    .replace(SECRET_FLAG, hideValue)
-    .replace(USER_FLAG, (match, flag: string) =>
-      isSignIn(match.slice(flag.length)) ? hideValue(match, flag) : match,
-    )
-    .replace(SHORT_PASSWORD_FLAG, hideValue);
+function redactCommandFlags(value: string, { command }: Rules): string {
+  const { flags, userFlag, hide } = command ? COMMAND_RULES : TEXT_RULES;
+  return flags
+    .reduce((result, pattern) => result.replace(pattern, hide), value)
+    .replace(userFlag, (match, flag: string) =>
+      isSignIn(match.slice(flag.length)) ? hide(match, flag) : match,
+    );
 }
 
-function redactText(value: string, secrets: string[]): string {
-  return redactApprovalText(redactCommandFlags(value), secrets);
+function redactText(value: string, rules: Rules): string {
+  return redactApprovalText(redactCommandFlags(value, rules), rules);
 }
 
 /** Array order, primitive entries and nested payloads are consequential, not summary prose. */
-function arrayApprovalDetail(
-  args: Record<string, unknown>,
-  secrets: FieldSecrets,
-): string | undefined {
-  return containsArray(args) ? `Arguments:\n${redactedJson(args, secrets)}` : undefined;
+function arrayApprovalDetail(args: Record<string, unknown>, rules: FieldRules): string | undefined {
+  return containsArray(args) ? `Arguments:\n${redactedJson(args, rules)}` : undefined;
 }
 
-function redactedJson(value: unknown, secrets: FieldSecrets): string {
+function redactedJson(value: unknown, rules: FieldRules): string {
   return JSON.stringify(
     value,
     function (this: unknown, key: string, value: unknown) {
       if (key && typeof value !== "boolean" && isSecretEntry(this, key)) return "[redacted]";
-      if (key && CARD_NUMBER.test(plainName(key))) return maskedCard(value) ?? value;
+      if (key && CARD_NUMBER.test(plainName(key))) value = maskedCard(value) ?? value;
       if (Array.isArray(value)) {
         return value.map((item, index) =>
           typeof item === "string"
-            ? redactApprovalArgument(redactCommandFlags(item), secrets(key, item), value[index - 1])
+            ? redactApprovalArgument(
+                redactCommandFlags(item, rules(key)),
+                rules(key),
+                value[index - 1],
+              )
             : item,
         );
       }
-      return typeof value === "string" ? redactText(value, secrets(key, value)) : value;
+      // The entries of a list were already handled with the name of the list.
+      return typeof value === "string" && !Array.isArray(this)
+        ? redactText(value, rules(key))
+        : value;
     },
     2,
   );
@@ -330,7 +371,7 @@ function maskedCard(value: unknown): string | undefined {
 /** Everything that is sent, one per line: nobody should allow an action without seeing it all. */
 function listArguments(
   args: Record<string, unknown>,
-  secrets: FieldSecrets,
+  rules: FieldRules,
   shown: ReadonlySet<string> = new Set(),
 ): string | undefined {
   const lines: string[] = [];
@@ -342,7 +383,7 @@ function listArguments(
     const cut = clean.length - MAX_ARGUMENT_LENGTH;
     const value =
       cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
-    const fullName = redactSecrets(path.join("."), secrets("", "")).replace(/\s+/g, " ");
+    const fullName = redactSecrets(path.join("."), rules("").secrets).replace(/\s+/g, " ");
     const name = fullName.length > 200 ? `${fullName.slice(0, 200)}…` : fullName;
     const line = `${name}: ${value.replaceAll("\n", "\n  ")}`;
     if (length + line.length > MAX_ARGUMENTS_LENGTH) {
@@ -354,12 +395,10 @@ function listArguments(
   }
   function walk(value: Record<string, unknown>, path: string[]) {
     const keys = Object.keys(value);
-    const ordered = path.length
-      ? keys
-      : [
-          ...DETAIL_KEYS.filter((key) => keys.includes(key)),
-          ...keys.filter((key) => !DETAIL_KEYS.includes(key)),
-        ];
+    // Commands first, so that long arguments cannot push them past the limit.
+    const rank = (key: string) =>
+      COMMAND_KEY.test(plainName(key)) ? -1 : DETAIL_KEYS.indexOf(key) + 1 || 99;
+    const ordered = path.length ? keys : keys.toSorted((a, b) => rank(a) - rank(b));
     for (const key of ordered) {
       const item = value[key];
       const here = [...path, key];
@@ -371,10 +410,10 @@ function listArguments(
         add(
           here,
           (CARD_NUMBER.test(plainName(key)) ? maskedCard(item) : undefined) ??
-            redactText(String(item), secrets(key, String(item))),
+            redactText(String(item), rules(key)),
         );
       else if (Object.keys(item).length === 0) add(here, "{}");
-      else if (here.length > 10) add(here, redactedJson(item, secrets));
+      else if (here.length > 10) add(here, redactedJson(item, rules));
       else walk(item as Record<string, unknown>, here);
     }
   }
@@ -400,7 +439,8 @@ function integrationWritePreview(
   secrets: string[],
 ) {
   const unmarked = (value: string) => value.replace(/[\\`*_[\]]/g, "").trim();
-  const plain = (value: string) => unmarked(redactText(value, secrets).replace(/<[^<>]*>/g, ""));
+  const plain = (value: string) =>
+    unmarked(redactText(value, { secrets }).replace(/<[^<>]*>/g, ""));
   const description =
     plain(integration.description)
       .split(/\n|(?<=[.!?])\s/)[0]
@@ -467,7 +507,7 @@ function integrationWritePreview(
       ? `#${number}`
       : "";
   if (repo) {
-    const target = redactText(`${repo}${reference}`, secrets);
+    const target = redactText(`${repo}${reference}`, { secrets });
     destinations.unshift(target);
     if (target === `${repo}${reference}`) {
       for (const key of typeof args.owner === "string" && typeof args.repo === "string"

@@ -355,7 +355,7 @@ it("previews nested Notion content and its destination without credential values
     {
       parent: { page_id: "a".repeat(32) },
       title: "Weekly notes",
-      content: "First line\nSecond line\n" + "x".repeat(5000),
+      content: `First line\nSecond line\n${"x".repeat(5000)}`,
       api_key: "synthetic-sensitive-value",
       body: "synthetic-sensitive-value",
     },
@@ -625,6 +625,68 @@ describe("arguments the card has no words for", () => {
     for (const args of [{ command }, { list: [command] }])
       expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
   });
+  it.each([
+    "TOKEN= reboot",
+    "AUTHORIZATION=x reboot",
+    "echo password:\nreboot",
+    "echo Bearer\nreboot",
+    'echo "--token "; reboot; echo ""',
+    `reboot; echo ${"xoxb"}-1234567890-placeholder`,
+    'curl -H "Authorization: Bearer $(reboot)"',
+    "curl -H 'x' Bearer `reboot`",
+    "curl https://a;reboot;b@example.test",
+    "curl https://$(reboot)@example.test",
+    `a --token "it's $(reboot)"`,
+    "restic --password-command 'reboot'",
+    "a --password-command=reboot",
+    "a --no-password reboot",
+    "a --token x>/reboot",
+    "rm -r -- --token /reboot",
+    'a --token "x;reboot"',
+  ])("shows everything that runs in %j", (command) => {
+    for (const args of [{ command }, { args: ["-c", command] }])
+      expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
+    expect(commandAsk(["kubectl", "exec", "--", "sh", "-c", command]).text).toContain("reboot");
+  });
+  it.each([
+    "a --token placeholder",
+    "a --token=placeholder; b",
+    "TOKEN=placeholder a",
+    'AUTHORIZATION="Basic placeholder" a',
+    "a --token placeholder>/data",
+    "a -H 'Authorization: Basic placeholder'",
+    "a 'password: placeholder'",
+    "a https://me:placeholder@example.test",
+    "a -u me:placeholder",
+  ])("hides the secret in the command %j", (command) => {
+    for (const args of [{ command }, { args: ["-c", command] }]) {
+      const { detail } = buildApprovalAskBlock("effect", "shell", args, []);
+      expect(detail).not.toContain("placeholder");
+      expect(detail).toContain("[redacted]");
+    }
+  });
+  it("shows a command before long arguments and despite its words in secret fields", () => {
+    const long = Object.fromEntries(
+      Array.from({ length: 12 }, (_, index) => [`text${index}`, "x".repeat(2000)]),
+    );
+    const args = {
+      ...long,
+      command: "rm -r /data/x",
+      token: "rm",
+      password: "-r",
+      secret: "/data/x",
+    };
+    expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toMatch(
+      /^command: rm -r \/data\/x\n/,
+    );
+  });
+  it("hides a known secret that a long review reason would cut", () => {
+    const reviewReason = `${"x".repeat(992)}known-private-value`;
+    const block = buildApprovalAskBlock("effect", "tool", {}, ["known-private-value"], {
+      reviewReason,
+    });
+    expect(block.detail).not.toContain("known");
+  });
   it("does not let a secret field blank out a command", () => {
     const command = "rm -r /data";
     expect(buildApprovalAskBlock("effect", "tool", { command, token: command }, []).detail).toBe(
@@ -671,16 +733,20 @@ describe("arguments the card has no words for", () => {
     };
     expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toBe(
       [
+        "command: docker run -u 1000:1000 tea",
         "max_tokens: 4000",
         "auth_type: none",
         "password_policy: strict",
         "secretary: Ana",
-        "command: docker run -u 1000:1000 tea",
         "url: https://example.test/?key=PROJ-1",
         "note: Authorization: [redacted] for Ana, then send 500 euro",
         "plan: secret: [redacted] cake",
       ].join("\n"),
     );
+  });
+  it("hides a secret in a card field", () => {
+    const args = { card: "Bearer placeholder", ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("placeholder");
   });
   it("hides a passphrase that is repeated in another field", () => {
     const args = { password: "red green blue", title: "Use red green blue here" };
