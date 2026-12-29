@@ -14,7 +14,7 @@ import {
 } from "@ardurbot/contracts";
 import { isReadPolicyTool, parseSkillMd, redactLearningText } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
-import { IsolationError, lockLearningProposal } from "@ardurbot/db";
+import { IsolationError, lockLearningProposal, setApprovalRule } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import type { MemoryOperationContext, MemoryService } from "@ardurbot/memory";
 import { boardItemUnchanged, isFinalPendingCloseError } from "./board/pending-close.js";
@@ -680,18 +680,13 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
           !isReadPolicyTool(proposal.policyTool)
         )
           throw new Error("Approve a read-only policy for one bot explicitly.");
-        const match = {
+        const rule = await setApprovalRule(tx, {
           spaceId: actor.spaceId,
           createdByUserId: actor.userId,
           effect: "always_allow",
           matchKind: "tool",
           matchValue: proposal.policyTool,
-          scopeKey: `bot:${proposal.scope.botId}`,
-        };
-        const rule = await tx.actionApprovalRule.upsert({
-          where: { spaceId_createdByUserId_effect_matchKind_matchValue_scopeKey: match },
-          create: { ...match, botId: proposal.scope.botId },
-          update: {},
+          botId: proposal.scope.botId,
         });
         proposal.policyRuleId = rule.id;
         proposal.status = "applied";
