@@ -41,6 +41,7 @@ export function CompactWorkRecord({
   const headerTitle = expanded ? undefined : currentTitle;
   // The status icons are visual only, so the name carries the outcome too.
   const title = currentTitle?.trim() ?? "";
+  const failedLabel = (title: string) => t`Failed: ${title}`;
   const accessibleName =
     status === "working"
       ? title
@@ -48,7 +49,7 @@ export function CompactWorkRecord({
         : t`Working`
       : status === "failed"
         ? title
-          ? t`Failed: ${title}`
+          ? failedLabel(title)
           : t`Failed`
         : status === "interrupted"
           ? title
@@ -144,7 +145,7 @@ export function CompactWorkRecord({
                   {m.evidence.outcome === "pending" ? (
                     <Trans>running</Trans>
                   ) : failedTools ? (
-                    t`Failed: ${failedTools}`
+                    failedLabel(failedTools)
                   ) : m.evidence.durationMs ? (
                     `${(m.evidence.durationMs / 1000).toFixed(1)}s`
                   ) : (
