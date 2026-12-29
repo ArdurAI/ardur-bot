@@ -264,18 +264,27 @@ export async function wakeMessageRoutines(
  * message-routine wakes reuse the personal-line approval boundary:
  * linked identity for DMs; approved channel member when we have membership
  * state; otherwise a linked identity so public-channel strangers cannot start
- * active routines.
+ * active routines. Someone linked to a bot in another space is a stranger to the
+ * team bot's routines, which run in its own space.
  */
 export async function teamChatSenderCanWakeMessageRoutines(
   deps: Pick<MessagingInboundDeps, "prisma">,
   event: MessagingInboundMessage,
+  teamBotId: string,
 ): Promise<boolean> {
   if (event.senderIsBot) return false;
 
   const linkedIdentity = await deps.prisma.messagingIdentity.findUnique({
     where: { provider_address: { provider: event.provider, address: event.from } },
-    select: { id: true },
+    select: { spaceId: true },
   });
+  if (linkedIdentity) {
+    const teamBot = await deps.prisma.bot.findUnique({
+      where: { id: teamBotId },
+      select: { spaceId: true },
+    });
+    if (teamBot?.spaceId !== linkedIdentity.spaceId) return false;
+  }
 
   if (event.isDirect) return Boolean(linkedIdentity);
 

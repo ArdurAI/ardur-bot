@@ -876,7 +876,9 @@ export async function createApp(
       // A link code is for the app. The bot must not read it as a message.
       if (event.isDirect && (await tryRedeemLinkCode(inboundDeps, event, env.teamChatBotId)))
         return;
-      const canWake = await teamChatSenderCanWakeMessageRoutines(inboundDeps, event);
+      const canWake =
+        env.teamChatBotId !== undefined &&
+        (await teamChatSenderCanWakeMessageRoutines(inboundDeps, event, env.teamChatBotId));
       if (!canWake) {
         await bridge.receive(mapped);
         return;
