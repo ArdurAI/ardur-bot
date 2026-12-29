@@ -15,6 +15,12 @@ request numbers are in brackets.
 
 ### Fixed
 
+- The Windows app opens. A path that Windows did not accept and the database's text encoding
+  stopped it at its first or second start (#410).
+- The desktop app starts its services in the system's root folder, so a settings file in the
+  folder you opened the app from is no longer read (#412).
+- A server without bot computers keeps its chats open and says why a computer cannot start.
+  Bots made before a provider was set up get it when the server restarts (#409).
 - Desktop app: the packaged app includes the provider sign-in flows and Amazon Bedrock (#362,
   #368).
 - A bot's computer starts on macOS shared folders, and when its home holds read-only files or
@@ -30,11 +36,18 @@ request numbers are in brackets.
   web and phone (#378, #379, #383).
 - Goals: linking a finished goal to a board item says why it is refused (#391).
 - The composer says when a file type is not supported (#377).
+- Narrow screens: a side panel leaves room for the chat, and the Theme label and the IDE header
+  fit (#397, #398, #399).
+- The workspace panel says when a bot has no routines, and New group on the phone says when the
+  bot list could not be loaded (#395, #400).
 - Command line: `ardur --version`, `--help` after any command, and both ids in `runs show` and
   `tasks show` (#376, #380).
 
 ### Added
 
+- Board: download an export (#401).
+- A downloaded evidence bundle says how to install the checker and what a pass looks like (#413).
+- Ten help pages that the app links to are part of the website (#404).
 - Licence files travel with every package: `LICENSE` and `NOTICE` in the desktop app, the
   updater image and the computer image; a licence report for the web app; and third-party
   notices for the packages inside the desktop service bundles. The desktop build stops on a
@@ -47,17 +60,21 @@ request numbers are in brackets.
 
 - The web app starts in English instead of following the browser's language, because the other
   eight languages are only partly translated. Pick one in Settings, General; a language you
-  already picked is kept.
+  already picked is kept (#402).
+- A Windows app that does not install, open and uninstall stops a release (#414).
+- On Debian and Ubuntu the package installs its licence where the system expects it (#405).
 - The mobile app no longer names another project's Expo account; a preview or production build
   needs your own (#372).
 - The old marketing website folder is removed; the site under `site/` is the website (#382).
 - Sample names in the product and in tests are neutral (#370, #381).
 - The README and the self-host guide match what exists: Podman and Kubernetes computers are
-  available, and the Compose guide has no separate image build step (#385, #392).
+  available, and the Compose guide has no separate image build step (#385, #392). The guide
+  also lists every secret the stack needs and what the Board needs on a server (#396, #407).
 
 ### Security
 
 - Dependency updates for published advisories (#319, #361).
+- `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
 
