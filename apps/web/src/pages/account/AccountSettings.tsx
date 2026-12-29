@@ -12,6 +12,7 @@ import {
   Button,
   Switch,
 } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { SettingsGroup, SettingsRow } from "../../components/SettingsRow";
@@ -209,7 +210,7 @@ export function AccountSettings({
                 aria-label={t`Copy Space ID`}
                 onClick={() =>
                   void perform(async () => {
-                    await navigator.clipboard.writeText(account.spaceId);
+                    await copyText(account.spaceId);
                     setCopied(true);
                   })
                 }

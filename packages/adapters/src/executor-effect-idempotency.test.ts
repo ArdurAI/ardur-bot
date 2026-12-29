@@ -30,6 +30,7 @@ import {
 import { createLogger, createTestSink, installLogger } from "@ardurbot/logging";
 import type { MemoryService } from "@ardurbot/memory";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EARLIER_RESULT_NOTE } from "./approval-effect.js";
 import type * as AutoReviewModule from "./auto-review.js";
 import { parseBeadsItem } from "./board/beads.js";
 import { reconcileBoardOutcomes } from "./board/reconcile.js";
@@ -1112,7 +1113,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toEqual({ ok: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("replays the same logical effect when restart assigns a new tool-call id", async () => {
@@ -1145,7 +1146,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toEqual({ ok: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("executes the same tool twice in one run when args differ but the provider id is reused", async () => {
@@ -1194,7 +1195,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("replays a legacy scoped key that included the provider tool-call id", async () => {
@@ -1226,7 +1227,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 
   it("does not reuse an incomplete legacy effect when the request differs", async () => {
@@ -1310,7 +1311,7 @@ describe("mutating tool effect idempotency keys", () => {
 
     expect(f.memoryCommit).not.toHaveBeenCalled();
     expect(f.effects).toHaveLength(1);
-    expect(f.results[0]).toEqual({ ok: true, legacy: true });
+    expect(f.results[0]).toEqual({ ok: true, legacy: true, note: EARLIER_RESULT_NOTE });
   });
 });
 

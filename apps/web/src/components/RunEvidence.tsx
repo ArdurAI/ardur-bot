@@ -14,6 +14,7 @@ import {
   DropdownMenuItem,
   Input,
 } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
@@ -197,7 +198,7 @@ export function EvidenceIdentityDetails({
     setError(null);
     setCopied(false);
     try {
-      await navigator.clipboard.writeText(shownIdentity!.fingerprint);
+      await copyText(shownIdentity!.fingerprint);
       setCopied(true);
     } catch {
       setError("copy");

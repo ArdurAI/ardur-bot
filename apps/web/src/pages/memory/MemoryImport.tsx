@@ -1,6 +1,7 @@
 import type { LearningProposal } from "@ardurbot/contracts";
 import { errorDataCode } from "@ardurbot/contracts";
 import { Button, Textarea } from "@ardurbot/ui-web";
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useRef, useState } from "react";
 import { SettingsRow } from "../../components/SettingsRow";
@@ -27,7 +28,7 @@ export function MemoryImport({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(MEMORY_IMPORT_PROMPT);
+      await copyText(MEMORY_IMPORT_PROMPT);
       setCopied(true);
       setError(null);
     } catch {

@@ -68,3 +68,54 @@ it("returns the warning from both status and toggle responses while keeping the 
   }
   expect(prisma.userModelCredential.findFirst).not.toHaveBeenCalled();
 });
+
+it.each([
+  { connected: true, checkerAvailable: true },
+  { connected: false, checkerAvailable: false },
+])(
+  "follows the bot's own model when connected = $connected",
+  async ({ connected, checkerAvailable }) => {
+    for (const name of [
+      "ARDURBOT_AUTO_REVIEW_PROVIDER",
+      "ARDURBOT_AUTO_REVIEW_MODEL",
+      "ARDURBOT_LOCAL_MODELS",
+      "OPENROUTER_API_KEY",
+      "ANTHROPIC_API_KEY",
+      "PI_DEFAULT_PROVIDER",
+      "PI_DEFAULT_MODEL",
+    ])
+      vi.stubEnv(name, "");
+    const credential = { id: "connection", provider: "openai-compatible", userId: "owner" };
+    const prisma = {
+      actionAutoReviewPreference: { findUnique: vi.fn(async () => ({ enabled: true })) },
+      userModelCredential: { findFirst: vi.fn(async () => null) },
+      spaceModelPreference: {
+        findFirst: vi.fn(async () =>
+          connected ? { credential, modelId: "fixture-model", isDefault: true } : null,
+        ),
+      },
+      deploymentSettings: { findUnique: vi.fn(async () => null) },
+    };
+    const actor: Actor = {
+      userId: "owner",
+      spaceId: "space",
+      email: "owner@example.test",
+      isDeploymentOwner: true,
+    };
+    const handler = new RPCHandler(
+      createRouter({
+        prisma,
+        env: { webOrigin: "https://app.example.test" },
+      } as unknown as RouterDeps),
+    );
+    const { response } = await handler.handle(
+      new Request("https://app.example.test/rpc/autoReview/get", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+    expect(await response?.json()).toEqual({ json: { enabled: true, checkerAvailable } });
+  },
+);

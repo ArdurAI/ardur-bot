@@ -10,11 +10,14 @@ export type ApprovalPausedToolResult = AgentToolExecutionResult & { terminate: t
 export interface ApprovedEffectReplay {
   kind: string;
   request: unknown;
+  /** The key of the approved record, so a repeat of one action finds its own approval. */
+  idempotencyKey?: string;
 }
 
 export interface ApprovedEffectReplayQueue {
   nextToolName(): string | undefined;
   nextRequest(): unknown;
+  nextKey(): string | undefined;
   take(toolName: string): unknown;
   assertDrained(): void;
 }
@@ -31,6 +34,9 @@ export function createApprovedEffectReplayQueue(
     },
     nextRequest() {
       return pending[0]?.request;
+    },
+    nextKey() {
+      return pending[0]?.idempotencyKey;
     },
     take(toolName) {
       const next = pending[0];
@@ -376,6 +382,20 @@ export function resolveDuplicateEffectGate(
     return { action: "paused" };
   }
   return { action: "uncertain", toolName };
+}
+
+export const EARLIER_RESULT_NOTE =
+  "This action already ran earlier in this turn and was not run again. This is the result from that time, so it can be out of date. Call it once more only if it has to run again.";
+
+/**
+ * A turn that goes on after an answer starts without its earlier tool results. Repeating an
+ * action by accident must not run it twice, but the old result must not pass for a new one.
+ * The note comes first, because a long result is cut at its end.
+ */
+export function earlierActionResult(result: unknown): unknown {
+  return result && typeof result === "object" && !Array.isArray(result)
+    ? Object.assign({ note: EARLIER_RESULT_NOTE }, result, { note: EARLIER_RESULT_NOTE })
+    : { note: EARLIER_RESULT_NOTE, result };
 }
 
 export type UncertainEffectResult = { error: string; uncertain: true };
