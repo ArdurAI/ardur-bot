@@ -92,11 +92,19 @@ request numbers are in brackets.
   Answers of the team bot are no longer copied to the private chat of that person (#483).
 - The run history of a routine also lists runs that a webhook, GitHub or a chat message started
   (#484).
-- In Slack, the answer of another bot that a team bot asked appears in the same thread (#487).
+- In Slack, the answer of another bot that a team bot asked appears under the question, also when
+  others write in the channel in the meantime (#487).
+- In Slack, a mention is answered whichever way Slack reports it first (#489), starts only one task
+  on a paired account (#491), and is not held up by many waiting messages from other programs
+  (#488).
+- A bot that repeats `@channel` in Slack no longer alerts everybody (#494).
+- A new help page explains how to use a bot in Slack (#492).
 - Before a bot moves to another computer, Ardur checks that the new one can start. If it cannot,
-  the bot keeps the computer it has; before, the old one was already gone (#485).
+  the bot keeps the computer it has; before, the old one was already gone (#485). An update on the
+  built-in Docker engine downloads the new image first, for the same reason (#493).
 - When a remote computer cannot be reached, Computers says whether the program is missing, the
-  sign-in was refused or the computer is not known yet (#486).
+  sign-in was refused, or the computer's key is unknown or has changed (#486).
+- The setup window of the desktop app no longer loses a very early press on Continue (#490).
 - When a computer cannot be added, the message names the field or the program to check (#471).
 - A message that could not be sent goes back into the box. Before, it was lost (#473).
 - When the connection drops, the web app and the phone app say what did not work instead of
