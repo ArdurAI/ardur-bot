@@ -1440,6 +1440,7 @@ export function parametersFor(tool: ConnectorTool) {
   const builtin = builtinParameters(tool);
   if (builtin) describeFields(builtin.properties, tool.inputSchema.properties);
   const schema = builtin ?? safeJsonSchemaParameters(tool);
+  if (JSON.stringify(schema).length > DESCRIBED_PARAMETERS_LIMIT) removeDescriptions(schema);
   // Type.Union (top-level oneOf/anyOf) serializes without type/properties, and
   // Anthropic rejects a root union, so it is flattened into one object schema.
   // Re-wrap only when needed so Type.Object schemas keep TypeBox Kind metadata.
@@ -1450,13 +1451,29 @@ export function parametersFor(tool: ConnectorTool) {
 }
 
 const FIELD_DESCRIPTION_LIMIT = 1000;
+/** Definitions are sent with every request, so a tool with hundreds of settings goes without. */
+const DESCRIBED_PARAMETERS_LIMIT = 20_000;
 
 /** What a setting means and which unit it takes is often only in its description. */
 function describe<T extends object>(field: T, spec: unknown): T {
   const text = (spec as { description?: unknown } | null | undefined)?.description;
   return typeof text === "string" && text.trim()
-    ? Object.assign(field, { description: text.trim().slice(0, FIELD_DESCRIPTION_LIMIT) })
+    ? Object.assign(field, {
+        // Half an emoji at the cut makes a provider refuse the whole request.
+        description: text
+          .trim()
+          .slice(0, FIELD_DESCRIPTION_LIMIT)
+          .replace(/[\ud800-\udbff]$/, ""),
+      })
     : field;
+}
+
+function removeDescriptions(schema: unknown) {
+  if (!schema || typeof schema !== "object") return;
+  const fields = schema as Record<string, unknown>;
+  // A setting may itself be called "description"; that one is an object.
+  if (typeof fields.description === "string") delete fields.description;
+  for (const value of Object.values(fields)) removeDescriptions(value);
 }
 
 function describeFields(fields: Record<string, object>, specs: unknown) {
@@ -1778,14 +1795,24 @@ function jsonFieldShape(spec: unknown): ReturnType<typeof Type.String> {
     return Type.Union(variants.map((variant) => jsonField(variant))) as never;
   }
   if (Array.isArray(definition.type) && definition.type.length > 0) {
-    return Type.Union(definition.type.map((type) => jsonField({ ...definition, type }))) as never;
+    return Type.Union(
+      definition.type.map((type) => jsonFieldShape({ ...definition, type })),
+    ) as never;
   }
   // Without a type any value is allowed. Asking for a string made every object or number fail.
   if (!("type" in definition)) {
     if ("properties" in definition) return jsonSchemaParameters(definition) as never;
     if (!("items" in definition)) {
-      const single = () => [Type.String(), Type.Number(), Type.Boolean(), Type.Object({})];
-      return Type.Union([...single(), Type.Array(Type.Union(single()))]) as never;
+      const single = () => [
+        Type.String(),
+        Type.Number(),
+        Type.Boolean(),
+        Type.Null(),
+        Type.Object({}),
+      ];
+      // Lists in a list are table rows.
+      const list = () => Type.Array(Type.Union(single()));
+      return Type.Union([...single(), Type.Array(Type.Union([...single(), list()]))]) as never;
     }
   }
   const type = "type" in definition ? String(definition.type) : "array";

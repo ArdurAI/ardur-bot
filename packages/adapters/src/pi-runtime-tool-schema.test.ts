@@ -35,6 +35,41 @@ describe("jsonSchemaParameters", () => {
     expect(wire.properties?.query?.description).toHaveLength(1000);
   });
 
+  it("does not cut an emoji in half", () => {
+    const wire = jsonSchemaParameters({
+      type: "object",
+      properties: { query: { type: "string", description: `${"x".repeat(999)}🫖 tea` } },
+    }) as Wire;
+    expect(wire.properties?.query?.description).toBe("x".repeat(999));
+  });
+
+  it("describes a setting with several types once", () => {
+    const wire = jsonSchemaParameters({
+      type: "object",
+      properties: { query: { type: ["string", "null"], description: "What to look for" } },
+    });
+    expect(JSON.stringify(wire).split("What to look for")).toHaveLength(2);
+  });
+
+  it("leaves the descriptions out of a tool with hundreds of settings", () => {
+    const settings = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          index ? `setting${index}` : "description",
+          { type: "string", description: "x".repeat(900) },
+        ]),
+      );
+    const tool = (count: number) => ({
+      name: "remote",
+      description: "",
+      inputSchema: { type: "object" as const, properties: settings(count) },
+    });
+    expect(JSON.stringify(parametersFor(tool(5)))).toContain("xxx");
+    const large = parametersFor(tool(300));
+    expect(JSON.stringify(large)).not.toContain("xxx");
+    expect(Object.keys(large.properties)).toHaveLength(300);
+  });
+
   it("does not require a setting that has a default", () => {
     expect(wireOf("list_bots").required ?? []).not.toContain("limit");
     expect(wireOf("message_bot").properties?.card?.required).toEqual(["goal"]);
@@ -46,6 +81,8 @@ describe("jsonSchemaParameters", () => {
     ["an object", { day: "Mon" }],
     ["a list of objects", [{ day: "Mon" }]],
     ["a list of text", ["a", "b"]],
+    ["nothing", null],
+    ["table rows", [[1, "a"], [null]]],
   ])("accepts %s for a setting without a type", (_name, value) => {
     const schema = jsonSchemaParameters({
       type: "object",
