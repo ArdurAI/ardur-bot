@@ -6699,6 +6699,11 @@ msgstr ""
 msgid "Not in the plugin catalog"
 msgstr ""
 
+#. placeholder {0}: preview.newDocuments
+#: src/pages/GitMemorySettings.tsx
+msgid "Not in the repository yet: {0}. These are written there with their full history, including the old text of deleted documents."
+msgstr ""
+
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "Nicht initialisiert"

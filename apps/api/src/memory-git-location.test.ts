@@ -279,6 +279,7 @@ describe("Git Settings preview and connection", () => {
         ],
       };
       const preview = await changeGitMemoryLocation(f.deps, f.actor, f.input);
+      expect(preview).toMatchObject({ documents: 1, newDocuments: 1 });
       const { credential: _credential, ...input } = f.input;
       const result = await changeGitMemoryLocation(f.deps, f.actor, {
         ...input,
@@ -287,6 +288,13 @@ describe("Git Settings preview and connection", () => {
       });
       expect(result.config?.documentStore).toBe("git");
       expect(fixtureStores.target.documents[0]?.revisions[0]?.imported).toEqual(provenance);
+      expect(
+        await changeGitMemoryLocation(f.deps, f.actor, {
+          ...input,
+          connectionId: preview.connectionId,
+          expectedGeneration: 1,
+        }),
+      ).toMatchObject({ documents: 1, newDocuments: 0 });
     } finally {
       await f.dispose();
     }

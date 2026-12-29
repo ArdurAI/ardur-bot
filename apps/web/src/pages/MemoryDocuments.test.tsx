@@ -350,6 +350,7 @@ describe("memory settings lifecycle views", () => {
         connectionId: "encrypted-connection",
         documents: 1,
         revisions: 2,
+        newDocuments: 1,
         conflicts: [],
         scopes: [],
         generation: 0,
@@ -380,6 +381,8 @@ describe("memory settings lifecycle views", () => {
         });
         await act(async () => button(container, "Test connection and preview").click());
         expect(changed).not.toHaveBeenCalled();
+        expect(container.textContent).toContain("Not in the repository yet: 1.");
+        expect(container.textContent).toContain("including the old text of deleted documents");
         expect(
           container.querySelector<HTMLInputElement>('input[aria-label="Repository token"]')!.value,
         ).toBe("");

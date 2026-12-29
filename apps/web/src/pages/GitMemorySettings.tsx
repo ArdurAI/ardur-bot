@@ -113,9 +113,9 @@ export function GitMemorySettings({
     settings.url?.startsWith("ssh:") ? "ssh" : "token",
   );
   const [credential, setCredential] = useState("");
-  const [preview, setPreview] = useState<(MemoryImportPreview & { connectionId: string }) | null>(
-    null,
-  );
+  const [preview, setPreview] = useState<
+    (MemoryImportPreview & { connectionId: string; newDocuments: number }) | null
+  >(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   function changed() {
@@ -272,6 +272,14 @@ export function GitMemorySettings({
               ? t`Shared recall will use proposed facts after merge.`
               : t`Shared documents will be published directly.`}
           </p>
+          {preview.newDocuments > 0 ? (
+            <p>
+              <Trans>
+                Not in the repository yet: {preview.newDocuments}. These are written there with
+                their full history, including the old text of deleted documents.
+              </Trans>
+            </p>
+          ) : null}
           {preview.conflicts.map((conflict) => (
             <p key={conflict.id} className="text-destructive">
               <Trans>Conflict: {conflict.path}</Trans>
