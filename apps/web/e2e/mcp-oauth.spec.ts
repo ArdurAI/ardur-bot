@@ -120,7 +120,7 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
   releaseCompletion();
   await expect(page.getByText("signed in", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in again", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await expect.poll(() => popup.isClosed()).toBe(true);
   await captureScreenshot(page, testInfo, "mcp-oauth-connected");
 

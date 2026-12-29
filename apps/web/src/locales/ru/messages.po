@@ -4048,7 +4048,6 @@ msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/McpServersOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "Отключить"
@@ -8972,6 +8971,7 @@ msgid "Sign in to use quick access."
 msgstr ""
 
 #: src/pages/account/AccountTables.tsx
+#: src/pages/McpServersOverlay.tsx
 msgid "Sign out"
 msgstr ""
 
@@ -9970,16 +9970,12 @@ msgid "This server did not offer browser sign-in. Enter a token instead."
 msgstr "Этот сервер не предложил вход через браузер. Введите токен."
 
 #: src/pages/McpServersOverlay.tsx
-msgid "This server did not request browser authorization."
-msgstr "Этот сервер не запрашивал авторизацию браузера."
+msgid "This server does not ask you to sign in. You can use its tools as they are."
+msgstr ""
 
 #: src/pages/customize/McpCredentialFix.tsx
 msgid "This server has two credentials. Keep one."
 msgstr "У этого сервера сохранены два способа входа. Оставьте один."
-
-#: src/pages/McpServersOverlay.tsx
-msgid "This server is already connected. Disconnect it first to authorize again."
-msgstr "Этот сервер уже подключен. Сначала отключите его, чтобы авторизоваться снова."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by a plugin"
@@ -10849,6 +10845,10 @@ msgstr "Вы"
 #: src/pages/LearningInsights.tsx
 msgid "You approved {tool} for {bot} {count} times this week."
 msgstr "На этой неделе вы разрешили {tool} для {bot} {count} раз."
+
+#: src/pages/McpServersOverlay.tsx
+msgid "You are already signed in. To sign in again, sign out first."
+msgstr ""
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."
