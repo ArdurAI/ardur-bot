@@ -321,7 +321,10 @@ export function invokedKnowledgeExposures(
       }
     | undefined,
 ) {
-  const forced = extractForcedSkillName(prompt);
+  const forced = extractForcedSkillName(
+    prompt,
+    skills.map((skill) => skill.name),
+  );
   const names =
     forced && findSkillByName(skills, forced.name)
       ? [forced.name]

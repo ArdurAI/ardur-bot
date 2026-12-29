@@ -8991,6 +8991,18 @@ msgstr "技能"
 msgid "Skills have moved to Customize"
 msgstr ""
 
+#: src/pages/shell/dialogs.tsx
+msgid "Skills it learned are deleted too."
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Skills it learned are kept too, switched off."
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx
+msgid "Skills you taught it are deleted too."
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/pages/Shell.tsx
 msgid "Skip"
