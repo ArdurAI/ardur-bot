@@ -2417,6 +2417,36 @@ describeJourneys("required product journeys", () => {
       where: { id: goneMemory.id },
       data: { content: "important retained context" },
     });
+    // One learned skill each, stored the way a bot stores them.
+    const learnSkill = async (bot: Bot, name: string, body: string) => {
+      const { spaceId, userId } = await prisma.bot.findUniqueOrThrow({ where: { id: bot.id } });
+      const document = await prisma.memoryDocument.create({
+        data: {
+          spaceId,
+          userId: userId!,
+          botId: bot.id,
+          scope: "bot",
+          scopeKey: `bot:${bot.id}`,
+          path: `skills/agent-${name}.md`,
+          content: `---\nname: ${name}\ndescription: ${body}\n---\n${body}`,
+        },
+      });
+      return prisma.agentSkill.create({
+        data: {
+          spaceId,
+          userId: userId!,
+          botId: bot.id,
+          name,
+          description: body,
+          origin: "learned",
+          source: "learned",
+          documentId: document.id,
+          activeRevision: 1,
+        },
+      });
+    };
+    const goneSkill = await learnSkill(gone, "Pour tea", "Warm the pot");
+    const forgetSkill = await learnSkill(forget, "Fold napkins", "Fold them twice");
     await sendAndWait(
       app,
       ada,
@@ -2494,6 +2524,28 @@ describeJourneys("required product journeys", () => {
 
     await rpc(app, ada, "bots/remove", { botId: forget.id, deleteMemories: true });
     expect(await prisma.memoryDocument.findUnique({ where: { id: forgetMemory.id } })).toBeNull();
+
+    // A learned skill follows the memories: kept ones are the person's and off, others are gone.
+    expect(await prisma.agentSkill.findUnique({ where: { id: forgetSkill.id } })).toBeNull();
+    const skills = await rpc<Array<{ id: string; enabled: boolean }>>(
+      app,
+      ada,
+      "customizationSkills/list",
+    );
+    expect(skills.find((skill) => skill.id === goneSkill.id)?.enabled).toBe(false);
+    // The check of learned skills still works without those bots.
+    await rpc(app, ada, "learning/curate", {});
+    await vi.waitFor(
+      async () => {
+        const { reports } = await rpc<{ reports: Array<{ status: string; checked: number }> }>(
+          app,
+          ada,
+          "learning/curator",
+        );
+        expect(reports[0]).toMatchObject({ status: "completed", checked: 1 });
+      },
+      { timeout: 20_000, interval: 250 },
+    );
   });
 
   it("11: deleting an account removes the user and personal workspace data", async () => {

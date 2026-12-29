@@ -19,6 +19,7 @@ import {
   exportAccountData,
   exportArchive,
   exportBotData,
+  exportExclusion,
   mountExportRoutes,
 } from "./account-export.js";
 
@@ -294,6 +295,18 @@ it("streams one shared home, preserves binary hashes, omits caches and profiles,
     await rm(root, { recursive: true, force: true });
   }
 });
+it("leaves out the browser's certificates and private keys, but keeps the owner's files", () => {
+  for (const path of [
+    ".pki/nssdb/key4.db",
+    ".local/share/pki",
+    ".local/share/pki/nssdb/key4.db",
+    ".browser-profiles/bot/Default/Cookies",
+  ])
+    expect(exportExclusion(path)).toBe("Browser profile data");
+  for (const path of ["notes/pki.txt", "bots/bot/.local/share/notes.txt", "pki/plan.md"])
+    expect(exportExclusion(path)).toBeNull();
+});
+
 it("fails the download instead of producing a complete archive when an upload is unreadable", async () => {
   const { deps } = fixture();
   vi.mocked(deps.artifacts.get).mockRejectedValue(new Error("unreadable"));

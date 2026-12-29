@@ -6,6 +6,7 @@ import {
   createLearningApplyService,
   createLearningGrants,
   enqueueLearningReview,
+  hydrateAgentSkills,
   InsightRuleRefusedError,
   learningMember,
   listLearningInsights,
@@ -213,7 +214,7 @@ export function createLearningService(deps: {
     assertBot: (actor: Actor, botId: string) => learningMember(deps.prisma, identity(actor), botId),
     async curator(actor: Actor) {
       await requireSpaceOwner(deps.prisma, actor);
-      const [reports, skills] = await Promise.all([
+      const [reports, learned] = await Promise.all([
         deps.prisma.learningCuratorRun.findMany({
           where: { spaceId: actor.spaceId },
           orderBy: { startedAt: "desc" },
@@ -221,9 +222,12 @@ export function createLearningService(deps: {
         }),
         deps.prisma.agentSkill.findMany({
           where: { ...identity(actor), origin: "learned" },
-          select: { id: true, name: true, staleAt: true, lifecycleTag: true },
         }),
       ]);
+      // A deleted skill keeps its row. Only its document says that it is gone.
+      const skills = deps.memoryDocuments
+        ? await hydrateAgentSkills(deps.prisma, deps.memoryDocuments, identity(actor), learned)
+        : learned;
       return {
         reports: reports.map((r) =>
           CuratorReportSchema.parse({
@@ -232,7 +236,12 @@ export function createLearningService(deps: {
             completedAt: r.completedAt?.toISOString() ?? null,
           }),
         ),
-        skills: skills.map((s) => ({ ...s, staleAt: s.staleAt?.toISOString() ?? null })),
+        skills: skills.map(({ id, name, staleAt, lifecycleTag }) => ({
+          id,
+          name,
+          lifecycleTag,
+          staleAt: staleAt?.toISOString() ?? null,
+        })),
       };
     },
     async curate(actor: Actor) {

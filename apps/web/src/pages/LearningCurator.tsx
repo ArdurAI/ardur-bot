@@ -16,6 +16,7 @@ export function LearningCurator({
   const { t } = useLingui();
   const [data, setData] = useState<Awaited<ReturnType<typeof rpc.learning.curator>> | null>(null);
   const [error, setError] = useState(false);
+  const [requested, setRequested] = useState(0);
   useEffect(() => {
     let active = true;
     const load = () =>
@@ -32,18 +33,29 @@ export function LearningCurator({
         });
     load();
     const timer = window.setInterval(load, 15000);
+    // A check takes a moment. Its result should not wait for the next regular look.
+    const soon = requested ? window.setTimeout(load, 2000) : undefined;
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.clearTimeout(soon);
     };
-  }, []);
+  }, [requested]);
   const last = data?.reports[0];
   return (
     <details className="space-y-2 text-sm">
       <summary>
         <Trans>Curator</Trans>
       </summary>
-      <Button disabled={busy} onClick={() => void change(() => rpc.learning.curate({}))}>
+      <Button
+        disabled={busy}
+        onClick={() =>
+          void change(async () => {
+            await rpc.learning.curate({});
+            setRequested((count) => count + 1);
+          })
+        }
+      >
         <Trans>Run now</Trans>
       </Button>
       <div className="flex items-center gap-2">
@@ -87,7 +99,7 @@ export function LearningCurator({
         ) : last ? (
           <div className="text-xs">
             <p>
-              {last.startedAt} · {last.status}
+              {new Date(last.startedAt).toLocaleString()} · {last.status}
             </p>
             <p>
               <Trans>Checked</Trans>: {last.checked}; <Trans>Stale</Trans>: {last.staleIds.length};{" "}
@@ -97,7 +109,6 @@ export function LearningCurator({
             <p>
               {last.durationMs} ms · {last.tokens ?? t`Unknown`} <Trans>tokens</Trans>
             </p>
-            <p>{[...last.staleIds, ...last.flaggedIds, ...last.proposalIds].join(", ")}</p>
           </div>
         ) : (
           <p>

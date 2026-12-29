@@ -19,6 +19,7 @@ import {
 import { redactTaskValue, taskCardRequest } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
 import {
+  COMPARISON_MERGE_POSITION,
   comparisonMergeInput,
   DELEGATION_ADMISSION_TRANSACTION,
   delegationBotBinding,
@@ -427,7 +428,7 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
         {
           comparisonId: row.id,
           parentRunId: row.parentRunId,
-          position: 4,
+          position: COMPARISON_MERGE_POSITION,
           participant: entry.participant,
           prompt: "Merge selected outputs and preserve disagreements and sources.",
           card: taskCardRequest("Merge selected outputs and preserve disagreements and sources."),
