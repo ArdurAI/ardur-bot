@@ -10,6 +10,7 @@ import {
   endsSentence,
   humanizeToolName,
   isRunTerminalEvent,
+  markFailedToolSteps,
   projectMessages,
   redactSecrets,
   reduceLiveMessageBlocks,
@@ -1590,6 +1591,43 @@ describe("appendTextSegment", () => {
       { kind: "steps", steps: [{ label: "Shell", count: 1 }] },
       { kind: "text", text: "done" },
     ]);
+  });
+});
+
+describe("markFailedToolSteps", () => {
+  const steps = (...list: { label: string; count: number }[]): MessageBlock => ({
+    kind: "steps",
+    steps: list,
+  });
+
+  it("counts the failed calls in the step that made them", () => {
+    const blocks = [
+      steps({ label: "Skill read", count: 2 }, { label: "Shell", count: 1 }),
+      { kind: "text" as const, text: "Trying again." },
+      steps({ label: "Skill read", count: 1 }),
+    ];
+    const calls = [
+      { name: "skill_read", failed: false },
+      { name: "skill_read", failed: true },
+      { name: "shell", failed: false },
+      { name: "skill_read", failed: true },
+    ];
+    expect(markFailedToolSteps(blocks, calls)).toEqual([
+      {
+        kind: "steps",
+        steps: [
+          { label: "Skill read", count: 2, failed: 1 },
+          { label: "Shell", count: 1 },
+        ],
+      },
+      { kind: "text", text: "Trying again." },
+      { kind: "steps", steps: [{ label: "Skill read", count: 1, failed: 1 }] },
+    ]);
+  });
+
+  it("leaves the message alone when every tool worked", () => {
+    const blocks = [steps({ label: "Shell", count: 1 })];
+    expect(markFailedToolSteps(blocks, [{ name: "shell", failed: false }])).toEqual(blocks);
   });
 });
 

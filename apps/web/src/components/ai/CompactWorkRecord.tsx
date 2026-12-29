@@ -1,6 +1,11 @@
 import { ChatMarkdown } from "@ardurbot/chat-ui/web";
 import type { MessageBlock } from "@ardurbot/contracts";
-import { RESTART_SESSION_MESSAGE, workRecordEntries, workRecordStatus } from "@ardurbot/core";
+import {
+  failedStepsTitle,
+  RESTART_SESSION_MESSAGE,
+  workRecordEntries,
+  workRecordStatus,
+} from "@ardurbot/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -128,15 +133,18 @@ export function CompactWorkRecord({
                 </div>
               );
             }
+            const failedTools = failedStepsTitle(m.block);
             return (
               <div
                 key={i}
                 className="flex items-center justify-between gap-4 font-mono text-[12px] text-muted-foreground"
               >
                 <span className="truncate">{m.evidence.title}</span>
-                <span className="shrink-0 opacity-70">
+                <span className="max-w-[60%] shrink-0 truncate opacity-70">
                   {m.evidence.outcome === "pending" ? (
                     <Trans>running</Trans>
+                  ) : failedTools ? (
+                    t`Failed: ${failedTools}`
                   ) : m.evidence.durationMs ? (
                     `${(m.evidence.durationMs / 1000).toFixed(1)}s`
                   ) : (
