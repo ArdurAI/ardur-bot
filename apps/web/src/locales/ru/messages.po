@@ -2846,6 +2846,7 @@ msgstr "Не удалось завершить обновление. Попро�
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/McpConfigEditor.tsx
+#: src/pages/customize/PluginsPage.tsx
 msgid "Could not complete this action."
 msgstr ""
 
@@ -9580,6 +9581,10 @@ msgstr "Не удалось сохранить рабочее пространс
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The workspace is too large to save."
 msgstr "Рабочее пространство слишком велико для сохранения."
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "The ZIP is too large."
+msgstr ""
 
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx
