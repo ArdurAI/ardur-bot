@@ -20,6 +20,18 @@ test("customization settings share searchable lists and hide native pages on web
     await settings.getByRole("tab", { name: "Catalog", exact: true }).click();
     await captureScreenshot(page, testInfo, `customization-${section}`);
   }
+  // The dialog itself says why an address is refused; no repository is contacted for this one.
+  await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add marketplace" }).click();
+  const adding = page.getByRole("dialog", { name: "Add marketplace" });
+  await adding.getByLabel("Git URL").fill("https://example.test/owner/name");
+  await adding.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(adding.getByRole("alert")).toContainText(
+    "such as https://github.com/owner/name, without credentials",
+  );
+  await captureScreenshot(page, testInfo, "customization-marketplace-refused");
+  await adding.getByRole("button", { name: "Cancel" }).click();
+  await expect(adding).toHaveCount(0);
   await expect(settings.getByTestId("settings-nav-connectors")).toHaveCount(0);
   await settings.getByTestId("settings-nav-mcp").click();
   await expect(settings.getByRole("heading", { name: "Default servers" })).toBeVisible();

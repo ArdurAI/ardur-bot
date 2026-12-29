@@ -2846,6 +2846,7 @@ msgstr ""
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/McpConfigEditor.tsx
+#: src/pages/customize/PluginsPage.tsx
 msgid "Could not complete this action."
 msgstr ""
 
@@ -9584,6 +9585,10 @@ msgstr "Der Arbeitsbereich konnte nicht gespeichert werden."
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The workspace is too large to save."
 msgstr "Der Arbeitsbereich ist zu groß zum Speichern."
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "The ZIP is too large."
+msgstr ""
 
 #: src/pages/settings-sections.ts
 #: src/pages/settings/GeneralSettings.tsx

@@ -114,6 +114,73 @@ export function sensitiveFilePath(value: string): boolean {
   return /(?:^|\/)\.env(?:[./]|$)/i.test(portable) || sensitiveCredentialDirectory(portable);
 }
 
+/** Where command-line tools keep a sign-in: a file, or a folder with everything in it. */
+const SIGN_IN_PATHS = [
+  ".ssh",
+  ".aws",
+  ".kube",
+  ".gnupg",
+  ".azure",
+  ".config/gcloud",
+  ".config/gh/hosts.yml",
+  ".docker/config.json",
+  ".git-credentials",
+  ".netrc",
+  ".npmrc",
+  ".pgpass",
+  ".pypirc",
+  ".cargo/credentials",
+  ".cargo/credentials.toml",
+  ".codex/auth.json",
+  ".oci",
+  ".password-store",
+  ".snowflake",
+  ".config/.wrangler",
+  ".config/composer/auth.json",
+  ".config/containers/auth.json",
+  ".config/doctl/config.yaml",
+  ".config/git/credentials",
+  ".config/github-copilot",
+  ".config/glab-cli/config.yml",
+  ".config/helm/registry",
+  ".config/hub",
+  ".config/pypoetry/auth.toml",
+  ".config/rclone/rclone.conf",
+  ".config/sops/age",
+  ".config/stripe/config.toml",
+  ".local/share/com.vercel.cli/auth.json",
+  ".local/share/gem/credentials",
+  ".local/share/keyrings",
+  ".local/share/opencode/auth.json",
+  ".boto",
+  ".composer/auth.json",
+  ".credentials.json",
+  ".databrickscfg",
+  ".fly/config.yml",
+  ".gem/credentials",
+  ".gemini/oauth_creds.json",
+  ".huggingface/token",
+  ".kaggle/kaggle.json",
+  ".my.cnf",
+  ".mylogin.cnf",
+  ".netlify/config.json",
+  ".s3cfg",
+  ".terraformrc",
+  ".vault-token",
+];
+/** The same, but only at the top of a home: projects keep ordinary files under these names. */
+const HOME_SIGN_IN_FILES =
+  /^\/(?:bots\/[^/]+\/)?\.(?:m2\/settings\.xml|gradle\/gradle\.properties)\/$/;
+
+export function signInFilePath(value: string): boolean {
+  const path = `/${value.replaceAll("\\", "/")}/`.toLowerCase();
+  return (
+    SIGN_IN_PATHS.some((entry) => path.includes(`/${entry}/`)) ||
+    /\/\.terraform\.d\/credentials[^/]*\//.test(path) ||
+    HOME_SIGN_IN_FILES.test(path)
+  );
+}
+
 function sensitiveCredentialDirectory(value: string): boolean {
   return (
     /(?:\.(?:ssh|aws|kube|gnupg)[/\\]|[/\\]proc[/\\][^\s;|&]+[/\\]environ\b)/i.test(value) ||
