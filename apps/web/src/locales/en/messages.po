@@ -2983,6 +2983,7 @@ msgstr "Could not link that board item."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/SettingsOverlay.tsx
 msgid "Could not load"
 msgstr "Could not load"
 
@@ -6552,6 +6553,7 @@ msgid "No reviewer model yet."
 msgstr "No reviewer model yet."
 
 #: src/components/composer/RoutinesPanel.tsx
+#: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 msgstr "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 

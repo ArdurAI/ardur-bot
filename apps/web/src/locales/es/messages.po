@@ -2983,6 +2983,7 @@ msgstr "No se pudo vincular ese elemento del tablero."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/SettingsOverlay.tsx
 msgid "Could not load"
 msgstr "No se pudo cargar"
 
@@ -6552,6 +6553,7 @@ msgid "No reviewer model yet."
 msgstr ""
 
 #: src/components/composer/RoutinesPanel.tsx
+#: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 msgstr "Aún no hay rutinas; una rutina ejecuta este bot según un horario o cuando ocurre un evento."
 

@@ -2983,6 +2983,7 @@ msgstr "उस बोर्ड आइटम को लिंक नहीं क
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/SettingsOverlay.tsx
 msgid "Could not load"
 msgstr "लोड नहीं हो सका"
 
@@ -6552,6 +6553,7 @@ msgid "No reviewer model yet."
 msgstr ""
 
 #: src/components/composer/RoutinesPanel.tsx
+#: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
 msgstr "अभी कोई रूटीन नहीं है; रूटीन इस बॉट को शेड्यूल पर या किसी ईवेंट आने पर चलाता है।"
 
