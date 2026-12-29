@@ -10,6 +10,7 @@ import {
   createMessagingInboundHandler,
   type MessagingInboundDeps,
   teamChatSenderCanWakeMessageRoutines,
+  tryRedeemLinkCode,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
 import { inboundDeliveryClientNonce, messagingWakeIdempotencyKey } from "./webhook-inbound.js";
@@ -124,7 +125,14 @@ function createDeps(
       }),
     },
     messagingLinkCode,
-    bot: { findUnique: vi.fn(async () => ({ name: "Chief" })) },
+    bot: {
+      findUnique: vi.fn(
+        async (): Promise<{ name: string; spaceId: string } | null> => ({
+          name: "Chief",
+          spaceId: "ws-1",
+        }),
+      ),
+    },
     routine: { findMany: vi.fn(async () => overrides.routines ?? []) },
     thread: { findFirst: vi.fn(async () => ({ id: "thread-1" })) },
     messagingChannel: {
@@ -673,6 +681,16 @@ describe("typing indicators", () => {
 });
 
 describe("createMessagingInboundHandler owner commands", () => {
+  it("does not take YES or LEAVE as an answer to an old group of a Slack channel", async () => {
+    const deps = createDeps();
+    const handle = createMessagingInboundHandler(deps);
+    for (const content of ["YES", "LEAVE"]) await handle({ ...dmEvent, content });
+    const { calls } = deps.prisma.messagingChannelMember.findFirst.mock;
+    expect(calls).toHaveLength(2);
+    for (const [query] of calls)
+      expect(query.where).toMatchObject({ channel: { provider: { not: "slack" } } });
+  });
+
   it("approves the most recent pending invite on YES and confirms by DM", async () => {
     const invited = {
       id: "cm-1",
@@ -800,6 +818,22 @@ describe("createMessagingInboundHandler owner commands", () => {
 });
 
 describe("createMessagingInboundHandler channel routing", () => {
+  it("stays silent in Slack channels, where every message has a thread of its own", async () => {
+    const deps = createDeps();
+    const handle = createMessagingInboundHandler(deps);
+    for (const thread of ["1.1", "2.2"])
+      await handle({
+        ...groupEvent,
+        provider: "slack",
+        threadId: `slack:C1:${thread}`,
+        workspaceId: "T1",
+      });
+
+    expect(deps.prisma.messagingChannel.upsert).not.toHaveBeenCalled();
+    expect(deps.outboundRows).toHaveLength(0);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
   it("discovers the channel, invites linked members, and posts one intro for unlinked ones", async () => {
     const deps = createDeps();
     const handle = createMessagingInboundHandler(deps);
@@ -1360,6 +1394,23 @@ describe("createMessagingInboundHandler linking", () => {
     ]);
   });
 
+  it("says which bot answers when the code is for another bot than the team bot", async () => {
+    const names: Record<string, string> = { "bot-web": "Chief", "bot-team": "Scout" };
+    const redeem = async (teamBotId: string) => {
+      const deps = createDeps({ identity: null, linkCode: { ...liveCode } });
+      deps.prisma.bot.findUnique = vi.fn(async ({ where }: { where: { id: string } }) => ({
+        name: names[where.id],
+      })) as never;
+      const event = { ...dmEvent, content: "abcd-2345" };
+      expect(await tryRedeemLinkCode(deps, event, teamBotId)).toBe(true);
+      return deps.outboundRows.map((row) => row.body);
+    };
+    expect(await redeem("bot-team")).toEqual([
+      'Linked to "Chief". Messages here still go to "Scout".',
+    ]);
+    expect(await redeem("bot-web")).toEqual(['Linked. Messages here now reach "Chief".']);
+  });
+
   it("ignores expired codes without an oracle reply", async () => {
     const deps = createDeps({
       identity: null,
@@ -1395,22 +1446,30 @@ describe("teamChatSenderCanWakeMessageRoutines", () => {
       },
     });
     await expect(
-      teamChatSenderCanWakeMessageRoutines(linked, {
-        ...dmEvent,
-        provider: "slack",
-        from: "U123",
-        isDirect: true,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        linked,
+        {
+          ...dmEvent,
+          provider: "slack",
+          from: "U123",
+          isDirect: true,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(true);
 
     const stranger = createDeps({ identity: null });
     await expect(
-      teamChatSenderCanWakeMessageRoutines(stranger, {
-        ...dmEvent,
-        provider: "slack",
-        from: "U999",
-        isDirect: true,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        stranger,
+        {
+          ...dmEvent,
+          provider: "slack",
+          from: "U999",
+          isDirect: true,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(false);
   });
 
@@ -1435,12 +1494,16 @@ describe("teamChatSenderCanWakeMessageRoutines", () => {
       ],
     });
     await expect(
-      teamChatSenderCanWakeMessageRoutines(approved, {
-        ...groupEvent,
-        provider: "slack",
-        from: "U123",
-        isDirect: false,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        approved,
+        {
+          ...groupEvent,
+          provider: "slack",
+          from: "U123",
+          isDirect: false,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(true);
 
     const invited = createDeps({
@@ -1463,12 +1526,16 @@ describe("teamChatSenderCanWakeMessageRoutines", () => {
       ],
     });
     await expect(
-      teamChatSenderCanWakeMessageRoutines(invited, {
-        ...groupEvent,
-        provider: "slack",
-        from: "U123",
-        isDirect: false,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        invited,
+        {
+          ...groupEvent,
+          provider: "slack",
+          from: "U123",
+          isDirect: false,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(false);
 
     // Pure TeamChat room (no MessagingChannel row): linked sender ok, stranger blocked.
@@ -1484,33 +1551,84 @@ describe("teamChatSenderCanWakeMessageRoutines", () => {
     });
     linkedRoom.prisma.messagingChannel.findUnique = vi.fn(async () => null);
     await expect(
-      teamChatSenderCanWakeMessageRoutines(linkedRoom, {
-        ...groupEvent,
-        provider: "slack",
-        from: "U222",
-        isDirect: false,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        linkedRoom,
+        {
+          ...groupEvent,
+          provider: "slack",
+          from: "U222",
+          isDirect: false,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(true);
 
     const strangerRoom = createDeps({ identity: null });
     strangerRoom.prisma.messagingChannel.findUnique = vi.fn(async () => null);
     await expect(
-      teamChatSenderCanWakeMessageRoutines(strangerRoom, {
-        ...groupEvent,
-        provider: "slack",
-        from: "U999",
-        isDirect: false,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        strangerRoom,
+        {
+          ...groupEvent,
+          provider: "slack",
+          from: "U999",
+          isDirect: false,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(false);
 
     await expect(
-      teamChatSenderCanWakeMessageRoutines(strangerRoom, {
-        ...groupEvent,
-        provider: "slack",
-        from: "B123",
-        isDirect: false,
-        senderIsBot: true,
-      }),
+      teamChatSenderCanWakeMessageRoutines(
+        strangerRoom,
+        {
+          ...groupEvent,
+          provider: "slack",
+          from: "B123",
+          isDirect: false,
+          senderIsBot: true,
+        },
+        "team-bot",
+      ),
     ).resolves.toBe(false);
+  });
+
+  it("keeps the team bot's routines closed to people linked in another space", async () => {
+    const identity = {
+      id: "mi-1",
+      provider: "slack",
+      address: "U123",
+      userId: "user-1",
+      spaceId: "ws-1",
+      botId: "bot-1",
+    };
+    const approved = [
+      {
+        id: "cm-1",
+        channelId: "ch-1",
+        address: "U123",
+        identityId: "mi-1",
+        status: "approved",
+      },
+    ];
+    for (const [teamBot, allowed] of [
+      [{ name: "Teamy", spaceId: "ws-1" }, true],
+      [{ name: "Teamy", spaceId: "ws-2" }, false],
+      [null, false],
+    ] as const) {
+      const deps = createDeps({ identity, members: approved });
+      deps.prisma.bot.findUnique.mockResolvedValue(teamBot);
+      for (const event of [
+        { ...dmEvent, isDirect: true },
+        { ...groupEvent, isDirect: false },
+      ])
+        await expect(
+          teamChatSenderCanWakeMessageRoutines(
+            deps,
+            { ...event, provider: "slack", from: "U123" },
+            "team-bot",
+          ),
+        ).resolves.toBe(allowed);
+    }
   });
 });

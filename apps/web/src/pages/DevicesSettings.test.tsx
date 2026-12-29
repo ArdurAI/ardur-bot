@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ArdurBotDesktop } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps } from "react";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,13 +17,18 @@ const api = vi.hoisted(() => ({
   confirm: vi.fn(),
   installations: vi.fn(),
   channelStart: vi.fn(),
+  configure: vi.fn(),
   bots: vi.fn(),
 }));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     devices: api,
     pairing: api,
-    channelPairing: { installations: api.installations, start: api.channelStart },
+    channelPairing: {
+      installations: api.installations,
+      start: api.channelStart,
+      configure: api.configure,
+    },
     bots: { list: api.bots },
   },
 }));
@@ -203,6 +209,27 @@ it("reveals chat pairing only when requested and shares the device list", async 
   expect(api.channelStart).toHaveBeenCalledWith({ installationId: "installation", botId: "bot" });
   expect(container.textContent).toContain("PAIRTEST1234");
   expect(container.textContent).toContain("private message");
+});
+
+it("says why a chat bot could not be connected", async () => {
+  api.installations.mockResolvedValue([]);
+  api.configure.mockRejectedValue(
+    new ORPCError("FORBIDDEN", { message: "This bot belongs to another workspace." }),
+  );
+  await act(async () => root.render(<DevicesSettings owner />));
+  await click("Pair a chat account");
+  const form = container.querySelector("form")!;
+  const submit = () =>
+    act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await submit();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "This bot belongs to another workspace.",
+  );
+  api.configure.mockRejectedValue(new TypeError("Failed to fetch"));
+  await submit();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not pair this account. Check its settings and try again.",
+  );
 });
 
 it("uses an enabled server listener on a remote desktop without the managed-home refusal", async () => {

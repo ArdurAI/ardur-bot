@@ -3,6 +3,7 @@ import { CHANNEL_SCOPES } from "@ardurbot/contracts";
 import { Button, Input, NativeSelect, NativeSelectOption, Switch } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 export function ChannelPairingSettings() {
@@ -22,12 +23,13 @@ export function ChannelPairingSettings() {
   const [webhookSecret, setWebhookSecret] = useState("");
   const [approvals, setApprovals] = useState(true);
   const [code, setCode] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const failed = t`Could not pair this account. Check its settings and try again.`;
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setError(false);
+    setError(null);
     void Promise.all([rpc.channelPairing.installations(), rpc.bots.list()])
       .then(([rows, list]) => {
         if (cancelled) return;
@@ -37,7 +39,7 @@ export function ChannelPairingSettings() {
         setInstallationId(rows[0]?.id ?? "");
       })
       .catch(() => {
-        if (!cancelled) setError(true);
+        if (!cancelled) setError(failed);
       });
     return () => {
       cancelled = true;
@@ -45,7 +47,7 @@ export function ChannelPairingSettings() {
   }, [open]);
   async function pair() {
     setBusy(true);
-    setError(false);
+    setError(null);
     setCode("");
     try {
       let id = installationId;
@@ -71,8 +73,8 @@ export function ChannelPairingSettings() {
         ...(approvals ? {} : { scopes: CHANNEL_SCOPES.filter((scope) => scope !== "approve") }),
       });
       setCode(pairing.code);
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setError(errorMessage(cause, failed));
     } finally {
       setBusy(false);
     }
@@ -89,10 +91,9 @@ export function ChannelPairingSettings() {
           }}
         >
           {error ? (
-            <p
-              role="alert"
-              className="text-destructive"
-            >{t`Could not pair this account. Check its settings and try again.`}</p>
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
           ) : null}
           {installations.length ? (
             <NativeSelect
@@ -183,6 +184,8 @@ export function ChannelPairingSettings() {
               <Input
                 aria-label={t`Webhook URL`}
                 type="url"
+                pattern="https://.+"
+                title={t`Starts with https://`}
                 value={webhookUrl}
                 onChange={(event) => setWebhookUrl(event.target.value)}
               />
@@ -192,6 +195,7 @@ export function ChannelPairingSettings() {
                   type="password"
                   autoComplete="off"
                   required
+                  minLength={16}
                   value={webhookSecret}
                   onChange={(event) => setWebhookSecret(event.target.value)}
                 />

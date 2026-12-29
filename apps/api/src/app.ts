@@ -123,6 +123,7 @@ import { createLegacyChatDispatch, mountMessagingDispatch } from "./messaging-di
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
+  tryRedeemLinkCode,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
 import { mountMessagingWebhookRoutes } from "./messaging-webhook.js";
@@ -872,7 +873,12 @@ export async function createApp(
         await inbound(event);
         return;
       }
-      const canWake = await teamChatSenderCanWakeMessageRoutines(inboundDeps, event);
+      // A link code is for the app. The bot must not read it as a message.
+      if (event.isDirect && (await tryRedeemLinkCode(inboundDeps, event, env.teamChatBotId)))
+        return;
+      const canWake =
+        env.teamChatBotId !== undefined &&
+        (await teamChatSenderCanWakeMessageRoutines(inboundDeps, event, env.teamChatBotId));
       if (!canWake) {
         await bridge.receive(mapped);
         return;
