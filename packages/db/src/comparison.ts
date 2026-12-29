@@ -18,6 +18,9 @@ import { scopedLookup } from "./scope.js";
 
 type Scope = Pick<Actor, "spaceId" | "userId">;
 
+/** The answers of a comparison use positions 0 to 3; its merge comes after them. */
+export const COMPARISON_MERGE_POSITION = 4;
+
 /** Results are projected from ordinary runs, delegations and usage; participant order is immutable. */
 export async function readComparison(
   prisma: PrismaClient | Prisma.TransactionClient,
@@ -141,7 +144,9 @@ export async function readComparison(
   const results = row.executions
     .filter((execution) => execution.position < participants.length)
     .map(result);
-  const merged = row.executions.find((execution) => execution.position === 4);
+  const merged = row.executions.find(
+    (execution) => execution.position === COMPARISON_MERGE_POSITION,
+  );
   const done =
     results.length === participants.length &&
     results.every((item) =>
@@ -192,6 +197,13 @@ export function comparisonMergeInput(
   selected: ComparisonResult[],
   participants: ComparisonParticipant[],
 ) {
+  // Two bots may share a name. A number keeps their answers apart for the reader.
+  const sourceName = (participant: ComparisonParticipant) => {
+    const sameName = participants.filter((item) => item.name === participant.name);
+    return sameName.length > 1
+      ? `${participant.name} (${sameName.indexOf(participant) + 1})`
+      : participant.name;
+  };
   return {
     instruction:
       "Merge only these selected outputs. Preserve sources, uncertainty and disagreements explicitly; do not rank the sources or invent agreement. Refer to a source by its bot name, never by an id.",
@@ -199,7 +211,7 @@ export function comparisonMergeInput(
     sources: selected.map((result) => {
       const participant = participants.find((item) => item.botId === result.botId)!;
       return {
-        bot: participant.name,
+        bot: sourceName(participant),
         model: participant.executing.pin.modelId,
         outputMessageIds: result.outputMessageIds,
         outputArtifactIds: result.outputArtifactIds,

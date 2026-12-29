@@ -8,6 +8,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { ComparisonSnapshotSchema, MessageBlock } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
+import { COMPARISON_MERGE_POSITION } from "@ardurbot/db";
 import { checkDelegationExecution } from "./delegation-execution.js";
 
 const allowed = new Set(["web_search", "web_fetch", "ask_user", "report_progress"]);
@@ -44,7 +45,9 @@ export async function comparisonRequest(
     },
   });
   const snapshot =
-    execution.position === 4 ? null : ComparisonSnapshotSchema.parse(execution.input);
+    execution.position === COMPARISON_MERGE_POSITION
+      ? null
+      : ComparisonSnapshotSchema.parse(execution.input);
   const readArtifact = async (id: string) => {
     const frozen = snapshot?.artifacts.find((item) => item.id === id);
     if (!frozen || !deps.artifacts) throw new Error("This artifact is outside the frozen input.");
