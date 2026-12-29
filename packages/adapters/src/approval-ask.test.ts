@@ -622,7 +622,7 @@ describe("arguments the card has no words for", () => {
     "echo X-Auth: x;reboot",
     "echo ?sig=x;reboot",
   ])("shows the second command in %j", (command) => {
-    for (const args of [{ command }, { list: [command] }])
+    for (const args of [{ command }, { args: [command] }])
       expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
   });
   it.each([
@@ -643,6 +643,11 @@ describe("arguments the card has no words for", () => {
     "a --token x>/reboot",
     "rm -r -- --token /reboot",
     'a --token "x;reboot"',
+    "bash -c $'a --token x\\nreboot'",
+    "printf 'TOKEN=x\\nreboot\\n' | bash",
+    "echo -e 'TOKEN=x\\x3breboot' | bash",
+    "token=reboot()",
+    `echo -----BEGIN PRIVATE KEY-----\n${"A".repeat(64)}\nreboot\n-----END PRIVATE KEY-----`,
   ])("shows everything that runs in %j", (command) => {
     for (const args of [{ command }, { args: ["-c", command] }])
       expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toContain("reboot");
@@ -658,6 +663,7 @@ describe("arguments the card has no words for", () => {
     "a 'password: placeholder'",
     "a https://me:placeholder@example.test",
     "a -u me:placeholder",
+    `echo "-----BEGIN PRIVATE KEY-----\n${"A".repeat(64)}\nplaceholder=\n-----END PRIVATE KEY-----"`,
   ])("hides the secret in the command %j", (command) => {
     for (const args of [{ command }, { args: ["-c", command] }]) {
       const { detail } = buildApprovalAskBlock("effect", "shell", args, []);
@@ -679,6 +685,26 @@ describe("arguments the card has no words for", () => {
     expect(buildApprovalAskBlock("effect", "shell", args, []).detail).toMatch(
       /^command: rm -r \/data\/x\n/,
     );
+  });
+  it("hides a known secret after a flag, whatever it contains", () => {
+    const { text } = commandAsk(["example", "--password", "known;value"], ["known;value"]);
+    expect(text).toBe("'example' '--password' '[redacted]'");
+  });
+  it("hides a secret that is used as a name", () => {
+    const args = { password: "synthetic-value", "synthetic-value": 1, ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).not.toContain("synthetic");
+  });
+  it("keeps the rules for a command whose name is given as a secret", () => {
+    const args = { command: "TOKEN= reboot", token: "command", ids: [] };
+    expect(buildApprovalAskBlock("effect", "tool", args, []).detail).toContain("reboot");
+  });
+  it("counts written-out marks as part of the length", () => {
+    const args = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => [`text${index}`, "\u202e".repeat(2000)]),
+    );
+    const { detail = "" } = buildApprovalAskBlock("effect", "tool", args, []);
+    expect(detail.length).toBeLessThan(21_000);
+    expect(detail).toContain("more arguments");
   });
   it("hides a known secret that a long review reason would cut", () => {
     const reviewReason = `${"x".repeat(992)}known-private-value`;
@@ -740,9 +766,27 @@ describe("arguments the card has no words for", () => {
         "secretary: Ana",
         "url: https://example.test/?key=PROJ-1",
         "note: Authorization: [redacted] for Ana, then send 500 euro",
-        "plan: secret: [redacted] cake",
+        "plan: secret: [redacted]",
       ].join("\n"),
     );
+  });
+  it.each([
+    "token=a&placeholder",
+    "token=a;placeholder",
+    "MY_TOKEN = a|placeholder",
+    "Bearer a&placeholder",
+    '{"password":"a`placeholder"}',
+    '{"password":"$(placeholder"}',
+    "token=$(placeholder)",
+    "token=`placeholder`",
+    "password=red placeholder",
+    "secret: red placeholder",
+    "password: it's placeholder",
+  ])("hides the whole secret in the text %j", (text) => {
+    for (const args of [{ note: text }, { notes: [text] }, { note: text, ids: [1] }])
+      expect(JSON.stringify(buildApprovalAskBlock("effect", "tool", args, []))).not.toContain(
+        "placeholder",
+      );
   });
   it("hides a secret in a card field", () => {
     const args = { card: "Bearer placeholder", ids: [] };

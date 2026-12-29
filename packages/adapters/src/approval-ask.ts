@@ -206,9 +206,8 @@ function isSecretEntry(holder: unknown, key: string): boolean {
   return [name, label, header].some((item) => typeof item === "string" && isSecretName(item));
 }
 
-/** Hides the value after its name, unless it is a command that will run: `--token "$(…)"`. */
-function hideInText(match: string, name = ""): string {
-  return /^[^']*(?:[$<]\(|`)/.test(match.slice(name.length)) ? match : `${name}[redacted]`;
+function hideInText(_match: string, name = ""): string {
+  return `${name}[redacted]`;
 }
 
 /**
@@ -216,22 +215,27 @@ function hideInText(match: string, name = ""): string {
  * something (`--token "x"; b`, `TOKEN= b`) and each path. Hiding too little is safer here.
  */
 function hideInCommand(match: string, name = ""): string {
+  // Only the lines of a key follow such a name, and they run nothing.
+  if (name.startsWith("-----BEGIN")) return `${name}[redacted]`;
   const value = match.slice(name.length);
-  return /[;|&<>\n`]|\$\(/.test(value) ||
+  return /[;|&<>\n`(]|\\[a-z0-9]/i.test(value) ||
     /\n|=\s+$/.test(name.replaceAll("\\\n", "")) ||
     /^["']?(?:~|\.{0,2}\/)/.test(value)
     ? match
     : `${name}[redacted]`;
 }
 
-const NOT_A_SECRET_FLAG = String.raw`(?!-*(?:max-tokens|(?:no|skip|without)-)|[\w-]*[_-](?:command|cmd|check)(?![\w-]))`;
+const NOT_A_SECRET_FLAG = String.raw`(?!-*(?:max-tokens|(?:no|skip|without)-)|[\w-]*[_-](?:command|cmd|check|type|policy|count|required|enabled)(?![\w-]))`;
 const TEXT_RULES = redactionRules(false);
 const COMMAND_RULES = redactionRules(true);
 
-/** A hidden value ends where the next command starts; `a --token x;b` must still show `b`. */
+/**
+ * Two sets of rules. In a command, a hidden value ends where the next command starts, so that
+ * `a --token x;b` still shows `b`. Other text runs nothing, so there the whole word is hidden.
+ */
 function redactionRules(command: boolean) {
   const hide = command ? hideInCommand : hideInText;
-  const end = command ? String.raw`\s"';&|<>\x60` : String.raw`\s"';&|`;
+  const end = command ? String.raw`\s"';&|<>\x60` : String.raw`\s"'`;
   const quoted = String.raw`"(?:\\.|[^"\\])*"|'[^']*'`;
   // `AUTHORIZATION=x b` runs `b`.
   const sign = command ? ":" : "[:=]";
@@ -262,7 +266,12 @@ function redactionRules(command: boolean) {
       ),
       ...(command
         ? []
-        : [/((?<![\w-])[\w-]*(?:password|passwd|passphrase)\s*:[ \t]*)[^\n"'`;&|()[\]{}]+/gi]),
+        : [
+            // A password may have several words.
+            rule(
+              String.raw`(?<![\w-])(${NOT_A_SECRET_FLAG}[\w-]*(?:password|passwd|passphrase|secret(?!ar))[\w-]*\s*[:=][ \t]*)[^\s"'][^\n]*`,
+            ),
+          ]),
       /(\/bot)\d{6,}:[\w-]{20,}/g,
       /()\b(?:glpat-|[sr]k_live_|npm_|AIza)[\w-]{10,}/g,
       rule(String.raw`(\bBearer\s+)[^${end}]+`),
@@ -271,7 +280,7 @@ function redactionRules(command: boolean) {
       rule(String.raw`(hooks\.slack\.com\/\w+\/|discord(?:app)?\.com\/api\/webhooks\/)[^${end}]+`),
       /()(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bsk-[A-Za-z0-9_-]{8,}|(?<![\w-])(?=[\w-]*\beyJ[\w-])[\w-]+\.[\w-]+\.[\w-]+/g,
       rule(
-        String.raw`(?<![\w-])(${NOT_A_SECRET_FLAG}(?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:${quoted}|[^${command ? end : String.raw`\s;&|`},}]+)`,
+        String.raw`(?<![\w-])(${NOT_A_SECRET_FLAG}(?=[\w-]*(?:password|passwd|secret|token|credential|authorization|cookie|api[_-]?key|access[_-]?key|private[_-]?key))[\w-]+["']?\s*[:=]\s*)(?:${quoted}|[^${command ? `${end},}` : String.raw`\s`}]+)`,
       ),
       rule(String.raw`(https?:\/\/)${address}(?=@)`),
       rule(
@@ -281,7 +290,7 @@ function redactionRules(command: boolean) {
       ...(command
         ? [
             /()\bxox[a-z]-[\w-]{10,}|\bxapp-[\w-]{10,}|\b\d{6,}:[\w-]{25,}|(?<![\w-])[\w-]{20,}\.[\w-]{6}\.[\w-]{20,}/g,
-            /(-----BEGIN [A-Z ]*PRIVATE KEY-----)(?:\s+[A-Za-z0-9+/=]{40,})+/g,
+            /(-----BEGIN [A-Z ]*PRIVATE KEY-----)(?:(?:\s|\\n)+(?!\/)[A-Za-z0-9+/=]{40,})+(?:(?:\s|\\n)+[A-Za-z0-9+/]*={1,2}(?=(?:\s|\\n)*-----END))?/g,
           ]
         : []),
     ],
@@ -297,10 +306,7 @@ function redactApprovalText(value: string, { secrets, command }: Rules): string 
   if (command) return redacted;
   // Without the names of what is already hidden: the next word is not their value.
   const rest = redacted
-    .replace(
-      /(?<![\w-])[\w-]+["']?(?:\s*[:=]\s*["']?|\s+|)(?:\[redacted\]|["']?\$\([^)]*\)?["']?|`[^`]*`?)/g,
-      "",
-    )
+    .replace(/(?<![\w-])[\w-]+["']?(?:\s*[:=]\s*["']?|\s+|)\[redacted\]/g, "")
     .replaceAll("[redacted]", "");
   return looksLikeChatSecret(rest) ? "[redacted]" : redacted;
 }
@@ -309,7 +315,7 @@ function redactApprovalArgument(value: string, rules: Rules, previous?: unknown)
   const flag = typeof previous === "string" ? previous : "";
   return (/^(?:-u|--user|--proxy-user)$/.test(flag) && isSignIn(value)) ||
     (/^-/.test(flag) && !flag.includes("=") && isSecretName(flag.replace(/^-+/, "")))
-    ? hideInCommand(value)
+    ? hideInCommand(redactSecrets(value, rules.secrets))
     : redactApprovalText(value, rules);
 }
 
@@ -320,11 +326,11 @@ function isSignIn(value: string): boolean {
 
 /** A command is one string here, so a flag's value has no name of its own. */
 function redactCommandFlags(value: string, { command }: Rules): string {
-  const { flags, userFlag, hide } = command ? COMMAND_RULES : TEXT_RULES;
+  const { flags, userFlag } = command ? COMMAND_RULES : TEXT_RULES;
   return flags
-    .reduce((result, pattern) => result.replace(pattern, hide), value)
+    .reduce((result, pattern) => result.replace(pattern, hideInCommand), value)
     .replace(userFlag, (match, flag: string) =>
-      isSignIn(match.slice(flag.length)) ? hide(match, flag) : match,
+      isSignIn(match.slice(flag.length)) ? hideInCommand(match, flag) : match,
     );
 }
 
@@ -354,6 +360,14 @@ function redactedJson(value: unknown, rules: FieldRules): string {
             : item,
         );
       }
+      if (value && typeof value === "object")
+        return Object.fromEntries(
+          Object.entries(value).map(([name, item]) => [
+            // A command keeps its name, because the name decides how it is shown.
+            COMMAND_KEY.test(plainName(name)) ? name : redactSecrets(name, rules("").secrets),
+            item,
+          ]),
+        );
       // The entries of a list were already handled with the name of the list.
       return typeof value === "string" && !Array.isArray(this)
         ? redactText(value, rules(key))
@@ -379,7 +393,7 @@ function listArguments(
   let left = 0;
   function add(path: string[], text: string) {
     // A line break in a value must not look like the next argument.
-    const clean = text.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n");
+    const clean = visible(text).replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n");
     const cut = clean.length - MAX_ARGUMENT_LENGTH;
     const value =
       cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
