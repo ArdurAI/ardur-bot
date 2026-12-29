@@ -1880,6 +1880,10 @@ msgstr "Check in."
 msgid "Check key"
 msgstr "Check key"
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Check this field: {label}"
+msgstr "Check this field: {label}"
+
 #: src/pages/Auth.tsx
 msgid "Check your email"
 msgstr "Check your email"
@@ -4294,6 +4298,10 @@ msgstr "Engineering"
 #: src/pages/DevicesSettings.tsx
 msgid "Enter a code instead"
 msgstr "Enter a code instead"
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Enter a socket path, an ssh:// address, or a tcp:// address on port 2376."
+msgstr "Enter a socket path, an ssh:// address, or a tcp:// address on port 2376."
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 msgid "Enter a valid destination and save again."
