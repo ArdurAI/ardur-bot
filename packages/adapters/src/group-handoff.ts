@@ -22,7 +22,7 @@ import {
   lockDelegationRootForRun,
   lockGroupDelegationBots,
   lockOwnedGroup,
-  peerTrafficPaused,
+  lockPeerTrafficPolicy,
   touchGroupUpdatedAt,
   validateChiefDispatch,
   withTransactionRetry,
@@ -92,6 +92,12 @@ export async function handoffToGroupBot(
     : undefined;
   const committed = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx) => {
+      // The owner's pause covers one bot setting another to work. A goal's own assignments
+      // stay under the goal's Stop. The policy lock comes before every other lock and is held
+      // until the handoff is saved, so a pause cannot succeed halfway through one.
+      const paused =
+        input.mode !== "assign" &&
+        (await lockPeerTrafficPolicy(tx, { spaceId: run.spaceId, userId: run.userId, groupId }));
       const lockedBots = await lockGroupDelegationBots(tx, run, groupId, run.botId);
       try {
         await lockOwnedGroup(tx, run, groupId);
@@ -214,12 +220,7 @@ export async function handoffToGroupBot(
         return { ok: true, botId: nextRun.botId, runId: nextRun.id, eventSeq: event.seq } as const;
       }
 
-      // The owner's pause covers one bot setting another to work. A goal's own assignments
-      // stay under the goal's Stop.
-      if (
-        input.mode !== "assign" &&
-        (await peerTrafficPaused(tx, { spaceId: run.spaceId, userId: run.userId, groupId }))
-      )
+      if (paused)
         return {
           error: "Team messages are paused in this room. Tell the user what you would hand over.",
         } as const;

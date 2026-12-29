@@ -37,6 +37,7 @@ function harness(
     userModelCredential: { findFirst: vi.fn(async () => null) },
     chiefPlan: { findFirst: vi.fn(async () => null) },
     botCommunicationPolicy: {
+      upsert: vi.fn(async () => ({})),
       findMany: vi.fn(async () => (paused ? [{ paused: true, enabled: true }] : [])),
     },
     delegation: { update: vi.fn(async () => ({})) },
@@ -558,7 +559,9 @@ it("passes a task card through the group admission boundary", async () => {
 
 it("retries a newly eligible recipient before taking its bot lock after the group", async () => {
   const { tx, deps } = harness([]);
-  tx.$queryRaw.mockImplementationOnce(async () => [{ id: "bot-a" }]);
+  tx.$queryRaw
+    .mockImplementationOnce(async () => [{ id: "policy" }])
+    .mockImplementationOnce(async () => [{ id: "bot-a" }]);
   const result = await handoffToGroupBot(deps as never, run, "group-1", {
     bot_id: "bot-b",
     message: "Review",
@@ -566,8 +569,7 @@ it("retries a newly eligible recipient before taking its bot lock after the grou
   expect(result).toMatchObject({ ok: true, botId: "bot-b" });
   expect(tx.task.create).toHaveBeenCalledOnce();
   const locks = tx.$queryRaw.mock.calls.map(([sql]) => sql?.join(""));
-  expect(locks[0]).toContain("FROM bots");
-  expect(locks[1]).toContain("FROM chat_groups");
-  expect(locks[2]).toContain("FROM bots");
-  expect(locks[3]).toContain("FROM chat_groups");
+  const order = ["FROM bot_communication_policies", "FROM bots", "FROM chat_groups"];
+  for (const [index, table] of [...order, ...order].entries())
+    expect(locks[index]).toContain(table);
 });

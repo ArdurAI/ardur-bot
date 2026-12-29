@@ -119,8 +119,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      setSpaceTraffic(null);
-      setGroupTraffic(null);
+      // Keep the buttons: with an old revision the next press is refused and reads it back again.
     } finally {
       setTrafficBusy(false);
     }

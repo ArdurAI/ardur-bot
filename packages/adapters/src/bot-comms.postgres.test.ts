@@ -44,6 +44,7 @@ import { messageBot } from "./bot-messages.js";
 import { loadRunBotDirectory } from "./bot-presence-directory.js";
 import { checkDelegationExecution } from "./delegation-execution.js";
 import { wakeGoalAfterDelegation } from "./goal-wake.js";
+import { handoffToGroupBot } from "./group-handoff.js";
 import { createJobReconciler } from "./job-reconciler.js";
 import { claimPeerBoundEffect, loadPeerBoundEffect } from "./peer-bound-effect.js";
 import { recordRunUsage } from "./run-usage.js";
@@ -3480,6 +3481,45 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
       botIds: [f.coordinator.id, third.id],
     });
   }
+
+  it("refuses a handoff that starts while the owner is pausing the room", async () => {
+    const f = await fixture("compatible");
+    const handoff = () =>
+      handoffToGroupBot(
+        {
+          prisma,
+          events: { notify: async () => undefined },
+          jobs: { enqueue: async () => undefined },
+        } as never,
+        f.coordinatorRun as never,
+        f.goal.groupId,
+        { bot_id: f.worker.id, message: "Take the next step" },
+      );
+    let started: ReturnType<typeof handoff> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await lockPeerTrafficPolicy(tx, { spaceId, userId });
+      await tx.botCommunicationPolicy.create({
+        data: {
+          spaceId,
+          userId,
+          scopeKey: `group:${f.goal.groupId}`,
+          groupId: f.goal.groupId,
+          paused: true,
+        },
+      });
+      started = handoff();
+      // Without the shared lock the handoff would be saved in this time.
+      await Promise.race([started, new Promise((resolve) => setTimeout(resolve, 500))]);
+    });
+    await expect(started).resolves.toMatchObject({
+      error: expect.stringContaining("Team messages are paused"),
+    });
+    expect(
+      await prisma.run.count({
+        where: { botId: f.worker.id, sourceMessage: { threadId: f.room.id } },
+      }),
+    ).toBe(0);
+  });
 
   it("S4b voids an approved exact effect when the worker is removed from the group", async () => {
     const f = await fixture();
