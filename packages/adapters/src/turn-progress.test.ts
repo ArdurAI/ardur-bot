@@ -53,7 +53,7 @@ describe("resumedTurnHistory", () => {
   const encoded = Buffer.concat(
     Array.from({ length: 60 }, (_, index) => createHash("sha512").update(`${index}`).digest()),
   ).toString("base64");
-  const wrapped = picture.replace(/.{76}/g, "$&\n");
+  const wrapped = encoded.repeat(10).replace(/.{76}/g, "$&\n");
   it.each([
     ["a document", { type: "document", source: { media_type: "application/pdf", data: picture } }],
     ["audio", { type: "audio", data: picture, mimeType: "audio/wav" }],
@@ -106,6 +106,16 @@ describe("resumedTurnHistory", () => {
     }
   });
 
+  it("leaves out a file on the same line as a long hash", () => {
+    const hash = "0a1b2c3d".repeat(16);
+    const content = `${encoded.repeat(10)} ${hash}\n${hash}`;
+    const progress = resumedTurnHistory(
+      checkpoint({ runtimeState: [{ role: "user", content }] }),
+    ).at(-1)!.content;
+    expect(progress.split("[encoded data left out]")).toHaveLength(2);
+    expect(progress.split(hash)).toHaveLength(3);
+  });
+
   it("keeps the words next to encoded output", () => {
     const content = `Output\n${wrapped}\nDone`;
     const progress = resumedTurnHistory(
@@ -121,6 +131,11 @@ describe("resumedTurnHistory", () => {
     ["commit ids", `${"0a1b2c3d4e".repeat(4)}\n`.repeat(200)],
     ["long folder paths", `${"/srv/projects/2026-Reports/shared_files".repeat(3)}\n`.repeat(40)],
     ["file hashes", `${"0a1b2c3d".repeat(16)}\n`.repeat(40)],
+    ["very many file hashes", `${"0a1b2c3d".repeat(16)}\n`.repeat(400)],
+    [
+      "very many folder paths",
+      `${"/srv/projects/2026-Reports/shared_files".repeat(3)}\n`.repeat(400),
+    ],
     ["separators", `${"=".repeat(80)}\n`.repeat(40)],
     ["digits", "0123456789".repeat(400)],
     ["a table inside JSON", JSON.stringify("Berlin\t2026\tOpen\tA1\n".repeat(200))],

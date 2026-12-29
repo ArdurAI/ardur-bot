@@ -114,9 +114,17 @@ function withoutEncodedText(text: string): string {
       if (length < pieces[next]!.length) endsInside = length;
       else next += 2;
     }
-    const encoded = data.length > 0 && isEncoded(data.join(""));
+    // Many lines together may be a long list of hashes or paths, so size alone decides nothing here.
+    const all = data.join("");
+    const encoded = all.length >= ENCODED_MIN_LENGTH && looksEncoded(all);
     if (encoded) kept.push(withoutLongData(line.slice(0, line.length - tail)), DATA_LEFT_OUT);
-    else if (data.length > 1) kept.push(pieces.slice(at, next - 1).join(""));
+    else if (data.length > 1)
+      kept.push(
+        pieces
+          .slice(at, next - 1)
+          .map(withoutLongData)
+          .join(""),
+      );
     else kept.push(withoutLongData(line));
     if (encoded && endsInside) {
       // The rest of this line is ordinary text again.
