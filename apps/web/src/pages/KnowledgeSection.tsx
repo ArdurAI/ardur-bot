@@ -37,6 +37,13 @@ function taughtSkillUse(content: string): string {
   }
 }
 
+/** Memory kept from a deleted bot lies in a folder with that bot's name and id. */
+function keptMemory(doc: MemoryDocumentHead): { bot: string; path: string } | null {
+  if (doc.scopeKey.kind === "bot") return null;
+  const match = /^Archived bots\/([^/]+) \([^/()]+\)\/(.+)$/.exec(doc.path);
+  return match ? { bot: match[1]!, path: match[2]! } : null;
+}
+
 /**
  * Bot memory and the current user's skills in this space.
  * User-scoped memory shared across bots lives in the Memory settings overlay.
@@ -179,7 +186,8 @@ function MemoryDocumentList({
     };
   }, [showOwner]);
   /** Files are named by id, so a person needs what the document is instead of its path. */
-  function documentTitle(doc: MemoryDocumentHead) {
+  function documentTitle(stored: MemoryDocumentHead) {
+    const doc = { ...stored, path: keptMemory(stored)?.path ?? stored.path };
     if (doc.path.startsWith("skills/")) {
       const skill = parseSkillMd(doc.content);
       return "error" in skill ? taughtSkillUse(doc.content) || t`Skills` : skill.name;
@@ -195,6 +203,8 @@ function MemoryDocumentList({
   }
   function documentOwner(doc: MemoryDocumentHead) {
     const scope = doc.scopeKey;
+    const kept = keptMemory(doc)?.bot;
+    if (kept) return t`Kept from ${kept}`;
     if (scope.kind === "space-shared") return t`Shared with team`;
     if (scope.kind === "user") return t`My documents`;
     return bots ? (bots.get(scope.botId) ?? t`Unknown bot`) : null;

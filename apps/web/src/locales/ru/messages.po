@@ -5391,6 +5391,10 @@ msgstr "Оставить токен"
 msgid "Keep working when the window is closed"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+msgid "Kept from {kept}"
+msgstr ""
+
 #: src/pages/RoutineEditor.tsx
 msgid "key"
 msgstr "ключ"
