@@ -2788,6 +2788,59 @@ describe("executor restart journeys without a database", () => {
     },
   );
 
+  it("gives the run back when the shutdown wait ends during a tool call", async () => {
+    vi.useFakeTimers();
+    const shutdown = new AbortController();
+    const drain = new RestartDrain({} as never);
+    vi.spyOn(drain, "admits").mockResolvedValue(true);
+    vi.spyOn(drain, "requested").mockResolvedValue(false);
+    const f = fixture("shutdown-release", undefined, undefined, drain, shutdown.signal);
+    let started!: () => void;
+    const busy = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let ended = false;
+    f.runtimeRun.mockImplementation(async function* (_request, context) {
+      yield { type: "text", text: "Working" };
+      started();
+      await new Promise<void>((resolve) =>
+        context!.signal!.addEventListener("abort", () => resolve(), { once: true }),
+      );
+      ended = true;
+      throw new Error("interrupted fixture");
+    });
+    const releases = () =>
+      f.prisma.run.updateMany.mock.calls
+        .map(([input]) => input as unknown as { where: object; data: { leaseExpiresAt?: Date } })
+        .filter((input) => input.data.leaseExpiresAt?.getTime() === 0);
+    const running = f.executor.continueRun(f.runRecord.id, "worker");
+    try {
+      await busy;
+      const stopped = drainForShutdown(drain, shutdown);
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(releases()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await stopped).toMatchObject({ ok: false, remaining: 1 });
+      await running;
+      expect(ended).toBe(true);
+      expect(releases()).toEqual([
+        {
+          where: {
+            id: f.runRecord.id,
+            status: { in: ["leased", "running"] },
+            cancelRequestedAt: null,
+            leaseOwner: "worker",
+            leaseFence: 1,
+          },
+          data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+        },
+      ]);
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([false, true])(
     "flushes redacted stream progress on ordinary shutdown with restart admission %s",
     async (withDrain) => {

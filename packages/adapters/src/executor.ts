@@ -8149,6 +8149,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             await releaseComputerExecutionLease(deps.prisma, computerLease).catch(() => undefined);
           }
+          // A turn that outlived the shutdown wait was interrupted, not saved at a boundary. Its
+          // work has ended here, so another worker may continue it now instead of when the hold
+          // runs out. The claim guards the write: a finished, waiting or taken-over run keeps its
+          // state, and a run the user stopped keeps its owner until the stop is confirmed.
+          if (deps.shutdownSignal?.aborted && !suspendedForRestart)
+            await deps.prisma.run
+              .updateMany({
+                where: {
+                  id: runId,
+                  status: { in: ["leased", "running"] },
+                  cancelRequestedAt: null,
+                  leaseOwner: workerId,
+                  leaseFence: fence,
+                },
+                data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+              })
+              .catch((error: unknown) =>
+                getLogger().warn("restart.turn.release.failed", {
+                  runId,
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
           if (
             stopConfirmed &&
             (await confirmDispatchStop(deps.prisma, runId, undefined, deps.jobs))
