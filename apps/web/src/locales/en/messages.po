@@ -2970,10 +2970,6 @@ msgstr "Could not delete skill"
 msgid "Could not delete space"
 msgstr "Could not delete space"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "Could not disconnect OAuth"
-
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
 msgstr "Could not disconnect this voice provider"
@@ -3448,6 +3444,10 @@ msgstr "Could not send your message; try again."
 msgid "Could not show the menu bar item; try again."
 msgstr "Could not show the menu bar item; try again."
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr "Could not sign out"
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3473,13 +3473,13 @@ msgstr "Could not start dictation; check Voice settings."
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "Could not start goal. Check the deadline and try again."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "Could not start OAuth"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
 msgstr "Could not start teaching"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
+msgstr "Could not start the sign-in"
 
 #: src/pages/GroupPanel.tsx
 msgid "Could not stop goal. Try again."
@@ -6848,10 +6848,6 @@ msgstr "Now"
 msgid "Now using {0}."
 msgstr "Now using {0}."
 
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "OAuth connection failed"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Objective"
@@ -9689,6 +9685,10 @@ msgstr "The server is back, but the update did not finish. Check the server's lo
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
 msgstr "The service may use its own embedding providers. Check its settings before saving private documents."
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
+msgstr "The sign-in did not work"
 
 #: src/components/SoftwareUpdateSection.tsx
 msgid "The update failed. Try again."

@@ -2970,10 +2970,6 @@ msgstr "No se pudo eliminar la habilidad"
 msgid "Could not delete space"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "No se pudo desconectar OAuth"
-
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
 msgstr "No se pudo desconectar este proveedor de voz"
@@ -3448,6 +3444,10 @@ msgstr ""
 msgid "Could not show the menu bar item; try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr ""
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3473,13 +3473,13 @@ msgstr ""
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "No se pudo iniciar el objetivo. Revisa la fecha límite e inténtalo de nuevo."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "No se pudo iniciar OAuth"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
 msgstr "No se pudo iniciar la enseñanza"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
+msgstr ""
 
 #: src/pages/GroupPanel.tsx
 msgid "Could not stop goal. Try again."
@@ -6848,10 +6848,6 @@ msgstr "Ahora"
 msgid "Now using {0}."
 msgstr "Ahora usando {0}."
 
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "Falló la conexión OAuth"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Objetivo"
@@ -9688,6 +9684,10 @@ msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx

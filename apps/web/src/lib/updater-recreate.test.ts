@@ -27,6 +27,9 @@ describe("isLikelyUpdaterRecreateDisconnect", () => {
       isLikelyUpdaterRecreateDisconnect(new Error("NetworkError when attempting to fetch")),
     ).toBe(true);
     expect(isLikelyUpdaterRecreateDisconnect(new Error("socket hang up"))).toBe(true);
+    expect(
+      isLikelyUpdaterRecreateDisconnect(new Error("Cannot parse response body, please check")),
+    ).toBe(true);
     expect(isLikelyUpdaterRecreateDisconnect(new Error("ECONNREFUSED"))).toBe(true);
   });
 

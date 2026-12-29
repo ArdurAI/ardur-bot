@@ -2970,10 +2970,6 @@ msgstr "Beceri silinemedi"
 msgid "Could not delete space"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "OAuth bağlantısı kesilemedi"
-
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
 msgstr "Bu ses sağlayıcısının bağlantısı kesilemedi"
@@ -3448,6 +3444,10 @@ msgstr ""
 msgid "Could not show the menu bar item; try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr ""
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3473,12 +3473,12 @@ msgstr ""
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "Hedef başlatılamadı. Son tarihi kontrol edip tekrar deneyin."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "OAuth başlatılamadı"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
+msgstr ""
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx
@@ -6848,10 +6848,6 @@ msgstr "Şimdi"
 msgid "Now using {0}."
 msgstr "Artık {0} kullanılıyor."
 
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "OAuth bağlantısı başarısız"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Amaç"
@@ -9688,6 +9684,10 @@ msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx

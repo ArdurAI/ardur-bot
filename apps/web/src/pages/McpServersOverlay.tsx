@@ -285,7 +285,7 @@ export function McpServersOverlay({
       if (mine !== oauthAttempt.current) return;
       const listed = await refresh().catch(() => []);
       const recorded = listed.find((item) => item.id === server.id)?.lastError;
-      setError(mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not start OAuth`));
+      setError(mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not start the sign-in`));
       setOauthWait(null);
       setOauthPending(null);
     }
@@ -339,7 +339,7 @@ export function McpServersOverlay({
       await rpc.mcp.oauth.disconnect({ serverId: server.id });
       await refresh();
     } catch (err) {
-      setError(errorMessage(err, t`Could not disconnect OAuth`));
+      setError(errorMessage(err, t`Could not sign out`));
     } finally {
       setOauthPending(null);
     }

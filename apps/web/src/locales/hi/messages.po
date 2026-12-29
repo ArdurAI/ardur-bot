@@ -2970,10 +2970,6 @@ msgstr "स्किल हटाई नहीं जा सकी"
 msgid "Could not delete space"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "OAuth डिस्कनेक्ट नहीं हो सका"
-
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
 msgstr "यह आवाज़ प्रोवाइडर डिस्कनेक्ट नहीं हो सका"
@@ -3448,6 +3444,10 @@ msgstr ""
 msgid "Could not show the menu bar item; try again."
 msgstr ""
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr ""
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3473,12 +3473,12 @@ msgstr ""
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "लक्ष्य शुरू नहीं हो सका। समय सीमा जाँचें और फिर प्रयास करें।"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "OAuth शुरू नहीं हो सका"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
+msgstr ""
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx
@@ -6848,10 +6848,6 @@ msgstr "अभी"
 msgid "Now using {0}."
 msgstr "अब {0} उपयोग में है।"
 
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "OAuth कनेक्शन विफल"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "उद्देश्य"
@@ -9688,6 +9684,10 @@ msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
+msgstr ""
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx

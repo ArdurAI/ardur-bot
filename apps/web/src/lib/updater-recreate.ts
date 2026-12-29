@@ -9,6 +9,8 @@ export function isLikelyUpdaterRecreateDisconnect(error: unknown): boolean {
   const message = error.message.toLowerCase();
   return (
     message.includes("failed to fetch") ||
+    // The connection dropped in the middle of the answer.
+    message.startsWith("cannot parse response body") ||
     message.includes("networkerror") ||
     message.includes("network request failed") ||
     message.includes("load failed") ||
