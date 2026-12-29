@@ -12,7 +12,11 @@ import type {
 } from "@ardurbot/adapter-kit";
 import type { ComputerConnectionSettings, RemoteComputerAction } from "@ardurbot/contracts";
 import { ComputerWorkspaceSaveError } from "@ardurbot/contracts";
-import { CapacitySnapshotSchema, unknownCapacity } from "@ardurbot/contracts/fleet";
+import {
+  CapacitySnapshotSchema,
+  MissingComputerImagesSchema,
+  unknownCapacity,
+} from "@ardurbot/contracts/fleet";
 import { RemoteWorkspaceSaveResultSchema } from "@ardurbot/contracts/fleet-bridge";
 import { HOST_FILE_BYTES } from "@ardurbot/contracts/host-bridge";
 import {
@@ -156,6 +160,15 @@ export class RemoteFleetSandbox implements SandboxProvider {
     )
       throw new Error(result.reason);
     return result;
+  }
+  async canProvision(
+    request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+    context: AdapterContext,
+  ) {
+    const tested = (await this.test(context)) as { missingImages?: unknown } | undefined;
+    // An older host service does not report images; creating the computer then answers.
+    const missing = MissingComputerImagesSchema.safeParse(tested?.missingImages);
+    return !missing.success || !missing.data[request.imageProfile ?? "base"];
   }
   async supportsNetworkEgress() {
     return this.settings.engine === "docker" || this.settings.engine === "podman";

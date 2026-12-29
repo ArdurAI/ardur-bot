@@ -100,6 +100,17 @@ export interface SandboxProvider {
     request: PageBrowserCommand,
     context: AdapterContext,
   ): Promise<PageBrowserResult>;
+  /**
+   * Whether this engine can create the computer now. Read-only: it answers before an existing
+   * computer is replaced. False means its image is missing; an engine that cannot answer rejects.
+   */
+  canProvision?(
+    request: Pick<
+      Parameters<SandboxProvider["provision"]>[0],
+      "imageProfile" | "connectionId" | "providerKind"
+    >,
+    context: AdapterContext,
+  ): Promise<boolean>;
   /** Allocate or reconnect the computer, returning its reference before fallible setup. */
   supportsNetworkEgress?(computer: ComputerRef, context: AdapterContext): Promise<boolean>;
   provision(

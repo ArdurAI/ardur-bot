@@ -1622,6 +1622,16 @@ msgstr "Bu bilgisayardaki botlar: {0}"
 msgid "Bots share files and installed tools"
 msgstr "Botlar dosyaları ve kurulu araçları paylaşır"
 
+#. placeholder {0}: target.missingImages.developer
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Bots with the Developer profile need this image on the engine: <0>{0}</0>"
+msgstr ""
+
+#. placeholder {0}: target.missingImages.base
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Bots with the Standard profile cannot start here yet. Pull this image on the engine, then press Test: <0>{0}</0>"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 msgid "Brain label"
 msgstr ""
@@ -8400,7 +8410,7 @@ msgid "Runs on"
 msgstr ""
 
 #: src/pages/RoutineEditor.tsx
-msgid "Runs when this bot receives a verified message from this provider."
+msgid "Runs when a person with a linked chat account writes to this bot. The answer appears in the app, not in the chat account."
 msgstr ""
 
 #: src/pages/group-model-control.tsx

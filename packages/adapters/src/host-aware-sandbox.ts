@@ -173,6 +173,15 @@ export class HostAwareSandbox implements SandboxProvider {
   async supportsNetworkEgress(computer: ComputerRef, context: AdapterContext) {
     return (await this.route(computer)).supportsNetworkEgress?.(computer, context) ?? false;
   }
+  async canProvision(...args: Parameters<NonNullable<SandboxProvider["canProvision"]>>) {
+    const [request, context] = args;
+    const savedKind = request.providerKind;
+    const provider = await this.route(
+      { connectionId: request.connectionId, kind: savedKind },
+      savedKind ? undefined : await this.hostEnabled(),
+    );
+    return (await provider.canProvision?.(request, context)) ?? true;
+  }
   async provision(
     request: {
       botId: string;
