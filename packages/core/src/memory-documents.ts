@@ -15,9 +15,7 @@ export function groupMemoryDocuments(documents: readonly CategorizedMemoryDocume
   const visible = documents
     .filter((document) => {
       const path = keptMemorySource(document)?.path ?? document.path;
-      return (
-        !document.deletedAt && !path.startsWith("skills/") && !path.startsWith("preferences/")
-      );
+      return !document.deletedAt && !path.startsWith("skills/") && !path.startsWith("preferences/");
     })
     .toSorted(
       (left, right) =>
