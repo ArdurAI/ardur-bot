@@ -5,6 +5,7 @@ import type { MessagingInboundEvent } from "@ardurbot/adapter-kit";
 import { Domain } from "chat-adapter-lark";
 import { describe, expect, it, vi } from "vitest";
 import { ChatSdkMessagingSurface } from "./chat-sdk-surface.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import {
   enrichSlackTeamRoom,
   isMessagingEnabled,
@@ -277,6 +278,34 @@ describe("isMessagingSurfaceEnabled", () => {
     expect(isMessagingSurfaceEnabled(platforms, key(undefined, false))).toBe(true);
     expect(isMessagingSurfaceEnabled([], key("model-key", true))).toBe(false);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("withoutSlackBroadcasts", () => {
+  it.each([
+    ["<!channel> tea is ready", "@channel tea is ready"],
+    ["<!here|here> and <!everyone>", "@here and @everyone"],
+    ["ask <!subteam^S1|@kitchen> or <!subteam^S2>", "ask @kitchen or @group"],
+    ["@channel is what they wrote", "@channel is what they wrote"],
+    ["<!group> <!channel > <@here> <@everyone|all>", "@group @channel @here @everyone"],
+    ["<!chan\u200bnel> <!Channel\\>", "@channel @channel"],
+  ])("shows %j as %j", (body, shown) => {
+    const posted = withoutSlackBroadcasts(body);
+    expect(posted.replaceAll("\u2060", "")).toBe(shown);
+    // The Slack library would turn a bare "@word" into a mention of its own.
+    expect(posted).not.toMatch(/<!|@\w/);
+  });
+
+  it.each([
+    "<@U1> see <https://example.test|this> in <#C1>",
+    "on <!date^1^{date}|1 May>",
+    "<!DOCTYPE html><!-- here is the page -->",
+    "@ada or here@example.test",
+  ])("leaves %j alone", (body) => expect(withoutSlackBroadcasts(body)).toBe(body));
+
+  it("is used for Slack", () => {
+    const slack = messagingPlatformsFromEnv(fullEnv).find(({ provider }) => provider === "slack");
+    expect(slack?.outboundText).toBe(withoutSlackBroadcasts);
   });
 });
 

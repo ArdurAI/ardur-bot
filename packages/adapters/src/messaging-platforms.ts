@@ -8,6 +8,7 @@ import { createLarkAdapter, Domain } from "chat-adapter-lark";
 import { createSendblueAdapter } from "chat-adapter-sendblue";
 import type { MessagingPlatform } from "./chat-sdk-surface.js";
 import { discordTransport } from "./messaging/discord.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import { slackSocketTransport } from "./messaging/slack-socket.js";
 import { telegramTransport } from "./messaging/telegram-polling.js";
 import type { ChatCredentials, ChatTransport, TransportIO } from "./messaging/transport.js";
@@ -116,6 +117,7 @@ export function messagingPlatformsFromEnv(
       fetchChannelName: async (threadId) =>
         (await adapter.fetchChannelInfo(adapter.channelIdFromThreadId(threadId))).name ?? null,
       enrichTeamRoom: enrichSlackTeamRoom,
+      outboundText: withoutSlackBroadcasts,
     });
   }
 
