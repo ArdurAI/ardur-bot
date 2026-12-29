@@ -59,7 +59,7 @@ describe("publication install receipts", () => {
     expect(await readdir(artifacts)).not.toContain("desktop-linux-arm64");
   });
 
-  it.each(["mac-arm64", "mac-x64", "linux-x64"])(
+  it.each(["mac-arm64", "mac-x64", "linux-x64", "win-x64"])(
     "refuses missing required %s receipts",
     async (id) => {
       const { artifacts, receipts } = await fixture();
@@ -68,23 +68,7 @@ describe("publication install receipts", () => {
     },
   );
 
-  it("retains advisory Windows installers without inventing an accepted receipt", async () => {
-    const { artifacts, receipts } = await fixture();
-    await rm(path.join(receipts, "win-x64.json"));
-    const accepted = await filterAccepted(artifacts, receipts, sha, version);
-    expect(accepted).toHaveLength(4);
-    expect(accepted.some((record: { platform: string }) => record.platform === "win")).toBe(false);
-    expect(await readdir(artifacts)).toContain("desktop-win-x64");
-  });
-
-  it("still validates the advisory Windows installer's file set", async () => {
-    const { artifacts, receipts } = await fixture();
-    await rm(path.join(receipts, "win-x64.json"));
-    await writeFile(path.join(artifacts, "desktop-win-x64/unexpected.exe"), "fixture");
-    await expect(filterAccepted(artifacts, receipts, sha, version)).rejects.toThrow();
-  });
-
-  it.each(["hash", "sha", "version", "signed", "extra", "corrupt-optional", "corrupt-advisory"])(
+  it.each(["hash", "sha", "version", "signed", "extra", "corrupt-optional", "corrupt-required"])(
     "refuses %s mismatch instead of treating tampered artifacts as accepted",
     async (mutation) => {
       const { artifacts, receipts } = await fixture();
@@ -95,7 +79,7 @@ describe("publication install receipts", () => {
         await writeFile(path.join(directory, "unverified.dmg"), "extra fixture");
       } else if (mutation === "corrupt-optional") {
         await writeFile(path.join(receipts, "linux-arm64.json"), "not json");
-      } else if (mutation === "corrupt-advisory") {
+      } else if (mutation === "corrupt-required") {
         await writeFile(path.join(receipts, "win-x64.json"), "not json");
       } else {
         const file = path.join(receipts, "mac-arm64.json");
@@ -125,16 +109,10 @@ describe("publication install receipts", () => {
     expect(workflow.jobs.evidence.needs).toContain("install-acceptance");
     expect(acceptance["continue-on-error"]).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: Literal workflow expression.
-      "${{ matrix.platform == 'win' || matrix.optional || false }}",
+      "${{ matrix.optional || false }}",
     );
     // biome-ignore lint/suspicious/noTemplateCurlyInString: Literal workflow expression.
     expect(workflow.jobs.build["continue-on-error"]).toBe("${{ matrix.optional || false }}");
-    expect(acceptance.name).toContain(" (advisory: admin runner)");
-    expect(
-      INSTALL_TARGETS.filter((target: { advisory?: boolean }) => target.advisory).map(
-        (target: { platform: string }) => target.platform,
-      ),
-    ).toEqual(["win"]);
     const upload = acceptance.steps.find(
       (step: { name: string }) => step.name === "Upload install logs and screenshots",
     );

@@ -67,7 +67,7 @@ export async function releaseNotes(subjects, gate, signed = false) {
     "",
     "macOS updates require downloading and installing the new build manually.",
     "",
-    "Windows installer checked for silent install and uninstall; first-launch check pending.",
+    "Windows installer checked for silent install, first launch and uninstall.",
     "",
     ...[...counts]
       .sort(([a], [b]) => a.localeCompare(b))

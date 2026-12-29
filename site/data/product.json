@@ -504,7 +504,7 @@
           ]
         }
       ],
-      "note": "“This computer” needs no Docker. Previews update manually. Homebrew needs 2026-09-20 or later; brew update first. CI checks branch installers without publishing. Windows installer checked for silent install and uninstall; first-launch check pending."
+      "note": "“This computer” needs no Docker. Previews update manually. Homebrew needs 2026-09-20 or later; brew update first. CI checks branch installers without publishing: each one is installed and opened."
     },
     "installScript": {
       "platforms": [
