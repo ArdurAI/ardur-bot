@@ -98,7 +98,7 @@ function isOrdinaryLine(line: string): boolean {
   return capitals < line.length * 0.1 && new Set(line).size >= 10;
 }
 
-/** How many ordinary lines stand directly before and after encoded ones. */
+/** How many ordinary lines stand directly before and after other ones. */
 function ordinaryEdges(lines: string[]): { before: number; after: number } {
   const seen = new Map<string, number>();
   for (const line of lines) seen.set(line, (seen.get(line) ?? 0) + 1);
@@ -145,13 +145,18 @@ function withoutEncodedText(text: string): string {
       if (length < pieces[next]!.length) endsInside = length;
       else next += 2;
     }
+    // Ordinary lines at the edges would hide what the lines between them are.
+    const { before, after } =
+      data.length > 1 && data.join("").length >= ENCODED_MIN_LENGTH
+        ? ordinaryEdges(data)
+        : { before: 0, after: 0 };
+    const file = data.slice(before, data.length - after);
+    const all = file.join("");
     // Many lines together may be a long list of hashes or paths, so size alone decides nothing here.
-    const all = data.join("");
     const encoded =
       all.length >= ENCODED_MIN_LENGTH &&
-      (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isRepeatedFile(data)));
+      (looksEncoded(all) || (all.length >= ENCODED_MAX_LENGTH && isRepeatedFile(file)));
     if (encoded) {
-      const { before, after } = ordinaryEdges(data);
       if (after) {
         // These lines are looked at again on their own.
         next -= 2 * (endsInside ? after - 1 : after);

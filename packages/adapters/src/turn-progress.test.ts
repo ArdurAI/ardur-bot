@@ -138,13 +138,16 @@ describe("resumedTurnHistory", () => {
     ],
     ["a file hash", createHash("sha256").update("a").digest("hex")],
   ])("keeps %s directly before and after encoded output", (_name, line) => {
-    // 64 full lines, so nothing but the text shows where the data ends.
-    const data = Buffer.alloc(3_648, createHash("sha512").update("file").digest())
+    // Only full lines, so nothing but the text shows where the data ends.
+    const file = Buffer.alloc(3_648, createHash("sha512").update("file").digest())
       .toString("base64")
       .match(/.{76}/g)!
       .join("\n");
-    const text = `${line}\n${line}/b\n${data}\n${line}\n${line}/b\nDone`;
-    for (const content of [text, JSON.stringify({ stdout: text })]) {
+    const recording = silence(0xff).match(/.{76}/g)!.join("\n");
+    const texts = [file, recording].map(
+      (data) => `${line}\n${line}/b\n${data}\n${line}\n${line}/b\nDone`,
+    );
+    for (const content of [...texts, JSON.stringify({ stdout: texts[0] })]) {
       const progress = resumedTurnHistory(
         checkpoint({ runtimeState: [{ role: "user", content }] }),
       ).at(-1)!.content;
