@@ -38,7 +38,7 @@ export type SkillRecord = SkillCatalogEntry & {
   content: string;
 };
 
-const FORCE_SKILL_PREFIX = /^(?:\/|use\s+skill:\s*)(.+?)(?:\n|$)/i;
+const FORCE_SKILL_PREFIX = /^(\/|use\s+skill:\s*)(.+?)(?:\n|$)/i;
 const ROUTINE_SKILL_STOP = new Set([
   "then",
   "and",
@@ -147,12 +147,28 @@ export function formatForcedSkillPrompt(name: string, content: string, rest?: st
   return parts.join("\n");
 }
 
-/** Detect a composer-forced skill (`/Name` or `Use skill: Name`) at the start of a prompt. */
-export function extractForcedSkillName(prompt: string): { name: string; rest: string } | null {
+/**
+ * Detect a forced skill (`/Name` or `Use skill: Name`) at the start of a prompt. With `knownNames`
+ * the request may follow the name on the same line (`/Name do this`); the longest name wins.
+ * Without them, or when none fits, the whole first line is the name.
+ */
+export function extractForcedSkillName(
+  prompt: string,
+  knownNames: readonly string[] = [],
+): { name: string; rest: string } | null {
   const text = prompt.trimStart();
   const match = FORCE_SKILL_PREFIX.exec(text);
   if (!match) return null;
-  const name = (match[1] ?? "").trim().replace(/^\/+/, "").trim();
+  const typed = text.slice(match[1]!.length).replace(/^[/\s]+/, "");
+  const known = knownNames
+    .map((name) => name.trim())
+    .filter((name) => {
+      if (!name || typed.slice(0, name.length).toLowerCase() !== name.toLowerCase()) return false;
+      return /^(?:$|\s|[,.!?](?:\s|$))/.test(typed.slice(name.length));
+    })
+    .sort((a, b) => b.length - a.length)[0];
+  if (known) return { name: known, rest: typed.slice(known.length).replace(/^[,.!?]?\s*/, "") };
+  const name = (match[2] ?? "").trim().replace(/^\/+/, "").trim();
   if (!name || name.length > 80) return null;
   // Avoid treating `/` settings actions as skills.
   if (/^(chat\s+settings|settings:)/i.test(name)) return null;
@@ -247,7 +263,10 @@ export function expandSkillReferencesInPrompt(
   prompt: string,
   skills: readonly SkillRecord[],
 ): string {
-  const forced = extractForcedSkillName(prompt);
+  const forced = extractForcedSkillName(
+    prompt,
+    skills.map((skill) => skill.name),
+  );
   if (forced) {
     const skill = findSkillByName(skills, forced.name);
     if (skill) {
