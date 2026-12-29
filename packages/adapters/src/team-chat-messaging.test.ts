@@ -69,6 +69,26 @@ describe("toTeamChatInbound", () => {
     });
   });
 
+  it("remembers the message a channel question started with", () => {
+    const asked = toTeamChatInbound(baseEvent({ threadId: "slack:C1:100.1", replyThreadId: null }));
+    expect(asked?.replyThreadId).toBe("100.1");
+    // Somebody else writes before the answer is ready, which moves the conversation's address.
+    const chatter = toTeamChatInbound(
+      baseEvent({ threadId: "slack:C1:200.2", replyThreadId: null }),
+    );
+    expect(resolveMessagingThreadId(chatter!.conversationId, asked!.replyThreadId)).toBe(
+      "slack:C1:100.1",
+    );
+    // A reply in a thread keeps the thread, and a direct conversation has none.
+    expect(
+      toTeamChatInbound(baseEvent({ threadId: "slack:C1:100.1", replyThreadId: "100.1" }))
+        ?.replyThreadId,
+    ).toBe("100.1");
+    expect(
+      toTeamChatInbound(baseEvent({ threadId: "slack:D1:", isDirect: true }))?.replyThreadId,
+    ).toBeNull();
+  });
+
   it("falls back workspaceId to provider and conversationKey to threadId", () => {
     const mapped = toTeamChatInbound(baseEvent());
     expect(mapped?.workspaceId).toBe("slack");

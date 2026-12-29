@@ -114,6 +114,51 @@ it("keeps an explicit failed Test ahead of cached healthy capacity", async () =>
   });
 });
 
+it("keeps saying why an SSH machine did not answer until it is tested again", async () => {
+  const prisma = {
+    connection: {
+      findMany: async () => [
+        {
+          id: "saved",
+          displayName: "Workshop",
+          status: "connected",
+          metadata: { engine: "ssh", ssh: { host: "computer.invalid", user: "runner" } },
+        },
+      ],
+    },
+    bot: { findMany: async () => [] },
+    space: { findUniqueOrThrow: async () => ({ placement: { mode: "manual" } }) },
+    deploymentSettings: { findUnique: async () => null },
+    hostRegistration: { findUnique: async () => null },
+  } as unknown as PrismaClient;
+  const catalog = new FleetCatalog(prisma, { load: () => "" }, {}, {
+    describe: () => ({ id: "docker", kind: "docker" }),
+    capacity: async () => unknownCapacity(),
+  } as unknown as SandboxProvider);
+  const test = vi.fn();
+  vi.spyOn(catalog.connections, "resolve").mockResolvedValue({
+    test,
+    capacity: async () => unknownCapacity(),
+  } as never);
+  const checkedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  catalog.recordTest("saved", {
+    reachability: { status: "not-reachable", reason: "host-key-changed", checkedAt },
+  });
+  const fleet = await catalog.list({
+    userId: "owner",
+    spaceId: "space",
+    operationId: "test",
+    traceId: "test",
+    signal: new AbortController().signal,
+  });
+  expect(fleet.targets.find((target) => target.id === "saved")).toMatchObject({
+    state: "unavailable",
+    reachability: { status: "not-reachable", reason: "host-key-changed", checkedAt },
+  });
+  // Opening the page must not sign in to somebody's machine.
+  expect(test).not.toHaveBeenCalled();
+});
+
 function localDocker(ref: Partial<ComputerRef> = {}) {
   return {
     provision: vi.spyOn(DockerSandboxProvider.prototype, "provision").mockResolvedValue({
