@@ -49,6 +49,8 @@ it("renders the entire command literally in an expandable block and answers the 
   try {
     await act(async () => root.render(<AskCard block={block} canAnswer onAnswer={answer} />));
     expect(node.querySelector("details")?.open).toBe(true);
+    // The message frame already limits the width: a second share of it would squeeze the card.
+    expect(node.querySelector('[data-testid="ask-card"]')?.className).toContain("max-w-full");
     expect(node.querySelector("pre")?.textContent).toBe(`${text}\n${detail}`);
     expect(node.querySelector("pre a, [data-markdown]")).toBeNull();
     expect(node.querySelector('a[href="https://example.test"]')).toBeNull();
