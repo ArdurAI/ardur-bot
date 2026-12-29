@@ -5,6 +5,7 @@ import { Alert, Button, Linking, ScrollView, StyleSheet, Text, View } from "reac
 import { promptAiConsent } from "../lib/ai-consent";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { errorMessage } from "../lib/rpc-error";
 
 export default function AiDataSharing() {
   const [status, setStatus] = useState<AiConsentStatus | null>(null);
@@ -12,10 +13,7 @@ export default function AiDataSharing() {
   const initialLoad = useRef<AbortController | null>(null);
   const tokens = mobileTokens();
   const error = (cause: unknown) =>
-    Alert.alert(
-      "AI data sharing",
-      cause instanceof Error ? cause.message : "Could not load permissions.",
-    );
+    Alert.alert("AI data sharing", errorMessage(cause, "Could not load permissions."));
   useEffect(() => {
     const controller = new AbortController();
     initialLoad.current = controller;

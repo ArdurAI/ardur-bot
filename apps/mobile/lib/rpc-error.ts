@@ -21,3 +21,18 @@ export class RpcServerError extends RpcError {}
 export function actionMessage(error: unknown, fallback: string): string {
   return error instanceof RpcServerError ? rpcErrorMessage(error, fallback) : fallback;
 }
+
+/**
+ * Like `actionMessage`, for calls that can also fail in the app itself, such as a file or a
+ * paired home: that error's own sentence stays. A lost connection gives the fallback.
+ */
+export function errorMessage(error: unknown, fallback: string): string {
+  if (
+    error instanceof RpcError ||
+    error instanceof TypeError ||
+    error instanceof SyntaxError ||
+    !(error instanceof Error)
+  )
+    return actionMessage(error, fallback);
+  return error.message || fallback;
+}

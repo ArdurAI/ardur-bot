@@ -10,6 +10,7 @@ import type { PairedHome } from "../lib/dispatch-client";
 import { HOME_CHANGED, HOME_UNREACHABLE } from "../lib/dispatch-client";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 import { clearSessionToken } from "../lib/session";
 
 export default function PairDevice() {
@@ -55,7 +56,7 @@ export default function PairDevice() {
           return;
         }
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : HOME_UNREACHABLE);
+        if (active) setError(errorMessage(e, HOME_UNREACHABLE));
       }
       if (active) timer = setTimeout(() => void poll(), 2_000);
     };
@@ -114,7 +115,7 @@ export default function PairDevice() {
       else if (result.poll && result.fingerprint)
         setPending({ poll: result.poll, fingerprint: result.fingerprint });
     } catch (e) {
-      setError(e instanceof Error ? e.message : HOME_UNREACHABLE);
+      setError(errorMessage(e, HOME_UNREACHABLE));
     } finally {
       setBusy(false);
     }

@@ -9,6 +9,7 @@ import {
 } from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
+import { errorMessage } from "../lib/rpc-error";
 import { NativeSymbol } from "./native-symbol";
 
 export type MarkdownArtifactPreviewTarget = {
@@ -50,7 +51,7 @@ export function MarkdownArtifactPreview({
         if (cancelled) return;
         setState({
           status: "error",
-          message: error instanceof Error ? error.message : t("Could not load this file."),
+          message: errorMessage(error, t("Could not load this file.")),
         });
       });
     return () => {
@@ -87,10 +88,7 @@ export function MarkdownArtifactPreview({
                 target.name,
                 target.mimeType,
               ).catch((error) =>
-                Alert.alert(
-                  t("Could not share file"),
-                  error instanceof Error ? error.message : t("Try again."),
-                ),
+                Alert.alert(t("Could not share file"), errorMessage(error, t("Try again."))),
               )
             }
             style={{ padding: 10 }}

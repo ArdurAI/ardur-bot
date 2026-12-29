@@ -151,6 +151,7 @@ import {
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { type PickedAttachment, pickDocuments, pickFromLibrary } from "../lib/pick-attachments";
 import { threadRefreshDelayMs } from "../lib/refresh";
+import { errorMessage } from "../lib/rpc-error";
 import {
   antigravityProblemMessage,
   dismissRefusalRun,
@@ -717,9 +718,7 @@ function Thread() {
           current ? { ...current, messages: [], olderCursor: null, run: null } : current,
         );
       })
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t("Could not clear conversation")),
-      );
+      .catch((err: unknown) => setError(errorMessage(err, t("Could not clear conversation"))));
   }
 
   const botActions = [
@@ -772,10 +771,7 @@ function Thread() {
         void rpc("bots/archive", { botId })
           .then(leaveBot)
           .catch((error) =>
-            Alert.alert(
-              t("Could not archive bot"),
-              error instanceof Error ? error.message : t("Try again."),
-            ),
+            Alert.alert(t("Could not archive bot"), errorMessage(error, t("Try again."))),
           ),
     },
     {
@@ -893,7 +889,7 @@ function Thread() {
       setSnap((prev) => prependMobileMessagePage(prev, page));
     } catch (err) {
       loadingOlderContent.current = false;
-      setError(err instanceof Error ? err.message : t("Could not load earlier messages"));
+      setError(errorMessage(err, t("Could not load earlier messages")));
     } finally {
       setLoadingOlder(false);
     }
@@ -1083,7 +1079,7 @@ function Thread() {
     let cancelled = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId }).catch(
       (err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : t("Could not open message"));
+        if (!cancelled) setError(errorMessage(err, t("Could not open message")));
       },
     );
     return () => {
@@ -1204,6 +1200,27 @@ function Thread() {
     selectedMentions.length > 0 ||
     activePendingAttachments.length > 0;
 
+  // Kept after a failed send, so sending the same message again cannot store it twice or start
+  // its routines twice. The key is null once the person has changed the message.
+  const failedSend = useRef<{
+    key: string | null;
+    nonce: string;
+    routineNonces: Record<string, string>;
+  } | null>(null);
+  // A changed draft is a new message, even with the same words. Its routines may have started.
+  useEffect(() => {
+    const failed = failedSend.current;
+    if (!failed) return;
+    const routineNonces = Object.fromEntries(
+      Object.entries(failed.routineNonces).filter(([id]) =>
+        selectedMentions.some((mention) => mention.kind === "routine" && mention.id === id),
+      ),
+    );
+    failedSend.current = Object.keys(routineNonces).length
+      ? { key: null, nonce: failed.nonce, routineNonces }
+      : null;
+  }, [botId, groupId, draft, selectedSkill, selectedMentions]);
+
   async function send() {
     const memoryNote = /^\/remember\s+([\s\S]+)$/.exec(draft);
     if (!inGroup && memoryNote?.[1]?.trim()) {
@@ -1232,21 +1249,33 @@ function Thread() {
       // Covers group-mention reroute while the bot thread stays mounted underneath.
       if (initialBotTarget) cancelFocusPrompt(initialBotTarget);
     };
+    const sendKey = JSON.stringify([
+      groupTarget ?? botTarget,
+      trimmed,
+      plan.mentionPayload,
+      attachments.map((attachment) => attachment.id),
+      replyTarget?.id,
+    ]);
+    const clientNonce =
+      failedSend.current?.key === sendKey ? failedSend.current.nonce : newClientNonce();
+    const routineNonces = Object.fromEntries(
+      plan.routineIds.map((id) => [id, failedSend.current?.routineNonces[id] ?? clientNonce]),
+    );
     setSending(true);
     setError(null);
     try {
       if (plan.shouldRunRoutines) {
-        const sendNonce = newClientNonce();
         await Promise.all(
           plan.routineIds.map((routineId) =>
             rpc("routines/testRun", {
               routineId,
-              clientNonce: `routine-mention:${sendNonce}:${routineId}`,
+              clientNonce: `routine-mention:${routineNonces[routineId]}:${routineId}`,
             }),
           ),
         );
       }
       const clearOriginComposer = () => {
+        failedSend.current = null;
         setPendingAttachments((current) =>
           current.filter((attachment) => attachment.threadKey !== originThreadKey),
         );
@@ -1272,7 +1301,7 @@ function Thread() {
           return;
         }
         if (isCurrentTarget(botTarget, groupTarget)) {
-          await refresh();
+          await refresh().catch(() => undefined);
         }
         return;
       }
@@ -1286,7 +1315,6 @@ function Thread() {
         });
         artifactIds.push(artifact.id);
       }
-      const clientNonce = newClientNonce();
       const sent = await rpc<ThreadSendResult>(
         "threads/send",
         groupTarget
@@ -1324,14 +1352,16 @@ function Thread() {
         });
         return;
       }
+      // The message is stored; a failed refresh must not report it as unsent.
       if (isCurrentTarget(botTarget, groupTarget)) {
-        await refresh();
+        await refresh().catch(() => undefined);
       }
     } catch (err) {
+      failedSend.current = { key: sendKey, nonce: clientNonce, routineNonces };
       if (reroutedToGroup && groupTarget) {
-        setError(err instanceof Error ? err.message : t("Failed to send message"));
+        setError(errorMessage(err, t("Failed to send message")));
       } else if (isCurrentTarget(botTarget, groupTarget)) {
-        setError(err instanceof Error ? err.message : t("Failed to send message"));
+        setError(errorMessage(err, t("Failed to send message")));
       }
     } finally {
       setSending(false);
@@ -1351,7 +1381,7 @@ function Thread() {
       );
     } catch (err) {
       if (isCurrentTarget(targetBotId, targetGroupId)) {
-        setError(err instanceof Error ? err.message : t("Failed to stop work"));
+        setError(errorMessage(err, t("Failed to stop work")));
       }
       setSending(false);
       return;
@@ -1360,7 +1390,7 @@ function Thread() {
       await refresh();
     } catch (err) {
       if (isCurrentTarget(targetBotId, targetGroupId)) {
-        const detail = err instanceof Error ? err.message : t("Failed to refresh");
+        const detail = errorMessage(err, t("Failed to refresh"));
         setError(
           t("The stop request was sent, but the thread could not refresh: {detail}", { detail }),
         );
@@ -1395,8 +1425,7 @@ function Thread() {
   const speak = useCallback(
     (message: MobileMessage) =>
       void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message).catch(
-        (err) =>
-          Alert.alert(t("Could not speak"), err instanceof Error ? err.message : t("Try again.")),
+        (err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))),
       ),
     [botId, snap?.members],
   );
@@ -1500,7 +1529,7 @@ function Thread() {
         runtimeExperimental: true,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save changes. Try again."));
+      setError(errorMessage(err, t("Could not save changes. Try again.")));
       return;
     }
     const refusedRunId = snap?.run?.id;
@@ -1591,7 +1620,7 @@ function Thread() {
       });
     } catch (err) {
       if (!isCurrentTarget(targetBotId, targetGroupId)) return;
-      setError(err instanceof Error ? err.message : t("Could not update reaction"));
+      setError(errorMessage(err, t("Could not update reaction")));
     }
   }
 
@@ -3178,10 +3207,7 @@ const MessageBubble = memo(function MessageBubble({
                       attachment.name ?? t("Image"),
                       attachment.mimeType ?? "image/png",
                     ).catch((err) =>
-                      Alert.alert(
-                        t("Could not open image"),
-                        err instanceof Error ? err.message : t("Try again."),
-                      ),
+                      Alert.alert(t("Could not open image"), errorMessage(err, t("Try again."))),
                     )
                   : undefined
               }
@@ -3213,10 +3239,7 @@ const MessageBubble = memo(function MessageBubble({
                         attachment.name ?? t("File"),
                         attachment.mimeType ?? "text/plain",
                       ).catch((err) =>
-                        Alert.alert(
-                          t("Could not open file"),
-                          err instanceof Error ? err.message : t("Try again."),
-                        ),
+                        Alert.alert(t("Could not open file"), errorMessage(err, t("Try again."))),
                       )
                   : undefined
               }
@@ -3419,7 +3442,9 @@ function AskBlock({
     try {
       await onAnswer(submitValue);
     } catch (cause) {
-      setError(!secretInput && cause instanceof Error ? cause.message : t("Could not send answer"));
+      setError(
+        secretInput ? t("Could not send answer") : errorMessage(cause, t("Could not send answer")),
+      );
     } finally {
       setSubmitting(false);
     }
