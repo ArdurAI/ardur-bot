@@ -247,7 +247,8 @@ export function FleetSettings() {
             {target.missingImages?.base ? (
               <p className="text-xs text-muted-foreground">
                 <Trans>
-                  Bots cannot start here yet. Pull this image on the engine, then press Test:{" "}
+                  Bots with the Standard profile cannot start here yet. Pull this image on the
+                  engine, then press Test:{" "}
                   <code className="break-all">{target.missingImages.base}</code>
                 </Trans>
               </p>

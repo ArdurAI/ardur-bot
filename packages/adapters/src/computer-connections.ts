@@ -165,6 +165,8 @@ export async function assertCanProvision(
   } finally {
     clearTimeout(timer);
   }
+  // Some engines answer from a sample that does not notice a cancelled request.
+  context.signal.throwIfAborted();
   if (!ready) throw new ComputerDestinationError("image-missing");
 }
 

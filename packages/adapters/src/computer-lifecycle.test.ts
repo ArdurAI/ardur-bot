@@ -10,7 +10,7 @@ import type {
 import { ComputerImageDownloadError } from "@ardurbot/contracts";
 import { clearThread, type PrismaClient, type ThreadEvents } from "@ardurbot/db";
 import { describe, expect, it, vi } from "vitest";
-import { MissingComputerProviderError } from "./computer-connections.js";
+import { assertCanProvision, MissingComputerProviderError } from "./computer-connections.js";
 import { expireComputerControl, extendActiveComputerControl } from "./computer-control.js";
 import {
   acquireComputerExecutionLease,
@@ -2255,6 +2255,21 @@ describe("computer replacement", () => {
     );
     for (const untouched of [updateMany, destroy, exported, provision])
       expect(untouched).not.toHaveBeenCalled();
+  });
+
+  it("does not move a computer after the request is cancelled during the question", async () => {
+    const caller = new AbortController();
+    const asked = assertCanProvision(
+      Object.assign(new FakeSandboxProvider(), {
+        canProvision: async () => {
+          caller.abort(new Error("cancelled"));
+          return true;
+        },
+      }),
+      {},
+      { ...context, signal: caller.signal },
+    );
+    await expect(asked).rejects.toThrow("cancelled");
   });
 
   it("rejects replacement while another team bot holds the computer", async () => {
