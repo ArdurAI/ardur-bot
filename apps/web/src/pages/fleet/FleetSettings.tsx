@@ -466,7 +466,7 @@ function PlacementControls({
           <Trans>Prefer the most free memory</Trans>
         </NativeSelectOption>
         <NativeSelectOption value="threshold">
-          <Trans>Move when this Mac has under {value.minimumFreeGb} GB free</Trans>
+          <Trans>Move when a computer has under {value.minimumFreeGb} GB free</Trans>
         </NativeSelectOption>
       </NativeSelect>
       {value.mode === "threshold" ? (

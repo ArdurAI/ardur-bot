@@ -1611,6 +1611,8 @@ msgid "Branch"
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Brief"
 msgstr "Сводка"
 
@@ -3826,6 +3828,7 @@ msgid "deleted"
 msgstr "удалено"
 
 #: src/lib/git-changes-phone-copy.ts
+#: src/pages/KnowledgeSection.tsx
 msgid "Deleted"
 msgstr "Удалён"
 
@@ -4858,6 +4861,7 @@ msgid "Group"
 msgstr "Группа"
 
 #: src/components/Context.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Group brief"
 msgstr "Сводка группы"
 
@@ -6228,12 +6232,13 @@ msgstr "Переместить на Этот компьютер"
 
 #. placeholder {0}: value.minimumFreeGb
 #: src/pages/fleet/FleetSettings.tsx
-msgid "Move when this Mac has under {0} GB free"
+msgid "Move when a computer has under {0} GB free"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryImportExport.tsx
 msgid "My documents"
-msgstr ""
+msgstr "Мои документы"
 
 #: src/components/teach/SkillDraftCard.tsx
 #: src/pages/account/AccountTables.tsx
@@ -7254,6 +7259,7 @@ msgstr "ОТПРАВИТЬ в"
 msgid "Prefer the most free memory"
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 msgid "Preferences"
@@ -7344,6 +7350,7 @@ msgid "Processes"
 msgstr "Процессы"
 
 #: src/pages/account/AccountProfile.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/memory/MemoryDocuments.tsx
 #: src/pages/memory/MemoryProposals.tsx
 #: src/pages/shell/bot-panel.tsx
@@ -8109,11 +8116,6 @@ msgstr "Вернуться в Ardur"
 msgid "Return to setup"
 msgstr "Вернуться к настройке"
 
-#. placeholder {0}: doc.revision
-#: src/pages/KnowledgeSection.tsx
-msgid "rev {0}"
-msgstr "версия {0}"
-
 #: src/pages/memory/MemoryImport.tsx
 msgid "Review and approve each suggestion before it is saved."
 msgstr ""
@@ -8817,6 +8819,9 @@ msgstr ""
 msgid "Shared recall will use proposed facts after merge."
 msgstr ""
 
+#: src/pages/KnowledgeSection.tsx
+#: src/pages/MemoryImportExport.tsx
+#: src/pages/MemorySettingsOverlay.tsx
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Shared with team"
@@ -9065,11 +9070,6 @@ msgstr ""
 #: src/pages/CallView.tsx
 msgid "Space interrupts · Esc hangs up"
 msgstr "Пробел прерывает · Esc завершает звонок"
-
-#: src/pages/MemoryImportExport.tsx
-#: src/pages/MemorySettingsOverlay.tsx
-msgid "Space shared"
-msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Spaces"
@@ -9394,6 +9394,7 @@ msgstr "Команда"
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
+#: src/pages/dashboard/ComputersPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Team Computer"
 msgstr "Командный компьютер"
@@ -10103,7 +10104,9 @@ msgid "Unknown"
 msgstr "Неизвестно"
 
 #: src/pages/dashboard/UsagePanel.tsx
+#: src/pages/KnowledgeSection.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MemoryImportExport.tsx
 msgid "Unknown bot"
 msgstr "Неизвестный бот"
 
@@ -10406,8 +10409,10 @@ msgstr ""
 msgid "Verifying…"
 msgstr "Проверка…"
 
+#. placeholder {0}: doc.revision
 #. placeholder {0}: entry.version
 #: src/components/RunEvidence.tsx
+#: src/pages/KnowledgeSection.tsx
 msgid "Version {0}"
 msgstr "Версия {0}"
 

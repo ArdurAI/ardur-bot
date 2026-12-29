@@ -38,7 +38,7 @@ export function MemoryImportExport({ onImported }: { onImported: () => void }) {
       const [me, bots] = await Promise.all([rpc.me(), rpc.bots.list()]);
       setDestinations([
         { label: t`My documents`, scope: { kind: "user", spaceId: me.spaceId, userId: me.userId } },
-        { label: t`Space shared`, scope: { kind: "space-shared", spaceId: me.spaceId } },
+        { label: t`Shared with team`, scope: { kind: "space-shared", spaceId: me.spaceId } },
         ...bots.map((bot) => ({
           label: bot.name,
           scope: { kind: "bot" as const, spaceId: me.spaceId, userId: me.userId, botId: bot.id },
@@ -93,6 +93,15 @@ export function MemoryImportExport({ onImported }: { onImported: () => void }) {
       setBusy(false);
     }
   }
+  function scopeName(scope: DocumentScope) {
+    if (scope.kind === "space-shared") return t`Shared with team`;
+    if (scope.kind === "user") return t`My documents`;
+    const bot = destinations.find(
+      (destination) => destination.scope.kind === "bot" && destination.scope.botId === scope.botId,
+    );
+    const name = bot?.label ?? t`Unknown bot`;
+    return scope.kind === "group" ? `${name} · ${t`Brief`}` : name;
+  }
   const scopes = bundle
     ? [
         ...new Map(
@@ -130,7 +139,7 @@ export function MemoryImportExport({ onImported }: { onImported: () => void }) {
         <div className="space-y-2 rounded border border-border p-3">
           {scopes.map(([from, scope], index) => (
             <label className="block text-sm" key={from} htmlFor={`${importId}-scope-${index}`}>
-              {scope.kind}
+              {scopeName(scope)}
               <NativeSelect
                 id={`${importId}-scope-${index}`}
                 aria-label={t`Destination scope`}
@@ -168,7 +177,6 @@ export function MemoryImportExport({ onImported }: { onImported: () => void }) {
                   {preview.documents} documents, {preview.revisions} revisions
                 </Trans>
               </p>
-              <p className="break-all font-mono text-xs">{preview.hash}</p>
               {preview.conflicts.map((conflict) => (
                 <p className="text-destructive" key={conflict.id}>
                   <Trans>Conflict: {conflict.path}</Trans>

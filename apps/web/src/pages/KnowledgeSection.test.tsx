@@ -8,10 +8,15 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), get: vi.fn() }));
+const memoryList = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     agentSkills: api,
-    memory: { list: async () => ({ items: [], nextCursor: null }) },
+    memory: { list: async () => (await memoryList()) ?? { items: [], nextCursor: null } },
+    bots: {
+      list: async () => [{ id: "bot-1", name: "Scout" }],
+      listArchived: async () => [{ id: "bot-2", name: "Tea Bot" }],
+    },
     learning: {
       summary: async () => ({ pendingCount: 0, appliedThisWeek: 0 }),
       list: async () => ({ reviews: [], proposals: [], pendingCount: 0, appliedThisWeek: 0 }),
@@ -35,6 +40,9 @@ vi.mock("@ardurbot/ui-web", () => {
     Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
       <button {...props} />
     ),
+    Input: (props: ComponentProps<"input">) => <input {...props} />,
+    NativeSelect: (props: ComponentProps<"select">) => <select {...props} />,
+    NativeSelectOption: (props: ComponentProps<"option">) => <option {...props} />,
     Textarea: (props: ComponentProps<"textarea">) => <textarea {...props} />,
     Skeleton: Container,
     Tabs: Container,
@@ -44,7 +52,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
-import { KnowledgeSection } from "./KnowledgeSection";
+import { KnowledgeSection, SpaceMemorySection } from "./KnowledgeSection";
 
 it("disables skill rows while a completed save is refreshing the catalog", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -125,6 +133,77 @@ it("says why a skill could not be saved and keeps the text", async () => {
     await click("Save");
     expect(container.textContent).toContain("Could not save skill");
     expect(container.textContent).not.toContain("10.0.0.1");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("names the space's documents and their bots instead of showing file names", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.list.mockReset().mockResolvedValue([]);
+  const owner = { spaceId: "space", userId: "user" };
+  const doc = (
+    id: string,
+    path: string,
+    content: string,
+    scopeKey: object,
+    deletedAt?: string,
+  ) => ({
+    id,
+    path,
+    content,
+    scopeKey: { ...owner, ...scopeKey },
+    revision: 3,
+    deletedAt: deletedAt ?? null,
+    delivery: { status: "delivered" },
+  });
+  const group = { kind: "group", groupId: "group-1" };
+  memoryList.mockResolvedValueOnce({
+    items: [
+      doc(
+        "a",
+        "skills/agent-1f0c.md",
+        "---\nname: Pour tea\ndescription: Use when tea is poured\n---\n\n1. Pour",
+        { kind: "bot", botId: "bot-1" },
+      ),
+      doc("b", "briefs/direct.md", "## Goal", { ...group, botId: "bot-1" }),
+      doc("c", "briefs/group-1.md", "## Goal", { ...group, botId: "bot-2" }),
+      doc("d", "MEMORY.md", "# Gone", { kind: "bot", botId: "bot-3" }),
+      doc("e", "skills/agent-9d2e.md", "", { kind: "user" }, "2026-09-24T00:00:00.000Z"),
+      doc("f", "topics/kettle.md", "# Kettle\n\nIt is blue.", { kind: "user" }),
+      doc("g", "skills/taught-77aa.md", JSON.stringify({ whenToUse: "Fold a napkin" }), {
+        kind: "user",
+      }),
+      doc("h", "learned/cm3.md", "- Green tea needs 80 degrees.\n- More", { kind: "user" }),
+      doc("i", "learned/cm4.md", "", { kind: "user" }),
+      doc("j", "preferences/cm5.md", "Short answers", { kind: "user" }),
+      { ...doc("k", "user.md", "Likes tea", { kind: "user" }), kind: "profile" },
+    ],
+    nextCursor: null,
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SpaceMemorySection />));
+    const rows = [...container.querySelectorAll("[data-testid=space-memory-list] [title]")].map(
+      (row) => [...row.children].map((line) => line.textContent),
+    );
+    expect(rows).toEqual([
+      ["Pour tea", "Scout"],
+      ["Brief", "Scout"],
+      ["Group brief", "Tea Bot"],
+      ["Memory", "Unknown bot"],
+      ["Skills", "My documents · Deleted"],
+      ["Kettle", "My documents"],
+      ["Fold a napkin", "My documents"],
+      ["Green tea needs 80 degrees.", "My documents"],
+      ["Learning", "My documents"],
+      ["Preferences", "My documents"],
+      ["Profile", "My documents"],
+    ]);
   } finally {
     await act(async () => root.unmount());
     container.remove();
