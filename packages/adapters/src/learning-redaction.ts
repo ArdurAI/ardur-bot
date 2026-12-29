@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@ardurbot/db";
 import type { OAuthMaterial } from "./mcp-oauth.js";
 import { oauthMaterialSecrets } from "./mcp-oauth.js";
+import { isPlaceholderModelKey } from "./pi-oauth.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 
 /** Only encrypted credential slots enter the shared exact-match redactor. */
@@ -59,7 +60,12 @@ export async function learningSecrets(
       // A raw key, an OAuth object, or a compatible connection object.
       add(data.access);
       add(data.refresh);
-      add(data.apiKey);
+      if (
+        data.kind !== "openai_compatible" ||
+        typeof data.apiKey !== "string" ||
+        !isPlaceholderModelKey(data.apiKey)
+      )
+        add(data.apiKey);
       add(data.key);
       const credential = record(data.credential);
       add(credential.access);
