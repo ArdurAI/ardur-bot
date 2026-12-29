@@ -17,7 +17,7 @@ import {
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerCommand, ComposerSkill } from "@ardurbot/core";
+import type { ComposerActionId, ComposerCommand, ComposerSkill, SendAttempt } from "@ardurbot/core";
 import {
   abortableDelay,
   answerableAskMessageIds,
@@ -29,14 +29,17 @@ import {
   composerCommands,
   composerSkills,
   coordinationBlock,
+  forgetChangedSend,
   isApprovalAskBlock,
   isRunTerminalEvent,
   isSecretAskBlock,
   mentionChipKey,
+  newClientNonce,
   projectMessageReactions,
   RESTART_ACTION_MESSAGE,
   resolveComposerSendPlan,
   selectedAskActionLabel,
+  sendAttempt,
   serializeComposerPrompt,
   userVisibleMessages,
   workingBotsWithoutVisibleActivity,
@@ -173,14 +176,6 @@ const ComposerSheet = lazy(() =>
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type AskAction = NonNullable<Extract<MessageBlock, { kind: "ask" }>["actions"]>[number];
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function formatApprovalAnswer(
   answer: string | undefined,
@@ -1202,23 +1197,9 @@ function Thread() {
 
   // Kept after a failed send, so sending the same message again cannot store it twice or start
   // its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<{
-    key: string | null;
-    nonce: string;
-    routineNonces: Record<string, string>;
-  } | null>(null);
-  // A changed draft is a new message, even with the same words. Its routines may have started.
+  const failedSend = useRef<SendAttempt | null>(null);
   useEffect(() => {
-    const failed = failedSend.current;
-    if (!failed) return;
-    const routineNonces = Object.fromEntries(
-      Object.entries(failed.routineNonces).filter(([id]) =>
-        selectedMentions.some((mention) => mention.kind === "routine" && mention.id === id),
-      ),
-    );
-    failedSend.current = Object.keys(routineNonces).length
-      ? { key: null, nonce: failed.nonce, routineNonces }
-      : null;
+    failedSend.current = forgetChangedSend(failedSend.current, selectedMentions);
   }, [botId, groupId, draft, selectedSkill, selectedMentions]);
 
   async function send() {
@@ -1256,11 +1237,8 @@ function Thread() {
       attachments.map((attachment) => attachment.id),
       replyTarget?.id,
     ]);
-    const clientNonce =
-      failedSend.current?.key === sendKey ? failedSend.current.nonce : newClientNonce();
-    const routineNonces = Object.fromEntries(
-      plan.routineIds.map((id) => [id, failedSend.current?.routineNonces[id] ?? clientNonce]),
-    );
+    const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+    const { nonce: clientNonce, routineNonces } = attempt;
     setSending(true);
     setError(null);
     try {
@@ -1357,7 +1335,7 @@ function Thread() {
         await refresh().catch(() => undefined);
       }
     } catch (err) {
-      failedSend.current = { key: sendKey, nonce: clientNonce, routineNonces };
+      failedSend.current = attempt;
       if (reroutedToGroup && groupTarget) {
         setError(errorMessage(err, t("Failed to send message")));
       } else if (isCurrentTarget(botTarget, groupTarget)) {
