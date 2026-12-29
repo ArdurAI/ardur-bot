@@ -244,6 +244,23 @@ export function FleetSettings() {
                 {target.version} · {target.os}
               </p>
             ) : null}
+            {target.missingImages?.base ? (
+              <p className="text-xs text-muted-foreground">
+                <Trans>
+                  Bots with the Standard profile cannot start here yet. Pull this image on the
+                  engine, then press Test:{" "}
+                  <code className="break-all">{target.missingImages.base}</code>
+                </Trans>
+              </p>
+            ) : null}
+            {target.missingImages?.developer ? (
+              <p className="text-xs text-muted-foreground">
+                <Trans>
+                  Bots with the Developer profile need this image on the engine:{" "}
+                  <code className="break-all">{target.missingImages.developer}</code>
+                </Trans>
+              </p>
+            ) : null}
             {target.bots.map((bot) => (
               <ComputerLimitsDetails key={bot.id} bot={bot} />
             ))}

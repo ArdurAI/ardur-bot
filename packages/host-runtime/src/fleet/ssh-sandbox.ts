@@ -330,6 +330,10 @@ export class SshSandboxProvider extends LinuxFleetSandbox {
     );
     return { os: "Linux", version: result.toString().trim(), capacity: await this.capacity() };
   }
+  async canProvision(_request: unknown, context: AdapterContext) {
+    await this.test(context);
+    return true;
+  }
   async destroy(computer: ComputerRef, context: AdapterContext) {
     await this.stop(computer, context);
     await this.call(

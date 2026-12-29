@@ -102,11 +102,15 @@ export class FleetCatalog {
   readonly connections: ComputerConnections;
   private readonly diagnostics = new Map<
     string,
-    Pick<FleetTarget, "version" | "os" | "reachability"> & { capacity?: CapacitySnapshot }
+    Pick<FleetTarget, "version" | "os" | "reachability" | "missingImages"> & {
+      capacity?: CapacitySnapshot;
+    }
   >();
   recordTest(
     id: string,
-    details: Pick<FleetTarget, "version" | "os" | "reachability"> & { capacity?: CapacitySnapshot },
+    details: Pick<FleetTarget, "version" | "os" | "reachability" | "missingImages"> & {
+      capacity?: CapacitySnapshot;
+    },
   ) {
     this.diagnostics.set(id, details);
   }

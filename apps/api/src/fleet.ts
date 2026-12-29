@@ -320,7 +320,7 @@ export async function testFleetTarget(
   const settings = ComputerConnectionSettingsSchema.parse(row.metadata);
   const provider = await fleetCatalog(deps).connections.resolve(connectionId, context);
   const checkedAt = new Date().toISOString();
-  let details: { version?: string; os?: string; capacity?: FleetTarget["capacity"] };
+  let details: Partial<Pick<FleetTarget, "version" | "os" | "capacity" | "missingImages">>;
   try {
     const probeContext = {
       ...context,

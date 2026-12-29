@@ -135,6 +135,13 @@ it.each(
     const run = vi.fn(
       async (_command: string, args: string[], _signal: AbortSignal, input?: Uint8Array) => {
         let stdout = Buffer.alloc(0);
+        // The destination is asked first: the engine answers and has its images.
+        if (["info", "version", "image"].some((word) => args.includes(word)))
+          return {
+            code: 0,
+            stdout: Buffer.from(JSON.stringify({ OSType: "linux" })),
+            stderr: Buffer.alloc(0),
+          };
         if (scenario === "unreachable")
           return { code: 1, stdout, stderr: Buffer.from("connection refused private-detail") };
         if (args.includes("container") && args.includes("ls"))
