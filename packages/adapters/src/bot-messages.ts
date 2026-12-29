@@ -533,9 +533,7 @@ export async function messageBot(
           }
         }
 
-        // Checked after a repeat of a sent message, which starts nothing. The automatic result
-        // of a run without a task card stays unreturned here, so the job reconciler sends it
-        // after the pause.
+        // Checked after a repeat of a sent message, which starts nothing.
         if (paused) return { ok: false as const, error: "Team messages are paused." };
 
         const senderStillRunning = await tx.run.findFirst({

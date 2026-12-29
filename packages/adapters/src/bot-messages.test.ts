@@ -726,7 +726,7 @@ describe("automatic outcome return", () => {
     });
   });
 
-  it("keeps an automatic result for later while team messages are paused", async () => {
+  it("does not mark an automatic result as returned while team messages are paused", async () => {
     const harness = deps({
       paused: true,
       hopBlocks: [
@@ -749,7 +749,6 @@ describe("automatic outcome return", () => {
     );
     expect(returned).toBe(false);
     expect(harness.tx.run.create).not.toHaveBeenCalled();
-    // Not marked as returned, so the job reconciler tries again.
     expect(harness.deps.prisma.run.updateMany).not.toHaveBeenCalled();
   });
 
