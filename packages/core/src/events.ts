@@ -111,6 +111,11 @@ export function projectMessages(
       };
       continue;
     }
+    if (event.type === "run.waiting_input") {
+      // The question is saved together with everything the run did before it.
+      clearLive(event);
+      continue;
+    }
     if (event.type === "thread.cleared") {
       messages.length = 0;
       liveById.clear();

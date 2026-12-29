@@ -1133,6 +1133,28 @@ describe("projectMessages", () => {
     expect(messages).toEqual([]);
   });
 
+  it("shows no work in progress while a bot waits for an answer, and only new work after it", () => {
+    const event = (seq: number, type: string, payload: Record<string, unknown> = {}) => ({
+      id: `e${seq}`,
+      threadId: "t1",
+      seq,
+      type,
+      runId: "r1",
+      payload,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    const waiting = [
+      event(0, "agent.tool.called", { name: "shell" }),
+      event(1, "run.waiting_input"),
+      event(2, "agent.tool.completed", { name: "shell", outcome: "paused" }),
+    ];
+    expect(projectMessages(waiting)).toEqual([]);
+    const resumed = [...waiting, event(3, "agent.tool.called", { name: "read_file" })];
+    expect(projectMessages(resumed).map((message) => message.blocks)).toEqual([
+      [{ kind: "steps", steps: [{ label: "Read file", count: 1 }] }],
+    ]);
+  });
+
   it("collapses repeated tool calls into one step with a count", () => {
     const messages = projectMessages([
       {
