@@ -40,12 +40,13 @@ function HoursInput({
       min={1}
       max={720}
       value={draft ?? hours}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        const next = Math.trunc(Number(event.target.value));
+      onChange={(event) => setDraft(event.target.value)}
+      // Applied on leaving, so that deleting digit by digit does not change the value.
+      onBlur={() => {
+        const next = Math.trunc(Number(draft));
         if (next >= 1) onChange(Math.min(720, next));
+        setDraft(null);
       }}
-      onBlur={() => setDraft(null)}
       className="w-16 rounded-md border border-border bg-transparent px-2 py-1 text-end text-[12.5px] text-foreground"
     />
   );

@@ -9266,6 +9266,10 @@ msgstr "Starting"
 msgid "Starting…"
 msgstr "Starting…"
 
+#: src/pages/ChannelPairingSettings.tsx
+msgid "Starts with https://"
+msgstr "Starts with https://"
+
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/IntegrationTable.tsx

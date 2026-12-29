@@ -86,6 +86,7 @@ it("lets the hours of a group update be emptied and typed again", async () => {
   expect(hours.value).toBe("");
   await changeInput(hours, "12");
   expect(hours.value).toBe("12");
+  await act(async () => hours.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
   const save = [...container.querySelectorAll("button")].find(
     (item) => item.textContent === "Save",
   )!;

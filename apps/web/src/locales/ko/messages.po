@@ -9266,6 +9266,10 @@ msgstr "시작 중"
 msgid "Starting…"
 msgstr "시작하는 중…"
 
+#: src/pages/ChannelPairingSettings.tsx
+msgid "Starts with https://"
+msgstr ""
+
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/IntegrationTable.tsx
