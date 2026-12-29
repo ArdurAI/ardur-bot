@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
-import { TeamBoardRow } from "./TeamBoard";
+import { TeamBoard, TeamBoardRow } from "./TeamBoard";
 
 vi.mock("./CompareStart", () => ({
   CompareStart: () => <button type="button">Run on other bots</button>,
@@ -25,7 +25,11 @@ const calls = vi.hoisted(() => ({
   cancel: vi.fn(async () => ({ cancelRequested: true })),
   accept: vi.fn(async () => ({ accepted: true })),
 }));
-vi.mock("../lib/rpc", () => ({ rpc: { delegations: calls } }));
+const board = vi.hoisted(() => vi.fn());
+const subscribe = vi.hoisted(() => vi.fn());
+vi.mock("../lib/rpc", () => ({
+  rpc: { delegations: calls, team: { board }, threads: { subscribe } },
+}));
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({
@@ -176,6 +180,47 @@ it("renders a board row with expansion, quiet completion and distinct native act
   node.remove();
 });
 
+it("keeps a large team current without a connection per bot", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const team = (state: TeamRow["state"]) => ({
+    hostLabel: "This computer",
+    rows: Array.from({ length: 8 }, (_, index) => ({
+      ...row,
+      botId: `bot-${index}`,
+      botName: `Bot ${index}`,
+      threadId: `thread-${index}`,
+      state,
+    })),
+  });
+  board.mockResolvedValue(team("queued"));
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <TeamBoard />
+      </MemoryRouter>,
+    ),
+  );
+  expect(node.querySelectorAll("[data-team-bot]")).toHaveLength(8);
+  expect(node.textContent).toContain("Queued");
+
+  board.mockResolvedValue(team("idle"));
+  await act(async () => vi.advanceTimersByTimeAsync(3_000));
+  expect(node.textContent).not.toContain("Queued");
+  expect(subscribe).not.toHaveBeenCalled();
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const calls = board.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(board).toHaveBeenCalledTimes(calls);
+
+  visibility.mockRestore();
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 it("names the task whose result waits for the owner", async () => {
   const node = document.createElement("div");
   const root = createRoot(node);
