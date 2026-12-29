@@ -4,7 +4,8 @@ import {
 } from "@ardurbot/contracts";
 import { getLogger } from "@ardurbot/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ComputerDestinationError, MissingComputerProviderError } from "./computer-connections.js";
+import { MissingComputerProviderError } from "./computer-connections.js";
+import { ComputerDestinationError } from "./computer-destination.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { replaceComputer } from "./computer-lifecycle.js";
 import {

@@ -10,6 +10,7 @@ import type { HostLabel } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, NO_COMPUTER_KIND } from "@ardurbot/contracts";
 import { ENGINE_LABELS, hostLabel, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient } from "@ardurbot/db";
+import { ComputerDestinationError } from "./computer-destination.js";
 import { DockerSandboxProvider } from "./docker-sandbox.js";
 import { HostKubernetesSandboxProvider } from "./fleet/remote-kubernetes.js";
 import { RemoteFleetSandbox } from "./fleet/remote-sandbox.js";
@@ -129,19 +130,6 @@ export class MissingComputerProviderError extends Error {
   }
 }
 
-/** The chosen computer cannot take the bot yet. Thrown before the current one is touched. */
-export class ComputerDestinationError extends Error {
-  constructor(reason: "image-missing" | "unreachable", options?: ErrorOptions) {
-    super(
-      reason === "image-missing"
-        ? "The chosen computer does not have the Ardur computer image yet. Nothing was changed. Pull the image there, then try again. Test it in Settings, Computers to see which image it needs."
-        : "The chosen computer did not answer. Nothing was changed. Test it in Settings, Computers, then try again.",
-      options,
-    );
-    this.name = "ComputerDestinationError";
-  }
-}
-
 const DESTINATION_CHECK_MS = 20_000;
 
 /** Ask before anything is removed: a computer must never be given up for one that cannot start. */
@@ -159,6 +147,7 @@ export async function assertCanProvision(
     });
   } catch (error) {
     context.signal.throwIfAborted();
+    if (error instanceof ComputerDestinationError) throw error;
     throw new ComputerDestinationError("unreachable", { cause: error });
   }
   if (!ready) throw new ComputerDestinationError("image-missing");

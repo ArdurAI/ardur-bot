@@ -35,8 +35,8 @@ Probes are cached for 30 seconds, have time and output limits, and run four at a
 | Linux machine | System SSH; agent, encrypted private key, or Tailscale SSH; optional jump host | Commands, files, interactive terminal, per-computer home | `nproc`, `/proc/loadavg`, `/proc/meminfo`, `df` | Bash, Python 3, SFTP and a verified SSH host key are required |
 | Tailscale peer | Existing host CLI login discovers online Linux peers; added as SSH | Same as SSH | Same as SSH after adding | Tailnet policy and SSH access must already permit the connection; no Tailscale keys are stored |
 
-Before a computer is updated or moved, the app asks its destination whether it can start one. When
-the image is missing or the engine does not answer, nothing is changed: an update or move chosen
+Before a computer is updated on, or moved to, a saved connection, the app asks it whether it can
+start one. When the image is missing or the engine does not answer, nothing is changed: an update or move chosen
 in Settings fails with the reason, and an automatic move is skipped, so the bot answers from the
 computer it has.
 

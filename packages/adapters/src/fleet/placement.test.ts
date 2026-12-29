@@ -3,7 +3,7 @@ import { unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { Prisma, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { answerRunInput } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
-import { ComputerDestinationError } from "../computer-connections.js";
+import { ComputerDestinationError } from "../computer-destination.js";
 import { createRunSecretWriter } from "../run-secret.js";
 import { EncryptedSecretStore } from "../secrets.js";
 import type { FleetCatalog } from "./catalog.js";

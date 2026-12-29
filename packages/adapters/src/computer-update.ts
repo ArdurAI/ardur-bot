@@ -8,7 +8,8 @@ import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
-import { ComputerDestinationError, MissingComputerProviderError } from "./computer-connections.js";
+import { MissingComputerProviderError } from "./computer-connections.js";
+import { ComputerDestinationError } from "./computer-destination.js";
 import { scheduleComputerSleep } from "./computer-idle.js";
 import {
   ComputerBusyError,
