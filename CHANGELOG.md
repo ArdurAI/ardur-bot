@@ -57,9 +57,14 @@ request numbers are in brackets.
 - Clearing a chat also stops the work that is still running in it (#450).
 - Cards in a chat use the full width of the message (#452).
 - An Ask-first rule also works for the built-in reading tools, and an action that you approve twice
-  runs twice. Before, the second approval did nothing, but the bot was told that it worked (#453).
+  runs twice. Before, the second approval did nothing, but the bot was told that it worked. A
+  result from before an approval is marked as an earlier one, so the bot does not take it for
+  a new one (#453).
 - "Always allow" replaces the rule that asked, so the bot stops asking (#455).
-- Removing a bot also removes the skills it learned (#456).
+- When you delete a bot, the skills it learned follow your choice for its memories: kept and
+  switched off, or deleted (#456). The dialog says so (#461).
+- Lists of memory documents show what a document is and whose it is instead of a file name, and
+  the dashboard calls the shared computer "Team Computer" (#459).
 - The internet switch says when a computer is shared, and how many bots use it (#457).
 - The copy buttons work on a server that is opened without https, and the page behind a command
   link shows the output at once (#458).
@@ -125,7 +130,8 @@ request numbers are in brackets.
 ### Security
 
 - Dependency updates for published advisories (#319, #361).
-- The export of your data leaves out the certificate and key store of a bot's browser (#454).
+- The export of your data leaves out the certificate and key store of a bot's browser (#454) and
+  the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
