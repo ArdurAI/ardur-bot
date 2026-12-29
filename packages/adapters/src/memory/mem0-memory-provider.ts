@@ -15,6 +15,7 @@ import type { SemanticHttpDependencies } from "./semantic-http.js";
 import {
   authorizeSemanticConnection,
   indexingPending,
+  probeSemanticConnection,
   record,
   SemanticHttpError,
   semanticBaseUrl,
@@ -58,7 +59,7 @@ export async function prepareMem0Connection(
           options?.allowPrivateEndpoint,
           network,
         );
-  await new Mem0Client({ ...parsed, ...classified }, network).probe();
+  await probeSemanticConnection(new Mem0Client({ ...parsed, ...classified }, network).probe());
   return {
     settings: {
       baseUrl: parsed.baseUrl,

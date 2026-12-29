@@ -54,13 +54,27 @@ export interface SerenityForgetResult {
   reason: string | null;
 }
 
+/** A sentence written here for people. Everything else may repeat what the service answered. */
+class SerenityError extends Error {}
+
+function readableSerenityFailure(error: unknown): string {
+  let cause = error;
+  for (let depth = 0; cause instanceof Error && depth < 6; depth++) {
+    if (cause instanceof SerenityError) return cause.message;
+    const { code } = cause as { code?: unknown };
+    if (code === 401 || code === 403) return "Serenity refused the token. Check it and retry.";
+    cause = cause.cause;
+  }
+  return "Could not reach Serenity. Check the address and that the service is running, then retry.";
+}
+
 /** Endpoints are route prefixes: no credentials, query, or fragment. */
 export function parseSerenityEndpoint(endpoint: string): URL {
   let url: URL;
   try {
     url = new URL(endpoint);
   } catch {
-    throw new Error("Serenity endpoint must be a valid HTTP(S) URL.");
+    throw new SerenityError("Enter a valid HTTP(S) address for the memory service.");
   }
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
@@ -69,8 +83,8 @@ export function parseSerenityEndpoint(endpoint: string): URL {
     url.href.includes("?") ||
     url.href.includes("#")
   ) {
-    throw new Error(
-      "Serenity endpoint must use HTTP(S) without credentials, a query, or a fragment.",
+    throw new SerenityError(
+      "The address of the memory service must use HTTP(S) without credentials, a query, or a fragment.",
     );
   }
   return url;
@@ -121,10 +135,10 @@ export async function classifySerenityEndpointTrust(
     });
   const addresses = await resolve(host);
   if (addresses.length === 0) {
-    throw new Error("Serenity endpoint did not resolve to an address.");
+    throw new SerenityError("Serenity endpoint did not resolve to an address.");
   }
   if (addresses.some((entry) => isCloudMetadataAddress(entry.address))) {
-    throw new Error("Serenity endpoint targets a blocked address.");
+    throw new SerenityError("Serenity endpoint targets a blocked address.");
   }
   if (addresses.some((entry) => isPrivateAddress(entry.address))) return "private";
   return "public";
@@ -133,12 +147,12 @@ export async function classifySerenityEndpointTrust(
 function assertAllowedSerenityEndpoint(url: URL): void {
   const host = hostnameOf(url);
   if (isCloudMetadataAddress(host)) {
-    throw new Error("Serenity endpoint targets a blocked address.");
+    throw new SerenityError("Serenity endpoint targets a blocked address.");
   }
   if (url.protocol === "http:") {
     // Bearer tokens stay on the wire; only loopback may use cleartext HTTP.
     if (!isLocalMcpHost(host)) {
-      throw new Error(
+      throw new SerenityError(
         "Serenity HTTP endpoints are limited to loopback (localhost / 127.0.0.1 / ::1); use HTTPS for LAN or public hosts.",
       );
     }
@@ -211,13 +225,13 @@ function defaultResolveHostname(): ResolveHostname {
 
 function assertPrivateLanAddresses(addresses: ResolvedAddress[]): void {
   if (addresses.length === 0) {
-    throw new Error("Serenity endpoint did not resolve to an address.");
+    throw new SerenityError("Serenity endpoint did not resolve to an address.");
   }
   if (addresses.some((entry) => isCloudMetadataAddress(entry.address))) {
-    throw new Error("Serenity endpoint targets a blocked address.");
+    throw new SerenityError("Serenity endpoint targets a blocked address.");
   }
   if (addresses.some((entry) => !isPrivateAddress(entry.address))) {
-    throw new Error("Serenity endpoint no longer resolves to a private address.");
+    throw new SerenityError("Serenity endpoint no longer resolves to a private address.");
   }
 }
 
@@ -249,7 +263,9 @@ function createSerenityPrivateLanFetch(
         dispatcher,
       } as RequestInit & { dispatcher: Agent });
       if (response.status >= 300 && response.status < 400) {
-        throw new Error("Serenity MCP redirects are not permitted; configure the final URL.");
+        throw new SerenityError(
+          "Serenity MCP redirects are not permitted; configure the final URL.",
+        );
       }
       return response;
     } catch (error) {
@@ -296,7 +312,9 @@ async function withSerenityClient<T>(
       if (pinnedFetch) return pinnedFetch(input, init);
       const response = await localFetch(input, { ...init, redirect: "manual" });
       if (response.status >= 300 && response.status < 400) {
-        throw new Error("Serenity MCP redirects are not permitted; configure the final URL.");
+        throw new SerenityError(
+          "Serenity MCP redirects are not permitted; configure the final URL.",
+        );
       }
       return response;
     },
@@ -316,7 +334,8 @@ export async function probeSerenity(
   signal?: AbortSignal,
   network?: SerenityNetworkDependencies,
   options: { requireWrites?: boolean } = {},
-): Promise<SerenityResult<void>> {
+  /** `message` is for people; `error` may repeat text from the service. */
+): Promise<{ ok: true; value: undefined } | { ok: false; error: string; message: string }> {
   try {
     await withSerenityClient(
       config,
@@ -333,7 +352,7 @@ export async function probeSerenity(
             : (["recall"] as const);
         for (const tool of required) {
           if (!names.has(tool)) {
-            throw new Error(`Serenity MCP is missing the "${tool}" tool.`);
+            throw new SerenityError(`Serenity MCP is missing the "${tool}" tool.`);
           }
         }
       },
@@ -344,6 +363,7 @@ export async function probeSerenity(
     return {
       ok: false,
       error: `Serenity is unreachable: ${error instanceof Error ? error.message : String(error)}`,
+      message: readableSerenityFailure(error),
     };
   }
 }

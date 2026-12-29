@@ -3597,7 +3597,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         memoryRpc(() => deps.memoryDocuments!.syncState(memoryContext(context.actor))),
       ),
       gitLocation: authed.memory.gitLocation.handler(async ({ context, input }) => {
-        const result = await memoryRpc(() => changeGitMemoryLocation(deps, context.actor, input));
+        const result = await memoryRpc(
+          () => changeGitMemoryLocation(deps, context.actor, input),
+          "Could not connect the repository. Check its URL and access, then retry.",
+        );
         if (result.config)
           await deps.jobs
             .enqueue({
@@ -3613,7 +3616,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return result;
       }),
       location: authed.memory.location.handler(({ context, input }) =>
-        memoryRpc(() => changeMemoryLocation(deps, context.actor, input)),
+        memoryRpc(
+          () => changeMemoryLocation(deps, context.actor, input),
+          "Could not change memory location. Check the folder and preview again.",
+        ),
       ),
       exportMarkdown: authed.memory.exportMarkdown.handler(({ context, input }) =>
         memoryRpc(async () => {
@@ -3632,7 +3638,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       providerConfig: authed.memory.providerConfig.handler(async ({ context }) => {
         const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
-        return config ? serializeSpaceMemoryConfig(config) : null;
+        return config ? serializeSpaceMemoryConfig(config, context.actor) : null;
       }),
       testProvider: authed.memory.testProvider.handler(({ context, input }) =>
         testMemoryProviderConnection(deps, context.actor, input),

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MemoryDocumentHead } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -271,6 +272,68 @@ describe("memory settings lifecycle views", () => {
           expectedGeneration: 0,
           expectedHash: "migration-hash",
         });
+      },
+    );
+  });
+  it("offers no move to someone who may not see the current folder", async () => {
+    await mounted(
+      <MemorySettingsOverlay
+        embedded
+        config={{
+          generation: 1,
+          documentStore: "obsidian",
+          documentSettings: {},
+          provider: "builtin",
+          settings: {},
+          defaultMemoryScope: "isolated",
+          updatedAt: new Date(0).toISOString(),
+        }}
+        onConfigChange={vi.fn()}
+        onClose={() => undefined}
+      />,
+      async (container) => {
+        expect(container.querySelector("select")!.value).toBe("obsidian");
+        expect(container.textContent).not.toContain("Preview migration");
+      },
+    );
+  });
+
+  it("shows why a folder was refused, below the button, until the path changes", async () => {
+    api.location.mockRejectedValueOnce(
+      new ORPCError("BAD_REQUEST", { message: "This path is a file. Choose a folder." }),
+    );
+    await mounted(
+      <MemorySettingsOverlay
+        embedded
+        config={null}
+        onConfigChange={() => undefined}
+        onClose={() => undefined}
+      />,
+      async (container) => {
+        const location = container.querySelector("select")!;
+        await act(async () => {
+          location.value = "obsidian";
+          location.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        const type = async (value: string) =>
+          act(async () => {
+            const input = container.querySelector("input")!;
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+              input,
+              value,
+            );
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+        await type("/fixture/note.md");
+        const preview = button(container, "Preview migration");
+        await act(async () => preview.click());
+        const alert = container.querySelector('[role="alert"]')!;
+        expect(alert.textContent).toBe("This path is a file. Choose a folder.");
+        expect(
+          preview.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        await type("/fixture/folder");
+        expect(container.querySelector('[role="alert"]')).toBeNull();
       },
     );
   });

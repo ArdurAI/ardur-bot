@@ -10766,6 +10766,10 @@ msgstr ""
 msgid "Your data"
 msgstr ""
 
+#: src/pages/MemorySettingsOverlay.tsx
+msgid "Your documents and those shared with the team go to this folder. Each bot's own memory stays in Ardur."
+msgstr ""
+
 #: src/pages/Auth.tsx
 msgid "Your email address"
 msgstr "Seu endereço de e-mail"

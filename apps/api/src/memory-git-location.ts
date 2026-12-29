@@ -22,6 +22,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import { requireSpaceOwner, serializeSpaceMemoryConfig } from "./memory-provider-config.js";
 import { memoryContext } from "./memory-routes.js";
+import { readableCheck } from "./readable-check.js";
 
 export interface GitMemoryLocationInput {
   url: string;
@@ -54,10 +55,12 @@ export async function changeGitMemoryLocation(
   input: GitMemoryLocationInput,
 ) {
   await requireSpaceOwner(deps.prisma, actor);
-  const remote = validateGitRemote(input.url, memoryGitAllowedHosts());
-  const branch = validateGitBranch(input.branch);
+  const remote = await readableCheck(() => validateGitRemote(input.url, memoryGitAllowedHosts()));
+  const branch = await readableCheck(() => validateGitBranch(input.branch));
   if (input.credential && (input.credential.kind === "token") !== (remote.protocol === "https"))
-    throw new Error("Choose a token for HTTPS or a deploy key for SSH.");
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Choose a token for HTTPS or a deploy key for SSH.",
+    });
   const context = memoryContext(actor);
   const stored = input.credential
     ? await deps.secrets.put(
@@ -94,7 +97,10 @@ export async function changeGitMemoryLocation(
         });
         secretId = record.id;
       }
-      if (!secretId) throw new Error("Paste a repository token or deploy key to connect.");
+      if (!secretId)
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Paste a repository token or deploy key to connect.",
+        });
       const record = await tx.secret.findFirst({
         where: { id: secretId, spaceId: actor.spaceId, userId: actor.userId, kind: "memory-git" },
       });
@@ -120,7 +126,9 @@ export async function changeGitMemoryLocation(
       await targetGit.startSession(access);
       const state = await targetGit.syncState(access);
       if (state.status === "last-copy" || state.status === "quarantined")
-        throw new Error("Could not fetch the repository. Check its URL and access, then retry.");
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Could not fetch the repository. Check its URL and access, then retry.",
+        });
       const source = await selectDocumentStore(tx, current, deps.dataDir, deps.secrets);
       const target = await selectDocumentStore(tx, targetConfig, deps.dataDir, deps.secrets);
       const bundle = await source.exportBundle(access);
@@ -172,7 +180,7 @@ export async function changeGitMemoryLocation(
         hash,
         connectionId: secretId,
         generation,
-        config: serializeSpaceMemoryConfig(next),
+        config: serializeSpaceMemoryConfig(next, actor),
       };
     },
     { timeout: 60_000 },

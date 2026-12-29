@@ -22,7 +22,10 @@ export function memoryContext(actor: Actor) {
     signal: new AbortController().signal,
   };
 }
-export async function memoryRpc<T>(action: () => Promise<T>): Promise<T> {
+export async function memoryRpc<T>(
+  action: () => Promise<T>,
+  failure = "Could not complete this memory operation. Check the document and try again.",
+): Promise<T> {
   try {
     return await action();
   } catch (error) {
@@ -56,8 +59,6 @@ export async function memoryRpc<T>(action: () => Promise<T>): Promise<T> {
         data: { code: "MEMORY_IMPORT_SECTION_LIMIT" },
       });
     // Filenames, content, credentials, and provider responses never reach RPC errors.
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Could not complete this memory operation. Check the document and try again.",
-    });
+    throw new ORPCError("BAD_REQUEST", { message: failure });
   }
 }

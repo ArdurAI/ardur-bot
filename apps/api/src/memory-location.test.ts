@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { selectDocumentStore } from "@ardurbot/adapters";
@@ -9,6 +9,7 @@ import { memoryTestAccess, memoryTestCommit } from "@ardurbot/testkit/memory-con
 import { memoryDatabaseFake } from "@ardurbot/testkit/memory-fakes";
 import { describe, expect, it, vi } from "vitest";
 import { changeMemoryLocation } from "./memory-location.js";
+import { serializeSpaceMemoryConfig } from "./memory-provider-config.js";
 
 async function fixture() {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "memory-migration-fixture-")));
@@ -161,6 +162,55 @@ describe("atomic memory location migration", () => {
     } finally {
       await f.dispose();
     }
+  });
+  it("says why a folder cannot be used", async () => {
+    const f = await fixture();
+    try {
+      const file = path.join(f.root, "note.md");
+      await writeFile(file, "Tea");
+      const link = path.join(f.root, "link");
+      await symlink(f.folder, link);
+      const reason = (folder: string) =>
+        changeMemoryLocation(f.deps, f.actor, {
+          location: "obsidian",
+          folder,
+          expectedGeneration: 0,
+        }).then(
+          () => "accepted",
+          (error: Error) => error.message,
+        );
+      expect(await reason("vault")).toBe("Enter the full path of an empty folder.");
+      expect(await reason(path.join(f.root, "missing"))).toBe(
+        "This folder does not exist. Create it first, or check the path.",
+      );
+      expect(await reason(file)).toBe("This path is a file. Choose a folder.");
+      expect(await reason(link)).toBe("Choose a folder without symbolic links.");
+      await mkdir(path.join(f.folder, "inner"));
+      expect(await reason(path.join(link, "inner"))).toBe(
+        "Choose a folder without symbolic links.",
+      );
+      await rm(path.join(f.folder, "inner"), { recursive: true });
+      expect(await reason(f.root)).toBe(
+        "This folder is not empty. Choose an empty folder used only for memory.",
+      );
+      expect(await reason(f.folder)).toBe("accepted");
+    } finally {
+      await f.dispose();
+    }
+  });
+  it("tells only the server's owner where the folder is", () => {
+    const config = {
+      provider: "builtin",
+      documentStore: "obsidian",
+      documentSettings: { folder: "/srv/notes", ownerUserId: "owner" },
+      settings: {},
+      defaultMemoryScope: "isolated",
+      updatedAt: new Date(0),
+    };
+    const shown = (isDeploymentOwner: boolean) =>
+      serializeSpaceMemoryConfig(config, { isDeploymentOwner });
+    expect(shown(true).documentSettings).toMatchObject({ folder: "/srv/notes" });
+    expect(shown(false)).toMatchObject({ documentStore: "obsidian", documentSettings: {} });
   });
   it("rejects stale previews, stale generations and non-owner local path registration", async () => {
     const f = await fixture();

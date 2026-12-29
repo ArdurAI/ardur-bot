@@ -71,6 +71,18 @@ export class SemanticHttpError extends Error {
     );
   }
 }
+/** A first connection has nothing waiting to be indexed, so "pending" would send people the wrong way. */
+export async function probeSemanticConnection(probe: Promise<unknown>): Promise<void> {
+  try {
+    await probe;
+  } catch (error) {
+    if (error instanceof SemanticHttpError && error.pending)
+      throw new Error(
+        "The memory service did not answer as expected. Check the address and that the service is running, then retry.",
+      );
+    throw error;
+  }
+}
 export function semanticFailure(error: unknown): SemanticMemoryResponse<never> {
   return error instanceof SemanticHttpError
     ? { ok: false, error: error.message, pending: error.pending, retryAfterMs: error.retryAfterMs }
