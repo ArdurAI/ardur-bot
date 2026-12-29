@@ -102,7 +102,7 @@ request numbers are in brackets.
   and keys it recognises, and says when something is cut. Before, it left out what it had no words
   for (#497).
 - A tool that waits for your permission no longer has a green tick above the card, and "Denied" is
-  no longer green (#501).
+  no longer green. After a page reload, a bot that waits for your answer no longer looks busy (#501).
 - Switching a tool server off and on for a bot keeps the bot's own limit. Before, the bot came back
   with every tool the space allows. A bot that lost its limit this way needs it set again under
   "Review tools". Other clients: `mcp.assignments.set` replaces `mcp.assignments.replace` (#500).
