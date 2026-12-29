@@ -3482,6 +3482,20 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     });
   }
 
+  it("saves the first handoffs of a new space when they come at the same moment", async () => {
+    const rooms = [];
+    for (let index = 0; index < 4; index++) rooms.push(await fixture("compatible"));
+    await prisma.botCommunicationPolicy.deleteMany({ where: { spaceId, userId } });
+    const locks = await Promise.allSettled(
+      rooms.map((room) =>
+        prisma.$transaction((tx) =>
+          lockPeerTrafficPolicy(tx, { spaceId, userId, groupId: room.goal.groupId }),
+        ),
+      ),
+    );
+    expect(locks).toEqual(rooms.map(() => ({ status: "fulfilled", value: false })));
+  });
+
   it("refuses a handoff that starts while the owner is pausing the room", async () => {
     const f = await fixture("compatible");
     const handoff = () =>
@@ -3508,8 +3522,17 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
         },
       });
       started = handoff();
-      // Without the shared lock the handoff would be saved in this time.
-      await Promise.race([started, new Promise((resolve) => setTimeout(resolve, 500))]);
+      // Commit only once the handoff waits for this lock.
+      await vi.waitFor(
+        async () => {
+          const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+            SELECT count(*) AS waiting FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock' AND datname = current_database()
+              AND query LIKE '%bot_communication_policies%'`;
+          expect(Number(row?.waiting)).toBeGreaterThan(0);
+        },
+        { timeout: 4_000, interval: 50 },
+      );
     });
     await expect(started).resolves.toMatchObject({
       error: expect.stringContaining("Team messages are paused"),

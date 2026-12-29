@@ -37,7 +37,7 @@ function harness(
     userModelCredential: { findFirst: vi.fn(async () => null) },
     chiefPlan: { findFirst: vi.fn(async () => null) },
     botCommunicationPolicy: {
-      upsert: vi.fn(async () => ({})),
+      createMany: vi.fn(async () => ({ count: 0 })),
       findMany: vi.fn(async () => (paused ? [{ paused: true, enabled: true }] : [])),
     },
     delegation: { update: vi.fn(async () => ({})) },

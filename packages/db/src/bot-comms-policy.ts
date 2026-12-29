@@ -52,12 +52,10 @@ export async function peerTrafficPaused(tx: Tx | PrismaClient, scope: Scope): Pr
 
 /** The space policy row is the serial lock for quota-sensitive sends across roots. */
 export async function lockPeerTrafficPolicy(tx: Tx, scope: Scope) {
-  await tx.botCommunicationPolicy.upsert({
-    where: {
-      spaceId_userId_scopeKey: { spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" },
-    },
-    create: { spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" },
-    update: {},
+  // Not an upsert: two first uses at the same moment would make one of them fail.
+  await tx.botCommunicationPolicy.createMany({
+    data: [{ spaceId: scope.spaceId, userId: scope.userId, scopeKey: "space" }],
+    skipDuplicates: true,
   });
   await tx.$queryRaw`SELECT id FROM bot_communication_policies WHERE "spaceId" = ${scope.spaceId} AND "userId" = ${scope.userId} AND "scopeKey" = 'space' FOR UPDATE`;
   return peerTrafficPaused(tx, scope);

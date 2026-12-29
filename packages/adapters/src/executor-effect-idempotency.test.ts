@@ -2613,7 +2613,7 @@ describe("executor restart journeys without a database", () => {
     waitWith(f);
     Object.assign(f.runRecord, { goalId: "goal-1", delegationRootTaskId: "root" });
     Object.assign(f.prisma, {
-      botCommunicationPolicy: { upsert: vi.fn(async () => ({})), findMany: vi.fn(async () => []) },
+      botCommunicationPolicy: { createMany: vi.fn(), findMany: vi.fn(async () => []) },
     });
     const deliveries: { id: string; inboundMessageId: string }[] = [];
     Object.assign(f.prisma.botMessageDelivery, {
