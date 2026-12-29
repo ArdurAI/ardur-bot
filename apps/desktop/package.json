@@ -156,6 +156,12 @@
       "category": "Utility",
       "maintainer": "Ardur maintainers"
     },
+    "deb": {
+      "fpm": [
+        "../../LICENSE=/usr/share/doc/ardur/copyright",
+        "../../NOTICE=/usr/share/doc/ardur/NOTICE"
+      ]
+    },
     "publish": [
       {
         "provider": "github",
