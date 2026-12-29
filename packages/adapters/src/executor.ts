@@ -60,6 +60,7 @@ import {
   RoutingRuleSchema,
   RuntimeKindSchema,
   RuntimePinError,
+  resolveCompletionMaxTokens,
   resolveModelContextWindow,
   runtimePinProblem,
   runtimeSupportsTools,
@@ -9414,7 +9415,13 @@ async function resolveOllamaKey(
     reasoning: metadata.reasoning,
     acceptsImages: metadata.acceptsImages,
     contextWindow: metadata.contextWindow,
-    maxTokens: Math.max(1, Math.min(4096, Math.floor(metadata.contextWindow / 4))),
+    // Thinking is part of the answer, so a thinking model needs more room for it.
+    maxTokens: resolveCompletionMaxTokens(
+      Math.floor(metadata.contextWindow / 4),
+      undefined,
+      undefined,
+      metadata.reasoning,
+    ),
     thinkingLevel: metadata.reasoning ? ("medium" as const) : null,
     redact: [],
   };

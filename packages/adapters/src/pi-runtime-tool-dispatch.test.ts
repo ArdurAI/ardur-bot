@@ -5,6 +5,7 @@ const fakeAgentState = vi.hoisted(() => ({
   mode: "dispatch" as
     | "dispatch"
     | "empty"
+    | "answer-limit"
     | "two-boundaries"
     | "silent-continuation"
     | "subagent-limit"
@@ -14,6 +15,7 @@ const fakeAgentState = vi.hoisted(() => ({
     | "nested-ask-pause"
     | "nested-integration",
   emitFinalAfterFollowUp: true,
+  textBeforeLimit: "",
   abortCount: 0,
   tools: [] as Array<{
     name: string;
@@ -74,6 +76,26 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
           await this.prepareRequest?.();
         }
         fakeAgentState.preparedMessages = [...fakeAgentState.steeredMessages];
+        return;
+      }
+
+      if (fakeAgentState.mode === "answer-limit") {
+        const text = fakeAgentState.textBeforeLimit;
+        if (text)
+          this.emit({
+            type: "message_update",
+            assistantMessageEvent: { type: "text_delta", delta: text },
+          });
+        this.state.messages = [
+          {
+            role: "assistant",
+            content: [
+              { type: "thinking", thinking: "First, the kettle." },
+              ...(text ? [{ type: "text", text }] : []),
+            ],
+            stopReason: "length",
+          },
+        ];
         return;
       }
 
@@ -973,6 +995,40 @@ describe("Pi connector tool dispatch", () => {
 
     expect(events).toContainEqual({ type: "text", text: "No response. Try again." });
     expect(events.at(-1)).toEqual({ type: "done", text: "No response. Try again." });
+  });
+
+  it.each([
+    ["", /^The model reached its limit for one answer before it could reply\./],
+    ["Boil the", /^Boil the\n\nThis answer stops here because the model reached its limit/],
+  ])("says that the answer limit was reached after %j", async (visible, expected) => {
+    fakeAgentState.mode = "answer-limit";
+    fakeAgentState.textBeforeLimit = visible;
+    const events: { type: string; text?: string }[] = [];
+    for await (const event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "answer-limit",
+        prompt: "How do I make tea?",
+        instructions: "Reply to the user.",
+        history: [],
+        tools: [],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => ({ ok: true })),
+      },
+      {
+        operationId: "answer-limit",
+        traceId: "answer-limit",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    ))
+      events.push(event as { type: string; text?: string });
+
+    expect(events.at(-1)).toEqual({ type: "done", text: expect.stringMatching(expected) });
+    const streamed = events.filter((event) => event.type === "text").map((event) => event.text);
+    expect(streamed.join("")).toBe(events.at(-1)?.text);
   });
 
   it("surfaces a contextual peer fallback when that run produces nothing", async () => {
