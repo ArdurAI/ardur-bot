@@ -8,6 +8,7 @@ import { createLarkAdapter, Domain } from "chat-adapter-lark";
 import { createSendblueAdapter } from "chat-adapter-sendblue";
 import type { MessagingPlatform } from "./chat-sdk-surface.js";
 import { discordTransport } from "./messaging/discord.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 import { slackSocketTransport } from "./messaging/slack-socket.js";
 import { telegramTransport } from "./messaging/telegram-polling.js";
 import type { ChatCredentials, ChatTransport, TransportIO } from "./messaging/transport.js";
@@ -116,6 +117,7 @@ export function messagingPlatformsFromEnv(
       fetchChannelName: async (threadId) =>
         (await adapter.fetchChannelInfo(adapter.channelIdFromThreadId(threadId))).name ?? null,
       enrichTeamRoom: enrichSlackTeamRoom,
+      outboundText: withoutSlackBroadcasts,
     });
   }
 
@@ -211,6 +213,7 @@ export function parseSendblueStatus(payload: unknown): MessagingOutboundStatus |
 export function enrichSlackTeamRoom(
   raw: unknown,
   base: MessagingInboundMessage,
+  mentioned: boolean,
 ): Partial<MessagingInboundMessage> {
   const root = asRecord(raw);
   if (!root) return {};
@@ -234,32 +237,16 @@ export function enrichSlackTeamRoom(
   if (threadTs) enrichment.replyThreadId = threadTs;
   else enrichment.replyThreadId = null;
   if (!base.isDirect) {
-    const text = stringField(event, "text") ?? base.content;
-    const botUserId = slackAuthorizedBotUserId(root);
-    // app_mention is Slack's bot-directed event. A bare <@U…> mention of
-    // someone else must stay ambient so listen policy still applies.
+    // Slack sends a mention twice, as "message" and as "app_mention", in either order, and only
+    // the first one gets here. A mention of someone else stays ambient, so listening rules apply.
+    // So do posts of other programs: naming the bot must not get around the rule set for them, and
+    // two bots that name each other must not answer each other without end.
+    // The library also takes "@name" in plain text for a mention; Slack itself writes "<@ID>".
+    const named = mentioned && /<@[A-Z0-9]+[|>]/.test(stringField(event, "text") ?? "");
     enrichment.kind =
-      eventType === "app_mention" || mentionsSlackBot(text, botUserId) ? "mention" : "ambient";
+      !enrichment.senderIsBot && (eventType === "app_mention" || named) ? "mention" : "ambient";
   }
   return enrichment;
-}
-
-/** Bot user id from Slack's event authorizations (the app that received the event). */
-function slackAuthorizedBotUserId(root: Record<string, unknown>): string | undefined {
-  const authorizations = root.authorizations;
-  if (!Array.isArray(authorizations)) return undefined;
-  for (const entry of authorizations) {
-    const record = asRecord(entry);
-    if (!record || record.is_bot !== true) continue;
-    const userId = stringField(record, "user_id");
-    if (userId) return userId;
-  }
-  return undefined;
-}
-
-function mentionsSlackBot(text: string, botUserId: string | undefined): boolean {
-  if (!botUserId) return false;
-  return text.includes(`<@${botUserId}>`);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

@@ -84,7 +84,10 @@ export async function readImagePullProgress(
 
 const pulls = new WeakMap<
   Docker,
-  Map<string, { task: Promise<void>; listeners: Set<ImagePullProgress> }>
+  Map<
+    string,
+    { task: Promise<void>; listeners: Set<ImagePullProgress>; progress: { last?: number | null } }
+  >
 >();
 
 export async function ensureDockerComputerImage(
@@ -100,7 +103,9 @@ export async function ensureDockerComputerImage(
   let active = byImage.get(image);
   if (!active) {
     const listeners = new Set<ImagePullProgress>();
+    const progress: { last?: number | null } = {};
     const notify = async (percent: number | null) => {
+      progress.last = percent;
       // One disconnected waiter must not fail the shared engine pull for other bots.
       await Promise.allSettled(
         [...listeners].map((listener) => Promise.resolve().then(() => listener(percent))),
@@ -123,11 +128,17 @@ export async function ensureDockerComputerImage(
         throw computerImagePullFailure(error);
       }
     })();
-    active = { task, listeners };
+    active = { task, listeners, progress };
     byImage.set(image, active);
     void task.finally(() => byImage.delete(image)).catch(() => undefined);
   }
   active.listeners.add(onProgress);
+  // A bot that joins a running download hears about it at once, not at the next change.
+  const { last } = active.progress;
+  if (last !== undefined)
+    void Promise.resolve()
+      .then(() => onProgress(last))
+      .catch(() => undefined);
   try {
     await active.task;
   } finally {

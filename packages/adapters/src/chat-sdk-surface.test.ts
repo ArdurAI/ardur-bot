@@ -8,6 +8,7 @@ import {
   type MessagingPlatform,
   providerOfThreadId,
 } from "./chat-sdk-surface.js";
+import { withoutSlackBroadcasts } from "./messaging/slack-broadcasts.js";
 
 const context: AdapterContext = {
   operationId: "op-1",
@@ -346,6 +347,14 @@ describe("ChatSdkMessagingSurface outbound", () => {
     expect(result).toEqual({ handle: "msg-1" });
     expect(adapter.postMessage).toHaveBeenCalledTimes(1);
     expect((adapter.postMessage as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toBe("mock:C1:9");
+  });
+
+  it("lets the platform rewrite text before it is posted", async () => {
+    const { surface, adapter } = createSurface({ outboundText: withoutSlackBroadcasts });
+    await surface.sendToThread({ threadId: "mock:C1:9", body: "<!channel> tea" }, context);
+    const posted = (adapter.postMessage as ReturnType<typeof vi.fn>).mock.calls[0]![1];
+    expect(JSON.stringify(posted)).toContain("@\u2060channel tea");
+    expect(JSON.stringify(posted)).not.toContain("<!channel>");
   });
 
   it("prefers the platform's deterministic direct thread id", async () => {

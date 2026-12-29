@@ -52,6 +52,8 @@ export interface MessagingPlatform {
   fetchChannelName?: (threadId: string) => Promise<string | null>;
   /** User-facing transport carried by the raw message when it differs from the provider. */
   transport?: (raw: unknown) => string | null;
+  /** Rewrites text before it is posted, for codes the platform would act on. */
+  outboundText?: (body: string) => string;
   /**
    * Optional team-room enrichment (workspace id, mention/ambient kind, bot
    * sender, reply thread) derived from the raw platform payload.
@@ -59,6 +61,8 @@ export interface MessagingPlatform {
   enrichTeamRoom?: (
     raw: unknown,
     base: MessagingInboundMessage,
+    /** Whether the adapter found this bot mentioned in the message. */
+    mentioned: boolean,
   ) => Partial<MessagingInboundMessage>;
 }
 
@@ -149,7 +153,9 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
     _context: AdapterContext,
   ): Promise<MessagingSendResult> {
     await this.ensureInitialized();
-    const sent = await this.chat.thread(request.threadId).post(request.body);
+    const platform = this.byProvider.get(providerOfThreadId(request.threadId));
+    const body = platform?.outboundText?.(request.body) ?? request.body;
+    const sent = await this.chat.thread(request.threadId).post(body);
     const handle = "id" in sent && typeof sent.id === "string" ? sent.id : "";
     return { handle };
   }
@@ -320,7 +326,8 @@ export class ChatSdkMessagingSurface implements MessagingSurface {
       content: message.text ?? "",
       mediaUrl: message.attachments.find((attachment) => attachment.url)?.url ?? null,
     };
-    const enrichment = platform.enrichTeamRoom?.(message.raw, base) ?? {};
+    const enrichment =
+      platform.enrichTeamRoom?.(message.raw, base, message.isMention === true) ?? {};
     return { ...base, ...enrichment };
   }
 }

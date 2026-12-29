@@ -199,10 +199,16 @@ export function searchCatalog(
   const limit = Number.isFinite(requested)
     ? Math.max(1, Math.min(TOOL_SEARCH_LIMIT, Math.trunc(requested)))
     : TOOL_SEARCH_LIMIT;
+  const scoredBy = (score: (entry: CatalogEntry, query: string) => number) =>
+    scoped
+      .map((entry) => ({ entry, score: score(entry, query) }))
+      .filter(({ score }) => score < NO_MATCH);
+  const exact = scoredBy(catalogScore);
+  // "find wiki pages" also means `search_wiki_page`, so single words count when nothing has them all
+  // in a row.
+  const matches = exact.length ? exact : scoredBy(catalogWordScore);
   return {
-    tools: scoped
-      .map((entry) => ({ entry, score: catalogScore(entry, query) }))
-      .filter(({ score }) => score < 4)
+    tools: matches
       .sort(
         (left, right) =>
           left.score - right.score ||
@@ -386,6 +392,9 @@ function listNames(entries: CatalogEntry[]): string[] {
   );
 }
 
+const NO_MATCH = 100;
+
+/** Lower is better. */
 function catalogScore(entry: CatalogEntry, query: string): number {
   if (!query) return 0;
   const name = entry.tool.name.toLowerCase();
@@ -396,5 +405,31 @@ function catalogScore(entry: CatalogEntry, query: string): number {
   if (name.startsWith(query) || shortName.startsWith(query)) return 1;
   if (name.includes(query) || shortName.includes(query) || group.includes(query)) return 2;
   if (description.includes(query)) return 3;
-  return 4;
+  return NO_MATCH;
+}
+
+/** The share of missing words, then of words that are only in the description. */
+function catalogWordScore(entry: CatalogEntry, query: string): number {
+  const words = wordsOf(query);
+  const nameWords = wordsOf(`${entry.group} ${entry.tool.name} ${catalogShortName(entry)}`);
+  const textWords = wordsOf(entry.tool.description);
+  const inName = words.filter((word) => hasWord(nameWords, word)).length;
+  const found = words.filter((word) => hasWord(nameWords, word) || hasWord(textWords, word)).length;
+  if (found === 0 || found * 2 < words.length) return NO_MATCH;
+  return (words.length - found) / words.length + (found - inName) / (words.length * 100);
+}
+
+function wordsOf(text: string): string[] {
+  const words = text
+    .replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, "$1 $2")
+    .toLowerCase()
+    .match(/[\p{L}\p{M}\p{N}]+/gu);
+  return [...new Set(words)];
+}
+
+/** Takes the start of a word, so "contact" and "contacts" find each other. */
+function hasWord(words: string[], wanted: string): boolean {
+  return words.some(
+    (word) => word.startsWith(wanted) || (word.length >= 4 && wanted.startsWith(word)),
+  );
 }

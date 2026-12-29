@@ -77,6 +77,33 @@ describe("offline transport fixtures", () => {
       discordEvent({ ...discord, d: { ...discord.d, author: { id: "sender", bot: true } } }),
     ).toBeNull();
   });
+  it("reads Slack's two events for one mention as the same event", () => {
+    const event = (type: string, extra: object = {}) =>
+      slackEvent(
+        {
+          envelope_id: `envelope-${type}`,
+          payload: {
+            type: "event_callback",
+            event_id: `event-${type}`,
+            team_id: "T1",
+            event: { type, channel: "C1", user: "U1", text: "<@UBOT> tea?", ts: "100.1", ...extra },
+          },
+        },
+        "UBOT",
+      );
+    expect(event("message", { channel_type: "channel" })).toMatchObject({ addressed: true });
+    expect(event("message", { channel_type: "channel" })).toEqual(event("app_mention"));
+    expect(event("message", { ts: "100.2" })?.eventId).not.toBe(event("app_mention")?.eventId);
+    // An edited message is not the same request.
+    expect(event("app_mention", { text: "<@UBOT> cake?", edited: { ts: "101.1" } })?.eventId).toBe(
+      "event-app_mention",
+    );
+    // Background talk keeps Slack's own id, so it can never hide a mention.
+    expect(event("message", { text: "tea?" })).toMatchObject({
+      addressed: false,
+      eventId: "event-message",
+    });
+  });
   it("requires a secret only for a configured webhook and requires Slack's app token", () => {
     expect(ChatInstallationInputSchema.safeParse(config).success).toBe(true);
     expect(
@@ -191,6 +218,19 @@ describe("offline transport fixtures", () => {
     await run;
     expect(f.state()).toEqual({});
   });
+  it("shows Slack's channel-wide codes as plain words", async () => {
+    const f = ioFixture();
+    f.fetch.mockResolvedValue(json({ ok: true, ts: "1.1" }));
+    await slackSocketTransport({ ...config, appToken: "placeholder" }, f.io).send(
+      destination,
+      { text: "<!channel> tea is ready" },
+      f.abort.signal,
+    );
+    const sent = String(f.fetch.mock.calls[0]?.[1]?.body);
+    expect(JSON.parse(sent).text.replace("\u2060", "")).toBe("@channel tea is ready");
+    expect(sent).not.toContain("<!");
+  });
+
   it("acknowledges Slack envelopes only after durable admission", async () => {
     const f = ioFixture();
     f.fetch.mockResolvedValue(json({ ok: true, url: "wss://wss-primary.slack.com/link" }));

@@ -1,6 +1,7 @@
 import type { ChatEvent } from "@ardurbot/contracts";
 import { ChatEventSchema } from "@ardurbot/contracts";
 import { fetchChatFile, readChatAttachments } from "./attachments.js";
+import { withoutSlackBroadcasts } from "./slack-broadcasts.js";
 import type { ChatCredentials, ChatTransport, TransportIO } from "./transport.js";
 import {
   chatChunks,
@@ -25,21 +26,28 @@ export function slackEvent(envelope: unknown, botUserId?: string): ChatEvent | n
   const channel = interactive ? string(record(payload.channel).id) : string(event.channel);
   const actions = Array.isArray(payload.actions) ? payload.actions : [];
   const files = Array.isArray(event.files) ? event.files.map(record) : [];
+  const isPrivate = event.channel_type === "im" || channel.startsWith("D");
+  const addressed =
+    interactive ||
+    isPrivate ||
+    event.type === "app_mention" ||
+    Boolean(event.thread_ts) ||
+    (botUserId !== undefined && string(event.text).includes(`<@${botUserId}>`));
   const parsed = ChatEventSchema.safeParse({
     provider: "slack",
-    eventId: string(payload.event_id) || string(frame.envelope_id),
+    // Slack sends a mention in a channel twice, as "message" and as "app_mention", each with an
+    // id of its own. Both name the same message, so the work is accepted once. An edited message
+    // keeps its time but says something else: it is a request of its own.
+    eventId:
+      addressed && !isPrivate && !interactive && !event.edited && string(event.ts)
+        ? `message:${channel}:${string(event.ts)}`
+        : string(payload.event_id) || string(frame.envelope_id),
     workspaceId: string(payload.team_id ?? record(payload.team).id),
     senderId: interactive ? string(record(payload.user).id) : string(event.user),
     channelId: channel,
     messageId: string(interactive ? record(payload.message).ts : event.ts),
-    private: event.channel_type === "im" || channel.startsWith("D"),
-    addressed:
-      interactive ||
-      event.channel_type === "im" ||
-      channel.startsWith("D") ||
-      event.type === "app_mention" ||
-      Boolean(event.thread_ts) ||
-      (botUserId !== undefined && string(event.text).includes(`<@${botUserId}>`)),
+    private: isPrivate,
+    addressed,
     text: string(event.text),
     threadId: string(event.thread_ts ?? record(payload.message).thread_ts) || undefined,
     replyTo: string(event.thread_ts) || undefined,
@@ -103,13 +111,13 @@ export function slackSocketTransport(
           }));
           await context.accept(await readChatAttachments(event, sources));
         }
-        // ACK only after durable receipt; retries use payload.event_id, not envelope delivery id.
+        // ACK only after durable receipt; retries keep the event id, not the envelope delivery id.
         socket.send(JSON.stringify({ envelope_id: frame.envelope_id }));
       });
     },
     async send(destination, card, signal, checkpoint) {
       let first = checkpoint?.firstMessageId ?? "";
-      for (const [index, text] of chatChunks(card.text, 3000).entries()) {
+      for (const [index, text] of chatChunks(withoutSlackBroadcasts(card.text), 3000).entries()) {
         if (index < (checkpoint?.sentChunks ?? 0)) continue;
         const result = await call(
           "chat.postMessage",

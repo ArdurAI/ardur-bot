@@ -103,20 +103,17 @@ async function readSandboxJson<T>(
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
 }
 
-async function readProvisionStream(
-  res: Response,
-  context: AdapterContext,
-): Promise<{ id: string; resumed?: boolean }> {
+async function readImageProgressStream<T>(res: Response, context: AdapterContext): Promise<T> {
   if (!res.body) throw new Error("Computer provisioning returned no response.");
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let pending = "";
-  let result: { id: string; resumed?: boolean } | undefined;
+  let result: T | undefined;
   const consume = async (line: string) => {
     const frame = JSON.parse(line) as {
       type: "progress" | "result" | "error";
       percent?: number | null;
-      value?: { id: string; resumed?: boolean };
+      value?: T;
       error?: string;
       code?: string;
       reason?: unknown;
@@ -151,7 +148,8 @@ async function readProvisionStream(
       if (pending.length > 64 * 1024)
         throw new Error("Computer provisioning response is too large.");
     }
-    if (pending.trim() || !result?.id) throw new Error("Computer provisioning ended unexpectedly.");
+    if (pending.trim() || result === undefined)
+      throw new Error("Computer provisioning ended unexpectedly.");
     return result;
   } finally {
     reader.releaseLock();
@@ -287,6 +285,33 @@ export class DockerSandboxProvider implements SandboxProvider {
     return true;
   }
 
+  /** Downloads a missing image now, so a failed download cannot cost the bot its computer. */
+  async canProvision(
+    request: Parameters<NonNullable<SandboxProvider["canProvision"]>>[0],
+    context: AdapterContext,
+  ) {
+    const res = await fetch(this.url("/computers/image"), {
+      method: "POST",
+      headers: {
+        ...this.headers(context),
+        "content-type": "application/json",
+        accept: "application/x-ndjson",
+      },
+      body: JSON.stringify({ imageProfile: request.imageProfile ?? "base" }),
+      signal: context.signal,
+    });
+    if (res.status === 404) {
+      // A supervisor from an earlier version cannot be asked.
+      cancelResponseBody(res);
+      return true;
+    }
+    if (!res.ok) {
+      cancelResponseBody(res);
+      throw new Error("Computer engine is unavailable.");
+    }
+    return (await readImageProgressStream<{ ready: boolean }>(res, context)).ready;
+  }
+
   async provision(
     request: {
       botId: string;
@@ -323,8 +348,9 @@ export class DockerSandboxProvider implements SandboxProvider {
       throw new Error(`sandbox provision failed: ${res.status} ${detail}`.trim());
     }
     const body = res.headers.get("content-type")?.includes("application/x-ndjson")
-      ? await readProvisionStream(res, context)
+      ? await readImageProgressStream<{ id: string; resumed?: boolean }>(res, context)
       : await readSandboxJson<{ id: string; resumed?: boolean }>(res, context.signal);
+    if (!body.id) throw new Error("Computer provisioning ended unexpectedly.");
     return {
       networkEgress: request.networkEgress ?? true,
       imageProfile: request.imageProfile ?? "base",
