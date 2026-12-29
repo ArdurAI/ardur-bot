@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   summary: vi.fn(),
   servers: vi.fn(),
   send: vi.fn(),
+  draftChange: vi.fn(),
   action: vi.fn(),
   routine: vi.fn(),
   stop: vi.fn(),
@@ -118,6 +119,7 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
           setAttachments(attachments.filter((item) => item.id !== removed.id))
         }
         onSend={fake.send}
+        onDraftChange={fake.draftChange}
         onStop={fake.stop}
         onComposerError={setNotice}
         onManage={fake.manage}
@@ -266,6 +268,51 @@ describe("composer controls", () => {
       }
     },
   );
+  it("puts a message that was not sent back in the box, ahead of newer text", async () => {
+    let finish!: (sent: boolean) => void;
+    fake.send.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mount();
+    await openMenu();
+    await click(menuItem("Plugins"));
+    await click(menuItem("Daily review"));
+    await type("Check the tea order");
+    const input = document.querySelector("textarea")!;
+    await click(button("Send"));
+    expect(input.value).toBe("");
+    expect(document.querySelector('[data-testid="skill-chip"]')).toBeNull();
+    await type("and the cups");
+    await act(async () => finish(false));
+    expect(input.value).toBe("Check the tea order\nand the cups");
+    expect(document.querySelector('[data-testid="skill-chip"]')?.textContent).toContain(
+      "Daily review",
+    );
+  });
+  it("reports a changed message, but not one that was put back", async () => {
+    fake.send.mockResolvedValue(false);
+    await mount();
+    await type("yes");
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("yes");
+    // Emptying the box reports before the failed send is known.
+    fake.draftChange.mockClear();
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("yes");
+    expect(fake.draftChange).toHaveBeenCalledTimes(1);
+    await type("");
+    await type("yes");
+    expect(fake.draftChange).toHaveBeenCalledTimes(3);
+  });
+  it("leaves the box empty after the message was sent", async () => {
+    fake.send.mockResolvedValue(true);
+    await mount();
+    await type("Check the tea order");
+    await click(button("Send"));
+    expect(document.querySelector("textarea")!.value).toBe("");
+  });
   it("sets the selected skill chip from Plugins", async () => {
     await mount();
     await openMenu();

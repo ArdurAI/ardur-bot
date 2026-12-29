@@ -3394,9 +3394,11 @@ msgid "Could not send reset email"
 msgstr "Could not send reset email"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Could not send that"
 msgstr "Could not send that"
 
+#: src/pages/Shell.tsx
 #: src/pages/system/QuickComposer.tsx
 msgid "Could not send your message; try again."
 msgstr "Could not send your message; try again."
@@ -4546,10 +4548,6 @@ msgstr "Failed — {0}"
 #: src/pages/import/LocalImportPage.tsx
 msgid "Failed items"
 msgstr "Failed items"
-
-#: src/pages/Shell.tsx
-msgid "Failed to send message"
-msgstr "Failed to send message"
 
 #: src/pages/Shell.tsx
 msgid "Failed to stop"
