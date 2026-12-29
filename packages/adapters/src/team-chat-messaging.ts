@@ -27,7 +27,7 @@ export function toTeamChatInbound(event: MessagingInboundMessage): TeamChatInbou
     conversationId: event.threadId,
     // A direct conversation is known by the person in it.
     conversationName:
-      event.channelName ?? (event.isDirect ? event.fromLabel?.trim() : null) ?? undefined,
+      (event.channelName ?? (event.isDirect ? event.fromLabel : null))?.trim() || undefined,
     participantNames: event.participantNames?.length
       ? event.participantNames
       : event.participants.length

@@ -43,6 +43,7 @@ describe("toTeamChatInbound", () => {
     const direct = baseEvent({ isDirect: true, channelName: null });
     expect(toTeamChatInbound(direct)?.conversationName).toBe("Ada");
     expect(toTeamChatInbound({ ...direct, isDirect: false })?.conversationName).toBeUndefined();
+    expect(toTeamChatInbound({ ...direct, fromLabel: "  " })?.conversationName).toBeUndefined();
   });
 
   it("uses conversationKey and workspaceId when provided", () => {
