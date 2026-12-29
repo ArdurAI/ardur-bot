@@ -59,9 +59,11 @@ function ReachabilityReason({ reason }: { reason: FleetReachabilityReason }) {
     case "program-missing":
       return t`The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app.`;
     case "sign-in-refused":
-      return t`The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs.`;
+      return t`The computer refused the SSH sign-in. Check the user name and the key. An ssh:// engine needs an SSH agent with your key where Ardur runs.`;
     case "host-key-unknown":
       return t`The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test.`;
+    case "host-key-changed":
+      return t`The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key.`;
     default:
       return "";
   }
@@ -483,10 +485,9 @@ function PlacementControls({
     setValue(next);
     setMinimum(String(next.minimumFreeGb));
   };
-  useEffect(() => {
-    setValue(settings);
-    setMinimum(String(settings.minimumFreeGb));
-  }, [settings]);
+  useEffect(() => setValue(settings), [settings]);
+  // The list reloads by itself. Only a changed number may replace what somebody is typing.
+  useEffect(() => setMinimum(String(settings.minimumFreeGb)), [settings.minimumFreeGb]);
   // A choice that was not saved must not stay on the page as if it were.
   const save = async (next: PlacementSettings) => {
     show(next);

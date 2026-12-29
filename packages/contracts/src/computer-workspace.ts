@@ -23,6 +23,7 @@ export const ComputerWorkspaceSaveFailureCategorySchema = z.enum([
   "program-missing",
   "sign-in-refused",
   "host-key-unknown",
+  "host-key-changed",
 ]);
 
 /** Read legacy reason tokens and reason:category diagnostics without displaying the detail. */

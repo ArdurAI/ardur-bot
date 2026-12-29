@@ -9606,8 +9606,8 @@ msgid "The computer or its workspace could not be found."
 msgstr "The computer or its workspace could not be found."
 
 #: src/pages/fleet/FleetSettings.tsx
-msgid "The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs."
-msgstr "The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs."
+msgid "The computer refused the SSH sign-in. Check the user name and the key. An ssh:// engine needs an SSH agent with your key where Ardur runs."
+msgstr "The computer refused the SSH sign-in. Check the user name and the key. An ssh:// engine needs an SSH agent with your key where Ardur runs."
 
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The computer stopped before its workspace could be saved."
@@ -9616,6 +9616,10 @@ msgstr "The computer stopped before its workspace could be saved."
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "The computer's engine could not be reached to save its workspace."
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
+msgstr "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."

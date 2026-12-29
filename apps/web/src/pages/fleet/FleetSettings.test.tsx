@@ -658,6 +658,7 @@ it("names built-in rows by their key and the API's host label, and saved connect
 });
 it("saves a new memory limit once, and puts back what was not saved", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const intervals = vi.spyOn(globalThis, "setInterval");
   const saved = { mode: "threshold", preferredTargetId: "gone", minimumFreeGb: 4 };
   api.placement.mockReset().mockResolvedValue(saved);
   api.list.mockResolvedValue({
@@ -697,6 +698,24 @@ it("saves a new memory limit once, and puts back what was not saved", async () =
     };
     await leave("");
     expect(minimum().value).toBe("4");
+    // The list reloads by itself and must leave alone what somebody is typing.
+    const type = async (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          minimum(),
+          value,
+        );
+        minimum().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await type("1");
+    api.list.mockImplementation(async () => ({
+      targets: [],
+      placement: { ...saved },
+      bots: [],
+    }));
+    const poll = intervals.mock.calls.find(([, delay]) => delay === 30000)![0] as () => void;
+    await act(async () => poll());
+    expect(minimum().value).toBe("1");
     await leave("4");
     expect(api.placement).not.toHaveBeenCalled();
     await leave("8");
@@ -736,6 +755,15 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
         connectionId: "remote",
         state: "unavailable",
         reachability: { status: "not-reachable", reason: "timed-out", checkedAt },
+      },
+      {
+        ...base,
+        id: "changed",
+        name: "Workshop",
+        kind: "ssh",
+        connectionId: "changed",
+        state: "unavailable",
+        reachability: { status: "not-reachable", reason: "host-key-changed", checkedAt },
       },
       {
         ...base,
@@ -782,6 +810,8 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
     expect(row("saved")).toContain("Checked");
     expect(row("remote")).toContain("Not reachable · Timed out");
     expect(row("found")).toContain("Socket missing");
+    expect(row("changed")).toContain("SSH host key has changed");
+    expect(row("changed")).not.toContain("Start the engine");
     expect(row("saved")).not.toContain("Memory not reported");
     expect(row("running")).toContain("Memory not reported");
     expect(row("running")).toContain("Bots with the Standard profile cannot start here yet.");

@@ -1,4 +1,5 @@
 import type { FleetReachabilityReason, FleetTarget } from "@ardurbot/contracts/fleet";
+import { unreachableStatus } from "@ardurbot/contracts/fleet";
 import type { FleetProcess } from "./process.js";
 
 /** Only stable connection failures become user-facing results; never return raw CLI stderr. */
@@ -12,16 +13,24 @@ export function engineFailureReason(error: unknown): FleetReachabilityReason | n
     message === "not-reachable" ||
     message === "program-missing" ||
     message === "sign-in-refused" ||
-    message === "host-key-unknown"
+    message === "host-key-unknown" ||
+    message === "host-key-changed"
   )
     return message;
   // The engine's own program, or ssh for an engine behind it, is absent where Ardur runs.
   if (/^install (docker|podman|ssh) on this computer/i.test(message)) return "program-missing";
   // OpenSSH's own refusals, before the general rules that would blame a socket or the engine.
+  // A changed key ends with the same refusal as an unknown one, but may be another computer.
+  if (/remote host identification has changed/i.test(message)) return "host-key-changed";
   if (/host key verification failed/i.test(message)) return "host-key-unknown";
   if (/permission denied \([a-z,-]+\)|too many authentication failures/i.test(message))
     return "sign-in-refused";
-  if (/could not resolve hostname/i.test(message)) return "not-reachable";
+  if (
+    /could not resolve hostname|ssh: connect to host .*(refused|no route|unreachable)/i.test(
+      message,
+    )
+  )
+    return "not-reachable";
   if (/permission denied|eacces|eperm|access is denied/i.test(message)) return "permission-denied";
   if (/timed? out|timeout|aborted|operation stopped/i.test(message)) return "timed-out";
   if (/enoent|no such file|does not exist/i.test(message)) return "socket-missing";
@@ -69,9 +78,9 @@ export async function probeEngineEndpoint(
     const reason =
       engineFailureReason(result.stderr.toString()) ??
       (remote ? "not-reachable" : "engine-not-running");
-    return { status: remote ? "not-reachable" : "installed-not-running", reason, checkedAt };
+    return { status: unreachableStatus(target, reason), reason, checkedAt };
   } catch (error) {
     const reason = engineFailureReason(error) ?? (remote ? "not-reachable" : "engine-not-running");
-    return { status: remote ? "not-reachable" : "installed-not-running", reason, checkedAt };
+    return { status: unreachableStatus(target, reason), reason, checkedAt };
   }
 }
