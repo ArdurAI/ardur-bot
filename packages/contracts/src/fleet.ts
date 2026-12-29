@@ -121,6 +121,9 @@ export const FleetReachabilityReasonSchema = z.enum([
   "timed-out",
   "socket-missing",
   "not-reachable",
+  "program-missing",
+  "sign-in-refused",
+  "host-key-unknown",
 ]);
 export type FleetReachabilityReason = z.infer<typeof FleetReachabilityReasonSchema>;
 /** Computer images an engine lacks, by profile. An absent profile is present or was not checked. */

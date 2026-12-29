@@ -111,8 +111,21 @@ it.each([
   "timed-out",
   "engine-not-running",
   "not-reachable",
+  "program-missing",
+  "sign-in-refused",
+  "host-key-unknown",
 ] as const)("keeps the stable %s engine failure reason", (reason) =>
   expect(engineFailureReason(new Error(reason))).toBe(reason),
+);
+it.each([
+  ["Install docker on this computer and try again.", "program-missing"],
+  ["Install ssh on this computer and try again.", "program-missing"],
+  ["Host key verification failed.", "host-key-unknown"],
+  ["runner@example: Permission denied (publickey,password).", "sign-in-refused"],
+  ["ssh: Could not resolve hostname engine.example: Name or service not known", "not-reachable"],
+  ["dial unix /var/run/docker.sock: connect: permission denied", "permission-denied"],
+] as const)("names the cause of %j", (message, reason) =>
+  expect(engineFailureReason(new Error(message))).toBe(reason),
 );
 it("recognizes the structured engine unavailable sentence", () => {
   expect(

@@ -20,6 +20,9 @@ export const ComputerWorkspaceSaveFailureCategorySchema = z.enum([
   "socket-missing",
   "engine-not-running",
   "not-reachable",
+  "program-missing",
+  "sign-in-refused",
+  "host-key-unknown",
 ]);
 
 /** Read legacy reason tokens and reason:category diagnostics without displaying the detail. */

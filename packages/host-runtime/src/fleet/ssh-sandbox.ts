@@ -13,6 +13,7 @@ import { fleetPath } from "./archive.js";
 import { cachedCapacity, LINUX_CAPACITY_COMMAND, parseLinuxCapacity } from "./capacity.js";
 import { FLEET_LINUX_CAPABILITIES, fleetComputerKey, LinuxFleetSandbox } from "./linux-sandbox.js";
 import { LINUX_FILE_SCRIPT, LINUX_ROOT, SSH_HOME_SCRIPT } from "./linux-scripts.js";
+import { engineFailureReason } from "./probe.js";
 import type { FleetProcess } from "./process.js";
 import { remoteArgv, systemFleetProcess } from "./process.js";
 
@@ -112,7 +113,11 @@ export class SshSandboxProvider extends LinuxFleetSandbox {
         limit,
       );
       if (result.code !== 0)
-        throw new Error("SSH operation failed; test the connection in Computers.");
+        throw new Error(
+          // 255 is ssh's own failure; any other code comes from the command on that computer.
+          (result.code === 255 ? engineFailureReason(result.stderr.toString()) : null) ??
+            "SSH operation failed; test the connection in Computers.",
+        );
       return result.stdout;
     } finally {
       await identity.cleanup();

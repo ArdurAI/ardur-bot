@@ -8547,6 +8547,10 @@ msgstr "Kaydedildi ama liste yenilenemedi"
 msgid "Saved, but not applied everywhere."
 msgstr "Kaydedildi ama her yerde uygulanmadı."
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Saved, but the list could not be refreshed. Reopen Settings to see it."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Saved."
 msgstr "Kaydedildi."
@@ -9596,6 +9600,10 @@ msgstr "Bilgisayar meşgul. Bitmesini bekleyin."
 msgid "The computer or its workspace could not be found."
 msgstr "Bilgisayar veya çalışma alanı bulunamadı."
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs."
+msgstr ""
+
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The computer stopped before its workspace could be saved."
 msgstr "Çalışma alanı kaydedilemeden bilgisayar durdu."
@@ -9604,8 +9612,16 @@ msgstr "Çalışma alanı kaydedilemeden bilgisayar durdu."
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "Çalışma alanını kaydetmek için bilgisayarın motoruna ulaşılamadı."
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
+msgstr ""
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr ""
 
 #: src/components/ai/ChiefResultBubble.tsx

@@ -9,14 +9,24 @@ export function engineFailureReason(error: unknown): FleetReachabilityReason | n
     message === "timed-out" ||
     message === "socket-missing" ||
     message === "engine-not-running" ||
-    message === "not-reachable"
+    message === "not-reachable" ||
+    message === "program-missing" ||
+    message === "sign-in-refused" ||
+    message === "host-key-unknown"
   )
     return message;
+  // The engine's own program, or ssh for an engine behind it, is absent where Ardur runs.
+  if (/^install (docker|podman|ssh) on this computer/i.test(message)) return "program-missing";
+  // OpenSSH's own refusals, before the general rules that would blame a socket or the engine.
+  if (/host key verification failed/i.test(message)) return "host-key-unknown";
+  if (/permission denied \([a-z,-]+\)|too many authentication failures/i.test(message))
+    return "sign-in-refused";
+  if (/could not resolve hostname/i.test(message)) return "not-reachable";
   if (/permission denied|eacces|eperm|access is denied/i.test(message)) return "permission-denied";
   if (/timed? out|timeout|aborted|operation stopped/i.test(message)) return "timed-out";
   if (/enoent|no such file|does not exist/i.test(message)) return "socket-missing";
   if (
-    /computer command could not start|install (docker|podman)|certificates are unavailable|choose client tls certificates/i.test(
+    /computer command could not start|certificates are unavailable|choose client tls certificates/i.test(
       message,
     )
   )

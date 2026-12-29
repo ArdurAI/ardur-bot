@@ -56,6 +56,12 @@ function ReachabilityReason({ reason }: { reason: FleetReachabilityReason }) {
       return t`Socket missing`;
     case "not-reachable":
       return t`Engine not reachable`;
+    case "program-missing":
+      return t`The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app.`;
+    case "sign-in-refused":
+      return t`The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs.`;
+    case "host-key-unknown":
+      return t`The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test.`;
     default:
       return "";
   }
@@ -99,17 +105,27 @@ export function FleetSettings() {
       clearInterval(timer);
     };
   }, [t]);
+  /** False when the action failed; its reason is then on the page. */
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
     try {
       await action();
+    } catch (cause) {
+      setError(
+        actionMessage(cause, t`Could not update the computer. Check the connection and try again.`),
+      );
+      setBusy(false);
+      return false;
+    }
+    try {
       await refresh();
     } catch {
-      setError(t`Could not update the computer. Check the connection and try again.`);
+      setError(t`Saved, but the list could not be refreshed. Reopen Settings to see it.`);
     } finally {
       setBusy(false);
     }
+    return true;
   }
   const targets = [
     ...(fleet?.targets ?? []),
@@ -449,11 +465,24 @@ function PlacementControls({
   targets: FleetTarget[];
   targetName: (target: FleetTarget) => string;
   disabled: boolean;
-  onSave: (value: PlacementSettings) => Promise<void>;
+  onSave: (value: PlacementSettings) => Promise<boolean>;
 }) {
   const { t } = useLingui();
   const [value, setValue] = useState(settings);
-  useEffect(() => setValue(settings), [settings]);
+  const [minimum, setMinimum] = useState(String(settings.minimumFreeGb));
+  const show = (next: PlacementSettings) => {
+    setValue(next);
+    setMinimum(String(next.minimumFreeGb));
+  };
+  useEffect(() => {
+    setValue(settings);
+    setMinimum(String(settings.minimumFreeGb));
+  }, [settings]);
+  // A choice that was not saved must not stay on the page as if it were.
+  const save = async (next: PlacementSettings) => {
+    show(next);
+    if (!(await onSave(next))) show(settings);
+  };
   return (
     <fieldset className="space-y-2 border-t border-border pt-4" disabled={disabled}>
       <legend className="text-sm font-medium">
@@ -463,9 +492,7 @@ function PlacementControls({
         aria-label={t`Placement`}
         value={value.mode}
         onChange={(event) => {
-          const next = { ...value, mode: event.target.value as PlacementSettings["mode"] };
-          setValue(next);
-          void onSave(next);
+          void save({ ...value, mode: event.target.value as PlacementSettings["mode"] });
         }}
       >
         <NativeSelectOption value="manual">
@@ -479,36 +506,48 @@ function PlacementControls({
         </NativeSelectOption>
       </NativeSelect>
       {value.mode === "threshold" ? (
-        <div className="flex flex-wrap gap-2">
-          <NativeSelect
-            aria-label={t`Preferred computer`}
-            value={value.preferredTargetId}
-            onChange={(event) => {
-              const next = { ...value, preferredTargetId: event.target.value };
-              setValue(next);
-              void onSave(next);
-            }}
-          >
-            {targets
-              .filter((target) => target.state === "connected")
-              .map((target) => (
-                <NativeSelectOption key={target.id} value={target.id}>
-                  {targetName(target)}
-                </NativeSelectOption>
-              ))}
-          </NativeSelect>
-          <Input
-            type="number"
-            aria-label={t`Minimum free memory (GB)`}
-            min={0.25}
-            max={65536}
-            step={0.25}
-            value={value.minimumFreeGb}
-            onChange={(event) => setValue({ ...value, minimumFreeGb: Number(event.target.value) })}
-            onBlur={() => {
-              if (value.minimumFreeGb >= 0.25) void onSave(value);
-            }}
-          />
+        <div className="flex flex-wrap items-end gap-3">
+          <label htmlFor="placement-preferred" className="space-y-1 text-sm">
+            <span className="block">
+              <Trans>Preferred computer</Trans>
+            </span>
+            <NativeSelect
+              id="placement-preferred"
+              value={value.preferredTargetId}
+              onChange={(event) => void save({ ...value, preferredTargetId: event.target.value })}
+            >
+              {targets
+                .filter(
+                  (target) => target.state === "connected" || target.id === value.preferredTargetId,
+                )
+                .map((target) => (
+                  <NativeSelectOption key={target.id} value={target.id}>
+                    {targetName(target)}
+                  </NativeSelectOption>
+                ))}
+            </NativeSelect>
+          </label>
+          <label htmlFor="placement-minimum" className="space-y-1 text-sm">
+            <span className="block">
+              <Trans>Minimum free memory (GB)</Trans>
+            </span>
+            <Input
+              id="placement-minimum"
+              type="number"
+              min={0.25}
+              max={65536}
+              step={0.25}
+              value={minimum}
+              onChange={(event) => setMinimum(event.target.value)}
+              onBlur={() => {
+                const minimumFreeGb = Number(minimum);
+                if (minimumFreeGb < 0.25 || minimumFreeGb > 65536 || Number.isNaN(minimumFreeGb))
+                  setMinimum(String(value.minimumFreeGb));
+                else if (minimumFreeGb !== value.minimumFreeGb)
+                  void save({ ...value, minimumFreeGb });
+              }}
+            />
+          </label>
         </div>
       ) : null}
     </fieldset>

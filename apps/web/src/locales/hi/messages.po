@@ -8547,6 +8547,10 @@ msgstr "सहेजा गया, लेकिन सूची रिफ़्�
 msgid "Saved, but not applied everywhere."
 msgstr "सहेजा गया, लेकिन हर जगह लागू नहीं हुआ।"
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "Saved, but the list could not be refreshed. Reopen Settings to see it."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Saved."
 msgstr "सहेजा गया।"
@@ -9596,6 +9600,10 @@ msgstr "कंप्यूटर व्यस्त है। इसके प�
 msgid "The computer or its workspace could not be found."
 msgstr "कंप्यूटर या उसका कार्यस्थान नहीं मिला।"
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The computer refused the SSH sign-in. An ssh:// engine needs an SSH agent with your key where Ardur runs."
+msgstr ""
+
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The computer stopped before its workspace could be saved."
 msgstr "कार्यस्थान सहेजे जाने से पहले कंप्यूटर रुक गया।"
@@ -9604,8 +9612,16 @@ msgstr "कार्यस्थान सहेजे जाने से प�
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "कार्यस्थान सहेजने के लिए कंप्यूटर के इंजन से संपर्क नहीं हो सका।"
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
+msgstr ""
+
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr ""
 
 #: src/components/ai/ChiefResultBubble.tsx
