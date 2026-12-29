@@ -347,7 +347,8 @@ export function DeleteBotDialog({
             <Trans>
               Its conversation, files, and routines will be permanently deleted. Bots it created
               stay in your list.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Skills you taught it are deleted too.</Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <fieldset className="space-y-2">

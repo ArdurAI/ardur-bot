@@ -765,6 +765,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "Если для этого адреса существует учетная запись, мы отправили ссылку для сброса пароля.",
   "Skills it learned go the same way; kept skills are switched off.":
     "С изученными навыками будет то же самое; сохранённые навыки будут выключены.",
+  "Skills you taught it are deleted.": "Навыки, которым вы его обучили, будут удалены.",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
     "Его диалог, файлы и задачи будут удалены навсегда. Что сделать с его памятью?",
   "It could not be opened. Try again from the sidebar.":

@@ -19,7 +19,7 @@ export function confirmDeleteBot(bot: { id: string; name: string }, onDeleted: (
     t("Delete {name}?", { name: bot.name }),
     `${t(
       "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?",
-    )} ${t("Skills it learned go the same way; kept skills are switched off.")}`,
+    )} ${t("Skills it learned go the same way; kept skills are switched off.")} ${t("Skills you taught it are deleted.")}`,
     [
       { text: t("Cancel"), style: "cancel" },
       { text: t("Keep memories"), onPress: () => void remove(false) },
