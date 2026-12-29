@@ -169,7 +169,9 @@ export default function GeneralSettings({
                 className="gap-2 px-3"
               >
                 <Icon className="size-4 shrink-0" />
-                {label}
+                {/* On a phone-width screen three worded toggles cover the row's label;
+                    the icon keeps its name through aria-label and title. */}
+                <span className="hidden sm:inline">{label}</span>
               </Toggle>
             ))}
           </div>
