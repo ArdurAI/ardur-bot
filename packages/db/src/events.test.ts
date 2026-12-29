@@ -172,6 +172,12 @@ describe("finalizeRun", () => {
       ]),
     ).toBe("The config is stale.\nOn it.");
     expect(
+      replyTextFromBlocks([
+        { kind: "progress", text: "This run continued in a new session after a restart." },
+        { kind: "text", text: "The config is stale." },
+      ]),
+    ).toBe("The config is stale.");
+    expect(
       replyTextFromBlocks([{ kind: "progress", text: "Weighing options.", reasoning: true }]),
     ).toBe("");
   });
