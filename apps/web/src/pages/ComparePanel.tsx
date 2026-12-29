@@ -106,7 +106,7 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
               <p className="whitespace-pre-wrap">{comparison.snapshot.environmentNote}</p>
             </details>
             <div
-              className="grid gap-4 overflow-x-auto"
+              className="grid shrink-0 gap-4 overflow-x-auto"
               style={{ gridTemplateColumns: `repeat(${count}, minmax(20rem, 1fr))` }}
             >
               {comparison.participants.map((participant) => {
@@ -175,7 +175,7 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
                   <NativeSelect
                     id="compare-merge-bot"
                     aria-label={t`Merge with`}
-                    className="m-2 rounded border border-border bg-background p-2"
+                    className="mt-2"
                     value={mergeBotId}
                     onChange={(event) => {
                       setMergeBotId(event.target.value);
