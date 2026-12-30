@@ -32,6 +32,10 @@ import { CapacitySnapshotSchema, unknownCapacity } from "@ardurbot/contracts/fle
 import { boundedSandboxCommandTimeoutMs, resolveSupervisorToken } from "@ardurbot/core";
 import { secretEnvironment } from "@ardurbot/core/node/service-secrets";
 import { cachedCapacity } from "@ardurbot/host-runtime/fleet/capacity";
+import {
+  shouldSkipPortableWorkspaceFile,
+  shouldSkipPortableWorkspaceFolder,
+} from "@ardurbot/host-runtime/fleet/portable-files";
 import { outgoingCorrelationHeaders } from "@ardurbot/logging";
 import {
   boundedComputerActions,
@@ -39,7 +43,7 @@ import {
   computerObservation,
   normalizeWorkspacePath,
 } from "./computer-support.js";
-import { PORTABLE_FILE_BYTES, shouldSkipPortableWorkspaceFile } from "./computer-workspace.js";
+import { PORTABLE_FILE_BYTES } from "./computer-workspace.js";
 import {
   type ContainerCommandRunner,
   decodeContainerExecOutput,
@@ -812,9 +816,9 @@ export class DockerSandboxProvider implements SandboxProvider {
   ): AsyncIterable<PortableFile> {
     const entries = (await this.listFiles(computer, directory, context)).filter(
       (entry) =>
-        !shouldSkipPortableWorkspaceFile(
-          entry.kind === "dir" ? `${entry.path}/placeholder` : entry.path,
-        ),
+        !(entry.kind === "dir"
+          ? shouldSkipPortableWorkspaceFolder(entry.path)
+          : shouldSkipPortableWorkspaceFile(entry.path)),
     );
     if (entries.some((entry) => entry.kind === "file" && entry.size > PORTABLE_FILE_BYTES))
       throw new ComputerWorkspaceSaveError("too-large", "too-large");

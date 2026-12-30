@@ -136,6 +136,7 @@ it.each([
     "not-reachable",
   ],
   ["Connection reset by 192.0.2.10 port 22", "not-reachable"],
+  ["ssh_exchange_identification: read: Connection reset by peer", "not-reachable"],
   ["dial unix /var/run/docker.sock: connect: permission denied", "permission-denied"],
 ] as const)("names the cause of %j", (message, reason) =>
   expect(engineFailureReason(new Error(message))).toBe(reason),

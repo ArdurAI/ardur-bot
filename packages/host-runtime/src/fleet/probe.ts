@@ -30,7 +30,7 @@ export function engineFailureReason(error: unknown): FleetReachabilityReason | n
       message,
     ) ||
     // An SSH server turns an address away for a while after several broken-off sign-ins.
-    /kex_exchange_identification|connection (closed|reset) by .* port \d+/i.test(message)
+    /(kex|ssh)_exchange_identification|connection (closed|reset) by .* port \d+/i.test(message)
   )
     return "not-reachable";
   if (/permission denied|eacces|eperm|access is denied/i.test(message)) return "permission-denied";

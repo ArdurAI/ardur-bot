@@ -18,6 +18,19 @@ function run(
 }
 
 describe("container file confinement", () => {
+  it("lists files and folders, not pipes or sockets", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "container-files-"));
+    try {
+      await writeFile(path.join(root, "plain.md"), "hello");
+      await mkdir(path.join(root, "folder"));
+      expect(spawnSync("mkfifo", [path.join(root, "pipe")]).status).toBe(0);
+      const listed = JSON.parse(run(root, "list", "").stdout.toString()) as { path: string }[];
+      expect(listed.map((item) => item.path)).toEqual(["folder", "plain.md"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("does not follow a symlink while reading, listing, or writing", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "container-files-"));
     const outside = await mkdtemp(path.join(tmpdir(), "container-files-outside-"));

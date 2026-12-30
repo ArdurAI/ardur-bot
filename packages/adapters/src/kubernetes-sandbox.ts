@@ -23,6 +23,10 @@ import { unknownCapacity } from "@ardurbot/contracts/fleet";
 import { boundedSandboxCommandTimeoutMs } from "@ardurbot/core";
 import { cachedCapacity } from "@ardurbot/host-runtime/fleet/capacity";
 import { connectionComputerImage } from "@ardurbot/host-runtime/fleet/computer-image";
+import {
+  shouldSkipPortableWorkspaceFile,
+  shouldSkipPortableWorkspaceFolder,
+} from "@ardurbot/host-runtime/fleet/portable-files";
 import { normalizeWorkspacePath } from "./computer-support.js";
 import { kubernetesCapacity } from "./fleet/kubernetes-capacity.js";
 import type { KubernetesApi } from "./kubernetes-client.js";
@@ -338,8 +342,9 @@ export class KubernetesSandboxProvider implements SandboxProvider {
       directory: string,
     ): AsyncIterable<PortableFile> {
       for (const entry of await provider.listFiles(computer, directory, context)) {
-        if (entry.kind === "dir") yield* walk(provider, entry.path);
-        else
+        if (entry.kind === "dir") {
+          if (!shouldSkipPortableWorkspaceFolder(entry.path)) yield* walk(provider, entry.path);
+        } else if (!shouldSkipPortableWorkspaceFile(entry.path))
           yield {
             path: entry.path,
             content: await provider.readFile(computer, entry.path, context),

@@ -12,52 +12,14 @@ import type { ComputerMode } from "@ardurbot/contracts";
 import { computerRunsOnHost } from "@ardurbot/contracts";
 import { parseScreenLeaseId } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
+import { shouldSkipPortableWorkspaceFile } from "@ardurbot/host-runtime/fleet/portable-files";
 import { normalizeWorkspacePath, teamBotWorkspaceDirectory } from "./computer-support.js";
 import { LocalAgentHomeStore } from "./home.js";
 
+export { shouldSkipPortableWorkspaceFile };
 export const PORTABLE_TRANSFER_BATCH_BYTES = 8 * 1024 * 1024;
-/** The largest single file every destination accepts. */
+/** The largest single file a direct container or SSH transfer accepts. */
 export const PORTABLE_FILE_BYTES = 16 * 1024 * 1024;
-
-const skippedBrowserProfileDirectories = new Set([
-  "Cache",
-  "Code Cache",
-  "GPUCache",
-  "GrShaderCache",
-  "ShaderCache",
-  "DawnGraphiteCache",
-  "DawnWebGPUCache",
-  "Crashpad",
-  "GPUPersistentCache",
-  // Chromium downloads these again when it needs them. Single files can pass the size limit.
-  "component_crx_cache",
-  "extensions_crx_cache",
-  "WasmTtsEngine",
-  "OnDeviceHeadSuggestModel",
-  "OptGuideOnDeviceModel",
-  "optimization_guide_model_store",
-  "screen_ai",
-]);
-const skippedBrowserProfileFiles = new Set([
-  "BrowserMetrics",
-  "DevToolsActivePort",
-  "SingletonCookie",
-  "SingletonLock",
-  "SingletonSocket",
-  ".parentlock",
-  "lock",
-]);
-
-/** Excludes transient browser state that is unsafe or wasteful to restore. */
-export function shouldSkipPortableWorkspaceFile(relative: string) {
-  if (!relative.startsWith(".browser-profiles/")) return false;
-  const segments = relative.split("/");
-  const name = segments.at(-1) ?? "";
-  return (
-    segments.some((segment) => skippedBrowserProfileDirectories.has(segment)) ||
-    skippedBrowserProfileFiles.has(name)
-  );
-}
 
 export async function restoreComputerWorkspace(
   home: AgentHomeStore,
