@@ -614,6 +614,24 @@ it("does not blame the filters for a board without items", async () => {
   expect(node.querySelectorAll("[data-board-column]")).toHaveLength(5);
   expect(node.textContent).not.toContain("No results");
 });
+it("blames the filters only for what this view would show", async () => {
+  const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "old" }));
+  calls.view.mockResolvedValue(view([item("ready"), old]));
+  const node = await render(<Board scope="owner:space" />);
+  // The columns leave out old closures; the dependency view draws them.
+  expect(node.textContent).toContain("No results");
+  const select = node.querySelector<HTMLSelectElement>('select[aria-label="View"]')!;
+  await act(async () => {
+    select.value = "graph";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(node.textContent).not.toContain("No results");
+  calls.view.mockResolvedValue(view([old]));
+  const onlyOld = await render(<Board scope="owner:space" />);
+  expect(onlyOld.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(onlyOld.textContent).not.toContain("No results");
+});
 it("says when remembered filters leave nothing to see, and clears them", async () => {
   localStorage.setItem(
     "ardurbot:board-filters:owner:space",

@@ -350,10 +350,12 @@ it("quick-adds in the chosen column and persists local filters without fetching 
     expect.stringContaining('"text":"missing"'),
   );
   expect(rpc).toHaveBeenCalledTimes(count);
+  // This column is empty anyway, so the search is not the reason.
+  expect(node.textContent).not.toContain("No results");
+  await act(async () => button("Ready").click());
   expect(node.textContent).toContain("No results");
   await act(async () => button("Clear").click());
   expect(node.textContent).not.toContain("No results");
-  await act(async () => button("Ready").click());
   expect(node.textContent).toContain("Ready work");
 });
 it("never saves one space's filters under another space while its storage read is pending", async () => {

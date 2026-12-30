@@ -371,11 +371,14 @@ export function Board({
         ]
       : snapshot.blockedIds,
   };
-  // Filters are remembered, so a board can open with everything filtered out.
+  // Filters are remembered, so a board can open with everything filtered out. Say so only
+  // when they hide something this view would show; the columns leave out old closures.
   const nothingFound =
-    snapshot.items.length > 0 &&
     Boolean(search || botFilter || Object.values(filter).some(Boolean)) &&
-    visible.items.every((item) => boardColumn(item, visible) === null);
+    (view === "graph"
+      ? snapshot.items.length > 0 && visible.items.length === 0
+      : snapshot.items.some((item) => boardColumn(item, snapshot) !== null) &&
+        visible.items.every((item) => boardColumn(item, visible) === null));
   const currentGraph = {
     items: visible.items,
     edges: visible.items.flatMap((item) =>
