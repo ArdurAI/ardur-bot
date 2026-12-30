@@ -701,7 +701,7 @@ async function inviteMember(
       blocks: [
         {
           kind: "meta",
-          text: `You were added to the group chat "${name}". To let your agent join, reply YES to the invitation in your chat app, or open Messaging here and choose Approve.`,
+          text: `You were added to the group chat "${name}". To let your agent join, reply YES to the invitation in your chat app, or open Messaging in Ardur on the web or desktop and choose Approve.`,
         },
       ],
     });
