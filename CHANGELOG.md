@@ -261,8 +261,10 @@ request numbers are in brackets.
 - The web app stays open when the server cannot be reached, and a page you opened meanwhile
   appears by itself later. Before, the app could reload and lose unsent text, and in Safari's
   engine it could stay empty (#598).
-- The web app opens normally when the space you used last was deleted on another device (#599).
+- The web app opens normally when the space you used last was deleted on another device, also when
+  you start in the IDE (#599, #602).
 - The server log no longer reports a failure each time a bot waits for your answer (#600).
+- The chat list says so when pinning, moving, archiving, restoring or duplicating a chat did not work (#601).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
   not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
