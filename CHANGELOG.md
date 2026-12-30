@@ -237,6 +237,10 @@ request numbers are in brackets.
   (#584).
 - A local tool server can be added in the desktop app by pasting the entry from its README. A
   refusal names the entry and the field, and the review shows long lines in full (#585).
+- On "This computer", a helper no longer gets a copy of a Git repository in a folder above the bot's
+  own, for example a home folder kept in Git, and a bot's Git commands no longer reach it. If yours
+  is one, `git worktree list` there shows copies an earlier version made: their path contains
+  `desktop-computers` and `tasks`. `git worktree remove <path>` removes one (#586).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
@@ -339,7 +343,7 @@ request numbers are in brackets.
 
 ### Security
 
-- Dependency updates for published advisories (#319, #361, #583).
+- Dependency updates for published advisories (#319, #361, #583, #587).
 - The export of your data leaves out the certificate and key store of a bot's browser (#454) and
   the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
