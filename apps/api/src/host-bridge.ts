@@ -120,6 +120,10 @@ export class HostBridge {
       return { configured, connected, local: false };
     return { configured: true, connected: true, local: true };
   }
+  /** Call after a tool server was changed or removed. A paired computer asks by itself. */
+  toolServersChanged(userId: string) {
+    this.localPrograms?.changed(userId);
+  }
   private async authorizeLocalProgram(request: HostRequest, settingsRequest: boolean) {
     if (!(await this.programHost(request.scope.userId)).local) return false;
     const deployment = await this.prisma.deploymentSettings.findUnique({

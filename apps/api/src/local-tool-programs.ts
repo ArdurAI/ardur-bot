@@ -52,7 +52,7 @@ export class LocalToolPrograms {
             cwd: entry.cwd === "." ? this.deps.root : entry.cwd,
           })),
         );
-        // A server can be removed or switched off without another call to it.
+        // Access can also end without a change to a server, such as a space the owner has left.
         this.timer ??= setInterval(() => {
           void this.available(userId)
             .then((allowed) => (allowed ? this.refresh(userId) : this.servers.replace([])))
@@ -62,6 +62,10 @@ export class LocalToolPrograms {
       });
     this.refreshing = next;
     return next;
+  }
+  /** After a server was changed or removed: a program that may no longer run ends now. */
+  changed(userId: string) {
+    if (this.timer) void this.refresh(userId).catch(() => undefined);
   }
   /** The caller has already checked that this request is allowed. */
   async execute(request: HostRequest, signal: AbortSignal) {

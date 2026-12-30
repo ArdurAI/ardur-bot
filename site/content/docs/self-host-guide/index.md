@@ -27,7 +27,8 @@ On this computer, commands start in the bot's own folder or a folder you add, an
 **This computer** keeps everything in the app's data folder:
 
 - `postgres/`: the database cluster, listening on 127.0.0.1 only, on the port in `postgres.port`.
-- `data/`: files bots create. `logs/`: `postgres.log`, `api.log`, `worker.log`, and
+- `data/`: files bots create, and `tool-programs/`, the folder where your local MCP programs start.
+  `logs/`: `postgres.log`, `api.log`, `worker.log`, and
   `local-mode.log`, which holds the details a setup message leaves out.
 - `secrets.env` (readable only by you): `POSTGRES_PASSWORD` for the cluster's superuser,
   `APP_DATABASE_PASSWORD` for the application role, and the services' keys.

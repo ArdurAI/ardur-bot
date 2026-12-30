@@ -5,6 +5,7 @@ import type { EncryptedSecretStore } from "@ardurbot/adapters";
 import type { HostFrame, HostOperation, HostRequest } from "@ardurbot/contracts/host-bridge";
 import type { PrismaClient } from "@ardurbot/db";
 import type { HostWire } from "@ardurbot/host-runtime/bridge-wire";
+import type { HostMcpServers } from "@ardurbot/host-runtime/host-mcp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostBridge } from "./host-bridge.js";
 import { LocalToolPrograms } from "./local-tool-programs.js";
@@ -196,6 +197,19 @@ describe("tool programs of the computer Ardur itself runs on", () => {
     );
     await f.receive({ v: 1, type: "cancel", id: "request" });
     expect((await f.ended()).problem).toBeDefined();
+  });
+
+  it("ends the program as soon as its server is removed", async () => {
+    const f = await fixture();
+    const servers = (f.programs as unknown as { servers: HostMcpServers }).servers;
+    // Nothing has run yet, so a change starts nothing.
+    f.bridge.toolServersChanged("owner");
+    expect(f.prisma.mcpServer.findMany).not.toHaveBeenCalled();
+    await f.bridge.result({ op: "mcp.tools", ...target }, owner);
+    expect(servers.has("server", 1)).toBe(true);
+    f.prisma.mcpServer.findMany.mockResolvedValue([]);
+    f.bridge.toolServersChanged("owner");
+    await vi.waitFor(() => expect(servers.has("server", 1)).toBe(false), { timeout: 5_000 });
   });
 
   it("ends a program that was switched off", async () => {
