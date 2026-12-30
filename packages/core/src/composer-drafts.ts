@@ -9,11 +9,13 @@ export interface ComposerDraft {
   text: string;
   skill: ComposerSkill | null;
   mentions: ComposerMention[];
+  /** The message it answers, for an app that keeps it here. */
+  reply?: { id: string } | null;
 }
 
 const empty: ComposerDraft = { text: "", skill: null, mentions: [] };
-const content = ({ text, skill, mentions }: ComposerDraft) =>
-  JSON.stringify([text, skill?.id, mentions.map(mentionChipKey)]);
+const content = ({ text, skill, mentions, reply }: ComposerDraft) =>
+  JSON.stringify([text, skill?.id, mentions.map(mentionChipKey), reply?.id]);
 const same = (a: ComposerDraft, b: ComposerDraft) => content(a) === content(b);
 
 /**
@@ -64,6 +66,7 @@ export function createComposerDrafts() {
           text:
             since.text && unsent.text ? `${unsent.text}\n${since.text}` : unsent.text || since.text,
           skill: since.skill ?? unsent.skill,
+          reply: since.reply ?? unsent.reply,
           mentions: [
             ...unsent.mentions,
             ...since.mentions.filter(

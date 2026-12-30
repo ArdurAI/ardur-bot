@@ -560,8 +560,10 @@ export function ShellPage({
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const pendingAttachmentsRef = useRef(pendingAttachments);
   pendingAttachmentsRef.current = pendingAttachments;
-  const [replyTarget, setReplyTarget] = useState<ThreadMessage | null>(null);
-  const [replyQuote, setReplyQuote] = useState<string | null>(null);
+  /** The message that the unsent text of each chat answers. */
+  const [replies, setReplies] = useState<
+    Record<string, { message: ThreadMessage; quote: string | null }>
+  >({});
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
@@ -2246,14 +2248,24 @@ export function ShellPage({
     if (!initialBotsLoaded) return;
     publishDockWaitingCount(dockWaitingCount);
   }, [dockWaitingCount, initialBotsLoaded]);
-  const activeReplyTarget =
-    replyTarget && activeSnapshot?.messages.some((message) => message.id === replyTarget.id)
-      ? replyTarget
+  const activeDraftKey = composerDraftKey(userId, inGroup ? groupId : active?.id);
+  const keptReply = replies[activeDraftKey];
+  const activeReply =
+    keptReply && activeSnapshot?.messages.some((message) => message.id === keptReply.message.id)
+      ? keptReply
       : null;
-  const activeReplyQuote = activeReplyTarget ? replyQuote : null;
-  const clearReply = useCallback(() => {
-    setReplyTarget(null);
-    setReplyQuote(null);
+  const activeReplyTarget = activeReply?.message ?? null;
+  const activeReplyQuote = activeReply?.quote ?? null;
+  const replyTo = (message: ThreadMessage, quote: string | null) =>
+    setReplies((current) => ({ ...current, [activeDraftKey]: { message, quote } }));
+  const clearReply = useCallback((draftKey: string, sent?: ThreadMessage | null) => {
+    setReplies((current) => {
+      // Another reply may have been chosen while the message was sent.
+      if (!current[draftKey] || (sent !== undefined && current[draftKey].message.id !== sent?.id))
+        return current;
+      const { [draftKey]: _, ...others } = current;
+      return others;
+    });
   }, []);
   const currentRuns = activeThreadRuns(activeSnapshot);
   const answerableAskIds = useMemo(() => answerableAskMessageIds(activeSnapshot), [activeSnapshot]);
@@ -2591,7 +2603,7 @@ export function ShellPage({
         if (!plan.shouldSend) {
           composerDrafts.sent(draftKey, attempt, failedBefore);
           dropDelayedSetup();
-          clearReply();
+          clearReply(draftKey, activeReplyTarget);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
             current.filter((attachment) => !attachments.includes(attachment)),
@@ -2666,7 +2678,7 @@ export function ShellPage({
         }
         composerDrafts.sent(draftKey, attempt, failedBefore);
         dropDelayedSetup();
-        clearReply();
+        clearReply(draftKey, activeReplyTarget);
         revokePendingAttachmentPreviews(attachments);
         setPendingAttachments((current) =>
           current.filter((attachment) => !attachments.includes(attachment)),
@@ -3059,10 +3071,9 @@ export function ShellPage({
   }, [active?.id]);
 
   useEffect(() => {
-    clearReply();
     setAttachmentNotice(null);
     setSendError(null);
-  }, [active?.id, clearReply, groupId, inGroup]);
+  }, [active?.id, groupId, inGroup]);
 
   useEffect(() => {
     if (!computerOpen) return;
@@ -4151,14 +4162,8 @@ export function ShellPage({
               onLoadOlder={loadOlder}
               onOpenBot={openBot}
               onAnswer={answerMessage}
-              onReply={(message) => {
-                setReplyTarget(message);
-                setReplyQuote(null);
-              }}
-              onQuote={(message, quote) => {
-                setReplyTarget(message);
-                setReplyQuote(quote);
-              }}
+              onReply={(message) => replyTo(message, null)}
+              onQuote={replyTo}
               onReact={reactToMessage}
               onJumpToMessage={jumpToReplyMessage}
               onOpenPeerMessages={(peer) => {
@@ -4184,8 +4189,8 @@ export function ShellPage({
           ) : null}
           {active || activeGroup ? (
             <Composer
-              key={composerDraftKey(userId, inGroup ? groupId : active?.id)}
-              draftKey={composerDraftKey(userId, inGroup ? groupId : active?.id)}
+              key={activeDraftKey}
+              draftKey={activeDraftKey}
               comparisonBotId={!inGroup && bots.length >= 2 ? active?.id : undefined}
               groupRecipients={
                 inGroup
@@ -4281,7 +4286,7 @@ export function ShellPage({
               replyTarget={activeReplyTarget}
               replyQuote={activeReplyQuote}
               replyTargetName={replyTargetName}
-              onClearReply={clearReply}
+              onClearReply={() => clearReply(activeDraftKey)}
               mentionTargets={composerMentionTargets}
               skills={composerSkills(agentSkills, activeTaughtSkills, active?.id)}
               routines={activeRoutines}

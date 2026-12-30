@@ -299,6 +299,39 @@ it("shows what was written on another screen of the same chat after going back",
   expect(composerDrafts.read("first").text).toBe("tea and cake for two");
 });
 
+it("keeps the message that unsent words answer, also when sending fails", async () => {
+  const cancelReply = () =>
+    [...node.querySelectorAll("button")].find((b) => b.textContent === "Cancel reply");
+  get.mockResolvedValue(stopped);
+  const reply = { id: "question", role: "bot", blocks: [{ kind: "text", text: "Milk?" }] };
+  composerDrafts.save("first", { text: "yes", skill: null, mentions: [], reply });
+  await render();
+  expect(cancelReply()).toBeDefined();
+  route.params.botId = "second";
+  await render();
+  expect(cancelReply()).toBeUndefined();
+  route.params.botId = "first";
+  await render();
+
+  vi.mocked(rpc).mockImplementation(async (path) => {
+    if (path === "threads/send") throw new Error("offline");
+    return path === "threads/get" ? get() : [];
+  });
+  await act(async () => send()!.click());
+  expect(field.value).toBe("yes");
+  expect(cancelReply()).toBeDefined();
+  await act(async () => send()!.click());
+  const sent = vi
+    .mocked(rpc)
+    .mock.calls.filter(([path]) => path === "threads/send")
+    .map(([, input]) => input as { clientNonce: string; replyToMessageId?: string });
+  expect(sent.map((input) => input.replyToMessageId)).toEqual(["question", "question"]);
+  expect(sent[1]!.clientNonce).toBe(sent[0]!.clientNonce);
+
+  await act(async () => cancelReply()!.click());
+  expect(composerDrafts.read("first").reply).toBeNull();
+});
+
 it("does not take away words written while an earlier message is sent", async () => {
   let finish!: (sent: unknown) => void;
   get.mockResolvedValue(stopped);
