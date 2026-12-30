@@ -1491,6 +1491,11 @@ function Thread() {
   }
 
   const answerableAskIds = useMemo(() => answerableAskMessageIds(snap), [snap]);
+  const openComputer = useCallback(
+    (computerBotId: string, name: string) =>
+      router.push({ pathname: "/computer", params: { botId: computerBotId, name } }),
+    [router],
+  );
   const failedRunBotId = snap?.run?.runtimeProblem ? (snap.run.botId ?? botId ?? "") : "";
   // Runs whose refusal the reader fixed by saving the setting it named; the banner hides
   // that run's refusal until a newer run event takes its place, the way the web dismisses
@@ -1745,6 +1750,7 @@ function Thread() {
               onOpenMemberModelSettings={(botId: string) =>
                 router.push({ pathname: "/bot-settings", params: { botId, focus: "model" } })
               }
+              onOpenComputer={openComputer}
               onPreviewMarkdown={setMarkdownPreview}
               actionProps={actionProps}
             />
@@ -2696,6 +2702,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer,
   onOpenBot,
   onOpenMemberModelSettings,
+  onOpenComputer,
   onPreviewMarkdown,
   actionProps,
 }: {
@@ -2710,6 +2717,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer: (message: MobileMessage, answer: string) => Promise<void>;
   onOpenBot: (botId: string, name: string) => void;
   onOpenMemberModelSettings: (botId: string) => void;
+  onOpenComputer: (botId: string, name: string) => void;
   onPreviewMarkdown: (target: MarkdownArtifactPreviewTarget) => void;
   actionProps: MessageActionProps;
 }) {
@@ -2787,6 +2795,42 @@ const MessageBubble = memo(function MessageBubble({
         expanded={peerExpanded}
         onToggle={() => setPeerExpanded((expanded) => !expanded)}
       />
+    );
+  }
+  const screenRequest = message.blocks.find((block) => block.kind === "computer");
+  if (screenRequest?.kind === "computer" && canAnswer) {
+    return (
+      <View
+        style={{
+          gap: 8,
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: tokens.border,
+          backgroundColor: tokens.muted,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+        }}
+      >
+        <Text style={{ color: tokens.warning, fontSize: 13 }}>{t("Needs you")}</Text>
+        <Text style={{ color: tokens.foreground, fontSize: 15 }}>{screenRequest.text}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            onOpenComputer(cardBotId, memberName(members, message.botId) ?? botName ?? t("Bot"))
+          }
+          style={{
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+          }}
+        >
+          <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
+            {t("Open computer")}
+          </Text>
+        </Pressable>
+      </View>
     );
   }
   const coordination = coordinationBlock(message.blocks);

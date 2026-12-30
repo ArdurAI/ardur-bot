@@ -7570,6 +7570,9 @@ const MessageView = memo(function MessageView({
           );
         }
         if (block.kind === "computer") {
+          // The stored state is the request itself. Whether it is still open is the run's to say.
+          const needsYou = block.state === "Needs you";
+          const closed = needsYou && !canAnswer;
           return (
             <div
               key={i}
@@ -7580,27 +7583,32 @@ const MessageView = memo(function MessageView({
                 <span className="text-[15px] font-medium text-foreground">
                   <Trans>Computer</Trans>
                 </span>
-                <span
-                  className={
-                    block.state === "Needs you"
-                      ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
-                      : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
-                  }
-                >
-                  {block.state}
-                </span>
+                {closed ? null : (
+                  <span
+                    className={
+                      needsYou
+                        ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
+                        : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
+                    }
+                  >
+                    {needsYou ? t`Needs you` : block.state}
+                  </span>
+                )}
               </div>
-              <div className="my-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
+              <div className="mt-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
                 <ChatMarkdown>{block.text}</ChatMarkdown>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                data-testid="computer-card-open"
-                onClick={() => onOpenComputer(message.botId)}
-              >
-                <Trans>Open</Trans>
-              </Button>
+              {closed ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-2.5"
+                  data-testid="computer-card-open"
+                  onClick={() => onOpenComputer(message.botId)}
+                >
+                  <Trans>Open</Trans>
+                </Button>
+              )}
             </div>
           );
         }
