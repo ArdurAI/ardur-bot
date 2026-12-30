@@ -40,6 +40,7 @@ it("passes a one-request floor derived from the worker's pinned model to admissi
         runtimePin: pin,
         runtimeDestination: { host: "localhost", local: true },
       })),
+      findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => ({ taskId: "root" })),
     },
     bot: {
@@ -99,6 +100,7 @@ it("derives the floor from the effective output cap, including reasoning and con
         runtimePin: pin,
         runtimeDestination: { host: "localhost", local: true },
       })),
+      findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => ({ taskId: "root" })),
     },
     bot: {
@@ -195,6 +197,7 @@ it("inherits the exact resolved snapshot including connection and runtime withou
         runtimePin: pin,
         runtimeDestination: { host: "localhost", local: true },
       })),
+      findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => ({ taskId: "root" })),
     },
     bot: {
@@ -255,6 +258,7 @@ it("freezes a room recipient's selection and provenance at admission", async () 
     },
     run: {
       findUniqueOrThrow: vi.fn(async () => ({ id: "parent", botId: "sender" })),
+      findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => ({ taskId: "root" })),
     },
     bot: {

@@ -48,6 +48,7 @@ import type { Prisma, PrismaClient, TeamGoal } from "./client.js";
 import { Prisma as PrismaNS } from "./client.js";
 import { finishDelegation, requestCancel, requestCancelInTransaction } from "./delegation.js";
 import { appendEventInTransaction } from "./events.js";
+import { inheritedOutsideSource } from "./outside-source.js";
 import { IsolationError } from "./scope.js";
 import { assertRunEvidenceAccess } from "./thread-access.js";
 import { withTransactionRetry } from "./transaction-retry.js";
@@ -654,6 +655,7 @@ export async function wakeGoalCoordinatorForDelegation(prisma: PrismaClient, del
         });
         const wake = await tx.run.create({
           data: {
+            ...(await inheritedOutsideSource(tx, [row.runId])),
             spaceId: goal.spaceId,
             userId: goal.userId,
             botId: goal.coordinatorBotId,

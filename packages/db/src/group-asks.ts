@@ -25,6 +25,7 @@ import {
   lockDelegationRootForRun,
 } from "./delegation.js";
 import { appendEventInTransaction } from "./events.js";
+import { inheritedOutsideSource } from "./outside-source.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
 const TERMINAL_RUN = ["completed", "failed", "cancelled"];
@@ -182,6 +183,10 @@ export async function wakeCoordinatorForGroupAsk(
         data: {
           ...coordinatorRuns,
           taskId: task.id,
+          ...(await inheritedOutsideSource(
+            tx,
+            rows.map((row) => row.runId),
+          )),
           status: "queued",
           trigger: "follow_up",
           sourceMessageId: rows.map(runOf).find((run) => run?.sourceMessageId)?.sourceMessageId,

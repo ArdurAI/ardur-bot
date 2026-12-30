@@ -107,6 +107,7 @@ import {
   nextCronDateAcross,
   nextFence,
   notify,
+  outsideSource,
   parseAskWakeNonce,
   peerEffectResourceRef,
   planActionGate,
@@ -204,7 +205,6 @@ import {
   respondAgentConnection,
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
-import type { ApprovalRequester } from "./approval-ask.js";
 import { approvalNotice, buildApprovalAskBlock } from "./approval-ask.js";
 import {
   approvalPausedToolResult,
@@ -2960,11 +2960,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const hasMessagingIdentity = deps.messaging
           ? await deps.messaging.hasIdentity(bot.id)
           : false;
-        const approvalRequester: ApprovalRequester | undefined = peerMessage?.fromAnotherPerson
-          ? { kind: "agent", name: peerMessage.fromBotName }
-          : run.trigger === "webhook"
-            ? { kind: "event" }
-            : undefined;
+        const approvalRequester = outsideSource({
+          ...run,
+          sourceMessage: run.sourceMessageId
+            ? await deps.prisma.message.findUnique({
+                where: { id: run.sourceMessageId },
+                select: { blocks: true },
+              })
+            : null,
+        });
         const messagingContext = hasMessagingIdentity
           ? [messagingDmSurfaceNote(), messagingChannelRun ? messagingChannelPrivacyBlock() : null]
               .filter(Boolean)
@@ -3978,7 +3982,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             integrationApproval !== "allow" &&
             !answersSender &&
             unattendedTriggerToolRequiresApproval(
-              peerMessage?.fromAnotherPerson ? CONNECTED_AGENT_TRIGGER : run.trigger,
+              approvalRequester?.kind === "agent"
+                ? CONNECTED_AGENT_TRIGGER
+                : approvalRequester
+                  ? "webhook"
+                  : run.trigger,
               name,
               viaConnector,
             );
@@ -4364,7 +4372,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await notifyRun(deps, run, {
               kind: "help",
               title: `${bot.name} needs approval`,
-              body: approvalNotice(card, Boolean(hostCommand)),
+              body: approvalNotice(card, Boolean(hostCommand), approvalRequester, runSecrets),
               botId: bot.id,
               threadId: thread.id,
             });
