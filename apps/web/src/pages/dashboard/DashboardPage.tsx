@@ -33,7 +33,7 @@ export function DashboardPage({
     menuOpen: boolean;
     onMenuOpenChange: (open: boolean) => void;
     onUsage: () => void;
-    onSignOut: () => void;
+    onSignOut: () => Promise<void>;
   };
 } & Pick<PanelActions, "openSettings">) {
   const [learningOpen, setLearningOpen] = useState(false);

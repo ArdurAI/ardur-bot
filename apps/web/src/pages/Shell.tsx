@@ -3928,11 +3928,11 @@ export function ShellPage({
                     .catch(() => undefined);
                   openSettings("usage");
                 },
-                onSignOut: () => {
-                  void authClient.signOut().then(() => {
-                    clearSpaceSelection();
-                    navigate("/");
-                  });
+                onSignOut: async () => {
+                  const { error } = await authClient.signOut();
+                  if (error) throw error;
+                  clearSpaceSelection();
+                  navigate("/");
                 },
               }}
               openSettings={(section) =>
