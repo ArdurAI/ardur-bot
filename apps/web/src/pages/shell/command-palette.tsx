@@ -158,9 +158,11 @@ export function CommandPalette({
                       {titleTag ? (
                         <Badge
                           variant="secondary"
-                          className="max-w-[40%] truncate rounded-full px-1.5 py-0 text-[11px] font-normal text-muted-foreground"
+                          className="max-w-[40%] rounded-full px-1.5 py-0 text-[11px] font-normal text-muted-foreground"
                         >
-                          {titleTag}
+                          <span className="truncate" dir="auto">
+                            {titleTag}
+                          </span>
                         </Badge>
                       ) : null}
                     </div>
