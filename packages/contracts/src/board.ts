@@ -392,10 +392,25 @@ export function boardLabels(item: Pick<WorkItem, "labels" | "filedBy">) {
   return item.labels.filter((label) => !item.filedBy || label !== BOT_FILED_LABEL);
 }
 
-/** The form saves a day as midnight UTC, so it is read back as that day everywhere. */
+/** The form saves a day as midnight UTC, so that is the same day everywhere. Beads' own
+ * command line saves a moment in its computer's time zone, so that is read in the reader's. */
+const isWholeDay = (date: Date) => date.getTime() % 86_400_000 === 0;
+
 export function boardDay(value: string, locale: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+    : new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone: isWholeDay(date) ? "UTC" : undefined,
+      }).format(date);
+}
+
+/** The same day as `boardDay`, as a date field wants it. */
+export function boardDayInput(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  if (isWholeDay(date)) return date.toISOString().slice(0, 10);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
