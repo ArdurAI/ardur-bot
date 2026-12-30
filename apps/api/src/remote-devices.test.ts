@@ -754,14 +754,14 @@ it("maps ORPCError CONFLICT to an HTTP 409 response", async () => {
   const f = fixture();
   f.read.mockImplementation(async () => {
     throw new ORPCError("CONFLICT", {
-      message: "Answer the pending ask first.",
+      message: "Answer the bot's question first, then send your message.",
       data: { reason: "waiting_input" },
     });
   });
   const response = await f.call(f.signed("rpc", { procedure: "threads/messages", input: {} }));
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({
-    message: "Answer the pending ask first.",
+    message: "Answer the bot's question first, then send your message.",
     problem: { reason: "waiting_input" },
   });
 });

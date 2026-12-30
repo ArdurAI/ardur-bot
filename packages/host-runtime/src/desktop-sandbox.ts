@@ -14,7 +14,9 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
+import type { Socket } from "node:net";
 import path from "node:path";
+import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import type {
   AdapterContext,
@@ -203,7 +205,7 @@ export class DesktopSandboxProvider implements SandboxProvider {
   /** The file tools run in-process, so the deny list is applied to the resolved target. */
   private assertNotGuarded(paths: string[], target: string) {
     if (isGuardedPath(paths, target, this.opts.platform ?? process.platform))
-      throw new Error("This path is protected by the host guardrail.");
+      throw new ProtectedPathError();
   }
 
   async environmentNote(_computer: ComputerRef, _context: AdapterContext): Promise<string> {
@@ -325,6 +327,7 @@ export class DesktopSandboxProvider implements SandboxProvider {
       boundedSandboxCommandTimeoutMs(request.timeoutMs),
       context.signal,
       env,
+      box.home,
     );
     if (result.stdout) yield { type: "stdout", data: result.stdout };
     if (result.stderr) yield { type: "stderr", data: result.stderr };
@@ -381,36 +384,45 @@ export class DesktopSandboxProvider implements SandboxProvider {
     const entries = this.opts.restricted
       ? await boundedDirectoryEntries(target)
       : await readdir(target, { withFileTypes: true });
+    const listEntry = async (entry: (typeof entries)[number]): Promise<ComputerFileEntry> => {
+      const listedPath = path.isAbsolute(directory)
+        ? path.join(directory, entry.name)
+        : relative
+          ? `${relative}/${entry.name}`
+          : entry.name;
+      // POSIX permits literal backslashes. List their metadata without treating them as
+      // separators or following a link; clients can reject unsupported names individually.
+      const literalName = process.platform !== "win32" && entry.name.includes("\\");
+      const child = literalName
+        ? path.join(target, entry.name)
+        : await localWorkspaceTarget(
+            resolvedRoot,
+            path.relative(resolvedRoot, path.join(target, entry.name)),
+            true,
+            (candidate) => this.assertNotGuarded(guarded, candidate),
+            resolvedRoot,
+          );
+      this.assertNotGuarded(guarded, child);
+      const info = literalName ? await lstat(child) : await stat(child);
+      return {
+        path: listedPath,
+        kind: info.isDirectory() ? ("dir" as const) : ("file" as const),
+        size: info.size,
+        ...(info.isFile() && info.mode & 0o100 ? { executable: true } : {}),
+      };
+    };
     const listed = await Promise.all(
-      entries.map(async (entry) => {
-        const listedPath = path.isAbsolute(directory)
-          ? path.join(directory, entry.name)
-          : relative
-            ? `${relative}/${entry.name}`
-            : entry.name;
-        // POSIX permits literal backslashes. List their metadata without treating them as
-        // separators or following a link; clients can reject unsupported names individually.
-        const literalName = process.platform !== "win32" && entry.name.includes("\\");
-        const child = literalName
-          ? path.join(target, entry.name)
-          : await localWorkspaceTarget(
-              resolvedRoot,
-              path.relative(resolvedRoot, path.join(target, entry.name)),
-              true,
-              (candidate) => this.assertNotGuarded(guarded, candidate),
-              resolvedRoot,
-            );
-        this.assertNotGuarded(guarded, child);
-        const info = literalName ? await lstat(child) : await stat(child);
-        return {
-          path: listedPath,
-          kind: info.isDirectory() ? ("dir" as const) : ("file" as const),
-          size: info.size,
-          ...(info.isFile() && info.mode & 0o100 ? { executable: true } : {}),
-        };
-      }),
+      entries.map((entry) =>
+        listEntry(entry).catch((error: unknown) => {
+          // One link that leads outside or nowhere, or a file that is gone by now, must not hide
+          // the rest of the folder. A Python environment always holds such a link.
+          if (error instanceof ProtectedPathError) throw error;
+          if (hasErrorCode(error, "ENOENT") || entry.isSymbolicLink()) return undefined;
+          throw error;
+        }),
+      ),
     );
-    return listed;
+    return listed.filter((entry) => entry !== undefined);
   }
 
   async readFile(
@@ -511,12 +523,18 @@ export class DesktopSandboxProvider implements SandboxProvider {
 
   async stop(computer: ComputerRef, _context: AdapterContext): Promise<void> {
     const box = this.boxFor(computer);
-    if (box) box.running = false;
+    if (box) {
+      box.running = false;
+      endLeftBehind(box.home);
+    }
   }
 
   async destroy(computer: ComputerRef, _context: AdapterContext): Promise<void> {
     const box = this.boxFor(computer);
-    if (box) this.boxes.delete(box.ref.id);
+    if (box) {
+      this.boxes.delete(box.ref.id);
+      endLeftBehind(box.home);
+    }
     this.boxes.delete(computer.id);
     if (box && this.opts.root && !this.opts.restricted) {
       await writeFile(path.join(box.home, ".stopped"), new Date().toISOString(), "utf8").catch(
@@ -675,6 +693,12 @@ async function readContainedWorkspaceFile(
   } finally {
     await handle?.close();
     await parent.close();
+  }
+}
+
+class ProtectedPathError extends Error {
+  constructor() {
+    super("This path is protected by the host guardrail.");
   }
 }
 
@@ -1060,12 +1084,83 @@ function resolveExecuteCwd(requestCwd: string | undefined, home: string) {
   return path.resolve(home, requestCwd);
 }
 
+/** How long the output of a finished command may stay open before its result is returned. */
+const BACKGROUND_OUTPUT_GRACE_MS = 1_000;
+
+/** Programs that finished commands left running, by process group, with their computer's folder. */
+const leftBehind = new Map<number, string>();
+let leftBehindCheck: ReturnType<typeof setInterval> | undefined;
+
+/** End the programs left on one computer or, when this process goes, on every computer. */
+function endLeftBehind(home?: string) {
+  for (const [pid, owner] of leftBehind) {
+    if (home !== undefined && owner !== home) continue;
+    leftBehind.delete(pid);
+    try {
+      // Only the group: the number alone may belong to another program by now.
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // The group is gone.
+    }
+  }
+}
+
+function endAllLeftBehind() {
+  endLeftBehind();
+}
+
+/**
+ * Remember what a finished command left running. Its output says nothing about that: a server may
+ * write to a file, or close its output later. So the process group itself is asked.
+ */
+function ownLeftBehind(pid: number | undefined, home: string) {
+  if (!pid || !groupRuns(pid)) return;
+  leftBehind.set(pid, home);
+  if (leftBehindCheck) return;
+  process.once("exit", endAllLeftBehind);
+  // A group that is gone must be forgotten soon: the system may give its number to another program.
+  leftBehindCheck = setInterval(() => {
+    for (const group of leftBehind.keys()) if (!groupRuns(group)) leftBehind.delete(group);
+    if (leftBehind.size) return;
+    clearInterval(leftBehindCheck);
+    leftBehindCheck = undefined;
+    process.off("exit", endAllLeftBehind);
+  }, 5_000);
+  leftBehindCheck.unref();
+}
+
+function groupRuns(pid: number) {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return hasErrorCode(error, "EPERM");
+  }
+}
+
+/**
+ * Read and drop what a program left in the background still writes: with nobody reading, it would
+ * stop at its next line. The pause between two pieces keeps one that writes without end from
+ * taking a processor for itself here.
+ */
+function drain(output: Readable | null) {
+  if (!output) return;
+  output.removeAllListeners("data");
+  output.on("data", () => {
+    output.pause();
+    setTimeout(() => output.resume(), 100).unref();
+  });
+  output.resume();
+  (output as Socket).unref?.();
+}
+
 function runCommand(
   argv: string[],
   cwd: string,
   timeoutMs: number,
   signal: AbortSignal,
   env: NodeJS.ProcessEnv,
+  home: string,
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve) => {
     const notRun = (error: unknown) => ({
@@ -1083,6 +1178,10 @@ function runCommand(
         cwd,
         env,
         shell: false,
+        // Nobody can type into a command. An open pipe would keep a command that reads its input
+        // (cat, or rg without a path) waiting until the time limit. Bash also takes such a pipe for
+        // a remote login and runs the person's .bashrc before every command.
+        stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
         detached: process.platform !== "win32",
       });
@@ -1095,9 +1194,11 @@ function runCommand(
     const stderr = createBoundedCommandOutput();
     const errDecoder = new StringDecoder("utf8");
     let settled = false;
+    let background: ReturnType<typeof setTimeout> | undefined;
     const finish = (result: { stdout: string; stderr: string; code: number }) => {
       if (settled) return;
       settled = true;
+      clearTimeout(background);
       clearTimeout(timeout);
       signal.removeEventListener("abort", abort);
       resolve(result);
@@ -1126,12 +1227,28 @@ function runCommand(
     child.on("error", (error) => {
       finish(notRun(error));
     });
-    child.on("close", (code, signal) => {
+    const ended = (code: number | null, signal: NodeJS.Signals | null) => {
+      clearTimeout(background);
+      if (settled) return;
       stdout.push(outDecoder.end());
       stderr.push(errDecoder.end());
       if (code === null)
         stderr.push(`Command stopped before completion (${signal ?? "unknown exit"}).`);
       finish({ stdout: stdout.value(), stderr: stderr.value(), code: code ?? 1 });
+    };
+    child.on("close", ended);
+    // A program that the command left in the background, such as a web server, keeps the output
+    // open. The command itself is over, so its result does not wait for that program.
+    child.on("exit", (code, signal) => {
+      // Windows has no process group to own such a program by, so there the command waits for it.
+      if (process.platform === "win32") return;
+      clearTimeout(timeout);
+      ownLeftBehind(child.pid, home);
+      background = setTimeout(() => {
+        ended(code, signal);
+        drain(child.stdout);
+        drain(child.stderr);
+      }, BACKGROUND_OUTPUT_GRACE_MS);
     });
     if (signal.aborted) abort();
   });

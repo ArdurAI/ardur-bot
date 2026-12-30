@@ -1,4 +1,4 @@
-import { MODEL_UNREACHABLE_MESSAGE } from "@ardurbot/contracts";
+import { MODEL_CONNECTION_LOST_MESSAGE, MODEL_UNREACHABLE_MESSAGE } from "@ardurbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 const failure = vi.hoisted(() => ({ message: "WebSocket closed 1006" }));
@@ -40,7 +40,9 @@ describe("Pi runtime errors", () => {
     ["Rate limit exceeded", "rate-limit"],
     ["Connection error.", "other", MODEL_UNREACHABLE_MESSAGE],
     ["fetch failed", "other", MODEL_UNREACHABLE_MESSAGE],
+    ["terminated", "other", MODEL_CONNECTION_LOST_MESSAGE],
     ["The page said: Connection error.", "other"],
+    ["The account was terminated", "other"],
   ])("propagates and classifies %s", async (message, providerErrorKind, shown = message) => {
     failure.message = message;
     const runtime = new PiAgentRuntime();

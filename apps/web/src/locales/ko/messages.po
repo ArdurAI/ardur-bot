@@ -662,10 +662,6 @@ msgid "Add a model in Settings to use this."
 msgstr "이 기능을 사용하려면 설정에서 모델을 추가하세요."
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr "이 일회성 실행의 시간을 추가하세요."
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -2035,6 +2031,10 @@ msgstr "팀 컴퓨터와 다른 위치를 사용하려면 이 봇만을 선택�
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "Choose Trim older context or Stop the run."
 msgstr "“오래된 컨텍스트 정리” 또는 “실행 중지”를 선택하세요."
+
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr "이 일회성 실행의 시간을 추가하세요."
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
@@ -9673,6 +9673,10 @@ msgstr ""
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
+msgstr ""
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx

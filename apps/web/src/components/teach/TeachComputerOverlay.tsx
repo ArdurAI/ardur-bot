@@ -1,6 +1,7 @@
 import type { ComputerStatus } from "@ardurbot/contracts";
 import { Button, Label, Popover, PopoverContent, PopoverTrigger, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -160,10 +161,9 @@ export function TeachComputerOverlayControl({
       }
     } catch (startError) {
       if (botIdRef.current !== requestBotId) return;
-      const message = errorMessage(startError, t`Could not start teaching`);
-      setError(message);
+      setError(errorMessage(startError, t`Could not start teaching`));
       // Server already has a session (e.g. remount before the probe finished).
-      if (/already active/i.test(message)) {
+      if (startError instanceof ORPCError && startError.data?.reason === "already-teaching") {
         setNeedsRefresh(true);
         setRecoveryOpen(true);
         setGoalOpen(false);

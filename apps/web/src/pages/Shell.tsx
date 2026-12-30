@@ -4725,7 +4725,7 @@ export function ShellPage({
                         let runAt: string | undefined;
                         if (armOneShot) {
                           if (!routineDraft.runAtLocal) {
-                            setRoutineError(t`Add a run time for this one-shot.`);
+                            setRoutineError(t`Choose when this one-time routine runs.`);
                             return;
                           }
                           const parsed = new Date(routineDraft.runAtLocal);

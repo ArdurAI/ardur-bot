@@ -953,7 +953,7 @@ export async function sendThreadMessage(
           const answerText = input.text?.trim();
           if (!answerText) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           for (const run of waitingRuns) {
@@ -966,7 +966,7 @@ export async function sendThreadMessage(
             });
             if (!answered) {
               throw new ORPCError("CONFLICT", {
-                message: "Answer the pending ask first.",
+                message: "Answer the bot's question first, then send your message.",
               });
             }
           }
@@ -995,7 +995,7 @@ export async function sendThreadMessage(
         }
         if (steerableRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
           throw new ORPCError("CONFLICT", {
-            message: "Answer the pending ask first.",
+            message: "Answer the bot's question first, then send your message.",
           });
         }
         const active = runToJoin(steerableRuns);
@@ -1350,7 +1350,7 @@ export async function sendThreadMessage(
           const answerText = input.text?.trim();
           if (!answerText) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           const answered = await answerWaitingRunWithTextInTransaction(tx, {
@@ -1362,7 +1362,7 @@ export async function sendThreadMessage(
           });
           if (!answered) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           const queuedRun = { ...run, status: "queued" };
@@ -1373,7 +1373,7 @@ export async function sendThreadMessage(
         }
         if (!STEERABLE_RUN_STATUSES.has(run.status)) {
           throw new ORPCError("CONFLICT", {
-            message: "Answer the pending ask first.",
+            message: "Answer the bot's question first, then send your message.",
           });
         }
         const chosen = activeByBotId.get(run.botId);
