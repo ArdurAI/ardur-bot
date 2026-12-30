@@ -3021,6 +3021,7 @@ msgstr "Connector konnte nicht installiert werden"
 msgid "Could not link that board item."
 msgstr "Dieser Board-Eintrag konnte nicht verknüpft werden."
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
@@ -7850,6 +7851,7 @@ msgstr "Computer freigeben"
 msgid "Release interrupted computer?"
 msgstr "Computer nach unterbrochenem Vorgang freigeben?"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""

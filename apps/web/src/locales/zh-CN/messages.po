@@ -3021,6 +3021,7 @@ msgstr "无法安装连接器"
 msgid "Could not link that board item."
 msgstr "无法关联该看板事项。"
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
@@ -7850,6 +7851,7 @@ msgstr "释放电脑"
 msgid "Release interrupted computer?"
 msgstr "释放更新中断的电脑？"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""

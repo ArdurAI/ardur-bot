@@ -3021,6 +3021,7 @@ msgstr "도구 연결을 추가하지 못했습니다."
 msgid "Could not link that board item."
 msgstr "해당 보드 항목을 연결할 수 없습니다."
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
@@ -7850,6 +7851,7 @@ msgstr "컴퓨터 잠금 해제"
 msgid "Release interrupted computer?"
 msgstr "작업이 중단된 컴퓨터의 잠금을 해제할까요?"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""

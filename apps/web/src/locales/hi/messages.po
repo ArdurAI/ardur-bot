@@ -3021,6 +3021,7 @@ msgstr "कनेक्टर इंस्टॉल नहीं हो सक�
 msgid "Could not link that board item."
 msgstr "उस बोर्ड आइटम को लिंक नहीं किया जा सका."
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
@@ -7850,6 +7851,7 @@ msgstr "कंप्यूटर मुक्त करें"
 msgid "Release interrupted computer?"
 msgstr "बाधित कार्रवाई के बाद कंप्यूटर मुक्त करें?"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""
