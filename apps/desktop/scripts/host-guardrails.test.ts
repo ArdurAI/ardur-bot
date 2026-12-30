@@ -18,14 +18,14 @@ describe("desktop host guardrails packaging", () => {
         [
           "--input-type=module",
           "-e",
-          'const {GUARDED_DATA_DIR_CHILDREN, knownLoopbackGuardPorts} = await import(process.argv[1]); if (!GUARDED_DATA_DIR_CHILDREN.includes("homes") || JSON.stringify(knownLoopbackGuardPorts({DATABASE_URL:"postgres://localhost:4567/fixture"})) !== "[4567]") process.exit(1);',
+          'const {GUARDED_DATA_DIR_CHILDREN, knownLoopbackGuardPorts, MEMORY_FOLDER_LISTS} = await import(process.argv[1]); if (!GUARDED_DATA_DIR_CHILDREN.includes("homes") || !GUARDED_DATA_DIR_CHILDREN.includes(MEMORY_FOLDER_LISTS) || JSON.stringify(knownLoopbackGuardPorts({DATABASE_URL:"postgres://localhost:4567/fixture"})) !== "[4567]") process.exit(1);',
           new URL(`file://${outfile}`).href,
         ],
         { encoding: "utf8", env: { PATH: process.env.PATH } },
       );
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      for (const name of ["host-service.ts", "host-service-ipc.ts"]) {
+      for (const name of ["host-service.ts", "host-service-ipc.ts", "local-mode.ts"]) {
         const source = await readFile(new URL(`../src/${name}`, import.meta.url), "utf8");
         expect(source).toContain('from "./desktop-guardrails.js"');
         expect(source).not.toContain('from "@ardurbot/host-runtime/host-guardrails"');

@@ -1,10 +1,11 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
+import { access, cp, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
+import { MEMORY_FOLDER_LISTS } from "./desktop-guardrails.js";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
 import { writeServiceLog } from "./local-logs.js";
@@ -446,6 +447,15 @@ export class LocalModeController {
         throw new LocalResetError(resetMoveFailure(error, this.deps.platform));
       }
     }
+    // Memory folders lie outside the app data folder, so their notes stay where they are. The
+    // fresh start keeps the list that keeps bots' commands out of them.
+    const lists = path.join("data", MEMORY_FOLDER_LISTS);
+    await cp(path.join(backup, lists), path.join(this.deps.userDataDir, lists), {
+      recursive: true,
+    }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT")
+        this.log(`Reset local data: the memory folder list was not kept: ${errorSummary(error)}`);
+    });
     return backup;
   }
 

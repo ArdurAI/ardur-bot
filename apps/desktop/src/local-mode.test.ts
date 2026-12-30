@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { MigrationApplyError, MigrationHistoryError } from "@ardurbot/db/migrate";
-import { isGuardedPath } from "@ardurbot/host-runtime/host-guardrails";
+import { isGuardedPath, resolveGuardrailPathsSync } from "@ardurbot/host-runtime/host-guardrails";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
@@ -807,6 +807,31 @@ describe("reset", () => {
       isGuardedPath(denied, path.join(root, "data", "desktop-computers", "bot", "f.txt")),
     ).toBe(false);
     expect(isGuardedPath(denied, path.join(root, "data", "board", "space", "b.db"))).toBe(false);
+  });
+
+  it("keeps bots out of a memory folder outside the app data after a reset", async () => {
+    const root = await userData();
+    const vault = path.join(await userData(), "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, ".ardur-memory.json"), "{}");
+    const lists = path.join(root, "data", "memory-folders");
+    await mkdir(lists, { recursive: true });
+    await writeFile(path.join(lists, "a.json"), JSON.stringify([{ hostPath: vault }]));
+    const controller = new LocalModeController(
+      harness(root, {
+        allocatePort: async () => 23456,
+        portAvailable: async () => true,
+        postgresFactory: () => runningPostgres(),
+      }),
+    );
+    const backup = await controller.resetData();
+    expect(await readdir(path.join(backup, "data", "memory-folders"))).toEqual(["a.json"]);
+    expect(await readdir(path.join(root, "data"))).toEqual(["memory-folders"]);
+    const denied = resolveGuardrailPathsSync(hostGuardPaths(root));
+    expect(isGuardedPath(denied, path.join(vault, "note.md"))).toBe(true);
+    // The next start is a fresh one all the same.
+    expect(await controller.start()).toMatchObject({ phase: "ready" });
+    await controller.stop();
   });
 
   const unmovable =
