@@ -106,6 +106,8 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
             aria-label={t`Server configuration JSON`}
             className="min-h-72 font-mono text-[13px] normal-case"
             value={config.json}
+            // The saved text replaces what the field holds when it arrives.
+            readOnly={!config.revision}
             onChange={(event) => setConfig({ ...config, json: event.target.value })}
             spellCheck={false}
           />
