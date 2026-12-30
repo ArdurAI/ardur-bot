@@ -723,6 +723,26 @@ it("shows the selected item from the summary and toggles the per-user follow", a
     patch: { status: "blocked", deferUntil: null },
   });
 });
+it("names linked items, and leaves out a heading with nothing under it", async () => {
+  const other = { ...item("other"), title: "Boil water" };
+  const selected: WorkItem = {
+    ...item("ready"),
+    dependencies: [
+      { id: "other", type: "blocks", direction: "outgoing" },
+      { id: "gone", type: "related", direction: "outgoing" },
+      { id: "party", type: "parent-child", direction: "outgoing" },
+      { id: "cup", type: "parent-child", direction: "incoming" },
+    ],
+  };
+  calls.view.mockResolvedValue({
+    ...view(),
+    snapshot: { items: [selected, other], readyIds: ["ready", "other"], blockedIds: [] },
+    selected,
+  });
+  const text = (await render(<Board />)).querySelector('[role="dialog"]')!.textContent;
+  expect(text).toContain("Part ofpartyContainscupBlocked byBoil waterLinked itemsgone · related");
+  expect(text).not.toContain("Blocks");
+});
 it("lays prerequisites before dependents and makes graph nodes keyboard accessible", async () => {
   const graph = { items: [item("a"), item("b")], edges: [{ from: "b", to: "a", type: "blocks" }] };
   const positions = graphPositions(graph);

@@ -191,7 +191,7 @@ async function hostFixture() {
   });
   const stop = vi.fn(async () => ({}));
   f.deps.hostBridge = {
-    status: vi.fn(async () => ({ configured: true, connected: true })),
+    programHost: vi.fn(async () => ({ configured: true, connected: true })),
     result: stop,
   } as unknown as RouterDeps["hostBridge"];
   f.deps.prisma.deploymentSettings = {
@@ -258,7 +258,7 @@ describe("customization service boundaries", () => {
     });
     const stop = vi.fn(async () => ({}));
     f.deps.hostBridge = {
-      status: vi.fn(async () => ({ connected: true })),
+      programHost: vi.fn(async () => ({ connected: true })),
       result: stop,
     } as unknown as RouterDeps["hostBridge"];
     const preview = await f.mcp.preview(actor, await f.mcp.config(actor));

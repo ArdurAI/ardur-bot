@@ -1694,6 +1694,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "A bit of everything": "Всего понемногу",
   "Could not save this choice": "Не удалось сохранить этот выбор.",
   "Could not dismiss": "Не удалось закрыть",
+  "You can answer this in the chat on your computer.": "Ответить можно в этом чате на компьютере.",
   "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
     "Бот предложил сервер инструментов «{name}». Проверить его можно в этом чате на компьютере.",
   "The skill “{name}” is saved.": "Навык «{name}» сохранён.",

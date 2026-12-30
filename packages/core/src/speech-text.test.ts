@@ -173,3 +173,11 @@ describe("spokenDecision", () => {
     expect(spokenDecision("")).toBeNull();
   });
 });
+
+it("reads a picked folder without a stray colon", () => {
+  const lines = [
+    { k: "", v: "Reports" },
+    { k: "Status", v: "ready" },
+  ];
+  expect(speechFromBlocks([{ kind: "card", lines }])).toBe("Reports. Status: ready");
+});

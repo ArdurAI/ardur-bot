@@ -52,6 +52,11 @@ function saveExport(board: string, content: string) {
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function linkKind({ type, direction }: WorkItem["dependencies"][number]) {
+  if (type === "parent-child") return direction === "outgoing" ? "parent" : "children";
+  if (type === "blocks") return direction === "outgoing" ? "blockers" : "blocks";
+  return "other";
+}
 /** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
 function LocalTime({ value }: { value: string }) {
   const date = new Date(value);
@@ -633,8 +638,8 @@ export function Board({
           if (!open) clearSelection();
         }}
       >
-        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 overflow-auto rounded-none sm:max-w-xl">
-          <DialogTitle>{selected?.title}</DialogTitle>
+        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 content-start overflow-auto rounded-none sm:max-w-xl">
+          <DialogTitle className="min-w-0 break-words pe-8">{selected?.title}</DialogTitle>
           {error ? (
             <p role="alert" className="text-destructive">
               {error}
@@ -678,7 +683,9 @@ export function Board({
                       <span className="mt-1 block whitespace-pre-wrap">{goalResult.summary}</span>
                     </p>
                   ) : null}
-                  <p className="whitespace-pre-wrap">{selected.description}</p>
+                  {selected.description ? (
+                    <p className="whitespace-pre-wrap">{selected.description}</p>
+                  ) : null}
                   {selected.acceptanceCriteria ? (
                     <div>
                       <h2 className="font-medium">
@@ -818,25 +825,36 @@ export function Board({
                   <Trans>Close when the bot reports done</Trans>
                 </span>
               </label>
-              {(["incoming", "outgoing"] as const).map((direction) => (
-                <div key={direction}>
-                  <h2 className="font-medium">
-                    {direction === "incoming" ? <Trans>Blocks</Trans> : <Trans>Blocked by</Trans>}
-                  </h2>
-                  {selected.dependencies
-                    .filter((edge) => edge.direction === direction)
-                    .map((edge) => (
+              {(
+                [
+                  ["parent", t`Part of`],
+                  ["children", t`Contains`],
+                  ["blocks", t`Blocks`],
+                  ["blockers", t`Blocked by`],
+                  ["other", t`Linked items`],
+                ] as const
+              ).map(([kind, heading]) => {
+                const edges = selected.dependencies.filter((edge) => linkKind(edge) === kind);
+                if (!edges.length) return null;
+                return (
+                  <div key={kind}>
+                    <h2 className="font-medium">{heading}</h2>
+                    {edges.map((edge) => (
                       <Button
-                        key={`${edge.id}:${edge.type}`}
+                        key={`${edge.id}:${edge.type}:${edge.direction}`}
                         variant="ghost"
+                        className="h-auto max-w-full whitespace-normal break-words text-start"
                         onClick={() => open(edge.id)}
                       >
-                        {edge.id}
-                        {edge.type !== "blocks" ? ` · ${edge.type}` : ""}
+                        <span className="min-w-0">
+                          {catalog.find((entry) => entry.id === edge.id)?.title ?? edge.id}
+                          {kind === "other" ? ` · ${edge.type}` : ""}
+                        </span>
                       </Button>
                     ))}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
               <details>
                 <summary className="cursor-pointer">
                   <Trans>History</Trans>

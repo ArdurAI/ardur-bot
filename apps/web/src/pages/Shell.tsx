@@ -7606,12 +7606,17 @@ const MessageView = memo(function MessageView({
           return (
             <div key={i} className="flex justify-start">
               <div className="flex flex-col gap-2 rounded-[20px] bg-muted px-5 py-4">
-                {block.lines.map((line) => (
-                  <div key={line.k} className="flex items-baseline gap-2.5 text-[15px]">
+                {block.lines.map((line, index) => (
+                  <div key={index} className="flex items-baseline gap-2.5 text-[15px]">
                     <span className="text-success">✓</span>
-                    <span className="font-semibold text-white">{line.k}</span>
-                    <span className="text-muted-foreground">→</span>
-                    <span>{line.v}</span>
+                    {/* The folders and connections picked for a message have no label. */}
+                    {line.k ? (
+                      <>
+                        <span className="font-semibold">{line.k}</span>
+                        <span className="text-muted-foreground">→</span>
+                      </>
+                    ) : null}
+                    <span className="min-w-0 break-words">{line.v}</span>
                   </div>
                 ))}
               </div>

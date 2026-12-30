@@ -22,9 +22,11 @@ export function customizationReason(error: unknown): string {
 export async function ensureCustomizationHost() {
   const desktop = desktopBridge();
   if (!desktop?.customization) throw new Error("Open the desktop app to manage local servers.");
-  if ((await desktop.customization.info()).packaged && !(await desktop.host?.state())?.configured) {
+  if ((await desktop.customization.info()).packaged) {
     if (!desktop.host) throw new Error("Connect this computer first.");
-    await desktop.host.setup();
+    const host = await desktop.host.state();
+    // The app's own services already run on this computer. Only another server needs a pairing.
+    if (!host.configured && !host.local) await desktop.host.setup();
   }
   return desktop.customization;
 }

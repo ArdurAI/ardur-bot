@@ -1001,6 +1001,9 @@ export function blockText(
       if (block.kind === "child_bot") {
         return `${block.status === "archived" ? "Archived" : block.status === "deleted" ? "Deleted" : "Bot"} ${block.name ?? ""}`;
       }
+      // The folders and connections picked for a message have no label.
+      if (block.kind === "card")
+        return block.lines.map((line) => (line.k ? `${line.k}: ${line.v}` : line.v)).join("\n");
       if (block.kind === "chart") return `[chart: ${block.name ?? "chart"}]`;
       if (block.kind === "image") return `[image: ${block.name ?? "attachment"}]`;
       if (block.kind === "file") {
