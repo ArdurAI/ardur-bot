@@ -240,3 +240,33 @@ it("says sign-in was declined and does not approve the bot", async () => {
   expect(container.textContent).toContain("Sign-in was declined.");
   expect(container.textContent).not.toContain("Connected. Review tools in MCP settings.");
 });
+
+it("names the whole program, and does not call it connected before anything has talked to it", async () => {
+  const command = `/usr/bin/tea ${"--cup ".repeat(40)}--last`;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  cleanup = async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  };
+  await act(async () =>
+    root.render(
+      <McpApprovalCard
+        botId="bot"
+        name="Tea"
+        serverId="server-1"
+        transport="stdio"
+        endpoint={null}
+        command={command}
+        needsOAuth={false}
+      />,
+    ),
+  );
+  const line = [...container.querySelectorAll("p")].find((item) => item.textContent === command);
+  expect(line).toBeDefined();
+  expect(line!.className).not.toContain("truncate");
+  await click("Approve");
+  expect(container.textContent).toContain("Added. Review its tools in MCP settings.");
+  expect(container.textContent).not.toContain("Connected.");
+});

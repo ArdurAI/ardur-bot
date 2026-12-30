@@ -129,17 +129,19 @@ async function main() {
     secrets,
   });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets);
+  const mcpStdioEnabled = env.MCP_STDIO_ENABLED === "true";
+  const mcpAllowedCommands = (env.MCP_STDIO_ALLOWED_COMMANDS ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
   const mcp = new McpConnector(
     prisma,
     secrets,
     {
       sandbox,
       hostMcp: createHostClient(),
-      stdioEnabled: env.MCP_STDIO_ENABLED === "true",
-      allowedCommands: (env.MCP_STDIO_ALLOWED_COMMANDS ?? "")
-        .split(",")
-        .map((v) => v.trim())
-        .filter(Boolean),
+      stdioEnabled: mcpStdioEnabled,
+      allowedCommands: mcpAllowedCommands,
       events,
     },
     mcpOAuth,
@@ -246,6 +248,7 @@ async function main() {
         signal,
       ),
     secretStore: secrets,
+    mcpProgramsForBots: mcpStdioEnabled ? mcpAllowedCommands : [],
     deploymentModelKey,
     dataDir,
     notifications: new ExpoPushProvider(dataDir),

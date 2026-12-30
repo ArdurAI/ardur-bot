@@ -1622,6 +1622,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "A bit of everything": "什么都做一点",
   "Could not save this choice": "无法保存此选择",
   "Could not dismiss": "无法关闭",
+  "You can answer this in the chat on your computer.": "你可以在电脑上的聊天中回答。",
   "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
     "机器人提议添加工具服务器“{name}”。你可以在电脑上的此聊天中查看。",
   "The skill “{name}” is saved.": "技能“{name}”已保存。",

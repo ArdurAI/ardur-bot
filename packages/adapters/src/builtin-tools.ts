@@ -440,13 +440,13 @@ export const builtinAgentTools: ConnectorTool[] = [
         command: {
           type: "string",
           description:
-            "Executable path for stdio transport (required for stdio). Must be allowlisted by the deployment.",
+            "Executable path for stdio transport (required for stdio). Works only for programs that the operator of this installation allowed.",
         },
         args: {
           type: "array",
           items: { type: "string" },
           description:
-            "Arguments for the stdio command. A single space-separated string also works.",
+            "Arguments for the stdio command. A single space-separated string also works. Put secrets in env, never here: the user sees these arguments.",
         },
         env: {
           type: "object",

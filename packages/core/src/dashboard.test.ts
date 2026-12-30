@@ -129,3 +129,34 @@ it("keeps connection health while flagging space tools awaiting review", () => {
     expect(rows[0]).toMatchObject({ state: "connected", toolsNeedReview: expected });
   }
 });
+
+it.each([
+  ["not-connected", "none", [], true, "not-connected"],
+  ["connected", "none", [], true, "connected"],
+  ["connected", "none", [], false, "not-connected"],
+  ["not-connected", "none", ["pour_tea"], true, "connected"],
+  ["not-connected", "connected", [], true, "connected"],
+  ["discovery-failed", "none", ["pour_tea"], true, "error"],
+  ["needs-sign-in", "none", ["pour_tea"], true, "needs-sign-in"],
+] as const)(
+  "shows an added tool server in state %s, sign-in %s, tools %j, enabled %s as %s",
+  (connectionState, oauthStatus, spaceAllowedTools, enabled, expected) => {
+    const rows = connectionOverview({
+      integrations: { catalog: [], connections: [] },
+      servers: [
+        {
+          id: "tea",
+          name: "Tea",
+          enabled,
+          oauthStatus,
+          connectionState,
+          needsReview: false,
+          spaceAllowedTools: [...spaceAllowedTools],
+        },
+      ],
+      devices: [],
+      channels: [],
+    });
+    expect(rows[0]?.state).toBe(expected);
+  },
+);

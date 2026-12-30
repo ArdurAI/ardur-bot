@@ -167,7 +167,7 @@ export function createCustomizationPlugins(deps: RouterDeps) {
     const servers = await deps.prisma.mcpServer.findMany({
       where: { ...scope(actor), managedBy: "plugin", managedId: { startsWith: `${id}:` } },
     });
-    if (deps.hostBridge && (await deps.hostBridge.status(actor.userId)).connected) {
+    if (deps.hostBridge && (await deps.hostBridge.programHost(actor.userId)).connected) {
       for (const server of servers.filter((row) => row.placement === "host"))
         await deps.hostBridge.result(
           { op: "mcp.stop", serverId: server.id, revision: server.revision },
@@ -398,7 +398,7 @@ export function createCustomizationPlugins(deps: RouterDeps) {
         Object.values(preview.plan.servers).some((server) => server.command) &&
         (!actor.isDeploymentOwner ||
           !deps.hostBridge ||
-          !(await deps.hostBridge.status(actor.userId)).configured)
+          !(await deps.hostBridge.programHost(actor.userId)).configured)
       )
         throw new ORPCError("PRECONDITION_FAILED", {
           message: "Connect this computer as its owner first.",

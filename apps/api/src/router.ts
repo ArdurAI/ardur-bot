@@ -4919,6 +4919,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             }
             return updated;
           });
+          deps.hostBridge?.toolServersChanged(context.actor.userId);
           return mcpServerDto(row, await mcpOAuth.statusFor(row, context.actor));
         }),
         remove: authed.mcp.servers.remove.handler(async ({ context, input }) => {
@@ -4950,6 +4951,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 ]
               : []),
           ]);
+          deps.hostBridge?.toolServersChanged(context.actor.userId);
           return { ok: true as const };
         }),
       },
@@ -6520,6 +6522,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               name: server.name,
               enabled: server.enabled,
               needsReview: server.needsReview,
+              connectionState: server.connectionState,
               spaceAllowedTools: Array.isArray(server.spaceAllowedTools)
                 ? server.spaceAllowedTools.filter((id): id is string => typeof id === "string")
                 : [],

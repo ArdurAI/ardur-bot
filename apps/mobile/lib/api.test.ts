@@ -3082,6 +3082,25 @@ describe("mobile clipboard text", () => {
       }),
     ).toBe("Hello\nSMS · Sender: Reply");
   });
+  it("names the folders picked for a message", async () => {
+    const { blockText } = await import("./api");
+    expect(
+      blockText({
+        id: "message",
+        role: "user",
+        blocks: [
+          { kind: "text", text: "Look here" },
+          {
+            kind: "card",
+            lines: [
+              { k: "", v: "/fixture/reports" },
+              { k: "Status", v: "ready" },
+            ],
+          },
+        ],
+      }),
+    ).toBe("Look here\n/fixture/reports\nStatus: ready");
+  });
   it("copies the full peer answer from a completed receipt", async () => {
     const { copyableMobileMessageText } = await import("./api");
     const answer = "The external request is completed, awaiting acceptance by its owner.";

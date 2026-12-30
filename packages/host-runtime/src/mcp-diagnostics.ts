@@ -2,6 +2,10 @@ import type { McpDiagnostics } from "@ardurbot/contracts";
 import { redactSensitiveText } from "../../logging/src/redaction.js";
 
 const sensitiveFlag = /(?:password|passwd|secret|token|key|credential|authorization|cookie)/i;
+/** Short names that mean a secret on a command line, but not in the name of a variable (PWD). */
+const shortSensitiveFlag = /^--?(?!-*(?:no|skip)-)(?:[\w-]+[-_])?(?:pass|pwd|auth|bearer|pat)$/i;
+/** The password in `postgres://user:password@host`, in any part of an argument. */
+const addressPassword = /[a-z][a-z\d+.-]*:\/\/[^\s/:@]*:([^\s/@]+)@/gi;
 
 // Preserve physical line framing; discard invisible token separators before matching.
 const invisibleSeparator =
@@ -69,7 +73,10 @@ export function argumentSecrets(args: readonly string[]): string[] {
   const values: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
-    if (!arg.startsWith("-") || !sensitiveFlag.test(arg.split("=")[0]!)) continue;
+    for (const [, password] of arg.matchAll(addressPassword)) values.push(password!);
+    const flag = arg.split("=")[0]!;
+    if (!arg.startsWith("-") || !(sensitiveFlag.test(flag) || shortSensitiveFlag.test(flag)))
+      continue;
     const equal = arg.indexOf("=");
     if (equal >= 0) values.push(arg.slice(equal + 1));
     else if (args[i + 1]) values.push(args[++i]!);

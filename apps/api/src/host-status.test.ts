@@ -14,7 +14,7 @@ vi.mock("@ardurbot/host-runtime/runtimes/codex-app-server-runtime", () => ({
   probeCodex: async () => ({ runtimeKind: "codex-app-server", available: false, models: [] }),
 }));
 
-import { sourceHostStatus } from "./host-status.js";
+import { runsToolPrograms, sourceHostStatus } from "./host-status.js";
 
 const prisma = {
   deploymentSettings: { findUnique: async () => ({ computerHost: "this-mac" }) },
@@ -38,6 +38,21 @@ it("shows source host inventory to its sole owner without offering a paired disc
   await sourceHostStatus(prisma, "owner", "docker");
   expect(fake.inspect).toHaveBeenCalledOnce();
   expect(fake.inspect).toHaveBeenCalledWith(expect.any(Promise), false);
+});
+it("starts tool programs only in the installed app, for its owner, with nothing paired", async () => {
+  const paired = vi.fn(async (): Promise<{ id: string } | null> => null);
+  const db = { ...prisma, hostRegistration: { findUnique: paired } } as unknown as PrismaClient;
+  fake.owner.mockResolvedValue(true);
+  // A server with one person whose bots work on the computer it runs on.
+  expect(await sourceHostStatus(db, "owner", "docker")).not.toBeNull();
+  expect(await runsToolPrograms(db, "owner", "docker")).toBe(false);
+  vi.stubEnv("ARDURBOT_LOCAL_WORKER", "true");
+  expect(await runsToolPrograms(db, "owner", "desktop")).toBe(true);
+  paired.mockResolvedValue({ id: "default" });
+  expect(await runsToolPrograms(db, "owner", "desktop")).toBe(false);
+  paired.mockResolvedValue(null);
+  fake.owner.mockResolvedValue(false);
+  expect(await runsToolPrograms(db, "other", "desktop")).toBe(false);
 });
 it("never probes a packaged API container, another user's host, or a container-only deployment", async () => {
   vi.stubEnv("ARDURBOT_HOST_BRIDGE", "api");

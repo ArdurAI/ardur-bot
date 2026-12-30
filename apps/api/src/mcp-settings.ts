@@ -24,6 +24,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import type * as z from "zod";
 import type { HostBridge } from "./host-bridge.js";
+import { hostMcpRegistration, UNREADABLE_SERVER } from "./host-mcp-routes.js";
 import { independentMcpRedactions } from "./mcp-material.js";
 import { mcpServerDto } from "./mcp-server-dto.js";
 import { createOwnerPreviews } from "./pending-previews.js";
@@ -140,12 +141,12 @@ export function createMcpSettings(deps: {
     if (
       deployment?.ownerUserId !== owner.userId ||
       !deps.hostBridge ||
-      !(await deps.hostBridge.status(owner.userId)).configured
+      !(await deps.hostBridge.programHost(owner.userId)).configured
     )
       throw new ORPCError("FORBIDDEN", { message: "Connect this computer as its owner first." });
   }
   async function stopHost(owner: Owner, rows: McpServer[]) {
-    if (!deps.hostBridge || !(await deps.hostBridge.status(owner.userId)).connected) return;
+    if (!deps.hostBridge || !(await deps.hostBridge.programHost(owner.userId)).connected) return;
     for (const row of rows.filter((row) => row.placement === "host"))
       await deps.hostBridge.result(
         { op: "mcp.stop", serverId: row.id, revision: row.revision },
@@ -313,6 +314,7 @@ export function createMcpSettings(deps: {
     async logs(owner: Owner, serverId: string) {
       const row = await deps.prisma.mcpServer.findFirst({
         where: { ...scope(owner), id: serverId, transport: "stdio" },
+        include: { secret: true },
       });
       if (!row) throw new IsolationError();
       if (row.placement === "host") {
@@ -321,9 +323,17 @@ export function createMcpSettings(deps: {
         if (
           !row.enabled ||
           !deps.hostBridge ||
-          !(await deps.hostBridge.status(owner.userId)).connected
+          !(await deps.hostBridge.programHost(owner.userId)).connected
         )
           return { status: "stopped" as const, lastError: null, lines: [], updatedAt: null };
+        // Such a server is never started, so the computer has nothing to say about it.
+        if (!hostMcpRegistration(deps, row))
+          return {
+            status: "error" as const,
+            lastError: UNREADABLE_SERVER,
+            lines: [],
+            updatedAt: null,
+          };
         return McpDiagnosticsSchema.parse(
           await deps.hostBridge.result(
             { op: "mcp.status", serverId, revision: row.revision },
