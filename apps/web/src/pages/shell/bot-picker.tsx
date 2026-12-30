@@ -62,7 +62,7 @@ export function BotCreatePicker({
         />
       </label>
       <Command shouldFilter={false} className="rounded-none border-0 bg-transparent p-0">
-        <CommandList className="max-h-72 p-1">
+        <CommandList className="max-h-none p-1">
           <CommandEmpty>
             <Trans>No bots match</Trans>
           </CommandEmpty>
@@ -78,24 +78,28 @@ export function BotCreatePicker({
                 <Trans>Create new Bot</Trans>
               </CommandItem>
             ) : null}
-            {matched.map((bot) => (
-              <CommandItem
-                key={bot.id}
-                value={bot.id}
-                data-testid={`picker-bot-${bot.id}`}
-                onSelect={() => onOpenBot(bot.id)}
-                className="gap-2"
-              >
-                <BotAvatar
-                  color={bot.color}
-                  identity={bot.id}
-                  label={bot.name}
-                  size={22}
-                  status={bot.status}
-                />
-                <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-              </CommandItem>
-            ))}
+            {/* Only the bots scroll, so the entries below them never drop out of sight. The height
+                ends in the middle of a row to show that there is more. */}
+            <div data-testid="picker-bots" className="max-h-[min(14rem,35dvh)] overflow-y-auto">
+              {matched.map((bot) => (
+                <CommandItem
+                  key={bot.id}
+                  value={bot.id}
+                  data-testid={`picker-bot-${bot.id}`}
+                  onSelect={() => onOpenBot(bot.id)}
+                  className="gap-2"
+                >
+                  <BotAvatar
+                    color={bot.color}
+                    identity={bot.id}
+                    label={bot.name}
+                    size={22}
+                    status={bot.status}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                </CommandItem>
+              ))}
+            </div>
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup>

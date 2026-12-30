@@ -70,7 +70,7 @@ function MemberPicker({
   bots: Bot[];
   selected: string[];
   onChange: (selected: string[]) => void;
-  maxHeight: "max-h-[240px]" | "max-h-[280px]";
+  maxHeight: "max-h-[240px]" | "max-h-[308px]";
 }) {
   const selectable = useMemo(() => bots.filter((bot) => !bot.archivedAt), [bots]);
 
@@ -182,7 +182,7 @@ export function CreateGroupForm({
         bots={bots}
         selected={selected}
         onChange={setSelected}
-        maxHeight="max-h-[280px]"
+        maxHeight="max-h-[308px]"
       />
       <Button
         className="mt-5 w-full"
