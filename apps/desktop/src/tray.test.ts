@@ -53,6 +53,11 @@ describe("platform tray lifecycle", () => {
     expect(fake.create).not.toHaveBeenCalled();
     expect(staysRunning("darwin", false)).toBe(true);
   });
+  it("leaves the host service out of the macOS menu until it has reported", () => {
+    expect(createDesktopTray("darwin", "icon.png", vi.fn(), vi.fn(), true)).not.toBeNull();
+    const labels = fake.menu.mock.lastCall![0].map((item: { label?: string }) => item.label);
+    expect(labels).toEqual(["Open Ardur", undefined, "Quit"]);
+  });
   it("allows quitting when tray creation fails", () => {
     fake.create.mockImplementationOnce(() => {
       throw new Error("No tray host");

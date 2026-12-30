@@ -1,6 +1,7 @@
 import { app, Menu, nativeImage, Tray } from "electron";
 
-let lastHostConnected = false;
+/** Unset until the host service reports: an app with its own services never uses it. */
+let lastHostConnected: boolean | undefined;
 const trayActions = new WeakMap<Tray, { show: () => void; quit: () => void }>();
 
 export function createDesktopTray(
@@ -30,7 +31,8 @@ export function createDesktopTray(
     );
     tray.on("click", show);
     tray.on("double-click", show);
-    if (platform === "darwin") updateHostTray(tray, lastHostConnected);
+    if (platform === "darwin" && lastHostConnected !== undefined)
+      updateHostTray(tray, lastHostConnected);
     return tray;
   } catch {
     // If the host cannot create a tray, closing the last window must still quit.
