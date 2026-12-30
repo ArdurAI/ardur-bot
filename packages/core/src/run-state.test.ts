@@ -67,6 +67,7 @@ describe("the run a person's message joins", () => {
 
   it.each([
     { block: { kind: "channel_message" }, outside: true },
+    { block: { kind: "channel_message", fromOwner: true }, outside: true },
     { block: { kind: "bot_message_received", fromAnotherPerson: true }, outside: true },
     { block: { kind: "bot_message_received" }, outside: false },
     { block: { kind: "text" }, outside: false },
@@ -87,11 +88,27 @@ describe("the run a person's message joins", () => {
       sourceMessage: { blocks: [{ kind: "bot_message_received", fromBotName: "Zoe" }] },
     };
     expect(outsideSource({ ...passedOn, outsideSource: null })).toBeUndefined();
-    for (const source of [{ kind: "event" }, { kind: "agent", name: "Mia" }]) {
+    for (const source of [
+      { kind: "event" },
+      { kind: "agent", name: "Mia" },
+      { kind: "group", name: "Mia" },
+    ]) {
       expect(outsideSource({ ...passedOn, outsideSource: source })).toEqual(source);
       expect(startedOutside({ ...passedOn, outsideSource: source })).toBe(true);
     }
     expect(startedOutside({ ...passedOn, outsideSource: { kind: "unknown" } })).toBe(false);
+  });
+
+  it("tells the owner's own words in a group chat from those of the others", () => {
+    const post = { kind: "channel_message", fromLabel: "Mia" };
+    const run = (block: object) =>
+      outsideSource({
+        trigger: "messaging",
+        outsideSource: null,
+        sourceMessage: { blocks: [block] },
+      });
+    expect(run(post)).toEqual({ kind: "group", name: "Mia" });
+    expect(run({ ...post, fromOwner: true })).toBeUndefined();
   });
 
   it("never holds up the owner with a webhook's card", () => {

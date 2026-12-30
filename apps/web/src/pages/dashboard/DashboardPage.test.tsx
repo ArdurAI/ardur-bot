@@ -100,7 +100,8 @@ const account = {
   menuOpen: false,
   onMenuOpenChange: vi.fn(),
   onUsage: vi.fn(),
-  onSignOut: vi.fn(),
+  logOutState: "idle" as const,
+  onLogOut: vi.fn(),
 };
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

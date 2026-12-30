@@ -5889,6 +5889,10 @@ msgstr "Log out"
 msgid "Log out of all devices"
 msgstr "Log out of all devices"
 
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "Logging out…"
+msgstr "Logging out…"
+
 #: src/pages/import/LocalImportPage.tsx
 msgid "Looks like it contains a credential. Remove it from the file, then re-scan."
 msgstr "Looks like it contains a credential. Remove it from the file, then re-scan."
@@ -10963,6 +10967,10 @@ msgstr "You approved {tool} for {bot} {count} times this week."
 #: src/pages/McpServersOverlay.tsx
 msgid "You are already signed in. To sign in again, sign out first."
 msgstr "You are already signed in. To sign in again, sign out first."
+
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "You are still signed in. Check the connection and try again."
+msgstr "You are still signed in. Check the connection and try again."
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."

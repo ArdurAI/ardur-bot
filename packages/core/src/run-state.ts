@@ -42,7 +42,10 @@ type RunSource = {
 };
 
 /** Who asked for the work of a run when it was not the owner. */
-export type OutsideSource = { kind: "event" } | { kind: "agent"; name: string };
+export type OutsideSource =
+  | { kind: "event" }
+  | { kind: "agent"; name: string }
+  | { kind: "group"; name: string };
 
 /**
  * Who outside asked for the work of a run: directly, or through another run of the same owner. A
@@ -54,9 +57,13 @@ export function outsideSource(run: RunSource): OutsideSource | undefined {
     (item) => item.kind === "bot_message_received" && item.fromAnotherPerson === true,
   );
   if (block?.kind === "bot_message_received") return { kind: "agent", name: block.fromBotName };
+  const post = sourceBlocks(run).find((item) => item.kind === "channel_message");
+  if (post?.kind === "channel_message" && post.fromOwner !== true)
+    return { kind: "group", name: post.fromLabel };
   const inherited = run.outsideSource as { kind?: unknown; name?: unknown } | null | undefined;
   if (inherited?.kind === "event") return { kind: "event" };
-  if (inherited?.kind === "agent") return { kind: "agent", name: String(inherited.name ?? "") };
+  if (inherited?.kind === "agent" || inherited?.kind === "group")
+    return { kind: inherited.kind, name: String(inherited.name ?? "") };
   return undefined;
 }
 
