@@ -446,7 +446,7 @@ export const builtinAgentTools: ConnectorTool[] = [
           type: "array",
           items: { type: "string" },
           description:
-            "Arguments for the stdio command. A single space-separated string also works.",
+            "Arguments for the stdio command. A single space-separated string also works. Put secrets in env, never here: the user sees these arguments.",
         },
         env: {
           type: "object",

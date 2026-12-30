@@ -149,5 +149,9 @@ describe("a program as an MCP server", () => {
     expect(mcpCommandLine("/usr/bin/tea", ["--cups", "two big"], ["TEA_KEY"])).toBe(
       'TEA_KEY=… /usr/bin/tea --cups "two big"',
     );
+    // A name that is no name would read like another program.
+    expect(mcpCommandLine("/usr/bin/tea", ["serve"], ["A=1 /usr/bin/other --x", "B"])).toBe(
+      "B=… /usr/bin/tea serve",
+    );
   });
 });

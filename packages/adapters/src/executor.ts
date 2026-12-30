@@ -5244,7 +5244,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             const oauthLikely = needsOAuthProbe(parsed);
             const shownArgs = redactMcpArguments(parsed.args, [
-              ...Object.values(parsed.env),
+              // A value such as "0" is no secret, and hiding it would blur unrelated arguments.
+              ...Object.values(parsed.env).filter((value) => value.length > 3),
               ...(parsed.secret ? [parsed.secret] : []),
             ]);
             let serverRow: McpServer;

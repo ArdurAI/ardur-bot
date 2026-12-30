@@ -104,7 +104,9 @@ export function mcpCommandLine(command: string, args: readonly string[], envKeys
   const shown = [command, ...args].map((part) =>
     /^[^\s"']+$/.test(part) ? part : JSON.stringify(part),
   );
-  return [...envKeys.map((key) => `${key}=…`), ...shown].join(" ");
+  // A program gets only variables with a proper name. Any other text here would mislead.
+  const names = envKeys.filter((key) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key));
+  return [...names.map((key) => `${key}=…`), ...shown].join(" ");
 }
 
 /** Serialized credential blob for the encrypted secret store; null when the
