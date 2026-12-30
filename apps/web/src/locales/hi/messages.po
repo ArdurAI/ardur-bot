@@ -4207,7 +4207,7 @@ msgstr "पूर्ण होने की शर्तें (प्रति 
 msgid "Done: {title}"
 msgstr "पूर्ण: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(workspace.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx

@@ -40,13 +40,14 @@ export { BoardColumns } from "./BoardColumns";
 
 const empty: BoardSnapshot = { items: [], readyIds: [], blockedIds: [] };
 
-const exportName = (file: string) => file.split(/[\\/]/).pop() ?? "board.jsonl";
+const exportName = (board: string) =>
+  `${board.replace(/[\\/:*?"<>|]/g, "-").trim() || "board"}.jsonl`;
 /** A server install's export path is on the server; this saves the same text in the browser. */
-function saveExport(file: string, content: string) {
+function saveExport(board: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = exportName(file);
+  anchor.download = exportName(board);
   anchor.click();
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -454,7 +455,7 @@ export function Board({
           </Button>
         </div>
       ) : null}
-      {exportPath ? (
+      {exportPath && workspace ? (
         <output className="my-2 block break-all text-sm">
           {exportPath}
           {exportContent !== undefined ? (
@@ -463,8 +464,8 @@ export function Board({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => saveExport(exportPath, exportContent)}
-              >{t`Download ${exportName(exportPath)}`}</Button>
+                onClick={() => saveExport(workspace.name, exportContent)}
+              >{t`Download ${exportName(workspace.name)}`}</Button>
             </>
           ) : null}
         </output>

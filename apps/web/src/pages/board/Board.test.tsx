@@ -899,6 +899,19 @@ it("offers a download when the home sends the export's text, and only the path w
   expect(output.textContent).toContain(file);
   // The test's translate stand-in keeps only the fixed words of a sentence.
   expect(output.querySelector("button")?.textContent).toContain("Download");
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await act(async () => output.querySelector("button")!.click());
+  // The file on the computer has a random name; the saved one is named after the board.
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 
   calls.export.mockResolvedValueOnce({ path: file });
   await pressExport(node);
