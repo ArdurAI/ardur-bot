@@ -2301,6 +2301,7 @@ msgstr "完成"
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Completed"
 msgstr "已完成"
@@ -4620,6 +4621,7 @@ msgstr "失败"
 #: src/lib/team-delivery-text.ts
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Failed"
 msgstr "失败"
@@ -8433,6 +8435,7 @@ msgstr "运行中"
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Running"
 msgstr "运行中"

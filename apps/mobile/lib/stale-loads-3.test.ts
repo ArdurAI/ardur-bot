@@ -16,7 +16,10 @@ const { rpc, replace } = vi.hoisted(() => ({ rpc: vi.fn(), replace: vi.fn() }));
 vi.mock("./api", () => ({ rpc }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
-vi.mock("./i18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("./i18n", () => ({
+  dateLocaleForUi: () => "en",
+  useI18n: () => ({ t: (text: string) => text }),
+}));
 vi.mock("./message-action-sheet", () => ({ presentMessageActionSheet: vi.fn() }));
 vi.mock("./native", () => ({
   native: {},
@@ -280,4 +283,30 @@ describe.each([
     });
     expect(node.textContent).toBe(current);
   });
+});
+
+it("shows a requested learning check soon, in words and without internal ids", async () => {
+  const done = { ...report, status: "completed", staleIds: ["internal-skill-id"] };
+  let reports: unknown[] = [];
+  rpc.mockImplementation(async (path: string) => (path === "learning/curator" ? { reports } : {}));
+  await act(async () =>
+    root.render(
+      createElement(LearningCurator, {
+        settings: SpaceLearningConfigSchema.parse({ destination: null }),
+        busy: false,
+        change: async (action: () => Promise<unknown>) => void (await action()),
+      }),
+    ),
+  );
+  await press("Curator");
+  await press("Run now");
+  // A busy worker starts the check later than the first look.
+  await tick(2000);
+  await tick(2000);
+  expect(node.textContent).toContain("No checks yet.");
+  reports = [done];
+  await tick(2000);
+  expect(node.textContent).toContain("Completed");
+  expect(node.textContent).toContain(new Date(done.startedAt).toLocaleString("en"));
+  expect(node.textContent).not.toContain("internal-skill-id");
 });
