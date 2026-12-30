@@ -931,9 +931,63 @@ it("offers a download when the home sends the export's text, and only the path w
   expect(output.textContent).toContain(file);
   // The test's translate stand-in keeps only the fixed words of a sentence.
   expect(output.querySelector("button")?.textContent).toContain("Download");
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await act(async () => output.querySelector("button")!.click());
+  // The file on the computer has a random name; the saved one is named after the board.
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 
   calls.export.mockResolvedValueOnce({ path: file });
   await pressExport(node);
   expect(node.querySelector("output")!.textContent).toContain(file);
   expect(node.querySelector("output button")).toBeNull();
+});
+it("names a late export after its own board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockImplementation(async (input: { workspaceId?: string }) => ({
+    ...view(),
+    workspaces,
+    workspaceId: input.workspaceId ?? workspace.id,
+  }));
+  let finish = (_: { path: string; content: string }) => {};
+  calls.export.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const node = await render(<Board />);
+  const press = (name: string) =>
+    act(async () =>
+      [...node.querySelectorAll("button")]
+        .find((button) => button.textContent?.startsWith(name))!
+        .click(),
+    );
+  await press("Export");
+  const boards = node.querySelector<HTMLSelectElement>('select[aria-label="Board"]')!;
+  await act(async () => {
+    boards.value = "folder";
+    boards.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(boards.value).toBe("folder");
+  await act(async () => finish({ path: "/data/export.jsonl", content: "{}" }));
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await press("Download");
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 });

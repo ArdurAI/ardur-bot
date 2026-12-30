@@ -28,7 +28,12 @@ type OverviewServer = Pick<
 /** A server that was only added has not answered yet. Switched on does not mean connected. */
 function serverState(row: OverviewServer): ConnectionOverview["state"] {
   if (!row.enabled) return "not-connected";
-  if (row.oauthStatus === "reconnect" || SIGN_IN_STATES.includes(row.connectionState ?? ""))
+  // Tools reviewed before stay stored, so a sign-in closed half-way must be asked for first.
+  if (
+    row.oauthStatus === "reconnect" ||
+    row.connectionState === "cancelled" ||
+    SIGN_IN_STATES.includes(row.connectionState ?? "")
+  )
     return "needs-sign-in";
   if (row.connectionState === "discovery-failed") return "error";
   // Tools can be reviewed only after the server has listed them, and a sign-in needs its answer.

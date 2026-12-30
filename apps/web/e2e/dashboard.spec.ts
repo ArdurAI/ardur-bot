@@ -214,6 +214,8 @@ test("Dashboard opens first, preserves Bots navigation and approves through the 
     releaseNow();
   }
   await expect(page).toHaveTitle("Dashboard — Ardur");
+  // The bot list is hidden here, and so is its edge. It would lie over the page and take clicks.
+  await expect(page.getByTestId("bots-sidebar-edge")).toHaveCount(0);
   await expect(page.getByText("Waiting for your approval", { exact: true })).toBeVisible();
   await expect(page.getByText("Partially reported").first()).toBeVisible();
   const governance = page.locator('[data-panel="governance"]');
