@@ -102,7 +102,8 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   runs the owner's local MCP programs itself, for the owner of the installation only, with
   the same checks before and after each call and the same command guardrail. A program
   starts with its first use, in `data/tool-programs/` when its configuration names no
-  folder. It ends when its server is changed, switched off or removed, and when the app quits.
+  folder; other commands cannot use that folder. It ends when its server is changed, switched
+  off or removed, when a computer is paired, and when the app quits.
   A paired computer always takes precedence. A server installation never runs them.
 - Host loss, cancellation, overflow and revoked grants stop requests with a
   `RuntimeProblem`. Request IDs and disconnected runs are tombstoned for the API process lifetime. The

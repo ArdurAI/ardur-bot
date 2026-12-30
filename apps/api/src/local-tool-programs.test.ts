@@ -199,6 +199,70 @@ describe("tool programs of the computer Ardur itself runs on", () => {
     expect((await f.ended()).problem).toBeDefined();
   });
 
+  it("runs a repeated request only once, also from another connection", async () => {
+    const f = await fixture();
+    await f.receive(f.request(pour));
+    await f.ended();
+    await expect(f.receive(f.request(pour))).rejects.toThrow("Repeated worker request.");
+    const other: HostWire = { send: async () => undefined, close: vi.fn() };
+    expect(f.programs.begin(other, "request")).toBeNull();
+    expect(f.frames.filter((frame) => frame.type === "end")).toHaveLength(1);
+  });
+
+  it("starts nothing for a worker that left while its request was checked", async () => {
+    const f = await fixture();
+    let checked: (value: null) => void = () => undefined;
+    f.prisma.hostRegistration.findUnique.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          checked = resolve;
+        }),
+    );
+    const received = f.receive(f.request(pour));
+    f.programs.cancel(f.wire);
+    checked(null);
+    await received;
+    expect((await f.ended()).problem).toBeDefined();
+    const servers = (f.programs as unknown as { servers: HostMcpServers }).servers;
+    await expect(
+      servers.execute(
+        { op: "mcp.status", ...target },
+        f.request(pour).scope,
+        new AbortController().signal,
+      ),
+    ).resolves.toMatchObject({ status: "stopped" });
+  });
+
+  it("starts nothing after the app began to quit", async () => {
+    const f = await fixture();
+    let listed: () => void = () => undefined;
+    f.prisma.mcpServer.findMany.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          listed = () => resolve([{ ...f.server }]);
+        }),
+    );
+    const answer = f.bridge.result({ op: "mcp.tools", ...target }, owner);
+    const refused = expect(answer).rejects.toThrow("Ardur is closing.");
+    await vi.waitFor(() => expect(f.prisma.mcpServer.findMany).toHaveBeenCalled());
+    const closed = f.programs.close();
+    listed();
+    await Promise.all([refused, closed]);
+  });
+
+  it("starts in its own folder although other commands are kept out of it", async () => {
+    const f = await fixture();
+    const programs = new LocalToolPrograms({
+      prisma: f.prisma as unknown as PrismaClient,
+      secrets: {} as EncryptedSecretStore,
+      root: f.root,
+      guard: { paths: [f.root, "/elsewhere"], ports: [], sockets: [] },
+      available: async () => true,
+    });
+    const { servers } = programs as unknown as { servers: { guard: { paths: string[] } } };
+    expect(servers.guard.paths).toEqual(["/elsewhere"]);
+  });
+
   it("ends the program as soon as its server is removed", async () => {
     const f = await fixture();
     const servers = (f.programs as unknown as { servers: HostMcpServers }).servers;

@@ -3,7 +3,7 @@ import type { PrismaClient } from "@ardurbot/db";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import type { HostBridge } from "./host-bridge.js";
-import { mountHostMcpRoutes } from "./host-mcp-routes.js";
+import { hostMcpRegistrations, mountHostMcpRoutes } from "./host-mcp-routes.js";
 import { createMcpSettings } from "./mcp-settings.js";
 
 it("keeps the host online with 200 registrations and explains only the refused excess", async () => {
@@ -110,6 +110,53 @@ it("keeps the host online with 200 registrations and explains only the refused e
   expect(hostBridge.result).not.toHaveBeenCalled();
   expect((await request()).status).toBe(200);
   expect(rows.slice(200).every((row) => row.revision === 2)).toBe(true);
+});
+
+it("leaves out a server with unusable settings and tells its owner, and keeps the others", async () => {
+  const row = (id: string) => ({
+    id,
+    userId: "owner",
+    spaceId: "space",
+    revision: 1,
+    enabled: true,
+    placement: "host",
+    transport: "stdio",
+    diagnostics: {},
+    secret: { id: `${id}-secret`, userId: "owner", spaceId: "space", ciphertext: id },
+  });
+  const rows = [row("damaged"), row("folder"), row("tea")];
+  const prisma = {
+    mcpServer: {
+      findMany: vi.fn(async () => rows),
+      findFirst: vi.fn(async ({ where }) => rows.find(({ id }) => id === where.id)),
+    },
+  } as unknown as PrismaClient;
+  const secrets = {
+    load: (ciphertext: string) => {
+      if (ciphertext === "damaged") throw new Error("private detail");
+      return JSON.stringify({
+        command: "node",
+        args: [],
+        cwd: ciphertext === "folder" ? "/a/../b" : "/a",
+      });
+    },
+  } as unknown as EncryptedSecretStore;
+  const live = { status: "running", lastError: null, lines: [], updatedAt: null };
+  const hostBridge = {
+    programHost: vi.fn(async () => ({ configured: true, connected: true, local: true })),
+    result: vi.fn(async () => live),
+  } as unknown as HostBridge;
+  expect((await hostMcpRegistrations({ prisma, secrets }, "owner")).map((s) => s.serverId)).toEqual(
+    ["tea"],
+  );
+  const settings = createMcpSettings({ prisma, hostBridge, secrets });
+  const owner = { userId: "owner", spaceId: "space" };
+  for (const id of ["damaged", "folder"])
+    expect(await settings.logs(owner, id)).toMatchObject({
+      status: "error",
+      lastError: "The saved settings of this server cannot be used. Remove it, then add it again.",
+    });
+  expect(await settings.logs(owner, "tea")).toMatchObject(live);
 });
 
 it("delivers launch material only to a paired host, rejecting browser and anonymous requests", async () => {

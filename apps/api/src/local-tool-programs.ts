@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import path from "node:path";
 import type { HostRequest } from "@ardurbot/contracts/host-bridge";
 import { HOST_IN_FLIGHT, HostRequestSchema } from "@ardurbot/contracts/host-bridge";
 import type { HostWire } from "@ardurbot/host-runtime/bridge-wire";
@@ -27,12 +28,20 @@ type Deps = HostMcpDeps & {
 export class LocalToolPrograms {
   private readonly servers: HostMcpServers;
   private readonly calls = new WeakMap<HostWire, Map<string, AbortController>>();
-  private readonly open = new Set<AbortController>();
+  /** A request runs once, also when another connection repeats it. Request IDs are random. */
+  private readonly seen = new Set<string>();
+  private readonly closing = new AbortController();
+  private open = 0;
   private refreshing?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
   private closed = false;
   constructor(private readonly deps: Deps) {
-    this.servers = deps.servers ?? new HostMcpServers([], deps.guard);
+    // Other commands are kept out of this folder; the programs themselves start in it.
+    const guard = {
+      ...deps.guard,
+      paths: deps.guard.paths.filter((entry) => path.resolve(entry) !== path.resolve(deps.root)),
+    };
+    this.servers = deps.servers ?? new HostMcpServers([], guard);
   }
   available(userId: string) {
     return this.closed ? Promise.resolve(false) : this.deps.available(userId);
@@ -72,8 +81,29 @@ export class LocalToolPrograms {
     const operation = request.operation;
     if (!("serverId" in operation)) throw new Error("Unexpected tool program request.");
     await this.refresh(request.scope.userId);
-    signal.throwIfAborted();
-    return this.servers.execute(operation, request.scope, signal);
+    // The app may be quitting by now, and nothing would end a program that starts then.
+    const running = AbortSignal.any([signal, this.closing.signal]);
+    running.throwIfAborted();
+    return this.servers.execute(operation, request.scope, running);
+  }
+  /**
+   * Takes a request before anything is awaited, so that a cancellation or a lost connection always
+   * finds it. A repeated request is refused.
+   */
+  begin(wire: HostWire, id: string) {
+    if (this.seen.has(id)) return null;
+    // Forgetting old IDs would let them run again.
+    if (this.seen.size >= 100_000) throw new Error("Tool program history is full.");
+    this.seen.add(id);
+    const abort = new AbortController();
+    const calls = this.calls.get(wire) ?? new Map<string, AbortController>();
+    this.calls.set(wire, calls.set(id, abort));
+    return abort.signal;
+  }
+  /** Gives a request back that a paired computer has to answer. */
+  release(wire: HostWire, id: string) {
+    this.seen.delete(id);
+    this.calls.get(wire)?.delete(id);
   }
   /** Whether this connection's frame belongs to a call that runs here. */
   owns(wire: HostWire, id: string) {
@@ -84,7 +114,12 @@ export class LocalToolPrograms {
       if (id === undefined || id === callId) abort.abort();
   }
   /** Answers the worker as a paired computer would: one result, then the end. */
-  async answer(wire: HostWire, frame: HostRequest, authorize: () => Promise<boolean>) {
+  async answer(
+    wire: HostWire,
+    frame: HostRequest,
+    signal: AbortSignal,
+    authorize: () => Promise<boolean>,
+  ) {
     const request = HostRequestSchema.parse(frame);
     const end = (reason?: string) =>
       wire.send({
@@ -93,14 +128,11 @@ export class LocalToolPrograms {
         id: request.id,
         ...(reason === undefined ? {} : { problem: hostLostProblem(request, reason) }),
       });
-    if (this.open.size >= HOST_IN_FLIGHT * 4) return end("Too many tool programs are busy.");
-    const abort = new AbortController();
-    const calls = this.calls.get(wire) ?? new Map<string, AbortController>();
-    this.calls.set(wire, calls.set(request.id, abort));
-    this.open.add(abort);
+    if (this.open >= HOST_IN_FLIGHT * 4) return end("Too many tool programs are busy.");
+    this.open += 1;
     try {
       if (!(await authorize())) return await end("This tool is not available for this run.");
-      const data = await this.execute(request, abort.signal);
+      const data = await this.execute(request, signal);
       // Access can be taken away while a tool works. Its answer then stays here.
       if (!(await authorize())) return await end("This tool is not available for this run.");
       await wire.send({ v: 1, type: "stream", id: request.id, seq: 0, channel: "result", data });
@@ -108,13 +140,13 @@ export class LocalToolPrograms {
     } catch (error) {
       await end(error instanceof Error ? error.message : "The tool program failed.");
     } finally {
-      this.open.delete(abort);
+      this.open -= 1;
     }
   }
   async close() {
     this.closed = true;
     clearInterval(this.timer);
-    for (const abort of this.open) abort.abort();
+    this.closing.abort(new Error("Ardur is closing."));
     await this.refreshing?.catch(() => undefined);
     await this.servers.close();
   }

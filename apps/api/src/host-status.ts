@@ -31,6 +31,21 @@ export async function ownsSourceHost(
 }
 
 /**
+ * Whether this process may start the owner's local tool programs. Only the installed desktop app
+ * says so itself; a server never does, also when its bots work on the computer it runs on. A
+ * paired computer runs its own programs.
+ */
+export async function runsToolPrograms(
+  prisma: PrismaClient,
+  userId: string,
+  sandboxKind: string,
+): Promise<boolean> {
+  if (process.env.ARDURBOT_LOCAL_WORKER !== "true") return false;
+  if (await prisma.hostRegistration.findUnique({ where: { id: "default" } })) return false;
+  return ownsSourceHost(prisma, userId, sandboxKind);
+}
+
+/**
  * Source deployments already run host adapters locally; never inspect a packaged API container.
  * The roots are the folders the command sandbox allows beyond a computer's own workspace. Local
  * mode's list is read fresh so an added folder applies at once; there are none until someone

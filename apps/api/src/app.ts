@@ -114,7 +114,7 @@ import { reconcileFleetSecretCleanup } from "./fleet.js";
 import { goalBoardDeliveryRetry } from "./goal-board.js";
 import { HostBridge } from "./host-bridge.js";
 import { mountHostMcpRoutes } from "./host-mcp-routes.js";
-import { ownsSourceHost, sourceHostStatus } from "./host-status.js";
+import { runsToolPrograms, sourceHostStatus } from "./host-status.js";
 import { ensureInstanceIdentity } from "./instance-identity.js";
 import { IntegrationConnections } from "./integration-connections.js";
 import { integrationOAuthReturn } from "./integration-oauth-return.js";
@@ -274,7 +274,7 @@ export async function createApp(
     secrets,
     root: path.join(path.resolve(env.dataDir), "tool-programs"),
     guard: guardrailConfigFromEnv(),
-    available: (userId) => ownsSourceHost(prisma, userId, env.sandboxProvider),
+    available: (userId) => runsToolPrograms(prisma, userId, env.sandboxProvider),
   });
   const hostBridge = new HostBridge(prisma, env.encryptionKey, localPrograms);
   const events = createThreadEvents(prisma, realtime, {

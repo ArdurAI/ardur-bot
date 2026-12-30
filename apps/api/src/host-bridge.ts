@@ -142,11 +142,18 @@ export class HostBridge {
     const local = this.localPrograms;
     if (!local) return this.hub.fromWorker(wire, frame);
     if (frame.type === "request") {
-      if (!("serverId" in frame.operation) || !(await this.programHost(frame.scope.userId)).local)
+      if (!("serverId" in frame.operation)) return this.hub.fromWorker(wire, frame);
+      const signal = local.begin(wire, frame.id);
+      if (!signal) throw new Error("Repeated worker request.");
+      if (!(await this.programHost(frame.scope.userId)).local) {
+        local.release(wire, frame.id);
+        // The connection was lost in the meantime, so nobody waits for an answer.
+        if (signal.aborted) return;
         return this.hub.fromWorker(wire, frame);
+      }
       // Not awaited: the same connection still has to deliver a cancellation.
       void local
-        .answer(wire, frame, () => this.authorizeLocalProgram(frame, false))
+        .answer(wire, frame, signal, () => this.authorizeLocalProgram(frame, false))
         .catch(() => wire.close());
       return;
     }

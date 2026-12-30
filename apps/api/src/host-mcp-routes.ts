@@ -2,13 +2,47 @@ import type { EncryptedSecretStore } from "@ardurbot/adapters";
 import { oauthMaterialSecrets } from "@ardurbot/adapters";
 import type { HostMcpRegistration } from "@ardurbot/contracts/host-bridge";
 import { HostMcpRegistrationSchema } from "@ardurbot/contracts/host-bridge";
-import type { PrismaClient } from "@ardurbot/db";
+import type { Prisma, PrismaClient } from "@ardurbot/db";
 import type { Hono } from "hono";
 import type { HostBridge } from "./host-bridge.js";
 
 export type HostMcpDeps = { prisma: PrismaClient; secrets: EncryptedSecretStore };
 
-/** What may run on the owner's computer. Refuses, with a reason, what goes beyond the limit. */
+type StoredServer = Prisma.McpServerGetPayload<{ include: { secret: true } }>;
+
+export const UNREADABLE_SERVER =
+  "The saved settings of this server cannot be used. Remove it, then add it again.";
+
+/** What starts one server, or null when its saved settings cannot be read or used. */
+export function hostMcpRegistration(
+  deps: Pick<HostMcpDeps, "secrets">,
+  row: StoredServer,
+): HostMcpRegistration | null {
+  if (!row.secret || row.secret.userId !== row.userId || row.secret.spaceId !== row.spaceId)
+    return null;
+  try {
+    const material = JSON.parse(deps.secrets.load(row.secret.ciphertext, row.secret.id));
+    return HostMcpRegistrationSchema.parse({
+      serverId: row.id,
+      userId: row.userId,
+      spaceId: row.spaceId,
+      revision: row.revision,
+      command: material.command ?? row.command,
+      args: material.args ?? row.args,
+      env: material.env ?? {},
+      credentialFlags: material.credentialFlags,
+      cwd: material.cwd ?? ".",
+      redactions: oauthMaterialSecrets(material),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What may run on the owner's computer. Refuses, with a reason, what goes beyond the limit. A
+ * server that cannot be used is left out, so that it does not stop the others.
+ */
 export async function hostMcpRegistrations(
   deps: HostMcpDeps,
   userId: string,
@@ -42,23 +76,7 @@ export async function hostMcpRegistrations(
         },
       },
     });
-  return accepted.map((row) => {
-    if (!row.secret || row.secret.userId !== row.userId || row.secret.spaceId !== row.spaceId)
-      throw new Error("Local server configuration is unavailable.");
-    const material = JSON.parse(deps.secrets.load(row.secret.ciphertext, row.secret.id));
-    return HostMcpRegistrationSchema.parse({
-      serverId: row.id,
-      userId: row.userId,
-      spaceId: row.spaceId,
-      revision: row.revision,
-      command: material.command ?? row.command,
-      args: material.args ?? row.args,
-      env: material.env ?? {},
-      credentialFlags: material.credentialFlags,
-      cwd: material.cwd ?? ".",
-      redactions: oauthMaterialSecrets(material),
-    });
-  });
+  return accepted.flatMap((row) => hostMcpRegistration(deps, row) ?? []);
 }
 
 /** Launch definitions travel only to the paired host, never through the worker operation wire. */
