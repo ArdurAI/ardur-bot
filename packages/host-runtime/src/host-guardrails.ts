@@ -518,11 +518,12 @@ export function seatbeltProfile(config: HostGuardrailConfig): string {
         .map((p) => `(subpath ${p})`)
         .join(" ")})`,
     );
-    // The rules name paths. Renaming a folder above one would give its files another path.
+    // The rules name paths. Renaming a folder above one, or cloning it whole in one system call
+    // (which does not look at what is inside), would give its files another path.
     const above = foldersAbove(paths);
     if (above.length)
       rules.push(
-        `(deny file-write-unlink ${above
+        `(deny file-clone file-write-unlink ${above
           .map(quotePath)
           .map((p) => `(literal ${p})`)
           .join(" ")})`,
