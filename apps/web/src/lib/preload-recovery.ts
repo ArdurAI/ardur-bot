@@ -29,11 +29,21 @@ async function serverAnswers(): Promise<boolean> {
   }
 }
 
+let lost = false;
+/** Every request to the server tells whether it was reached, so a page need not find out itself. */
+export function noteServer(reached: boolean) {
+  lost = !reached;
+}
+
 let reloading = false;
+let reloadRefused = false;
 /** Whether the page is being reloaded. Once in a while only, or a missing file would never end. */
 function reloadOnce(target: PreloadRecoveryWindow): boolean {
   if (reloading) return true;
-  if (target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) return false;
+  if (reloadRefused || target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) {
+    reloadRefused = true;
+    return false;
+  }
   reloading = true;
   target.sessionStorage.setItem(PRELOAD_RECOVERY_KEY, "1");
   target.location.reload();
@@ -52,8 +62,13 @@ export const watchServerReturn = (listener: () => void) => {
 /** Whether a part of the app waits for the server before it can open. */
 export const waitsForServer = () => serverReturn !== undefined;
 
-async function untilServerAnswers() {
-  let attempt = 0;
+const failedFiles = new Set<string>();
+const onFileError = ({ target }: Event) => {
+  if (target instanceof HTMLLinkElement && target.rel === "modulepreload")
+    failedFiles.add(target.href);
+};
+
+async function untilServerAnswers(attempt: number) {
   do {
     await new Promise<void>((resolve) => {
       const go = () => {
@@ -78,11 +93,21 @@ async function untilServerAnswers() {
           }),
       ),
   );
+  // WebKit keeps the failed answer for a file and would use it again, also after a reload.
+  const files = [...failedFiles];
+  failedFiles.clear();
+  await Promise.all(
+    files.map((file) =>
+      fetch(file, { cache: "reload" })
+        .then((response) => response.arrayBuffer())
+        .catch(() => undefined),
+    ),
+  );
 }
 
-function serverReturns(): Promise<void> {
+function serverReturns(attempt = 0): Promise<void> {
   if (!serverReturn) {
-    serverReturn = untilServerAnswers().finally(() => {
+    serverReturn = untilServerAnswers(attempt).finally(() => {
       serverReturn = undefined;
       announce();
     });
@@ -93,20 +118,21 @@ function serverReturns(): Promise<void> {
 
 /**
  * React's `lazy` for a part of the app that is loaded when somebody opens it. While the server
- * cannot be reached it waits, because a reload would lose the app and everything unsent.
+ * cannot be reached it waits, because a reload would lose the app and everything unsent. It never
+ * fails: an error here would leave an empty page.
  */
 export const lazy: typeof reactLazy = (load) =>
   reactLazy(async () => {
     // Chromium before 156 never asks again for a file that failed, so do not even try without a
     // connection. A server on this computer answers without one.
-    if (!navigator.onLine && !(await serverAnswers())) await serverReturns();
-    for (;;) {
+    if ((lost || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
+    for (let attempt = 1; ; attempt++) {
       try {
         return await load();
-      } catch (error) {
+      } catch {
         if (!(await serverAnswers())) await serverReturns();
         else if (reloadOnce(window)) await new Promise(() => {});
-        else throw error;
+        else await serverReturns(attempt);
       }
     }
   });
@@ -125,8 +151,11 @@ export function installPreloadRecovery(target: PreloadRecoveryWindow = window): 
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);
+  // An error of a link does not bubble.
+  document.addEventListener("error", onFileError, true);
   return () => {
     target.clearTimeout(clearRecovery);
     target.removeEventListener("vite:preloadError", onPreloadError);
+    document.removeEventListener("error", onFileError, true);
   };
 }

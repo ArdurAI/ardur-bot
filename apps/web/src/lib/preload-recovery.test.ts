@@ -123,3 +123,46 @@ it("does not ask for a page without a connection, unless the server is on this c
   await act(async () => root.unmount());
   vi.restoreAllMocks();
 });
+
+it("asks the server first when the last request did not reach it", async () => {
+  const { lazy, noteServer } = await import("./preload-recovery");
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const load = vi.fn(async () => ({ default: () => "tea" }));
+  noteServer(false);
+  answer.mockResolvedValue(new Response(null, { status: 502 }));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
+  );
+  expect(document.body.textContent).toBe("wait");
+  expect(load).not.toHaveBeenCalled();
+  answer.mockResolvedValue(new Response());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+  expect(document.body.textContent).toBe("tea");
+  await act(async () => root.unmount());
+});
+
+it("asks fresh for the files that failed, and never leaves an empty page", async () => {
+  const { installPreloadRecovery, lazy, waitsForServer } = await import("./preload-recovery");
+  const uninstall = installPreloadRecovery(target() as unknown as Window);
+  const link = document.head.appendChild(document.createElement("link"));
+  link.rel = "modulepreload";
+  link.href = "/assets/tea.js";
+  link.dispatchEvent(new Event("error"));
+  // The page was already reloaded a moment ago, and the server answers without the file.
+  sessionStorage.setItem("rk:preload-recovery", "1");
+  const load = vi.fn<() => Promise<{ default: () => string }>>(() => Promise.reject(new Error()));
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
+  );
+  expect(document.body.textContent).toBe("wait");
+  expect(waitsForServer()).toBe(true);
+  load.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+  expect(answer).toHaveBeenCalledWith(link.href, { cache: "reload" });
+  expect(document.body.textContent).toBe("tea");
+  await act(async () => root.unmount());
+  uninstall();
+  link.remove();
+  sessionStorage.clear();
+});
