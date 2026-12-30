@@ -38,9 +38,17 @@ it("creates a durable task-owned workspace through positional sandbox arguments 
 });
 
 describe("the repository a helper starts from", () => {
+  // The developer's own Git settings, such as signed commits, stay out of it.
+  const env = {
+    PATH: process.env.PATH,
+    HOME: "/nonexistent",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+  };
   const git = (cwd: string, ...args: string[]) =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], {
       cwd,
+      env,
       encoding: "utf8",
     });
   function repository(folder: string, file: string) {
@@ -65,6 +73,7 @@ describe("the repository a helper starts from", () => {
   const prepare = (computer: string, source: string, target: string) =>
     execFileSync("bash", ["-c", DELEGATION_WORKSPACE_SCRIPT, "task-workspace", source, target], {
       cwd: computer,
+      env,
       encoding: "utf8",
     });
 
