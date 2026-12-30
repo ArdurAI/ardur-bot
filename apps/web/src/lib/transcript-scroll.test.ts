@@ -43,7 +43,7 @@ describe("transcriptMovedDown", () => {
 });
 
 describe("transcriptFollowsAfterPress", () => {
-  const before = { scrollTop: 500, scrollHeight: 1_000, clientWidth: 600 };
+  const before = { scrollTop: 500, scrollHeight: 1_000, clientWidth: 600, clientHeight: 400 };
   it.each([
     ["a click on nothing", before, true],
     ["a drag that moved the chat", { ...before, scrollTop: 460 }, false],
@@ -54,6 +54,12 @@ describe("transcriptFollowsAfterPress", () => {
     expect(transcriptFollowsAfterPress(transcriptPress(before, true), after, false)).toBe(follows);
     expect(transcriptFollowsAfterPress(transcriptPress(before, false), after, false)).toBe(false);
     expect(transcriptFollowsAfterPress(transcriptPress(before, true), after, true)).toBe(false);
+  });
+
+  it("follows again after a click that clears a selection at the end", () => {
+    const end = { ...before, clientHeight: 500 };
+    expect(transcriptFollowsAfterPress(transcriptPress(end, false), end, true)).toBe(false);
+    expect(transcriptFollowsAfterPress(transcriptPress(end, false), end, false)).toBe(true);
   });
 });
 
