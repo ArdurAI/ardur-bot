@@ -55,8 +55,10 @@ async function rememberCloseFailure(service: BoardService, filingId: string | un
     // The marker stays. The next board tick retries the close.
   }
 }
-/** Another skill has the name. The message is for the person who approves or undoes the change. */
-export class SkillNameTakenError extends Error {
+/** The message is for the person who approves, edits, dismisses or undoes a suggestion. */
+export class LearningRefusedError extends Error {}
+/** Another skill has the name. */
+export class SkillNameTakenError extends LearningRefusedError {
   constructor() {
     super("A skill with that name already exists.");
   }
@@ -239,7 +241,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         !["user", "learned"].includes(skill.origin) ||
         skill.botId !== (proposal.scope.botId ?? null)
       )
-        throw new Error("Protected and repository skills cannot be changed here.");
+        throw new LearningRefusedError("This skill is protected and cannot be changed here.");
       if (proposal.type !== "skill") throw new IsolationError();
     } else if (proposal.type === "skill") throw new IsolationError();
     return head;
@@ -254,10 +256,11 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     const input = LearningEditSchema.parse(edits);
     if (proposal.type === "preference") {
       if (!input.typedDelta || input.typedDelta.key !== proposal.typedDelta?.key)
-        throw new Error("Edit the suggested setting value only.");
+        throw new LearningRefusedError("Only the value of this setting can be changed.");
       proposal.typedDelta = input.typedDelta;
     } else {
-      if (input.proposedContent === undefined) throw new Error("Provide document content.");
+      if (input.proposedContent === undefined)
+        throw new LearningRefusedError("The text cannot be empty.");
       if (proposal.operation === "memory-import")
         assertSafeMemoryContent(input.proposedContent, context.knownSecrets ?? [], proposal.id);
       proposal.proposedContent =
@@ -285,7 +288,9 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         "error" in parseSkillMd(proposal.proposedContent) ||
         /```|~~~/.test(proposal.proposedContent))
     )
-      throw new Error("Use a prose skill with name and description frontmatter.");
+      throw new LearningRefusedError(
+        "Start the skill with its name and description between two --- lines, and leave out code blocks.",
+      );
     if (proposal.memoryAction === "delete") {
       if (
         proposal.type !== "memory" ||
@@ -297,7 +302,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       return;
     }
     if (["memory", "skill"].includes(proposal.type) && !proposal.proposedContent?.trim())
-      throw new Error("Provide document content.");
+      throw new LearningRefusedError("The text cannot be empty.");
   }
   async function attribution(
     tx: Prisma.TransactionClient,
@@ -367,7 +372,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
   ) {
     const actor = { spaceId: context.spaceId, userId: context.userId };
     if (proposal.status !== "applied" || !proposal.documentId || !proposal.appliedRevisionId)
-      throw new Error("This suggestion has no applied change to undo.");
+      throw new LearningRefusedError("This suggestion has no applied change to undo.");
     const head = await target(tx, proposal, context, proposal.documentId, true);
     if (!head) throw new IsolationError();
     const revision = Number(proposal.appliedRevisionId.split(":").at(-1));
@@ -443,7 +448,10 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
             : await memory().update(head.id, inverse, head.revision, context);
     if (proposal.type === "skill") {
       const metadata = doc.deletedAt ? null : parseSkillMd(doc.content);
-      if (metadata && "error" in metadata) throw new Error("Review this skill before undoing it.");
+      if (metadata && "error" in metadata)
+        throw new LearningRefusedError(
+          "The earlier version of this skill cannot be read, so this cannot be undone here.",
+        );
       if (metadata) await claimSkillName(tx, memory(), actor, metadata.name, doc.id);
       await tx.agentSkill.updateMany({
         where: { documentId: doc.id, ...actor },
@@ -477,7 +485,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     const service = deps.boardService!;
     return service.withFilingLock(actor, async () => {
       if ((await proposalStatus(id, actor)) !== "pending")
-        throw new Error("This suggestion is no longer pending.");
+        throw new LearningRefusedError("This suggestion is no longer pending.");
       const filed = await service.fileLearningProposal(
         { ...actor, botId: proposal.scope.botId! },
         proposal.id,
@@ -485,7 +493,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         secrets,
       );
       return operation(id, actor, async (tx, current, _context, audit) => {
-        if (current.status !== "pending") throw new Error("This suggestion is no longer pending.");
+        if (current.status !== "pending")
+          throw new LearningRefusedError("This suggestion is no longer pending.");
         current.appliedBoardItem = {
           workspaceId: filed.workspaceId,
           itemId: filed.item.id,
@@ -550,14 +559,14 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       if ((await proposalStatus(id, actor)) === "reverted" && filing?.closePending)
         return finishBoardClose(actor, id);
       if ((await proposalStatus(id, actor)) !== "applied")
-        throw new Error("This suggestion has no applied board item to undo.");
+        throw new LearningRefusedError("This suggestion has no applied board item to undo.");
       const provider = await service.provider(actor, applied.workspaceId);
       const item = await provider.show(applied.itemId);
       const undone = item.status === "closed" && item.closeReason === BOARD_UNDO_REASON;
       const changed = !undone && (item.status === "closed" || !boardItemUnchanged(item, applied));
       const saved = await operation(id, actor, async (tx, current, _context, audit) => {
         if (current.status !== "applied")
-          throw new Error("This suggestion has no applied board item to undo.");
+          throw new LearningRefusedError("This suggestion has no applied board item to undo.");
         if (changed) {
           await audit("revert-conflict");
           return {
@@ -613,7 +622,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
     let committed: { doc: MemoryDocumentHead; context: MemoryOperationContext } | undefined;
     let board: { proposal: LearningProposal; secrets: string[] } | undefined;
     const result = await operation(id, actor, async (tx, proposal, context, audit) => {
-      if (proposal.status !== "pending") throw new Error("This suggestion is no longer pending.");
+      if (proposal.status !== "pending")
+        throw new LearningRefusedError("This suggestion is no longer pending.");
       if (new Date(proposal.expiresAt) <= new Date()) {
         proposal.status = "expired";
         await audit("expired");
@@ -696,7 +706,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       if (proposal.type === "board-item") {
         if (grantId) throw new Error("Approve this board item explicitly.");
         if (edits || !deps.boardService || !proposal.scope.botId || !proposal.boardItem)
-          throw new Error("This board item cannot be applied.");
+          throw new LearningRefusedError("This board item cannot be applied.");
         board = { proposal, secrets: [...(context.knownSecrets ?? [])] };
         return { proposal };
       }
@@ -783,7 +793,10 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
               );
       if (proposal.type === "skill") {
         const parsed = parseSkillMd(content);
-        if ("error" in parsed) throw new Error("This skill is invalid.");
+        if ("error" in parsed)
+          throw new LearningRefusedError(
+            "This skill needs a name and a description between two --- lines at the start.",
+          );
         // A change can also give an existing skill a new name.
         await claimSkillName(tx, memory(), actor, parsed.name, doc.id);
         if (head)
@@ -844,14 +857,14 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       actor = { spaceId: actor.spaceId, userId: actor.userId };
       return operation(id, actor, async (tx, proposal, context, audit) => {
         if (proposal.status !== "pending" || new Date(proposal.expiresAt) <= new Date())
-          throw new Error("This suggestion is no longer pending.");
+          throw new LearningRefusedError("This suggestion is no longer pending.");
         if (
           proposal.operation ||
           proposal.type === "policy-suggestion" ||
           proposal.type === "board-item" ||
           learningApprovalBlock(proposal)
         )
-          throw new Error("This suggestion cannot be edited here.");
+          throw new LearningRefusedError("This suggestion cannot be edited here.");
         const head = await target(tx, proposal, context);
         await editContent(tx, proposal, context, edits, head);
         await audit("edit");
@@ -863,7 +876,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
       const reject = (): Promise<LearningActionResult> =>
         operation(id, identity, async (tx, proposal, _context, audit) => {
           if (proposal.status !== "pending")
-            throw new Error("This suggestion is no longer pending.");
+            throw new LearningRefusedError("This suggestion is no longer pending.");
           await suppressRejectedProposal(tx, identity, id, proposal);
           proposal.status = "rejected";
           await audit("reject");
@@ -881,7 +894,8 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         const filing = await proposalFiling(identity, id);
         const status = await proposalStatus(id, identity);
         if (status === "rejected" && filing?.closePending) return finishBoardClose(identity, id);
-        if (status !== "pending") throw new Error("This suggestion is no longer pending.");
+        if (status !== "pending")
+          throw new LearningRefusedError("This suggestion is no longer pending.");
         let leftOpen: { itemId: string; sentence: string } | undefined;
         let willClose = false;
         let alreadyClosed: { itemId: string } | undefined;
@@ -903,7 +917,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
         }
         const result = await operation(id, identity, async (tx, proposal, _context, audit) => {
           if (proposal.status !== "pending")
-            throw new Error("This suggestion is no longer pending.");
+            throw new LearningRefusedError("This suggestion is no longer pending.");
           await suppressRejectedProposal(tx, identity, id, proposal);
           proposal.status = "rejected";
           await audit("reject");
@@ -982,7 +996,7 @@ export function createLearningApplyService(deps: LearningApplyDependencies) {
           !proposal.scope.botId ||
           !proposal.appliedBoardItem
         )
-          throw new Error("This suggestion has no applied board item to undo.");
+          throw new LearningRefusedError("This suggestion has no applied board item to undo.");
         if (!proposal.appliedBoardItem.duplicate) {
           filed = proposal;
           return { proposal };

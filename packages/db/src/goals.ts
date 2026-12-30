@@ -360,6 +360,13 @@ async function queueGoalBoardDelivery(
   }
 }
 
+/** The group has a goal that is not finished yet, perhaps started in another window. */
+export class ActiveGoalError extends Error {
+  constructor() {
+    super("This group already has an active goal");
+  }
+}
+
 export async function startGoal(prisma: PrismaClient, actor: Actor, raw: GoalStartInput) {
   if (!actor.isDeploymentOwner) throw new IsolationError();
   const input = GoalStartInputSchema.parse(raw);
@@ -407,7 +414,7 @@ export async function startGoal(prisma: PrismaClient, actor: Actor, raw: GoalSta
           status: { in: ["running", "needs-owner", "paused", "blocked", "completed"] },
         },
       });
-      if (existing) throw new Error("This group already has an active goal");
+      if (existing) throw new ActiveGoalError();
       const maxConcurrent = input.maxConcurrent ?? group.members.length;
       const task = await tx.task.create({
         data: {
