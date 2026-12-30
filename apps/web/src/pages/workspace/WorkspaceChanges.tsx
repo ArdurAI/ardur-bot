@@ -87,20 +87,16 @@ export function WorkspaceChanges({
           </div>
         </>
       ) : (
-        <>
-          {!history.items.length && !history.more && !error ? (
-            <p className="p-4 text-sm text-muted-foreground">{t`No changes to show`}</p>
-          ) : null}
-          <Changes
-            label={t`Recorded changes`}
-            items={history.items}
-            more={history.more}
-            onOpen={(change) =>
-              void open({ changeId: change.id, ...todayRange(new Date(change.createdAt)) })
-            }
-            onError={onError}
-          />
-        </>
+        <Changes
+          label={t`Recorded changes`}
+          items={history.items}
+          more={history.more}
+          loaded={history.loaded && !error}
+          onOpen={(change) =>
+            void open({ changeId: change.id, ...todayRange(new Date(change.createdAt)) })
+          }
+          onError={onError}
+        />
       )}
     </div>
   );

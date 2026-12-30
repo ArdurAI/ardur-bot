@@ -136,6 +136,7 @@ export function useChanges(
   return {
     items: mergeChanges(state.items, state.retained),
     more: state.cursor ? more : undefined,
+    loaded: state.headCursor !== undefined,
   };
 }
 
@@ -147,12 +148,15 @@ function mergeChanges(first: IdeChange[], rest: IdeChange[]) {
 export function Changes({
   items,
   more,
+  loaded,
   onOpen,
   onError,
   label,
 }: {
   items: IdeChange[];
   more?: () => Promise<void>;
+  /** The list has been read, so an empty one means that there is nothing. */
+  loaded: boolean;
   onOpen(change: IdeChange): void;
   onError(error: unknown): void;
   label?: string;
@@ -160,6 +164,9 @@ export function Changes({
   const { t } = useLingui();
   return (
     <section className="h-full overflow-auto p-2" aria-label={label ?? t`Changes`}>
+      {loaded && !items.length && !more ? (
+        <p className="p-2 text-sm text-muted-foreground">{t`No changes to show`}</p>
+      ) : null}
       {items.map((change) => (
         <Button
           variant="ghost"
