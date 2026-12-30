@@ -35,7 +35,23 @@ import { PiAgentRuntime } from "./pi-runtime.js";
 
 describe("Pi runtime errors", () => {
   it.each([
-    ["WebSocket closed 1006", "other"],
+    ["WebSocket closed 1009 message too big", "other"],
+    ["WebSocket closed 1006", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    ["WebSocket stream closed before response.completed", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    ["Stream ended without finish_reason", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    ["Anthropic stream ended before message_stop", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    ["Google Vertex stream ended without a finish reason", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    [
+      "Azure OpenAI Responses stream ended without a stop reason",
+      "other",
+      MODEL_CONNECTION_LOST_MESSAGE,
+    ],
+    [
+      "OpenAI Responses stream ended before a terminal response event",
+      "other",
+      MODEL_CONNECTION_LOST_MESSAGE,
+    ],
+    ["The video stream ended without a finish reason, said the page", "other"],
     ["Model gpt-5.3-codex-spark is not supported", "model-unavailable"],
     ["Rate limit exceeded", "rate-limit"],
     ["Connection error.", "other", MODEL_UNREACHABLE_MESSAGE],
