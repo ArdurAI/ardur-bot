@@ -136,7 +136,7 @@ function messagingDeps(
           where?: {
             id?: string;
             targetBotId?: string | { in: string[] };
-            status?: string;
+            status?: string | { in: string[] };
             OR?: Array<Record<string, string | { in: string[] }>>;
           };
         }) => {
@@ -148,7 +148,7 @@ function messagingDeps(
           if (!connection) return null;
           if (where?.id && connection.id !== where.id) return null;
           if (!matches(where?.targetBotId, connection.targetBotId)) return null;
-          if (where?.status && connection.status !== where.status) return null;
+          if (!matches(where?.status, connection.status)) return null;
           if (where?.OR) {
             const involved = where.OR.some(
               (cond) =>
@@ -622,6 +622,28 @@ describe("messaging.connections", () => {
       data: { status: "revoked" },
     });
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
+  });
+
+  it.each(["declined", "revoked"])("leaves a %s request as it is", async (status) => {
+    const { handler, actor, prisma } = messagingDeps({
+      connection: { id: "ac-no", requesterBotId: "bot-1", targetBotId: "bot-9", status },
+    });
+    const response = await call(handler, actor, "messaging/connections/revoke", {
+      connectionId: "ac-no",
+    });
+    expect(response.status).toBe(404);
+    expect(prisma.agentConnection.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("starts the pause of a no when a waiting request is taken back", async () => {
+    const { handler, actor, prisma } = messagingDeps({
+      connection: { id: "ac-w", requesterBotId: "bot-1", targetBotId: "bot-9", status: "pending" },
+    });
+    await call(handler, actor, "messaging/connections/revoke", { connectionId: "ac-w" });
+    expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
+      where: { id: "ac-w", status: "pending" },
+      data: { status: "declined" },
+    });
   });
 
   it("cancels a pending connect invite when revoking a re-requested connection", async () => {

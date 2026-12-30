@@ -6177,6 +6177,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? await deps.prisma.agentConnection.findFirst({
                 where: {
                   id: input.connectionId,
+                  // An answered "no" stays as it is, or ending it would end its pause too.
+                  status: { in: ["approved", "pending"] },
                   OR: [{ requesterBotId: { in: botIds } }, { targetBotId: { in: botIds } }],
                 },
               })
@@ -6191,7 +6193,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await deps.prisma.$transaction(async (tx) => {
             const { count } = await tx.agentConnection.updateMany({
               where: { id: connection.id, status: connection.status },
-              data: { status: "revoked" },
+              // A request that is taken back starts the same pause as a "no", so that asking and
+              // taking back cannot send one invitation after another.
+              data: { status: connection.status === "pending" ? "declined" : "revoked" },
             });
             if (count === 0) throw new ORPCError("NOT_FOUND");
             // Two bots can each have asked the other. Ending the connection ends both, or they

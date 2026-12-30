@@ -107,7 +107,8 @@ export async function connectAgent(
   ) {
     return {
       ok: false,
-      error: "the owner of that agent said no; you can ask again one day after that answer",
+      error:
+        "the last request to that agent was declined or taken back; you can ask again one day after that",
     };
   }
 

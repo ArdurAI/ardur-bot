@@ -339,7 +339,7 @@ describe("one connection for two bots", () => {
     const declined = from("bot-1", "bot-2", "declined");
     expect(await connect(declined)).toEqual({
       ok: false,
-      error: expect.stringMatching(/said no/),
+      error: expect.stringMatching(/declined or taken back/),
     });
     expect(declined.outboundRows).toHaveLength(0);
     // The one who said no may still ask.
