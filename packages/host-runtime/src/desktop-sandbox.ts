@@ -1083,6 +1083,10 @@ function runCommand(
         cwd,
         env,
         shell: false,
+        // Nobody can type into a command. An open pipe would keep a command that reads its input
+        // (cat, or rg without a path) waiting until the time limit. Bash also takes such a pipe for
+        // a remote login and runs the person's .bashrc before every command.
+        stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
         detached: process.platform !== "win32",
       });
