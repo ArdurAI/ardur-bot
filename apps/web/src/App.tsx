@@ -11,6 +11,7 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
+import { onUnauthorized } from "./lib/rpc";
 import type { SessionGate } from "./lib/session-gate";
 import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
@@ -84,6 +85,21 @@ function SessionApp() {
       publishDockWaitingCount(0);
     }
   }, [gate]);
+
+  // Look at once when the server refuses a sign-in, instead of saying "try again" until the next
+  // regular look. Only the answer to this look decides whether the person is signed out.
+  const refetchRef = useRef(session.refetch);
+  refetchRef.current = session.refetch;
+  useEffect(() => {
+    let looking = false;
+    return onUnauthorized(() => {
+      if (looking) return;
+      looking = true;
+      void refetchRef.current().finally(() => {
+        looking = false;
+      });
+    });
+  }, []);
 
   useLayoutEffect(() => {
     if (session.isPending) return;
