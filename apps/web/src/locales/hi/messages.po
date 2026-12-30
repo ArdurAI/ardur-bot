@@ -965,6 +965,10 @@ msgstr "इस टूल को हमेशा अनुमति दें"
 msgid "Always allowed"
 msgstr "हमेशा अनुमत"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "किसी और का एजेंट"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""

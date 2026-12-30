@@ -125,7 +125,18 @@ function createDeps(
       ),
     },
     agentConnection: {
-      findUnique: vi.fn(async () => connection),
+      findUnique: vi.fn(
+        async ({
+          where: { requesterBotId_targetBotId: pair },
+        }: {
+          where: { requesterBotId_targetBotId: { requesterBotId: string; targetBotId: string } };
+        }) =>
+          connection &&
+          connection.requesterBotId === pair.requesterBotId &&
+          connection.targetBotId === pair.targetBotId
+            ? connection
+            : null,
+      ),
       findFirst: vi.fn(async ({ where }: { where?: { status?: string } }) => {
         if (where?.status === "approved") {
           return connection && (connection as { status?: string }).status === "approved"
@@ -226,12 +237,16 @@ describe("connectAgent", () => {
     deps.prisma.agentConnection.create = vi.fn(async () => {
       throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
     }) as unknown as typeof deps.prisma.agentConnection.create;
-    deps.prisma.agentConnection.findUnique = vi.fn().mockResolvedValueOnce(null).mockResolvedValue({
-      id: "ac-1",
-      requesterBotId: "bot-1",
-      targetBotId: "bot-2",
-      status: "pending",
-    }) as unknown as typeof deps.prisma.agentConnection.findUnique;
+    deps.prisma.agentConnection.findUnique = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({
+        id: "ac-1",
+        requesterBotId: "bot-1",
+        targetBotId: "bot-2",
+        status: "pending",
+      }) as unknown as typeof deps.prisma.agentConnection.findUnique;
 
     const result = await connectAgent(deps, run, sender, { address: "+15552222222" });
 
@@ -252,7 +267,13 @@ describe("connectAgent", () => {
     );
 
     const declined = createDeps({
-      connection: { id: "ac-1", requesterBotId: "bot-1", targetBotId: "bot-2", status: "declined" },
+      connection: {
+        id: "ac-1",
+        requesterBotId: "bot-1",
+        targetBotId: "bot-2",
+        status: "declined",
+        updatedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      },
     });
     const reinvite = await connectAgent(declined, run, sender, { address: "+15552222222" });
     expect(reinvite).toEqual(expect.objectContaining({ ok: true, status: "pending" }));
@@ -274,7 +295,13 @@ describe("connectAgent", () => {
 
   it("does not reopen a connection when the locked row is already revoked", async () => {
     const deps = createDeps({
-      connection: { id: "ac-1", requesterBotId: "bot-1", targetBotId: "bot-2", status: "declined" },
+      connection: {
+        id: "ac-1",
+        requesterBotId: "bot-1",
+        targetBotId: "bot-2",
+        status: "declined",
+        updatedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      },
       connectionRevokedInsideTx: true,
     });
 
@@ -283,6 +310,40 @@ describe("connectAgent", () => {
     expect(result).toEqual({ ok: false, error: "connection changed; try again" });
     expect(deps.outboundRows).toHaveLength(0);
     expect(deps.prisma.agentConnection.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("one connection for two bots", () => {
+  const from = (requesterBotId: string, targetBotId: string, status: string) =>
+    createDeps({
+      connection: { id: "ac-1", requesterBotId, targetBotId, status, updatedAt: new Date() },
+    });
+  const connect = (deps: ReturnType<typeof createDeps>) =>
+    connectAgent(deps, run, sender, { address: "+15552222222" });
+
+  it("uses the connection the other bot opened instead of adding a second one", async () => {
+    const approved = from("bot-2", "bot-1", "approved");
+    expect(await connect(approved)).toEqual({ ok: true, status: "approved" });
+    const pending = from("bot-2", "bot-1", "pending");
+    expect(await connect(pending)).toEqual({
+      ok: false,
+      error: expect.stringMatching(/already asked to connect with you/),
+    });
+    for (const deps of [approved, pending]) {
+      expect(deps.prisma.agentConnection.create).not.toHaveBeenCalled();
+      expect(deps.outboundRows).toHaveLength(0);
+    }
+  });
+
+  it("does not ask somebody again on the day they said no", async () => {
+    const declined = from("bot-1", "bot-2", "declined");
+    expect(await connect(declined)).toEqual({
+      ok: false,
+      error: expect.stringMatching(/said no/),
+    });
+    expect(declined.outboundRows).toHaveLength(0);
+    // The one who said no may still ask.
+    expect(await connect(from("bot-2", "bot-1", "declined"))).toMatchObject({ status: "pending" });
   });
 });
 

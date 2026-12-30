@@ -6194,6 +6194,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               data: { status: "revoked" },
             });
             if (count === 0) throw new ORPCError("NOT_FOUND");
+            // Two bots can each have asked the other. Ending the connection ends both, or they
+            // could still write to each other over the second one.
+            await tx.agentConnection.updateMany({
+              where: {
+                requesterBotId: connection.targetBotId,
+                targetBotId: connection.requesterBotId,
+                status: { in: ["approved", "pending"] },
+              },
+              data: { status: "revoked" },
+            });
             // Cancel undelivered invites, including rows the drain already
             // claimed (status sent, no providerHandle yet). Connect-invite
             // delivery holds this connection row FOR UPDATE through
@@ -6201,7 +6211,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             // deletes the claim before send starts.
             await tx.messagingOutbound.deleteMany({
               where: {
-                idempotencyKey: `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                idempotencyKey: {
+                  in: [
+                    `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                    `connect:${connection.targetBotId}:${connection.requesterBotId}`,
+                  ],
+                },
                 OR: [{ status: "pending" }, { status: "sent", providerHandle: null }],
               },
             });

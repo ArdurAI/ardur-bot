@@ -216,15 +216,19 @@ function messagingDeps(
         where,
       }: {
         where: {
-          idempotencyKey?: string;
+          idempotencyKey?: string | { in: string[] };
           status?: string;
           OR?: Array<{ status?: string; providerHandle?: null }>;
         };
       }) => {
+        const keys =
+          typeof where.idempotencyKey === "string"
+            ? [where.idempotencyKey]
+            : where.idempotencyKey?.in;
         let count = 0;
         for (let i = outboundRows.length - 1; i >= 0; i -= 1) {
           const row = outboundRows[i]!;
-          if (where.idempotencyKey && row.idempotencyKey !== where.idempotencyKey) continue;
+          if (keys && !keys.includes(String(row.idempotencyKey))) continue;
           if (where.status && row.status !== where.status) continue;
           if (where.OR) {
             const matches = where.OR.some((clause) => {
@@ -608,6 +612,15 @@ describe("messaging.connections", () => {
         data: { status: "revoked" },
       }),
     );
+    // A second connection in the other direction ends with it.
+    expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
+      where: {
+        requesterBotId: "bot-9",
+        targetBotId: "bot-1",
+        status: { in: ["approved", "pending"] },
+      },
+      data: { status: "revoked" },
+    });
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
   });
 
@@ -634,7 +647,7 @@ describe("messaging.connections", () => {
 
     expect(prisma.messagingOutbound.deleteMany).toHaveBeenCalledWith({
       where: {
-        idempotencyKey: "connect:bot-1:bot-9",
+        idempotencyKey: { in: ["connect:bot-1:bot-9", "connect:bot-9:bot-1"] },
         OR: [{ status: "pending" }, { status: "sent", providerHandle: null }],
       },
     });
@@ -724,7 +737,7 @@ describe("messaging.connections", () => {
       connectionId: "ac-5",
     });
 
-    expect(order).toEqual(["tx-start", "update", "delete", "tx-end"]);
+    expect(order).toEqual(["tx-start", "update", "update", "delete", "tx-end"]);
     expect(outboundRows).toEqual([]);
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
   });

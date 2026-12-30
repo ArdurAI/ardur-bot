@@ -86,6 +86,30 @@ export async function connectAgent(
   if (existing?.status === "pending") {
     return { ok: true, status: "pending" };
   }
+  // The other bot may have asked first. One connection serves both directions; a second one would
+  // stay open when an owner ends the first.
+  const reverse = await deps.prisma.agentConnection.findUnique({
+    where: {
+      requesterBotId_targetBotId: { requesterBotId: target.id, targetBotId: sender.id },
+    },
+  });
+  if (reverse?.status === "approved") return { ok: true, status: "approved" };
+  if (reverse?.status === "pending") {
+    return {
+      ok: false,
+      error:
+        "this agent has already asked to connect with you; your user can answer that request, or use respond_agent_connection on their instruction",
+    };
+  }
+  if (
+    existing?.status === "declined" &&
+    Date.now() - existing.updatedAt.getTime() < DECLINED_PAUSE_MS
+  ) {
+    return {
+      ok: false,
+      error: "the owner of that agent said no; you can ask again one day after that answer",
+    };
+  }
 
   const requesterFirst = await ownerFirstName(deps.prisma, requesterIdentity.userId);
 
@@ -404,6 +428,9 @@ export async function messageConnectedAgent(
     note: `Sent to ${target.name}. Delivery is async; a reply wakes you later as a new message.`,
   };
 }
+
+/** A NO holds for a day, so that a bot cannot keep asking the same person. */
+const DECLINED_PAUSE_MS = 24 * 60 * 60 * 1000;
 
 async function ownerFirstName(prisma: Pick<PrismaClient, "user">, userId: string) {
   const owner = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
