@@ -98,3 +98,28 @@ it("opens a page by itself when the server is back", async () => {
   expect(reload).not.toHaveBeenCalled();
   await act(async () => root.unmount());
 });
+
+it("does not ask for a page without a connection, unless the server is on this computer", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { lazy } = await import("./preload-recovery");
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  const load = vi.fn(async () => ({ default: () => "tea" }));
+  const open = (key: string) =>
+    act(async () =>
+      root.render(createElement(Suspense, { key, fallback: "wait" }, createElement(lazy(load)))),
+    );
+  answer.mockRejectedValue(new TypeError("Failed to fetch"));
+  await open("away");
+  expect(node.textContent).toBe("wait");
+  expect(load).not.toHaveBeenCalled();
+  answer.mockResolvedValue(new Response());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+  expect(node.textContent).toBe("tea");
+
+  await open("local");
+  expect(node.textContent).toBe("tea");
+  expect(load).toHaveBeenCalledTimes(2);
+  await act(async () => root.unmount());
+  vi.restoreAllMocks();
+});

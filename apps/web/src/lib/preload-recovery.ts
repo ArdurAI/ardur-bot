@@ -97,6 +97,9 @@ function serverReturns(): Promise<void> {
  */
 export const lazy: typeof reactLazy = (load) =>
   reactLazy(async () => {
+    // Chromium before 156 never asks again for a file that failed, so do not even try without a
+    // connection. A server on this computer answers without one.
+    if (!navigator.onLine && !(await serverAnswers())) await serverReturns();
     for (;;) {
       try {
         return await load();
