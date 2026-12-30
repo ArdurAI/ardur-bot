@@ -68,3 +68,16 @@ it("says nothing about a path outside the bot's folder", async () => {
     expect(await fileToolProblem(sandbox, computer, path, path, "file", context)).toBeNull();
   expect(list).not.toHaveBeenCalled();
 });
+
+it("does not guess what a backslash means", async () => {
+  const { sandbox, computer } = await computerWith("tea/green.txt");
+  expect(
+    await fileToolProblem(sandbox, computer, "C:\\tea", "C:\\tea", "file", context),
+  ).toBeNull();
+  vi.spyOn(sandbox, "listFiles").mockResolvedValue([
+    { path: "C:\\tea\\cups", kind: "dir", size: 0 },
+  ]);
+  expect(
+    await fileToolProblem(sandbox, computer, "C:/tea/cups", "C:/tea/cups", "file", context),
+  ).toBeNull();
+});

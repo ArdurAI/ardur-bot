@@ -21,6 +21,8 @@ export async function fileToolProblem(
   if (context.signal.aborted) return null;
   // A path that leads out of the bot's folder was refused; whether it exists is not said.
   if (storedPath.split(/[\\/]/u).includes("..")) return null;
+  // A backslash separates folders on one computer and belongs to the name on another.
+  if (storedPath.includes("\\")) return null;
   const path = storedPath.replace(/\/+$/u, "");
   const cut = path.lastIndexOf("/");
   const name = path.slice(cut + 1).normalize("NFC");
@@ -41,6 +43,7 @@ export async function fileToolProblem(
       ? missing
       : null;
   }
+  if (entries.some((item) => item.path.includes("\\"))) return null;
   const entry = entries.find(
     (item) => item.path.slice(item.path.lastIndexOf("/") + 1).normalize("NFC") === name,
   );
