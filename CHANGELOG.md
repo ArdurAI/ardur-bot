@@ -241,6 +241,12 @@ request numbers are in brackets.
   own, for example a home folder kept in Git, and a bot's Git commands no longer reach it. If yours
   is one, `git worktree list` there shows copies an earlier version made: their path contains
   `desktop-computers` and `tasks`. `git worktree remove <path>` removes one (#586).
+- In the same way, a bot on Codex no longer takes an `AGENTS.md` above its computer's folder into
+  its instructions (#589).
+- Text that you wrote and did not send stays with its chat when you open another one, on the web,
+  on the desktop and on the phone, until you close the app. A message that could not be sent goes
+  back to its own chat. Before, both were lost. Attached files still have to be added again (#588).
+- "Run now" for the learning check shows the result as soon as the check ends (#590).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
