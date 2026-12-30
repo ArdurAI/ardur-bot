@@ -4183,7 +4183,7 @@ export function ShellPage({
           ) : null}
           {active || activeGroup ? (
             <Composer
-              key={inGroup ? `group:${groupId}` : `bot:${active?.id}`}
+              key={composerDraftKey(userId, inGroup ? groupId : active?.id)}
               draftKey={composerDraftKey(userId, inGroup ? groupId : active?.id)}
               comparisonBotId={!inGroup && bots.length >= 2 ? active?.id : undefined}
               groupRecipients={
