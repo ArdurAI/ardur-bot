@@ -187,7 +187,7 @@ export function hostProbe(
       });
       if (captureOutput)
         child.stderr.on("data", (chunk: Buffer) => {
-          if (errorOutput.length < 4096) errorOutput += chunk.toString("utf8").slice(0, 4096);
+          errorOutput = (errorOutput + chunk.toString("utf8")).slice(0, 4096);
         });
     }
     timer = setTimeout(() => stop("timeout"), timeoutMs);

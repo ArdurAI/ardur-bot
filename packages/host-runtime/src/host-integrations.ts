@@ -61,7 +61,7 @@ export function parseHostIdentity(
 /** What the command-line tools say without a valid sign-in. Most of them exit with an error then. */
 const SIGNED_OUT: Partial<Record<HostIntegrationId, RegExp>> = {
   gitlab: /No token found|invalid_grant|\b401\b/i,
-  aws: /Unable to locate credentials|ExpiredToken|InvalidClientTokenId|aws sso login/i,
+  aws: /Unable to locate credentials|ExpiredToken|InvalidClientTokenId|aws sso login|Error loading SSO Token|Token has expired/i,
   azure: /az login/i,
   kubernetes: /current-context is not set/i,
 };
