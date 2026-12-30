@@ -2632,6 +2632,10 @@ msgstr ""
 msgid "Container"
 msgstr "Контейнер"
 
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr ""
+
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
@@ -5705,6 +5709,10 @@ msgstr "Задача Linear"
 msgid "Link a chat app"
 msgstr "Связать приложение чата"
 
+#: src/pages/board/Board.tsx
+msgid "Linked items"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -7234,6 +7242,10 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "Приостановить"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr ""
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"
