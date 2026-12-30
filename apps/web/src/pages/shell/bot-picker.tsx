@@ -20,6 +20,19 @@ function focusWithKeyboard(input: HTMLInputElement | null) {
   if (input && window.matchMedia?.("(pointer: fine)").matches) input.focus();
 }
 
+function matchingBots(bots: Bot[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return bots;
+  return bots.filter(
+    (bot) => bot.name.toLowerCase().includes(needle) || bot.title.toLowerCase().includes(needle),
+  );
+}
+
+function matchesCreateBot(query: string) {
+  const parts = query.trim().toLowerCase().split(/\s+/);
+  return parts.every((part) => "create new bot".includes(part));
+}
+
 export function BotCreatePicker({
   bots,
   onCreateBot,
@@ -39,22 +52,22 @@ export function BotCreatePicker({
 }) {
   const { t } = useLingui();
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const matched = useMemo(() => {
-    if (!needle) return bots;
-    return bots.filter(
-      (bot) => bot.name.toLowerCase().includes(needle) || bot.title.toLowerCase().includes(needle),
-    );
-  }, [bots, needle]);
-  const showCreate =
-    !needle ||
-    "create new bot".includes(needle) ||
-    needle.split(/\s+/).every((part) => "create new bot".includes(part));
+  const [selected, setSelected] = useState("create-new-bot");
+  const matched = useMemo(() => matchingBots(bots, query), [bots, query]);
+  const showCreate = matchesCreateBot(query);
+  const search = (next: string) => {
+    setQuery(next);
+    // Enter opens the first match, and does nothing when there is none.
+    const first = next.trim() ? matchingBots(bots, next)[0]?.id : undefined;
+    setSelected(first ?? (matchesCreateBot(next) ? "create-new-bot" : ""));
+  };
 
   return (
     // The search field is inside the list component, so the arrow keys and Enter work from it.
     <Command
       shouldFilter={false}
+      value={selected}
+      onValueChange={setSelected}
       data-testid="bot-create-picker"
       className="w-[min(320px,calc(100vw-2rem))] rounded-none! border-0 bg-transparent p-0"
     >
@@ -65,7 +78,7 @@ export function BotCreatePicker({
         <input
           ref={focusWithKeyboard}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => search(event.target.value)}
           placeholder={t`Search`}
           aria-label={t`Search`}
           className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
@@ -87,7 +100,7 @@ export function BotCreatePicker({
           {/* Only the bots scroll, so the entries below them never drop out of sight. The height
                 ends in the middle of a row to show that there is more. */}
           <div data-testid="picker-bots" className="max-h-[min(14rem,35dvh)] overflow-y-auto">
-            {needle && matched.length === 0 ? (
+            {query.trim() && matched.length === 0 ? (
               <p role="status" className="px-2 py-1.5 text-[13px] text-muted-foreground">
                 <Trans>No bots match</Trans>
               </p>
