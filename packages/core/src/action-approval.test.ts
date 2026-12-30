@@ -101,12 +101,13 @@ describe("unattendedTriggerToolRequiresApproval", () => {
   it("lets a run started by another person's bot read and answer, but not change anything", () => {
     const asks = (name: string, viaConnector = false) =>
       unattendedTriggerToolRequiresApproval(CONNECTED_AGENT_TRIGGER, name, viaConnector);
-    for (const name of ["message_agent", "ask_user", "read_file", "web_search", "run_subagent"])
+    for (const name of ["ask_user", "read_file", "web_search", "run_subagent"])
       expect(asks(name)).toBe(false);
     for (const name of [
       "shell",
       "write_file",
       "message_bot",
+      "message_agent",
       "schedule_create",
       "spawn_bot",
       "remember",

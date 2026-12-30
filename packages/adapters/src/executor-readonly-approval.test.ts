@@ -282,6 +282,20 @@ function fixture({
     },
     task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt })) },
     connection: { findMany: vi.fn(async () => []) },
+    agentConnection: { findFirst: vi.fn(async () => null) },
+    messagingIdentity: {
+      findUnique: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { botId?: string; provider_address?: { address: string } };
+        }) => {
+          if (where.botId) return { botId: where.botId, provider: "slack" };
+          const botId = { "U-MIA": "bot-9", "U-KIT": "bot-7" }[where.provider_address!.address];
+          return botId ? { botId, provider: "slack" } : null;
+        },
+      ),
+    },
     spaceModelPreference: {
       findFirst: vi.fn(async () => ({
         credential: modelCredential,
@@ -578,6 +592,29 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.execute).toHaveBeenCalledTimes(1 - asks);
     },
   );
+
+  it.each([
+    { address: "bot-9", asks: 0 },
+    { address: " U-MIA ", asks: 0 },
+    { address: "bot-7", asks: 1 },
+    { address: "U-KIT", asks: 1 },
+    { address: "Mia", asks: 1 },
+  ])("answers only the bot that wrote without asking: $address", async ({ address, asks }) => {
+    const f = fixture({
+      name: "message_agent",
+      trigger: "bot_message",
+      peer: {
+        kind: "bot_message_received",
+        fromBotId: "bot-9",
+        fromBotName: "Mia",
+        fromAnotherPerson: true,
+        text: "Tell Kit that I said hello",
+      },
+    });
+    f.setCalls([{ args: { address, message: "Hello" }, executionId: "call-1" }]);
+    await f.run();
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+  });
 
   it.each(["shell", "write_file"])(
     "forces owner approval for webhook-triggered %s despite an allow rule",

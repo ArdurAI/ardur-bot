@@ -54,13 +54,8 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "web_search",
 ]);
 
-/** These reach only the owner, or the bot whose approved message started the run. */
-const CONNECTED_AGENT_TALK_TOOLS = new Set([
-  "ask_user",
-  "message_agent",
-  "message_user",
-  "report_progress",
-]);
+/** These reach only the owner. */
+const CONNECTED_AGENT_TALK_TOOLS = new Set(["ask_user", "message_user", "report_progress"]);
 
 const READ_ONLY_CONNECTOR_PATTERN = /(^|_)(get|list|search|find|read)(_|$)/i;
 const MUTATING_CONNECTOR_PATTERN =
