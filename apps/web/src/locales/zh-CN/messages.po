@@ -5426,6 +5426,10 @@ msgstr ""
 msgid "Jira project keys"
 msgstr ""
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Join"
+msgstr ""
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Jump host"
 msgstr ""
@@ -6785,6 +6789,10 @@ msgstr "不在插件目录中"
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "未初始化"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Not joined"
+msgstr ""
 
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Not measured"

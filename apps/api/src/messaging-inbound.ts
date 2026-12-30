@@ -378,7 +378,9 @@ async function applyOwnerCommand(
     if (!membership) return false;
     const { count } = await deps.prisma.messagingChannelMember.updateMany({
       where: { id: membership.id, status: "approved" },
-      data: { status: "left" },
+      // Not "left": the person is still in the group, so the next message there must not
+      // invite the bot again.
+      data: { status: "declined" },
     });
     // State changed under us (e.g. swept out and re-invited): treat the
     // text as a normal message rather than overwriting the newer state.
@@ -387,7 +389,7 @@ async function applyOwnerCommand(
       deps,
       identity,
       `command:leave:${membership.id}`,
-      "You've left the channel. Your agent will no longer post there. The group chat itself is unchanged.",
+      "You've left the channel. Your agent will no longer post there. The group chat itself is unchanged. To let your agent back in, open Messaging in Ardur and choose Join.",
     );
     return true;
   }
@@ -428,7 +430,7 @@ async function applyOwnerCommand(
         key,
         approved
           ? "You're in. Your agent will now see and reply to that group."
-          : "No problem, your agent will stay out of that group.",
+          : "No problem, your agent will stay out of that group. If you change your mind, open Messaging in Ardur and choose Join.",
       );
       return true;
     });
@@ -575,7 +577,8 @@ async function handleChannelEvent(
     else hasUnlinked = true;
   }
 
-  // Someone removed from the group must stop receiving its content.
+  // Someone removed from the group must stop receiving its content, and is asked again if they
+  // are added back, also after a NO.
   // A webhook without a participants roster says nothing about membership —
   // never sweep on partial data.
   if (event.participants.length > 0) {
@@ -583,7 +586,7 @@ async function handleChannelEvent(
       where: {
         channelId: channel.id,
         address: { notIn: participants },
-        status: { in: ["invited", "approved"] },
+        status: { in: ["invited", "approved", "declined"] },
       },
       data: { status: "left" },
     });
@@ -700,7 +703,7 @@ async function inviteMember(
       blocks: [
         {
           kind: "meta",
-          text: `You were added to the group chat "${name}". Reply YES in this conversation to join it with your agent.`,
+          text: `You were added to the group chat "${name}". To let your agent join, reply YES to the invitation in your chat app, or open Messaging here and choose Approve.`,
         },
       ],
     });

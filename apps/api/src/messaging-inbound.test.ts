@@ -740,7 +740,7 @@ describe("createMessagingInboundHandler owner commands", () => {
     expect(deps.prisma.messagingChannelMember.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "cm-2", status: "approved" },
-        data: { status: "left" },
+        data: { status: "declined" },
       }),
     );
     expect(deps.outboundRows[0]).toEqual(
@@ -1046,6 +1046,7 @@ describe("createMessagingInboundHandler channel routing", () => {
           address: expect.objectContaining({
             notIn: expect.arrayContaining(["+15551111111", "+15552222222"]),
           }),
+          status: { in: ["invited", "approved", "declined"] },
         }),
         data: { status: "left" },
       }),
@@ -1255,10 +1256,16 @@ describe("createMessagingInboundHandler approval-cycle notifications", () => {
     expect(member.status).toBe("invited");
     expect(inviteRows()).toHaveLength(1);
 
-    // The owner approves, then leaves again.
+    // The owner approves, then leaves with the agent. They are still in the group, so the
+    // next message there does not invite them again.
     member.status = "approved";
     await handle({ ...dmEvent, content: "LEAVE" });
-    expect(member.status).toBe("left");
+    expect(member.status).toBe("declined");
+    await handle(groupEvent);
+    expect(member.status).toBe("declined");
+
+    // Removed from the group and added back.
+    member.status = "left";
 
     // Second return: the stale invite row from the first cycle must not
     // suppress the new prompt.
