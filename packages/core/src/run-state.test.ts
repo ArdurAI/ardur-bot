@@ -40,8 +40,18 @@ describe("run state machine", () => {
 });
 
 describe("the run a person's message joins", () => {
-  const waitingWebhook = { id: "webhook", trigger: "webhook", outsideSource: null, status: "queued" };
-  const askingWebhook = { id: "webhook", trigger: "webhook", outsideSource: null, status: "waiting_input" };
+  const waitingWebhook = {
+    id: "webhook",
+    trigger: "webhook",
+    outsideSource: null,
+    status: "queued",
+  };
+  const askingWebhook = {
+    id: "webhook",
+    trigger: "webhook",
+    outsideSource: null,
+    status: "waiting_input",
+  };
   const working = { id: "working", trigger: "user", outsideSource: null, status: "running" };
   const next = { id: "next", trigger: "follow_up", outsideSource: null, status: "queued" };
 
