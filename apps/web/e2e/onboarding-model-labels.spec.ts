@@ -28,6 +28,9 @@ test("onboarding uses a searchable model picker without misleading latest labels
   });
 
   await expect(page.getByRole("combobox", { name: "Provider" })).toHaveCount(0);
+  // The model is named after OpenAI, but its key comes from OpenRouter.
+  await expect(page.getByText("Uses your OpenRouter API key.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "onboarding-model-key");
   await page.getByLabel("API key").fill("openrouter-only-key");
   await selectCatalogModel(page, "anthropic");
   await expect(page.getByLabel(/API key/)).toHaveValue("");
