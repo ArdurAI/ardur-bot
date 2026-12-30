@@ -122,6 +122,19 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<vo
   await deps.prisma.messagingOutbound.createMany({ data: rows, skipDuplicates: true });
 }
 
+/** An owner can leave a group at any time, and from then on their bot says nothing there. */
+async function ownerIsInGroup(
+  deps: Pick<MessagingDeliveryDeps, "prisma">,
+  identityId: string,
+  threadId: string,
+): Promise<boolean> {
+  const membership = await deps.prisma.messagingChannelMember.findFirst({
+    where: { identityId, status: "approved", channel: { threadId } },
+    select: { id: true },
+  });
+  return membership !== null;
+}
+
 /**
  * Channel runs post to the group with an attribution prefix, then fan the
  * post out internally to peer approved bots: context only by default, a
@@ -141,11 +154,7 @@ async function mirrorChannelRun(
   });
   if (!channel) return;
   // The owner may have left while the bot was answering. The answer stays in their own chat.
-  const membership = await deps.prisma.messagingChannelMember.findFirst({
-    where: { channelId: channel.id, identityId: identity.id, status: "approved" },
-    select: { id: true },
-  });
-  if (!membership) return;
+  if (!(await ownerIsInGroup(deps, identity.id, channel.threadId))) return;
   const owner = await deps.prisma.user.findUnique({
     where: { id: identity.userId },
     select: { name: true },
@@ -177,6 +186,8 @@ async function mirrorChannelRun(
     data: messages.map(({ message, text }) => ({
       idempotencyKey: `msg:${message.id}`,
       kind: "group",
+      // Whose answer it is, so the drain can check once more that they are still in the group.
+      identityId: identity.id,
       threadId: channel.threadId,
       body: `${fromLabel}: ${text}`,
       sourceMessageId: message.id,
@@ -184,6 +195,7 @@ async function mirrorChannelRun(
     skipDuplicates: true,
   });
 
+  if (!(await ownerIsInGroup(deps, identity.id, channel.threadId))) return;
   const hop = nextBotMessageHop(channelBlock.hop);
   const peers = await deps.prisma.messagingChannelMember.findMany({
     where: {
@@ -358,7 +370,11 @@ async function drain(deps: MessagingDeliveryDeps, context: AdapterContext): Prom
     if (claim.count === 0) continue;
     try {
       if (row.kind === "group" || row.kind === "intro") {
-        if (!row.threadId) {
+        const left =
+          row.threadId !== null &&
+          row.identityId !== null &&
+          !(await ownerIsInGroup(deps, row.identityId, row.threadId));
+        if (!row.threadId || left) {
           await deps.prisma.messagingOutbound.update({
             where: { id: row.id },
             data: { status: "failed" },

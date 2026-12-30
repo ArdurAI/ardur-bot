@@ -591,7 +591,8 @@ function createChannelDeps(
     transport?: string;
     peerBotName?: string | null;
     messages?: unknown[];
-    ownStatus?: string;
+    /** The owner's place in the group, asked again before every step. */
+    ownStatus?: () => string;
   } = {},
 ) {
   const text = overrides.text ?? "found it";
@@ -688,9 +689,9 @@ function createChannelDeps(
     },
     messagingChannelMember: {
       findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
-        where.channelId === "ch-1" &&
+        (where.channel as { threadId?: string })?.threadId === "sendblue:grp-1" &&
         where.identityId === "mi-1" &&
-        where.status === (overrides.ownStatus ?? "approved")
+        where.status === (overrides.ownStatus?.() ?? "approved")
           ? { id: "mm-1" }
           : null,
       ),
@@ -787,10 +788,29 @@ describe("deliverMessagingOutbound channel runs", () => {
   });
 
   it("does not post an answer in a group its owner has left meanwhile", async () => {
-    const deps = createChannelDeps({ text: "@Helper found it", ownStatus: "declined" });
+    const deps = createChannelDeps({ text: "@Helper found it", ownStatus: () => "declined" });
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.rows).toEqual([]);
     expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.contextMessages).toEqual([]);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not send an answer that was queued before its owner left", async () => {
+    const answers = ["approved", "approved", "declined"];
+    const deps = createChannelDeps({ ownStatus: () => answers.shift() ?? "declined" });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.rows).toEqual([expect.objectContaining({ kind: "group", status: "failed" })]);
+  });
+
+  it("does not hand the answer to the others' bots when its owner leaves meanwhile", async () => {
+    const answers = ["approved", "declined"];
+    const deps = createChannelDeps({
+      text: "@Helper found it",
+      ownStatus: () => answers.shift() ?? "declined",
+    });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.contextMessages).toEqual([]);
     expect(deps.sendUserMessage).not.toHaveBeenCalled();
   });
