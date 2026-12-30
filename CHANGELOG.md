@@ -262,6 +262,7 @@ request numbers are in brackets.
   appears by itself later. Before, the app could reload and lose unsent text, and in Safari's
   engine it could stay empty (#598).
 - The web app opens normally when the space you used last was deleted on another device (#599).
+- The server log no longer reports a failure each time a bot waits for your answer (#600).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
   not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
