@@ -9,7 +9,8 @@ import { integrationToolsNeedReview } from "@ardurbot/contracts";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
-import { errorMessage } from "../../../lib/orpc-action-message";
+import { mcpSignIn } from "../../../lib/mcp-sign-in";
+import { actionMessage, errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
 import { ToolPermissions } from "../manage/ToolPermissions";
 import { BotToolReview } from "./BotToolReview";
@@ -83,8 +84,13 @@ export function McpToolReview({
       setSpaceToolPolicies(latest?.spaceToolPolicies ?? {});
       setSavedPolicies(latest?.spaceToolPolicies ?? {});
       setManifest(review.manifest);
-    } catch {
-      if (revision === loadRevision.current) setError(t`Could not load or save tools.`);
+    } catch (cause) {
+      const servers = await rpc.mcp.servers.list().catch(() => []);
+      if (revision !== loadRevision.current) return;
+      const recorded = servers.find((entry) => entry.id === server.id)?.lastError;
+      setError(
+        mcpSignIn(recorded)?.sentence ?? actionMessage(cause, t`Could not load or save tools.`),
+      );
     }
   };
   useEffect(() => {

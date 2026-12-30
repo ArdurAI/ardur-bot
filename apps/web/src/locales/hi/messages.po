@@ -271,6 +271,10 @@ msgstr "{days} दिन पहले"
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "{total} में से {done} पूरे"
+
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
 msgstr ""
@@ -4211,7 +4215,7 @@ msgstr "पूर्ण होने की शर्तें (प्रति 
 msgid "Done: {title}"
 msgstr "पूर्ण: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
