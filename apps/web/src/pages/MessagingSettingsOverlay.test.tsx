@@ -59,7 +59,7 @@ it("describes groups and connections in words", async () => {
     "Cups Slack · Left · 3 people",
     "Pots Slack · Declined",
     "Dana's Assistant Waiting for your answerApproveDecline",
-    "Dana's Assistant Waiting for an answer",
+    "Another person's agent Waiting for an answer",
   ]);
 });
 

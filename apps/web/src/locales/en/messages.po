@@ -965,6 +965,10 @@ msgstr "Always allow this tool"
 msgid "Always allowed"
 msgstr "Always allowed"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "Another person's agent"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr "Another service"
