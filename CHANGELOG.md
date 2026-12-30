@@ -185,7 +185,10 @@ request numbers are in brackets.
 - Settings says "Needs sign-in on this computer" when the command-line tool of GitLab, AWS, Azure or
   Kubernetes has no sign-in, not "Could not check this computer." (#555).
 - The time next to a bot or group in the list is the time of its last message. Before, reordering the
-  list or changing a setting moved it (#557).
+  list or changing a setting moved it. A bot in another space no longer shows the text of a message
+  between bots (#557).
+- The selected row in the search window and in the list of "/" commands can be seen, and so can the
+  loading bars on the dashboard and in the sidebar (#558).
 - After the first question, a new bot no longer announces a check of connected apps that has no
   result. It says where apps can be connected (#556).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
