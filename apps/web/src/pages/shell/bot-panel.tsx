@@ -98,7 +98,7 @@ function ComputerModePicker({
           onPressedChange={(pressed) => {
             if (pressed) onChange(mode);
           }}
-          className="h-auto min-h-9 whitespace-normal capitalize aria-pressed:border-foreground/40 aria-pressed:text-foreground"
+          className="h-auto min-h-9 whitespace-normal aria-pressed:border-foreground/40 aria-pressed:text-foreground"
         >
           {mode === "team" ? <Trans>Shared with team</Trans> : <Trans>Only this bot</Trans>}
         </Toggle>
