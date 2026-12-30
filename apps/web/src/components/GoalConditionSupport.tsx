@@ -82,7 +82,7 @@ export function GoalConditionSupportChips({
               className="text-muted-foreground hover:text-foreground"
             >
               {proposed ? (
-                <span className="text-muted-foreground/70">
+                <span className="text-muted-foreground">
                   <Trans>Proposed</Trans>{" "}
                 </span>
               ) : null}

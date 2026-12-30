@@ -168,7 +168,7 @@ export function ExternalConversationSettings({
               <RotateCcw size={14} strokeWidth={1.8} />
             </button>
           ) : (
-            <span className="text-[11.5px] text-muted-foreground/70">
+            <span className="text-[11.5px] text-muted-foreground">
               <Trans>{bot.name} default</Trans>
             </span>
           )}
@@ -244,14 +244,14 @@ export function ExternalConversationSettings({
             })}
           </div>
         ) : (
-          <p className="mt-2 text-[12.5px] leading-5 text-muted-foreground/70">
+          <p className="mt-2 text-[12.5px] leading-5 text-muted-foreground">
             <Trans>Automated senders will appear after they post here.</Trans>
           </p>
         )}
       </div>
 
       {!effectiveListening ? (
-        <p className="mt-5 text-[12.5px] leading-5 text-muted-foreground/70">
+        <p className="mt-5 text-[12.5px] leading-5 text-muted-foreground">
           <Trans>{bot.name} will still respond to direct mentions.</Trans>
         </p>
       ) : null}

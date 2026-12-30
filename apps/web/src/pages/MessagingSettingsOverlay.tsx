@@ -136,7 +136,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
             <Trans>Chat apps</Trans>
           </h3>
           {status ? (
-            <p className="mt-3 text-[13px] text-muted-foreground/70">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               {status.providers.map(providerLabel).join(" · ")}
             </p>
           ) : null}
@@ -149,9 +149,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                 >
                   <span>
                     {providerLabel(identity.provider)} · {identity.address}{" "}
-                    <span className="text-[12px] text-muted-foreground/70">
-                      → {identity.botName}
-                    </span>
+                    <span className="text-[12px] text-muted-foreground">→ {identity.botName}</span>
                   </span>
                   <Button
                     variant="secondary"
@@ -214,7 +212,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
             <Trans>Channels</Trans>
           </h3>
           {channels.length === 0 ? (
-            <p className="mt-3 text-[13px] text-muted-foreground/70">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No group chats yet.</Trans>
             </p>
           ) : (
@@ -226,7 +224,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                 >
                   <span>
                     {channel.name ?? t`Group`}{" "}
-                    <span className="text-[12px] text-muted-foreground/70">
+                    <span className="text-[12px] text-muted-foreground">
                       {channelMeta(channel)}
                     </span>
                   </span>
@@ -285,7 +283,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
             <Trans>Agent connections</Trans>
           </h3>
           {connections.length === 0 ? (
-            <p className="mt-3 text-[13px] text-muted-foreground/70">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No agent connections yet.</Trans>
             </p>
           ) : (
@@ -297,7 +295,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                 >
                   <span>
                     {t`${connection.peerOwnerLabel}'s ${connection.peerBotName}`}{" "}
-                    <span className="text-[12px] text-muted-foreground/70">
+                    <span className="text-[12px] text-muted-foreground">
                       {connection.status === "pending" && connection.incoming
                         ? statusLabel.invited
                         : statusLabel[connection.status]}
@@ -360,7 +358,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
             <Trans>Team conversations</Trans>
           </h3>
           {externalConversations.length === 0 ? (
-            <p className="mt-3 text-[13px] text-muted-foreground/70">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No team conversations yet.</Trans>
             </p>
           ) : (
@@ -373,7 +371,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                     <div className="flex items-center justify-between gap-3">
                       <span className="min-w-0 truncate">
                         {conversation.displayName || t`External conversation`}
-                        <span className="ml-2 text-[12px] text-muted-foreground/70">
+                        <span className="ml-2 text-[12px] text-muted-foreground">
                           {providerLabel(conversation.provider)}
                         </span>
                       </span>

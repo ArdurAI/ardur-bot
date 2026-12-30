@@ -426,7 +426,7 @@ export function ModelSettingsOverlay({
             <DialogTitle className="text-2xl text-foreground">
               <Trans>Models</Trans>
             </DialogTitle>
-            <DialogDescription className="mt-1 text-[13.5px] text-muted-foreground/70">
+            <DialogDescription className="mt-1 text-[13.5px] text-muted-foreground">
               {description}
             </DialogDescription>
           </div>
@@ -437,13 +437,13 @@ export function ModelSettingsOverlay({
           </DialogClose>
         </DialogHeader>
       ) : (
-        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground/70 sm:px-8">{description}</p>
+        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground sm:px-8">{description}</p>
       )}
 
       <div
         className={`mx-6 rounded-xl border border-border px-4 py-3 sm:mx-8 ${embedded ? "mt-4" : "mt-5"}`}
       >
-        <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
+        <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground">
           <Trans>Active model</Trans>
         </div>
         <div className="mt-1 break-all text-[16px] text-foreground">
@@ -662,7 +662,7 @@ export function ModelSettingsOverlay({
               ) : null}
               {!isOpenAiCompatible ? (
                 <div className="mt-5 rounded-xl border border-border px-4 py-3">
-                  <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
+                  <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground">
                     <Trans>Personal credential</Trans>
                   </div>
                   <div className="mt-1 text-[15px] text-foreground">

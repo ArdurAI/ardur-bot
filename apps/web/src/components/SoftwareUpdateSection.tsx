@@ -255,7 +255,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
 function CheckSummary({ check }: { check: ServerUpdateCheck }) {
   if (check.status === "up-to-date") {
     return (
-      <p className="text-[12.5px] text-muted-foreground/80">
+      <p className="text-[12.5px] text-muted-foreground">
         <Trans>Up to date</Trans>
       </p>
     );

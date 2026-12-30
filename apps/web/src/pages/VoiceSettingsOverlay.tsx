@@ -228,7 +228,7 @@ export function VoiceSettingsOverlay({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] text-foreground">{entry.name}</span>
-                    <span className="mt-0.5 block text-[12px] text-muted-foreground/80 font-normal">
+                    <span className="mt-0.5 block text-[12px] text-muted-foreground font-normal">
                       {entry.transcribe ? (
                         <Trans>Speak + transcribe</Trans>
                       ) : (

@@ -253,7 +253,7 @@ export function BotModelChip({
           <span className="truncate">
             {label}
             {display === "change" && model.isDefault ? (
-              <span className="ms-1 text-muted-foreground/70">
+              <span className="ms-1 text-muted-foreground">
                 <Trans>default</Trans>
               </span>
             ) : null}

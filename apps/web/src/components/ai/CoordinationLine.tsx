@@ -216,7 +216,7 @@ export function CoordinationLine({
           {block.updates.map((update, index) => (
             <div
               key={index}
-              className="text-[13px] leading-[1.5] text-muted-foreground/80"
+              className="text-[13px] leading-[1.5] text-muted-foreground"
               dir="auto"
               data-testid="coordination-update"
             >
