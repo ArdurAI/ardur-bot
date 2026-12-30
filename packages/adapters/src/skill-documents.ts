@@ -292,18 +292,24 @@ export async function hydrateBuiltinSkills<T extends { name: string; content: st
   owner: SkillDocumentOwner,
   rows: T[],
 ): Promise<Array<T & { documentId?: string; activeRevision?: number }>> {
-  if (!service) return rows;
+  if (!service || !rows.length) return rows;
+  const reader = { ...owner, runId: undefined };
+  // One look at all documents, instead of one for every skill.
+  const { documents } = await service.exportBundle(skillDocumentContext(reader));
+  const stored = new Map(
+    documents.flatMap(({ id, revisions }) => {
+      const head = revisions.at(-1)!;
+      return head.scopeKey.kind === "user" && head.scopeKey.userId === owner.userId
+        ? [[head.path, { id, revision: head.revision }] as const]
+        : [];
+    }),
+  );
   const result = [];
   for (const row of rows) {
-    const head = await readSkillDocument(
-      service,
-      { ...owner, runId: undefined },
-      {
-        id: knowledgeHash(row.content),
-        content: row.content,
-      },
-      "builtin",
-    );
+    const id = knowledgeHash(row.content);
+    const head =
+      stored.get(`skills/builtin-${id}.md`) ??
+      (await readSkillDocument(service, reader, { id, content: row.content }, "builtin"));
     result.push({ ...row, documentId: head.id, activeRevision: head.revision });
   }
   return result;
