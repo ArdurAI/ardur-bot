@@ -105,7 +105,7 @@ export function installCustomizationIpc(options: {
         reader.releaseLock();
       }
       const text = Buffer.concat(chunks).toString("utf8");
-      if (!response.ok) throw requestError(response.status, text);
+      if (!response.ok) throw requestError(text);
       return JSON.parse(text).json;
     };
     const identity = (await request("extensions/context")) as { userId: string; spaceId: string };

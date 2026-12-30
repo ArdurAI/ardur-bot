@@ -1,22 +1,22 @@
 import { SERVER_REFUSAL } from "@ardurbot/contracts/desktop-errors";
+import { rpcErrorMessage } from "@ardurbot/core";
 
 /**
- * The error for a request that the server did not do. A refusal (4xx) carries the server's own
- * reason, such as what is wrong with a chosen folder, and is marked so that the page shows it as
- * it is. Any other failure has no reason for people.
+ * The error for a request that the server did not do. The server's own reason, such as what is
+ * wrong with a chosen folder, is marked so that the page shows it as it is. Any other failure has
+ * no reason for people.
  */
-export function requestError(status: number, body: string): Error {
-  if (status >= 400 && status < 500) {
-    try {
-      const reason: unknown = JSON.parse(body)?.json?.message;
-      if (typeof reason === "string" && reason) {
-        const refusal = new Error(reason);
-        refusal.name = SERVER_REFUSAL;
-        return refusal;
-      }
-    } catch {
-      // Not an answer of the server itself, such as a proxy's error page.
+export function requestError(body: string): Error {
+  try {
+    const { code, message } = JSON.parse(body).json;
+    const reason = typeof message === "string" ? rpcErrorMessage({ code, message }, "") : "";
+    if (reason) {
+      const refusal = new Error(reason);
+      refusal.name = SERVER_REFUSAL;
+      return refusal;
     }
+  } catch {
+    // Not an answer of the server itself, such as a proxy's error page.
   }
   return new Error("The request failed. Check the connection and try again.");
 }
