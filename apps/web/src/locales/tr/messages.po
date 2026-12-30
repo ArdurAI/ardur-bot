@@ -965,6 +965,10 @@ msgstr "Bu araca her zaman izin ver"
 msgid "Always allowed"
 msgstr "Her zaman izinli"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "Başka birinin ajanı"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""
@@ -6107,6 +6111,10 @@ msgstr ""
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "{peer} kaynağından mesaj"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "Başka birinin botundan mesaj: {peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."

@@ -965,6 +965,10 @@ msgstr "इस टूल को हमेशा अनुमति दें"
 msgid "Always allowed"
 msgstr "हमेशा अनुमत"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "किसी और का एजेंट"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""
@@ -6107,6 +6111,10 @@ msgstr ""
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "{peer} से संदेश"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "किसी दूसरे व्यक्ति के बॉट का संदेश: {peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."

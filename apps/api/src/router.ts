@@ -6171,6 +6171,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? await deps.prisma.agentConnection.findFirst({
                 where: {
                   id: input.connectionId,
+                  // An answered "no" stays as it is, or ending it would end its pause too.
+                  status: { in: ["approved", "pending"] },
                   OR: [{ requesterBotId: { in: botIds } }, { targetBotId: { in: botIds } }],
                 },
               })
@@ -6183,11 +6185,34 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           // a post-commit deleteMany would then wipe while leaving the row
           // pending with no approval prompt.
           await deps.prisma.$transaction(async (tx) => {
+            // Both owners can end the two rows of a pair at once, each starting with another row.
+            await tx.$queryRaw`
+              SELECT id FROM agent_connections
+              WHERE ("requesterBotId" = ${connection.requesterBotId} AND "targetBotId" = ${connection.targetBotId})
+                 OR ("requesterBotId" = ${connection.targetBotId} AND "targetBotId" = ${connection.requesterBotId})
+              ORDER BY id FOR UPDATE
+            `;
             const { count } = await tx.agentConnection.updateMany({
               where: { id: connection.id, status: connection.status },
-              data: { status: "revoked" },
+              // A request that is taken back starts the same pause as a "no", so that asking and
+              // taking back cannot send one invitation after another.
+              data: { status: connection.status === "pending" ? "declined" : "revoked" },
             });
             if (count === 0) throw new ORPCError("NOT_FOUND");
+            // Two bots can each have asked the other. Ending the connection ends both, or they
+            // could still write to each other over the second one.
+            for (const [status, ended] of [
+              ["approved", "revoked"],
+              ["pending", "declined"],
+            ] as const)
+              await tx.agentConnection.updateMany({
+                where: {
+                  requesterBotId: connection.targetBotId,
+                  targetBotId: connection.requesterBotId,
+                  status,
+                },
+                data: { status: ended },
+              });
             // Cancel undelivered invites, including rows the drain already
             // claimed (status sent, no providerHandle yet). Connect-invite
             // delivery holds this connection row FOR UPDATE through
@@ -6195,7 +6220,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             // deletes the claim before send starts.
             await tx.messagingOutbound.deleteMany({
               where: {
-                idempotencyKey: `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                idempotencyKey: {
+                  in: [
+                    `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                    `connect:${connection.targetBotId}:${connection.requesterBotId}`,
+                  ],
+                },
                 OR: [{ status: "pending" }, { status: "sent", providerHandle: null }],
               },
             });

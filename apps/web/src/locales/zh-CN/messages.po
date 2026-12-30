@@ -965,6 +965,10 @@ msgstr "始终允许此工具"
 msgid "Always allowed"
 msgstr "始终允许"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "其他人的智能体"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""
@@ -6107,6 +6111,10 @@ msgstr ""
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "来自 {peer} 的消息"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "来自他人机器人的消息：{peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."

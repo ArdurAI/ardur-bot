@@ -965,6 +965,10 @@ msgstr "이 도구 항상 허용"
 msgid "Always allowed"
 msgstr "항상 허용됨"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "다른 사람의 에이전트"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""
@@ -6107,6 +6111,10 @@ msgstr ""
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "{peer}의 메시지"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "다른 사람의 봇이 보낸 메시지: {peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."

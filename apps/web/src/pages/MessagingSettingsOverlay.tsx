@@ -294,7 +294,10 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                   className="flex items-center justify-between gap-3 text-[14px] text-foreground/75"
                 >
                   <span>
-                    {t`${connection.peerOwnerLabel}'s ${connection.peerBotName}`}{" "}
+                    {/* Who was asked stays hidden until they say yes. */}
+                    {!connection.incoming && connection.status !== "approved"
+                      ? t`Another person's agent`
+                      : t`${connection.peerOwnerLabel}'s ${connection.peerBotName}`}{" "}
                     <span className="text-[12px] text-muted-foreground">
                       {connection.status === "pending" && connection.incoming
                         ? statusLabel.invited

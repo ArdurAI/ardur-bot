@@ -188,3 +188,33 @@ it("loads a full peer conversation from the owning thread without allowing edits
     vi.unstubAllGlobals();
   }
 });
+
+it.each([
+  [undefined, "Message from Worker"],
+  [true, "Message from another person's bot: Worker"],
+])("names the sender of a received message, another person %s", async (fromAnotherPerson, text) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(PeerMessageReceipt, {
+          block: {
+            kind: "bot_message_received",
+            fromBotId: "worker",
+            fromBotName: "Worker",
+            fromAnotherPerson,
+            text: "Hello",
+          },
+          color: "gray",
+          actionProps: {},
+          onOpenPeer: vi.fn(),
+        }),
+      ),
+    );
+    expect(node.textContent).toBe(text);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

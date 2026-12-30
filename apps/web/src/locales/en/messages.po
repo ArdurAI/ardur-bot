@@ -965,6 +965,10 @@ msgstr "Always allow this tool"
 msgid "Always allowed"
 msgstr "Always allowed"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "Another person's agent"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr "Another service"
@@ -6107,6 +6111,10 @@ msgstr "Message event"
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "Message from {peer}"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "Message from another person's bot: {peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."

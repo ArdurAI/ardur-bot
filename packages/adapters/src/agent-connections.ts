@@ -86,6 +86,29 @@ export async function connectAgent(
   if (existing?.status === "pending") {
     return { ok: true, status: "pending" };
   }
+  // The other bot may have asked first. One connection serves both directions; a second one would
+  // stay open when an owner ends the first.
+  const reverse = await deps.prisma.agentConnection.findUnique({
+    where: {
+      requesterBotId_targetBotId: { requesterBotId: target.id, targetBotId: sender.id },
+    },
+  });
+  if (reverse?.status === "approved") return { ok: true, status: "approved" };
+  if (reverse?.status === "pending") {
+    return {
+      ok: false,
+      error:
+        "this agent has already asked to connect with you; your user can answer that request, or use respond_agent_connection on their instruction",
+    };
+  }
+  const pausedAfter = (row: { status: string; updatedAt: Date } | null | undefined) =>
+    row?.status === "declined" && Date.now() - row.updatedAt.getTime() < DECLINED_PAUSE_MS;
+  const paused = {
+    ok: false as const,
+    error:
+      "the last request to that agent was declined or taken back; you can ask again one day after that",
+  };
+  if (pausedAfter(existing)) return paused;
 
   const requesterFirst = await ownerFirstName(deps.prisma, requesterIdentity.userId);
 
@@ -98,8 +121,8 @@ export async function connectAgent(
   const claimConnection = () =>
     deps.prisma.$transaction(async (tx) => {
       if (existing) {
-        const locked = await tx.$queryRaw<Array<{ status: string }>>`
-          SELECT status FROM agent_connections WHERE id = ${existing.id} FOR UPDATE
+        const locked = await tx.$queryRaw<Array<{ status: string; updatedAt: Date }>>`
+          SELECT status, "updatedAt" FROM agent_connections WHERE id = ${existing.id} FOR UPDATE
         `;
         const status = locked[0]?.status;
         if (status === "approved" || status === "pending") {
@@ -107,6 +130,7 @@ export async function connectAgent(
         }
         // Only reopen the status we observed. A concurrent revoke of a declined
         // row would show up here as revoked and must win.
+        if (pausedAfter(locked[0])) return paused;
         if (status !== existing.status) {
           return { ok: false as const, error: "connection changed; try again" };
         }
@@ -194,6 +218,32 @@ export async function respondAgentConnection(
  * Mirror of messageBot across Spaces: the target is resolved through an
  * approved connection instead of the sender's Space roster.
  */
+/**
+ * Provider-scoped for the same reason as connect_agent: an address match on another platform
+ * could belong to someone else entirely. A bot that was written to knows the sender's bot id,
+ * not its owner's phone number; the approved connection decides either way.
+ */
+async function identityAt(prisma: PrismaClient, provider: string, address: string) {
+  return (
+    (await prisma.messagingIdentity.findUnique({
+      where: { provider_address: { provider, address } },
+    })) ?? (await prisma.messagingIdentity.findUnique({ where: { botId: address } }))
+  );
+}
+
+/** Whether `address` leads to `agentId`, so that an answer goes back to the bot that wrote. */
+export async function addressReachesAgent(
+  prisma: PrismaClient,
+  senderId: string,
+  address: unknown,
+  agentId: string,
+): Promise<boolean> {
+  if (typeof address !== "string" || !address.trim()) return false;
+  const sender = await prisma.messagingIdentity.findUnique({ where: { botId: senderId } });
+  if (!sender) return false;
+  return (await identityAt(prisma, sender.provider, address.trim()))?.botId === agentId;
+}
+
 export async function messageConnectedAgent(
   deps: AgentConnectionDeps,
   run: ConnectionRun,
@@ -212,14 +262,7 @@ export async function messageConnectedAgent(
     return { ok: false, error: "only chat-linked agents can use agent connections" };
   }
 
-  // Provider-scoped for the same reason as connect_agent: an address match
-  // on another platform could belong to someone else entirely.
-  // A bot that was written to knows the sender's bot id, not its owner's phone number; the
-  // approved connection below decides either way.
-  const targetIdentity =
-    (await deps.prisma.messagingIdentity.findUnique({
-      where: { provider_address: { provider: senderIdentity.provider, address } },
-    })) ?? (await deps.prisma.messagingIdentity.findUnique({ where: { botId: address } }));
+  const targetIdentity = await identityAt(deps.prisma, senderIdentity.provider, address);
   // One generic answer for unknown and unconnected addresses, mirroring
   // connect_agent: the tool must not enumerate registered addresses.
   if (!targetIdentity) return { ok: false, error: "no agent can be reached at that address" };
@@ -404,6 +447,9 @@ export async function messageConnectedAgent(
     note: `Sent to ${target.name}. Delivery is async; a reply wakes you later as a new message.`,
   };
 }
+
+/** A NO holds for a day, so that a bot cannot keep asking the same person. */
+const DECLINED_PAUSE_MS = 24 * 60 * 60 * 1000;
 
 async function ownerFirstName(prisma: Pick<PrismaClient, "user">, userId: string) {
   const owner = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
