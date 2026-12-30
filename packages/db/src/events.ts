@@ -569,23 +569,25 @@ export async function sendUserMessage(
         clientNonce: input.clientNonce,
       });
       const createRun = input.createRun !== false;
-      const firstBusy =
-        createRun && !input.allowParallelRun
-          ? await tx.run.findFirst({
-              where: {
-                threadId: input.threadId,
-                botId: input.botId,
-                status: {
-                  in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-                },
+      // A webhook never joins a run in progress: what may run without asking depends on what
+      // started a run, and a routine's history shows only runs of its own.
+      const joinsBusyRun = createRun && !input.allowParallelRun && input.trigger !== "webhook";
+      const firstBusy = joinsBusyRun
+        ? await tx.run.findFirst({
+            where: {
+              threadId: input.threadId,
+              botId: input.botId,
+              status: {
+                in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
               },
-              select: {
-                id: true,
-                taskId: true,
-                delegationId: true,
-              },
-            })
-          : null;
+            },
+            select: {
+              id: true,
+              taskId: true,
+              delegationId: true,
+            },
+          })
+        : null;
       let busy = firstBusy;
       if (firstBusy && (await isReadOnlyPeerRun(tx, firstBusy))) {
         busy = null;

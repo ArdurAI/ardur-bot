@@ -2327,6 +2327,53 @@ describe("sendUserMessage", () => {
       data: { messageId: "message-1", botId: "bot-1", userId: "user-1", runId: "run-0" },
     });
   });
+
+  it("gives a webhook its own run when the bot is busy", async () => {
+    const tx = {
+      $queryRaw: vi.fn(async () => [{ id: "bot-1" }]),
+      thread: {
+        update: vi
+          .fn()
+          .mockResolvedValueOnce({ nextMessageSeq: 5 })
+          .mockResolvedValueOnce({ nextEventSeq: 9 }),
+      },
+      message: { create: vi.fn().mockResolvedValue({ id: "message-1", seq: 4 }) },
+      steeringMessage: { create: vi.fn() },
+      task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
+      run: {
+        findFirst: vi.fn().mockResolvedValue({ id: "run-0", taskId: "task-0" }),
+        findUnique: vi.fn().mockResolvedValue({ status: "queued" }),
+        create: vi.fn().mockResolvedValue({ id: "run-1" }),
+      },
+      event: {
+        create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
+          ...event(data.seq),
+          type: data.type,
+        })),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    await expect(
+      sendUserMessage(prisma, {
+        spaceId: "workspace-1",
+        threadId: "thread-1",
+        botId: "bot-1",
+        userId: "user-1",
+        blocks: [{ kind: "text", text: "event" }],
+        prompt: "event",
+        trigger: "webhook",
+        routineId: "routine-1",
+      }),
+    ).resolves.toEqual({ messageId: "message-1", seq: 4, taskId: "task-1", runId: "run-1" });
+
+    expect(tx.run.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ trigger: "webhook", routineId: "routine-1" }),
+    });
+    expect(tx.steeringMessage.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("claimSteering", () => {
