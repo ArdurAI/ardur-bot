@@ -148,10 +148,14 @@ request numbers are in brackets.
   on request (#528).
 - A card that asks for your approval puts a plain question first, for example "Run this command?",
   and says when an event or another person's bot asked for it (#531).
+- When one of your bots passes such a request to another of your bots, the second bot asks you too
+  (#535).
 - The chat stays at its latest message after a click, when a panel opens, when the window gets
   smaller and when you send something. "Load earlier messages" keeps your place (#532).
 - When a comparison, a learning suggestion or a new goal is refused, the window says why. Before, it
-  only said to try again (#533, #534).
+  only said to try again (#533, #534, #537).
+- On a phone, the "Views" and "+" menus stay on the screen, and Safari no longer zooms into the page
+  when you tap a field (#536).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
   "Open computer" button for it, and the chat says when a message waits behind such a request (#529).
 - Messages about a bot's model say "model" instead of "pin", and the Devices page says clearly when
