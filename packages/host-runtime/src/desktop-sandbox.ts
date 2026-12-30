@@ -1074,6 +1074,7 @@ const BACKGROUND_OUTPUT_GRACE_MS = 1_000;
 
 /** Programs that finished commands left running, by process group, with their computer's folder. */
 const leftBehind = new Map<number, { home: string; env: NodeJS.ProcessEnv }>();
+let leftBehindCheck: ReturnType<typeof setInterval> | undefined;
 
 /** End the programs left on one computer or, when this process goes, on every computer. */
 function endLeftBehind(home?: string) {
@@ -1086,6 +1087,37 @@ function endLeftBehind(home?: string) {
 
 function endAllLeftBehind() {
   endLeftBehind();
+}
+
+/**
+ * Remember what a finished command left running. Its output says nothing about that: a server may
+ * write to a file, or close its output later. So the process group itself is asked.
+ */
+function ownLeftBehind(pid: number | undefined, home: string, env: NodeJS.ProcessEnv) {
+  if (!pid || !groupRuns(pid)) return;
+  leftBehind.set(pid, { home, env });
+  if (leftBehindCheck) return;
+  process.once("exit", endAllLeftBehind);
+  // A group that is gone must be forgotten soon: the system may give its number to another program.
+  leftBehindCheck = setInterval(() => {
+    for (const group of leftBehind.keys()) if (!groupRuns(group)) leftBehind.delete(group);
+    if (leftBehind.size) return;
+    clearInterval(leftBehindCheck);
+    leftBehindCheck = undefined;
+    process.off("exit", endAllLeftBehind);
+  }, 5_000);
+  leftBehindCheck.unref();
+}
+
+function groupRuns(pid: number) {
+  // Windows has no process groups to ask.
+  if (process.platform === "win32") return false;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return hasErrorCode(error, "EPERM");
+  }
 }
 
 /**
@@ -1186,22 +1218,14 @@ function runCommand(
         stderr.push(`Command stopped before completion (${signal ?? "unknown exit"}).`);
       finish({ stdout: stdout.value(), stderr: stderr.value(), code: code ?? 1 });
     };
-    child.on("close", (code, signal) => {
-      if (child.pid) leftBehind.delete(child.pid);
-      ended(code, signal);
-    });
+    child.on("close", ended);
     // A program that the command left in the background, such as a web server, keeps the output
     // open. The command itself is over, so its result does not wait for that program.
     child.on("exit", (code, signal) => {
       clearTimeout(timeout);
+      ownLeftBehind(child.pid, home, env);
       background = setTimeout(() => {
         ended(code, signal);
-        if (child.pid) {
-          leftBehind.set(child.pid, { home, env });
-          // Adding the same listener again would only pile up.
-          process.off("exit", endAllLeftBehind);
-          process.on("exit", endAllLeftBehind);
-        }
         drain(child.stdout);
         drain(child.stderr);
       }, BACKGROUND_OUTPUT_GRACE_MS);

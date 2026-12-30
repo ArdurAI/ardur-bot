@@ -137,13 +137,12 @@ it("ends a program left in the background with its computer, and is not kept bus
       userId: "user-1",
       signal: new AbortController().signal,
     };
-    const start = async (botId: string) => {
+    const start = async (botId: string, command: string) => {
       const computer = await sandbox.provision({ botId, homePath: "unused" }, context);
       let pid = "";
-      // Nothing is slower to read than a program that writes without end.
       for await (const event of sandbox.execute(
         computer,
-        { argv: ["bash", "-c", "yes >&2 & echo $!"], timeoutMs: 10_000 },
+        { argv: ["bash", "-c", `${command} & echo $!`], timeoutMs: 10_000 },
         context,
       ))
         if (event.type === "stdout") pid += event.data;
@@ -157,8 +156,9 @@ it("ends a program left in the background with its computer, and is not kept bus
         return false;
       }
     };
-    const first = await start("bot-1");
-    const second = await start("bot-2");
+    const first = await start("bot-1", "yes >&2");
+    // The usual way to start a server: nothing of it is left to read here.
+    const second = await start("bot-2", "sleep 60 > /dev/null 2>&1");
     expect([alive(first.pid), alive(second.pid)]).toEqual([true, true]);
 
     const before = process.cpuUsage();
