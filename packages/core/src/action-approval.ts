@@ -54,6 +54,14 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "web_search",
 ]);
 
+/** These reach only the owner, or the bot whose approved message started the run. */
+const CONNECTED_AGENT_TALK_TOOLS = new Set([
+  "ask_user",
+  "message_agent",
+  "message_user",
+  "report_progress",
+]);
+
 const READ_ONLY_CONNECTOR_PATTERN = /(^|_)(get|list|search|find|read)(_|$)/i;
 const MUTATING_CONNECTOR_PATTERN =
   /(^|_)(accept|add|approve|archive|assign|buy|cancel|charge|checkout|close|commit|copy|create|delete|deploy|disable|enable|execute|forward|grant|invite|link|mark|merge|modify|move|patch|pay|post|publish|purchase|put|register|reject|remove|rename|replace|reply|reset|revoke|run|schedule|send|set|share|start|stop|submit|subscribe|trigger|unassign|unlink|unsubscribe|update|upload|upsert|write)(_|$)/i;
@@ -98,13 +106,20 @@ export function toolRequiresExplicitApproval(toolName: string): boolean {
   return EXPLICIT_APPROVAL_BUILTIN_TOOLS.has(toolName);
 }
 
-/** External webhook runs may inspect state unattended, but side effects always need the owner. */
+/** Stands in for the trigger of a run that another person's bot started with a message. */
+export const CONNECTED_AGENT_TRIGGER = "agent_connection";
+
+/**
+ * Runs that somebody else can start, through a webhook or a connected bot, may inspect state
+ * unattended, but side effects always need the owner.
+ */
 export function unattendedTriggerToolRequiresApproval(
   trigger: string,
   toolName: string,
   viaConnector: boolean,
 ): boolean {
-  if (trigger !== "webhook") return false;
+  if (trigger !== "webhook" && trigger !== CONNECTED_AGENT_TRIGGER) return false;
+  if (trigger === CONNECTED_AGENT_TRIGGER && CONNECTED_AGENT_TALK_TOOLS.has(toolName)) return false;
   return viaConnector
     ? connectorToolRequiresApproval(toolName)
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);

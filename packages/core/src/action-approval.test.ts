@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ActionApprovalRule,
   applyJudgeDecision,
+  CONNECTED_AGENT_TRIGGER,
   connectorKindFromToolName,
   connectorToolRequiresApproval,
   isApprovalAskBlock,
@@ -94,6 +95,27 @@ describe("unattendedTriggerToolRequiresApproval", () => {
       true,
     );
     expect(unattendedTriggerToolRequiresApproval("user", "shell", false)).toBe(false);
+    expect(unattendedTriggerToolRequiresApproval("bot_message", "shell", false)).toBe(false);
+  });
+
+  it("lets a run started by another person's bot read and answer, but not change anything", () => {
+    const asks = (name: string, viaConnector = false) =>
+      unattendedTriggerToolRequiresApproval(CONNECTED_AGENT_TRIGGER, name, viaConnector);
+    for (const name of ["message_agent", "ask_user", "read_file", "web_search", "run_subagent"])
+      expect(asks(name)).toBe(false);
+    for (const name of [
+      "shell",
+      "write_file",
+      "message_bot",
+      "schedule_create",
+      "spawn_bot",
+      "remember",
+      "connect_agent",
+      "respond_agent_connection",
+    ])
+      expect(asks(name)).toBe(true);
+    expect(asks("gmail_send_email", true)).toBe(true);
+    expect(asks("github_get_issue", true)).toBe(false);
   });
 });
 

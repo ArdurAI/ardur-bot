@@ -80,6 +80,7 @@ import {
   beforeDeadline,
   botInstructionText,
   botMessageAllowsSilence,
+  CONNECTED_AGENT_TRIGGER,
   capabilityAllowsTool,
   classifyRemoteTool,
   connectorKindFromToolName,
@@ -3964,7 +3965,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const viaConnector = !BUILTIN_AGENT_TOOL_NAMES.has(name);
           const requiresUnattendedApproval =
             integrationApproval !== "allow" &&
-            unattendedTriggerToolRequiresApproval(run.trigger, name, viaConnector);
+            unattendedTriggerToolRequiresApproval(
+              peerMessage?.fromAnotherPerson ? CONNECTED_AGENT_TRIGGER : run.trigger,
+              name,
+              viaConnector,
+            );
           const requiresApprovalByDefault =
             requiresUnattendedApproval || toolRequiresApproval(name, viaConnector);
           const requiresMandatoryApproval =
