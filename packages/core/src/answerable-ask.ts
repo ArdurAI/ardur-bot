@@ -10,22 +10,29 @@ type AskSnapshot = {
 
 /**
  * The questions the person can answer now: for every run that waits for them, its newest
- * unanswered question. Bots in a room work at the same time, so several can wait at once.
+ * unanswered question or its newest request to use the bot's screen. Bots in a room work at the same time, so several can wait at once.
  */
 export function answerableAskMessageIds(snapshot: AskSnapshot | null): ReadonlySet<string> {
   const answerable = new Set<string>();
   if (!snapshot) return answerable;
-  const waitingRunIds = new Set(
+  const waiting = new Map(
     (snapshot.activeRuns ?? (snapshot.run ? [snapshot.run] : []))
-      .filter((run) => run.status === "waiting_input")
-      .map((run) => run.id),
+      .filter((run) => run.status === "waiting_input" || run.status === "waiting_takeover")
+      .map((run) => [run.id, run.status]),
   );
   for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
     const message = snapshot.messages[index];
-    if (!message?.runId || !waitingRunIds.has(message.runId)) continue;
-    if (message.blocks.some((block) => block.kind === "ask" && block.status !== "answered")) {
+    if (!message?.runId) continue;
+    const status = waiting.get(message.runId);
+    if (!status) continue;
+    const asks = message.blocks.some((block) =>
+      status === "waiting_takeover"
+        ? block.kind === "computer"
+        : block.kind === "ask" && block.status !== "answered",
+    );
+    if (asks) {
       answerable.add(message.id);
-      waitingRunIds.delete(message.runId);
+      waiting.delete(message.runId);
     }
   }
   return answerable;

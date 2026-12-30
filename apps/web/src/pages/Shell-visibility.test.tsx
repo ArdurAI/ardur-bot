@@ -2104,6 +2104,32 @@ it("does not request a screen for a background bot while the full-window view is
   expect(state.screenRequestedBots).not.toContain("bot-2");
 }, 30_000);
 
+it("offers a screen request only while its run waits for the screen", async () => {
+  const run = { ...snapshotFor("bot-1", false).run, id: "run-now", botId: "bot-1" };
+  const card = (id: string, runId: string) =>
+    ({
+      id,
+      runId,
+      role: "bot",
+      botId: "bot-1",
+      createdAt: "2026-09-28T00:00:00Z",
+      blocks: [{ kind: "computer", state: "Needs you", text: `Sign in for ${runId}` }],
+    }) as unknown as ThreadMessage;
+  state.threads["bot-1"] = {
+    ...snapshotFor("bot-1", false),
+    run: { ...run, status: "waiting_takeover" } as ThreadSnapshot["run"],
+    messages: [card("msg-old", "run-stopped"), card("msg-now", "run-now")],
+  };
+  await renderShell("/app/bot-1");
+  await until(() => host.querySelectorAll('[data-testid="computer-card"]').length === 2);
+  const [old, now] = [...host.querySelectorAll('[data-testid="computer-card"]')];
+  expect(old?.textContent).toContain("Sign in for run-stopped");
+  expect(old?.textContent).not.toContain("Needs you");
+  expect(old?.querySelector("button")).toBeNull();
+  expect(now?.textContent).toContain("Needs you");
+  expect(now?.querySelector('[data-testid="computer-card-open"]')).not.toBeNull();
+}, 30_000);
+
 it("does not request a screen when the full-window view is on the Terminal tab", async () => {
   await renderShell("/app/bot-1");
   await openWorkspacePane();

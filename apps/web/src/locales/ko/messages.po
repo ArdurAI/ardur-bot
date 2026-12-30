@@ -10687,6 +10687,10 @@ msgstr ""
 msgid "Waiting for your approval"
 msgstr ""
 
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "위의 화면 요청에 응답할 때까지 기다리는 중"
+
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"
 msgstr "기다리는 중…"

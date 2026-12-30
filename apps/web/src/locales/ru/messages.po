@@ -10687,6 +10687,10 @@ msgstr ""
 msgid "Waiting for your approval"
 msgstr ""
 
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "Ждёт, пока вы не ответите на запрос экрана выше"
+
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"
 msgstr "Ожидание…"

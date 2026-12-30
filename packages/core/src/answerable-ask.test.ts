@@ -67,6 +67,33 @@ describe("answerableAskMessageIds", () => {
   });
 });
 
+describe("requests to use the screen", () => {
+  const request = (id: string, runId: string) => ({
+    id,
+    runId,
+    blocks: [{ kind: "computer", state: "Needs you" }],
+  });
+  const messages = [
+    request("first", "run-a"),
+    { id: "asked", runId: "run-a", blocks: [{ kind: "ask", status: "pending" }] },
+    request("second", "run-a"),
+  ];
+
+  it("offers the newest request while its run waits for the screen", () => {
+    const run = { id: "run-a", status: "waiting_takeover" };
+    expect([...answerableAskMessageIds({ run, messages })]).toEqual(["second"]);
+  });
+
+  it.each(["running", "completed", "cancelled"])("offers none once its run is %s", (status) => {
+    expect(answerableAskMessageIds({ run: { id: "run-a", status }, messages }).size).toBe(0);
+  });
+
+  it("does not offer a request while its run waits for an answer", () => {
+    const run = { id: "run-a", status: "waiting_input" };
+    expect([...answerableAskMessageIds({ run, messages })]).toEqual(["asked"]);
+  });
+});
+
 describe("selectedAskActionLabel", () => {
   it("maps a choice answer id to its user-facing label", () => {
     expect(
