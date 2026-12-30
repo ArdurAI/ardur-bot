@@ -14,6 +14,7 @@ import {
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
+  MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
@@ -92,6 +93,7 @@ import { ApprovalPreview } from "../components/ApprovalPreview";
 import { AskActions } from "../components/AskActions";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotRuntimeLabel } from "../components/bot-runtime-label";
+import { ChoiceCard } from "../components/ChoiceCard";
 import { CompactWorkRecord } from "../components/compact-work-record";
 import { ComposerRecipients } from "../components/composer-recipients";
 import { MobileRunContext } from "../components/context-section";
@@ -133,6 +135,7 @@ import {
 import { mobileTokens } from "../lib/appearance";
 import { type MobileArtifactTarget, openMobileArtifact } from "../lib/artifact-open";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
+import type { ChoiceBlock } from "../lib/choice";
 import type { ComposerMenuOption } from "../lib/composer-menu";
 import { COMPOSER_MENU_OPTIONS } from "../lib/composer-menu";
 import { chiefReceiptText } from "../lib/coordination";
@@ -1540,7 +1543,8 @@ function Thread() {
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
     failureMessage === COMPUTER_STATES.error ||
     failureMessage === RUN_STALLED_MESSAGE ||
-    failureMessage === MODEL_UNREACHABLE_MESSAGE;
+    failureMessage === MODEL_UNREACHABLE_MESSAGE ||
+    failureMessage === MODEL_CONNECTION_LOST_MESSAGE;
   const runError =
     snap?.run?.status === "failed" && !refusalRunDismissed(dismissedRefusalRunIds, snap.run.id)
       ? snap.run.runtimeProblem
@@ -2731,6 +2735,9 @@ const MessageBubble = memo(function MessageBubble({
     (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
       block.kind === "app_connect",
   );
+  const choiceBlocks = message.blocks.filter(
+    (block): block is ChoiceBlock => block.kind === "choice",
+  );
   const ask = message.blocks.find(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>
       block.kind === "ask" && !isApprovalAskBlock(block) && !block.actions?.length,
@@ -3370,6 +3377,15 @@ const MessageBubble = memo(function MessageBubble({
           speaker={index === firstContent ? speaker : undefined}
           replyPreview={index === firstContent ? replyPreview : undefined}
           actionProps={actionProps}
+        />
+      ))}
+      {choiceBlocks.map((block, index) => (
+        <ChoiceCard
+          key={`choice-${index}`}
+          botId={cardBotId}
+          block={block}
+          accessibilityActions={actionProps.accessibilityActions}
+          onAccessibilityAction={actionProps.onAccessibilityAction}
         />
       ))}
       {appConnectBlocks.map((block, index) => (

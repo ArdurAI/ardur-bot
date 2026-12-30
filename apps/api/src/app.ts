@@ -155,7 +155,8 @@ export interface AppHandles {
   prisma: PrismaClient;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
-  connector: DestinationEmulator;
+  /** The stand-in destination of scripted tests. */
+  connector: DestinationEmulator | undefined;
   composio?: ComposioProvider;
   connectors: ConnectorRegistry;
   messaging?: MessagingSurface;
@@ -380,15 +381,20 @@ export async function createApp(
         : undefined),
     pipedream,
   });
-  const stack = createConnectorStack(false, composioOverride, [
-    installed,
-    ...integrationSettings
-      .providers()
-      .filter((provider) => !composioOverride || provider.describe().id !== "composio"),
-    mcp,
-  ]);
+  const stack = createConnectorStack(
+    false,
+    composioOverride,
+    [
+      installed,
+      ...integrationSettings
+        .providers()
+        .filter((provider) => !composioOverride || provider.describe().id !== "composio"),
+      mcp,
+    ],
+    { testDestination: env.agentRuntime === "scripted" },
+  );
   const connector = stack.destination;
-  await connector.start();
+  await connector?.start();
   integrationSettings.warmDirectories();
   const runtime =
     runtimeOverride ??
@@ -1214,7 +1220,7 @@ export async function createApp(
       await settleWithTimeout(fleetCleanupTask, TEAM_CHAT_STARTUP_SHUTDOWN_MS);
       await settleWithTimeout(jobs.close(), 5_000);
       await realtime.close();
-      await connector.stop();
+      await connector?.stop();
       await mcp.close();
       await prisma.$disconnect().catch(() => undefined);
       await created.pool?.end().catch(() => undefined);

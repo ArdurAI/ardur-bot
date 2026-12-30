@@ -60,7 +60,7 @@
   "Activity": "Actividad",
   "Add": "Agregar",
   "Add a model in Settings to use this.": "Agrega un modelo en Configuración para usarlo.",
-  "Add a run time for this one-shot.": "Agrega una hora de ejecución para este one-shot.",
+  "Choose when this one-time routine runs.": "Elige cuándo se ejecuta esta rutina única.",
   "Add a schedule or webhook to run this routine.": "Agrega un horario o webhook para ejecutar esta rutina.",
   "Add a schedule or webhook trigger": "Agrega un disparador de horario o webhook",
   "Add a server name.": "Agrega un nombre de servidor.",
