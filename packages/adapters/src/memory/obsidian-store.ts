@@ -321,10 +321,10 @@ export class VaultWithPrivateDocuments implements MemoryDocumentStore {
     };
   }
   async read(id: string, access: MemoryAccess) {
-    const vault = await this.vault.read(id, access);
-    if (vault) return vault;
+    // The database answers first: one read of the vault goes through every shared note.
     const own = await this.privateStore.read(id, access);
-    return own && this.selected(own.scopeKey) === this.privateStore ? own : null;
+    if (own && this.selected(own.scopeKey) === this.privateStore) return own;
+    return this.vault.read(id, access);
   }
   commit(...args: Parameters<MemoryDocumentStore["commit"]>) {
     return this.selected(args[0].scopeKey).commit(...args);
