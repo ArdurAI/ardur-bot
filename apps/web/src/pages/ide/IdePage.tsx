@@ -445,6 +445,7 @@ export default function IdePage() {
               <Changes
                 items={changes.items}
                 more={changes.more}
+                loaded={changes.loaded}
                 onOpen={setDiff}
                 onError={onError}
               />

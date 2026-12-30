@@ -6546,7 +6546,7 @@ msgstr "No bots"
 msgid "No bots match"
 msgstr "No bots match"
 
-#: src/pages/workspace/WorkspaceChanges.tsx
+#: src/pages/ide/changes.tsx
 #: src/pages/workspace/WorkspaceGitChanges.tsx
 msgid "No changes to show"
 msgstr "No changes to show"
