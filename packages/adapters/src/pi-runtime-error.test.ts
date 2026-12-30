@@ -1,3 +1,4 @@
+import { MODEL_UNREACHABLE_MESSAGE } from "@ardurbot/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 const failure = vi.hoisted(() => ({ message: "WebSocket closed 1006" }));
@@ -37,7 +38,10 @@ describe("Pi runtime errors", () => {
     ["WebSocket closed 1006", "other"],
     ["Model gpt-5.3-codex-spark is not supported", "model-unavailable"],
     ["Rate limit exceeded", "rate-limit"],
-  ])("propagates and classifies %s", async (message, providerErrorKind) => {
+    ["Connection error.", "other", MODEL_UNREACHABLE_MESSAGE],
+    ["fetch failed", "other", MODEL_UNREACHABLE_MESSAGE],
+    ["The page said: Connection error.", "other"],
+  ])("propagates and classifies %s", async (message, providerErrorKind, shown = message) => {
     failure.message = message;
     const runtime = new PiAgentRuntime();
     const consume = async () => {
@@ -64,6 +68,6 @@ describe("Pi runtime errors", () => {
       }
     };
 
-    await expect(consume()).rejects.toMatchObject({ message, providerErrorKind });
+    await expect(consume()).rejects.toMatchObject({ message: shown, providerErrorKind });
   });
 });

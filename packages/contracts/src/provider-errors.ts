@@ -15,3 +15,5 @@ export type RunFailurePayload = z.infer<typeof RunFailurePayloadSchema>;
 /** Fixed safe copy shared by the worker and failure banners. */
 export const COMPUTER_BOOT_FAILED_MESSAGE = "Computer failed to boot";
 export const RUN_STALLED_MESSAGE = "The bot stopped responding. Retry the run.";
+export const MODEL_UNREACHABLE_MESSAGE =
+  "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.";

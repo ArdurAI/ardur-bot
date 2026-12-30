@@ -3232,6 +3232,10 @@ msgstr "Não foi possível visualizar a configuração. Tente novamente."
 msgid "Could not reach the local server. Start it and try again."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry."
+msgstr ""
+
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Could not reach the server"

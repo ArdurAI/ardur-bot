@@ -9,7 +9,12 @@ import type {
   AgentUsage,
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
-import { RuntimePinError, runtimePinProblem, usableModelId } from "@ardurbot/contracts";
+import {
+  MODEL_UNREACHABLE_MESSAGE,
+  RuntimePinError,
+  runtimePinProblem,
+  usableModelId,
+} from "@ardurbot/contracts";
 import { getLogger } from "@ardurbot/logging";
 import {
   Agent,
@@ -1943,6 +1948,9 @@ export function isOpenCodeProvider(provider: string): boolean {
   return provider === "opencode" || provider === "opencode-go";
 }
 
+/** All a model library says when nothing answered at the address: no server, no network. */
+const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
+
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 
 function looksLikeOpenCodeSessionError(message: string): boolean {
@@ -1958,7 +1966,7 @@ function sanitizeProviderError(provider: string, message: string): string {
   if (isOpenCodeProvider(provider) && looksLikeOpenCodeSessionError(sanitized)) {
     return OPENCODE_SESSION_ERROR;
   }
-  return sanitized;
+  return NO_CONNECTION.test(sanitized) ? MODEL_UNREACHABLE_MESSAGE : sanitized;
 }
 
 interface EventQueue {

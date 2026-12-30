@@ -14,6 +14,7 @@ import {
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
+  MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
 } from "@ardurbot/contracts";
@@ -1538,7 +1539,8 @@ function Thread() {
   const retryableError =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
     failureMessage === COMPUTER_STATES.error ||
-    failureMessage === RUN_STALLED_MESSAGE;
+    failureMessage === RUN_STALLED_MESSAGE ||
+    failureMessage === MODEL_UNREACHABLE_MESSAGE;
   const runError =
     snap?.run?.status === "failed" && !refusalRunDismissed(dismissedRefusalRunIds, snap.run.id)
       ? snap.run.runtimeProblem

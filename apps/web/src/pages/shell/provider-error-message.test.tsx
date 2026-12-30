@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runtimePinProblem } from "@ardurbot/contracts";
+import { MODEL_UNREACHABLE_MESSAGE, runtimePinProblem } from "@ardurbot/contracts";
 import { i18n } from "@lingui/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -531,3 +531,30 @@ it.each([true, false])(
     }
   },
 );
+
+it("says what to check when the model cannot be reached, and offers the ways on", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const onRetry = vi.fn();
+  const onChangeModel = vi.fn();
+  await act(async () =>
+    root.render(
+      <ProviderErrorMessage
+        text={MODEL_UNREACHABLE_MESSAGE}
+        providerErrorKind="other"
+        onRetry={onRetry}
+        onChangeModel={onChangeModel}
+      />,
+    ),
+  );
+  expect(container.querySelector("span")?.textContent).toBe(MODEL_UNREACHABLE_MESSAGE);
+  const buttons = Array.from(container.querySelectorAll("button"));
+  expect(buttons.map((button) => button.textContent)).toEqual(["Retry", "Change model"]);
+  await act(async () => {
+    for (const button of buttons) button.click();
+  });
+  expect(onRetry).toHaveBeenCalledOnce();
+  expect(onChangeModel).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+});
