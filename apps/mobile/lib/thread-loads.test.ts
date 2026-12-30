@@ -336,6 +336,21 @@ it("keeps the message that unsent words answer, also when sending fails", async 
   await render();
   expect(cancelReply()).toBeUndefined();
 
+  // The page around an old message lacks the newest messages, so it proves nothing.
+  const old = { id: "old", role: "user", blocks: [{ kind: "text", text: "Tea?" }] };
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/get"
+      ? get()
+      : path === "threads/messages"
+        ? { threadId: "thread", messages: [old], olderCursor: null }
+        : [],
+  );
+  route.params.messageId = "old";
+  await render();
+  expect(vi.mocked(rpc).mock.calls.some(([path]) => path === "threads/messages")).toBe(true);
+  expect(cancelReply()).toBeDefined();
+  route.params.messageId = undefined;
+
   get.mockResolvedValue({ ...stopped, botId: "first", olderCursor: 12 });
   route.params.botId = "second";
   await render();

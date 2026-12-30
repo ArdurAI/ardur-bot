@@ -1689,6 +1689,56 @@ describe("opening a message link", () => {
     expect(link().textContent).toBe("?keep=1");
   });
 
+  it("keeps the reply on a page around an old message, and forgets one that is gone", async () => {
+    const button = (name: string) =>
+      [...host.querySelectorAll("button")].find(
+        (item) => (item.getAttribute("aria-label") ?? item.textContent) === name,
+      );
+    const type = (text: string) =>
+      act(async () => {
+        const field = host.querySelector<HTMLTextAreaElement>('[role="combobox"]')!;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+          field,
+          text,
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const enter = () =>
+      act(async () => {
+        host
+          .querySelector('[role="combobox"]')!
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+          );
+      });
+    const send = vi
+      .spyOn(rpc.threads, "send")
+      .mockResolvedValue({ taskId: "task", runId: "run", seq: 1 });
+    const pages = await openLink("/app/bot-2");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    await act(async () => click(button("Reply")!));
+    expect(button("Cancel reply")).toBeDefined();
+    await act(async () => pages[0]!("Old message"));
+    expect(message("dm-reply")).toBeNull();
+    expect(button("Cancel reply")).toBeDefined();
+
+    const whole = state.threads["bot-2"]!;
+    state.threads["bot-2"] = { ...whole, cursor: bus.nextSeq(), messages: [] };
+    await act(async () => bus.push("bot-2", "thread.cleared"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    expect(button("Cancel reply")).toBeUndefined();
+    await type("tea");
+    await enter();
+    expect(send.mock.calls[0]![0]).toMatchObject({ text: "tea" });
+    expect(send.mock.calls[0]![0].replyToMessageId).toBeUndefined();
+    // Nothing is left that a later message could still answer.
+    state.threads["bot-2"] = { ...whole, cursor: bus.nextSeq() };
+    await act(async () => bus.push("bot-2", "thread.cleared"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    expect(message("dm-reply")).not.toBeNull();
+    expect(button("Cancel reply")).toBeUndefined();
+  });
+
   it("leaves a newer reply jump in control when the URL page arrives last", async () => {
     state.threads["bot-2"]!.messages[0]!.replyToMessageId = "parent";
     const pages = await openLink("/app/bot-2");

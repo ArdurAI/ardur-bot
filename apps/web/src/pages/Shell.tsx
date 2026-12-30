@@ -2251,7 +2251,11 @@ export function ShellPage({
   }, [dockWaitingCount, initialBotsLoaded]);
   const activeDraftKey = composerDraftKey(userId, inGroup ? groupId : active?.id);
   const keptReply = replies[activeDraftKey];
-  const activeReply = keptReply && canReplyTo(keptReply.message, activeSnapshot) ? keptReply : null;
+  // A page around an old message lacks the newest messages, so it cannot say that one is gone.
+  const wholeSnapshot =
+    pinnedAroundRef.current?.threadId === activeSnapshot?.threadId ? null : activeSnapshot;
+  const activeReply = keptReply && canReplyTo(keptReply.message, wholeSnapshot) ? keptReply : null;
+  const storedReply = keptReply?.message ?? null;
   const activeReplyTarget = activeReply?.message ?? null;
   const activeReplyQuote = activeReply?.quote ?? null;
   const replyTo = (message: ThreadMessage, quote: string | null) =>
@@ -2601,7 +2605,7 @@ export function ShellPage({
         if (!plan.shouldSend) {
           composerDrafts.sent(draftKey, attempt, failedBefore);
           dropDelayedSetup();
-          clearReply(draftKey, activeReplyTarget);
+          clearReply(draftKey, storedReply);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
             current.filter((attachment) => !attachments.includes(attachment)),
@@ -2676,7 +2680,7 @@ export function ShellPage({
         }
         composerDrafts.sent(draftKey, attempt, failedBefore);
         dropDelayedSetup();
-        clearReply(draftKey, activeReplyTarget);
+        clearReply(draftKey, storedReply);
         revokePendingAttachmentPreviews(attachments);
         setPendingAttachments((current) =>
           current.filter((attachment) => !attachments.includes(attachment)),
@@ -2712,6 +2716,7 @@ export function ShellPage({
     [
       activeReplyTarget?.id,
       activeReplyQuote,
+      storedReply,
       clearReply,
       navigate,
       pendingAttachments,

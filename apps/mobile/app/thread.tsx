@@ -411,7 +411,10 @@ function Thread() {
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [chosenReply, setReplyTarget] = useState(keptReply(keptDraft));
   const shownThread = (groupId ? snap?.groupId === groupId : snap?.botId === botId) ? snap : null;
-  const replyTarget = chosenReply && canReplyTo(chosenReply, shownThread) ? chosenReply : null;
+  // A page around an old message lacks the newest messages, so it cannot say that one is gone.
+  const wholeThread =
+    pinnedAroundRef.current?.threadId === shownThread?.threadId ? null : shownThread;
+  const replyTarget = chosenReply && canReplyTo(chosenReply, wholeThread) ? chosenReply : null;
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
