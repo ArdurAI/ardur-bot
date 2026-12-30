@@ -62,6 +62,8 @@
     border: 0;
     border-radius: 9999px;
     appearance: none;
+    /* High-contrast colours would paint both parts the same. */
+    forced-color-adjust: none;
     background: var(--secondary);
   }
   progress::-webkit-progress-bar {

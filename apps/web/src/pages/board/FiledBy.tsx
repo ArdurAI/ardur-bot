@@ -12,7 +12,11 @@ export function filedByRunPath(filing: Pick<BoardFiling, "botId" | "groupId" | "
 export function FiledBy({ filing }: { filing: BoardFiling }) {
   const name = filing.botName;
   return (
-    <Link className="text-xs text-muted-foreground underline" to={filedByRunPath(filing)}>
+    // A long name must not wrap into the text above it on a card.
+    <Link
+      className="shrink-0 truncate text-xs text-muted-foreground underline"
+      to={filedByRunPath(filing)}
+    >
       <Trans>Filed by {name}</Trans>
     </Link>
   );
