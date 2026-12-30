@@ -2632,6 +2632,10 @@ msgstr "Consolidation uses the review connection and may incur model charges. Ap
 msgid "Container"
 msgstr "Container"
 
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr "Contains"
+
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
@@ -5705,6 +5709,10 @@ msgstr "Linear issue"
 msgid "Link a chat app"
 msgstr "Link a chat app"
 
+#: src/pages/board/Board.tsx
+msgid "Linked items"
+msgstr "Linked items"
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr "Listed hosts"
@@ -7234,6 +7242,10 @@ msgstr "Parent page"
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "Park"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr "Part of"
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"

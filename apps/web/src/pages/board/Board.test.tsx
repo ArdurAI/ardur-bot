@@ -730,6 +730,8 @@ it("names linked items, and leaves out a heading with nothing under it", async (
     dependencies: [
       { id: "other", type: "blocks", direction: "outgoing" },
       { id: "gone", type: "related", direction: "outgoing" },
+      { id: "party", type: "parent-child", direction: "outgoing" },
+      { id: "cup", type: "parent-child", direction: "incoming" },
     ],
   };
   calls.view.mockResolvedValue({
@@ -738,7 +740,7 @@ it("names linked items, and leaves out a heading with nothing under it", async (
     selected,
   });
   const text = (await render(<Board />)).querySelector('[role="dialog"]')!.textContent;
-  expect(text).toContain("Blocked byBoil watergone · related");
+  expect(text).toContain("Part ofpartyContainscupBlocked byBoil waterLinked itemsgone · related");
   expect(text).not.toContain("Blocks");
 });
 it("lays prerequisites before dependents and makes graph nodes keyboard accessible", async () => {
