@@ -311,7 +311,7 @@ test("Dashboard opens first, preserves Bots navigation and approves through the 
   ).toBeVisible();
   await page.goto("/app/board?workspace=board&item=work-1");
   await expect(page.getByRole("dialog")).toContainText("Check the work");
-  for (const text of ["Alex", "Jan 15, 2027", "Jan 8, 2027", "launch, website"])
+  for (const text of ["Alex", "Oct 2, 2026", "Sep 21, 2026", "launch, website"])
     await expect(page.getByRole("dialog")).toContainText(text);
   await expect(page).toHaveTitle("Board — Ardur");
   await page.getByRole("button", { name: "Follow", exact: true }).click();
