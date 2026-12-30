@@ -3,7 +3,7 @@ import { messagingDeliverJob, runContinueJob } from "@ardurbot/adapter-kit";
 import type { MessageBlock } from "@ardurbot/contracts";
 import {
   botMessageHopExhausted,
-  buildBotMessageWakePrompt,
+  buildConnectedAgentWakePrompt,
   clampBotMessage,
   nextBotMessageHop,
   sanitizeMessagingLabel,
@@ -87,15 +87,7 @@ export async function connectAgent(
     return { ok: true, status: "pending" };
   }
 
-  const requesterOwner = requesterIdentity
-    ? await deps.prisma.user.findUnique({
-        where: { id: requesterIdentity.userId },
-        select: { name: true },
-      })
-    : null;
-  const requesterFirst = sanitizeMessagingLabel(
-    requesterOwner?.name.trim().split(/\s+/)[0] || "Someone",
-  );
+  const requesterFirst = await ownerFirstName(deps.prisma, requesterIdentity.userId);
 
   const inviteKey = `connect:${sender.id}:${target.id}`;
   const inviteBody = `${requesterFirst}'s agent (${sanitizeMessagingLabel(sender.name)}) wants to connect with your agent. Reply YES to allow, NO to decline.`;
@@ -222,9 +214,12 @@ export async function messageConnectedAgent(
 
   // Provider-scoped for the same reason as connect_agent: an address match
   // on another platform could belong to someone else entirely.
-  const targetIdentity = await deps.prisma.messagingIdentity.findUnique({
-    where: { provider_address: { provider: senderIdentity.provider, address } },
-  });
+  // A bot that was written to knows the sender's bot id, not its owner's phone number; the
+  // approved connection below decides either way.
+  const targetIdentity =
+    (await deps.prisma.messagingIdentity.findUnique({
+      where: { provider_address: { provider: senderIdentity.provider, address } },
+    })) ?? (await deps.prisma.messagingIdentity.findUnique({ where: { botId: address } }));
   // One generic answer for unknown and unconnected addresses, mirroring
   // connect_agent: the tool must not enumerate registered addresses.
   if (!targetIdentity) return { ok: false, error: "no agent can be reached at that address" };
@@ -257,7 +252,10 @@ export async function messageConnectedAgent(
   }
   const targetThreadId = target.thread.id;
   const deliveryKey = input.deliveryKey ? `agent-message:${input.deliveryKey}` : undefined;
-  const wakePrompt = buildBotMessageWakePrompt({ from: sender, text: message });
+  const wakePrompt = buildConnectedAgentWakePrompt({
+    from: { ...sender, ownerName: await ownerFirstName(deps.prisma, senderIdentity.userId) },
+    text: message,
+  });
 
   let committed!: Awaited<ReturnType<typeof deliverTx>>;
   const deliverTx = () =>
@@ -331,6 +329,8 @@ export async function messageConnectedAgent(
           status: "queued",
           trigger: "bot_message",
           sourceMessageId: inbound.id,
+          // Only message_agent answers another person's bot; no outcome is returned by itself.
+          botOutcomeReturnedAt: new Date(),
         },
         select: { id: true },
       });
@@ -402,6 +402,11 @@ export async function messageConnectedAgent(
     name: target.name,
     note: `Sent to ${target.name}. Delivery is async; a reply wakes you later as a new message.`,
   };
+}
+
+async function ownerFirstName(prisma: Pick<PrismaClient, "user">, userId: string) {
+  const owner = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return sanitizeMessagingLabel(owner?.name.trim().split(/\s+/)[0] || "Someone");
 }
 
 function isUniqueConstraintError(error: unknown) {

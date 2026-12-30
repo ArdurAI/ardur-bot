@@ -348,6 +348,37 @@ describe("messageConnectedAgent", () => {
     expect(deps.enqueue).toHaveBeenCalled();
   });
 
+  it("tells the receiving bot whose bot wrote and how to answer", async () => {
+    const deps = createDeps({
+      connection: { id: "ac-1", requesterBotId: "bot-1", targetBotId: "bot-2", status: "approved" },
+    });
+    await messageConnectedAgent(deps, run, sender, {
+      address: "+15552222222",
+      message: "Is there milk left?",
+    });
+    const { prompt } = deps.txCalls.taskCreate[0] as { prompt: string };
+    expect(prompt).toContain("another person's bot: Assistant (id: bot-1), which belongs to Alice");
+    expect(prompt).toContain("message_agent with address bot-1");
+    expect(prompt).not.toContain("your user's bots:");
+    expect(prompt).not.toContain("+15551111111");
+    // Nothing goes back by itself, so nothing is left to return.
+    expect(deps.txCalls.runCreate[0]).toMatchObject({ botOutcomeReturnedAt: expect.any(Date) });
+  });
+
+  it("answers by the bot id the message named, only over the approved connection", async () => {
+    const answer = async (status: string) => {
+      const deps = createDeps({
+        connection: { id: "ac-1", requesterBotId: "bot-2", targetBotId: "bot-1", status },
+      });
+      return messageConnectedAgent(deps, run, sender, { address: "bot-2", message: "Yes, two." });
+    };
+    expect(await answer("approved")).toMatchObject({ ok: true, botId: "bot-2" });
+    expect(await answer("revoked")).toEqual({
+      ok: false,
+      error: "no agent can be reached at that address",
+    });
+  });
+
   it("delivers repeated messages when each call has a distinct deliveryKey", async () => {
     const deps = createDeps({
       connection: { id: "ac-1", requesterBotId: "bot-1", targetBotId: "bot-2", status: "approved" },
