@@ -534,6 +534,7 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     await mkdir(path.join(root, "beside"));
     expect((await sandboxed(profile, clone("beside", "other"))).stdout).toContain("CLONE 0");
     expect((await run(clone("docs", "free"))).stdout).toContain("CLONE 0");
+    expect((await run(clone(".", `../${path.basename(higher)}`))).stdout).toContain("CLONE 0");
     expect((await run(["/bin/cat", path.join(root, "free", "vault", "note.md")])).stdout).toBe(
       "FAKE=1\n",
     );
