@@ -281,6 +281,7 @@ it("keeps unsent words with their chat, also when sending fails after it was lef
     .mock.calls.filter(([path]) => path === "threads/send")
     .map(([, input]) => (input as { clientNonce: string }).clientNonce);
   expect(nonces).toHaveLength(2);
+  expect(nonces[0]).toBeTruthy();
   expect(nonces[1]).toBe(nonces[0]);
 });
 

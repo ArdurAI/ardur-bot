@@ -1268,11 +1268,8 @@ function Thread() {
       replyTarget?.id,
     ]);
     const originDraftKey = originThreadKey ?? "";
-    const attempt = sendAttempt(
-      composerDrafts.failedSend(originDraftKey),
-      sendKey,
-      plan.routineIds,
-    );
+    const failedBefore = composerDrafts.failedSend(originDraftKey);
+    const attempt = sendAttempt(failedBefore, sendKey, plan.routineIds);
     const { nonce: clientNonce, routineNonces } = attempt;
     // Emptied now and put back on a failure, so words written meanwhile are never taken away.
     const putBack = composerDrafts.take(originDraftKey, {
@@ -1296,9 +1293,9 @@ function Thread() {
         );
       }
       const clearOriginComposer = () => {
-        composerDrafts.setFailedSend(originDraftKey, null);
+        composerDrafts.sent(originDraftKey, attempt, failedBefore);
         setPendingAttachments((current) =>
-          current.filter((attachment) => attachment.threadKey !== originThreadKey),
+          current.filter((attachment) => !attachments.includes(attachment)),
         );
         if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
         setReplyTarget(null);

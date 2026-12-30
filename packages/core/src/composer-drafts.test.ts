@@ -67,4 +67,19 @@ describe("composer drafts", () => {
     drafts.setFailedSend("a", null);
     expect(drafts.failedSend("a")).toBeNull();
   });
+
+  it("settles earlier failures when a message arrives, and keeps a later one", () => {
+    const drafts = createComposerDrafts();
+    const later = { key: "later", nonce: "later", routineNonces: {} };
+    // The person changed a message whose routine may have started, and that one arrives.
+    drafts.setFailedSend("a", { key: null, nonce: "n", routineNonces: { pour: "n" } });
+    drafts.sent("a", { key: "changed", nonce: "new", routineNonces: { pour: "n" } }, attempt);
+    expect(drafts.failedSend("a")).toBeNull();
+
+    drafts.setFailedSend("a", later);
+    drafts.sent("a", attempt, null);
+    expect(drafts.failedSend("a")).toEqual(later);
+    drafts.sent("a", later, null);
+    expect(drafts.failedSend("a")).toBeNull();
+  });
 });

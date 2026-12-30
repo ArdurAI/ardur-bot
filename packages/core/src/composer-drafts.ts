@@ -86,6 +86,11 @@ export function createComposerDrafts() {
     /** Kept after a failed send, so sending the same message again cannot store it twice. */
     failedSend: (key: string): SendAttempt | null => failed.get(key) ?? null,
     setFailedSend,
+    /** The message arrived, so what failed before it is settled. A later failure keeps its record. */
+    sent(key: string, attempt: SendAttempt, before: SendAttempt | null) {
+      const nonce = failed.get(key)?.nonce;
+      if (nonce === attempt.nonce || nonce === before?.nonce) failed.delete(key);
+    },
     /** The person signed out. */
     clear() {
       session += 1;

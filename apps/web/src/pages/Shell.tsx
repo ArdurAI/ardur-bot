@@ -2565,7 +2565,8 @@ export function ShellPage({
         activeReplyQuote,
       ]);
       const draftKey = composerDraftKey(userId, originThreadKey);
-      const attempt = sendAttempt(composerDrafts.failedSend(draftKey), sendKey, plan.routineIds);
+      const failedBefore = composerDrafts.failedSend(draftKey);
+      const attempt = sendAttempt(failedBefore, sendKey, plan.routineIds);
       const { nonce: clientNonce, routineNonces } = attempt;
       const keepFailedSend = () => composerDrafts.setFailedSend(draftKey, attempt);
       setSending(true);
@@ -2588,7 +2589,7 @@ export function ShellPage({
           );
         }
         if (!plan.shouldSend) {
-          composerDrafts.setFailedSend(draftKey, null);
+          composerDrafts.sent(draftKey, attempt, failedBefore);
           dropDelayedSetup();
           clearReply();
           revokePendingAttachmentPreviews(attachments);
@@ -2663,7 +2664,7 @@ export function ShellPage({
             );
           }
         }
-        composerDrafts.setFailedSend(draftKey, null);
+        composerDrafts.sent(draftKey, attempt, failedBefore);
         dropDelayedSetup();
         clearReply();
         revokePendingAttachmentPreviews(attachments);
