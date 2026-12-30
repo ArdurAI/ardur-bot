@@ -223,7 +223,7 @@ describe("atomic memory location migration", () => {
       const broken = path.join(f.root, "tea\nnotes");
       await mkdir(broken);
       expect(await reason(broken)).toBe(
-        "This folder name contains a line break. Choose another folder.",
+        "This folder name contains a character that cannot be used here. Choose another folder.",
       );
       expect(await reason(link)).toBe("Choose a folder without symbolic links.");
       await mkdir(path.join(f.folder, "inner"));

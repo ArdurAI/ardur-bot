@@ -79,7 +79,8 @@ export async function changeMemoryLocation(
         // The rule that keeps bots' commands out of the folder cannot be written for such a name.
         if (/\p{Cc}/u.test(folder))
           throw new ORPCError("BAD_REQUEST", {
-            message: "This folder name contains a line break. Choose another folder.",
+            message:
+              "This folder name contains a character that cannot be used here. Choose another folder.",
           });
         const entries = await dedicatedFolderEntries(folder);
         if (entries.length && !entries.includes(".ardur-memory.json"))
