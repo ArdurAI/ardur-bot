@@ -176,6 +176,9 @@ request numbers are in brackets.
   keychain is locked. The list of plugins stays there (#543).
 - "Open screen" says why a bot that works directly on your computer has no screen of its own, and
   "Take control" is offered only when there is something to control (#550).
+- The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
+- The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
+  a Mac, Command+W closes the window (#553).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
   empty while it is still loading (#539).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
