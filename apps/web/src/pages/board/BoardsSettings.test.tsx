@@ -221,6 +221,18 @@ it("shows a failed save sentence beside the name control", async () => {
   );
   expect(node.textContent).not.toContain("Could not load");
 });
+it("takes over a name that was changed elsewhere", async () => {
+  const node = await render();
+  const { workspaces, problem } = await api.workspaces();
+  api.workspaces.mockResolvedValue({
+    workspaces: workspaces.map((row: object) => ({ ...row, name: "Renamed on the phone" })),
+    problem,
+  });
+  await act(async () => button(node, "Refresh").click());
+  expect(node.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
+    "Renamed on the phone",
+  );
+});
 it("offers Save only for a name that is not blank", async () => {
   const node = await render();
   const field = node.querySelector<HTMLInputElement>('input[name="name"]')!;

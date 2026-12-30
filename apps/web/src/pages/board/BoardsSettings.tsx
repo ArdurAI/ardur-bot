@@ -745,6 +745,8 @@ function BoardNameForm({
 }) {
   const { t } = useLingui();
   const [draft, setDraft] = useState(name);
+  // The board may have been renamed elsewhere; saving must not put the old name back.
+  useEffect(() => setDraft(name), [name]);
   return (
     <form
       className="flex gap-2"
