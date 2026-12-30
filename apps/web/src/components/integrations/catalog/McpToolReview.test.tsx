@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Bot, BotMcpServer, McpServer, SpaceToolPolicies } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,6 +16,10 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../../../lib/rpc", () => ({
   rpc: { mcp: { servers: api, assignments: { all: api.all } }, integrations: api },
+}));
+vi.mock("@lingui/core/macro", () => ({
+  t: (parts: TemplateStringsArray, ...values: unknown[]) =>
+    parts.reduce((text, part, i) => text + part + (values[i] ?? ""), ""),
 }));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -232,5 +237,44 @@ it("shows the state the server has now, not the one from before it was connected
   expect([...node.querySelectorAll("button")].map((button) => button.textContent)).not.toContain(
     "Review tools",
   );
+  await act(async () => root.unmount());
+});
+
+it.each([
+  [
+    "Could not reach this integration. Try again.",
+    "Could not connect this server. Check its configuration and try again.",
+  ],
+  ["Needs sign-in (credential_rejected).", "token"],
+])("says why the tools could not be loaded (%s)", async (lastError, sentence) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const server = {
+    id: "server",
+    connectionState: "discovery-failed",
+    lastError,
+    spaceAllowedTools: [],
+    spaceToolPolicies: {},
+  } as unknown as McpServer;
+  api.list.mockResolvedValue([server]);
+  api.tools.mockRejectedValue(
+    new ORPCError("PRECONDITION_FAILED", {
+      message: "Could not connect this server. Check its configuration and try again.",
+    }),
+  );
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(
+      <McpToolReview
+        server={server}
+        bots={[]}
+        assignments={{}}
+        onClose={vi.fn()}
+        onSaved={vi.fn(async () => undefined)}
+      />,
+    ),
+  );
+  expect(node.querySelector('[role="alert"]')?.textContent ?? node.textContent).toContain(sentence);
+  expect(node.textContent).not.toContain("Could not load or save tools.");
   await act(async () => root.unmount());
 });

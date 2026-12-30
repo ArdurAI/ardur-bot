@@ -138,6 +138,7 @@ it.each([
   ["not-connected", "connected", [], true, "connected"],
   ["discovery-failed", "none", ["pour_tea"], true, "error"],
   ["needs-sign-in", "none", ["pour_tea"], true, "needs-sign-in"],
+  ["cancelled", "none", ["pour_tea"], true, "needs-sign-in"],
 ] as const)(
   "shows an added tool server in state %s, sign-in %s, tools %j, enabled %s as %s",
   (connectionState, oauthStatus, spaceAllowedTools, enabled, expected) => {

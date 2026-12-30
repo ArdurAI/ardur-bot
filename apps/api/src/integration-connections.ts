@@ -673,7 +673,9 @@ export class IntegrationConnections {
     } catch (error) {
       await this.recordFailure(actor, server, error, oauthSessionId);
       if (!server.catalogId)
-        throw new Error("Could not connect this server. Check its configuration and try again.");
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Could not connect this server. Check its configuration and try again.",
+        });
     }
   }
 
