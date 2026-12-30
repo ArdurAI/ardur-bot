@@ -19,7 +19,7 @@ import {
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerCommand, ComposerSkill, SendAttempt } from "@ardurbot/core";
+import type { ComposerActionId, ComposerCommand, ComposerSkill } from "@ardurbot/core";
 import {
   abortableDelay,
   answerableAskMessageIds,
@@ -29,9 +29,9 @@ import {
   type ComposerMention,
   cloudAgentHttpsUrl,
   composerCommands,
+  composerDrafts,
   composerSkills,
   coordinationBlock,
-  forgetChangedSend,
   isApprovalAskBlock,
   isRunTerminalEvent,
   isSecretAskBlock,
@@ -376,7 +376,9 @@ function Thread() {
       : undefined;
   const [snap, setSnap] = useState<MobileSnapshot | null>(null);
   const activeThreadId = useRef<string | undefined>(undefined);
-  const [draft, setDraft] = useState("");
+  const [draftKey, setDraftKey] = useState(threadKey ?? "");
+  const [keptDraft] = useState(() => composerDrafts.read(draftKey));
+  const [draft, setDraft] = useState(keptDraft.text);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [slashQuery, setSlashQuery] = useState<string | null>(null);
   const [composerSheet, setComposerSheet] = useState<"actions" | "connectors" | "routines" | null>(
@@ -396,8 +398,8 @@ function Thread() {
       connectionId?: string;
     }>
   >([]);
-  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
-  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(null);
+  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(keptDraft.mentions);
+  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(keptDraft.skill);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [replyTarget, setReplyTarget] = useState<MobileMessage | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
@@ -1092,11 +1094,13 @@ function Thread() {
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
-    setDraft("");
+    const kept = composerDrafts.read(threadKey ?? "");
+    setDraftKey(threadKey ?? "");
+    setDraft(kept.text);
+    setSelectedSkill(kept.skill);
+    setSelectedMentions(kept.mentions);
     setMentionQuery(null);
     setSlashQuery(null);
-    setSelectedSkill(null);
-    setSelectedMentions([]);
     setReplyTarget(null);
     setAttachmentNotice(null);
     setError(null);
@@ -1202,12 +1206,23 @@ function Thread() {
     selectedMentions.length > 0 ||
     activePendingAttachments.length > 0;
 
-  // Kept after a failed send, so sending the same message again cannot store it twice or start
-  // its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<SendAttempt | null>(null);
+  // The words in the field belong to `draftKey` until the effect above has shown the next chat's.
   useEffect(() => {
-    failedSend.current = forgetChangedSend(failedSend.current, selectedMentions);
-  }, [botId, groupId, draft, selectedSkill, selectedMentions]);
+    composerDrafts.save(draftKey, {
+      text: draft,
+      skill: selectedSkill,
+      mentions: selectedMentions,
+    });
+  }, [draftKey, draft, selectedSkill, selectedMentions]);
+  useEffect(
+    () =>
+      composerDrafts.follow(draftKey, (changed) => {
+        setDraft(changed.text);
+        setSelectedSkill(changed.skill);
+        setSelectedMentions(changed.mentions);
+      }),
+    [draftKey],
+  );
 
   async function send() {
     const memoryNote = /^\/remember\s+([\s\S]+)$/.exec(draft);
@@ -1244,7 +1259,12 @@ function Thread() {
       attachments.map((attachment) => attachment.id),
       replyTarget?.id,
     ]);
-    const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+    const originDraftKey = originThreadKey ?? "";
+    const attempt = sendAttempt(
+      composerDrafts.failedSend(originDraftKey),
+      sendKey,
+      plan.routineIds,
+    );
     const { nonce: clientNonce, routineNonces } = attempt;
     setSending(true);
     setError(null);
@@ -1260,15 +1280,13 @@ function Thread() {
         );
       }
       const clearOriginComposer = () => {
-        failedSend.current = null;
+        composerDrafts.remove(originDraftKey);
         setPendingAttachments((current) =>
           current.filter((attachment) => attachment.threadKey !== originThreadKey),
         );
-        setDraft("");
+        if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
         setMentionQuery(null);
         setSlashQuery(null);
-        setSelectedSkill(null);
-        setSelectedMentions([]);
         setReplyTarget(null);
         setAttachmentNotice(null);
       };
@@ -1342,7 +1360,7 @@ function Thread() {
         await refresh().catch(() => undefined);
       }
     } catch (err) {
-      failedSend.current = attempt;
+      composerDrafts.setFailedSend(originDraftKey, attempt);
       if (reroutedToGroup && groupTarget) {
         setError(errorMessage(err, t("Failed to send message")));
       } else if (isCurrentTarget(botTarget, groupTarget)) {

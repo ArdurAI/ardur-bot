@@ -1,0 +1,60 @@
+import { describe, expect, it, vi } from "vitest";
+import { type ComposerDraft, createComposerDrafts } from "./composer-drafts.js";
+import type { ComposerMention } from "./composer-mentions.js";
+
+const draft = (text: string, more: Partial<ComposerDraft> = {}): ComposerDraft => ({
+  text,
+  skill: null,
+  mentions: [],
+  ...more,
+});
+const kettle = { kind: "bot", id: "kettle", name: "Kettle" } as ComposerMention;
+const routine = { kind: "routine", id: "pour", name: "Pour" } as ComposerMention;
+const attempt = { key: "k", nonce: "n", routineNonces: {} };
+
+describe("composer drafts", () => {
+  it("keeps one unsent message for each chat", () => {
+    const drafts = createComposerDrafts();
+    drafts.save("a", draft("tea"));
+    drafts.save("b", draft("", { mentions: [kettle] }));
+    expect(drafts.read("a").text).toBe("tea");
+    expect(drafts.read("b").mentions).toEqual([kettle]);
+    drafts.save("a", draft(""));
+    expect(drafts.read("a")).toEqual(draft(""));
+    drafts.clear();
+    expect(drafts.read("b")).toEqual(draft(""));
+  });
+
+  it("puts a message back ahead of what was written since, also on the open screen", () => {
+    const drafts = createComposerDrafts();
+    const show = vi.fn();
+    const leave = drafts.follow("a", show);
+    drafts.save("a", draft("more", { mentions: [kettle] }));
+    drafts.putBack("a", draft("tea", { mentions: [kettle, routine] }));
+    const both = draft("tea\nmore", { mentions: [kettle, routine] });
+    expect(show).toHaveBeenLastCalledWith(both);
+    expect(drafts.read("a")).toEqual(both);
+    leave();
+    drafts.remove("a");
+    expect(show).toHaveBeenCalledOnce();
+    expect(drafts.read("a")).toEqual(draft(""));
+  });
+
+  it("forgets a failed send only when the person changes that message", () => {
+    const drafts = createComposerDrafts();
+    drafts.setFailedSend("a", attempt);
+    drafts.putBack("a", draft("tea"));
+    // The screen shows it, is left, and is opened again.
+    drafts.save("a", draft("tea"));
+    drafts.save("b", draft("other"));
+    expect(drafts.failedSend("a")).toEqual(attempt);
+    drafts.save("a", draft("tea!"));
+    expect(drafts.failedSend("a")).toBeNull();
+
+    drafts.setFailedSend("a", { ...attempt, routineNonces: { pour: "n" } });
+    drafts.save("a", draft("changed", { mentions: [routine] }));
+    expect(drafts.failedSend("a")).toEqual({ key: null, nonce: "n", routineNonces: { pour: "n" } });
+    drafts.remove("a");
+    expect(drafts.failedSend("a")).toBeNull();
+  });
+});

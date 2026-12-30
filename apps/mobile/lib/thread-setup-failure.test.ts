@@ -6,6 +6,7 @@ import {
   MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
 } from "@ardurbot/contracts";
+import { composerDrafts } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -117,6 +118,7 @@ it.each([
     expect(element.textContent).not.toContain(translated);
   } finally {
     await act(async () => root.unmount());
+    composerDrafts.clear();
     router.push.mockClear();
     resetI18nForTests();
     vi.unstubAllGlobals();

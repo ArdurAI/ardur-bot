@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { composerDrafts } from "@ardurbot/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,7 +12,6 @@ const fake = vi.hoisted(() => ({
   summary: vi.fn(),
   servers: vi.fn(),
   send: vi.fn(),
-  draftChange: vi.fn(),
   action: vi.fn(),
   routine: vi.fn(),
   stop: vi.fn(),
@@ -81,7 +81,8 @@ beforeEach(() => {
   fake.summary.mockResolvedValue({ needingReconnection: 1 });
 });
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0)) await cleanup();
+  await leave();
+  composerDrafts.clear();
   delete window.ardurbotDesktop;
   vi.unstubAllGlobals();
 });
@@ -122,7 +123,7 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
           setAttachments(attachments.filter((item) => item.id !== removed.id))
         }
         onSend={fake.send}
-        onDraftChange={fake.draftChange}
+        draftKey="person:kettle"
         onStop={fake.stop}
         onComposerError={setNotice}
         onManage={fake.manage}
@@ -141,6 +142,10 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
     host.remove();
   });
   return host;
+}
+/** Closes the chat, as opening another one does. */
+async function leave() {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
 }
 function button(label: string): HTMLButtonElement {
   const target = [...document.querySelectorAll("button")].find(
@@ -295,20 +300,40 @@ describe("composer controls", () => {
       "Daily review",
     );
   });
-  it("reports a changed message, but not one that was put back", async () => {
-    fake.send.mockResolvedValue(false);
+  it("keeps a failed send until the person changes the message", async () => {
+    const attempt = { key: "k", nonce: "n", routineNonces: {} };
+    fake.send.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      composerDrafts.setFailedSend("person:kettle", attempt);
+      return false;
+    });
     await mount();
     await type("yes");
     await click(button("Send"));
-    expect(document.querySelector("textarea")!.value).toBe("yes");
-    // Emptying the box reports before the failed send is known.
-    fake.draftChange.mockClear();
-    await click(button("Send"));
-    expect(document.querySelector("textarea")!.value).toBe("yes");
-    expect(fake.draftChange).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(document.querySelector("textarea")!.value).toBe("yes"));
+    expect(composerDrafts.failedSend("person:kettle")).toEqual(attempt);
     await type("");
     await type("yes");
-    expect(fake.draftChange).toHaveBeenCalledTimes(3);
+    expect(composerDrafts.failedSend("person:kettle")).toBeNull();
+  });
+  it("shows an unsent message again when the chat is opened again", async () => {
+    let finish!: (sent: boolean) => void;
+    fake.send.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mount();
+    await type("Check the tea order");
+    await leave();
+    await mount();
+    expect(document.querySelector("textarea")!.value).toBe("Check the tea order");
+    // Sending fails only after the chat was left.
+    await click(button("Send"));
+    await leave();
+    await act(async () => finish(false));
+    await mount();
+    expect(document.querySelector("textarea")!.value).toBe("Check the tea order");
   });
   it("leaves the box empty after the message was sent", async () => {
     fake.send.mockResolvedValue(true);

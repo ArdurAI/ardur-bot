@@ -37,7 +37,7 @@ import {
   MESSAGE_REACTIONS,
   normalizeCreateBotProfile,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerMention, ComposerSkill, SendAttempt } from "@ardurbot/core";
+import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
   applyChiefReceipt,
@@ -45,10 +45,10 @@ import {
   buildComposerMentionOptions,
   canAddComposerFolder,
   chatListTime,
+  composerDrafts,
   composerSkills,
   coordinationBlock,
   cronFromPreset,
-  forgetChangedSend,
   groupBotsForSidebar,
   inferAttachmentMimeType,
   isActive,
@@ -454,6 +454,11 @@ function voiceStatusRefreshTimeout(): Promise<never> {
       reject(new DOMException("Voice status refresh timed out", "TimeoutError"));
     });
   });
+}
+
+/** Another person who signs in on this page must not find somebody's unsent words. */
+function composerDraftKey(userId: string | undefined, threadKey: string | null | undefined) {
+  return `${userId}:${threadKey}`;
 }
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
@@ -2531,12 +2536,6 @@ export function ShellPage({
     revokePendingAttachmentPreviews([attachment]);
     setPendingAttachments((current) => current.filter((item) => item.id !== attachment.id));
   }, []);
-  // Kept after a failed send, so sending the restored message again cannot store it twice or
-  // start its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<SendAttempt | null>(null);
-  const forgetFailedSend = useCallback((mentions: ComposerMention[]) => {
-    failedSend.current = forgetChangedSend(failedSend.current, mentions);
-  }, []);
   /** Resolves to false when the message was not sent, so the composer can put it back. */
   const sendMessage = useCallback(
     async (text: string, mentions: ComposerMention[] = []): Promise<boolean> => {
@@ -2565,11 +2564,10 @@ export function ShellPage({
         activeReplyTarget?.id,
         activeReplyQuote,
       ]);
-      const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+      const draftKey = composerDraftKey(userId, originThreadKey);
+      const attempt = sendAttempt(composerDrafts.failedSend(draftKey), sendKey, plan.routineIds);
       const { nonce: clientNonce, routineNonces } = attempt;
-      const keepFailedSend = () => {
-        failedSend.current = attempt;
-      };
+      const keepFailedSend = () => composerDrafts.setFailedSend(draftKey, attempt);
       setSending(true);
       setSendError(null);
       const dropDelayedSetup = () => {
@@ -2590,7 +2588,7 @@ export function ShellPage({
           );
         }
         if (!plan.shouldSend) {
-          failedSend.current = null;
+          composerDrafts.setFailedSend(draftKey, null);
           dropDelayedSetup();
           clearReply();
           revokePendingAttachmentPreviews(attachments);
@@ -2665,7 +2663,7 @@ export function ShellPage({
             );
           }
         }
-        failedSend.current = null;
+        composerDrafts.setFailedSend(draftKey, null);
         dropDelayedSetup();
         clearReply();
         revokePendingAttachmentPreviews(attachments);
@@ -2700,7 +2698,16 @@ export function ShellPage({
         setSending(false);
       }
     },
-    [activeReplyTarget?.id, activeReplyQuote, clearReply, navigate, pendingAttachments, sending, t],
+    [
+      activeReplyTarget?.id,
+      activeReplyQuote,
+      clearReply,
+      navigate,
+      pendingAttachments,
+      sending,
+      t,
+      userId,
+    ],
   );
   const followUpMessage = useCallback(async (text: string) => {
     const id = activeBotId.current;
@@ -4183,6 +4190,7 @@ export function ShellPage({
           {active || activeGroup ? (
             <Composer
               key={inGroup ? `group:${groupId}` : `bot:${active?.id}`}
+              draftKey={composerDraftKey(userId, inGroup ? groupId : active?.id)}
               comparisonBotId={!inGroup && bots.length >= 2 ? active?.id : undefined}
               groupRecipients={
                 inGroup
@@ -4263,7 +4271,6 @@ export function ShellPage({
               onAttachmentPick={onAttachmentPick}
               onRemoveAttachment={removeAttachment}
               onSend={sendMessage}
-              onDraftChange={forgetFailedSend}
               onStop={stopRun}
               onVoice={
                 !inGroup && active
@@ -5335,7 +5342,7 @@ export function ShellPage({
             transcribe={Boolean(voiceStatus?.transcribe)}
             snapshot={activeSnapshot}
             onSend={async (text) => {
-              failedSend.current = null;
+              composerDrafts.setFailedSend(composerDraftKey(userId, active.id), null);
               if (!(await sendMessage(text))) throw new Error(t`Could not send that`);
             }}
             onFollowUp={followUpMessage}
@@ -6150,7 +6157,7 @@ export const Composer = memo(function Composer({
   onAttachmentPick,
   onRemoveAttachment,
   onSend,
-  onDraftChange,
+  draftKey,
   onStop,
   onVoice,
   replyTarget,
@@ -6197,8 +6204,8 @@ export const Composer = memo(function Composer({
   onRemoveAttachment: (attachment: PendingAttachment) => void;
   /** Resolves to false when the message was not sent. */
   onSend: (text: string, mentions?: ComposerMention[]) => Promise<boolean>;
-  /** The person changed the message. Not called when an unsent one is put back. */
-  onDraftChange?: (mentions: ComposerMention[]) => void;
+  /** Where the unsent message of this chat is kept while another chat is open. */
+  draftKey: string;
   onStop: () => Promise<void>;
   onVoice?: () => void;
   replyTarget?: ThreadMessage | null;
@@ -6220,13 +6227,14 @@ export const Composer = memo(function Composer({
   ) => void | boolean | Promise<void> | Promise<boolean>;
 }) {
   const { t } = useLingui();
-  const [draft, setDraft] = useState("");
+  const [kept] = useState(() => composerDrafts.read(draftKey));
+  const [draft, setDraft] = useState(kept.text);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   // The entry itself and not its place, because the list is loaded again while it is open.
   const [markedMention, setMarkedMention] = useState<string | null>(null);
   const mentionPointer = useRef<{ x: number; y: number } | null>(null);
-  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(null);
-  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
+  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(kept.skill);
+  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(kept.mentions);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const runErrorRef = useRef<HTMLDivElement>(null);
   const presentedRunErrorIdRef = useRef<string | null>(null);
@@ -6389,11 +6397,22 @@ export const Composer = memo(function Composer({
     ? `${mentionListboxId}-option-${activeMentionIndex}`
     : undefined;
 
-  const restoredDraft = useRef(false);
   useEffect(() => {
-    if (restoredDraft.current) restoredDraft.current = false;
-    else onDraftChange?.(selectedMentions);
-  }, [draft, selectedSkill, selectedMentions, onDraftChange]);
+    composerDrafts.save(draftKey, {
+      text: draft,
+      skill: selectedSkill,
+      mentions: selectedMentions,
+    });
+  }, [draft, selectedSkill, selectedMentions, draftKey]);
+  useEffect(
+    () =>
+      composerDrafts.follow(draftKey, (changed) => {
+        setDraft(changed.text);
+        setSelectedSkill(changed.skill);
+        setSelectedMentions(changed.mentions);
+      }),
+    [draftKey],
+  );
 
   async function send() {
     if (!canSend || sending || disabled) return;
@@ -6407,16 +6426,8 @@ export const Composer = memo(function Composer({
     const mentions = selectedMentions;
     setSelectedMentions([]);
     if ((await onSend(text, mentions)) !== false) return;
-    // Put the unsent message back, ahead of anything typed since.
-    restoredDraft.current = true;
-    setDraft((current) => (current && draft ? `${draft}\n${current}` : draft || current));
-    setSelectedSkill((current) => current ?? selectedSkill);
-    setSelectedMentions((current) => [
-      ...mentions,
-      ...current.filter(
-        (mention) => !mentions.some((sent) => mentionChipKey(sent) === mentionChipKey(mention)),
-      ),
-    ]);
+    // The person may have opened another chat since; the message waits in its own.
+    composerDrafts.putBack(draftKey, { text: draft, skill: selectedSkill, mentions });
   }
 
   function handleDragEnter(event: DragEvent<HTMLFieldSetElement>) {
