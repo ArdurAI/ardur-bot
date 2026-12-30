@@ -36,6 +36,7 @@ export function IntegrationCards({
   const [query, setQuery] = useState("");
   const [finding, setFinding] = useState(false);
   const [data, setData] = useState<IntegrationCatalogList>({ catalog: [], connections: [] });
+  const [loaded, setLoaded] = useState(false);
   const [remoteServers, setRemoteServers] = useState<McpServer[]>([]);
   const [selected, setSelected] = useState<string | null>(reconnectId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export function IntegrationCards({
     const value = await readLatestIntegrationPage(requests.current);
     if (!value) return;
     setData(value.catalog);
+    setLoaded(true);
     setRemoteServers(value.servers);
     setError(null);
   };
@@ -87,6 +89,7 @@ export function IntegrationCards({
         .then((value) => {
           if (!active || !value) return;
           setData(value.catalog);
+          setLoaded(true);
           setRemoteServers(value.servers);
           setError(null);
         })
@@ -392,6 +395,7 @@ export function IntegrationCards({
       ) : null}
       <IntegrationTable
         rows={rows}
+        waiting={loaded ? undefined : error ? "failed" : "loading"}
         busy={busy}
         onConnect={(row) => {
           const entry = data.catalog.find((item) => item.id === row.catalogId);

@@ -156,3 +156,28 @@ it("shows why a skills ZIP was refused", async () => {
   expect(element.querySelector("[role=alert]")!.textContent).toContain("The ZIP is too large.");
   expect(calls.importSkills).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["plugins", PluginsPage],
+  ["skills", SkillsPage],
+])(
+  "does not call the %s empty before they are loaded, or when that failed",
+  async (_name, Page) => {
+    let answer = (_value: unknown) => {};
+    calls.catalog.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await act(async () => root.render(<Page />));
+    expect(element.textContent).toContain("Loading…");
+    expect(element.textContent).not.toContain("No items found.");
+    await act(async () => answer({ skills: [], plugins: [] }));
+    expect(element.textContent).toContain("No items found.");
+    expect(element.textContent).not.toContain("Loading…");
+
+    await act(async () => root.unmount());
+    root = createRoot(element);
+    calls.catalog.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => root.render(<Page />));
+    expect(alerts()).toEqual([expect.stringContaining("Could not")]);
+    expect(element.textContent).not.toContain("No items found.");
+    expect(element.textContent).not.toContain("Loading…");
+  },
+);

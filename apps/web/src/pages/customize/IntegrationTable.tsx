@@ -2,7 +2,7 @@ import { Badge, Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { Check, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
-import { EmptyList } from "./CustomizeControls";
+import { EmptyList, LoadingList } from "./CustomizeControls";
 import type { ConnectorRow } from "./connector-rows";
 
 export function IntegrationTable({
@@ -12,6 +12,7 @@ export function IntegrationTable({
   onManage,
   renderActions,
   renderType,
+  waiting,
 }: {
   rows: ConnectorRow[];
   busy?: string | null;
@@ -19,6 +20,8 @@ export function IntegrationTable({
   onManage?(row: ConnectorRow): void;
   renderActions?(row: ConnectorRow): ReactNode;
   renderType?(row: ConnectorRow): ReactNode;
+  /** The first answer is not here yet, or it failed: then the table may not call itself empty. */
+  waiting?: "loading" | "failed";
 }) {
   const { t } = useLingui();
   return (
@@ -110,7 +113,7 @@ export function IntegrationTable({
           ))}
         </tbody>
       </table>
-      {!rows.length ? <EmptyList /> : null}
+      {rows.length || waiting === "failed" ? null : waiting ? <LoadingList /> : <EmptyList />}
     </div>
   );
 }

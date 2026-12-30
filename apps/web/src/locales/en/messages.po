@@ -5804,6 +5804,7 @@ msgstr "Loading your tools."
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx

@@ -14,6 +14,7 @@ import {
   EmptyList,
   filterAndSort,
   ListSection,
+  LoadingList,
   PageError,
   RowMenu,
   readableDate,
@@ -139,7 +140,11 @@ export default function SkillsPage({
           retry={() => void refresh().catch(() => setFailed({}))}
         />
       ) : null}
-      {tab === "yours" ? (
+      {!catalog ? (
+        failed ? null : (
+          <LoadingList />
+        )
+      ) : tab === "yours" ? (
         groups.map((group) => {
           const entries = rows.filter((row) => row.kind === group.kind);
           return (
