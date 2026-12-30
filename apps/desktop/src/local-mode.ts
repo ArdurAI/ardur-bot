@@ -1,7 +1,7 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, cp, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
+import { access, cp, lstat, mkdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
@@ -429,33 +429,44 @@ export class LocalModeController {
       throw new LocalResetError(RESET_FAILED);
     }
     const moved: string[] = [];
-    for (const name of LOCAL_DATA) {
-      try {
-        await rename(path.join(this.deps.userDataDir, name), path.join(backup, name));
-        moved.push(name);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-        this.log(`Reset local data: ${name} did not move: ${errorSummary(error)}`);
-        for (const back of moved.reverse()) {
-          await rename(path.join(backup, back), path.join(this.deps.userDataDir, back)).catch(
-            (undo: unknown) =>
-              this.log(`Reset local data: ${back} did not move back: ${errorSummary(undo)}`),
-          );
-        }
-        await rmdir(backup).catch(() => undefined);
-        this.restoreFailure(priorFailure);
-        throw new LocalResetError(resetMoveFailure(error, this.deps.platform));
-      }
-    }
     // Memory folders lie outside the app data folder, so their notes stay where they are. The
-    // fresh start keeps the list that keeps bots' commands out of them.
+    // fresh start needs the list that keeps bots' commands out of them.
     const lists = path.join("data", MEMORY_FOLDER_LISTS);
-    await cp(path.join(backup, lists), path.join(this.deps.userDataDir, lists), {
-      recursive: true,
-    }).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT")
-        this.log(`Reset local data: the memory folder list was not kept: ${errorSummary(error)}`);
-    });
+    let step = "";
+    try {
+      for (const name of LOCAL_DATA) {
+        step = name;
+        try {
+          await rename(path.join(this.deps.userDataDir, name), path.join(backup, name));
+          moved.push(name);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+      }
+      step = MEMORY_FOLDER_LISTS;
+      const kept = path.join(backup, lists);
+      const listed = await lstat(kept).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (listed) await cp(kept, path.join(this.deps.userDataDir, lists), { recursive: true });
+    } catch (error) {
+      this.log(`Reset local data: ${step} did not move: ${errorSummary(error)}`);
+      if (moved.includes("data")) {
+        // Only the copied list can be here. It would be in the way of the folder that goes back.
+        await rm(path.join(this.deps.userDataDir, lists), { recursive: true, force: true })
+          .then(() => rmdir(path.join(this.deps.userDataDir, "data")))
+          .catch(() => undefined);
+      }
+      for (const back of moved.reverse()) {
+        await rename(path.join(backup, back), path.join(this.deps.userDataDir, back)).catch(
+          (undo: unknown) =>
+            this.log(`Reset local data: ${back} did not move back: ${errorSummary(undo)}`),
+        );
+      }
+      await rmdir(backup).catch(() => undefined);
+      this.restoreFailure(priorFailure);
+      throw new LocalResetError(resetMoveFailure(error, this.deps.platform));
+    }
     return backup;
   }
 

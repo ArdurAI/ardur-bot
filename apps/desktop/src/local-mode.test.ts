@@ -834,6 +834,38 @@ describe("reset", () => {
     await controller.stop();
   });
 
+  it.skipIf(process.platform === "win32")(
+    "moves everything back when the list of memory folders cannot be kept",
+    async () => {
+      const root = await userData();
+      const lists = path.join(root, "data", "memory-folders");
+      await mkdir(lists, { recursive: true });
+      await mkdir(path.join(root, "postgres"));
+      await writeFile(path.join(root, "secrets.env"), "POSTGRES_PASSWORD=a\n");
+      await writeFile(path.join(root, "data", "note.txt"), "kept");
+      await writeFile(path.join(lists, "a.json"), "[]");
+      // A pipe cannot be copied, whoever runs the test.
+      execFileSync("mkfifo", [path.join(lists, "b.json")]);
+      const controller = new LocalModeController(
+        harness(root, {
+          allocatePort: async () => 23456,
+          portAvailable: async () => true,
+          postgresFactory: () => runningPostgres(),
+        }),
+      );
+      await expect(controller.resetData()).rejects.toThrow();
+      expect(await readdir(root)).toEqual(
+        expect.arrayContaining(["data", "postgres", "secrets.env"]),
+      );
+      expect((await readdir(path.join(root, "data"))).sort()).toEqual([
+        "memory-folders",
+        "note.txt",
+      ]);
+      expect((await readdir(lists)).sort()).toEqual(["a.json", "b.json"]);
+      expect(await readdir(path.join(root, "backups"))).toEqual([]);
+    },
+  );
+
   const unmovable =
     process.platform === "win32"
       ? "Folder permissions do not stop a move on Windows."
