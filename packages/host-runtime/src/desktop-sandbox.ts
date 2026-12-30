@@ -1115,8 +1115,6 @@ function ownLeftBehind(pid: number | undefined, home: string) {
 }
 
 function groupRuns(pid: number) {
-  // Windows has no process groups to ask.
-  if (process.platform === "win32") return false;
   try {
     process.kill(-pid, 0);
     return true;
@@ -1227,6 +1225,8 @@ function runCommand(
     // A program that the command left in the background, such as a web server, keeps the output
     // open. The command itself is over, so its result does not wait for that program.
     child.on("exit", (code, signal) => {
+      // Windows has no process group to own such a program by, so there the command waits for it.
+      if (process.platform === "win32") return;
       clearTimeout(timeout);
       ownLeftBehind(child.pid, home);
       background = setTimeout(() => {
