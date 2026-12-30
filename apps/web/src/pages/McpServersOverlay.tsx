@@ -295,22 +295,12 @@ export function McpServersOverlay({
     setError(null);
     const current = botAssignments[botId] ?? [];
     const assigned = current.find((entry) => entry.serverId === server.id)?.access !== "none";
-    const next = [
-      ...current.filter((entry) => entry.serverId !== server.id),
-      ...(assigned
-        ? [
-            {
-              serverId: server.id,
-              access: "none" as const,
-              allowAllTools: false,
-              needsReview: false,
-              allowedTools: [],
-            },
-          ]
-        : []),
-    ];
     try {
-      const updated = await rpc.mcp.assignments.replace({ botId, assignments: next });
+      const updated = await rpc.mcp.assignments.set({
+        botId,
+        serverId: server.id,
+        enabled: !assigned,
+      });
       setBotAssignments((map) => ({ ...map, [botId]: updated }));
     } catch (err) {
       setError(errorMessage(err, t`Could not update agent access`));

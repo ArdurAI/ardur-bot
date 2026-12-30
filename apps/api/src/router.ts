@@ -330,7 +330,13 @@ import { sourceHostStatus } from "./host-status.js";
 import { createIdeChanges } from "./ide-changes.js";
 import { createIdeFiles } from "./ide-files.js";
 import { searchIntegrationCatalog } from "./integration-catalog.js";
-import { connectionDto, IntegrationConnections } from "./integration-connections.js";
+import {
+  connectionDto,
+  IntegrationConnections,
+  limitedToSomeTools,
+  switchServerOff,
+  switchServerOn,
+} from "./integration-connections.js";
 import { createLearningService } from "./learning.js";
 import { saveImportedServerCredentials } from "./local-import-credentials.js";
 import type { LocalImportRequests } from "./local-import-requests.js";
@@ -4706,7 +4712,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                   serverId: existing.id,
                   spaceId: context.actor.spaceId,
                   userId: context.actor.userId,
-                  access: "custom",
+                  ...limitedToSomeTools,
                 },
                 data: { needsReview: true, allowAllTools: false, allowedTools: [] },
               });
@@ -5018,52 +5024,23 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           return mcpAssignmentDto(row);
         }),
-        replace: authed.mcp.assignments.replace.handler(async ({ context, input }) => {
+        set: authed.mcp.assignments.set.handler(async ({ context, input }) => {
+          const actor = { spaceId: context.actor.spaceId, userId: context.actor.userId };
           const result = await deps.prisma.$transaction(async (tx) => {
-            const bot = await tx.bot.findFirst({
-              where: {
-                id: input.botId,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
-              },
-              select: { id: true },
-            });
-            if (!bot) throw new IsolationError();
-            const servers = await tx.mcpServer.findMany({
-              where: {
-                id: { in: input.assignments.map((assignment) => assignment.serverId) },
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
-              },
-              select: { id: true },
-            });
-            if (servers.length !== input.assignments.length) throw new IsolationError();
-            await tx.botMcpServer.deleteMany({
-              where: {
-                botId: bot.id,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
-              },
-            });
-            if (input.assignments.length)
-              await tx.botMcpServer.createMany({
-                data: input.assignments.map((assignment) => ({
-                  spaceId: context.actor.spaceId,
-                  userId: context.actor.userId,
-                  botId: bot.id,
-                  serverId: assignment.serverId,
-                  allowAllTools: false,
-                  needsReview: assignment.needsReview,
-                  allowedTools: assignment.allowedTools as Prisma.InputJsonValue,
-                  access: assignment.access,
-                })),
-              });
+            const [bot, server] = await Promise.all([
+              tx.bot.findFirst({ where: { id: input.botId, ...actor }, select: { id: true } }),
+              tx.mcpServer.findFirst({
+                where: { id: input.serverId, ...actor },
+                select: { id: true },
+              }),
+            ]);
+            if (!bot || !server) throw new IsolationError();
+            const row = { botId: bot.id, serverId: server.id, ...actor };
+            await lockMcpServerRevision(tx, server.id, context.actor);
+            if (input.enabled) await switchServerOn(tx, row);
+            else await switchServerOff(tx, row);
             return tx.botMcpServer.findMany({
-              where: {
-                botId: bot.id,
-                spaceId: context.actor.spaceId,
-                userId: context.actor.userId,
-              },
+              where: { botId: bot.id, ...actor },
               orderBy: { createdAt: "asc" },
             });
           });

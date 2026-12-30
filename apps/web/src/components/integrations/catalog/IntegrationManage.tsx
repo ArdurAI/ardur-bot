@@ -21,6 +21,7 @@ import { rpc } from "../../../lib/rpc";
 import { changedMcpCredentialFlags, McpCredentialFields } from "../McpCredentialFields";
 import { ToolPermissions as ToolPicker } from "../manage/ToolPermissions";
 import { BotToolReview } from "./BotToolReview";
+import { changedBotAccess, restoredBotAccess } from "./bot-access";
 import { ResourcePicker } from "./ResourcePicker";
 
 export function IntegrationManage({
@@ -161,16 +162,11 @@ export function IntegrationManage({
       const updated = await rpc.integrations.assign({
         connectionId: connection.id,
         revision: toolRevision,
-        overrides: overrides
-          .filter((override) => bots.some((bot) => bot.id === override.botId))
-          .map((override) => ({
-            botId: override.botId,
-            access: override.access,
-            toolIds:
-              override.access === "custom"
-                ? override.toolIds.filter((id) => toolIds.includes(id))
-                : [],
-          })),
+        overrides: changedBotAccess(
+          overrides.filter((override) => bots.some((bot) => bot.id === override.botId)),
+          grants,
+          toolIds,
+        ),
         toolIds,
         ...(["notion", "atlassian"].includes(descriptor.id) ? { resourceConstraints } : {}),
         ...(JSON.stringify(spaceToolPolicies) === JSON.stringify(connection.spaceToolPolicies)
@@ -291,12 +287,14 @@ export function IntegrationManage({
                         setSaved(false);
                         setOverrides((current) => [
                           ...current.filter((entry) => entry.botId !== bot.id),
-                          {
-                            botId: bot.id,
-                            access: checked ? "inherit" : "none",
-                            toolIds: [],
-                            needsReview: false,
-                          },
+                          checked
+                            ? restoredBotAccess(bot.id, grants)
+                            : {
+                                botId: bot.id,
+                                access: "none",
+                                toolIds: [],
+                                needsReview: false,
+                              },
                         ]);
                       }}
                     />

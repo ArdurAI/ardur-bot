@@ -20,6 +20,8 @@ export function effectiveMcpGrantTools(
   access: string | undefined,
   capturedManifest: boolean,
 ): string[] {
+  // A bot that is switched off keeps its own list for later. It may use none of it now.
+  if (access === "none") return [];
   const bot = access === "inherit" ? spaceAllowed : botAllowed;
   // Uncaptured legacy servers have no reviewed space tool set to enforce.
   return effectiveTools(offered, capturedManifest ? spaceAllowed : bot, bot);
