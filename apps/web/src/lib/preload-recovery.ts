@@ -1,4 +1,5 @@
 import { lazy as reactLazy } from "react";
+import { serverReach } from "./server-reach";
 import { sessionRetryDelayMs } from "./session-gate";
 
 const PRELOAD_RECOVERY_KEY = "rk:preload-recovery";
@@ -27,12 +28,6 @@ async function serverAnswers(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-let lost = false;
-/** Every request to the server tells whether it was reached, so a page need not find out itself. */
-export function noteServer(reached: boolean) {
-  lost = !reached;
 }
 
 let reloading = false;
@@ -125,7 +120,7 @@ export const lazy: typeof reactLazy = (load) =>
   reactLazy(async () => {
     // Chromium before 156 never asks again for a file that failed, so do not even try without a
     // connection. A server on this computer answers without one.
-    if ((lost || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
+    if ((serverReach.lost || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
     for (let attempt = 1; ; attempt++) {
       try {
         return await load();

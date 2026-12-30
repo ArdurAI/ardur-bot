@@ -125,10 +125,11 @@ it("does not ask for a page without a connection, unless the server is on this c
 });
 
 it("asks the server first when the last request did not reach it", async () => {
-  const { lazy, noteServer } = await import("./preload-recovery");
+  const { lazy } = await import("./preload-recovery");
+  const { serverReach } = await import("./server-reach");
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const load = vi.fn(async () => ({ default: () => "tea" }));
-  noteServer(false);
+  serverReach.lost = true;
   answer.mockResolvedValue(new Response(null, { status: 502 }));
   await act(async () =>
     root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
