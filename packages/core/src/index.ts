@@ -63,6 +63,7 @@ export * from "./http-response.js";
 export * from "./ide-changes.js";
 export * from "./inbound-event.js";
 export * from "./integration-policy.js";
+export * from "./learning-check.js";
 export * from "./learning-insights.js";
 export * from "./learning-journey.js";
 export * from "./learning-signals.js";

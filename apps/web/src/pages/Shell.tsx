@@ -263,6 +263,7 @@ import { waitingIndicatorLabel, workingIndicatorLabel } from "../lib/working-ind
 import type { ContextMenuPosition } from "./BotContextMenu";
 import { ConnectorSuggestion } from "./capabilities/ConnectorSuggestion";
 import { DashboardPage } from "./dashboard/DashboardPage";
+import { useAccountMenu } from "./dashboard/use-account-menu";
 import { CreateGroupForm, GroupGoalStrip, GroupSettings, memberName } from "./GroupPanel";
 import { HostComputerPrompt } from "./HostComputerPrompt";
 import type { RoutineDraftState } from "./RoutineEditor";
@@ -940,7 +941,20 @@ export function ShellPage({
     records?: number;
     runCount?: number;
   } | null>(null);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenu = useAccountMenu(
+    async () => {
+      const { error } = await authClient.signOut();
+      if (error) throw error;
+      clearSpaceSelection();
+      navigate("/");
+    },
+    () => {
+      // "/app" alone can open the bots, and the Board has the same path.
+      const { pathname, search } = window.location;
+      const dashboard = "/app?view=dashboard";
+      if (!["/app", dashboard].includes(pathname + search)) navigate(dashboard);
+    },
+  );
   const routineSavePending = useRef(false);
   const webhookSecretProvisionRef = useRef(new Map<string, Promise<string>>());
   const ensureWebhookSecret = (botId: string) =>
@@ -3935,20 +3949,13 @@ export function ShellPage({
               spaceId={bootstrapMe?.spaceId}
               account={{
                 name: userName,
-                menuOpen: accountMenuOpen,
-                onMenuOpenChange: setAccountMenuOpen,
+                ...accountMenu,
                 onUsage: () => {
                   void rpc.usage
                     .summary()
                     .then(setUsage)
                     .catch(() => undefined);
                   openSettings("usage");
-                },
-                onSignOut: () => {
-                  void authClient.signOut().then(() => {
-                    clearSpaceSelection();
-                    navigate("/");
-                  });
                 },
               }}
               openSettings={(section) =>

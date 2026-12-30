@@ -2301,6 +2301,7 @@ msgstr "Concluir"
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Completed"
 msgstr "Concluído"
@@ -4620,6 +4621,7 @@ msgstr "falhou"
 #: src/lib/team-delivery-text.ts
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Failed"
 msgstr "Falha"
@@ -5885,6 +5887,10 @@ msgstr "Sair"
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Log out of all devices"
+msgstr ""
+
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "Logging out…"
 msgstr ""
 
 #: src/pages/import/LocalImportPage.tsx
@@ -8433,6 +8439,7 @@ msgstr "em execução"
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Running"
 msgstr "Em execução"
@@ -10959,6 +10966,10 @@ msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 msgid "You are already signed in. To sign in again, sign out first."
+msgstr ""
+
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "You are still signed in. Check the connection and try again."
 msgstr ""
 
 #: src/pages/McpOAuthCallback.tsx

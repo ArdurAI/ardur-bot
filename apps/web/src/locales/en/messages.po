@@ -2301,6 +2301,7 @@ msgstr "Complete"
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Completed"
 msgstr "Completed"
@@ -4620,6 +4621,7 @@ msgstr "failed"
 #: src/lib/team-delivery-text.ts
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Failed"
 msgstr "Failed"
@@ -5886,6 +5888,10 @@ msgstr "Log out"
 #: src/pages/account/AccountSettings.tsx
 msgid "Log out of all devices"
 msgstr "Log out of all devices"
+
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "Logging out…"
+msgstr "Logging out…"
 
 #: src/pages/import/LocalImportPage.tsx
 msgid "Looks like it contains a credential. Remove it from the file, then re-scan."
@@ -8433,6 +8439,7 @@ msgstr "running"
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Running"
 msgstr "Running"
@@ -10960,6 +10967,10 @@ msgstr "You approved {tool} for {bot} {count} times this week."
 #: src/pages/McpServersOverlay.tsx
 msgid "You are already signed in. To sign in again, sign out first."
 msgstr "You are already signed in. To sign in again, sign out first."
+
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "You are still signed in. Check the connection and try again."
+msgstr "You are still signed in. Check the connection and try again."
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."

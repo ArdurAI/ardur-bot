@@ -1,6 +1,7 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@ardurbot/ui-web";
 import { Trans } from "@lingui/react/macro";
 import { ChevronDown, Gauge, LayoutGrid, LogOut, Settings } from "lucide-react";
+import type { LogOutState } from "./use-account-menu";
 
 export function DashboardAccountArea({
   name,
@@ -9,7 +10,8 @@ export function DashboardAccountArea({
   onSettings,
   onIntegrations,
   onUsage,
-  onSignOut,
+  logOutState,
+  onLogOut,
 }: {
   name: string;
   menuOpen: boolean;
@@ -17,7 +19,8 @@ export function DashboardAccountArea({
   onSettings: () => void;
   onIntegrations: () => void;
   onUsage: () => void;
-  onSignOut: () => void;
+  logOutState: LogOutState;
+  onLogOut: () => void;
 }) {
   const initials = name
     .split(" ")
@@ -75,14 +78,17 @@ export function DashboardAccountArea({
             <Button
               variant="ghost"
               className="w-full justify-start font-normal"
-              onClick={() => {
-                onMenuOpenChange(false);
-                onSignOut();
-              }}
+              disabled={logOutState === "running"}
+              onClick={onLogOut}
             >
               <LogOut className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Log out</Trans>
+              {logOutState === "running" ? <Trans>Logging out…</Trans> : <Trans>Log out</Trans>}
             </Button>
+            {logOutState === "failed" ? (
+              <p role="alert" className="px-3 py-2 text-sm text-destructive">
+                <Trans>You are still signed in. Check the connection and try again.</Trans>
+              </p>
+            ) : null}
           </PopoverContent>
         ) : null}
       </Popover>
