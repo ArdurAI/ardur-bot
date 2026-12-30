@@ -423,7 +423,7 @@ describe("what the card asks", () => {
     [
       "delete_bot",
       { confirm_name: "[Scout](https://example.test)\n# Yes" },
-      "Delete the bot “Scout (https example.test) Yes”?",
+      "Delete the bot “Scout (https example test) Yes”?",
     ],
   ])("names the action of %s", (name, args, question) => {
     expect(text(name, args)).toBe(question);
@@ -454,6 +454,19 @@ describe("what the card asks", () => {
     );
     const long = { kind: "agent" as const, name: `${"A".repeat(39)}\u{10400}B` };
     expect(text("shell", {}, { requester: long })).toContain(`“${"A".repeat(39)}\u{10400}…”`);
+  });
+
+  it("hides a known secret in a name from the arguments before it shortens the name", () => {
+    const secret = `tea.${"k".repeat(90)}`;
+    for (const [tool, args] of [
+      ["create_space", { name: secret }],
+      ["delete_bot", { confirm_name: secret }],
+      ["destination.write", { title: secret, collection: secret }],
+    ] as const) {
+      const card = buildApprovalAskBlock("effect", tool, args, [secret]);
+      expect(card.text).toContain("redacted");
+      expect(card.text).not.toContain("kkk");
+    }
   });
 
   it("drops letters that look empty and marks that pile up", () => {

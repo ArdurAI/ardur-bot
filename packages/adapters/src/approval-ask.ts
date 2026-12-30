@@ -105,7 +105,7 @@ export function buildApprovalAskBlock(
     preview?.question ??
     (options?.integration
       ? describeIntegrationAction(options.integration, args)
-      : approvalQuestion(toolName, args));
+      : approvalQuestion(toolName, args, hidden));
   const head = [
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
@@ -648,30 +648,35 @@ export function approvalNotice(card: Extract<MessageBlock, { kind: "ask" }>, com
  * A name inside a sentence of the card. It can come from a bot or from another person, so it must
  * not become a link, a heading or a second sentence, and must not cover the lines around it.
  */
-function shownName(value: unknown, maxLength = 80): string {
+function shownName(value: unknown, secrets: string[], maxLength = 80): string {
   const letters = [
-    ...String(value ?? "")
+    // Secrets go first: a cleaned or shortened one would no longer be recognized.
+    ...redactSecrets(redactText(String(value ?? ""), { secrets }), secrets)
       .replace(/\p{Default_Ignorable_Code_Point}+/gu, "")
       .replace(/(\p{M}{3})\p{M}+/gu, "$1")
-      .replace(/[^\p{L}\p{M}\p{N}'’.,&+()!-]+/gu, " ")
+      .replace(/[^\p{L}\p{M}\p{N}'’.,&+()!-]+|\.(?=[\p{L}\p{N}])/gu, " ")
       .trim(),
   ];
   return letters.length > maxLength ? `${letters.slice(0, maxLength).join("")}…` : letters.join("");
 }
 
 /** What the person decides, in words that do not need the name of a tool. */
-export function approvalQuestion(toolName: string, args: Record<string, unknown> = {}): string {
+export function approvalQuestion(
+  toolName: string,
+  args: Record<string, unknown> = {},
+  secrets: string[] = [],
+): string {
   if (toolName === "destination.write") {
-    const collection = shownName(args.collection) || "records";
-    const title = shownName(args.title);
+    const collection = shownName(args.collection, secrets) || "records";
+    const title = shownName(args.title, secrets);
     return `Write ${title ? `"${title}"` : "this"} to ${collection}?`;
   }
   if (toolName === "delete_bot" || toolName === "archive_bot") {
-    const name = shownName(args.confirm_name ?? args.confirmName);
+    const name = shownName(args.confirm_name ?? args.confirmName, secrets);
     if (name) return `${toolName === "delete_bot" ? "Delete" : "Archive"} the bot “${name}”?`;
   }
   if (toolName === "create_space") {
-    return `Create space “${shownName(args.name) || "Untitled"}”?`;
+    return `Create space “${shownName(args.name, secrets) || "Untitled"}”?`;
   }
   return Object.hasOwn(APPROVAL_QUESTIONS, toolName)
     ? APPROVAL_QUESTIONS[toolName]!
@@ -683,7 +688,10 @@ export type ApprovalRequester = { kind: "event" } | { kind: "agent"; name: strin
 
 function requesterLine(requester: ApprovalRequester, secrets: string[]): string {
   if (requester.kind === "event") return "An event from outside this chat started this.";
-  const name = shownName(redactText(requester.name, { secrets }).replace(/[.,&+()!]+/g, " "), 40);
+  // Somebody else chose this name, so it also gets no punctuation that could end the sentence.
+  const name = shownName(requester.name, secrets, 40)
+    .replace(/[.,&+()!\s]+/g, " ")
+    .trim();
   return `Another person's bot${name ? `, “${name}”,` : ""} asked for this.`;
 }
 
