@@ -58,6 +58,7 @@ import {
   deploymentHostLabel,
   destroyBot,
   displayBotWorkspacePath,
+  endHostComputerWork,
   enqueueLearningInsights,
   enqueueLearningReview,
   enqueueTakeoverContinuation,
@@ -1155,13 +1156,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             // remote service. From this point, only successful deletion may
             // unblock content creation; a stale recovery must finish it.
             claimReleasable = false;
+            const ref = toComputerRef(computer);
+            const teardownContext = { ...adapterContext, botId: computer.homeKey };
+            await endHostComputerWork(deps.sandbox, ref, computer.id, teardownContext);
             let teardownTimer: ReturnType<typeof setTimeout> | undefined;
             try {
               await Promise.race([
-                deps.sandbox.destroy(toComputerRef(computer), {
-                  ...adapterContext,
-                  botId: computer.homeKey,
-                }),
+                deps.sandbox.destroy(ref, teardownContext),
                 new Promise<never>((_, reject) => {
                   teardownTimer = setTimeout(() => {
                     // Stop renewal so the claim goes stale and a later
@@ -2173,6 +2174,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const ref = toComputerRef(bot.computer);
             if (bot.computer.state === "running") {
               await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+              await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
               await deps.sandbox.stop(ref, ctx);
             }
             await deps.prisma.computerExecutionLease.deleteMany({
@@ -2984,6 +2986,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const ctx = computerContext(context.actor, bot.id, "stop");
             const ref = toComputerRef(bot.computer);
             await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+            await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
             await deps.sandbox.stop(ref, ctx);
           }
           await deps.prisma.computer.update({

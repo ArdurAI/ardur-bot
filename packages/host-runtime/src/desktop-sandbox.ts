@@ -1073,15 +1073,20 @@ function resolveExecuteCwd(requestCwd: string | undefined, home: string) {
 const BACKGROUND_OUTPUT_GRACE_MS = 1_000;
 
 /** Programs that finished commands left running, by process group, with their computer's folder. */
-const leftBehind = new Map<number, { home: string; env: NodeJS.ProcessEnv }>();
+const leftBehind = new Map<number, string>();
 let leftBehindCheck: ReturnType<typeof setInterval> | undefined;
 
 /** End the programs left on one computer or, when this process goes, on every computer. */
 function endLeftBehind(home?: string) {
-  for (const [pid, program] of leftBehind) {
-    if (home !== undefined && program.home !== home) continue;
+  for (const [pid, owner] of leftBehind) {
+    if (home !== undefined && owner !== home) continue;
     leftBehind.delete(pid);
-    killProcessTree(pid, program.env);
+    try {
+      // Only the group: the number alone may belong to another program by now.
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // The group is gone.
+    }
   }
 }
 
@@ -1093,9 +1098,9 @@ function endAllLeftBehind() {
  * Remember what a finished command left running. Its output says nothing about that: a server may
  * write to a file, or close its output later. So the process group itself is asked.
  */
-function ownLeftBehind(pid: number | undefined, home: string, env: NodeJS.ProcessEnv) {
+function ownLeftBehind(pid: number | undefined, home: string) {
   if (!pid || !groupRuns(pid)) return;
-  leftBehind.set(pid, { home, env });
+  leftBehind.set(pid, home);
   if (leftBehindCheck) return;
   process.once("exit", endAllLeftBehind);
   // A group that is gone must be forgotten soon: the system may give its number to another program.
@@ -1223,7 +1228,7 @@ function runCommand(
     // open. The command itself is over, so its result does not wait for that program.
     child.on("exit", (code, signal) => {
       clearTimeout(timeout);
-      ownLeftBehind(child.pid, home, env);
+      ownLeftBehind(child.pid, home);
       background = setTimeout(() => {
         ended(code, signal);
         drain(child.stdout);
