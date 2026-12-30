@@ -417,7 +417,7 @@ async function childMain(root: string, reportFile: string, containerMode = false
                     {
                       expect: (request) => {
                         const resumed = JSON.stringify(request.messages);
-                        assert.ok(resumed.includes("Review before SCOREBOARD_UPDATE"));
+                        assert.ok(resumed.includes("Use “Scoreboard update”?"));
                         assert.equal(
                           resumed.includes("resuming after the user approved"),
                           scenario === "approval-resume",
