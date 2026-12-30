@@ -566,18 +566,19 @@ export function Board({
                 .map((epic) => {
                   const children = catalog.filter((item) => item.parent === epic.id);
                   const done = children.filter((item) => item.status === "closed").length;
+                  const total = children.length;
                   return (
                     <article key={epic.id} className="rounded-lg border border-border bg-card p-4">
                       <Button variant="ghost" onClick={() => open(epic.id)}>
                         {epic.title}
                       </Button>
                       <span className="ms-2 text-muted-foreground">
-                        {done}/{children.length}
+                        {t`${done} of ${total} done`}
                       </span>
                       <progress
-                        className="block w-full"
+                        className="my-2"
                         value={done}
-                        max={children.length || 1}
+                        max={total || 1}
                         aria-label={epic.title}
                       />
                       {children.map((child) => (

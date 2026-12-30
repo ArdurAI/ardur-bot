@@ -271,6 +271,10 @@ msgstr "{days} 天前"
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr "{documents} 条个人记忆，{kb} KB，尚未设置记忆搜索。"
 
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr ""
+
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
 msgstr ""

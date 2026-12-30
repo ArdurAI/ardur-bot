@@ -53,6 +53,19 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Browsers draw their own thick bar, whose empty part can look like a full one. */
+  progress {
+    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-secondary;
+  }
+  progress::-webkit-progress-bar {
+    @apply bg-secondary;
+  }
+  progress::-webkit-progress-value {
+    @apply bg-primary;
+  }
+  progress::-moz-progress-bar {
+    @apply bg-primary;
+  }
 }
 
 @keyframes ardur-avatar-spin {
