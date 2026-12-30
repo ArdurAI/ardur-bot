@@ -524,6 +524,12 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     expect((await sandboxed(profile, clone("docs", "copy"))).stdout).toContain("CLONE -1");
     const read = ["/bin/cat", path.join(root, "copy", "vault", "note.md")];
     expect((await run(read)).stdout).not.toContain("FAKE=1");
+    // Two folders up as well.
+    const higher = path.join(tmpdir(), `${path.basename(root)}-higher`);
+    cleanup.push(higher);
+    expect((await sandboxed(profile, clone(".", `../${path.basename(higher)}`))).stdout).toContain(
+      "CLONE -1",
+    );
     // A folder beside it can still be cloned, and the same call works without the profile.
     await mkdir(path.join(root, "beside"));
     expect((await sandboxed(profile, clone("beside", "other"))).stdout).toContain("CLONE 0");
