@@ -50,14 +50,14 @@ import { ImportedServerCredentials } from "./import/ImportedServerCredentials";
 
 function oauthStatusText(server: McpServer): string | null {
   if (server.connectionState === "discovery-failed") return null;
-  if (server.oauthStatus === "connected") return t`OAuth connected`;
-  if (server.oauthStatus === "reconnect") return t`OAuth expired`;
+  if (server.oauthStatus === "connected") return t`signed in`;
+  if (server.oauthStatus === "reconnect") return t`sign-in expired`;
   return server.hasSecret ? t`credential saved` : null;
 }
 
 function oauthActionLabel(server: McpServer, pending: boolean): string {
   if (pending) return t`Connecting…`;
-  return server.oauthStatus === "none" ? t`Connect OAuth` : t`Reconnect OAuth`;
+  return server.oauthStatus === "none" ? t`Sign in` : t`Sign in again`;
 }
 
 export function McpServersOverlay({
@@ -272,9 +272,9 @@ export function McpServersOverlay({
       if (result === "connected") return;
       setError(
         result === "already_connected"
-          ? t`This server is already connected. Disconnect it first to authorize again.`
+          ? t`You are already signed in. To sign in again, sign out first.`
           : result === "authorization_not_requested"
-            ? t`This server did not request browser authorization.`
+            ? t`This server does not ask you to sign in. You can use its tools as they are.`
             : mcpOutcomeSentence(
                 result,
                 userCancelled.current,
@@ -285,7 +285,7 @@ export function McpServersOverlay({
       if (mine !== oauthAttempt.current) return;
       const listed = await refresh().catch(() => []);
       const recorded = listed.find((item) => item.id === server.id)?.lastError;
-      setError(mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not start OAuth`));
+      setError(mcpSignIn(recorded)?.sentence ?? errorMessage(err, t`Could not start the sign-in`));
       setOauthWait(null);
       setOauthPending(null);
     }
@@ -295,22 +295,12 @@ export function McpServersOverlay({
     setError(null);
     const current = botAssignments[botId] ?? [];
     const assigned = current.find((entry) => entry.serverId === server.id)?.access !== "none";
-    const next = [
-      ...current.filter((entry) => entry.serverId !== server.id),
-      ...(assigned
-        ? [
-            {
-              serverId: server.id,
-              access: "none" as const,
-              allowAllTools: false,
-              needsReview: false,
-              allowedTools: [],
-            },
-          ]
-        : []),
-    ];
     try {
-      const updated = await rpc.mcp.assignments.replace({ botId, assignments: next });
+      const updated = await rpc.mcp.assignments.set({
+        botId,
+        serverId: server.id,
+        enabled: !assigned,
+      });
       setBotAssignments((map) => ({ ...map, [botId]: updated }));
     } catch (err) {
       setError(errorMessage(err, t`Could not update agent access`));
@@ -339,7 +329,7 @@ export function McpServersOverlay({
       await rpc.mcp.oauth.disconnect({ serverId: server.id });
       await refresh();
     } catch (err) {
-      setError(errorMessage(err, t`Could not disconnect OAuth`));
+      setError(errorMessage(err, t`Could not sign out`));
     } finally {
       setOauthPending(null);
     }
@@ -708,7 +698,7 @@ export function McpServersOverlay({
                                   disabled={oauthPending === server.id}
                                   onClick={() => void disconnectOAuth(server)}
                                 >
-                                  <Trans>Disconnect</Trans>
+                                  <Trans>Sign out</Trans>
                                 </Button>
                               ) : null}
                             </>

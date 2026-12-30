@@ -28,6 +28,27 @@ const manifest = captureIntegrationManifest(
   "synthetic-1",
 );
 
+type GrantFilter = {
+  access?: string;
+  needsReview?: boolean;
+  allowedTools?: { equals: string[] };
+  OR?: GrantFilter[];
+  NOT?: GrantFilter;
+};
+function matchesGrant(
+  grant: { access?: string; needsReview?: boolean; allowedTools: unknown },
+  where: GrantFilter = {},
+): boolean {
+  return (
+    (!where.access || (grant.access ?? "custom") === where.access) &&
+    (where.needsReview === undefined || grant.needsReview === where.needsReview) &&
+    (!where.allowedTools ||
+      JSON.stringify(grant.allowedTools) === JSON.stringify(where.allowedTools.equals)) &&
+    (!where.OR || where.OR.some((part) => matchesGrant(grant, part))) &&
+    (!where.NOT || !matchesGrant(grant, where.NOT))
+  );
+}
+
 function fixture(stdio: { stdioEnabled?: boolean; allowedCommands?: string[] } = {}) {
   let row = {
     id: "connection",
@@ -139,13 +160,11 @@ function fixture(stdio: { stdioEnabled?: boolean; allowedCommands?: string[] } =
           where,
           data,
         }: {
-          where?: { access?: string };
+          where?: GrantFilter;
           data: Partial<(typeof grants)[number]>;
         }) => {
           grants = grants.map((grant) =>
-            where?.access && (grant.access ?? "custom") !== where.access
-              ? grant
-              : { ...grant, ...data },
+            matchesGrant(grant, where) ? { ...grant, ...data } : grant,
           );
           return { count: grants.length };
         },
@@ -156,8 +175,19 @@ function fixture(stdio: { stdioEnabled?: boolean; allowedCommands?: string[] } =
         return { count: 1 };
       }),
       createMany: vi.fn(async ({ data }: { data: typeof grants }) => {
-        grants = data;
-        return { count: data.length };
+        const added = data.filter(
+          (row) =>
+            !grants.some((grant) => grant.botId === row.botId && grant.serverId === row.serverId),
+        );
+        grants.push(
+          ...added.map((row) => ({
+            allowAllTools: false,
+            needsReview: false,
+            allowedTools: [],
+            ...row,
+          })),
+        );
+        return { count: added.length };
       }),
       upsert: vi.fn(
         async ({
@@ -1190,6 +1220,24 @@ describe("catalog connection lifecycle", () => {
       expect(f.oauth.forgetPending).toHaveBeenCalledWith({ serverId: "connection", ...actor });
     },
   );
+  it("asks for a review of a suspended limit after a reconnect", async () => {
+    const f = fixture();
+    const save = (access: "custom" | "none", toolIds: string[]) =>
+      f.service.assign(actor, {
+        connectionId: "connection",
+        toolIds: ["synthetic_read"],
+        overrides: [{ botId: "bot", access, toolIds }],
+      });
+    await save("custom", ["synthetic_read"]);
+    await save("none", []);
+    expect(await f.service.grants(actor, "connection")).toEqual([
+      { botId: "bot", access: "none", toolIds: ["synthetic_read"], needsReview: false },
+    ]);
+    await f.service.revoke(actor, "connection");
+    expect(await f.service.grants(actor, "connection")).toEqual([
+      { botId: "bot", access: "none", toolIds: [], needsReview: true },
+    ]);
+  });
   it("keeps an explicit removal through revoke and reconnect", async () => {
     const f = fixture();
     await f.service.assign(actor, {

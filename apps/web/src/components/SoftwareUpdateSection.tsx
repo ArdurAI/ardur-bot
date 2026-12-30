@@ -2,6 +2,7 @@ import type { ServerUpdateCheck, ServerUpdateStatus } from "@ardurbot/contracts"
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import {
   confirmUpdaterRecreate,
@@ -18,7 +19,6 @@ async function waitForUpdaterStatus(options: { beforeImageTag: string | null }):
   confirmed: boolean;
   reason: "waiting" | "running" | "unchanged" | "changed" | "failed";
 }> {
-  let lastError: unknown;
   let sawApi = false;
   let sawSidecar = false;
   for (let attempt = 0; attempt < RECREATE_POLL_ATTEMPTS; attempt += 1) {
@@ -40,11 +40,11 @@ async function waitForUpdaterStatus(options: { beforeImageTag: string | null }):
       sawSidecar = true;
       if (verdict.reason === "running") continue;
       return { status: next, confirmed: verdict.confirmed, reason: verdict.reason };
-    } catch (error) {
-      lastError = error;
+    } catch {
+      // The server is still restarting.
     }
   }
-  throw recreateWaitTimeoutError({ sawApi, sawSidecar, lastError });
+  throw recreateWaitTimeoutError({ sawApi, sawSidecar });
 }
 
 /** Presentational body for the sidecar update path (unit-testable without RPC). */
@@ -124,7 +124,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : t`Could not load update status`);
+          setError(errorMessage(err, t`Could not load the update status. Refresh this page.`));
         }
       })
       .finally(() => {
@@ -164,7 +164,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
     try {
       setCheck(await rpc.updater.check({}));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Check failed`);
+      setError(errorMessage(err, t`Could not check for updates. Try again.`));
     } finally {
       setBusy(null);
     }
@@ -192,10 +192,10 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       }
     } catch (err) {
       if (!isLikelyUpdaterRecreateDisconnect(err)) {
-        setError(err instanceof Error ? err.message : t`Update failed`);
+        setError(errorMessage(err, t`The update failed. Try again.`));
         return;
       }
-      setDone(t`Waiting for the API to come back…`);
+      setDone(t`Waiting for the server to come back…`);
       try {
         const recovered = await waitForUpdaterStatus({ beforeImageTag });
         setStatus(recovered.status);
@@ -212,15 +212,11 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
           );
         } else {
           setDone(null);
-          setError(t`API is back, but the update did not finish. Check the host logs.`);
+          setError(t`The server is back, but the update did not finish. Check the server's logs.`);
         }
       } catch (waitError) {
         setDone(null);
-        setError(
-          waitError instanceof Error
-            ? waitError.message
-            : t`The API did not come back. Refresh this page.`,
-        );
+        setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
       }
     }
   }

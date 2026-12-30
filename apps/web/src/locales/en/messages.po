@@ -1050,10 +1050,6 @@ msgstr "Any"
 msgid "API attempts"
 msgstr "API attempts"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "API is back, but the update did not finish. Check the host logs."
-msgstr "API is back, but the update did not finish. Check the host logs."
-
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
@@ -1892,7 +1888,6 @@ msgid "Check again"
 msgstr "Check again"
 
 #: src/components/RunEvidence.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Check failed"
 msgstr "Check failed"
 
@@ -2502,10 +2497,6 @@ msgstr "Connect Linear or grant a team member permission to read and write."
 msgid "Connect MCP server “{name}”"
 msgstr "Connect MCP server “{name}”"
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Connect OAuth"
-msgstr "Connect OAuth"
-
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "Connect remote account"
 msgstr "Connect remote account"
@@ -2833,6 +2824,10 @@ msgstr "Could not change this setting; try again."
 msgid "Could not check browsers; try Recheck."
 msgstr "Could not check browsers; try Recheck."
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not check for updates. Try again."
+msgstr "Could not check for updates. Try again."
+
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Could not check teaching status. Refresh the view to continue."
@@ -2974,10 +2969,6 @@ msgstr "Could not delete skill"
 #: src/pages/shell/dialogs.tsx
 msgid "Could not delete space"
 msgstr "Could not delete space"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not disconnect OAuth"
-msgstr "Could not disconnect OAuth"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not disconnect this voice provider"
@@ -3172,6 +3163,10 @@ msgstr "Could not load the last check."
 msgid "Could not load the server configuration."
 msgstr "Could not load the server configuration."
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Could not load the update status. Refresh this page."
+msgstr "Could not load the update status. Refresh this page."
+
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/lib/mcp-sign-in.ts
 #: src/pages/McpServersOverlay.tsx
@@ -3193,10 +3188,6 @@ msgstr "Could not load this file."
 #: src/pages/LearningTimeline.tsx
 msgid "Could not load timeline."
 msgstr "Could not load timeline."
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Could not load update status"
-msgstr "Could not load update status"
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Could not load voice settings"
@@ -3453,6 +3444,10 @@ msgstr "Could not send your message; try again."
 msgid "Could not show the menu bar item; try again."
 msgstr "Could not show the menu bar item; try again."
 
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not sign out"
+msgstr "Could not sign out"
+
 #: src/lib/computer-state-labels.ts
 #: src/pages/shell/provider-error-message.tsx
 msgid "Could not start"
@@ -3478,13 +3473,13 @@ msgstr "Could not start dictation; check Voice settings."
 msgid "Could not start goal. Check the deadline and try again."
 msgstr "Could not start goal. Check the deadline and try again."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "Could not start OAuth"
-msgstr "Could not start OAuth"
-
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Could not start teaching"
 msgstr "Could not start teaching"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Could not start the sign-in"
+msgstr "Could not start the sign-in"
 
 #: src/pages/GroupPanel.tsx
 msgid "Could not stop goal. Try again."
@@ -4053,7 +4048,6 @@ msgstr "Disabled"
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/McpServersOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "Disconnect"
@@ -5177,6 +5171,18 @@ msgstr "Imported from {0}"
 #: src/pages/dashboard/WorkPanel.tsx
 msgid "In progress"
 msgstr "In progress"
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
+msgstr "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "In Telegram, create a new bot with @BotFather and paste its token here."
+msgstr "In Telegram, create a new bot with @BotFather and paste its token here."
+
+#: src/pages/ChannelPairingSettings.tsx
+msgid "In the Discord developer portal, create an app with a bot, turn on its Message Content intent and add it to your server. Then paste the server ID and the bot token here."
+msgstr "In the Discord developer portal, create an app with a bot, turn on its Message Content intent and add it to your server. Then paste the server ID and the bot token here."
 
 #: src/pages/customize/PluginsPage.tsx
 msgid "In this space"
@@ -6853,18 +6859,6 @@ msgstr "Now"
 msgid "Now using {0}."
 msgstr "Now using {0}."
 
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth connected"
-msgstr "OAuth connected"
-
-#: src/pages/McpOAuthCallback.tsx
-msgid "OAuth connection failed"
-msgstr "OAuth connection failed"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "OAuth expired"
-msgstr "OAuth expired"
-
 #: src/pages/GoalForm.tsx
 msgid "Objective"
 msgstr "Objective"
@@ -7637,10 +7631,6 @@ msgstr "Recheck"
 #: src/pages/shell/terminal-session.tsx
 msgid "Reconnect"
 msgstr "Reconnect"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "Reconnect OAuth"
-msgstr "Reconnect OAuth"
 
 #: src/pages/ChatTaskReview.tsx
 msgid "Reconnect to your home."
@@ -8961,10 +8951,15 @@ msgstr "Showing {start}–{end} of {total}"
 #: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
+#: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Sign in"
 msgstr "Sign in"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "Sign in again"
+msgstr "Sign in again"
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Sign in again to manage sessions."
@@ -8988,6 +8983,7 @@ msgid "Sign in to use quick access."
 msgstr "Sign in to use quick access."
 
 #: src/pages/account/AccountTables.tsx
+#: src/pages/McpServersOverlay.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -9003,6 +8999,10 @@ msgstr "Sign-in and security"
 #: src/lib/mcp-sign-in.ts
 msgid "Sign-in did not finish. Try again."
 msgstr "Sign-in did not finish. Try again."
+
+#: src/pages/McpServersOverlay.tsx
+msgid "sign-in expired"
+msgstr "sign-in expired"
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Sign-in expired. Connect Codex again."
@@ -9040,6 +9040,10 @@ msgstr "Signed by a different key"
 #: src/components/RunEvidence.tsx
 msgid "Signed by the expected key"
 msgstr "Signed by the expected key"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "signed in"
+msgstr "signed in"
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Signed in"
@@ -9585,10 +9589,6 @@ msgstr "That shortcut is already in use; choose another."
 msgid "That token was not accepted. Check it and try again."
 msgstr "That token was not accepted. Check it and try again."
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "The API did not come back. Refresh this page."
-msgstr "The API did not come back. Refresh this page."
-
 #: src/pages/workspace/terminal-controller.ts
 msgid "The bot is working — wait or stop it"
 msgstr "The bot is working — wait or stop it"
@@ -9681,9 +9681,34 @@ msgstr "The saved sign-in expired. Sign in again."
 msgid "The saved sign-in is no longer accepted. Sign in again."
 msgstr "The saved sign-in is no longer accepted. Sign in again."
 
+#: src/components/SoftwareUpdateSection.tsx
+#: src/lib/updater-recreate.ts
+msgid "The server did not come back. Refresh this page."
+msgstr "The server did not come back. Refresh this page."
+
+#: src/lib/updater-recreate.ts
+msgid "The server is back, but its update service does not answer. Check the server's logs."
+msgstr "The server is back, but its update service does not answer. Check the server's logs."
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server is back, but the update did not finish. Check the server's logs."
+msgstr "The server is back, but the update did not finish. Check the server's logs."
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "The service may use its own embedding providers. Check its settings before saving private documents."
 msgstr "The service may use its own embedding providers. Check its settings before saving private documents."
+
+#: src/pages/McpOAuthCallback.tsx
+msgid "The sign-in did not work"
+msgstr "The sign-in did not work"
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed. Try again."
+msgstr "The update failed. Try again."
+
+#: src/lib/updater-recreate.ts
+msgid "The update is taking longer than expected. Refresh this page in a few minutes."
+msgstr "The update is taking longer than expected. Refresh this page in a few minutes."
 
 #: src/components/ComputerUpdateProgress.tsx
 msgid "The workspace could not be saved."
@@ -9957,16 +9982,12 @@ msgid "This server did not offer browser sign-in. Enter a token instead."
 msgstr "This server did not offer browser sign-in. Enter a token instead."
 
 #: src/pages/McpServersOverlay.tsx
-msgid "This server did not request browser authorization."
-msgstr "This server did not request browser authorization."
+msgid "This server does not ask you to sign in. You can use its tools as they are."
+msgstr "This server does not ask you to sign in. You can use its tools as they are."
 
 #: src/pages/customize/McpCredentialFix.tsx
 msgid "This server has two credentials. Keep one."
 msgstr "This server has two credentials. Keep one."
-
-#: src/pages/McpServersOverlay.tsx
-msgid "This server is already connected. Disconnect it first to authorize again."
-msgstr "This server is already connected. Disconnect it first to authorize again."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by a plugin"
@@ -10329,7 +10350,6 @@ msgid "Update credentials"
 msgstr "Update credentials"
 
 #: src/components/ComputerUpdateProgress.tsx
-#: src/components/SoftwareUpdateSection.tsx
 msgid "Update failed"
 msgstr "Update failed"
 
@@ -10617,13 +10637,13 @@ msgstr "Waiting for sign-in in the other window."
 msgid "Waiting for sign-in…"
 msgstr "Waiting for sign-in…"
 
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Waiting for the API to come back…"
-msgstr "Waiting for the API to come back…"
-
 #: src/lib/working-indicator.ts
 msgid "Waiting for the model"
 msgstr "Waiting for the model"
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Waiting for the server to come back…"
+msgstr "Waiting for the server to come back…"
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "Waiting for the tool"
@@ -10837,6 +10857,10 @@ msgstr "You"
 #: src/pages/LearningInsights.tsx
 msgid "You approved {tool} for {bot} {count} times this week."
 msgstr "You approved {tool} for {bot} {count} times this week."
+
+#: src/pages/McpServersOverlay.tsx
+msgid "You are already signed in. To sign in again, sign out first."
+msgstr "You are already signed in. To sign in again, sign out first."
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."

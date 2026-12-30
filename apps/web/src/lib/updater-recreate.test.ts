@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@lingui/core/macro", () => ({ t: (strings: TemplateStringsArray) => strings.join("") }));
+
 import {
   confirmUpdaterRecreate,
   isLikelyUpdaterRecreateDisconnect,
@@ -24,6 +27,9 @@ describe("isLikelyUpdaterRecreateDisconnect", () => {
       isLikelyUpdaterRecreateDisconnect(new Error("NetworkError when attempting to fetch")),
     ).toBe(true);
     expect(isLikelyUpdaterRecreateDisconnect(new Error("socket hang up"))).toBe(true);
+    expect(
+      isLikelyUpdaterRecreateDisconnect(new Error("Cannot parse response body, please check")),
+    ).toBe(true);
     expect(isLikelyUpdaterRecreateDisconnect(new Error("ECONNREFUSED"))).toBe(true);
   });
 
@@ -121,25 +127,15 @@ describe("confirmUpdaterRecreate", () => {
 });
 
 describe("recreateWaitTimeoutError", () => {
-  it("reports sidecar unavailable when only fallback status was seen", () => {
-    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: false }).message).toBe(
-      "The updater sidecar was unavailable after reconnect.",
-    );
-  });
-
-  it("reports still running when a live sidecar status was seen", () => {
-    expect(recreateWaitTimeoutError({ sawApi: true, sawSidecar: true }).message).toBe(
-      "The updater was still running when the wait timed out.",
-    );
-  });
-
-  it("keeps the last transport error when the API never came back", () => {
-    expect(
-      recreateWaitTimeoutError({
-        sawApi: false,
-        sawSidecar: false,
-        lastError: new Error("Failed to fetch"),
-      }).message,
-    ).toBe("Failed to fetch");
+  it.each([
+    [true, true, "The update is taking longer than expected. Refresh this page in a few minutes."],
+    [
+      true,
+      false,
+      "The server is back, but its update service does not answer. Check the server's logs.",
+    ],
+    [false, false, "The server did not come back. Refresh this page."],
+  ])("says what to do (server seen: %s, update service seen: %s)", (sawApi, sawSidecar, text) => {
+    expect(recreateWaitTimeoutError({ sawApi, sawSidecar }).message).toBe(text);
   });
 });

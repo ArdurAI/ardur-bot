@@ -78,6 +78,43 @@ export function connectionDto(
 }
 
 /** Trusted catalog lifecycle. All row lookups are scoped to the signed-in owner and space. */
+type BotServer = { botId: string; serverId: string; spaceId: string; userId: string };
+
+/** Bots with their own limit, including those that are switched off and will get it back. */
+export const limitedToSomeTools = {
+  OR: [{ access: "custom" }, { access: "none", NOT: { allowedTools: { equals: [] } } }],
+} satisfies Prisma.BotMcpServerWhereInput;
+
+/** Switches a server off for one bot. The bot's own limit stays stored for `switchServerOn`. */
+export async function switchServerOff(tx: Prisma.TransactionClient, row: BotServer) {
+  await tx.botMcpServer.updateMany({
+    where: { ...row, access: "inherit" },
+    data: { access: "none", allowedTools: [] },
+  });
+  // "No tools" is a limit too; without this mark it would look like "no limit".
+  await tx.botMcpServer.updateMany({
+    where: { ...row, access: "custom", allowedTools: { equals: [] } },
+    data: { access: "none", needsReview: true },
+  });
+  await tx.botMcpServer.updateMany({
+    where: { ...row, access: "custom" },
+    data: { access: "none" },
+  });
+  await tx.botMcpServer.createMany({ data: [{ ...row, access: "none" }], skipDuplicates: true });
+}
+
+export async function switchServerOn(tx: Prisma.TransactionClient, row: BotServer) {
+  await tx.botMcpServer.updateMany({
+    where: {
+      ...row,
+      access: "none",
+      OR: [{ needsReview: true }, { NOT: { allowedTools: { equals: [] } } }],
+    },
+    data: { access: "custom" },
+  });
+  await tx.botMcpServer.deleteMany({ where: { ...row, access: "none" } });
+}
+
 export class IntegrationConnections {
   constructor(
     private readonly prisma: PrismaClient,
@@ -622,7 +659,12 @@ export class IntegrationConnections {
         if (!changed) return;
         // A refreshed manifest never silently inherits grants to an older tool definition.
         await tx.botMcpServer.updateMany({
-          where: { serverId: id, spaceId: actor.spaceId, userId: actor.userId, access: "custom" },
+          where: {
+            serverId: id,
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            ...limitedToSomeTools,
+          },
           data: { allowedTools: [], allowAllTools: false, needsReview: true },
         });
         await this.invalidateApprovals(tx, actor, server);
@@ -932,6 +974,13 @@ export class IntegrationConnections {
               userId: actor.userId,
             },
           });
+        } else if (override.access === "none") {
+          await switchServerOff(tx, {
+            botId: override.botId,
+            serverId: server.id,
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+          });
         } else {
           await tx.botMcpServer.upsert({
             where: { botId_serverId: { botId: override.botId, serverId: server.id } },
@@ -943,13 +992,13 @@ export class IntegrationConnections {
               access: override.access,
               allowAllTools: false,
               needsReview: false,
-              allowedTools: override.access === "custom" ? override.toolIds : [],
+              allowedTools: override.toolIds,
             },
             update: {
               access: override.access,
               allowAllTools: false,
               needsReview: false,
-              allowedTools: override.access === "custom" ? override.toolIds : [],
+              allowedTools: override.toolIds,
             },
           });
         }
@@ -1152,7 +1201,12 @@ export class IntegrationConnections {
           where: { id: current.secretId, ...actor },
         });
       await tx.botMcpServer.updateMany({
-        where: { serverId: id, spaceId: actor.spaceId, userId: actor.userId, access: "custom" },
+        where: {
+          serverId: id,
+          spaceId: actor.spaceId,
+          userId: actor.userId,
+          ...limitedToSomeTools,
+        },
         data: { allowedTools: [], needsReview: true },
       });
       await tx.mcpOAuthSession.deleteMany({

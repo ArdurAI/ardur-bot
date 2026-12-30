@@ -1,7 +1,12 @@
 import type { IntegrationDescriptor } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
 import { planActionGate, resolveActionApprovalDetail } from "./action-approval.js";
-import { approvalFor, effectiveTools, integrationToolKind } from "./integration-policy.js";
+import {
+  approvalFor,
+  effectiveMcpGrantTools,
+  effectiveTools,
+  integrationToolKind,
+} from "./integration-policy.js";
 
 const descriptor: IntegrationDescriptor = {
   id: "synthetic",
@@ -66,6 +71,13 @@ describe("integration policy", () => {
     expect(
       approvalFor(descriptor, "list_unknown", {}, "", Object.create({ list_unknown: "allow" })),
     ).toBe("ask-first");
+  });
+  it("gives a bot that is switched off nothing, also when its own limit is kept", () => {
+    const tools = (access: string) =>
+      effectiveMcpGrantTools(["a", "b"], ["a", "b"], ["a"], access, true);
+    expect(tools("none")).toEqual([]);
+    expect(tools("custom")).toEqual(["a"]);
+    expect(tools("inherit")).toEqual(["a", "b"]);
   });
   it("intersects all three grants and treats empty grants as none", () => {
     expect(effectiveTools(["a", "b", "a", "c"], ["a", "b"], ["a", "c"])).toEqual(["a"]);

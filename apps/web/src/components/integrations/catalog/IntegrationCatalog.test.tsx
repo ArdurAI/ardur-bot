@@ -535,7 +535,7 @@ describe("Settings integration catalog", () => {
     expect(api.assign).toHaveBeenCalledWith({
       connectionId: "connection",
       revision: 4,
-      overrides: [{ botId: "bot", access: "custom", toolIds: ["synthetic_read"] }],
+      overrides: [],
       toolIds: ["synthetic_read"],
       spaceToolPolicies: { synthetic_read: "ask-first" },
     });
@@ -625,7 +625,7 @@ describe("Settings integration catalog", () => {
     });
     expect(control().getAttribute("aria-checked")).toBe("false");
   });
-  it("omits an archived bot's hidden removal from Manage saves", async () => {
+  it("leaves bots alone that nobody changed in Manage", async () => {
     connections = [{ ...connected }];
     api.bots.mockResolvedValue([
       { id: "active", name: "Active", archivedAt: null },
@@ -641,7 +641,7 @@ describe("Settings integration catalog", () => {
     await click(button("Save"));
     expect(api.assign).toHaveBeenCalledWith(
       expect.objectContaining({
-        overrides: [{ botId: "active", access: "custom", toolIds: ["synthetic_read"] }],
+        overrides: [],
       }),
     );
   });

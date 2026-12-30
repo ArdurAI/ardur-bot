@@ -160,24 +160,13 @@ export class ArdurAdapter implements VersusAdapter {
               await fixtureRpc(handles, cookie, "mcp/servers/permissions", {
                 serverId: server.id,
                 revision,
-                botIds: [botId],
+                overrides: [{ botId, access: "custom", toolIds: [...context.task.allowedTools] }],
                 toolIds: [...context.task.allowedTools],
                 spaceToolPolicies: Object.fromEntries(
                   context.task.allowedTools
                     .filter((tool) => tool === "read_file" || tool === "SCOREBOARD_READ")
                     .map((tool) => [tool, "allow"]),
                 ),
-              });
-              await fixtureRpc(handles, cookie, "mcp/assignments/replace", {
-                botId,
-                assignments: [
-                  {
-                    serverId: server.id,
-                    allowAllTools: false,
-                    needsReview: false,
-                    allowedTools: [...context.task.allowedTools],
-                  },
-                ],
               });
             }
             await this.options.configure?.(handles, cookie, botId);

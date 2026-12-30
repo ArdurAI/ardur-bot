@@ -5,7 +5,7 @@ import { redactMcpText } from "@ardurbot/host-runtime/mcp-diagnostics";
 import { assertMemorySafe } from "@ardurbot/memory";
 import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IntegrationConnections } from "./integration-connections.js";
+import { IntegrationConnections, limitedToSomeTools } from "./integration-connections.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
@@ -158,7 +158,7 @@ describe("integration RPC boundaries", () => {
       },
     });
     expect(f.prisma.botMcpServer.updateMany).toHaveBeenCalledWith({
-      where: { serverId: "server", spaceId: "space", userId: "owner", access: "custom" },
+      where: { serverId: "server", spaceId: "space", userId: "owner", ...limitedToSomeTools },
       data: { needsReview: true, allowAllTools: false, allowedTools: [] },
     });
     expect(f.prisma.mcpServer.findFirst).toHaveBeenCalledWith({
@@ -289,15 +289,6 @@ describe("integration RPC boundaries", () => {
         }),
       }),
     );
-  });
-  it("rejects a blanket-grant request before database access", async () => {
-    const f = fixture();
-    const response = await f.request("mcp/assignments/replace", {
-      botId: "bot",
-      assignments: [{ serverId: "server", allowAllTools: true }],
-    });
-    expect(response?.status).toBe(400);
-    expect(f.prisma.$transaction).not.toHaveBeenCalled();
   });
   it("rejects unauthenticated catalog mutations and untrusted callback redirects", async () => {
     const f = fixture();

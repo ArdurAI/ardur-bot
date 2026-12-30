@@ -69,7 +69,7 @@ export function McpOAuthCallbackPage() {
       <div>
         <div className="text-lg text-foreground">
           {error ? (
-            <Trans>OAuth connection failed</Trans>
+            <Trans>The sign-in did not work</Trans>
           ) : done ? (
             <Trans>Connected</Trans>
           ) : (

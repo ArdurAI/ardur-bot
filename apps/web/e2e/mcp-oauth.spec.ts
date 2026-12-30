@@ -110,7 +110,7 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   const popupPromise = page.context().waitForEvent("page");
-  await page.getByRole("button", { name: "Connect OAuth", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const popup = await popupPromise;
   await popup.waitForURL(/\/mcp\/oauth\/callback\?code=fake-code&state=mcp-oauth-session/);
   await completionStarted;
@@ -118,9 +118,9 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
   await captureScreenshot(popup, testInfo, "mcp-oauth-callback");
 
   releaseCompletion();
-  await expect(page.getByText("OAuth connected", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reconnect OAuth", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
+  await expect(page.getByText("signed in", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in again", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await expect.poll(() => popup.isClosed()).toBe(true);
   await captureScreenshot(page, testInfo, "mcp-oauth-connected");
 
@@ -131,6 +131,6 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
     channel.postMessage({ type: "mcp-oauth-complete" });
     channel.close();
   }, MCP_OAUTH_CHANNEL);
-  await expect(page.getByText("OAuth expired", { exact: true })).toBeVisible();
+  await expect(page.getByText("sign-in expired", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "mcp-oauth-expired");
 });
