@@ -13,6 +13,7 @@ import {
   BoardCreateSchema,
   BoardFilterSchema,
   BoardPatchSchema,
+  boardColumn,
   boardDay,
   boardLabels,
   boardLinkKind,
@@ -370,6 +371,14 @@ export function Board({
         ]
       : snapshot.blockedIds,
   };
+  // Filters are remembered, so a board can open with everything filtered out. Say so only
+  // when they hide something this view would show; the columns leave out old closures.
+  const nothingFound =
+    Boolean(search || botFilter || Object.values(filter).some(Boolean)) &&
+    (view === "graph"
+      ? snapshot.items.length > 0 && visible.items.length === 0
+      : snapshot.items.some((item) => boardColumn(item, snapshot) !== null) &&
+        visible.items.every((item) => boardColumn(item, visible) === null));
   const currentGraph = {
     items: visible.items,
     edges: visible.items.flatMap((item) =>
@@ -561,6 +570,24 @@ export function Board({
               <option value="epics">{t`Epics`}</option>
             </NativeSelect>
           </div>
+          {nothingFound && view !== "epics" ? (
+            <div className="mb-4 flex items-center gap-2">
+              <p role="status" className="text-sm text-muted-foreground">
+                <Trans>No results</Trans>
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setBotFilter("");
+                  setFilter({});
+                }}
+              >
+                <Trans>Clear</Trans>
+              </Button>
+            </div>
+          ) : null}
           {view === "graph" ? (
             <DependencyGraph graph={currentGraph} onOpen={open} />
           ) : view === "epics" ? (

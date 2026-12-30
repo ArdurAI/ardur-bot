@@ -2070,6 +2070,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude 구독은 Anthropic 자체 앱에서만 작동합니다. Hermes에서 Claude를 사용하려면 Anthropic API 키를 추가하세요."
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "비우기"
@@ -6692,6 +6693,7 @@ msgstr "준비된 작업 없음"
 msgid "No remote MCP servers found"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx

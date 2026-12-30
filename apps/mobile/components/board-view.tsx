@@ -248,18 +248,18 @@ export function MobileBoard() {
     readyIds: new Set(data?.snapshot.readyIds),
     blockedIds: new Set(data?.snapshot.blockedIds),
   };
-  const items =
-    data?.snapshot.items.filter(
-      (item) =>
-        boardColumn(item, membership) === column &&
-        (!filters.text ||
-          `${item.title} ${item.description} ${item.id}`
-            .toLowerCase()
-            .includes(filters.text.toLowerCase())) &&
-        (!filters.label || item.labels.includes(filters.label)) &&
-        (!filters.assignee || item.assignee === filters.assignee) &&
-        (!filters.bot || item.assignee === `bot:${filters.bot}`),
-    ) ?? [];
+  const inColumn =
+    data?.snapshot.items.filter((item) => boardColumn(item, membership) === column) ?? [];
+  const items = inColumn.filter(
+    (item) =>
+      (!filters.text ||
+        `${item.title} ${item.description} ${item.id}`
+          .toLowerCase()
+          .includes(filters.text.toLowerCase())) &&
+      (!filters.label || item.labels.includes(filters.label)) &&
+      (!filters.assignee || item.assignee === filters.assignee) &&
+      (!filters.bot || item.assignee === `bot:${filters.bot}`),
+  );
   const foreground = { color: tokens.foreground };
   const failure =
     error || data?.problem || data?.selectionProblem ? (
@@ -367,6 +367,14 @@ export function MobileBoard() {
           ) : null}
           <FlatList
             data={items}
+            ListEmptyComponent={
+              inColumn.length ? (
+                <View style={styles.row}>
+                  <Text style={{ color: tokens.mutedForeground }}>{t("No results")}</Text>
+                  <Button title={t("Clear")} onPress={() => setFilters(emptyFilters)} />
+                </View>
+              ) : null
+            }
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <View
