@@ -859,7 +859,7 @@ export function Board({
                       <Button
                         key={`${edge.id}:${edge.type}:${edge.direction}`}
                         variant="ghost"
-                        className="h-auto max-w-full whitespace-normal break-words text-start"
+                        className="h-auto max-w-full whitespace-normal wrap-anywhere text-start"
                         onClick={() => open(edge.id)}
                       >
                         <span className="min-w-0">
