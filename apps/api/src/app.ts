@@ -123,6 +123,7 @@ import { createLegacyChatDispatch, mountMessagingDispatch } from "./messaging-di
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
+  tryAnswerInvitation,
   tryRedeemLinkCode,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
@@ -876,6 +877,7 @@ export async function createApp(
       // A link code is for the app. The bot must not read it as a message.
       if (event.isDirect && (await tryRedeemLinkCode(inboundDeps, event, env.teamChatBotId)))
         return;
+      if (event.isDirect && (await tryAnswerInvitation(inboundDeps, event))) return;
       const canWake =
         env.teamChatBotId !== undefined &&
         (await teamChatSenderCanWakeMessageRoutines(inboundDeps, event, env.teamChatBotId));
