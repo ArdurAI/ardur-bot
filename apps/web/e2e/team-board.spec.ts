@@ -79,6 +79,17 @@ test("Team with many bots leaves room for other requests", async ({ page }) => {
   }
   await page.goto("/app/team");
   await expect(page.locator("[data-team-bot]")).toHaveCount(8);
+  // On a phone the task has its own line instead of the few pixels beside the names.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(
+      async () =>
+        (await page.locator("[data-team-bot] summary > span:last-child").first().boundingBox())
+          ?.width ?? 0,
+    )
+    .toBeGreaterThan(250);
+  await page.setViewportSize(size);
   // A browser allows six connections to one address over plain HTTP.
   const status = await page.evaluate(async () => {
     const response = await fetch("/api/auth/get-session", { signal: AbortSignal.timeout(10_000) });
