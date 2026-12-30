@@ -692,6 +692,54 @@ describe("customization service boundaries", () => {
     const before = parseServerConfig(json);
     expect(configDiff(before, before)).toEqual([]);
   });
+  it("accepts an entry as tool servers publish it", () => {
+    const entry = { command: "npx", args: ["-y", "tea-server"] };
+    const config = parseServerConfig(
+      JSON.stringify({
+        mcpServers: {
+          tea: entry,
+          "Tea Pot": { type: "stdio", ...entry },
+          cup: { name: "Cup", ...entry },
+        },
+      }),
+    );
+    expect(Object.entries(config.mcpServers).map(([slug, row]) => [slug, row.name])).toEqual([
+      ["tea", "tea"],
+      ["tea-pot", "Tea Pot"],
+      ["cup", "Cup"],
+    ]);
+    expect(config.mcpServers.tea).toEqual({
+      name: "tea",
+      description: "",
+      enabled: true,
+      command: "npx",
+      args: ["-y", "tea-server"],
+      env: {},
+    });
+  });
+  it.each([
+    [{ tea: { args: [] } }, 'Check "command" of "tea".'],
+    [{ tea: { command: "npx", args: ["a", 7] } }, 'Check "args.1" of "tea".'],
+    [{ tea: { command: "npx", env: { TOKEN: 5 } } }, 'Check "env.TOKEN" of "tea".'],
+    [
+      { tea: { command: "npx", env: { "my-key": "private-value" } } },
+      'Check "env.my-key" of "tea".',
+    ],
+    [{ tea: "npx" }, 'Check the entry "tea".'],
+    [
+      { "../tea": { command: "npx" } },
+      '"../tea" is not a valid name. Use letters, digits, "-" and "_".',
+    ],
+    [{ Tea: { command: "npx" }, tea: { command: "npx" } }, '"tea" is listed twice.'],
+    [
+      { tea: { type: "http", url: "https://tools.example.test/mcp" } },
+      '"tea" has a web address. Use "Add MCP server" for it.',
+    ],
+  ])("says which entry to check: %j", (mcpServers, message) => {
+    expect(() => parseServerConfig(JSON.stringify({ mcpServers }))).toThrow(
+      expect.objectContaining({ code: "BAD_REQUEST", message }),
+    );
+  });
   it.each([
     {
       name: "removed positional secret",
