@@ -17,6 +17,21 @@ const submitClass = "mt-3 h-12 w-full rounded-xl text-base";
 const AUTH_CAPABILITIES_TIMEOUT_MS = 8_000;
 const MAX_AUTH_CAPABILITIES_RESPONSE_BYTES = 64 * 1024;
 
+async function loadAuthCapabilities(controller = new AbortController()) {
+  const timer = setTimeout(() => controller.abort(), AUTH_CAPABILITIES_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api/auth/capabilities", { signal: controller.signal });
+    if (!response.ok) throw new Error("Could not load authentication capabilities");
+    return await readBoundedJsonResponse<PasswordResetCapabilities>(
+      response,
+      MAX_AUTH_CAPABILITIES_RESPONSE_BYTES,
+      controller.signal,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const { refetch: refreshAuthSession } = authClient.useSession();
   const { t } = useLingui();
@@ -50,24 +65,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     if (mode === "up") return;
     let active = true;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), AUTH_CAPABILITIES_TIMEOUT_MS);
-    void fetch("/api/auth/capabilities", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load authentication capabilities");
-        return readBoundedJsonResponse<PasswordResetCapabilities>(
-          response,
-          MAX_AUTH_CAPABILITIES_RESPONSE_BYTES,
-          controller.signal,
-        );
-      })
+    void loadAuthCapabilities(controller)
       .then((capabilities) => {
         if (active) setReset(capabilities);
       })
-      .catch(() => undefined)
-      .finally(() => clearTimeout(timer));
+      .catch(() => undefined);
     return () => {
       active = false;
-      clearTimeout(timer);
       controller.abort();
     };
   }, [mode]);
@@ -78,13 +82,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     setError(null);
     try {
       if (mode === "forgot") {
-        if (!reset?.passwordReset || !reset.resetUrl) {
+        // Submitted before the server said what it supports, or that answer never came.
+        const capabilities = reset ?? (await loadAuthCapabilities());
+        setReset(capabilities);
+        if (!capabilities.passwordReset || !capabilities.resetUrl) {
           setError(t`Password recovery is not configured for this server`);
           return;
         }
         const result = await authClient.requestPasswordReset({
           email: email.trim(),
-          redirectTo: reset.resetUrl,
+          redirectTo: capabilities.resetUrl,
         });
         if (result.error) {
           setError(result.error.message ?? t`Could not send reset email`);
