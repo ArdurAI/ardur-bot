@@ -273,7 +273,7 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 msgid "{done} of {total} done"
-msgstr ""
+msgstr "{total}개 중 {done}개 완료"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -4211,7 +4211,7 @@ msgstr "완료 조건 (한 줄에 하나씩)"
 msgid "Done: {title}"
 msgstr "완료: {title}"
 
-#. placeholder {0}: exportName(workspace.name)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx

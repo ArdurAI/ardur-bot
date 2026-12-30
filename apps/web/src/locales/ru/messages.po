@@ -273,7 +273,7 @@ msgstr "Личных записей памяти: {documents}, {kb} КБ; пои
 
 #: src/pages/board/Board.tsx
 msgid "{done} of {total} done"
-msgstr ""
+msgstr "Готово: {done} из {total}"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -4211,7 +4211,7 @@ msgstr "Критерии завершения (по одному на строк
 msgid "Done: {title}"
 msgstr "Готово: {title}"
 
-#. placeholder {0}: exportName(workspace.name)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx

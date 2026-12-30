@@ -273,7 +273,7 @@ msgstr "{documents} 条个人记忆，{kb} KB，尚未设置记忆搜索。"
 
 #: src/pages/board/Board.tsx
 msgid "{done} of {total} done"
-msgstr ""
+msgstr "已完成 {done}/{total}"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -4211,7 +4211,7 @@ msgstr "完成条件（每行一项）"
 msgid "Done: {title}"
 msgstr "完成：{title}"
 
-#. placeholder {0}: exportName(workspace.name)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx

@@ -273,7 +273,7 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 msgid "{done} of {total} done"
-msgstr ""
+msgstr "{total} öğeden {done} tamamlandı"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -4211,7 +4211,7 @@ msgstr "Tamamlanma koşulları (her satıra bir tane)"
 msgid "Done: {title}"
 msgstr "Bitti: {title}"
 
-#. placeholder {0}: exportName(workspace.name)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
