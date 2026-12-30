@@ -2351,7 +2351,13 @@ describe("sendUserMessage", () => {
           .mockResolvedValueOnce({ nextMessageSeq: 5 })
           .mockResolvedValueOnce({ nextEventSeq: 9 }),
       },
-      message: { create: vi.fn().mockResolvedValue({ id: "message-1", seq: 4 }) },
+      message: {
+        create: vi.fn(async ({ data }: { data: { origin: string } }) => ({
+          id: "message-1",
+          seq: 4,
+          origin: data.origin,
+        })),
+      },
       steeringMessage: { create: vi.fn() },
       task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
       run: {
@@ -2386,6 +2392,19 @@ describe("sendUserMessage", () => {
     expect(tx.run.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ trigger, routineId: "routine-1" }),
     });
+    // Only an event from another program is marked, never a person's message.
+    expect(tx.event.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          payload: {
+            messageId: "message-1",
+            role: "user",
+            blocks: [block],
+            ...(trigger === "webhook" ? { fromEvent: true } : {}),
+          },
+        }),
+      }),
+    );
     expect(tx.steeringMessage.create).not.toHaveBeenCalled();
   });
 });

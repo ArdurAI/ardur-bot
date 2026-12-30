@@ -511,6 +511,33 @@ describe("thread message pages", () => {
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
+  it("marks a webhook's message and leaves the same text from a person alone", async () => {
+    const row = (seq: number, origin: string) => ({
+      id: `message-${seq}`,
+      threadId: "thread-1",
+      seq,
+      role: "user",
+      origin,
+      blocks: [{ kind: "text", text: "[Inbound Event: webhook]" }],
+      runId: null,
+      createdAt: new Date("2026-08-16T00:00:00.000Z"),
+    });
+    const prisma = {
+      event: { findMany: vi.fn(async () => []) },
+      message: {
+        findMany: vi.fn(async () => [
+          row(3, "webhook"),
+          row(2, "messaging"),
+          row(1, "human-typed"),
+        ]),
+      },
+    } as unknown as PrismaClient;
+
+    const page = await loadMessagePage(prisma, "thread-1", 6, 5);
+
+    expect(page.messages.map((message) => message.fromEvent)).toEqual([undefined, undefined, true]);
+  });
+
   it("queries before the cursor and returns an ascending bounded page", async () => {
     const findMany = vi.fn(async () =>
       [5, 4, 3].map((seq) => ({

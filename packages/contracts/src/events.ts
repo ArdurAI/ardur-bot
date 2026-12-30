@@ -512,6 +512,11 @@ export const ThreadMessageSchema = z.object({
   replyToMessageId: Id.optional(),
   replyQuote: z.string().optional(),
   runId: Id.optional(),
+  /**
+   * Another program's event wrote this message. Only the server can say so: a person can write
+   * the same text, and their words must stay readable.
+   */
+  fromEvent: z.literal(true).optional(),
   createdAt: z.string(),
 });
 export type ThreadMessage = z.infer<typeof ThreadMessageSchema>;

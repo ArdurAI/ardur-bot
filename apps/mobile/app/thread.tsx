@@ -34,6 +34,7 @@ import {
   isRunTerminalEvent,
   isSecretAskBlock,
   mentionChipKey,
+  messageInboundEvent,
   newClientNonce,
   projectMessageReactions,
   RESTART_ACTION_MESSAGE,
@@ -134,6 +135,7 @@ import { confirmDeleteBot } from "../lib/bot-lifecycle";
 import type { ComposerMenuOption } from "../lib/composer-menu";
 import { COMPOSER_MENU_OPTIONS } from "../lib/composer-menu";
 import { chiefReceiptText } from "../lib/coordination";
+import { eventLineDetail, eventLineLabel } from "../lib/event-line";
 import { runtimeProblemText } from "../lib/failure-categories";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { groupModelNoticeText } from "../lib/group-model-notice";
@@ -1718,12 +1720,8 @@ function Thread() {
         ) : null}
         <View
           style={{
-            width: isCenteredAgentEvent(message.blocks) ? "100%" : undefined,
-            maxWidth: isCenteredAgentEvent(message.blocks)
-              ? "100%"
-              : activityBotId
-                ? undefined
-                : "90%",
+            width: isCenteredAgentEvent(message) ? "100%" : undefined,
+            maxWidth: isCenteredAgentEvent(message) ? "100%" : activityBotId ? undefined : "90%",
             flex: activityBotId ? 1 : undefined,
             flexShrink: 1,
           }}
@@ -2797,6 +2795,17 @@ const MessageBubble = memo(function MessageBubble({
       />
     );
   }
+  const inboundEvent = messageInboundEvent(message);
+  if (inboundEvent)
+    return (
+      <AgentEventLabel
+        actionProps={actionProps}
+        label={eventLineLabel(inboundEvent)}
+        detail={eventLineDetail(inboundEvent)}
+        expanded={peerExpanded}
+        onToggle={() => setPeerExpanded((expanded) => !expanded)}
+      />
+    );
   const screenRequest = message.blocks.find((block) => block.kind === "computer");
   if (screenRequest?.kind === "computer" && canAnswer) {
     return (

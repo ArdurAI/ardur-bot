@@ -116,6 +116,11 @@ export async function createThreadMessageInTransaction(
   });
 }
 
+/** Whether an event from another program wrote the message: a webhook or a routine's trigger. */
+export function isEventMessage(message: { origin: string }): boolean {
+  return message.origin === "webhook";
+}
+
 export class RunHistoryWriteError extends Error {
   constructor() {
     super("Run cannot write thread history");

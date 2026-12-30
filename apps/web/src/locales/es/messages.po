@@ -4421,6 +4421,14 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "Evento de otro programa"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "Evento de otro programa: {name}"
+
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Every"
@@ -4862,6 +4870,10 @@ msgstr ""
 #: src/pages/customize/PluginsPage.tsx
 msgid "Git URL"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "Evento de GitHub: {name}"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
@@ -6104,6 +6116,7 @@ msgstr "Redactor de mensajes"
 msgid "Message event"
 msgstr ""
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "Mensaje de {peer}"
