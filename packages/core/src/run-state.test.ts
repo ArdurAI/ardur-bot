@@ -101,10 +101,12 @@ describe("the run a person's message joins", () => {
 });
 
 describe("waitsForScreenRequest", () => {
-  it("is true only for a queued run behind the same bot's screen request", () => {
+  it("is true only for a run that has not started behind the same bot's screen request", () => {
     const asks = { botId: "ada", status: "waiting_takeover" as const };
     const queued = { botId: "ada", status: "queued" as const };
     expect(waitsForScreenRequest(queued, [asks, queued])).toBe(true);
+    const leased = { ...queued, status: "leased" as const };
+    expect(waitsForScreenRequest(leased, [asks, leased])).toBe(true);
     expect(waitsForScreenRequest(asks, [asks, queued])).toBe(false);
     expect(waitsForScreenRequest({ ...queued, status: "running" }, [asks])).toBe(false);
     expect(waitsForScreenRequest(queued, [{ ...asks, botId: "beck" }, queued])).toBe(false);

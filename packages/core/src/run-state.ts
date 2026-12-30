@@ -98,7 +98,8 @@ export function waitsForScreenRequest(
   runs: readonly { botId?: string; status: string }[],
 ): boolean {
   return (
-    run.status === "queued" &&
+    // A worker takes such a run again and again and puts it back, so "leased" is no start either.
+    (run.status === "queued" || run.status === "leased") &&
     runs.some((other) => other.botId === run.botId && other.status === "waiting_takeover")
   );
 }
