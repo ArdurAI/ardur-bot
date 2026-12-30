@@ -7,6 +7,7 @@ import { app, dialog, ipcMain, safeStorage } from "electron";
 import type { BundleFile } from "./files.js";
 import { BUNDLE_MAX_BYTES, readBundleFolder, validateBundleFiles } from "./files.js";
 import { NativePluginStore } from "./plugin-store.js";
+import { requestError } from "./refusal.js";
 import { ExtensionStore } from "./store.js";
 import { readBundleZip } from "./zip.js";
 
@@ -85,7 +86,6 @@ export function installCustomizationIpc(options: {
           signal: AbortSignal.timeout(60_000),
         },
       );
-      if (!response.ok) throw new Error("The request failed. Check the connection and try again.");
       if (!response.body) throw new Error("The response is empty.");
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
@@ -104,8 +104,9 @@ export function installCustomizationIpc(options: {
       } finally {
         reader.releaseLock();
       }
-      const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      return value.json;
+      const text = Buffer.concat(chunks).toString("utf8");
+      if (!response.ok) throw requestError(response.status, text);
+      return JSON.parse(text).json;
     };
     const identity = (await request("extensions/context")) as { userId: string; spaceId: string };
     identifier(identity.userId);

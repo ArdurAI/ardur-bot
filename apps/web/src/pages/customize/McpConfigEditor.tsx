@@ -9,9 +9,8 @@ import {
 } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
-import { ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost } from "./native";
 
 type Preview = Awaited<ReturnType<typeof rpc.developer.preview>>;
 export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApplied(): void }) {
@@ -46,7 +45,7 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
         onClose();
       }
     } catch (error) {
-      setError(errorMessage(error, t`Could not complete this action.`));
+      setError(customizationReason(error) || t`Could not complete this action.`);
     } finally {
       setBusy(false);
     }

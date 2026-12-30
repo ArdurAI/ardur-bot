@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as NativeModule from "./native";
 
 const rpcMocks = vi.hoisted(() => ({
   integrationsList: vi.fn(),
@@ -65,7 +66,8 @@ vi.mock("../../lib/rpc", () => ({
   selectedSpaceId: () => "test-space",
 }));
 
-vi.mock("./native", () => ({
+vi.mock("./native", async (original) => ({
+  ...(await original<typeof NativeModule>()),
   ensureCustomizationHost: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -368,5 +370,19 @@ describe("ExtensionsPage", () => {
 
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(container.textContent?.includes("My Local Extension")).toBe(true);
+  });
+
+  it("says why the installed extensions cannot be read, and not that there are none", async () => {
+    const reason = "Unlock secure storage, then try again.";
+    bridgeMocks.bridge.customization.list = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(`Error invoking remote method 'desktop.customization.list': Error: ${reason}`),
+      );
+    await act(async () => {
+      root.render(<ExtensionsPage />);
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(reason);
+    expect(container.textContent).not.toContain("No items found.");
   });
 });
