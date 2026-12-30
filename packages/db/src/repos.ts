@@ -33,7 +33,7 @@ import { DELEGATION_ADMISSION_TRANSACTION } from "./delegation.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
-import { activeRunSelection, previewFromBlocks } from "./thread-listing.js";
+import { activeRunSelection, previewFromMessage } from "./thread-listing.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
 /** Read the owned, active bot using the same rule as thread access. */
@@ -210,7 +210,7 @@ export function createRepos(
             messages: {
               orderBy: { seq: "desc" },
               take: 1,
-              select: { blocks: true },
+              select: { blocks: true, origin: true },
             },
           },
         },
@@ -231,7 +231,7 @@ export function createRepos(
         sectionId: bot.sectionId,
         unread: bot.thread.unread,
         parentBotId: bot.parentBotId,
-        preview: previewFromBlocks(bot.thread.messages[0]?.blocks),
+        preview: previewFromMessage(bot.thread.messages[0]),
         status: bot.runs[0]?.status ?? "idle",
         updatedAt: bot.updatedAt.toISOString(),
       };
@@ -421,7 +421,7 @@ export function createRepos(
               })),
               { knownPeerRunIds: peerRunIds, includeDelegatedReplyText: false },
             );
-            preview = previewFromBlocks(visible[0]?.blocks);
+            preview = previewFromMessage(visible[0]);
             if (preview || messages.length === 0 || !bot.thread || attempt === 4) break;
             const oldest = messages[messages.length - 1];
             if (!oldest) break;

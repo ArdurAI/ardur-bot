@@ -42,7 +42,7 @@ async function detail(
       : category === "usage-limit"
         ? "The saved model usage limit was reached; try again after it resets."
         : category === "model-unavailable"
-          ? "The saved model is unavailable; check its pin at home."
+          ? "The saved model is unavailable; check the bot's model at home."
           : "The bot run failed; check its saved model and computer at home.";
   const failure =
     run.status === "failed"

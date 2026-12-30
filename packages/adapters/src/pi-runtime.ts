@@ -128,7 +128,7 @@ function thinkingLevelFor(
           revision: 0,
         },
         "pin-effort-unsupported",
-        "The pinned model does not support this effort.",
+        "The chosen model does not support this thinking level.",
       ),
     );
   }
@@ -221,7 +221,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "runtime-unavailable",
-              "This operation cannot use the pinned runtime yet — change the pin.",
+              "This operation cannot use the chosen runtime yet — change the model.",
             ),
           );
         const selectedModel = resolveRuntimeModel(request.model);
@@ -230,7 +230,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "pin-model-unknown",
-              "The pinned model is not available in this runtime.",
+              "The chosen model is not available in this runtime.",
             ),
           );
         }
@@ -257,7 +257,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "pin-effort-unsupported",
-              "The pinned model does not support this effort.",
+              "The chosen model does not support this thinking level.",
             ),
           );
         }
@@ -689,7 +689,7 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
       runtimePinProblem(
         modelConfig.runtimePin!,
         "pin-credential-missing",
-        "The pinned connection has no endpoint.",
+        "The chosen connection has no endpoint.",
       ),
     );
   }
@@ -723,7 +723,7 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
       runtimePinProblem(
         modelConfig.runtimePin!,
         "pin-credential-missing",
-        "The pinned connection secret is missing.",
+        "The chosen connection secret is missing.",
       ),
     );
   }

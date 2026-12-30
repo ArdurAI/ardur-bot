@@ -64,6 +64,7 @@ import { recordGroupAskOutcomeInTransaction } from "./group-asks.js";
 import {
   assertRunCanWriteHistory,
   createThreadMessageInTransaction,
+  isEventMessage,
   RunHistoryWriteError,
 } from "./messages.js";
 import { appendTaskEvent } from "./task-cards.js";
@@ -626,7 +627,12 @@ export async function sendUserMessage(
         botId: input.botId,
         type: "thread.message.created",
         runId: run?.id ?? busy?.id,
-        payload: { messageId: message.id, role: "user", blocks: input.blocks },
+        payload: {
+          messageId: message.id,
+          role: "user",
+          blocks: input.blocks,
+          ...(isEventMessage(message) ? { fromEvent: true } : {}),
+        },
       });
       return { message, task, run, busy, event };
     });

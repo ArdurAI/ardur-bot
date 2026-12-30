@@ -4421,6 +4421,14 @@ msgstr "Epics"
 msgid "Error"
 msgstr "Error"
 
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "Event from another program"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "Event from another program: {name}"
+
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Every"
@@ -4862,6 +4870,10 @@ msgstr "Git repository"
 #: src/pages/customize/PluginsPage.tsx
 msgid "Git URL"
 msgstr "Git URL"
+
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "GitHub event: {name}"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
@@ -6104,6 +6116,7 @@ msgstr "Message composer"
 msgid "Message event"
 msgstr "Message event"
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "Message from {peer}"

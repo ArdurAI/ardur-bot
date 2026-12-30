@@ -61,7 +61,7 @@ export class RuntimeRegistry {
       return runtimePinProblem(
         pin,
         "runtime-unavailable",
-        "The pinned runtime is unavailable — change the pin.",
+        "The chosen runtime is unavailable — change the model.",
       );
     const problem = canBotRun({
       pin,
@@ -78,7 +78,7 @@ export class RuntimeRegistry {
       (): RuntimeAvailability => ({
         runtimeKind: pin.runtimeKind,
         available: false,
-        reason: "The pinned runtime is unavailable — change the pin.",
+        reason: "The chosen runtime is unavailable — change the model.",
         models: [],
       }),
     );
@@ -93,7 +93,7 @@ export class RuntimeRegistry {
       return runtimePinProblem(
         pin,
         "runtime-unavailable",
-        availability.reason ?? "The pinned runtime is unavailable — change the pin.",
+        availability.reason ?? "The chosen runtime is unavailable — change the model.",
         availability.reasonId,
       );
     if (pin.runtimeKind === "hermes") {
@@ -115,7 +115,7 @@ export class RuntimeRegistry {
         return runtimePinProblem(
           pin,
           "pin-model-unknown",
-          "The pinned model is unavailable in this runtime.",
+          "The chosen model is unavailable in this runtime.",
         );
       if (pin.runtimeKind === "antigravity") {
         const invalid = validateAntigravityPin(pin, availability.models);
@@ -124,7 +124,7 @@ export class RuntimeRegistry {
         return runtimePinProblem(
           pin,
           "pin-effort-unsupported",
-          "This runtime cannot attest the pinned effort.",
+          "This runtime cannot confirm the chosen thinking level.",
         );
     }
     return { runtime: entry.factory(), availability };
