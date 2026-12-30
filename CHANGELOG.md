@@ -213,6 +213,20 @@ request numbers are in brackets.
   nothing (#566).
 - A bot whose computer has no screen no longer asks you to take over the screen (#567).
 - A bot that draws a chart from a missing file gets a plain answer (#569).
+- The phone app shows the first question of a new bot, and other cards that used to be empty
+  (#570). An answered question no longer shows an old error, and a phone paired directly with
+  your computer says where to answer (#575).
+- An answer that a model service cuts off half-way shows one plain sentence (#571).
+- In the installed desktop app you can add local programs as tool servers. The app runs them for
+  the owner of the installation only (#572).
+- The Dashboard says "Connected" for a tool server only after the server has answered (#573).
+- In the installed desktop app, folders you added also work when you attach one to a message,
+  start a board or import settings (#574).
+- The side panel of a board item starts at the top, and long titles wrap (#576).
+- Starting a board no longer changes your own Beads settings, and a refused change names the real
+  reason. If you started a board with an earlier version, look for `no-git-ops: true` in
+  `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
+  line if you did not add it yourself (#577).
 - After the first question, a new bot no longer announces a check of connected apps that has no
   result. It says where apps can be connected (#556).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
