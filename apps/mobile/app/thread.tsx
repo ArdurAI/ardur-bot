@@ -1266,6 +1266,11 @@ function Thread() {
       plan.routineIds,
     );
     const { nonce: clientNonce, routineNonces } = attempt;
+    // Emptied now and put back on a failure, so words written meanwhile are never taken away.
+    const unsent = { text: draft, skill: selectedSkill, mentions: selectedMentions };
+    composerDrafts.remove(originDraftKey);
+    setMentionQuery(null);
+    setSlashQuery(null);
     setSending(true);
     setError(null);
     try {
@@ -1280,13 +1285,10 @@ function Thread() {
         );
       }
       const clearOriginComposer = () => {
-        composerDrafts.remove(originDraftKey);
         setPendingAttachments((current) =>
           current.filter((attachment) => attachment.threadKey !== originThreadKey),
         );
         if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
-        setMentionQuery(null);
-        setSlashQuery(null);
         setReplyTarget(null);
         setAttachmentNotice(null);
       };
@@ -1361,6 +1363,7 @@ function Thread() {
       }
     } catch (err) {
       composerDrafts.setFailedSend(originDraftKey, attempt);
+      composerDrafts.putBack(originDraftKey, unsent);
       if (reroutedToGroup && groupTarget) {
         setError(errorMessage(err, t("Failed to send message")));
       } else if (isCurrentTarget(botTarget, groupTarget)) {

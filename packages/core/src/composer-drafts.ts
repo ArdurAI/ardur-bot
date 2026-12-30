@@ -61,7 +61,7 @@ export function createComposerDrafts() {
         ],
       });
     },
-    /** The message of this chat was sent, perhaps after its chat was left. */
+    /** The message of this chat is on its way. */
     remove(key: string) {
       failed.delete(key);
       replace(key, empty);

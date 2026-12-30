@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { composerDrafts } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -36,7 +37,10 @@ vi.mock("react-native", () => ({
   View: box,
   Text: box,
   Modal: () => null,
-  TextInput: () => null,
+  TextInput: ({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) => {
+    field = { value, type: onChangeText };
+    return null;
+  },
   FlatList: () => null,
   Pressable: ({
     accessibilityLabel,
@@ -104,10 +108,12 @@ function deferredSnapshot() {
   });
   return { promise, resolve, reject };
 }
+let field: { value: string; type: (text: string) => void };
 const get = vi.fn();
 let node: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const render = () => act(async () => root.render(createElement(ThreadRoute)));
+const send = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Send");
 const stop = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Stop");
 
 beforeEach(() => {
@@ -127,6 +133,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  composerDrafts.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -228,4 +235,65 @@ it("ignores a message jump failure after leaving the search result", async () =>
   await render();
   await act(async () => jump.reject(new Error("Previous result failed")));
   expect(node.textContent).not.toContain("Previous result failed");
+});
+
+it("keeps unsent words with their chat, also when sending fails after it was left", async () => {
+  let fail!: (error: Error) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  route.params.botId = "second";
+  await render();
+  expect(field.value).toBe("");
+  route.params.botId = "first";
+  await render();
+  expect(field.value).toBe("tea for two");
+
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((_, reject) => {
+          fail = reject;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  route.params.botId = "second";
+  await render();
+  await act(async () => fail(new Error("offline")));
+  expect(field.value).toBe("");
+  route.params.botId = "first";
+  await render();
+  expect(field.value).toBe("tea for two");
+
+  // The same words once more: the server must see that it is the same message.
+  await act(async () => send()!.click());
+  const nonces = vi
+    .mocked(rpc)
+    .mock.calls.filter(([path]) => path === "threads/send")
+    .map(([, input]) => (input as { clientNonce: string }).clientNonce);
+  expect(nonces).toHaveLength(2);
+  expect(nonces[1]).toBe(nonces[0]);
+});
+
+it("does not take away words written while an earlier message is sent", async () => {
+  let finish!: (sent: unknown) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  expect(field.value).toBe("");
+  await act(async () => field.type("and cake"));
+  await act(async () => finish({ kind: "started", runId: "run", taskId: "task" }));
+  expect(field.value).toBe("and cake");
 });
