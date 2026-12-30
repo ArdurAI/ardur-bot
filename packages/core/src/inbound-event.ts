@@ -59,8 +59,11 @@ export function parseInboundEvent(text: string): InboundEvent | null {
 /** The event a message in the owner's place stands for, if another program wrote it. */
 export function messageInboundEvent(message: {
   role: string;
+  fromEvent?: boolean;
   blocks: readonly MessageBlock[];
 }): InboundEvent | null {
+  // Anybody can write text that looks like an event; the server knows who wrote it.
+  if (!message.fromEvent) return null;
   const [block] = message.blocks;
   if (message.role !== "user" || message.blocks.length !== 1 || block?.kind !== "text") return null;
   return parseInboundEvent(block.text);

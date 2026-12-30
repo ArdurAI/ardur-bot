@@ -52,6 +52,14 @@ test("needs-you computer card opens the computer", async ({ page }, testInfo) =>
   await expect(page.getByRole("button", { name: "Close computer" })).toBeVisible();
   await expect(page.getByTestId("computer-viewport")).toBeVisible();
   await captureScreenshot(page, testInfo, "computer-needs-you-card-open");
+
+  // Once the work is stopped, the card keeps its text but asks for nothing.
+  await rpc(page, "threads/stop", { botId });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(card.getByText("Computer", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByText("Needs you", { exact: true })).toHaveCount(0);
+  await expect(card.getByTestId("computer-card-open")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "computer-needs-you-card-closed");
 });
 
 test("needs-you computer card opens a group member bot computer", async ({ page }, testInfo) => {
@@ -116,6 +124,24 @@ async function mockGroupComputerCard(page: Page, groupId: string, botId: string)
       body: JSON.stringify({
         json: {
           ...snap,
+          // The card is open only while its run waits for the screen.
+          activeRuns: [
+            {
+              id: "run-needs-you-computer",
+              botId,
+              threadId: snap.threadId,
+              taskId: "task-needs-you-computer",
+              status: "waiting_takeover",
+              trigger: "user",
+              routineId: null,
+              modelProvider: null,
+              modelId: null,
+              error: null,
+              startedAt: null,
+              completedAt: null,
+              createdAt: new Date().toISOString(),
+            },
+          ],
           messages: [
             ...messages,
             {
@@ -124,6 +150,7 @@ async function mockGroupComputerCard(page: Page, groupId: string, botId: string)
               seq: Math.max(snap.cursor, 0) + 1,
               role: "bot",
               botId,
+              runId: "run-needs-you-computer",
               blocks: [{ kind: "computer", state: "Needs you", text: "Sign in to continue." }],
               createdAt: new Date().toISOString(),
             },

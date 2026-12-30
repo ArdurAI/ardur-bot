@@ -71,6 +71,7 @@ import {
   serializeComposerPrompt,
   speechFromBlocks,
   userVisibleMessages,
+  waitsForScreenRequest,
   workRecordEntries,
 } from "@ardurbot/core";
 import type { GroupRecipientContext } from "@ardurbot/core/group-message-recipients";
@@ -225,6 +226,7 @@ import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-st
 import type {} from "../lib/scoreboard-trace";
 import { sharedInflight } from "../lib/shared-inflight";
 import {
+  activeMemberRun,
   activeThreadRuns,
   applyThreadSendReceipt,
   clearActiveThreadRuns,
@@ -251,7 +253,8 @@ import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
 import { runSettingsMessage } from "../lib/use-can-run";
 import { useModelSettings } from "../lib/use-model-settings";
 import { useNotifications } from "../lib/use-notifications";
-import { workingIndicatorLabel } from "../lib/working-indicator";
+import type { WorkingIndicatorBot } from "../lib/working-indicator";
+import { waitingIndicatorLabel, workingIndicatorLabel } from "../lib/working-indicator";
 import type { ContextMenuPosition } from "./BotContextMenu";
 import { ConnectorSuggestion } from "./capabilities/ConnectorSuggestion";
 import { DashboardPage } from "./dashboard/DashboardPage";
@@ -2271,7 +2274,10 @@ export function ShellPage({
     },
     [bots, transcriptMembers],
   );
-  const workingBots: GroupAvatarMember[] = workingRuns.map((run) => {
+  // A bot can have a second run waiting; it is still one bot.
+  const workingBotIds = [...new Set(workingRuns.map((run) => run.botId))];
+  const workingBots: (GroupAvatarMember & WorkingIndicatorBot)[] = workingBotIds.map((botId) => {
+    const run = activeMemberRun(workingRuns, botId)!;
     const bot = resolveTranscriptBot(run.botId);
     return {
       botId: run.botId,
@@ -2279,6 +2285,7 @@ export function ShellPage({
       name: bot?.name,
       status: run.status,
       retrying: run.providerRetryAt != null,
+      waitsForScreen: waitsForScreenRequest(run, currentRuns),
     };
   });
   const resolveTranscriptMemberName = useCallback(
@@ -5588,7 +5595,7 @@ const Transcript = memo(function Transcript({
   loadingOlder: boolean;
   answerableAskIds: ReadonlySet<string>;
   running: boolean;
-  workingBots: GroupAvatarMember[];
+  workingBots: (GroupAvatarMember & WorkingIndicatorBot)[];
   restarting: boolean;
   room: boolean;
   onLoadOlder: () => void | Promise<void>;
@@ -5627,7 +5634,10 @@ const Transcript = memo(function Transcript({
     [messages],
   );
   const reactionView = useMemo(() => projectMessageReactions(messages), [messages]);
-  const indicatorBots = workingBotsWithoutVisibleActivity(workingBots, messages);
+  // The activity on screen belongs to the run that asks for the screen, not to the one behind it.
+  const indicatorBots = workingBots.every((bot) => bot.waitsForScreen)
+    ? workingBots
+    : workingBotsWithoutVisibleActivity(workingBots, messages);
   const workingLabel = workingIndicatorLabel(indicatorBots, { room });
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
@@ -5960,7 +5970,11 @@ const Transcript = memo(function Transcript({
             <Trans>Updating — your bots will continue after the update</Trans>
           </p>
         ) : running && indicatorBots.length > 0 ? (
-          <ActiveBotGlyph bots={indicatorBots} label={workingLabel} />
+          <ActiveBotGlyph
+            bots={indicatorBots}
+            label={workingLabel}
+            waiting={waitingIndicatorLabel(indicatorBots, { room })}
+          />
         ) : null}
       </div>
       {quoteDraft ? (
@@ -7561,6 +7575,9 @@ const MessageView = memo(function MessageView({
           );
         }
         if (block.kind === "computer") {
+          // The stored state is the request itself. Whether it is still open is the run's to say.
+          const needsYou = block.state === "Needs you";
+          const closed = needsYou && !canAnswer;
           return (
             <div
               key={i}
@@ -7571,27 +7588,32 @@ const MessageView = memo(function MessageView({
                 <span className="text-[15px] font-medium text-foreground">
                   <Trans>Computer</Trans>
                 </span>
-                <span
-                  className={
-                    block.state === "Needs you"
-                      ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
-                      : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
-                  }
-                >
-                  {block.state}
-                </span>
+                {closed ? null : (
+                  <span
+                    className={
+                      needsYou
+                        ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
+                        : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
+                    }
+                  >
+                    {needsYou ? t`Needs you` : block.state}
+                  </span>
+                )}
               </div>
-              <div className="my-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
+              <div className="mt-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
                 <ChatMarkdown>{block.text}</ChatMarkdown>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                data-testid="computer-card-open"
-                onClick={() => onOpenComputer(message.botId)}
-              >
-                <Trans>Open</Trans>
-              </Button>
+              {closed ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-2.5"
+                  data-testid="computer-card-open"
+                  onClick={() => onOpenComputer(message.botId)}
+                >
+                  <Trans>Open</Trans>
+                </Button>
+              )}
             </div>
           );
         }

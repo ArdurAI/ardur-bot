@@ -329,6 +329,21 @@ describe("thread event reduction", () => {
     expect(next?.cursor).toBe(4);
   });
 
+  it("marks only what the server says came from an event", () => {
+    const initial = snapshot([]);
+    const created = (payload: Record<string, unknown>) =>
+      reduceThreadSnapshot(
+        initial,
+        event({
+          type: "thread.message.created",
+          seq: 4,
+          payload: { messageId: "sent", role: "user", blocks: [], ...payload },
+        }),
+      )?.messages[0];
+    expect(created({ fromEvent: true })?.fromEvent).toBe(true);
+    expect(created({})).not.toHaveProperty("fromEvent");
+  });
+
   it("appends a quoted reply carrying its excerpt", () => {
     const initial = snapshot([message("message-1", [{ kind: "text", text: "Done" }], 1)]);
 

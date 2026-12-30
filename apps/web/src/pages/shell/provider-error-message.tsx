@@ -127,7 +127,7 @@ export function ProviderErrorMessage({
             if (action.target === "model-pin")
               return (
                 <Button key="model-pin" variant="link" size="xs" onClick={onChangeModel}>
-                  <Trans>Change pin</Trans>
+                  <Trans>Change model</Trans>
                 </Button>
               );
             if (action.target === "bot-destinations")
@@ -160,10 +160,10 @@ export function ProviderErrorMessage({
       return (
         <>
           <span className="min-w-0 flex-1">
-            <Trans>This bot may only run locally — change the pin or the space policy</Trans>
+            <Trans>This bot may only use local models. Change its model or the space policy.</Trans>
           </span>
           <Button variant="link" size="xs" onClick={onChangeModel}>
-            <Trans>Change pin</Trans>
+            <Trans>Change model</Trans>
           </Button>
         </>
       );
@@ -253,7 +253,7 @@ export function ProviderErrorMessage({
             (antigravityReason ?? nativeReason ?? runtimeProblem.reason)
           ) : (
             <Trans>
-              This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin.
+              This bot uses {provider} · {model} · {effort}; connect it or change the model.
             </Trans>
           )}
         </span>
@@ -269,7 +269,7 @@ export function ProviderErrorMessage({
         ) : null}
         {runtimeProblem.actions.includes("change-pin") ? (
           <Button variant="link" size="xs" className="text-destructive" onClick={onChangeModel}>
-            <Trans>Change pin</Trans>
+            <Trans>Change model</Trans>
           </Button>
         ) : null}
       </>

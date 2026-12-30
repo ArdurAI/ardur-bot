@@ -134,7 +134,7 @@ describe("mobile API authentication", () => {
   );
   it.each([
     "Memory review is not available with Claude Code or Codex yet; import memory or edit a document directly.",
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   ])("decodes a memory refusal from the real oRPC envelope: %s", async (message) => {
     paired.loadHome.mockResolvedValue(null);
     vi.stubGlobal(
@@ -1857,6 +1857,17 @@ describe("mobile thread event reduction", () => {
       replyToMessageId: "message-1",
     });
     expect(next?.cursor).toBe(4);
+  });
+
+  it("marks only what the server says came from an event", () => {
+    const created = (payload: Record<string, unknown>) =>
+      applyMobileThreadEvent(snapshot([]), {
+        type: "thread.message.created",
+        seq: 4,
+        payload: { messageId: "sent", role: "user", blocks: [], ...payload },
+      })?.messages[0];
+    expect(created({ fromEvent: true })?.fromEvent).toBe(true);
+    expect(created({})).not.toHaveProperty("fromEvent");
   });
 
   it("appends a quoted reply carrying its excerpt", () => {

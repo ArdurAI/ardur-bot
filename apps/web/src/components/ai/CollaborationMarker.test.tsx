@@ -51,5 +51,18 @@ describe("collaboration transcript markers", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain("circle");
     expect(html).toContain('data-status="running"');
+    expect(html.match(/Research is working/g)).toHaveLength(1);
+  });
+
+  it("writes out what the bot waits for", () => {
+    const html = renderToString(
+      <ActiveBotGlyph
+        bots={[{ botId: "research", color: "#14B8A6", status: "queued" }]}
+        label="Waiting for the model"
+        waiting="Waiting for the model"
+      />,
+    );
+
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*>Waiting for the model</);
   });
 });

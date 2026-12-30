@@ -831,6 +831,7 @@ export type MobileMessage = {
   botId?: string;
   replyToMessageId?: string;
   replyQuote?: string;
+  fromEvent?: true;
   createdAt?: string;
   blocks: MessageBlock[];
 };
@@ -1358,6 +1359,7 @@ export function applyMobileThreadEvent(
         ? String(event.payload.replyToMessageId)
         : undefined,
       replyQuote: event.payload?.replyQuote ? String(event.payload.replyQuote) : undefined,
+      ...(event.payload?.fromEvent === true ? { fromEvent: true as const } : {}),
     };
     const without = prev.messages.filter(
       (message) =>

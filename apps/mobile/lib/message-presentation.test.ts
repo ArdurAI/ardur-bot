@@ -28,8 +28,11 @@ describe("mobile message presentation", () => {
       },
     ] as MessageBlock[];
 
-    for (const block of blocks) expect(isCenteredAgentEvent([block])).toBe(true);
-    expect(isCenteredAgentEvent([{ kind: "text", text: "Hello" }])).toBe(false);
+    for (const block of blocks)
+      expect(isCenteredAgentEvent({ role: "bot", blocks: [block] })).toBe(true);
+    expect(isCenteredAgentEvent({ role: "bot", blocks: [{ kind: "text", text: "Hello" }] })).toBe(
+      false,
+    );
   });
 
   it("keeps a coordination round out of the bubble: it renders as its own line", () => {
@@ -42,7 +45,7 @@ describe("mobile message presentation", () => {
       members: [{ botId: "ada", name: "Ada", outcome: "answered" }],
     } as MessageBlock;
 
-    expect(isCenteredAgentEvent([round])).toBe(true);
+    expect(isCenteredAgentEvent({ role: "bot", blocks: [round] })).toBe(true);
     expect(messagePresentationSegments([round])).toEqual([]);
   });
 

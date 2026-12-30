@@ -4,19 +4,23 @@ import {
   isReasoningSummaryBlock,
   isStreamingTextBlock,
   isToolActivityBlock,
-  parseInboundEvent,
+  messageInboundEvent,
   workRecordEntries,
 } from "@ardurbot/core";
 
-export function isCenteredAgentEvent(blocks: readonly MessageBlock[]): boolean {
-  return blocks.some(
+export function isCenteredAgentEvent(message: {
+  role: string;
+  fromEvent?: boolean;
+  blocks: readonly MessageBlock[];
+}): boolean {
+  if (messageInboundEvent(message)) return true;
+  return message.blocks.some(
     (block) =>
       block.kind === "handoff" ||
       block.kind === "coordination" ||
       block.kind === "bot_message_sent" ||
       block.kind === "bot_message_received" ||
-      block.kind === "channel_message" ||
-      (block.kind === "text" && parseInboundEvent(block.text) !== null),
+      block.kind === "channel_message",
   );
 }
 

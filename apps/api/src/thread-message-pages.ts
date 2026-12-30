@@ -1,7 +1,7 @@
 import type { MessageBlock, ThreadMessage, ThreadMessagePage } from "@ardurbot/contracts";
 import { isPeerReceiptBlocks } from "@ardurbot/core";
 import type { Prisma, PrismaClient } from "@ardurbot/db";
-import { addHistoricalCommandBlocks, hydrateCommandMessages } from "@ardurbot/db";
+import { addHistoricalCommandBlocks, hydrateCommandMessages, isEventMessage } from "@ardurbot/db";
 
 type MessageDb = PrismaClient | Prisma.TransactionClient;
 
@@ -203,6 +203,7 @@ function toThreadMessage(row: {
   threadId: string;
   seq: number;
   role: string;
+  origin: string;
   blocks: Prisma.JsonValue;
   botId: string | null;
   replyToMessageId: string | null;
@@ -226,6 +227,7 @@ function toThreadMessage(row: {
     replyToMessageId: row.replyToMessageId ?? undefined,
     replyQuote: row.replyQuote ?? undefined,
     runId: row.runId ?? undefined,
+    ...(isEventMessage(row) ? { fromEvent: true as const } : {}),
     createdAt: row.createdAt.toISOString(),
   };
 }

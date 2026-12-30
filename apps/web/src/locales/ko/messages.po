@@ -160,7 +160,7 @@ msgstr ""
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
 msgstr ""
 
 #. placeholder {0}: bot.name
@@ -381,8 +381,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, other {#회 실행}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime}이(가) 이 실행을 완료하지 못했습니다. 런타임을 확인하거나 고정을 변경하세요."
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime}이(가) 이 실행을 완료하지 못했습니다. 런타임을 확인하거나 모델을 변경하세요."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +421,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "{runtime}의 구성이 올바르지 않습니다. 이 봇의 설정을 확인하세요."
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "{runtime}의 모델 연결이 없습니다. 연결하거나 고정을 변경하세요."
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "{runtime}의 모델 연결이 없습니다. 연결하거나 모델을 변경하세요."
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "{runtime}의 모델을 사용할 수 없습니다. 모델을 변경하고 다시 시도하세요."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +447,6 @@ msgstr "{runtime}의 모델 요청이 너무 컸습니다. 작업 범위를 줄�
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "{runtime}의 모델 응답이 너무 컸습니다. 작업 범위를 줄이고 다시 시도하세요."
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "{runtime}에 고정된 모델을 사용할 수 없습니다. 고정을 변경하고 다시 시도하세요."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -503,7 +503,7 @@ msgid "1 person"
 msgstr ""
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -1818,22 +1818,18 @@ msgstr ""
 msgid "Change password"
 msgstr "비밀번호 변경"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr ""
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "먼저 다음 봇의 모델을 변경하세요: {0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "먼저 이 봇의 모델을 변경하세요."
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr ""
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -3470,7 +3466,7 @@ msgid "Could not start comparison; retry."
 msgstr "비교를 시작하지 못했습니다. 다시 시도하세요."
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
 msgstr ""
 
 #: src/pages/system/SystemDictation.tsx
@@ -4324,10 +4320,6 @@ msgstr "이메일"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr ""
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "기기를 페어링하려면 서버에서 ARDURBOT_DEVICE_LISTENER_ENABLED를 활성화하세요."
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -6175,6 +6167,10 @@ msgstr "분"
 msgid "minutes"
 msgstr "분"
 
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr ""
+
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/LearningInsights.tsx
@@ -7210,6 +7206,10 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "이 서버에서는 휴대폰 연결이 꺼져 있습니다. 켜려면 ARDURBOT_DEVICE_LISTENER_ENABLED=true로 설정하고 서버를 다시 시작하세요."
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -7308,10 +7308,6 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "내 인증 정보"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -9837,18 +9833,18 @@ msgstr ""
 msgid "This bot"
 msgstr "이 봇"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr ""
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
 msgstr ""
 
 #: src/pages/Shell.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "이 Bot은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
@@ -10703,6 +10699,10 @@ msgstr ""
 #: src/pages/dashboard/NowPanel.tsx
 msgid "Waiting for your approval"
 msgstr ""
+
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "위의 화면 요청에 응답할 때까지 기다리는 중"
 
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"

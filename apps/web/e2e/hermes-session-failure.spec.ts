@@ -80,7 +80,7 @@ for (const [category, screenshot] of cases) {
       await expect(error.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
       return;
     }
-    await error.getByRole("button", { name: "Change pin", exact: true }).click();
+    await error.getByRole("button", { name: "Change model", exact: true }).click();
     await expect(
       page.getByTestId("bot-settings").getByRole("combobox", { name: "Model", exact: true }),
     ).toBeFocused();

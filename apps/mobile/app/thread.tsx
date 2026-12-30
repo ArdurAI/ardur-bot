@@ -43,6 +43,7 @@ import {
   sendAttempt,
   serializeComposerPrompt,
   userVisibleMessages,
+  waitsForScreenRequest,
   workingBotsWithoutVisibleActivity,
 } from "@ardurbot/core";
 import {
@@ -1492,6 +1493,11 @@ function Thread() {
   }
 
   const answerableAskIds = useMemo(() => answerableAskMessageIds(snap), [snap]);
+  const openComputer = useCallback(
+    (computerBotId: string, name: string) =>
+      router.push({ pathname: "/computer", params: { botId: computerBotId, name } }),
+    [router],
+  );
   const failedRunBotId = snap?.run?.runtimeProblem ? (snap.run.botId ?? botId ?? "") : "";
   // Runs whose refusal the reader fixed by saving the setting it named; the banner hides
   // that run's refusal until a newer run event takes its place, the way the web dismisses
@@ -1671,8 +1677,10 @@ function Thread() {
         (currentBot?.id === activityBotId ? currentBot : undefined))
       : undefined;
     const activityStatus = activityBotId
-      ? (snap?.activeRuns?.find((run) => run.botId === activityBotId)?.status ??
-        (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
+      ? ((
+          snap?.activeRuns?.find((run) => message.id === `progress:${run.id}`) ??
+          snap?.activeRuns?.find((run) => run.botId === activityBotId)
+        )?.status ?? (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
       : undefined;
     return (
       <View
@@ -1712,12 +1720,8 @@ function Thread() {
         ) : null}
         <View
           style={{
-            width: isCenteredAgentEvent(message.blocks) ? "100%" : undefined,
-            maxWidth: isCenteredAgentEvent(message.blocks)
-              ? "100%"
-              : activityBotId
-                ? undefined
-                : "90%",
+            width: isCenteredAgentEvent(message) ? "100%" : undefined,
+            maxWidth: isCenteredAgentEvent(message) ? "100%" : activityBotId ? undefined : "90%",
             flex: activityBotId ? 1 : undefined,
             flexShrink: 1,
           }}
@@ -1744,6 +1748,7 @@ function Thread() {
               onOpenMemberModelSettings={(botId: string) =>
                 router.push({ pathname: "/bot-settings", params: { botId, focus: "model" } })
               }
+              onOpenComputer={openComputer}
               onPreviewMarkdown={setMarkdownPreview}
               actionProps={actionProps}
             />
@@ -1800,15 +1805,26 @@ function Thread() {
     );
   }
 
-  const restarting = (snap?.activeRuns ?? (snap?.run ? [snap.run] : [])).some(
-    (run) => run.restarting,
+  const activeRuns = snap?.activeRuns ?? (snap?.run ? [snap.run] : []);
+  const restarting = activeRuns.some((run) => run.restarting);
+  const workingRuns = activeRuns.filter((run) =>
+    ["queued", "leased", "running"].includes(run.status),
   );
+  const waitingForScreen =
+    workingRuns.length > 0 && workingRuns.every((run) => waitsForScreenRequest(run, activeRuns));
   const workingFooter = restarting ? (
     <Text
       accessibilityRole="text"
       style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
     >
       {t("Updating — your bots will continue after the update")}
+    </Text>
+  ) : waitingForScreen ? (
+    <Text
+      accessibilityRole="text"
+      style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
+    >
+      {t("Waiting until you answer the screen request above")}
     </Text>
   ) : !inGroup && currentBot && isWorkingStatus(currentBotStatus) && !hasLiveProgress ? (
     <View
@@ -1984,7 +2000,7 @@ function Thread() {
                   {t(
                     snap.run.runtimeProblem.source?.kind === "group-member"
                       ? "Group settings"
-                      : "Change pin",
+                      : "Change model",
                   )}
                 </Text>
               ) : null}
@@ -2684,6 +2700,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer,
   onOpenBot,
   onOpenMemberModelSettings,
+  onOpenComputer,
   onPreviewMarkdown,
   actionProps,
 }: {
@@ -2698,6 +2715,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer: (message: MobileMessage, answer: string) => Promise<void>;
   onOpenBot: (botId: string, name: string) => void;
   onOpenMemberModelSettings: (botId: string) => void;
+  onOpenComputer: (botId: string, name: string) => void;
   onPreviewMarkdown: (target: MarkdownArtifactPreviewTarget) => void;
   actionProps: MessageActionProps;
 }) {
@@ -2788,6 +2806,42 @@ const MessageBubble = memo(function MessageBubble({
         onToggle={() => setPeerExpanded((expanded) => !expanded)}
       />
     );
+  const screenRequest = message.blocks.find((block) => block.kind === "computer");
+  if (screenRequest?.kind === "computer" && canAnswer) {
+    return (
+      <View
+        style={{
+          gap: 8,
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: tokens.border,
+          backgroundColor: tokens.muted,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+        }}
+      >
+        <Text style={{ color: tokens.warning, fontSize: 13 }}>{t("Needs you")}</Text>
+        <Text style={{ color: tokens.foreground, fontSize: 15 }}>{screenRequest.text}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            onOpenComputer(cardBotId, memberName(members, message.botId) ?? botName ?? t("Bot"))
+          }
+          style={{
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+          }}
+        >
+          <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
+            {t("Open computer")}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
   const coordination = coordinationBlock(message.blocks);
   if (coordination) {
     return (

@@ -343,7 +343,7 @@ describe("group model control", () => {
       "Hermes needs a context limit of at least 64K tokens. Set it for this connection in Settings → Models.",
     ],
     ["BAD_REQUEST", "This choice needs a supported computer and bot settings."],
-    ["FORBIDDEN", "Native runtimes need a single-user host for now — change the pin."],
+    ["FORBIDDEN", "Native runtimes need a single-user host for now. Choose another runtime."],
   ] as const)(
     "shows a server %s refusal and keeps the complete Hermes choice: %s",
     async (code, message) => {
@@ -656,7 +656,7 @@ describe("group model control", () => {
       attempts++;
       if (attempts === 1) {
         throw new ORPCError("FORBIDDEN", {
-          message: "Native runtimes need a single-user host for now — change the pin.",
+          message: "Native runtimes need a single-user host for now. Choose another runtime.",
         });
       }
       return undefined;
@@ -675,7 +675,7 @@ describe("group model control", () => {
 
     expect(save).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-      "Native runtimes need a single-user host for now — change the pin.",
+      "Native runtimes need a single-user host for now. Choose another runtime.",
     );
     expect(select.value).toBe(newChoice);
 

@@ -165,15 +165,15 @@ export const RU_MESSAGES: Record<string, string> = {
     "Войдите в {runtime} на этом компьютере и повторите попытку.",
   "{runtime} reached this run's turn limit. Narrow the task and try again.":
     "{runtime} достиг лимита шагов этого запуска. Сузьте задачу и повторите попытку.",
-  "{runtime}'s pinned model is unavailable. Change the pin and try again.":
-    "Закреплённая модель {runtime} недоступна. Измените закреплённую модель и повторите попытку.",
+  "{runtime}'s model is unavailable. Change the model and try again.":
+    "Модель {runtime} недоступна. Измените модель и повторите попытку.",
   "{runtime}'s configuration is invalid. Check this bot's settings.":
     "Недействительная конфигурация {runtime}. Проверьте настройки этого бота.",
-  "{runtime}'s model connection is missing. Connect it or change the pin.":
-    "Подключение модели {runtime} отсутствует. Подключите его или измените закрепление.",
+  "{runtime}'s model connection is missing. Connect it or change the model.":
+    "Подключение модели {runtime} отсутствует. Подключите его или измените модель.",
   "{runtime} stopped before finishing this run.": "{runtime} остановился, не завершив этот запуск.",
-  "{runtime} could not finish this run. Check the runtime or change the pin.":
-    "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените закрепление.",
+  "{runtime} could not finish this run. Check the runtime or change the model.":
+    "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените модель.",
   "{runtime} is experimental. Turn on Experimental for {bot} to use it.":
     "{runtime} — экспериментальная среда. Включите «Экспериментально» для {bot}, чтобы использовать её.",
   "{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.":
@@ -318,6 +318,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Waiting for a turn": "Ожидает очереди",
   "Waiting for a free place": "Ждёт свободного места",
   "Waiting for the model": "Ждёт модель",
+  "Waiting until you answer the screen request above":
+    "Ждёт, пока вы не ответите на запрос экрана выше",
   Expired: "Срок истёк",
   "Could not update learning. Try again.": "Не удалось обновить обучение. Повторите попытку.",
   "Could not update this task; try again.": "Не удалось обновить задачу. Повторите попытку.",
@@ -509,7 +511,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Server integrations": "Интеграции сервера",
   "Set up Executor on your server in the web app.":
     "Настройте Executor на сервере в веб-приложении.",
-  "Change pin": "Изменить закреплённую модель",
   "Space default": "Пространство по умолчанию",
   "Stop all workers and confirm that provider operations have stopped before releasing this computer.":
     "Остановите всех воркеров и убедитесь, что операции провайдера остановлены, прежде чем освобождать этот компьютер.",
@@ -1198,8 +1199,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Owner edited recently": "Владелец недавно изменил сводку",
   "Could not load data": "Не удалось загрузить данные",
   "7 days": "7 дней",
-  "This bot may only run locally — change the pin or the space policy":
-    "Этот бот может работать только локально — измените закреплённую модель или политику пространства",
+  "This bot may only use local models. Change its model or the space policy.":
+    "Этот бот может использовать только локальные модели. Измените его модель или политику пространства.",
   Overview: "Обзор",
   Connections: "Подключения",
   "Could not load": "Не удалось загрузить",

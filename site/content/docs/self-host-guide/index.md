@@ -286,7 +286,7 @@ Models without the `thinking` capability store null effort and display **Effort:
 The credential store contains the URL and no API key. Its historical `hasKey` flag means the
 connection is configured; the inference adapter supplies the same non-secret `local` placeholder as
 other keyless transports so Pi does not hide the provider. Each run rechecks its installed model
-and capabilities. A missing model stops with **Change pin** and cannot select a hosted model.
+and capabilities. A missing model stops with **Change model** and cannot select a hosted model.
 
 ### OpenAI-compatible server
 

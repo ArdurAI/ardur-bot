@@ -161,15 +161,15 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请在这台电脑上登录 {runtime}，然后重试。",
   "{runtime} reached this run's turn limit. Narrow the task and try again.":
     "{runtime} 已达到此次运行的轮次上限。请缩小任务范围后重试。",
-  "{runtime}'s pinned model is unavailable. Change the pin and try again.":
-    "{runtime} 固定的模型不可用。请更改固定模型后重试。",
+  "{runtime}'s model is unavailable. Change the model and try again.":
+    "{runtime} 的模型不可用。请更改模型后重试。",
   "{runtime}'s configuration is invalid. Check this bot's settings.":
     "{runtime} 的配置无效。请检查 Bot 设置。",
-  "{runtime}'s model connection is missing. Connect it or change the pin.":
-    "{runtime} 的模型连接缺失。请连接或更改固定模型。",
+  "{runtime}'s model connection is missing. Connect it or change the model.":
+    "{runtime} 的模型连接缺失。请连接或更改模型。",
   "{runtime} stopped before finishing this run.": "{runtime} 在完成此次运行前已停止。",
-  "{runtime} could not finish this run. Check the runtime or change the pin.":
-    "{runtime} 无法完成此次运行。请检查运行时或更改固定模型。",
+  "{runtime} could not finish this run. Check the runtime or change the model.":
+    "{runtime} 无法完成此次运行。请检查运行时或更改模型。",
   "{runtime} is experimental. Turn on Experimental for {bot} to use it.":
     "{runtime} 是实验性运行时。为 {bot} 启用「实验性」后才能使用。",
   "{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.":
@@ -307,6 +307,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Waiting for a turn": "等待轮次",
   "Waiting for a free place": "正在等待空位",
   "Waiting for the model": "正在等待模型",
+  "Waiting until you answer the screen request above": "正在等待你处理上面的屏幕请求",
   Expired: "已过期",
   "Could not update learning. Try again.": "无法更新学习设置。请重试。",
   "Could not update this task; try again.": "无法更新此任务，请重试。",
@@ -880,7 +881,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Space actions for {name}": "{name} 的空间操作",
   "This removes the empty space for everyone.": "这将为所有人删除此空空间。",
   "Space created": "空间已创建",
-  "Change pin": "更改固定模型",
   "Space default": "空间默认",
   "Speak + transcribe": "朗读并转写",
   "Speak message": "朗读消息",
@@ -1155,8 +1155,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Owner edited recently": "所有者最近已编辑",
   "Could not load data": "无法加载数据",
   "7 days": "7 天",
-  "This bot may only run locally — change the pin or the space policy":
-    "此 Bot 只能在本地运行 — 请更改固定模型或空间策略",
+  "This bot may only use local models. Change its model or the space policy.":
+    "此 Bot 只能使用本地模型。请更改其模型或空间策略。",
   Overview: "概览",
   Connections: "连接",
   "Could not load": "无法加载",

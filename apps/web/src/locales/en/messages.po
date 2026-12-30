@@ -160,8 +160,8 @@ msgstr "{0} rollup hours"
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
-msgstr "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
+msgstr "{0} runs with these models; hosted providers may bill per run"
 
 #. placeholder {0}: bot.name
 #: src/pages/ExternalConversationSettings.tsx
@@ -381,8 +381,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, one {# run} other {# runs}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime} could not finish this run. Check the runtime or change the pin."
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime} could not finish this run. Check the runtime or change the model."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +421,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "{runtime}'s configuration is invalid. Check this bot's settings."
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "{runtime}'s model connection is missing. Connect it or change the pin."
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "{runtime}'s model connection is missing. Connect it or change the model."
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "{runtime}'s model is unavailable. Change the model and try again."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +447,6 @@ msgstr "{runtime}'s model request was too large. Narrow the task and try again."
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "{runtime}'s model response was too large. Narrow the task and try again."
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "{runtime}'s pinned model is unavailable. Change the pin and try again."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -503,8 +503,8 @@ msgid "1 person"
 msgstr "1 person"
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
-msgstr "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
+msgstr "1 run with this model; hosted providers may bill per run"
 
 #: src/components/Context.tsx
 msgid "7 days"
@@ -1818,22 +1818,18 @@ msgstr "Change model: {label}"
 msgid "Change password"
 msgstr "Change password"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr "Change pin"
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "Change these bots' models first: {0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr "Change this bot’s model"
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "Change this bot's model first."
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr "Change this bot’s pin"
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -3470,8 +3466,8 @@ msgid "Could not start comparison; retry."
 msgstr "Could not start comparison; retry."
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
-msgstr "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
+msgstr "Could not start comparison; review the models and retry."
 
 #: src/pages/system/SystemDictation.tsx
 msgid "Could not start dictation; check Voice settings."
@@ -4324,10 +4320,6 @@ msgstr "Email"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr "Enable"
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -6175,6 +6167,10 @@ msgstr "minute"
 msgid "minutes"
 msgstr "minutes"
 
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr "model"
+
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/LearningInsights.tsx
@@ -7210,6 +7206,10 @@ msgstr "Pair device"
 msgid "Pairing code"
 msgstr "Pairing code"
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr "Parent"
@@ -7308,10 +7308,6 @@ msgstr "Personal"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "Personal credential"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr "pin"
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -9837,18 +9833,18 @@ msgstr "This board item was completed."
 msgid "This bot"
 msgstr "This bot"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
-msgstr "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
+msgstr "This bot may only use local models. Change its model or the space policy."
 
 #: src/pages/Shell.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr "This bot uses {provider} · {model} · {effort}; connect it or change the model."
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
@@ -10703,6 +10699,10 @@ msgstr "Waiting for your answer"
 #: src/pages/dashboard/NowPanel.tsx
 msgid "Waiting for your approval"
 msgstr "Waiting for your approval"
+
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "Waiting until you answer the screen request above"
 
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"

@@ -145,7 +145,9 @@ export function CompareStart({
                 </div>
               ))}
               <p>
-                <Trans>{preview.runs} runs at these pins; hosted providers may bill per run</Trans>
+                <Trans>
+                  {preview.runs} runs with these models; hosted providers may bill per run
+                </Trans>
               </p>
               <p>
                 <Trans>Token reservation</Trans>: {preview.tokens}
@@ -158,7 +160,7 @@ export function CompareStart({
             </p>
           ) : error ? (
             <p role="alert">
-              <Trans>Could not start comparison; review the pins and retry.</Trans>
+              <Trans>Could not start comparison; review the models and retry.</Trans>
             </p>
           ) : null}
           <Button
