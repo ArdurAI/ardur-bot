@@ -86,7 +86,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
           [
             "Open Devices on your Mac.",
             "Phone pairing needs a home run by this app. Set up This computer to use it.",
-            "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device.",
+            "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
             "Start your home before pairing a phone.",
             "Update your home before pairing a phone.",
             "Pair your phone again with this home.",
@@ -134,7 +134,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
         <p role="status">
           {desktop && listener?.available === undefined
             ? t`Restart the desktop app to update it.`
-            : t`Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device.`}
+            : t`Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.`}
         </p>
       ) : null}
       {desktop && listener?.available && !serverListener?.enabled ? (

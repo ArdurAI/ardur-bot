@@ -275,7 +275,7 @@ it("explains the operator switch and disables pairing on a headless home without
   });
   await act(async () => root.render(<DevicesSettings owner />));
   expect(container.textContent).toContain(
-    "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device.",
+    "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
   );
   expect(
     [...container.querySelectorAll("button")].find((button) => button.textContent === "Pair device")

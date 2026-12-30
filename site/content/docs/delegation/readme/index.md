@@ -262,7 +262,7 @@ locality policy; compare adds no hosted dependency.
 
 Visible copy is limited to the entry/actions (**Compare with…**, **Run on other
 bots**, **Merge selected**), orientation (**Same task, N bots**), necessary budget
-disclosure (**N runs at these pins; hosted providers may bill per run**), and
+disclosure (**N runs with these models; hosted providers may bill per run**), and
 existing status/provenance labels such as **Not reported**, **Waiting for approval**
 and **Failed — reason**. Detailed inputs, environment and computer information are
 collapsed. The budget disclosure is shown before execution because each extra run

@@ -200,7 +200,7 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
                 {mergePreview ? <ComparisonPin participant={mergePreview} /> : null}
                 {!comparison.budget.mergeReserved ? (
                   <span>
-                    <Trans>1 run at this pin; hosted providers may bill per run</Trans>
+                    <Trans>1 run with this model; hosted providers may bill per run</Trans>
                   </span>
                 ) : null}
                 <Button
