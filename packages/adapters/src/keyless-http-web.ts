@@ -27,7 +27,16 @@ export type KeylessHtmlSearchBackend = {
   id: string;
   endpoint: string;
   parse(html: string, maxResults: number): WebSearchHit[];
+  /** The page asks for a human check in the place of an answer. */
+  refused?(html: string): boolean;
 };
+
+/**
+ * A model that gets an empty list tells the person that nothing exists. This says what happened
+ * and what is left to do.
+ */
+export const WEB_SEARCH_REFUSED_MESSAGE =
+  "This search did not run: the search service asks for a human check. It does not mean that there are no results. Open a page you know with web_fetch, or tell the person that web search is not available right now.";
 
 export type KeylessHttpWebOptions = {
   fetch?: typeof globalThis.fetch;
@@ -44,6 +53,7 @@ export const duckDuckGoHtmlSearchBackend: KeylessHtmlSearchBackend = {
   id: "duckduckgo-html",
   endpoint: DEFAULT_SEARCH_ENDPOINT,
   parse: parseDuckDuckGoResults,
+  refused: (html) => /\bid="challenge-form"|\bclass="anomaly-modal__/.test(html),
 };
 
 /**
@@ -100,7 +110,10 @@ export class KeylessHttpWebProvider implements WebProvider {
       userAgent: this.userAgent,
       signal: request.signal ?? context.signal,
     });
-    return this.searchBackend.parse(body, maxResults);
+    const results = this.searchBackend.parse(body, maxResults);
+    if (!results.length && this.searchBackend.refused?.(body))
+      throw new Error(WEB_SEARCH_REFUSED_MESSAGE);
+    return results;
   }
 
   async fetch(request: WebFetchRequest, context: AdapterContext): Promise<WebFetchResult> {

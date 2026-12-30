@@ -5,6 +5,7 @@ import {
   extractReadableText,
   KeylessHttpWebProvider,
   parseDuckDuckGoResults,
+  WEB_SEARCH_REFUSED_MESSAGE,
 } from "./keyless-http-web.js";
 import { clampMaxChars, clampMaxResults } from "./web-limits.js";
 import { createWebProvider, resolveWebProviderKind } from "./web-provider-factory.js";
@@ -51,6 +52,29 @@ describe("keyless HTTP web provider", () => {
       { title: "Alpha", url: "https://example.test/a", snippet: "Snippet A" },
       { title: "Beta", url: "https://example.test/b", snippet: "Snippet B" },
     ]);
+  });
+
+  it("says that a search did not run when the service asks for a human check", async () => {
+    const answer = async (html: string, status = 200) => {
+      const provider = new KeylessHttpWebProvider({
+        fetch: async () => new Response(html, { status, headers: { "content-type": "text/html" } }),
+        resolveHostname: publicResolver,
+      });
+      return webSearchFromTool(provider, ctx, { query: "green tea" });
+    };
+    expect(
+      await answer(
+        '<form id="challenge-form" method="POST"><div class="anomaly-modal__title">Please complete the following challenge</div></form>',
+        202,
+      ),
+    ).toEqual({ error: WEB_SEARCH_REFUSED_MESSAGE });
+    // A search that ran and found nothing is still an empty list, and a result may use the words.
+    expect(await answer('<div class="no-results">No results.</div>')).toEqual({ results: [] });
+    expect(
+      await answer(
+        '<div class="result"><a class="result__a" href="https://example.test/a">The challenge-form element</a></div>',
+      ),
+    ).toMatchObject({ results: [{ title: "The challenge-form element" }] });
   });
 
   it("fetches readable page text with truncation", async () => {
