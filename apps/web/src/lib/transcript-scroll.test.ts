@@ -51,8 +51,9 @@ describe("transcriptFollowsAfterPress", () => {
     ["a click that opened long details", { ...before, scrollHeight: 1_300 }, false],
     ["a click that opened a panel", { ...before, scrollHeight: 1_300, clientWidth: 400 }, true],
   ])("after %s", (_name, after, follows) => {
-    expect(transcriptFollowsAfterPress(transcriptPress(before, true), after)).toBe(follows);
-    expect(transcriptFollowsAfterPress(transcriptPress(before, false), after)).toBe(false);
+    expect(transcriptFollowsAfterPress(transcriptPress(before, true), after, false)).toBe(follows);
+    expect(transcriptFollowsAfterPress(transcriptPress(before, false), after, false)).toBe(false);
+    expect(transcriptFollowsAfterPress(transcriptPress(before, true), after, true)).toBe(false);
   });
 });
 

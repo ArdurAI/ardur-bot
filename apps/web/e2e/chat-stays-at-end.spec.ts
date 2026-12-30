@@ -30,10 +30,13 @@ test("keeps the latest message in view after a click, a new panel and a smaller 
   // A click between the messages must not lose the end of the chat.
   const box = (await transcript.boundingBox())!;
   await page.mouse.click(box.x + 6, box.y + box.height / 2);
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
+  await page.setViewportSize({ width: 1280, height: 600 });
   await send("Third kettle");
   await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
 
-  await openWorkspaceView(page, "Files");
+  await openWorkspaceView(page, "Routines");
   await expect(page.getByTestId("side-panel")).toBeVisible();
   await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
   await captureScreenshot(page, testInfo, "chat-stays-at-end");

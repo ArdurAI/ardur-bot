@@ -32,14 +32,17 @@ export function transcriptPress(element: PressedTranscript, following: boolean) 
 
 /**
  * A press pauses follow-to-end, because it can be the start of a drag. A plain click gives it
- * back, unless the click opened something long that the reader now wants to look at.
+ * back, unless it opened something long that the reader now wants to look at. A press that
+ * selected text does not, because the next message would move that text away.
  */
 export function transcriptFollowsAfterPress(
   press: ReturnType<typeof transcriptPress>,
   element: PressedTranscript,
+  selectedText: boolean,
 ): boolean {
   return (
     press.following &&
+    !selectedText &&
     element.scrollTop === press.scrollTop &&
     (element.clientWidth !== press.clientWidth || element.scrollHeight - press.scrollHeight < 80)
   );

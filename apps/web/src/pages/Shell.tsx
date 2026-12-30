@@ -5802,7 +5802,11 @@ const Transcript = memo(function Transcript({
           window.requestAnimationFrame(() => {
             const element = scrollRef.current;
             if (element && released && released === press.current)
-              following.current ||= transcriptFollowsAfterPress(released, element);
+              following.current ||= transcriptFollowsAfterPress(
+                released,
+                element,
+                window.getSelection()?.isCollapsed === false,
+              );
           });
         }}
         onTouchStart={(event) => {
