@@ -140,6 +140,13 @@ export function ChannelPairingSettings() {
                 <NativeSelectOption value="discord">Discord</NativeSelectOption>
                 <NativeSelectOption value="slack">Slack</NativeSelectOption>
               </NativeSelect>
+              <p className="text-sm text-muted-foreground">
+                {provider === "telegram"
+                  ? t`In Telegram, create a new bot with @BotFather and paste its token here.`
+                  : provider === "discord"
+                    ? t`In the Discord developer portal, create an app with a bot, turn on its Message Content intent and add it to your server. Then paste the server ID and the bot token here.`
+                    : t`In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here.`}
+              </p>
               {provider !== "telegram" ? (
                 <Input
                   aria-label={t`Workspace or server ID`}
