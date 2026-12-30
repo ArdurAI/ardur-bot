@@ -13,6 +13,7 @@ import { clearSessionToken } from "./session";
 const route = vi.hoisted(() => ({
   params: { botId: "first", messageId: undefined as string | undefined },
   isFocused: () => true,
+  behind: false,
   setOptions: vi.fn(),
   setParams: vi.fn(),
 }));
@@ -20,7 +21,10 @@ vi.mock("expo-router", () => ({
   useRouter: () => route,
   useNavigation: () => route,
   useLocalSearchParams: () => route.params,
-  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => undefined | (() => void)) => {
+    const { behind } = route;
+    useEffect(() => (behind ? undefined : effect()), [behind, effect]);
+  },
 }));
 vi.mock("expo-router/react-navigation", () => ({ useHeaderHeight: () => 0 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -122,6 +126,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   route.params = { botId: "first", messageId: undefined };
+  route.behind = false;
   get.mockReset();
   vi.mocked(rpc)
     .mockReset()
@@ -277,6 +282,20 @@ it("keeps unsent words with their chat, also when sending fails after it was lef
     .map(([, input]) => (input as { clientNonce: string }).clientNonce);
   expect(nonces).toHaveLength(2);
   expect(nonces[1]).toBe(nonces[0]);
+});
+
+it("shows what was written on another screen of the same chat after going back", async () => {
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea"));
+  route.behind = true;
+  await render();
+  composerDrafts.save("first", { text: "tea and cake", skill: null, mentions: [] });
+  route.behind = false;
+  await render();
+  expect(field.value).toBe("tea and cake");
+  await act(async () => field.type("tea and cake for two"));
+  expect(composerDrafts.read("first").text).toBe("tea and cake for two");
 });
 
 it("does not take away words written while an earlier message is sent", async () => {

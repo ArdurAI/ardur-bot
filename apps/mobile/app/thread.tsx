@@ -19,7 +19,12 @@ import {
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerCommand, ComposerSkill } from "@ardurbot/core";
+import type {
+  ComposerActionId,
+  ComposerCommand,
+  ComposerDraft,
+  ComposerSkill,
+} from "@ardurbot/core";
 import {
   abortableDelay,
   answerableAskMessageIds,
@@ -1214,14 +1219,17 @@ function Thread() {
       mentions: selectedMentions,
     });
   }, [draftKey, draft, selectedSkill, selectedMentions]);
-  useEffect(
-    () =>
-      composerDrafts.follow(draftKey, (changed) => {
-        setDraft(changed.text);
-        setSelectedSkill(changed.skill);
-        setSelectedMentions(changed.mentions);
-      }),
-    [draftKey],
+  // The same chat can be open twice in the back stack. The screen in front shows the newest words.
+  useFocusEffect(
+    useCallback(() => {
+      const show = (kept: ComposerDraft) => {
+        setDraft(kept.text);
+        setSelectedSkill(kept.skill);
+        setSelectedMentions(kept.mentions);
+      };
+      show(composerDrafts.read(draftKey));
+      return composerDrafts.follow(draftKey, show);
+    }, [draftKey]),
   );
 
   async function send() {
