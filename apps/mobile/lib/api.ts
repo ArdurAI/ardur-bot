@@ -519,6 +519,15 @@ async function fetchMobileJson<T>(
 }
 
 export async function signOut() {
+  leaving = true;
+  try {
+    await endSession();
+  } finally {
+    leaving = false;
+  }
+}
+
+async function endSession() {
   if (await dispatchClient.loadHome()) {
     await dispatchClient.unpair();
     await clearSessionToken();
@@ -565,6 +574,15 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export async function deleteAccount(password: string) {
+  leaving = true;
+  try {
+    await removeAccount(password);
+  } finally {
+    leaving = false;
+  }
+}
+
+async function removeAccount(password: string) {
   await rpc("notifications/unregisterPush").catch(() => undefined);
   const { response, body } = await fetchMobileJson<unknown>(
     `${currentApiBase()}/api/auth/delete-user`,
@@ -588,6 +606,25 @@ export async function deleteAccount(password: string) {
 
 /** The message came from the server's own response body, not a client-side transport failure. */
 export { RpcServerError } from "./rpc-error";
+
+let onSessionEnded: (() => void) | undefined;
+let endedAuthorization: string | undefined;
+let leaving = false;
+/** Tells once when the server no longer accepts this device's sign-in. */
+export function watchSessionEnd(listener: () => void): () => void {
+  onSessionEnded = listener;
+  return () => {
+    if (onSessionEnded === listener) onSessionEnded = undefined;
+  };
+}
+async function reportSessionEnd(authorization: string | undefined) {
+  if (!authorization || leaving || endedAuthorization === authorization) return;
+  // A late answer to an earlier sign-in says nothing about the present one.
+  const current = (await authHeaders()).authorization;
+  if (current !== authorization || leaving || endedAuthorization === authorization) return;
+  endedAuthorization = authorization;
+  onSessionEnded?.();
+}
 
 export async function rpc<T>(
   proc: string,
@@ -767,6 +804,9 @@ export async function rpc<T>(
         if (!selectedSpaceId()) await clearStaleSpaceSelection();
         throw throwRpcError();
       }
+      // A refusal of a request for one Space can be about that Space. Without one it is the sign-in.
+      if (res.status === 401 && !requestSpaceId)
+        void reportSessionEnd(requestHeaders.authorization);
       throw throwRpcError();
     }
     return parsed.json as T;

@@ -36,6 +36,7 @@ import {
   signOut,
   signUp,
   subscribeThread,
+  watchSessionEnd,
 } from "./api.js";
 import { resumeLiveNotifications } from "./live-notifications.js";
 import { RpcError } from "./rpc-error.js";
@@ -1235,6 +1236,54 @@ describe("mobile API authentication", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0]![1].headers["x-ardurbot-space-id"]).toBe("space-support");
     expect(fetchMock.mock.calls[1]![1].headers["x-ardurbot-space-id"]).toBeUndefined();
+  });
+
+  it("tells once that the sign-in has ended, and not while the person signs out", async () => {
+    const storage = new Map<string, string>([["ardurbot.session_token", "old"]]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
+      storage.delete(key);
+    });
+    vi.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+      storage.set(key, value);
+    });
+    await loadApiBase();
+    const refused = () => jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    // Another reason, and an answer that is late for a newer sign-in.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({}, { status: 503 })),
+    );
+    await expect(rpc("bots/list")).rejects.toThrow();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        storage.set("ardurbot.session_token", "new");
+        return refused();
+      }),
+    );
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).not.toHaveBeenCalled();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => refused()),
+    );
+    await signOut();
+    await settle();
+    expect(ended).not.toHaveBeenCalled();
+
+    storage.set("ardurbot.session_token", "newer");
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    stop();
   });
 
   it("keeps a Space selected during unauthorized recovery when the retry succeeds", async () => {
