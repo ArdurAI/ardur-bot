@@ -90,7 +90,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
       // Only meaningful once a second chat app is linked: the same group can
       // then hold two of the caller's memberships, one per agent.
       agentByIdentity.size > 1 ? agentByIdentity.get(channel.identityId) : undefined,
-      statusLabel[channel.status],
+      channel.status === "declined" ? t`Not joined` : statusLabel[channel.status],
       channel.memberCount > 1
         ? t`${channel.memberCount} people`
         : channel.memberCount === 1
@@ -229,6 +229,22 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                     </span>
                   </span>
                   <span className="flex gap-2">
+                    {channel.status === "declined" ? (
+                      <Button
+                        variant="secondary"
+                        className="rounded-full"
+                        onClick={() =>
+                          void act(() =>
+                            rpc.messaging.channels.respond({
+                              membershipId: channel.id,
+                              accept: true,
+                            }),
+                          )
+                        }
+                      >
+                        <Trans>Join</Trans>
+                      </Button>
+                    ) : null}
                     {channel.status === "invited" ? (
                       <>
                         <Button

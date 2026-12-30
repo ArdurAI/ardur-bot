@@ -11,7 +11,7 @@ const rpc = vi.hoisted(() => ({
   messaging: {
     status: async () => ({ identities: [], providers: ["slack"] }),
     link: { start: vi.fn() },
-    channels: { list: vi.fn() },
+    channels: { list: vi.fn(), respond: vi.fn(async () => ({})) },
     connections: { list: vi.fn() },
   },
   spaces: { list: async () => ({ current: { externalConversations: [] } }) },
@@ -57,10 +57,32 @@ it("describes groups and connections in words", async () => {
   expect(rows).toEqual([
     "Tea Slack · Waiting for your answer · 1 personApproveDecline",
     "Cups Slack · Left · 3 people",
-    "Pots Slack · Declined",
+    "Pots Slack · Not joinedJoin",
     "Dana's Assistant Waiting for your answerApproveDecline",
     "Dana's Assistant Waiting for an answer",
   ]);
+});
+
+it("lets a bot that stayed out of a group join later", async () => {
+  rpc.messaging.channels.list.mockResolvedValue([
+    {
+      id: "one",
+      identityId: "i",
+      provider: "slack",
+      name: "Tea",
+      memberCount: 2,
+      status: "declined",
+    },
+  ]);
+  const { container } = await renderSettings(<MessagingSettingsOverlay onClose={vi.fn()} />);
+  const join = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Join",
+  )!;
+  await act(async () => join.click());
+  expect(rpc.messaging.channels.respond).toHaveBeenCalledWith({
+    membershipId: "one",
+    accept: true,
+  });
 });
 
 it("lets the hours of a group update be emptied and typed again", async () => {
