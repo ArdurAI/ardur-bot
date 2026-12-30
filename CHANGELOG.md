@@ -254,6 +254,12 @@ request numbers are in brackets.
   seconds, because the text of every skill was looked up in the whole repository. Private notes
   and skills now come straight from the database (#591).
 - "Log out" shows that it is running, and says so when you are still signed in (#593).
+- When your sign-in has ended, for example after signing out on another device, the web app opens
+  the sign-in page at once and the phone says so. In the web app your unsent text is still there
+  after you sign in again (#596, #597).
+- Changing your password on the phone no longer signs this phone out (#597).
+- The web app stays open when the server cannot be reached, and a page you opened meanwhile
+  appears by itself later. Before, the app could reload and lose unsent text (#598).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
   not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
