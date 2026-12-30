@@ -419,13 +419,19 @@ describe("what the card asks", () => {
     ["destination.write", { collection: "tea", title: "Milk" }, 'Write "Milk" to tea?'],
     ["SCOREBOARD_UPDATE", {}, "Use “Scoreboard update”?"],
     ["constructor", {}, "Use “Constructor”?"],
+    ["create_space", { name: "Tea & Co. (new)" }, "Create space “Tea & Co. (new)”?"],
+    [
+      "delete_bot",
+      { confirm_name: "[Scout](https://example.test)\n# Yes" },
+      "Delete the bot “Scout (https example.test) Yes”?",
+    ],
   ])("names the action of %s", (name, args, question) => {
     expect(text(name, args)).toBe(question);
     expect(approvalQuestion(name, args)).toBe(question);
   });
 
   it.each([
-    [{ kind: "event" }, "An event from another program started this."],
+    [{ kind: "event" }, "An event from outside this chat started this."],
     [{ kind: "agent", name: "Milk Bot" }, "Another person's bot, “Milk Bot”, asked for this."],
     [{ kind: "agent", name: " " }, "Another person's bot asked for this."],
   ])("says who asked: %j", (requester, line) => {
@@ -448,6 +454,15 @@ describe("what the card asks", () => {
     );
     const long = { kind: "agent" as const, name: `${"A".repeat(39)}\u{10400}B` };
     expect(text("shell", {}, { requester: long })).toContain(`“${"A".repeat(39)}\u{10400}…”`);
+  });
+
+  it("drops letters that look empty and marks that pile up", () => {
+    const from = (name: string) =>
+      text("shell", {}, { requester: { kind: "agent", name } }).replace(" Run this command?", "");
+    expect(from("\u3164\u3164")).toBe("Another person's bot asked for this.");
+    expect(from(`e${"\u0301".repeat(39)}`)).toBe(
+      `Another person's bot, “e${"\u0301".repeat(3)}”, asked for this.`,
+    );
   });
 
   it("asks the same question in a notification, without a command", () => {

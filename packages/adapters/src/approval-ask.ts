@@ -595,8 +595,10 @@ function describeIntegrationAction(
 }
 
 const APPROVAL_QUESTIONS: Record<string, string> = {
-  add_mcp_server: "Add this tool server?",
+  add_mcp_server: "Add this tool server and let this bot use its tools?",
   archive_bot: "Archive this bot?",
+  ask_members: "Ask the other bots in this chat?",
+  attach_artifact: "Attach this to the chat?",
   attach_file: "Send this file in the chat?",
   browser_act: "Click or type in the browser?",
   browser_navigate: "Open this page in the browser?",
@@ -604,15 +606,19 @@ const APPROVAL_QUESTIONS: Record<string, string> = {
   cloud_agent_launch: "Start a cloud agent?",
   cloud_agent_reply: "Send this to the cloud agent?",
   computer_act: "Click or type on the computer?",
+  complete_task: "Mark this task as done?",
   connect_agent: "Ask this person to connect their bot with yours?",
   delete_bot: "Delete this bot?",
   forget_memory: "Remove this from memory?",
   forget_secret: "Delete this saved credential?",
+  handoff_to_bot: "Hand this work to another of your bots?",
   launch_app: "Start this app?",
   message_agent: "Send this message to another person's bot?",
   message_bot: "Send this message to another of your bots?",
   open_path: "Open this on the computer?",
   remember: "Save this to memory?",
+  render_plot: "Draw this chart?",
+  request_secret: "Ask you to enter a credential?",
   respond_agent_connection: "Answer this connection request?",
   save_memory: "Save this to memory?",
   schedule_cancel: "Cancel this routine?",
@@ -621,12 +627,14 @@ const APPROVAL_QUESTIONS: Record<string, string> = {
   scratchpad_complete: "Mark this as done on the scratchpad?",
   scratchpad_remove: "Remove this from the scratchpad?",
   scratchpad_update: "Change this on the scratchpad?",
+  search_connectors: "Search the apps you can connect?",
   secret_request: "Use a saved credential for this request?",
   shell: "Run this command?",
   skill_create: "Create this skill?",
   skill_delete: "Delete this skill?",
   skill_update: "Change this skill?",
   spawn_bot: "Create this bot?",
+  stop_delegation: "Stop the work another bot does for this one?",
   update_bot: "Change this bot?",
   write_file: "Write this file?",
 };
@@ -636,21 +644,34 @@ export function approvalNotice(card: Extract<MessageBlock, { kind: "ask" }>, com
   return command ? approvalQuestion("shell") : card.text;
 }
 
+/**
+ * A name inside a sentence of the card. It can come from a bot or from another person, so it must
+ * not become a link, a heading or a second sentence, and must not cover the lines around it.
+ */
+function shownName(value: unknown, maxLength = 80): string {
+  const letters = [
+    ...String(value ?? "")
+      .replace(/\p{Default_Ignorable_Code_Point}+/gu, "")
+      .replace(/(\p{M}{3})\p{M}+/gu, "$1")
+      .replace(/[^\p{L}\p{M}\p{N}'’.,&+()!-]+/gu, " ")
+      .trim(),
+  ];
+  return letters.length > maxLength ? `${letters.slice(0, maxLength).join("")}…` : letters.join("");
+}
+
 /** What the person decides, in words that do not need the name of a tool. */
 export function approvalQuestion(toolName: string, args: Record<string, unknown> = {}): string {
   if (toolName === "destination.write") {
-    const collection = args.collection ? String(args.collection) : "records";
-    const title = args.title ? `"${String(args.title)}"` : "this";
-    return `Write ${title} to ${collection}?`;
+    const collection = shownName(args.collection) || "records";
+    const title = shownName(args.title);
+    return `Write ${title ? `"${title}"` : "this"} to ${collection}?`;
   }
   if (toolName === "delete_bot" || toolName === "archive_bot") {
-    const name = args.confirm_name ?? args.confirmName;
-    if (name)
-      return `${toolName === "delete_bot" ? "Delete" : "Archive"} the bot “${String(name)}”?`;
+    const name = shownName(args.confirm_name ?? args.confirmName);
+    if (name) return `${toolName === "delete_bot" ? "Delete" : "Archive"} the bot “${name}”?`;
   }
   if (toolName === "create_space") {
-    const name = args.name ? String(args.name) : "Untitled";
-    return `Create space “${name}”?`;
+    return `Create space “${shownName(args.name) || "Untitled"}”?`;
   }
   return Object.hasOwn(APPROVAL_QUESTIONS, toolName)
     ? APPROVAL_QUESTIONS[toolName]!
@@ -661,15 +682,8 @@ export function approvalQuestion(toolName: string, args: Record<string, unknown>
 export type ApprovalRequester = { kind: "event" } | { kind: "agent"; name: string };
 
 function requesterLine(requester: ApprovalRequester, secrets: string[]): string {
-  if (requester.kind === "event") return "An event from another program started this.";
-  // Other people choose these names, so they stay short and cannot format the card.
-  const letters = [
-    ...redactText(requester.name, { secrets })
-      .replace(/[^\p{L}\p{M}\p{N}'’ -]+/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  ];
-  const name = letters.length > 40 ? `${letters.slice(0, 40).join("")}…` : letters.join("");
+  if (requester.kind === "event") return "An event from outside this chat started this.";
+  const name = shownName(redactText(requester.name, { secrets }).replace(/[.,&+()!]+/g, " "), 40);
   return `Another person's bot${name ? `, “${name}”,` : ""} asked for this.`;
 }
 
