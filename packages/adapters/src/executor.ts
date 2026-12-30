@@ -4780,6 +4780,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             // The file in use when something fails, so that the answer can say what is there.
             let filePath: string | undefined;
+            let saving = false;
             try {
               let rows = Array.isArray(args.data) ? (args.data as unknown[]) : undefined;
               const dataPath =
@@ -4810,6 +4811,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : `charts/plot-${Date.now()}.png`;
               workspaceCheckpoint.markDirty();
               filePath = outPath;
+              saving = true;
               await deps.sandbox.writeFile(
                 computer,
                 { path: toolWorkspacePath(outPath), content: png },
@@ -4866,8 +4868,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     context,
                   )
                 : undefined;
-              // The guide to charts does not help with a path.
-              if (problem) return finish({ error: problem.message });
+              // The guide to charts does not help with a path. A picture that could not be saved is
+              // never there yet, so only something in its way explains the failure.
+              if (problem && (problem.found || !saving)) return finish({ error: problem.message });
+              if (saving) return finish({ error: message });
               return finish({
                 error: message,
                 hint: 'Call render_plot with {"charts": true} for runnable example specs, or {"help": true} for the full guide.',
