@@ -517,12 +517,14 @@ export function seatbeltProfile(config: HostGuardrailConfig): string {
         .join(" ")})`,
     );
     // The rules name paths. Renaming a folder above one would give its files another path.
-    rules.push(
-      `(deny file-write-unlink ${foldersAbove(paths)
-        .map(quotePath)
-        .map((p) => `(literal ${p})`)
-        .join(" ")})`,
-    );
+    const above = foldersAbove(paths);
+    if (above.length)
+      rules.push(
+        `(deny file-write-unlink ${above
+          .map(quotePath)
+          .map((p) => `(literal ${p})`)
+          .join(" ")})`,
+      );
   }
   if (config.ports.length)
     rules.push(

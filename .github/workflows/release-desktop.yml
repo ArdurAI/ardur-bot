@@ -151,7 +151,7 @@ jobs:
         run: pnpm --filter @ardurbot/web build && pnpm --filter @ardurbot/desktop build
       - name: Check real macOS host terminals
         if: matrix.platform == 'mac'
-        run: TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run apps/host-service/src/host-terminal-pty.darwin.test.ts
+        run: TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run apps/host-service/src/host-terminal-pty.darwin.test.ts packages/host-runtime/src/host-guardrails.test.ts
       - name: Check real Windows and Linux host terminals
         if: matrix.platform != 'mac'
         shell: bash

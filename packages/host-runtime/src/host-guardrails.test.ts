@@ -48,6 +48,12 @@ describe("seatbeltProfile", () => {
     );
   });
 
+  it("writes no empty rule for a path right under the root", () => {
+    expect(seatbeltProfile({ paths: ["/secrets"], ports: [], sockets: [] })).toBe(
+      '(version 1)\n(allow default)\n(deny file* (subpath "/secrets"))',
+    );
+  });
+
   it("denies each engine socket in its own unix-socket filter clause", () => {
     const profile = seatbeltProfile({
       paths: [],
@@ -488,6 +494,38 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     const beside = 'echo x > "$1/docs/a" && mv "$1/docs/a" "$1/docs/b" && rm "$1/docs/b"';
     expect((await sandboxed(profile, ["/bin/sh", "-c", beside, "sh", root])).code).toBe(0);
     expect((await run(argv)).stdout).toContain("FAKE=1");
+  });
+
+  it("does not give out a denied file through one clone call for the folder above", async () => {
+    // cp makes each folder itself. The system call can also take a whole folder at once.
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), "guard-exec-clone-")));
+    cleanup.push(root);
+    const vault = path.join(root, "docs", "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, "note.md"), "FAKE=1\n");
+    const adapters = path.resolve(import.meta.dirname, "../../adapters/package.json");
+    const clone = (target: string) => [
+      process.execPath,
+      "-e",
+      `const koffi=require("node:module").createRequire(${JSON.stringify(adapters)})("koffi");` +
+        `const clonefile=koffi.load("/usr/lib/libSystem.B.dylib")` +
+        `.func("int clonefile(const char *from, const char *to, int flags)");` +
+        `const code=clonefile(${JSON.stringify(path.join(root, "docs"))},${JSON.stringify(target)},0);` +
+        `console.log("CLONE",code);`,
+    ];
+    const copy = path.join(root, "copy");
+    const profile = seatbeltProfile({
+      paths: await resolveGuardrailPaths([vault]),
+      ports: [],
+      sockets: [],
+    });
+    expect((await sandboxed(profile, clone(copy))).stdout).toContain("CLONE");
+    const read = ["/bin/cat", path.join(copy, "vault", "note.md")];
+    expect((await run(read)).stdout).not.toContain("FAKE=1");
+    // The same call works without the profile.
+    const free = path.join(root, "free");
+    expect((await run(clone(free))).stdout).toContain("CLONE 0");
+    expect((await run(["/bin/cat", path.join(free, "vault", "note.md")])).stdout).toBe("FAKE=1\n");
   });
 
   it("fails reading a denied folder whose name has a control character", async () => {
