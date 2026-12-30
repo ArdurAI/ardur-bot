@@ -304,8 +304,8 @@ it("looks at the session at once when the server refuses the sign-in of a reques
   await act(async () => done());
   await ask();
   expect(refetch).toHaveBeenCalledOnce();
+  // The refusal during the pause is not forgotten.
   await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
-  await ask();
   expect(refetch).toHaveBeenCalledTimes(2);
 
   // The person really is signed out, and comes back to the same page after signing in.

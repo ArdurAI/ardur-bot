@@ -94,16 +94,21 @@ function SessionApp() {
   refetchRef.current = session.refetch;
   useEffect(() => {
     let looking = false;
-    return onUnauthorized(() => {
+    let again = false;
+    const look = () => {
+      again = looking;
       if (looking) return;
       looking = true;
       // The sign-in can be good and only a space gone. Then every request is refused, so pause.
       void refetchRef.current().finally(() => {
         setTimeout(() => {
           looking = false;
+          // The sign-in can also have ended during the pause.
+          if (again) look();
         }, SESSION_LOOK_PAUSE_MS);
       });
-    });
+    };
+    return onUnauthorized(look);
   }, []);
 
   useLayoutEffect(() => {
