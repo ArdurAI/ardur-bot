@@ -54,7 +54,7 @@ it("keeps the host online with 200 registrations and explains only the refused e
   } as unknown as PrismaClient;
   const hostBridge = {
     registrationFor: vi.fn(async () => ({ userId: "owner" })),
-    status: vi.fn(async () => ({ connected: true })),
+    programHost: vi.fn(async () => ({ connected: true })),
     result: vi.fn(),
   } as unknown as HostBridge;
   const secrets = {

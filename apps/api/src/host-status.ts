@@ -16,6 +16,20 @@ import { probeCodex } from "@ardurbot/host-runtime/runtimes/codex-app-server-run
 let health: Promise<HostHealth> | undefined;
 let checkedAt = 0;
 
+/** Whether these services run on this person's own computer and use it as the bots' computer. */
+export async function ownsSourceHost(
+  prisma: PrismaClient,
+  userId: string,
+  sandboxKind: string,
+): Promise<boolean> {
+  if (process.env.ARDURBOT_HOST_BRIDGE === "api") return false;
+  const deployment = await prisma.deploymentSettings.findUnique({ where: { id: "default" } });
+  return (
+    sandboxKindForBot(sandboxKind, deployment?.computerHost) === "desktop" &&
+    (await nativeHostOwner(prisma, userId))
+  );
+}
+
 /**
  * Source deployments already run host adapters locally; never inspect a packaged API container.
  * The roots are the folders the command sandbox allows beyond a computer's own workspace. Local
@@ -27,13 +41,7 @@ export async function sourceHostStatus(
   userId: string,
   sandboxKind: string,
 ): Promise<HostStatus | null> {
-  if (process.env.ARDURBOT_HOST_BRIDGE === "api") return null;
-  const deployment = await prisma.deploymentSettings.findUnique({ where: { id: "default" } });
-  if (
-    sandboxKindForBot(sandboxKind, deployment?.computerHost) !== "desktop" ||
-    !(await nativeHostOwner(prisma, userId))
-  )
-    return null;
+  if (!(await ownsSourceHost(prisma, userId, sandboxKind))) return null;
   if (!health || Date.now() - checkedAt >= 30_000) {
     checkedAt = Date.now();
     health = Promise.all([

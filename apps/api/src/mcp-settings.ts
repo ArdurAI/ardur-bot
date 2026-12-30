@@ -140,12 +140,12 @@ export function createMcpSettings(deps: {
     if (
       deployment?.ownerUserId !== owner.userId ||
       !deps.hostBridge ||
-      !(await deps.hostBridge.status(owner.userId)).configured
+      !(await deps.hostBridge.programHost(owner.userId)).configured
     )
       throw new ORPCError("FORBIDDEN", { message: "Connect this computer as its owner first." });
   }
   async function stopHost(owner: Owner, rows: McpServer[]) {
-    if (!deps.hostBridge || !(await deps.hostBridge.status(owner.userId)).connected) return;
+    if (!deps.hostBridge || !(await deps.hostBridge.programHost(owner.userId)).connected) return;
     for (const row of rows.filter((row) => row.placement === "host"))
       await deps.hostBridge.result(
         { op: "mcp.stop", serverId: row.id, revision: row.revision },
@@ -321,7 +321,7 @@ export function createMcpSettings(deps: {
         if (
           !row.enabled ||
           !deps.hostBridge ||
-          !(await deps.hostBridge.status(owner.userId)).connected
+          !(await deps.hostBridge.programHost(owner.userId)).connected
         )
           return { status: "stopped" as const, lastError: null, lines: [], updatedAt: null };
         return McpDiagnosticsSchema.parse(

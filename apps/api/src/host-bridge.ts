@@ -7,7 +7,7 @@ import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
 import { BoardError, BoardRunResultSchema } from "@ardurbot/contracts/board";
-import type { HostOperation, HostRequest } from "@ardurbot/contracts/host-bridge";
+import type { HostFrame, HostOperation, HostRequest } from "@ardurbot/contracts/host-bridge";
 import {
   HOST_HEALTH_ACCEPT_HEADER,
   HOST_HEALTH_ACCEPTED,
@@ -28,6 +28,7 @@ import { hostTokenMatches, hostWorkerToken } from "@ardurbot/host-runtime/worker
 import { WebSocketServer } from "ws";
 import { HostHub } from "./host-hub.js";
 import { authorizeHostMcp } from "./host-mcp-authorization.js";
+import type { LocalToolPrograms } from "./local-tool-programs.js";
 
 export function hostTokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -41,6 +42,8 @@ export class HostBridge {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly encryptionKey: string,
+    /** The tool programs of this computer, when no separate host service runs them. */
+    private readonly localPrograms?: LocalToolPrograms,
   ) {
     this.hub = new HostHub((request, ownerId, generation) =>
       this.authorize(request, ownerId, generation),
@@ -109,6 +112,45 @@ export class HostBridge {
       connected: configured && this.hub.connected,
       health: configured ? this.hub.health : null,
     };
+  }
+  /** Where the owner's local tool programs run: on the paired computer, or else right here. */
+  async programHost(userId: string) {
+    const { configured, connected } = await this.status(userId);
+    if (configured || !(await this.localPrograms?.available(userId)))
+      return { configured, connected, local: false };
+    return { configured: true, connected: true, local: true };
+  }
+  private async authorizeLocalProgram(request: HostRequest, settingsRequest: boolean) {
+    if (!(await this.programHost(request.scope.userId)).local) return false;
+    const deployment = await this.prisma.deploymentSettings.findUnique({
+      where: { id: "default" },
+    });
+    if (deployment?.ownerUserId !== request.scope.userId) return false;
+    try {
+      await requireMembership(this.prisma, request.scope.userId, request.scope.spaceId);
+    } catch {
+      return false;
+    }
+    return authorizeHostMcp(this.prisma, request, settingsRequest);
+  }
+  /** Frames of a worker. A call to a tool program of this computer never leaves this process. */
+  private async fromWorker(wire: HostWire, frame: HostFrame) {
+    const local = this.localPrograms;
+    if (!local) return this.hub.fromWorker(wire, frame);
+    if (frame.type === "request") {
+      if (!("serverId" in frame.operation) || !(await this.programHost(frame.scope.userId)).local)
+        return this.hub.fromWorker(wire, frame);
+      // Not awaited: the same connection still has to deliver a cancellation.
+      void local
+        .answer(wire, frame, () => this.authorizeLocalProgram(frame, false))
+        .catch(() => wire.close());
+      return;
+    }
+    if ("id" in frame && local.owns(wire, frame.id)) {
+      if (frame.type === "cancel") local.cancel(wire, frame.id);
+      return;
+    }
+    return this.hub.fromWorker(wire, frame);
   }
   /** Only owner-authenticated API handlers mint setup requests; workers cannot mint these grants. */
   async *fleetRequest(
@@ -693,6 +735,11 @@ export class HostBridge {
       scope: { userId: context.userId, spaceId: context.spaceId, botId: "settings", runId: id },
       operation: HostOperationSchema.parse(operation),
     };
+    if (this.localPrograms && (await this.programHost(context.userId)).local) {
+      if (!(await this.authorizeLocalProgram(request, true)))
+        throw new Error("The host server is unavailable. Reconnect this computer.");
+      return this.localPrograms.execute(request, AbortSignal.timeout(30_000));
+    }
     this.settingsRequests.add(request);
     let value: unknown;
     let wire: HostWire | undefined;
@@ -766,7 +813,10 @@ export class HostBridge {
         wss.handleUpgrade(request, socket, head, (ws) => {
           const wire = wsWire(ws);
           const detach = worker
-            ? () => this.hub.closeWorker(wire)
+            ? () => {
+                this.localPrograms?.cancel(wire);
+                this.hub.closeWorker(wire);
+              }
             : this.hub.attach(wire, registration!.userId, registration!.generation);
           let alive = true;
           const heartbeat = setInterval(() => {
@@ -790,7 +840,7 @@ export class HostBridge {
           receiveFrames(
             ws,
             async (frame) => {
-              if (worker) return this.hub.fromWorker(wire, frame);
+              if (worker) return this.fromWorker(wire, frame);
               await this.hub.fromHost(wire, frame);
               if (frame.type === "health")
                 await this.prisma.hostRegistration.updateMany({
