@@ -6,6 +6,8 @@ export const ComputerWorkspaceSaveFailureReasonSchema = z.enum([
   "engine-unreachable",
   "too-large",
   "save-failed",
+  // The workspace was saved, but the computer that should receive it did not answer.
+  "destination-unreachable",
 ]);
 export type ComputerWorkspaceSaveFailureReason = z.infer<
   typeof ComputerWorkspaceSaveFailureReasonSchema

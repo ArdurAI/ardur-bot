@@ -82,6 +82,10 @@ it.each([
   ["engine-unreachable", "The computer's engine could not be reached to save its workspace."],
   ["too-large", "The workspace is too large to save."],
   ["save-failed", "The workspace could not be saved."],
+  [
+    "destination-unreachable",
+    "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
+  ],
 ])(
   "shows one cause sentence and keeps recovery on phone for %s",
   async (failureReason, sentence) => {

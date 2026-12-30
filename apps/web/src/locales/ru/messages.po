@@ -9629,6 +9629,10 @@ msgstr "Компьютер остановился до сохранения ра
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "Движок компьютера недоступен, поэтому сохранить его рабочее пространство не удалось."
 
+#: src/components/ComputerUpdateProgress.tsx
+msgid "The computer's engine could not be reached. When it is back, recover the last saved workspace."
+msgstr "Движок компьютера недоступен. Когда он снова заработает, восстановите последнее сохранённое рабочее пространство."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
 msgstr ""

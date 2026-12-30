@@ -9629,6 +9629,10 @@ msgstr "El equipo se detuvo antes de que se pudiera guardar su espacio de trabaj
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "No se pudo conectar con el motor del equipo para guardar su espacio de trabajo."
 
+#: src/components/ComputerUpdateProgress.tsx
+msgid "The computer's engine could not be reached. When it is back, recover the last saved workspace."
+msgstr "No se pudo conectar con el motor del equipo. Cuando vuelva a funcionar, recupere el último espacio de trabajo guardado."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
 msgstr ""

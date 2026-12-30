@@ -9629,6 +9629,10 @@ msgstr "कार्यस्थान सहेजे जाने से प�
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "कार्यस्थान सहेजने के लिए कंप्यूटर के इंजन से संपर्क नहीं हो सका।"
 
+#: src/components/ComputerUpdateProgress.tsx
+msgid "The computer's engine could not be reached. When it is back, recover the last saved workspace."
+msgstr "कंप्यूटर के इंजन से संपर्क नहीं हो सका। उसके फिर चालू होने पर, अंतिम सहेजा गया कार्यस्थान पुनर्प्राप्त करें।"
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
 msgstr ""
