@@ -6520,7 +6520,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
               .finally(() => {
                 pendingCheckpointSaves--;
               });
-            checkpointWrite = write.catch((error: unknown) => {
+            checkpointWrite = write.catch(async (error: unknown) => {
+              // A run that waits for its person has let go of the turn itself. Nothing failed.
+              const now = await deps.prisma.run
+                .findUnique({ where: { id: runId }, select: { status: true } })
+                .catch(() => null);
+              if (now?.status.startsWith("waiting_")) return;
               getLogger().warn("restart.turn.checkpoint.failed", {
                 runId,
                 error: error instanceof Error ? error.message : String(error),
