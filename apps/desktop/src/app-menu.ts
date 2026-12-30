@@ -4,7 +4,7 @@ import {
   appShortcutAccelerator,
   appShortcutsEnabled,
 } from "@ardurbot/contracts/app-shortcuts";
-import type { BrowserWindow, MenuItemConstructorOptions, WebContents } from "electron";
+import type { BaseWindow, BrowserWindow, MenuItemConstructorOptions, WebContents } from "electron";
 
 export const APP_SHORTCUT_CHANNEL = "desktop.shortcuts.run";
 
@@ -58,6 +58,35 @@ export function runAppShortcut(
   window.webContents.send(APP_SHORTCUT_CHANNEL, id);
 }
 
+/**
+ * Electron's zoom levels: each whole step is 20 percent. A smaller page than this would slide its
+ * buttons under the close, minimize and zoom buttons of a Mac window.
+ */
+const MIN_ZOOM = -1;
+const MAX_ZOOM = 5;
+
+/** Changes the page size of the window in front, also of a sign-in or settings window. */
+function zoomBy(step: number | null) {
+  return (_item: unknown, window: BaseWindow | undefined) => {
+    const contents = (window as BrowserWindow | undefined)?.webContents;
+    if (!contents || contents.isDestroyed()) return;
+    contents.setZoomLevel(
+      step === null ? 0 : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, contents.getZoomLevel() + step)),
+    );
+  };
+}
+
+function zoomItems(): MenuItemConstructorOptions[] {
+  const zoomIn = { label: "Zoom In", click: zoomBy(0.5) };
+  return [
+    { id: "zoom-reset", label: "Actual Size", accelerator: "CmdOrCtrl+0", click: zoomBy(null) },
+    { id: "zoom-in", accelerator: "CmdOrCtrl+Plus", ...zoomIn },
+    // The same key without Shift, as in browsers.
+    { id: "zoom-in-plain", accelerator: "CmdOrCtrl+=", visible: false, ...zoomIn },
+    { id: "zoom-out", label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: zoomBy(-0.5) },
+  ];
+}
+
 export function applicationMenuTemplate(
   platform: NodeJS.Platform,
   server: {
@@ -76,7 +105,16 @@ export function applicationMenuTemplate(
   ];
   const app: MenuItemConstructorOptions[] = [
     { role: "editMenu" },
-    { label: "View", submenu: [item("toggleSidebar")] },
+    {
+      label: "View",
+      submenu: [
+        item("toggleSidebar"),
+        { type: "separator" },
+        ...zoomItems(),
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
     {
       label: "Go",
       submenu: [
@@ -106,7 +144,8 @@ export function applicationMenuTemplate(
           { role: "quit", label: "Quit Ardur" },
         ],
       },
-      { label: "File", submenu: [item("newBot")] },
+      // The Window menu has "Close" only on Windows and Linux.
+      { label: "File", submenu: [item("newBot"), { type: "separator" }, { role: "close" }] },
       ...app,
     ];
   return [

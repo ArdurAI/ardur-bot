@@ -50,3 +50,23 @@ export function showMainWindowWhenPainted(win: ShowableWindow): void {
     stopWaiting();
   });
 }
+
+export type HideableWindow = {
+  hide(): void;
+  isDestroyed(): boolean;
+  isFullScreen(): boolean;
+  setFullScreen(flag: boolean): void;
+  once(event: "leave-full-screen", listener: () => void): void;
+};
+
+/** macOS keeps an empty black screen for a window that is hidden while it is in full screen. */
+export function hideWindow(win: HideableWindow, platform: NodeJS.Platform): void {
+  if (platform !== "darwin" || !win.isFullScreen()) {
+    win.hide();
+    return;
+  }
+  win.once("leave-full-screen", () => {
+    if (!win.isDestroyed()) win.hide();
+  });
+  win.setFullScreen(false);
+}

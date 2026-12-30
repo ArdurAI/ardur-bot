@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAIN_WINDOW_SHOW_FALLBACK_MS, showMainWindowWhenPainted } from "./main-window-show.js";
+import {
+  hideWindow,
+  MAIN_WINDOW_SHOW_FALLBACK_MS,
+  showMainWindowWhenPainted,
+} from "./main-window-show.js";
 
 type Listener = () => void;
 
@@ -244,6 +248,44 @@ describe("session probe window", () => {
     expect(ProbeWindow.instances[0]!.shown).toBe(0);
     expect(ProbeWindow.instances[0]!.destroyed).toBe(true);
     expect(context.liveProbeWindows).toBe(0);
+  });
+});
+
+describe("hiding a window", () => {
+  function hideable(fullScreen: boolean) {
+    const win = new WindowFake();
+    return Object.assign(win, {
+      hide: vi.fn(),
+      isFullScreen: () => fullScreen,
+      setFullScreen: vi.fn(),
+    });
+  }
+
+  it("leaves full screen on a Mac before it hides the window", () => {
+    const win = hideable(true);
+    hideWindow(win, "darwin");
+    expect(win.setFullScreen).toHaveBeenCalledExactlyOnceWith(false);
+    expect(win.hide).not.toHaveBeenCalled();
+    win.emit("leave-full-screen");
+    expect(win.hide).toHaveBeenCalledOnce();
+  });
+
+  it("does not touch a window that was closed for good meanwhile", () => {
+    const win = hideable(true);
+    hideWindow(win, "darwin");
+    win.destroyed = true;
+    win.emit("leave-full-screen");
+    expect(win.hide).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["darwin", false],
+    ["linux", true],
+  ] as const)("hides at once on %s with full screen %s", (platform, fullScreen) => {
+    const win = hideable(fullScreen);
+    hideWindow(win, platform);
+    expect(win.hide).toHaveBeenCalledOnce();
+    expect(win.setFullScreen).not.toHaveBeenCalled();
   });
 });
 

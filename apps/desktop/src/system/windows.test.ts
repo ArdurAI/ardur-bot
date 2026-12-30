@@ -13,11 +13,15 @@ const fake = vi.hoisted(() => ({
     open: ReturnType<typeof vi.fn>;
     permission: ReturnType<typeof vi.fn>;
     check: ReturnType<typeof vi.fn>;
+    setSize: ReturnType<typeof vi.fn>;
+    center: ReturnType<typeof vi.fn>;
   }>,
+  zoom: 1,
   external: vi.fn(),
 }));
 vi.mock("electron", () => ({
   shell: { openExternal: fake.external },
+  screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 25, width: 1280, height: 700 } }) },
   BrowserWindow: class {
     events = new Map();
     contentEvents = new Map();
@@ -30,7 +34,11 @@ vi.mock("electron", () => ({
     open = vi.fn();
     permission = vi.fn();
     check = vi.fn();
+    setSize = vi.fn();
+    center = vi.fn();
+    getBounds = () => ({ x: 0, y: 0, width: 560, height: 240 });
     webContents = {
+      getZoomFactor: () => fake.zoom,
       setWindowOpenHandler: this.open,
       session: {
         setPermissionCheckHandler: this.check,
@@ -51,6 +59,7 @@ import { createQuickAccessWindow, openLinkViewer } from "./windows.js";
 beforeEach(() => {
   fake.options.length = 0;
   fake.windows.length = 0;
+  fake.zoom = 1;
   vi.clearAllMocks();
 });
 
@@ -72,6 +81,7 @@ describe("system windows", () => {
     const window = fake.windows[0]!;
     window.events.get("ready-to-show")!();
     expect(window.show).toHaveBeenCalledOnce();
+    expect(window.setSize).not.toHaveBeenCalled();
     expect(window.focus).toHaveBeenCalledOnce();
     const event = { preventDefault: vi.fn() };
     window.contentEvents.get("before-input-event")!(event, { type: "keyDown", key: "Escape" });
@@ -80,6 +90,22 @@ describe("system windows", () => {
     expect(window.open.mock.calls[0]![0]({ url: "https://example.invalid" })).toEqual({
       action: "deny",
     });
+  });
+  it.each([
+    [1.2, 672, 288],
+    [2.488, 1280, 597],
+  ])("opens the composer larger at zoom %s, within the screen", (zoom, width, height) => {
+    fake.zoom = zoom;
+    createQuickAccessWindow({
+      rendererUrl: "https://home.example.invalid/?composer=1",
+      targetUrl: "https://home.example.invalid",
+      session: {} as Session,
+    });
+    const window = fake.windows[0]!;
+    window.events.get("ready-to-show")!();
+    expect(window.setSize).toHaveBeenCalledExactlyOnceWith(width, height);
+    expect(window.center).toHaveBeenCalledOnce();
+    expect(window.show).toHaveBeenCalledOnce();
   });
   it("refuses a composer URL outside the authenticated home", () => {
     expect(() =>
