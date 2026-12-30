@@ -226,6 +226,9 @@ request numbers are in brackets.
   titles, and items inside an epic are no longer listed as blocking it (#576).
 - On the Board, "Export" reacts to every click and names the file after the board, and text on a
   card with a long title no longer overlaps (#578).
+- A board item shows its assignee, due date, defer date and labels without opening the form, on the
+  phone too (#580).
+- When the tools of a tool server cannot be loaded, the window says why (#579).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
