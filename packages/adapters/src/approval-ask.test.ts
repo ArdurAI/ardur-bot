@@ -434,6 +434,7 @@ describe("what the card asks", () => {
     [{ kind: "event" }, "An event from outside this chat started this."],
     [{ kind: "agent", name: "Milk Bot" }, "Another person's bot, “Milk Bot”, asked for this."],
     [{ kind: "agent", name: " " }, "Another person's bot asked for this."],
+    [{ kind: "group", name: "Mia" }, "Somebody else in a group chat, “Mia”, asked for this."],
   ])("says who asked: %j", (requester, line) => {
     expect(text("shell", {}, { requester })).toBe(`${line} Run this command?`);
   });

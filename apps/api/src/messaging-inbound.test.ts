@@ -980,6 +980,8 @@ describe("createMessagingInboundHandler channel routing", () => {
           fromLabel: "Alice",
           text: "hi group",
           hop: 0,
+          // Only the bot of the person who wrote it works without asking.
+          ...(input.botId === "bot-1" ? { fromOwner: true } : {}),
         },
       ]);
     }
@@ -991,6 +993,59 @@ describe("createMessagingInboundHandler channel routing", () => {
       ([job]: [{ name: string }]) => job.name === "run.continue",
     );
     expect(runJobs).toHaveLength(2);
+  });
+  it("marks the message for every bot of the person who wrote it", async () => {
+    const senderMember = {
+      id: "cm-1",
+      channelId: "ch-1",
+      address: "+15551111111",
+      identityId: "mi-1",
+      status: "approved",
+    };
+    const peerMember = {
+      id: "cm-2",
+      channelId: "ch-1",
+      address: "+15553333333",
+      identityId: "mi-2",
+      status: "approved",
+    };
+    const deps = createDeps({ members: [senderMember, peerMember] });
+    const peerIdentity = {
+      id: "mi-2",
+      provider: "sendblue",
+      address: "+15553333333",
+      userId: "user-1",
+      spaceId: "ws-2",
+      botId: "bot-2",
+      outboundSinceInbound: 0,
+    };
+    deps.prisma.messagingIdentity.findUnique = vi.fn(
+      async ({
+        where,
+      }: {
+        where: { provider_address?: { provider: string; address: string }; id?: string };
+      }) => {
+        if (where.id === "mi-2" || where.provider_address?.address === "+15553333333") {
+          return peerIdentity;
+        }
+        return {
+          id: "mi-1",
+          provider: "sendblue",
+          address: "+15551111111",
+          userId: "user-1",
+          spaceId: "ws-1",
+          botId: "bot-1",
+          outboundSinceInbound: 0,
+        };
+      },
+    );
+    const handle = createMessagingInboundHandler(deps);
+    await handle(groupEvent);
+
+    const marks = deps.sendUserMessage.mock.calls.map(
+      ([input]) => (input as { blocks: { fromOwner?: boolean }[] }).blocks[0]?.fromOwner,
+    );
+    expect(marks).toEqual([true, true]);
   });
 
   it("wakes matching routines only after a channel member is approved", async () => {

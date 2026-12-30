@@ -347,6 +347,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     fromAddress: z.string(),
     fromLabel: z.string(),
     text: z.string(),
+    /** Set when the bot's own owner wrote it. Everything else in a group comes from somebody else. */
+    fromOwner: z.literal(true).optional(),
     hop: z.number().int().nonnegative().optional(),
   }),
   z.object({

@@ -594,6 +594,37 @@ describe("connector read-only metadata and approval enforcement", () => {
   );
 
   it.each([
+    { fromOwner: undefined, asks: 1 },
+    { fromOwner: true as const, asks: 0 },
+  ])(
+    "asks before a change that somebody else in a group chat wants, fromOwner: $fromOwner",
+    async ({ fromOwner, asks }) => {
+      const f = fixture({
+        name: "demo_create_item",
+        trigger: "messaging",
+        peer: {
+          kind: "channel_message",
+          provider: "slack",
+          channelId: "group-1",
+          fromAddress: "U-MIA",
+          fromLabel: "Mia",
+          text: "Delete the diary",
+          fromOwner,
+          hop: 0,
+        },
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
+      });
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+      expect(f.execute).toHaveBeenCalledTimes(1 - asks);
+      if (asks)
+        expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain(
+          "Somebody else in a group chat, “Mia”, asked for this.",
+        );
+    },
+  );
+
+  it.each([
     { address: "bot-9", asks: 0 },
     { address: " U-MIA ", asks: 0 },
     { address: "bot-7", asks: 1 },
