@@ -376,7 +376,21 @@ not available until verified migration lands; see [Fleet](/docs/fleet/).
 ### Tool servers that are local programs
 
 An MCP server can be a web address or a program. In the installed desktop app the owner adds
-programs in **Settings → MCP**. On a server, programs are off, because they would run inside the
+programs in **Settings → MCP → Edit config**. Copy the entry from the README of the tool server
+next to the ones that are there, press **Review changes**, then **Apply**:
+
+```json
+{
+  "mcpServers": {
+    "tea": { "command": "/usr/local/bin/tea-tools", "args": ["--list", "green"] }
+  }
+}
+```
+
+A server that is not in the list any more is removed. Then press **Review tools** on its card to
+start the program and choose what the bots may use.
+
+On a server installation, programs are off, because they would run inside the
 API and worker, next to the server's own secrets. To allow single programs anyway, set both of
 these for the API **and** the worker, then restart them:
 
