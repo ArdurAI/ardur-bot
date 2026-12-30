@@ -1840,43 +1840,37 @@ const startup = app.whenReady().then(async () => {
     await clearAppCaches(win.webContents.session);
     return storageUsage();
   });
-  ipcMain.handle("desktop.memoryFolders.available", (event) =>
+  const memoryFoldersAllowed = (event: Electron.IpcMainInvokeEvent) =>
     memoryFolderBridgeAllowed({
       mainWindow: fromMainWindow(event),
       mainFrame: event.senderFrame === event.sender.mainFrame,
       mode: currentSetup?.mode,
       frameUrl: event.senderFrame?.url ?? "",
-      localUrl: localStack.webUrl(),
-    }),
-  );
+      localUrl: legacyCompose ? localStack.webUrl() : localMode.origin(),
+    });
+  ipcMain.handle("desktop.memoryFolders.available", memoryFoldersAllowed);
   let selectingMemoryFolder = false;
   ipcMain.handle("desktop.memoryFolders.select", async (event, spaceId: unknown) => {
-    if (
-      !memoryFolderBridgeAllowed({
-        mainWindow: fromMainWindow(event),
-        mainFrame: event.senderFrame === event.sender.mainFrame,
-        mode: currentSetup?.mode,
-        frameUrl: event.senderFrame?.url ?? "",
-        localUrl: localStack.webUrl(),
-      }) ||
-      typeof spaceId !== "string" ||
-      selectingMemoryFolder
-    )
+    if (!memoryFoldersAllowed(event) || typeof spaceId !== "string" || selectingMemoryFolder)
       throw new Error("Memory folders require the local desktop stack.");
     selectingMemoryFolder = true;
+    const pick = async () => {
+      const selected = await dialog.showOpenDialog({
+        title: "Choose an empty memory folder",
+        properties: ["openDirectory", "createDirectory"],
+      });
+      return selected.canceled ? null : (selected.filePaths[0] ?? null);
+    };
     try {
+      if (!legacyCompose) {
+        // The app's own services see the same folders as this computer and check the choice.
+        const folder = await pick();
+        return folder === null ? null : { path: folder };
+      }
       return await registerMemoryFolder(
         spaceId,
-        nativeMemoryFolderDependencies(
-          stackDir(userDataDir),
-          async () => {
-            const selected = await dialog.showOpenDialog({
-              title: "Choose an empty memory folder",
-              properties: ["openDirectory", "createDirectory"],
-            });
-            return selected.canceled ? null : (selected.filePaths[0] ?? null);
-          },
-          () => localStack.applyMemoryFolders(),
+        nativeMemoryFolderDependencies(stackDir(userDataDir), pick, () =>
+          localStack.applyMemoryFolders(),
         ),
       );
     } finally {
