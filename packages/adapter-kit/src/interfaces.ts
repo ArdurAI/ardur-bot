@@ -204,6 +204,8 @@ export interface SandboxProvider {
    */
   ensureWorkspaceReady?(computer: ComputerRef, context: AdapterContext): Promise<void>;
   exportWorkspace(computer: ComputerRef, context: AdapterContext): AsyncIterable<PortableFile>;
+  /** The largest single file `importWorkspace` accepts. Absent means that it is not known. */
+  readonly importFileBytes?: number;
   importWorkspace(
     computer: ComputerRef,
     files: AsyncIterable<PortableFile>,

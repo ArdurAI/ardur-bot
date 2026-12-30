@@ -10,6 +10,7 @@ import type {
   ComputerConnectionSettings,
   RemoteComputerAction,
 } from "@ardurbot/contracts";
+import { HOST_FILE_BYTES } from "@ardurbot/contracts/host-bridge";
 import {
   connectionComputerImage,
   hostAcceptsComputerImage,
@@ -21,6 +22,7 @@ import { KubernetesSandboxProvider } from "../kubernetes-sandbox.js";
 
 export class HostKubernetesSandboxProvider implements SandboxProvider {
   private cached?: { expires: number; value: Promise<CapacitySnapshot> };
+  readonly importFileBytes = HOST_FILE_BYTES;
   constructor(
     private readonly connectionId: string,
     private readonly settings: ComputerConnectionSettings,
@@ -62,7 +64,7 @@ export class HostKubernetesSandboxProvider implements SandboxProvider {
         >,
       namespaces: async () => (await result({ type: "kube.namespaces" })) as string[],
       async *exec(name, argv, signal, input): AsyncIterable<ProcessEvent> {
-        if (input && input.length > 128 * 1024) throw new Error("Host file exceeds limit.");
+        if (input && input.length > HOST_FILE_BYTES) throw new Error("Host file exceeds limit.");
         for await (const frame of request(
           homeKey,
           {

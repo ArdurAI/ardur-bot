@@ -361,3 +361,69 @@ it.each(
     }
   },
 );
+
+it("keeps the old computer when the destination cannot take a saved file", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "ardurbot-fit-"));
+  const source = new FakeSandboxProvider();
+  const target = Object.assign(new FakeSandboxProvider(), { importFileBytes: 128 * 1024 });
+  const home = new LocalAgentHomeStore(path.join(root, "homes"));
+  try {
+    const first = await source.provision({ botId: "bot", homePath: root }, context);
+    const write = (file: string, bytes: number) =>
+      source.writeFile(first, { path: file, content: new Uint8Array(bytes) }, context);
+    await write("picture.png", 128 * 1024 + 1);
+    const row = {
+      id: "computer",
+      homeKey: "bot",
+      kind: first.kind,
+      connectionId: null,
+      providerRef: first.providerRef as string | null,
+      state: "running",
+      scope: "dedicated",
+      maintenanceId: null,
+      controlHolder: "none",
+      controlLeaseId: null,
+      updatedAt: new Date(0),
+    };
+    const prisma = {
+      computer: {
+        findUniqueOrThrow: async () => ({ ...row }),
+        updateMany: async ({ data }: { data: Record<string, unknown> }) => {
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      },
+      run: { findFirst: async () => null },
+    } as unknown as PrismaClient;
+    const destroyed = vi.spyOn(source, "destroy");
+    const move = () =>
+      replaceComputer(
+        {
+          prisma,
+          sandbox: source,
+          home,
+          jobs: {} as JobPublisher,
+          events: {} as ThreadEvents,
+          dataDir: root,
+        },
+        row.id,
+        "update",
+        context,
+        "none",
+        undefined,
+        undefined,
+        target,
+      );
+
+    await expect(move()).rejects.toMatchObject({ reason: "too-large" });
+    expect(destroyed).not.toHaveBeenCalled();
+    expect(row.providerRef).toBe(first.providerRef);
+
+    await write("picture.png", 128 * 1024);
+    await write(".browser-profiles/chromium/Default/Cache/data", 128 * 1024 + 1);
+    await move();
+    expect(destroyed).toHaveBeenCalledOnce();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -41,6 +41,7 @@ import {
 } from "./computer-control.js";
 import { toComputerRef } from "./computer-support.js";
 import {
+  assertWorkspaceFits,
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   restoreComputerWorkspace,
@@ -1060,6 +1061,8 @@ export async function replaceComputer(
         }
       }
     }
+    const receiver = destination ?? source;
+    if (receiver) await assertWorkspaceFits(deps.home, receiver, existing.homeKey, context);
     await onProgress?.("recreating");
     if (source && oldRef) {
       await source.releaseScreen?.(oldRef, context).catch(() => undefined);
