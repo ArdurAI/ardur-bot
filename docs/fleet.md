@@ -143,12 +143,15 @@ and embedded HTTPS kubeconfig credentials.
 Moving a computer leaves out browser caches and browser components that Chromium downloads again;
 cookies and sign-ins move along.
 
-How large a workspace can be depends on both computers:
+How large one file can be depends on how the server reaches the new computer:
 
-| How the server reaches the computer | One file | Whole workspace |
-| --- | --- | --- |
-| Directly: Docker, SSH, a container engine or Kubernetes | Up to 16 MiB | Up to 64 MiB when the bot leaves an SSH computer or container engine |
-| Through the host service of a paired computer | Up to 128 KiB | Up to 8 MiB when the bot leaves it |
+| How the server reaches the new computer | One file |
+| --- | --- |
+| Directly: Docker, SSH, a container engine or Kubernetes | Up to 16 MiB |
+| Through the host service, such as a paired computer | Up to 128 KiB |
+
+The old computer has a limit too. A file over 16 MiB cannot leave it. A bot that leaves a computer
+reached through the host service can take about 6 MiB of files in total.
 
 The app checks these limits before it removes the old computer. If a file or the workspace is too
 large, the move stops with "The workspace or one of its files is too large to copy. The computer was
