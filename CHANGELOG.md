@@ -191,11 +191,20 @@ request numbers are in brackets.
   loading bars on the dashboard and in the sidebar (#558).
 - A bot that works directly on your computer no longer gets stuck on commands that read input, such
   as `cat` or `rg` without a path, and your `.bashrc` no longer runs before each command. It can
-  start a server in the background and go on; that server ends when you quit the app (#559).
+  start a server in the background and go on; that server ends when
+  you stop the bot's computer or quit the app (#559).
 - When the model does not answer at all, the chat says what to check, instead of "Connection
   error." (#560).
 - A bot that asks for a missing file, or for a folder in the place of a file, gets a plain answer,
   the same on every computer (#561).
+- When a web search is refused by the search service, the bot says so. Before, it told you that nothing
+  was found (#562).
+- When the connection to the model breaks in the middle of an answer, the chat says so and offers a
+  retry, not only the word "terminated" (#565).
+- Several messages use plain words, for example "Answer the bot's question first, then send your
+  message." (#563).
+- When the app runs from source, a folder that holds a link leading elsewhere can be listed again
+  (#564).
 - After the first question, a new bot no longer announces a check of connected apps that has no
   result. It says where apps can be connected (#556).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
