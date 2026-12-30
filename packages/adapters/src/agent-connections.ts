@@ -287,6 +287,7 @@ export async function messageConnectedAgent(
         kind: "bot_message_received",
         fromBotId: sender.id,
         fromBotName: sender.name,
+        fromAnotherPerson: true,
         text: message,
         hop,
       };

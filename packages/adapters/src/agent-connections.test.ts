@@ -332,6 +332,7 @@ describe("messageConnectedAgent", () => {
         kind: "bot_message_received",
         fromBotId: "bot-1",
         fromBotName: "Assistant",
+        fromAnotherPerson: true,
         text: "results are in",
         hop: 1,
       },
@@ -357,7 +358,9 @@ describe("messageConnectedAgent", () => {
       message: "Is there milk left?",
     });
     const { prompt } = deps.txCalls.taskCreate[0] as { prompt: string };
-    expect(prompt).toContain("another person's bot: Assistant (id: bot-1), which belongs to Alice");
+    expect(prompt).toContain(
+      'another person\'s bot. Its name is "Assistant", its id is bot-1, and its owner is "Alice"',
+    );
     expect(prompt).toContain("message_agent with address bot-1");
     expect(prompt).not.toContain("your user's bots:");
     expect(prompt).not.toContain("+15551111111");
