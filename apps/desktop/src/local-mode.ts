@@ -70,6 +70,7 @@ const SETTINGS_MISSING =
 const LOCAL_DATA = ["postgres", "data", "secrets.env"] as const;
 const RESET_FAILED = "Could not reset local data. Try again.";
 const DATA_IN_USE = "A local data file is in use; close whatever is using it and try again.";
+const DISK_FULL = "The disk is full. Free up some space, then try Reset local data again.";
 const DATA_UNWRITABLE =
   "Ardur cannot move its local data. Check the permissions of its data folder, then try Reset local data again.";
 
@@ -1032,6 +1033,7 @@ export function localResetFailure(error: unknown): string {
  */
 export function resetMoveFailure(error: unknown, platform: NodeJS.Platform): string {
   const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOSPC") return DISK_FULL;
   if (code === "EACCES" || (code === "EPERM" && platform !== "win32")) return DATA_UNWRITABLE;
   return DATA_IN_USE;
 }

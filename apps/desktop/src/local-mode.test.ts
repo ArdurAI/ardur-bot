@@ -1177,6 +1177,12 @@ describe("reset failure sentences", () => {
     );
   });
 
+  it("means there is no room left on ENOSPC", () => {
+    expect(resetMoveFailure(errorWithCode("ENOSPC"), "darwin")).toBe(
+      "The disk is full. Free up some space, then try Reset local data again.",
+    );
+  });
+
   it("means the app cannot write to the folder on EACCES", () => {
     expect(resetMoveFailure(errorWithCode("EACCES"), "darwin")).toBe(
       "Ardur cannot move its local data. Check the permissions of its data folder, then try Reset local data again.",
