@@ -271,6 +271,10 @@ msgstr "{days} дн. назад"
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr "Личных записей памяти: {documents}, {kb} КБ; поиск по памяти не настроен."
 
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "Готово: {done} из {total}"
+
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
 msgstr ""
@@ -4211,7 +4215,7 @@ msgstr "Критерии завершения (по одному на строк
 msgid "Done: {title}"
 msgstr "Готово: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx

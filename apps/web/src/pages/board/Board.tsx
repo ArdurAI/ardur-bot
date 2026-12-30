@@ -40,13 +40,14 @@ export { BoardColumns } from "./BoardColumns";
 
 const empty: BoardSnapshot = { items: [], readyIds: [], blockedIds: [] };
 
-const exportName = (file: string) => file.split(/[\\/]/).pop() ?? "board.jsonl";
+const exportName = (board: string) =>
+  `${board.replace(/[\\/:*?"<>|]/g, "-").trim() || "board"}.jsonl`;
 /** A server install's export path is on the server; this saves the same text in the browser. */
-function saveExport(file: string, content: string) {
+function saveExport(board: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = exportName(file);
+  anchor.download = exportName(board);
   anchor.click();
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -112,8 +113,8 @@ export function Board({
   const [comment, setComment] = useState("");
   const [botId, setBotId] = useState(bots[0]?.id ?? "");
   const [view, setView] = useState("board");
-  const [exportPath, setExportPath] = useState("");
-  const [exportContent, setExportContent] = useState<string | undefined>();
+  // The board can be changed while an export runs, so it keeps its own board's name.
+  const [exported, setExported] = useState<{ name: string; path: string; content?: string }>();
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [optimistic, setOptimistic] = useState<WorkItem | null>(null);
   const [undo, setUndo] = useState<{
@@ -162,8 +163,7 @@ export function Board({
     setSelected(null);
     setNewItem(false);
     setEditing(false);
-    setExportPath("");
-    setExportContent(undefined);
+    setExported(undefined);
     setProblem(null);
     setSelectionProblem(null);
     setError("");
@@ -406,9 +406,8 @@ export function Board({
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  const exported = await rpc.board.export({ workspaceId });
-                  setExportPath(exported.path);
-                  setExportContent(exported.content);
+                  const file = await rpc.board.export({ workspaceId });
+                  setExported({ ...file, name: workspace.name });
                 })
               }
             >
@@ -459,17 +458,17 @@ export function Board({
           </Button>
         </div>
       ) : null}
-      {exportPath ? (
+      {exported ? (
         <output className="my-2 block break-all text-sm">
-          {exportPath}
-          {exportContent !== undefined ? (
+          {exported.path}
+          {exported.content !== undefined ? (
             <>
               {" "}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => saveExport(exportPath, exportContent)}
-              >{t`Download ${exportName(exportPath)}`}</Button>
+                onClick={() => saveExport(exported.name, exported.content!)}
+              >{t`Download ${exportName(exported.name)}`}</Button>
             </>
           ) : null}
         </output>
@@ -570,18 +569,19 @@ export function Board({
                 .map((epic) => {
                   const children = catalog.filter((item) => item.parent === epic.id);
                   const done = children.filter((item) => item.status === "closed").length;
+                  const total = children.length;
                   return (
                     <article key={epic.id} className="rounded-lg border border-border bg-card p-4">
                       <Button variant="ghost" onClick={() => open(epic.id)}>
                         {epic.title}
                       </Button>
                       <span className="ms-2 text-muted-foreground">
-                        {done}/{children.length}
+                        {t`${done} of ${total} done`}
                       </span>
                       <progress
-                        className="block w-full"
+                        className="my-2"
                         value={done}
-                        max={children.length || 1}
+                        max={total || 1}
                         aria-label={epic.title}
                       />
                       {children.map((child) => (
