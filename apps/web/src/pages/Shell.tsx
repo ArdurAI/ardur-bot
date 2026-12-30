@@ -243,8 +243,10 @@ import {
 } from "../lib/thread-events";
 import {
   transcriptCanSnapAfterFrame,
+  transcriptFollowsAfterPress,
   transcriptIsNearEnd,
   transcriptMovedDown,
+  transcriptPress,
   useTranscriptFollowSnap,
 } from "../lib/transcript-scroll";
 import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
@@ -956,6 +958,7 @@ export function ShellPage({
   );
   const initiallyScrolledThread = useRef<string | null>(null);
   const messageScroll = useRef<HTMLDivElement>(null);
+  const [transcriptSends, setTranscriptSends] = useState(0);
   const pinnedAroundRef = useRef<{
     botId?: string;
     groupId?: string;
@@ -2617,6 +2620,7 @@ export function ShellPage({
           );
           artifactIds.push(artifact.id);
         }
+        setTranscriptSends((count) => count + 1);
         if (groupTarget) {
           const sent = await rpc.threads.send({
             groupId: groupTarget,
@@ -4125,6 +4129,7 @@ export function ShellPage({
             <Transcript
               key={activeSnapshot?.threadId}
               scrollRef={messageScroll}
+              sends={transcriptSends}
               artifactTarget={transcriptArtifactTarget}
               messages={transcriptMessages}
               olderCursor={activeSnapshot?.olderCursor ?? null}
@@ -5557,6 +5562,7 @@ export function ShellPage({
 
 const Transcript = memo(function Transcript({
   scrollRef,
+  sends,
   artifactTarget,
   messages,
   olderCursor,
@@ -5587,6 +5593,7 @@ const Transcript = memo(function Transcript({
   onOpenMcp,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
+  sends: number;
   artifactTarget: ArtifactTarget;
   messages: ThreadMessage[];
   olderCursor: number | null;
@@ -5623,6 +5630,7 @@ const Transcript = memo(function Transcript({
   const { t } = useLingui();
   const [atEnd, setAtEnd] = useState(true);
   const following = useRef(true);
+  const press = useRef<ReturnType<typeof transcriptPress> | null>(null);
   const autoScrolling = useRef(false);
   const lastScrollTop = useRef<number | null>(null);
   const autoScrollTimer = useRef<number | undefined>(undefined);
@@ -5732,6 +5740,8 @@ const Transcript = memo(function Transcript({
     quoteOpen: quoteDraft !== null,
     following,
     snapToEnd,
+    scrollRef,
+    sends,
   });
 
   useLayoutEffect(() => {
@@ -5772,9 +5782,19 @@ const Transcript = memo(function Transcript({
         data-testid="transcript"
         data-chat-transcript
         onPointerDown={(event) => {
+          press.current = transcriptPress(event.currentTarget, following.current);
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
           following.current = false;
+        }}
+        onPointerUp={() => {
+          const released = press.current;
+          // After the click, so that whatever it opened is already there.
+          window.requestAnimationFrame(() => {
+            const element = scrollRef.current;
+            if (element && released && released === press.current)
+              following.current ||= transcriptFollowsAfterPress(released, element);
+          });
         }}
         onTouchStart={(event) => {
           lastScrollTop.current = event.currentTarget.scrollTop;

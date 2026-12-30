@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   transcriptCanSnapAfterFrame,
+  transcriptFollowsAfterPress,
   transcriptIsNearEnd,
   transcriptMovedDown,
+  transcriptPress,
   transcriptSnapFollows,
 } from "./transcript-scroll.js";
 
@@ -37,6 +39,20 @@ describe("transcriptMovedDown", () => {
     expect(transcriptMovedDown(null, 920)).toBe(false);
     expect(transcriptMovedDown(950, 920)).toBe(false);
     expect(transcriptMovedDown(920, 950)).toBe(true);
+  });
+});
+
+describe("transcriptFollowsAfterPress", () => {
+  const before = { scrollTop: 500, scrollHeight: 1_000, clientWidth: 600 };
+  it.each([
+    ["a click on nothing", before, true],
+    ["a drag that moved the chat", { ...before, scrollTop: 460 }, false],
+    ["a click that opened a short line", { ...before, scrollHeight: 1_040 }, true],
+    ["a click that opened long details", { ...before, scrollHeight: 1_300 }, false],
+    ["a click that opened a panel", { ...before, scrollHeight: 1_300, clientWidth: 400 }, true],
+  ])("after %s", (_name, after, follows) => {
+    expect(transcriptFollowsAfterPress(transcriptPress(before, true), after)).toBe(follows);
+    expect(transcriptFollowsAfterPress(transcriptPress(before, false), after)).toBe(false);
   });
 });
 
