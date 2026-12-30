@@ -28,7 +28,8 @@ flowchart LR
 ```
 
 `SandboxProvider.capacity` returns `CapacitySnapshot`. Missing measurements are `null`, never
-zero. `choosePlacement` considers connected targets with measurements no older than 30 seconds.
+zero. Free memory on a Mac includes inactive memory, which macOS can use again, so on a busy
+Mac the number can be on the high side. `choosePlacement` considers connected targets with measurements no older than 30 seconds.
 Probes are cached for 30 seconds, have time and output limits, and run four at a time.
 
 | Target | Connection | Work | Capacity | Limits |
