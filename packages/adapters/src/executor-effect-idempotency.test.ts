@@ -3155,6 +3155,94 @@ describe("executor restart journeys without a database", () => {
       vi.useRealTimers();
     }
   });
+  it("does not list a tool that waits for permission among the finished steps", async () => {
+    const f = fixture("ask-steps");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    const calls = [
+      ["scratchpad_add", { title: "follow up with design" }],
+      ["shell", { command: "echo one" }],
+    ] as const;
+    f.runtimeRun.mockImplementation(async function* (request) {
+      for (const [index, [name, args]] of calls.entries()) {
+        yield { type: "tool", name, args, executionId: `call_${index}` };
+        await request.executeTool!(name, args, `call_${index}`).catch(() => undefined);
+      }
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
+          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+        ],
+      }),
+    );
+    expect(f.sandboxExecute).not.toHaveBeenCalled();
+  });
+  it("lists neither of two calls that wait for the same permission", async () => {
+    const f = fixture("ask-steps-twice");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    f.runtimeRun.mockImplementation(async function* (request) {
+      yield { type: "tool", name: "shell", args: { command: "echo one" }, executionId: "one" };
+      yield { type: "tool", name: "shell", args: { command: "echo two" }, executionId: "two" };
+      await request.executeTool!("shell", { command: "echo one" }, "one").catch(() => undefined);
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [expect.objectContaining({ kind: "ask", text: "Review before shell" })],
+      }),
+    );
+  });
+  it("lists a finished helper but not one whose tool waits for permission", async () => {
+    const f = fixture("ask-steps-helper");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    const row = await f.prisma.delegation.findUniqueOrThrow({ where: { id: "helper-1" } });
+    f.prisma.delegation.findUniqueOrThrow.mockResolvedValue({
+      ...row,
+      kind: "helper",
+      parentRunId: f.runRecord.id,
+      authority: { scopes: ["ordinary", "consequential"], connectors: [] },
+    } as typeof row);
+    Object.assign(f.prisma, { remoteAuthorityPolicy: { findMany: vi.fn(async () => []) } });
+    f.runtimeRun.mockImplementation(async function* (request) {
+      const note = { title: "follow up with design" };
+      yield { type: "tool", name: "scratchpad_add", args: note, executionId: "note" };
+      await request.executeTool!("scratchpad_add", note, "note");
+      for (const executionId of ["done", "helper"]) {
+        yield { type: "tool", name: "run_subagent", args: { task: "Look" }, executionId };
+        if (executionId === "done")
+          await request.onToolCompleted!({ name: "run_subagent", executionId, durationMs: 1 });
+      }
+      await request.executeHelperTool!(
+        "helper-1",
+        "shell",
+        { command: "echo one" },
+        "helper-shell",
+      ).catch(() => undefined);
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          {
+            kind: "steps",
+            steps: [
+              { label: "Scratchpad add", count: 1 },
+              { label: "Run subagent", count: 1 },
+            ],
+          },
+          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+        ],
+      }),
+    );
+  });
   it("marks only the call that failed when a provider reuses its call id", async () => {
     const f = fixture("reused-call-id");
     const calls = [

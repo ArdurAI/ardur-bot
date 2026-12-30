@@ -71,6 +71,37 @@ it("renders the entire command literally in an expandable block and answers the 
   }
 });
 
+it.each([
+  ["deny", "Denied", "text-muted-foreground"],
+  ["allow", "Allowed once", "text-success"],
+])("shows the answer %s without praising a refusal", async (answer, label, color) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const block = MessageBlock.parse({
+    kind: "ask",
+    approvalEffectId: "effect",
+    text: "Review before shell",
+    status: "answered",
+    answer,
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  });
+  if (block.kind !== "ask") throw new Error("Expected an approval");
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  try {
+    await act(async () =>
+      root.render(<AskCard block={block} canAnswer={false} onAnswer={async () => undefined} />),
+    );
+    const state = [...node.querySelectorAll("div")].findLast((el) => el.textContent === label);
+    expect(state?.className).toContain(color);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("selectedAskActionLabel", () => {
   it("maps a choice answer id to its user-facing label", () => {
     expect(
