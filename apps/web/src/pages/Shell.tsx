@@ -127,7 +127,6 @@ import {
   X,
 } from "lucide-react";
 import type { ClipboardEvent, DragEvent, MutableRefObject, RefObject } from "react";
-import { flushSync } from "react-dom";
 import {
   lazy,
   memo,
@@ -141,7 +140,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArtifactFileCard } from "../components/ArtifactFileCard";
 import { AskCard } from "../components/AskCard";
@@ -2624,9 +2623,7 @@ export function ShellPage({
           artifactIds.push(artifact.id);
         }
         // An upload can end after the person has opened another chat, which must stay where it is.
-        if (
-          groupTarget ? activeGroupId.current === groupTarget : activeBotId.current === botTarget
-        )
+        if (groupTarget ? activeGroupId.current === groupTarget : activeBotId.current === botTarget)
           setTranscriptSends((count) => count + 1);
         if (groupTarget) {
           const sent = await rpc.threads.send({
