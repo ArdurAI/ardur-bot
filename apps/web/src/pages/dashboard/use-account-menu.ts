@@ -1,33 +1,43 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export type LogOutState = "idle" | "running" | "failed";
+type AccountMenu = { menuOpen: boolean; logOutState: LogOutState };
 
 /**
- * The menu with the person's name. It outlives the dashboard, because logging out can fail after
- * the person has opened something else. Whoever leaves a shared computer must learn that.
+ * The menu with the person's name. Its state lives outside the pages, because logging out can fail
+ * after the person has opened another one. Whoever leaves a shared computer must learn that.
  */
+const closed: AccountMenu = { menuOpen: false, logOutState: "idle" };
+let state = closed;
+const listeners = new Set<() => void>();
+const read = () => state;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function set(next: AccountMenu) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
 export function useAccountMenu(
   /** Rejects when this browser is still signed in. */
   signOut: () => Promise<void>,
   showDashboard: () => void,
 ) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [logOutState, setLogOutState] = useState<LogOutState>("idle");
   return {
-    menuOpen,
-    logOutState,
-    onMenuOpenChange(open: boolean) {
-      setMenuOpen(open);
-      if (!open) setLogOutState((state) => (state === "failed" ? "idle" : state));
+    ...useSyncExternalStore(subscribe, read),
+    onMenuOpenChange(menuOpen: boolean) {
+      const dismissed = !menuOpen && state.logOutState === "failed";
+      set({ menuOpen, logOutState: dismissed ? "idle" : state.logOutState });
     },
     async onLogOut() {
-      setLogOutState("running");
+      set({ ...state, logOutState: "running" });
       try {
         await signOut();
-        setLogOutState("idle");
+        set(closed);
       } catch {
-        setLogOutState("failed");
-        setMenuOpen(true);
+        set({ menuOpen: true, logOutState: "failed" });
         showDashboard();
       }
     },

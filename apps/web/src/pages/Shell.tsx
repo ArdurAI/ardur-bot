@@ -941,7 +941,10 @@ export function ShellPage({
       navigate("/");
     },
     () => {
-      if (window.location.pathname !== "/app") navigate("/app");
+      // "/app" alone can open the bots, and the Board has the same path.
+      const { pathname, search } = window.location;
+      const dashboard = "/app?view=dashboard";
+      if (!["/app", dashboard].includes(pathname + search)) navigate(dashboard);
     },
   );
   const routineSavePending = useRef(false);

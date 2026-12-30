@@ -30,15 +30,10 @@ let root: ReturnType<typeof createRoot>;
 let openOther: () => void;
 let toggleMenu: (open: boolean) => void;
 
-function Page() {
-  const [dashboard, setDashboard] = useState(true);
-  const menu = useAccountMenu(signOut, () => {
-    showDashboard();
-    setDashboard(true);
-  });
-  openOther = () => setDashboard(false);
+/** Opening another page takes this one away, together with everything it keeps itself. */
+function Dashboard({ show }: { show: () => void }) {
+  const menu = useAccountMenu(signOut, show);
   toggleMenu = menu.onMenuOpenChange;
-  if (!dashboard) return <p>Another page</p>;
   return (
     <DashboardAccountArea
       name="Test Owner"
@@ -48,6 +43,12 @@ function Page() {
       onUsage={vi.fn()}
     />
   );
+}
+function App() {
+  const [dashboard, setDashboard] = useState(true);
+  openOther = () => setDashboard(false);
+  showDashboard.mockImplementation(() => setDashboard(true));
+  return dashboard ? <Dashboard show={showDashboard} /> : <p>Another page</p>;
 }
 const message = () => node.querySelector('[role="alert"]')?.textContent;
 const button = (label: string) =>
@@ -60,7 +61,7 @@ beforeEach(async () => {
   node = document.createElement("div");
   document.body.append(node);
   root = createRoot(node);
-  await act(async () => root.render(<Page />));
+  await act(async () => root.render(<App />));
   await act(async () => toggleMenu(true));
 });
 afterEach(async () => {
