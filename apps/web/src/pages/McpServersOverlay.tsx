@@ -52,6 +52,8 @@ function oauthStatusText(server: McpServer): string | null {
   if (server.connectionState === "discovery-failed") return null;
   if (server.oauthStatus === "connected") return t`signed in`;
   if (server.oauthStatus === "reconnect") return t`sign-in expired`;
+  // A local program always has a stored start command, which is not a credential.
+  if (server.transport === "stdio" && !server.envKeys.length) return null;
   return server.hasSecret ? t`credential saved` : null;
 }
 
@@ -365,7 +367,11 @@ export function McpServersOverlay({
             server={reviewing}
             bots={bots}
             assignments={botAssignments}
-            onClose={() => setReviewing(null)}
+            onClose={() => {
+              setReviewing(null);
+              // Reading the tools starts a program, so its state may have changed.
+              void refresh().catch(() => undefined);
+            }}
             onSaved={() => refresh().then(() => undefined)}
           />
         ) : null}
@@ -398,14 +404,16 @@ export function McpServersOverlay({
               setReviewing(server);
             }}
           />
-          {desktopBridge()?.customization ? (
-            <Button variant="outline" onClick={() => setEditing(true)}>{t`Edit config`}</Button>
-          ) : null}
-          {!adding ? (
-            <Button onClick={() => setAdding(true)}>
-              <Trans>Add MCP server</Trans>
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {desktopBridge()?.customization ? (
+              <Button variant="outline" onClick={() => setEditing(true)}>{t`Edit config`}</Button>
+            ) : null}
+            {!adding ? (
+              <Button onClick={() => setAdding(true)}>
+                <Trans>Add MCP server</Trans>
+              </Button>
+            ) : null}
+          </div>
           {adding ? (
             <Card className="self-start">
               <CardHeader>

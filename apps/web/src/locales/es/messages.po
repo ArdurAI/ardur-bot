@@ -10022,6 +10022,14 @@ msgstr ""
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Esto elimina de forma permanente todos los mensajes y detiene el trabajo actual. El chat sigue disponible."
 
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
