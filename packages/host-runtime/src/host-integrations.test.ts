@@ -138,6 +138,17 @@ describe("host sign-in identity boundary", () => {
     expect(JSON.stringify(result)).not.toContain("fake-sensitive-diagnostic");
     expect(JSON.stringify(result)).not.toContain("credentials");
   });
+  it("asks for a sign-in when the saved one has expired", async () => {
+    const result = await detectHostIntegrations({
+      getHostEnvironment: async () => ({ env: {} }),
+      resolveHostBinary: async (name: string) => (name === "glab" ? name : undefined),
+      hostProbe: async () => ({
+        code: 1,
+        output: 'x gitlab.com: API call failed: oauth2: "invalid_grant" "The grant is expired."',
+      }),
+    });
+    expect(result.find((entry) => entry.id === "gitlab")?.state).toBe("needs-sign-in");
+  });
   it("still calls it unavailable when a signed-in tool cannot reach its server", async () => {
     const result = await detectHostIntegrations({
       getHostEnvironment: async () => ({ env: {} }),

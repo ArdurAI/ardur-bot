@@ -58,9 +58,9 @@ export function parseHostIdentity(
   return { identity: null, workspace: null };
 }
 
-/** What the command-line tools say when nobody is signed in. Most of them exit with an error then. */
+/** What the command-line tools say without a valid sign-in. Most of them exit with an error then. */
 const SIGNED_OUT: Partial<Record<HostIntegrationId, RegExp>> = {
-  gitlab: /No token found|\b401\b/i,
+  gitlab: /No token found|invalid_grant|\b401\b/i,
   aws: /Unable to locate credentials|ExpiredToken|InvalidClientTokenId|aws sso login/i,
   azure: /az login/i,
   kubernetes: /current-context is not set/i,
