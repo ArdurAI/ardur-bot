@@ -160,7 +160,7 @@ it("asks fresh for the files that failed, and never leaves an empty page", async
   expect(waitsForServer()).toBe(true);
   load.mockResolvedValue({ default: () => "tea" });
   await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
-  expect(answer).toHaveBeenCalledWith(link.href, { cache: "reload" });
+  expect(answer).toHaveBeenCalledWith(link.href, expect.objectContaining({ cache: "reload" }));
   expect(document.body.textContent).toBe("tea");
   await act(async () => root.unmount());
   uninstall();
@@ -184,4 +184,58 @@ it("goes on by itself when the person does not let the page reload", async () =>
   expect(reload).toHaveBeenCalledOnce();
   await act(async () => root.unmount());
   sessionStorage.clear();
+});
+
+it("reloads again for a later update, but not for a part that stays missing", async () => {
+  vi.stubGlobal("location", { ...window.location, reload });
+  const { installPreloadRecovery, lazy } = await import("./preload-recovery");
+  const uninstall = installPreloadRecovery();
+  // This page was reloaded a moment ago.
+  sessionStorage.setItem("rk:preload-recovery", "1");
+  const missing = () => Promise.reject(new Error());
+  const first = vi.fn<() => Promise<{ default: () => string }>>(missing);
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const open = (key: string, load: typeof first) =>
+    act(async () =>
+      root.render(createElement(Suspense, { key, fallback: "wait" }, createElement(lazy(load)))),
+    );
+  await open("first", first);
+  await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+  expect(first.mock.calls.length).toBeGreaterThan(2);
+  expect(reload).not.toHaveBeenCalled();
+  first.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+  expect(document.body.textContent).toBe("tea");
+
+  await open("second", vi.fn(missing));
+  expect(reload).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+  uninstall();
+  sessionStorage.clear();
+});
+
+it("does not wait for ever for a file that stalls after the server is back", async () => {
+  const { installPreloadRecovery, lazy } = await import("./preload-recovery");
+  const uninstall = installPreloadRecovery(target() as unknown as Window);
+  const link = document.head.appendChild(document.createElement("link"));
+  link.rel = "modulepreload";
+  link.href = "/assets/tea.js";
+  link.dispatchEvent(new Event("error"));
+  const load = vi.fn<() => Promise<{ default: () => string }>>(() => Promise.reject(new Error()));
+  answer.mockRejectedValue(new TypeError("Failed to fetch"));
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
+  );
+  vi.stubGlobal("fetch", (file: string) =>
+    file === link.href ? new Promise(() => undefined) : Promise.resolve(new Response()),
+  );
+  load.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  expect(document.body.textContent).toBe("wait");
+  await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+  expect(document.body.textContent).toBe("tea");
+  await act(async () => root.unmount());
+  uninstall();
+  link.remove();
 });

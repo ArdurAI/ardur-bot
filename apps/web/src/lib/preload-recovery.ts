@@ -6,6 +6,7 @@ const PRELOAD_RECOVERY_KEY = "rk:preload-recovery";
 const PRELOAD_RECOVERY_COOLDOWN_MS = 30_000;
 const SERVER_ANSWER_TIMEOUT_MS = 5_000;
 const RELOAD_PATIENCE_MS = 5_000;
+const REFRESH_TIMEOUT_MS = 20_000;
 
 type PreloadRecoveryWindow = Pick<
   Window,
@@ -33,13 +34,13 @@ async function serverAnswers(): Promise<boolean> {
 
 let reloading = false;
 let reloadRefused = false;
+/** Parts that were still missing after a reload. Another one would not bring them back. */
+let stillMissing = 0;
 /** Whether the page is being reloaded. Once in a while only, or a missing file would never end. */
 function reloadOnce(target: PreloadRecoveryWindow): boolean {
   if (reloading) return true;
-  if (reloadRefused || target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) {
-    reloadRefused = true;
+  if (reloadRefused || stillMissing || target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY))
     return false;
-  }
   reloading = true;
   target.sessionStorage.setItem(PRELOAD_RECOVERY_KEY, "1");
   target.location.reload();
@@ -76,29 +77,39 @@ async function untilServerAnswers(attempt: number) {
       window.addEventListener("online", go);
     });
   } while (!(await serverAnswers()));
+  await refreshFailedFiles();
+}
+
+/** Has a time limit, because every part of the app that waits for the server waits for this. */
+async function refreshFailedFiles() {
+  const limit = new AbortController();
+  const outOfTime = new Promise<void>((resolve) => {
+    limit.signal.addEventListener("abort", () => resolve());
+  });
+  const timer = setTimeout(() => limit.abort(), REFRESH_TIMEOUT_MS);
   // A stylesheet that failed is not asked for again with its page.
-  await Promise.all(
-    [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
-      .filter((link) => !link.sheet)
-      .map(
-        (link) =>
-          new Promise((resolve) => {
-            const again = link.cloneNode() as HTMLLinkElement;
-            again.onload = again.onerror = resolve;
-            link.replaceWith(again);
-          }),
-      ),
-  );
+  const styles = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
+    .filter((link) => !link.sheet)
+    .map(
+      (link) =>
+        new Promise((resolve) => {
+          const again = link.cloneNode() as HTMLLinkElement;
+          again.onload = again.onerror = resolve;
+          link.replaceWith(again);
+        }),
+    );
   // WebKit keeps the failed answer for a file and would use it again, also after a reload.
-  const files = [...failedFiles];
-  failedFiles.clear();
-  await Promise.all(
-    files.map((file) =>
-      fetch(file, { cache: "reload" })
-        .then((response) => response.arrayBuffer())
-        .catch(() => undefined),
-    ),
-  );
+  const files = [...failedFiles].map(async (file) => {
+    failedFiles.delete(file);
+    try {
+      const response = await fetch(file, { cache: "reload", signal: limit.signal });
+      await response.arrayBuffer();
+    } catch {
+      failedFiles.add(file);
+    }
+  });
+  await Promise.race([Promise.all([...styles, ...files]), outOfTime]);
+  clearTimeout(timer);
 }
 
 function serverReturns(attempt = 0): Promise<void> {
@@ -122,9 +133,12 @@ export const lazy: typeof reactLazy = (load) =>
     // Chromium before 156 never asks again for a file that failed, so do not even try without a
     // connection. A server on this computer answers without one.
     if ((serverReach.lost || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
+    let missing = false;
     for (let attempt = 1; ; attempt++) {
       try {
-        return await load();
+        const part = await load();
+        if (missing) stillMissing--;
+        return part;
       } catch {
         if (!(await serverAnswers())) await serverReturns();
         else if (reloadOnce(window)) {
@@ -132,7 +146,11 @@ export const lazy: typeof reactLazy = (load) =>
           // Still here: the browser asked about unsaved changes, and the person stayed.
           reloading = false;
           reloadRefused = true;
-        } else await serverReturns(attempt);
+        } else {
+          if (!missing) stillMissing++;
+          missing = true;
+          await serverReturns(attempt);
+        }
       }
     }
   });
