@@ -19,7 +19,7 @@ export function AccountMore({
         <SettingsRow label={t`Messaging`}>
           <Button
             variant="outline"
-            className="h-auto min-h-8 whitespace-normal"
+            className="h-auto min-h-8 max-w-full shrink whitespace-normal"
             onClick={onOpenMessaging}
           >{t`Manage messaging settings`}</Button>
         </SettingsRow>
