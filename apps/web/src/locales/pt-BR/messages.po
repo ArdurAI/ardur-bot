@@ -7208,6 +7208,10 @@ msgid "Pairing code"
 msgstr ""
 
 #: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone."
+msgstr ""
+
+#: src/pages/DevicesSettings.tsx
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "O pareamento de telefones está desativado neste servidor. Para ativá-lo, defina ARDURBOT_DEVICE_LISTENER_ENABLED=true e reinicie o servidor."
 

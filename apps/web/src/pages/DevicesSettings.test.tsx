@@ -282,6 +282,25 @@ it("explains the operator switch and disables pairing on a headless home without
       ?.disabled,
   ).toBe(true);
 });
+it("does not send somebody who runs Ardur inside the app to a server setting", async () => {
+  api.list.mockResolvedValue({
+    fingerprint: "a".repeat(64),
+    pending: [],
+    devices: [],
+    listener: { enabled: false, hints: [] },
+  });
+  window.ardurbotDesktop = {
+    devices: {
+      state: async () => ({ enabled: false, hints: [], available: false, mode: "new" }),
+      setEnabled: vi.fn(),
+    },
+  } as unknown as ArdurBotDesktop;
+  await act(async () => root.render(<DevicesSettings owner />));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone.",
+  );
+  expect(container.querySelector("#lan-listener")).toBeNull();
+});
 it("shows the development capability and preserves a known bridge reason", async () => {
   api.list.mockResolvedValue({
     fingerprint: "a".repeat(64),
