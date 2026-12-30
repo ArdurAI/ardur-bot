@@ -358,6 +358,54 @@ it("keeps the generic sentence when stderr has only warnings", async () => {
     },
   });
 });
+it.each([
+  'resolving ID nope: no issue found matching "nope"',
+  "cannot add self-dependency: board-a cannot depend on itself",
+  "cannot close board-a: blocked by board-b",
+  "cannot close home-lock-2: blocked by home-lock-3",
+  'resolving ID busy-1: no issue found matching "busy-1"',
+])("reports an error that Beads prints as JSON: %s", async (error) => {
+  const f = await fixture({ BOARD_FIXTURE_ERROR: error });
+  await expect(f.command(["close", "board-a"])).rejects.toMatchObject({
+    problem: { code: "command_failed", message: `Beads reported: ${error}.` },
+  });
+});
+it("recognizes a lock that Beads reports as JSON", async () => {
+  const f = await fixture({ BOARD_FIXTURE_ERROR: "opening database: locked by another process" });
+  await expect(f.command(["ready"])).rejects.toMatchObject({ problem: { code: "busy" } });
+});
+it("starts a board without changing the person's own Beads settings", async () => {
+  const personal = path.join(
+    await realpath(await mkdtemp(path.join(tmpdir(), "beads-home-"))),
+    "config.yaml",
+  );
+  cleanups.push(() => rm(path.dirname(personal), { recursive: true, force: true }));
+  await writeFile(personal, "metrics:\n    disabled: true\n");
+  const f = await fixture({ BOARD_FIXTURE_USER_CONFIG: personal });
+  await rm(path.join(f.workspace.path, ".beads"), { recursive: true });
+  const start = () =>
+    f.runner.run(
+      {
+        action: "init",
+        argv: [],
+        actor: "Owner",
+        prefix: "board",
+        workspace: { kind: "space" },
+      },
+      "space",
+    );
+  expect((await start()).ok).toBe(true);
+  expect(await readFile(personal, "utf8")).toBe("metrics:\n    disabled: true\n");
+  const beads = path.join(f.workspace.path, ".beads");
+  expect(await readFile(path.join(beads, "config.yaml"), "utf8")).toBe("no-git-ops: true\n");
+
+  // A start that was cut off leaves only the settings file. The next start must still run.
+  await rm(path.join(beads, "metadata.json"));
+  const before = (await f.calls()).length;
+  expect((await start()).ok).toBe(true);
+  expect((await f.calls()).length).toBeGreaterThan(before);
+  await expect(lstat(path.join(beads, "metadata.json"))).resolves.toBeTruthy();
+});
 it.each(["beads.db", "embeddeddolt"] as const)(
   "refuses %s without settings and does not report it as initialized",
   async (entry) => {

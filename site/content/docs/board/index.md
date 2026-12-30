@@ -82,6 +82,9 @@ Initialization sets the confined working directory through `execFile`, because
 `--skip-agents` also skips agent integrations. `--skip-hooks` skips hooks.
 `--stealth` avoids the initialization Git commit. Git discovery is disabled for
 the child process as well, so stealth mode does not edit `.git/info/exclude`.
+Stealth mode also saves `no-git-ops: true` in the nearest settings file. The
+runner creates the board's own `config.yaml` first, so the line lands there and
+not in the person's `~/.config/bd/config.yaml`, which counts for all projects.
 These flags were checked with `bd init --help` and the
 [1.2.2 initialization source](https://github.com/gastownhall/beads/blob/v1.2.2/cmd/bd/init.go).
 
