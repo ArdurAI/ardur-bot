@@ -1,7 +1,10 @@
-import type { PrismaClient } from "@ardurbot/db";
+import type { Prisma, PrismaClient } from "@ardurbot/db";
 
 /** Until host pairing exists, one OS login must not become every server user's subscription. */
-export async function nativeHostOwner(prisma: PrismaClient, userId: string): Promise<boolean> {
+export async function nativeHostOwner(
+  prisma: PrismaClient | Prisma.TransactionClient,
+  userId: string,
+): Promise<boolean> {
   if (process.env.ARDURBOT_HOST_BRIDGE === "api") {
     const registration = await prisma.hostRegistration.findUnique({ where: { id: "default" } });
     return registration?.userId === userId;
