@@ -2622,7 +2622,11 @@ export function ShellPage({
           );
           artifactIds.push(artifact.id);
         }
-        setTranscriptSends((count) => count + 1);
+        // An upload can end after the person has opened another chat, which must stay where it is.
+        if (
+          groupTarget ? activeGroupId.current === groupTarget : activeBotId.current === botTarget
+        )
+          setTranscriptSends((count) => count + 1);
         if (groupTarget) {
           const sent = await rpc.threads.send({
             groupId: groupTarget,
@@ -5756,8 +5760,11 @@ const Transcript = memo(function Transcript({
   }, [atEnd]);
 
   const loadOlder = useCallback(() => {
-    const wasFollowing = following.current;
-    // Prepend must not race the messages-driven snap-to-end follow path.
+    // The press on the button has already paused following.
+    const wasFollowing = following.current || press.current?.following === true;
+    // Prepend must not race the messages-driven snap-to-end follow path, nor may the end of this
+    // press start it again.
+    press.current = null;
     following.current = false;
     autoScrolling.current = false;
     const pending = onLoadOlder();
