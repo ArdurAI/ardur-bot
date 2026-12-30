@@ -9843,12 +9843,12 @@ msgstr "이 봇"
 msgid "This bot may only use local models. Change its model or the space policy."
 msgstr ""
 
-#: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "이 Bot은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
-
 #: src/pages/shell/provider-error-message.tsx
 msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr ""
+
+#: src/pages/Shell.tsx
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
