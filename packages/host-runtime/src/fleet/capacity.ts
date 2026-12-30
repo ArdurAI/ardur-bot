@@ -26,9 +26,9 @@ export function cachedCapacity(sample: () => Promise<CapacitySnapshot>, now = Da
   };
 }
 /**
- * What a Mac can give to new work, from `vm_stat`. macOS keeps almost no page unused: it fills
- * them with file contents and takes those back when a program needs room, as Linux does with what
- * it reports as MemAvailable. Counting only unused pages makes every Mac look full.
+ * What a Mac can give to new work, from `vm_stat`. macOS keeps almost no page unused, so counting
+ * only those makes every Mac look full. Inactive pages hold file contents, which it can drop, and
+ * memory of resting programs, which it has to compress first: the number can be on the high side.
  */
 export function parseMacMemory(output: string): number | null {
   const pageSize = Number(output.match(/page size of (\d+) bytes/)?.[1]);
