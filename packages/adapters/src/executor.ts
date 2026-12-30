@@ -348,6 +348,7 @@ import { createNoopEvidenceRecorder } from "./evidence/recorder.js";
 import { createEvidenceSealer } from "./evidence/seal.js";
 import { startExecutionHeartbeat } from "./execution-heartbeat.js";
 import { beforeFileChange, fileChangeText, recordFileChange } from "./file-changes.js";
+import { fileToolProblem } from "./file-tool-problem.js";
 import { wakeGoalAfterDelegation } from "./goal-wake.js";
 import {
   askGroupMembers,
@@ -4567,11 +4568,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "list_files") {
             const requestedPath = String(args.path ?? "");
-            const entries = await deps.sandbox.listFiles(
-              computer,
-              toolWorkspacePath(requestedPath),
-              context,
-            );
+            const storedPath = toolWorkspacePath(requestedPath);
+            let entries: Awaited<ReturnType<typeof deps.sandbox.listFiles>>;
+            try {
+              entries = await deps.sandbox.listFiles(computer, storedPath, context);
+            } catch (error) {
+              const problem = await fileToolProblem(
+                deps.sandbox,
+                computer,
+                storedPath,
+                requestedPath,
+                "folder",
+                context,
+              );
+              if (!problem) throw error;
+              return { error: problem.message };
+            }
             return {
               path: requestedPath,
               entries: entries.map((entry) => ({
@@ -4661,7 +4673,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   path: filePath,
                 };
               }
-              throw error;
+              const problem = await fileToolProblem(
+                deps.sandbox,
+                computer,
+                storedPath,
+                filePath,
+                "file",
+                context,
+              );
+              if (!problem) throw error;
+              return {
+                error: problem.found
+                  ? `${problem.message} Use list_files to see what is in it.`
+                  : problem.message,
+              };
             }
             if (bytes.byteLength > MAX_MODEL_FILE_BYTES) {
               return {
@@ -4705,14 +4730,29 @@ export function createRunExecutor(deps: ExecutorDeps) {
               runSecrets,
             );
             workspaceCheckpoint.markDirty();
-            await deps.sandbox.writeFile(
-              computer,
-              {
-                path: toolWorkspacePath(filePath),
-                content: new TextEncoder().encode(content),
-              },
-              context,
-            );
+            try {
+              await deps.sandbox.writeFile(
+                computer,
+                {
+                  path: toolWorkspacePath(filePath),
+                  content: new TextEncoder().encode(content),
+                },
+                context,
+              );
+            } catch (error) {
+              const problem = await fileToolProblem(
+                deps.sandbox,
+                computer,
+                toolWorkspacePath(filePath),
+                filePath,
+                "file",
+                context,
+              );
+              // A folder in the way means that nothing was written. Any other failure leaves
+              // that open, so it keeps its own error.
+              if (!problem?.found) throw error;
+              return finish({ error: problem.message });
+            }
             await recordFileChange(
               deps.events,
               run,
@@ -4828,7 +4868,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 maxBytes: ATTACHMENT_MAX_BYTES,
               });
             } catch {
-              return finish({ error: "file not found or unreadable", path: filePath });
+              const problem = await fileToolProblem(
+                deps.sandbox,
+                computer,
+                storedPath,
+                filePath,
+                "file",
+                context,
+              );
+              return finish({
+                error: problem?.message ?? "file not found or unreadable",
+                path: filePath,
+              });
             }
             const mimeType = inferAttachmentMimeType(filePath);
             if (!mimeType) {
