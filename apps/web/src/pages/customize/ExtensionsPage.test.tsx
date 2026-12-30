@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as NativeModule from "./native";
 
 const rpcMocks = vi.hoisted(() => ({
   integrationsList: vi.fn(),
@@ -66,7 +67,7 @@ vi.mock("../../lib/rpc", () => ({
 }));
 
 vi.mock("./native", async (original) => ({
-  ...(await original<typeof import("./native")>()),
+  ...(await original<typeof NativeModule>()),
   ensureCustomizationHost: vi.fn().mockResolvedValue(undefined),
 }));
 
