@@ -577,7 +577,7 @@ export function generatedReadme(readme: string, product: SiteProduct): string {
       "install.fromSource.commands must include setup commands before service commands.",
     );
   const sourceText = [
-    `You need ${fromSource.requirements.replace(", Node.js 24.x", ",\nNode.js 24.x")}. Node.js 23.x and 25.x are not supported.`,
+    `You need ${fromSource.requirements.replace(", Node.js 24.15", ",\nNode.js 24.15")}. Node.js 23.x and 25.x are not supported.`,
     "",
     "```sh",
     ...fromSource.commands.slice(0, split),
