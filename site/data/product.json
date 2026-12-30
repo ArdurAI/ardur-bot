@@ -1369,7 +1369,8 @@
           "Connected describes account access, not permission to use tools. Empty or pending tool permissions show Connected · tools need review.",
           "Choose Review tools from Context or a bot access row, check the marked read-only selection, then choose Allow selected or Allow all. Opening review does not grant access.",
           "Bot permissions stay within the space tool list unless an owner explicitly also allows the selection for the space. Reopen a review if the available tools change.",
-          "Phone Context shows pending tool review and offers Review tools on web; tool selection remains in web or desktop."
+          "Phone Context shows pending tool review and offers Review tools on web; tool selection remains in web or desktop.",
+          "In the installed desktop app, the owner can also add a tool server that is a program on the same computer, under Settings, MCP. A server installation runs such programs only when its operator allows them."
         ],
         "troubleshooting": [
           {
