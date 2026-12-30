@@ -3198,6 +3198,41 @@ describe("executor restart journeys without a database", () => {
       }),
     );
   });
+  it("does not list a helper whose tool waits for permission as finished", async () => {
+    const f = fixture("ask-steps-helper");
+    f.prisma.actionApprovalRule.findMany.mockResolvedValue([
+      { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
+    ]);
+    const row = await f.prisma.delegation.findUniqueOrThrow({ where: { id: "helper-1" } });
+    f.prisma.delegation.findUniqueOrThrow.mockResolvedValue({
+      ...row,
+      kind: "helper",
+      parentRunId: f.runRecord.id,
+      authority: { scopes: ["ordinary", "consequential"], connectors: [] },
+    } as typeof row);
+    Object.assign(f.prisma, { remoteAuthorityPolicy: { findMany: vi.fn(async () => []) } });
+    f.runtimeRun.mockImplementation(async function* (request) {
+      const note = { title: "follow up with design" };
+      yield { type: "tool", name: "scratchpad_add", args: note, executionId: "note" };
+      await request.executeTool!("scratchpad_add", note, "note");
+      yield { type: "tool", name: "run_subagent", args: { task: "Look" }, executionId: "helper" };
+      await request.executeHelperTool!(
+        "helper-1",
+        "shell",
+        { command: "echo one" },
+        "helper-shell",
+      ).catch(() => undefined);
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker-1");
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
+          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+        ],
+      }),
+    );
+  });
   it("marks only the call that failed when a provider reuses its call id", async () => {
     const f = fixture("reused-call-id");
     const calls = [

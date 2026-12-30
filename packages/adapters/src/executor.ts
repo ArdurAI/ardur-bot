@@ -3329,16 +3329,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const turnSegments = () => markFailedToolSteps(messageSegments, turnCalls());
         /**
          * The same while a call of `waiting` waits for a person. Its calls without a result are not
-         * listed: they wait too. Another tool that started beside it still runs to its end.
+         * listed: they wait too, and so does the helper that made the call. Another tool that
+         * started beside it still runs to its end.
          */
-        const segmentsBeforeAsk = (waiting: string) =>
-          withoutUnfinishedToolSteps(
+        const segmentsBeforeAsk = (waiting: string, executionId?: string) => {
+          const helper = executionId !== undefined && helperToolDelegations.has(executionId);
+          return withoutUnfinishedToolSteps(
             messageSegments,
             turnCalls().map((call) => ({
               ...call,
-              finished: call.finished || call.name !== waiting,
+              finished:
+                call.finished ||
+                (call.name !== waiting && !(helper && call.name === "run_subagent")),
             })),
           );
+        };
         // Terminal subagent rows are published as their own messages (not appended to
         // messageSegments). Treat that like tool/step durable activity so we do not invent
         // an empty-run "done." completion afterward.
@@ -3508,7 +3513,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return occurrence;
         };
 
-        const checkCeiling = async (name: string, calledName = name) => {
+        const checkCeiling = async (name: string, calledName = name, executionId?: string) => {
           const denied = await checkDelegationExecution(deps.prisma, runId, name);
           if (denied) throw new Error(denied);
           return enforceRemoteExecution({
@@ -3527,7 +3532,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
+                  ...redactBlocks(segmentsBeforeAsk(calledName, executionId), runSecrets),
                   {
                     kind: "ask",
                     text: reason,
@@ -3907,7 +3912,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "shell" && !commandRecording.matchesRequest(executionId, args)) {
             return { error: "This command changed during approval; request it again." };
           }
-          const enforceCeiling = () => checkCeiling(name, calledName);
+          const enforceCeiling = () => checkCeiling(name, calledName, executionId);
           if (!(await enforceCeiling())) return pauseForApproval();
           if (!helperToolDelegations.has(executionId)) await chiefFeed?.startTool(connectorCall);
           const integrationDetails = await integrationApprovalDetailsForCall(
@@ -4314,7 +4319,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(calledName, executionId), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:
@@ -5506,7 +5511,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(calledName, executionId), runSecrets),
                 {
                   kind: "ask",
                   text: String(args.label ?? "Code"),

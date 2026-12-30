@@ -1257,6 +1257,8 @@ export async function pauseRunForInput(
   const committed = await withTransactionRetry(() => pauseRunForInputOnce(prisma, input));
   if (!committed) return false;
   await notifyRealtime(realtime, committed.threadId, committed.seq);
+  if (committed.ownSeq !== undefined)
+    await notifyRealtime(realtime, input.threadId, committed.ownSeq);
   return true;
 }
 
@@ -1362,6 +1364,18 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
       runId: input.runId,
       payload: {},
     });
+    // The question can land on the coordinator's thread. The run's own thread waits too.
+    const ownEvent =
+      target.threadId === input.threadId
+        ? undefined
+        : await appendEventInTransaction(tx, {
+            spaceId: input.spaceId,
+            threadId: input.threadId,
+            botId: input.botId,
+            type: "run.waiting_input",
+            runId: input.runId,
+            payload: {},
+          });
     // A room member that pauses to ask the person marks its coordination round
     // "waiting for you" instead of leaving the line pending.
     const memberDelegation = waitingRun?.delegationId
@@ -1380,7 +1394,11 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
         })
       : null;
     await tx.event.deleteMany({ where: { runId: input.runId, type: "thread.progress" } });
-    return { threadId: waitingEvent.threadId, seq: coordination?.seq ?? waitingEvent.seq };
+    return {
+      threadId: waitingEvent.threadId,
+      seq: coordination?.seq ?? waitingEvent.seq,
+      ownSeq: ownEvent?.seq,
+    };
   });
 }
 
