@@ -41,6 +41,7 @@ import {
 } from "./computer-control.js";
 import { toComputerRef } from "./computer-support.js";
 import {
+  assertWorkspaceFits,
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   restoreComputerWorkspace,
@@ -965,6 +966,12 @@ export async function replaceComputer(
     throw new MissingComputerProviderError("desktop", { resetAvailable: false });
   const moving =
     connectionId !== existing.connectionId || (destination !== undefined && destination !== source);
+  // A chosen connection has no `destination`; its own engine takes the files.
+  const receiver =
+    destination ??
+    (connectionId === existing.connectionId
+      ? source
+      : await owningSandbox(deps.sandbox, { connectionId, kind: existing.kind }, context));
   // Only an update gives up a working computer. Reset and Recover start from a broken one.
   if (mode === "update")
     await assertCanProvision(
@@ -1060,6 +1067,9 @@ export async function replaceComputer(
         }
       }
     }
+    // Files of a computer that stays on its host are not copied.
+    if (receiver && (moving || !computerRunsOnHost(existing)))
+      await assertWorkspaceFits(deps.home, receiver, existing.homeKey, context);
     await onProgress?.("recreating");
     if (source && oldRef) {
       await source.releaseScreen?.(oldRef, context).catch(() => undefined);

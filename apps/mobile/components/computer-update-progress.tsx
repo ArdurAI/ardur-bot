@@ -101,7 +101,9 @@ export function ComputerUpdateProgress() {
                     "engine-unreachable": t(
                       "The computer's engine could not be reached to save its workspace.",
                     ),
-                    "too-large": t("The workspace is too large to save."),
+                    "too-large": t(
+                      "The workspace or one of its files is too large to copy. The computer was left as it is.",
+                    ),
                     "save-failed": t("The workspace could not be saved."),
                     "destination-unreachable": t(
                       "The computer's engine could not be reached. When it is back, recover the last saved workspace.",

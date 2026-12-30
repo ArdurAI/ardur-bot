@@ -27,6 +27,7 @@ import type { HostClient } from "@ardurbot/host-runtime/host-client";
 
 export class RemoteFleetSandbox implements SandboxProvider {
   readonly terminal: TerminalProvider;
+  readonly importFileBytes = HOST_FILE_BYTES;
   constructor(
     private readonly connectionId: string,
     private readonly settings: ComputerConnectionSettings,

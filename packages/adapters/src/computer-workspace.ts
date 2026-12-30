@@ -9,7 +9,7 @@ import type {
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
 import type { ComputerMode } from "@ardurbot/contracts";
-import { computerRunsOnHost } from "@ardurbot/contracts";
+import { ComputerWorkspaceSaveError, computerRunsOnHost } from "@ardurbot/contracts";
 import { parseScreenLeaseId } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { shouldSkipPortableWorkspaceFile } from "@ardurbot/host-runtime/fleet/portable-files";
@@ -32,7 +32,27 @@ export async function restoreComputerWorkspace(
   if (!portableHost && computerRunsOnHost(computer) && computer.providerRef.startsWith("host:"))
     return;
   if (computer.kind === "docker" && home instanceof LocalAgentHomeStore) return;
-  await sandbox.importWorkspace(computer, home.exportHome(homeKey, context), context);
+  await sandbox.importWorkspace(computer, portableHome(home, homeKey, context), context);
+}
+
+/** An older saved copy can still hold browser files that are no longer saved. */
+async function* portableHome(home: AgentHomeStore, homeKey: string, context: AdapterContext) {
+  for await (const file of home.exportHome(homeKey, context))
+    if (!shouldSkipPortableWorkspaceFile(file.path)) yield file;
+}
+
+/** Refuses a saved workspace the destination cannot take, while the old computer still exists. */
+export async function assertWorkspaceFits(
+  home: AgentHomeStore,
+  destination: SandboxProvider,
+  homeKey: string,
+  context: AdapterContext,
+): Promise<void> {
+  const limit = destination.importFileBytes;
+  if (limit === undefined) return;
+  for await (const file of portableHome(home, homeKey, context))
+    if (file.content.byteLength > limit)
+      throw new ComputerWorkspaceSaveError("too-large", "too-large");
 }
 
 /** Preserve OS paths until the local or paired host checks its registered roots. */

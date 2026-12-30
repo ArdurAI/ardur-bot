@@ -9731,8 +9731,8 @@ msgid "The workspace could not be saved."
 msgstr "Não foi possível salvar o espaço de trabalho."
 
 #: src/components/ComputerUpdateProgress.tsx
-msgid "The workspace is too large to save."
-msgstr "O espaço de trabalho é grande demais para ser salvo."
+msgid "The workspace or one of its files is too large to copy. The computer was left as it is."
+msgstr "O espaço de trabalho ou um de seus arquivos é grande demais para ser copiado. O computador não foi alterado."
 
 #: src/pages/customize/SkillsPage.tsx
 msgid "The ZIP is too large."

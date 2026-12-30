@@ -17,6 +17,8 @@ import type { FleetProcess } from "@ardurbot/host-runtime/fleet/process";
 import { FleetService } from "@ardurbot/host-runtime/fleet/service";
 import type { HostClient, HostStreamFrame } from "@ardurbot/host-runtime/host-client";
 import { expect, it, vi } from "vitest";
+import type { ComputerConnections } from "./computer-connections.js";
+import { ConnectedSandboxProvider } from "./computer-connections.js";
 import { replaceComputer } from "./computer-lifecycle.js";
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
 import { FakeSandboxProvider } from "./fake-sandbox.js";
@@ -357,6 +359,82 @@ it.each(
     } finally {
       provider.mockRestore();
       await service.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it.each(["automatic placement", "a connection chosen in Settings"])(
+  "keeps the old computer when the destination of %s cannot take a saved file",
+  async (way) => {
+    const root = await mkdtemp(path.join(tmpdir(), "ardurbot-fit-"));
+    const source = new FakeSandboxProvider();
+    const target = Object.assign(new FakeSandboxProvider(), { importFileBytes: 128 * 1024 });
+    const home = new LocalAgentHomeStore(path.join(root, "homes"));
+    try {
+      const first = await source.provision({ botId: "bot", homePath: root }, context);
+      const write = (file: string, bytes: number) =>
+        source.writeFile(first, { path: file, content: new Uint8Array(bytes) }, context);
+      await write("picture.png", 128 * 1024 + 1);
+      const row = {
+        id: "computer",
+        homeKey: "bot",
+        kind: first.kind,
+        connectionId: null,
+        providerRef: first.providerRef as string | null,
+        state: "running",
+        scope: "dedicated",
+        maintenanceId: null,
+        controlHolder: "none",
+        controlLeaseId: null,
+        updatedAt: new Date(0),
+      };
+      const prisma = {
+        computer: {
+          findUniqueOrThrow: async () => ({ ...row }),
+          updateMany: async ({ data }: { data: Record<string, unknown> }) => {
+            Object.assign(row, data);
+            return { count: 1 };
+          },
+        },
+        run: { findFirst: async () => null },
+      } as unknown as PrismaClient;
+      const chosen = way !== "automatic placement";
+      const router = new ConnectedSandboxProvider(source, {
+        resolve: async (id: string) => {
+          expect(id).toBe("paired");
+          return target;
+        },
+      } as unknown as ComputerConnections);
+      const destroyed = vi.spyOn(source, "destroy");
+      const move = () =>
+        replaceComputer(
+          {
+            prisma,
+            sandbox: chosen ? router : source,
+            home,
+            jobs: {} as JobPublisher,
+            events: {} as ThreadEvents,
+            dataDir: root,
+          },
+          row.id,
+          "update",
+          context,
+          "none",
+          undefined,
+          chosen ? { connectionId: "paired" } : undefined,
+          chosen ? undefined : target,
+        );
+
+      await expect(move()).rejects.toMatchObject({ reason: "too-large" });
+      expect(destroyed).not.toHaveBeenCalled();
+      expect(row.providerRef).toBe(first.providerRef);
+
+      await write("picture.png", 128 * 1024);
+      await write(".browser-profiles/chromium/Default/Cache/data", 128 * 1024 + 1);
+      await move();
+      expect(destroyed).toHaveBeenCalledOnce();
+    } finally {
       await rm(root, { recursive: true, force: true });
     }
   },
