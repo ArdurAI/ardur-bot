@@ -1491,8 +1491,6 @@ export function ShellPage({
     )
       return;
     pinnedAroundRef.current = null;
-    const scrollElement = messageScroll.current;
-    const previousHeight = scrollElement?.scrollHeight ?? 0;
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     setLoadingOlder(true);
@@ -1508,10 +1506,13 @@ export function ShellPage({
       )
         return;
       expandedHistoryThread.current = page.threadId;
+      const scrollElement = messageScroll.current;
+      const fromEnd = scrollElement ? scrollElement.scrollHeight - scrollElement.scrollTop : 0;
       updateSnapshot((prev) => prependThreadMessagePage(prev, page));
       window.requestAnimationFrame(() => {
         const element = messageScroll.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
+        // Some browsers already moved the text themselves, so set the place instead of adding.
+        if (element) element.scrollTop = element.scrollHeight - fromEnd;
       });
     } finally {
       setLoadingOlder(false);
