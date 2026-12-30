@@ -157,11 +157,20 @@ request numbers are in brackets.
 - On a phone, the "Views" and "+" menus stay on the screen, and Safari no longer zooms into the page
   when you tap a field (#536).
 - The list that opens with "@" no longer pushes the message field off the screen, and the marked
-  entry stays marked while the list is refreshed (#536).
+  entry stays marked while the list is refreshed (#536, #544).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
   "Open computer" button for it, and the chat says when a message waits behind such a request (#529).
 - Messages about a bot's model say "model" instead of "pin", and the Devices page says clearly when
-  phone pairing is off (#525, #530).
+  phone pairing is off, and that it needs a server (#525, #530, #545).
+- A chat stays at its latest message also when an answer arrives while you click in it (#544).
+- "Keep computer awake" works when Ardur runs inside the desktop app. Before, the computer went to
+  sleep although routines were on (#546).
+- A Mac shows the memory that it can really give to new work. Before, it looked almost full, and a
+  bot could be moved away from it for no reason (#542).
+- In the desktop app, Extensions and Plugins say why they cannot be read, for example because the
+  keychain is locked. The list of plugins stays there (#543).
+- The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
+  empty while it is still loading (#539).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
   computers and container engines and move with the bot. Before, one such file could leave a bot
   without a computer (#520).
