@@ -1,5 +1,5 @@
 import type { AdapterContext } from "@ardurbot/adapter-kit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeWebProvider } from "./fake-web.js";
 import {
   extractReadableText,
@@ -75,6 +75,32 @@ describe("keyless HTTP web provider", () => {
         '<div class="result"><a class="result__a" href="https://example.test/a">The challenge-form element</a></div>',
       ),
     ).toMatchObject({ results: [{ title: "The challenge-form element" }] });
+  });
+
+  it.each([
+    [202, '<form id="challenge-form"></form>'],
+    [403, "Forbidden"],
+    [429, "Too many requests"],
+  ])("leaves a service that refused with %i alone for ten minutes", async (status, body) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const fetchMock = vi.fn(
+        async () => new Response(body, { status, headers: { "content-type": "text/html" } }),
+      );
+      const provider = new KeylessHttpWebProvider({
+        fetch: fetchMock as never,
+        resolveHostname: publicResolver,
+      });
+      const search = () => webSearchFromTool(provider, ctx, { query: "green tea" });
+      for (let i = 0; i < 5; i += 1)
+        expect(await search()).toEqual({ error: WEB_SEARCH_REFUSED_MESSAGE });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await search();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fetches readable page text with truncation", async () => {
