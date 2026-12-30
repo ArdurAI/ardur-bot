@@ -191,8 +191,8 @@ request numbers are in brackets.
   loading bars on the dashboard and in the sidebar (#558).
 - A bot that works directly on your computer no longer gets stuck on commands that read input, such
   as `cat` or `rg` without a path, and your `.bashrc` no longer runs before each command. It can
-  start a server in the background and go on; that server ends when
-  you stop the bot's computer or quit the app (#559).
+  start a server in the background and go on; that server ends when you stop the bot's computer
+  or quit the app (#559).
 - When the model does not answer at all, the chat says what to check, instead of "Connection
   error." (#560).
 - A bot that asks for a missing file, or for a folder in the place of a file, gets a plain answer,
@@ -205,6 +205,14 @@ request numbers are in brackets.
   message." (#563).
 - When the app runs from source, a folder that holds a link leading elsewhere can be listed again
   (#564).
+- When a bot wants to add a program as a tool server, the card names the whole program, and it no
+  longer says "Connected" before anything has connected. A bot can add only programs that the
+  operator of the installation allowed; in the desktop app you can add others yourself under
+  Settings, MCP (#568).
+- Bots no longer see a tool that was meant only for tests. It answered "written" and saved
+  nothing (#566).
+- A bot whose computer has no screen no longer asks you to take over the screen (#567).
+- A bot that draws a chart from a missing file gets a plain answer (#569).
 - After the first question, a new bot no longer announces a check of connected apps that has no
   result. It says where apps can be connected (#556).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
