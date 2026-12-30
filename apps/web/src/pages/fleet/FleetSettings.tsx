@@ -455,7 +455,6 @@ export function CapacityBar({ target }: { target: FleetTarget }) {
       </p>
       {memoryFree !== null && memoryTotal !== null && memoryTotal > 0 ? (
         <progress
-          className="h-1.5 w-full accent-primary"
           aria-label={t`Free memory`}
           value={Math.min(memoryFree, memoryTotal)}
           max={memoryTotal}

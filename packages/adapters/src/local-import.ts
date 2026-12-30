@@ -36,6 +36,7 @@ import { getLogger } from "@ardurbot/logging";
 import type { MemoryOperationContext, MemoryService } from "@ardurbot/memory";
 import { MemoryRedactionError } from "@ardurbot/memory";
 import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.js";
+import { ownerFolders } from "./owner-folders.js";
 
 export type ImportOwner = Pick<Actor, "spaceId" | "userId">;
 /** The paired host could not be reached or stopped answering. */
@@ -716,18 +717,19 @@ export function createImportTransport(
   prisma: PrismaClient,
   options: { apiUrl: string; encryptionKey: string; packaged: boolean },
 ): LocalImportTransport {
-  const local = new Map<string, LocalImportScanner>();
+  const local = new Map<string, { scanner: LocalImportScanner; folders: string }>();
   const host = new HostClient(options);
-  const scanner = async (owner: ImportOwner) => {
+  const scanner = async (owner: ImportOwner, fresh = false) => {
     const key = `${owner.spaceId}:${owner.userId}`;
-    let value = local.get(key);
-    if (!value) {
-      if (local.size >= 16) throw new Error("Too many active import scans.");
-      const registration = await prisma.hostRegistration.findUnique({ where: { id: "default" } });
-      const roots = registration?.userId === owner.userId ? registration.hostRoots : [];
-      value = await createLocalImportScanner(roots);
-      local.set(key, value);
-    }
+    const known = local.get(key);
+    if (known && !fresh) return known.scanner;
+    // A new scan sees the folders as they are now. Reading an item needs the scan it came from.
+    const roots = await ownerFolders(prisma, owner.userId);
+    const folders = JSON.stringify(roots);
+    if (known?.folders === folders) return known.scanner;
+    if (!known && local.size >= 16) throw new Error("Too many active import scans.");
+    const value = await createLocalImportScanner(roots);
+    local.set(key, { scanner: value, folders });
     return value;
   };
   const remote = async (owner: ImportOwner, operation: Parameters<HostClient["request"]>[0]) => {
@@ -759,7 +761,7 @@ export function createImportTransport(
     scan: async (owner, roots) =>
       options.packaged
         ? LocalImportManifestSchema.parse(await remote(owner, { op: "import.scan", roots }))
-        : (await scanner(owner)).scan(roots),
+        : (await scanner(owner, true)).scan(roots),
     read: async (owner, scanId, itemId) =>
       options.packaged
         ? LocalImportReadSchema.parse(await remote(owner, { op: "import.read", scanId, itemId }))

@@ -271,6 +271,10 @@ msgstr "{days} दिन पहले"
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "{total} में से {done} पूरे"
+
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
 msgstr ""
@@ -662,10 +666,6 @@ msgid "Add a model in Settings to use this."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr ""
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -776,6 +776,10 @@ msgstr ""
 #: src/pages/account/AccountTables.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
+msgstr ""
+
+#: src/pages/shell/message-cards.tsx
+msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
@@ -2036,6 +2040,10 @@ msgstr "टीम के कंप्यूटर से अलग स्था�
 msgid "Choose Trim older context or Stop the run."
 msgstr "«पुराना कॉन्टेक्स्ट छाँटें» या «रन रोकें» चुनें।"
 
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
 msgstr "चुनें कि Ardur किस कनेक्टेड मॉडल का उपयोग करे।"
@@ -2062,6 +2070,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude सब्सक्रिप्शन सिर्फ़ Anthropic के अपने ऐप में काम करते हैं; Hermes के साथ Claude इस्तेमाल करने के लिए Anthropic API कुंजी जोड़ें।"
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "साफ़ करें"
@@ -2627,6 +2636,10 @@ msgstr ""
 #: src/pages/shell/runtime-summary.tsx
 msgid "Container"
 msgstr "कंटेनर"
+
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr ""
 
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
@@ -3842,6 +3855,7 @@ msgstr "डिफ़ॉल्ट स्कोप"
 msgid "Default servers"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Defer until"
 msgstr ""
@@ -4203,7 +4217,7 @@ msgstr "पूर्ण होने की शर्तें (प्रति 
 msgid "Done: {title}"
 msgstr "पूर्ण: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
@@ -4250,6 +4264,7 @@ msgstr ""
 msgid "Drag, drop, or paste an image"
 msgstr "छवि खींचें, छोड़ें या पेस्ट करें"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Due"
 msgstr ""
@@ -5537,6 +5552,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 #: src/pages/LearningInbox.tsx
 msgid "Labels"
@@ -5699,6 +5715,10 @@ msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Link a chat app"
+msgstr ""
+
+#: src/pages/board/Board.tsx
+msgid "Linked items"
 msgstr ""
 
 #: src/pages/ModelDestinations.tsx
@@ -6673,6 +6693,7 @@ msgstr "कोई तैयार काम नहीं"
 msgid "No remote MCP servers found"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
@@ -7230,6 +7251,10 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "पार्क करें"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr ""
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"
@@ -9675,6 +9700,10 @@ msgstr ""
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
 msgstr ""
@@ -10000,6 +10029,18 @@ msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "This permanently removes every message and stops current work. The chat remains available."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
 msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx

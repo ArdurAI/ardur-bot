@@ -650,7 +650,7 @@
   "Updating…": "正在更新…",
   "Active": "启用",
   "Add a model in Settings to use this.": "请在设置中添加模型后再使用。",
-  "Add a run time for this one-shot.": "为此一次性任务添加运行时间。",
+  "Choose when this one-time routine runs.": "为此一次性任务添加运行时间。",
   "Add a schedule or webhook to run this routine.": "添加计划或 Webhook 以运行此例行任务。",
   "Add a schedule or webhook trigger": "添加计划或 Webhook 触发器",
   "Add thumbs-up": "点赞",

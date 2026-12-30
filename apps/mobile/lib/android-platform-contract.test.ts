@@ -210,7 +210,7 @@ describe("Android mobile platform contract", () => {
     expect(thread).not.toContain("Steer ");
     expect(thread).not.toContain("steering message");
     expect(thread).toContain('t("Message {name}"');
-    expect(thread).toContain("sendAttempt(failedSend.current, sendKey, plan.routineIds)");
+    expect(thread).toContain("composerDrafts.failedSend(originDraftKey)");
     expect(thread).toContain("The stop request was sent, but the thread could not refresh");
     expect(stopSource).toContain("const targetBotId = botId;");
     expect(stopSource).toContain("const targetGroupId = groupId;");

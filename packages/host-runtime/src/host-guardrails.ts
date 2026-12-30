@@ -63,6 +63,8 @@ export const GUARDED_DATA_DIR_CHILDREN = [
   "memory-quarantine",
   "pi-sessions",
   "push-tokens",
+  // `npx` looks here first, so a command must not leave a program for the owner's tool servers.
+  "tool-programs",
 ] as const;
 
 /** The DATA_DIR children host work must keep writing; everything else there can be denied. */

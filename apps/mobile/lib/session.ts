@@ -1,3 +1,4 @@
+import { composerDrafts } from "@ardurbot/core";
 import * as SecureStore from "expo-secure-store";
 import { stopLiveNotifications } from "./live-notifications";
 
@@ -20,6 +21,8 @@ export async function saveSessionToken(token: string) {
 
 /** Clears the session. Returns false only when SecureStore could neither delete nor overwrite. */
 export async function clearSessionToken(): Promise<boolean> {
+  // The next person who signs in must not find somebody's unsent words.
+  composerDrafts.clear();
   await stopLiveNotifications(true).catch(() => undefined);
   try {
     await SecureStore.deleteItemAsync(SESSION_KEY);

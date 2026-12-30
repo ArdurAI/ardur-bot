@@ -19,6 +19,7 @@ export function LearningCurator({
   const [requested, setRequested] = useState(0);
   useEffect(() => {
     let active = true;
+    let soon: number | undefined;
     const load = () =>
       void rpc.learning
         .curator()
@@ -26,6 +27,12 @@ export function LearningCurator({
           if (active) {
             setData(v);
             setError(false);
+            // A check that started just now ends within seconds. One that broke off stays "running".
+            const last = v.reports[0];
+            if (last?.status === "running" && Date.now() - Date.parse(last.startedAt) < 60_000) {
+              window.clearTimeout(soon);
+              soon = window.setTimeout(load, 2000);
+            }
           }
         })
         .catch(() => {
@@ -34,7 +41,7 @@ export function LearningCurator({
     load();
     const timer = window.setInterval(load, 15000);
     // A check takes a moment. Its result should not wait for the next regular look.
-    const soon = requested ? window.setTimeout(load, 2000) : undefined;
+    if (requested) soon = window.setTimeout(load, 2000);
     return () => {
       active = false;
       window.clearInterval(timer);

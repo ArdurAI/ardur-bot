@@ -12,7 +12,7 @@ import { ItemForm } from "./ItemForm";
 const translate = (parts: TemplateStringsArray) => parts.join("");
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
-  useLingui: () => ({ t: translate }),
+  useLingui: () => ({ t: translate, i18n: { locale: "en" } }),
 }));
 vi.mock("../../components/ai/primitives", () => ({ LoadingState: () => <span>Loading…</span> }));
 vi.mock("@ardurbot/ui-web", () => ({
@@ -607,6 +607,49 @@ it("quick-adds in the column and persists filters without another summary reques
   });
   expect(calls.view).toHaveBeenCalledTimes(before);
 });
+it("does not blame the filters for a board without items", async () => {
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "tea" }));
+  calls.view.mockResolvedValue(view([]));
+  const node = await render(<Board scope="owner:space" />);
+  expect(node.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(node.textContent).not.toContain("No results");
+});
+it("blames the filters only for what this view would show", async () => {
+  const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "old" }));
+  calls.view.mockResolvedValue(view([item("ready"), old]));
+  const node = await render(<Board scope="owner:space" />);
+  // The columns leave out old closures; the dependency view draws them.
+  expect(node.textContent).toContain("No results");
+  const select = node.querySelector<HTMLSelectElement>('select[aria-label="View"]')!;
+  await act(async () => {
+    select.value = "graph";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(node.textContent).not.toContain("No results");
+  calls.view.mockResolvedValue(view([old]));
+  const onlyOld = await render(<Board scope="owner:space" />);
+  expect(onlyOld.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(onlyOld.textContent).not.toContain("No results");
+});
+it("says when remembered filters leave nothing to see, and clears them", async () => {
+  localStorage.setItem(
+    "ardurbot:board-filters:owner:space",
+    JSON.stringify({ search: "missing", filter: { label: "tea" } }),
+  );
+  const node = await render(<Board scope="owner:space" />);
+  const clear = [...node.querySelectorAll("button")].find((row) => row.textContent === "Clear")!;
+  expect(node.textContent).toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]")).toHaveLength(0);
+  await act(async () => clear.click());
+  expect(node.textContent).not.toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]").length).toBeGreaterThan(0);
+  expect(JSON.parse(localStorage.getItem("ardurbot:board-filters:owner:space")!)).toEqual({
+    filter: {},
+    search: "",
+    botId: "",
+  });
+});
 it.each([
   ["edit", "resolves"],
   ["create", "resolves"],
@@ -722,6 +765,38 @@ it("shows the selected item from the summary and toggles the per-user follow", a
     id: "ready",
     patch: { status: "blocked", deferUntil: null },
   });
+});
+it("names linked items, and leaves out a heading with nothing under it", async () => {
+  const other = { ...item("other"), title: "Boil water" };
+  const selected: WorkItem = {
+    ...item("ready"),
+    dependencies: [
+      { id: "other", type: "blocks", direction: "outgoing" },
+      { id: "gone", type: "related", direction: "outgoing" },
+      { id: "party", type: "parent-child", direction: "outgoing" },
+      { id: "cup", type: "parent-child", direction: "incoming" },
+    ],
+  };
+  calls.view.mockResolvedValue({
+    ...view(),
+    snapshot: { items: [selected, other], readyIds: ["ready", "other"], blockedIds: [] },
+    selected,
+  });
+  const text = (await render(<Board />)).querySelector('[role="dialog"]')!.textContent;
+  expect(text).toContain("Part ofpartyContainscupBlocked byBoil waterLinked itemsgone · related");
+  expect(text).not.toContain("Blocks");
+});
+it("shows who an item is for, its days and its labels only when they are set", async () => {
+  const selected: WorkItem = {
+    ...item("ready"),
+    assignee: "Mia",
+    dueAt: "2027-01-02T00:00:00Z",
+    deferUntil: null,
+    labels: ["party", "tea"],
+  };
+  calls.view.mockResolvedValue({ ...view([selected]), selected });
+  const list = (await render(<Board />)).querySelector('[role="dialog"] dl');
+  expect(list?.textContent).toBe("AssigneeMiaDueJan 2, 2027Labelsparty, tea");
 });
 it("lays prerequisites before dependents and makes graph nodes keyboard accessible", async () => {
   const graph = { items: [item("a"), item("b")], edges: [{ from: "b", to: "a", type: "blocks" }] };
@@ -899,9 +974,63 @@ it("offers a download when the home sends the export's text, and only the path w
   expect(output.textContent).toContain(file);
   // The test's translate stand-in keeps only the fixed words of a sentence.
   expect(output.querySelector("button")?.textContent).toContain("Download");
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await act(async () => output.querySelector("button")!.click());
+  // The file on the computer has a random name; the saved one is named after the board.
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 
   calls.export.mockResolvedValueOnce({ path: file });
   await pressExport(node);
   expect(node.querySelector("output")!.textContent).toContain(file);
   expect(node.querySelector("output button")).toBeNull();
+});
+it("names a late export after its own board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockImplementation(async (input: { workspaceId?: string }) => ({
+    ...view(),
+    workspaces,
+    workspaceId: input.workspaceId ?? workspace.id,
+  }));
+  let finish = (_: { path: string; content: string }) => {};
+  calls.export.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const node = await render(<Board />);
+  const press = (name: string) =>
+    act(async () =>
+      [...node.querySelectorAll("button")]
+        .find((button) => button.textContent?.startsWith(name))!
+        .click(),
+    );
+  await press("Export");
+  const boards = node.querySelector<HTMLSelectElement>('select[aria-label="Board"]')!;
+  await act(async () => {
+    boards.value = "folder";
+    boards.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(boards.value).toBe("folder");
+  await act(async () => finish({ path: "/data/export.jsonl", content: "{}" }));
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await press("Download");
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 });

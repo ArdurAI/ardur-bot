@@ -10,10 +10,10 @@ function fixture(roots = ["/fixture/reports"]) {
     .mockResolvedValue([
       { id: "mcp", name: "Reports", catalogId: "reports", connectionState: "connected" },
     ]);
-  const registration = vi.fn().mockResolvedValue({ hostRoots: roots });
+  const registration = vi.fn().mockResolvedValue({ userId: "owner", hostRoots: roots });
   const tx = {
     mcpServer: { findMany: servers },
-    hostRegistration: { findFirst: registration },
+    hostRegistration: { findUnique: registration },
   } as unknown as Prisma.TransactionClient;
   return { tx, servers, registration };
 }
@@ -71,10 +71,16 @@ describe("composer references", () => {
       userId: "owner",
       enabled: true,
     });
-    expect(registration.mock.calls[0]?.[0].where.userId).toBe("owner");
   });
-  it("rejects unregistered folders and container computers", async () => {
-    const { tx } = fixture();
+  it("rejects unregistered folders, another owner's folders and container computers", async () => {
+    const { tx, registration } = fixture();
+    registration.mockResolvedValueOnce({ userId: "someone", hostRoots: ["/fixture/reports"] });
+    await expect(
+      resolveComposerReferences(tx, actor, [{ kind: "folder", id: "/fixture/reports" }], {
+        kind: "desktop",
+        connectionId: null,
+      }),
+    ).rejects.toThrow("Folder is not registered");
     await expect(
       resolveComposerReferences(tx, actor, [{ kind: "folder", id: "/fixture/other" }], {
         kind: "desktop",

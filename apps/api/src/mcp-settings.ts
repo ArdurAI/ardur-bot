@@ -14,6 +14,7 @@ import {
   mcpCredentialFlagsForEntries,
   mcpEntryIsSecret,
 } from "@ardurbot/contracts";
+import { deriveMcpSlug } from "@ardurbot/core";
 import type { McpServer, Prisma, PrismaClient } from "@ardurbot/db";
 import { IsolationError } from "@ardurbot/db";
 import {
@@ -24,6 +25,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import type * as z from "zod";
 import type { HostBridge } from "./host-bridge.js";
+import { hostMcpRegistration, UNREADABLE_SERVER } from "./host-mcp-routes.js";
 import { independentMcpRedactions } from "./mcp-material.js";
 import { mcpServerDto } from "./mcp-server-dto.js";
 import { createOwnerPreviews } from "./pending-previews.js";
@@ -105,6 +107,37 @@ export function configDiff(
     ];
   });
 }
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const invalidName = (name: string) =>
+  `"${name}" is not a valid name. Use letters, digits, "-" and "_".`;
+/** Tool servers publish entries without a name, under keys such as "GitHub" or "My Server". */
+function publishedEntries(servers: Record<string, unknown>) {
+  const entries = new Map<string, unknown>();
+  for (const [key, entry] of Object.entries(servers)) {
+    if (isObject(entry) && !("command" in entry) && typeof entry.url === "string")
+      throw new ORPCError("BAD_REQUEST", {
+        message: `"${key}" has a web address. Use "Add MCP server" for it.`,
+      });
+    // A key that is valid as it is may belong to a saved server and must not change.
+    const slug =
+      !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(key) && /^[A-Za-z0-9][\w./ -]*$/.test(key)
+        ? deriveMcpSlug(key)
+        : key;
+    // "constructor" and "__proto__" mean something else to JavaScript.
+    if (slug in {}) throw new ORPCError("BAD_REQUEST", { message: invalidName(key) });
+    if (entries.has(slug))
+      throw new ORPCError("BAD_REQUEST", { message: `"${key}" is listed twice.` });
+    entries.set(
+      slug,
+      // Other apps switch a server off with "disabled".
+      isObject(entry)
+        ? { name: key, ...(entry.disabled === true ? { enabled: false } : {}), ...entry }
+        : entry,
+    );
+  }
+  return Object.fromEntries(entries);
+}
 export function parseServerConfig(json: string): LocalServerConfig {
   let value: unknown;
   try {
@@ -112,12 +145,26 @@ export function parseServerConfig(json: string): LocalServerConfig {
   } catch {
     throw new ORPCError("BAD_REQUEST", { message: "Enter valid JSON." });
   }
-  const result = LocalServerConfigSchema.safeParse(value);
-  if (!result.success)
-    throw new ORPCError("BAD_REQUEST", {
-      message: "Check server names, commands, arguments, and environment fields.",
-    });
-  return result.data;
+  const result = LocalServerConfigSchema.safeParse(
+    isObject(value) && isObject(value.mcpServers)
+      ? { ...value, mcpServers: publishedEntries(value.mcpServers) }
+      : value,
+  );
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const [list, server, ...path] = issue?.path ?? [];
+  // A pasted "TOKEN=value" can stand where a name belongs. Never repeat it.
+  const field = path.filter((part) => /^[\w.-]{1,64}$/.test(String(part)));
+  const named = list === "mcpServers" && server !== undefined;
+  throw new ORPCError("BAD_REQUEST", {
+    message: !named
+      ? "Check server names, commands, arguments, and environment fields."
+      : field.length
+        ? `Check "${field.join(".")}" of "${String(server)}".`
+        : issue?.code === "invalid_key"
+          ? invalidName(String(server))
+          : `Check the entry "${String(server)}".`,
+  });
 }
 
 export function createMcpSettings(deps: {
@@ -140,12 +187,12 @@ export function createMcpSettings(deps: {
     if (
       deployment?.ownerUserId !== owner.userId ||
       !deps.hostBridge ||
-      !(await deps.hostBridge.status(owner.userId)).configured
+      !(await deps.hostBridge.programHost(owner.userId)).configured
     )
       throw new ORPCError("FORBIDDEN", { message: "Connect this computer as its owner first." });
   }
   async function stopHost(owner: Owner, rows: McpServer[]) {
-    if (!deps.hostBridge || !(await deps.hostBridge.status(owner.userId)).connected) return;
+    if (!deps.hostBridge || !(await deps.hostBridge.programHost(owner.userId)).connected) return;
     for (const row of rows.filter((row) => row.placement === "host"))
       await deps.hostBridge.result(
         { op: "mcp.stop", serverId: row.id, revision: row.revision },
@@ -313,6 +360,7 @@ export function createMcpSettings(deps: {
     async logs(owner: Owner, serverId: string) {
       const row = await deps.prisma.mcpServer.findFirst({
         where: { ...scope(owner), id: serverId, transport: "stdio" },
+        include: { secret: true },
       });
       if (!row) throw new IsolationError();
       if (row.placement === "host") {
@@ -321,9 +369,17 @@ export function createMcpSettings(deps: {
         if (
           !row.enabled ||
           !deps.hostBridge ||
-          !(await deps.hostBridge.status(owner.userId)).connected
+          !(await deps.hostBridge.programHost(owner.userId)).connected
         )
           return { status: "stopped" as const, lastError: null, lines: [], updatedAt: null };
+        // Such a server is never started, so the computer has nothing to say about it.
+        if (!hostMcpRegistration(deps, row))
+          return {
+            status: "error" as const,
+            lastError: UNREADABLE_SERVER,
+            lines: [],
+            updatedAt: null,
+          };
         return McpDiagnosticsSchema.parse(
           await deps.hostBridge.result(
             { op: "mcp.status", serverId, revision: row.revision },

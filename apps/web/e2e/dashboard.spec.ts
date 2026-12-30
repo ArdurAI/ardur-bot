@@ -214,6 +214,8 @@ test("Dashboard opens first, preserves Bots navigation and approves through the 
     releaseNow();
   }
   await expect(page).toHaveTitle("Dashboard — Ardur");
+  // The bot list is hidden here, and so is its edge. It would lie over the page and take clicks.
+  await expect(page.getByTestId("bots-sidebar-edge")).toHaveCount(0);
   await expect(page.getByText("Waiting for your approval", { exact: true })).toBeVisible();
   await expect(page.getByText("Partially reported").first()).toBeVisible();
   const governance = page.locator('[data-panel="governance"]');
@@ -309,11 +311,18 @@ test("Dashboard opens first, preserves Bots navigation and approves through the 
   ).toBeVisible();
   await page.goto("/app/board?workspace=board&item=work-1");
   await expect(page.getByRole("dialog")).toContainText("Check the work");
+  for (const text of ["Alex", "Oct 2, 2026", "Sep 21, 2026", "launch, website"])
+    await expect(page.getByRole("dialog")).toContainText(text);
   await expect(page).toHaveTitle("Board — Ardur");
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(page.getByRole("button", { name: "Unfollow", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "dashboard-board-item");
   await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "Search", exact: true }).fill("no such item");
+  await expect(page.getByText("No results", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "dashboard-board-no-results");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.locator('[data-board-item="work-1"]')).toBeVisible();
   await page
     .getByRole("navigation", { name: "Dashboard", exact: true })
     .getByRole("link", { name: "Overview", exact: true })

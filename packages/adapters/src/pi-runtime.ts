@@ -10,6 +10,7 @@ import type {
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
 import {
+  MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RuntimePinError,
   runtimePinProblem,
@@ -1950,6 +1951,12 @@ export function isOpenCodeProvider(provider: string): boolean {
 
 /** All a model library says when nothing answered at the address: no server, no network. */
 const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
+/**
+ * All it says when an answer stopped half-way: the connection broke, or the service ended it without
+ * finishing. A closed socket that names a reason keeps it, because a retry may not help there.
+ */
+const CONNECTION_LOST =
+  /^(?:terminated|websocket closed(?: 1006)?|websocket stream closed before response\.completed|(?:[\w-]+ ){0,3}stream ended (?:without (?:a )?(?:finish[_ ]reason|stop reason|terminal event)|before (?:message_stop|a terminal response event)))\.?$/i;
 
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 
@@ -1966,6 +1973,7 @@ function sanitizeProviderError(provider: string, message: string): string {
   if (isOpenCodeProvider(provider) && looksLikeOpenCodeSessionError(sanitized)) {
     return OPENCODE_SESSION_ERROR;
   }
+  if (CONNECTION_LOST.test(sanitized)) return MODEL_CONNECTION_LOST_MESSAGE;
   return NO_CONNECTION.test(sanitized) ? MODEL_UNREACHABLE_MESSAGE : sanitized;
 }
 

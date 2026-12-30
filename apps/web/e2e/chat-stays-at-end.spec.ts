@@ -22,6 +22,8 @@ test("keeps the latest message in view after a click, a new panel and a smaller 
     await composer.press("Enter");
     await expect(transcript).toContainText(words, { timeout: 60_000 });
     await expect(composer).toHaveValue("");
+    // The next message would join a run that is still working, and then get no answer of its own.
+    await expect(transcript).toContainText(`handled: ${words}`, { timeout: 60_000 });
   };
   await send("First kettle");
   await send("Second kettle");

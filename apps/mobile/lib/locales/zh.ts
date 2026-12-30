@@ -1239,6 +1239,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   Ready: "可开始",
   Blocks: "阻塞",
   "Blocked by": "被以下事项阻塞",
+  "Part of": "属于",
+  Contains: "包含",
+  "Linked items": "关联事项",
+  Due: "截止日期",
+  "Defer until": "推迟到",
   "Acceptance criteria": "验收标准",
   "Could not load Board; retry.": "无法加载看板，请重试。",
   "Beads is not installed on this computer": "此电脑未安装 Beads",
@@ -1539,6 +1544,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请使用此机器人的文件夹或已注册文件夹内的路径。",
   "Experimental turned on for this runtime": "已为此运行时开启实验性功能",
   "The bot stopped responding. Retry the run.": "机器人停止响应。请重试此次运行。",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "与模型的连接在回答完成前中断。请重试此次运行。",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
     "无法连接到模型。请检查网络连接；如果模型在您自己的电脑上运行，请先启动它，然后重试。",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":
@@ -1613,4 +1620,17 @@ export const ZH_MESSAGES: Record<string, string> = {
   Reopen: "重新打开",
   "Mark done": "标记完成",
   "Could not update the plan. Try again.": "无法更新计划，请重试。",
+  "What do you want me on first?": "你想让我先做什么？",
+  "Day-to-day work": "日常工作",
+  "Inbox & email": "收件箱和邮件",
+  "Research & writing": "调研和写作",
+  "A bit of everything": "什么都做一点",
+  "Could not save this choice": "无法保存此选择",
+  "Could not dismiss": "无法关闭",
+  "You can answer this in the chat on your computer.": "你可以在电脑上的聊天中回答。",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "机器人提议添加工具服务器“{name}”。你可以在电脑上的此聊天中查看。",
+  "The skill “{name}” is saved.": "技能“{name}”已保存。",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "技能“{name}”可以检查了。你可以在电脑上的此聊天中查看。",
 };

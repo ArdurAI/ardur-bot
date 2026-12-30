@@ -221,6 +221,36 @@ it("shows a failed save sentence beside the name control", async () => {
   );
   expect(node.textContent).not.toContain("Could not load");
 });
+it("takes over a name that was changed elsewhere", async () => {
+  const node = await render();
+  const { workspaces, problem } = await api.workspaces();
+  api.workspaces.mockResolvedValue({
+    workspaces: workspaces.map((row: object) => ({ ...row, name: "Renamed on the phone" })),
+    problem,
+  });
+  await act(async () => button(node, "Refresh").click());
+  expect(node.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
+    "Renamed on the phone",
+  );
+});
+it("offers Save only for a name that is not blank", async () => {
+  const node = await render();
+  const field = node.querySelector<HTMLInputElement>('input[name="name"]')!;
+  const type = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await type("   ");
+  expect(button(node, "Save").disabled).toBe(true);
+  await type("  Tea board ");
+  expect(button(node, "Save").disabled).toBe(false);
+  await act(async () => node.querySelector("form")!.requestSubmit());
+  expect(api.configure).toHaveBeenCalledWith({
+    workspaceId: "workspace",
+    patch: { name: "Tea board" },
+  });
+});
 it("saves the default and bot allowlist and confirms reversible archive", async () => {
   const node = await render();
   await act(async () => button(node, "Make default").click());

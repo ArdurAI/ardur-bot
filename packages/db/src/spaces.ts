@@ -269,6 +269,7 @@ type ClaimedSpaceDeleteInput = EmptySpaceDeleteInput & { claimId: string };
 type SpaceDeleteDb = Pick<PrismaClient, "spaceMember" | "bot" | "chatGroup" | "computer">;
 
 type SpaceDeletionComputer = {
+  id: string;
   homeKey: string;
   kind: string;
   providerRef: string;
@@ -336,6 +337,7 @@ async function assertEmptySpaceDeletable(
     db.computer.findMany({
       where: { spaceId: input.spaceId, providerRef: { not: null } },
       select: {
+        id: true,
         homeKey: true,
         kind: true,
         providerRef: true,

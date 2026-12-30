@@ -2150,6 +2150,46 @@ describe("mobile thread event reduction", () => {
     );
   });
 
+  it("does not leave a card empty that only the web and desktop app can answer", () => {
+    expect(
+      blockText(
+        mobileMessage("server", [
+          {
+            kind: "mcp_approval",
+            name: "Tea tools",
+            serverId: "server-1",
+            transport: "streamable_http",
+            endpoint: "https://tea.example.test/mcp",
+            needsOAuth: false,
+          },
+        ]),
+      ),
+    ).toBe(
+      "The bot proposed the tool server “Tea tools”. You can review it in this chat on your computer.",
+    );
+    const skill = {
+      kind: "skill_draft" as const,
+      skillId: "skill-1",
+      name: "Pour tea",
+      goal: "",
+      playbook: {
+        whenToUse: "",
+        inputs: [],
+        steps: [],
+        howToCheck: "",
+        whatToReturn: "",
+        approvalBoundaries: "",
+        failureHandling: "",
+      },
+    };
+    expect(blockText(mobileMessage("draft", [{ ...skill, status: "draft" }]))).toContain(
+      "“Pour tea” is ready to check",
+    );
+    expect(blockText(mobileMessage("saved", [{ ...skill, status: "saved" }]))).toBe(
+      "The skill “Pour tea” is saved.",
+    );
+  });
+
   it("does not speak a reasoning summary or interim narration", () => {
     expect(
       blockText(
@@ -3041,6 +3081,25 @@ describe("mobile clipboard text", () => {
         ],
       }),
     ).toBe("Hello\nSMS · Sender: Reply");
+  });
+  it("names the folders picked for a message", async () => {
+    const { blockText } = await import("./api");
+    expect(
+      blockText({
+        id: "message",
+        role: "user",
+        blocks: [
+          { kind: "text", text: "Look here" },
+          {
+            kind: "card",
+            lines: [
+              { k: "", v: "/fixture/reports" },
+              { k: "Status", v: "ready" },
+            ],
+          },
+        ],
+      }),
+    ).toBe("Look here\n/fixture/reports\nStatus: ready");
   });
   it("copies the full peer answer from a completed receipt", async () => {
     const { copyableMobileMessageText } = await import("./api");

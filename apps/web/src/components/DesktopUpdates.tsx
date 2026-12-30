@@ -145,6 +145,8 @@ export function DesktopUpdateSection() {
   const manualDownload = state.downloadOnly && state.phase === "available";
   const downloading =
     (!state.downloadOnly && state.phase === "available") || state.phase === "downloading";
+  // An install without updates is never checked; one without a release yet can be checked again.
+  const off = state.phase === "unsupported" && state.checkedAt === null;
   return (
     <section
       data-testid="desktop-update-settings"
@@ -157,7 +159,7 @@ export function DesktopUpdateSection() {
         <span className="text-sm text-muted-foreground">v{state.currentVersion}</span>
         <Button
           variant="outline"
-          disabled={busy || downloading || state.phase === "checking"}
+          disabled={busy || off || downloading || state.phase === "checking"}
           onClick={() => void act(manualDownload ? "download" : ready ? "install" : "check")}
         >
           {manualDownload ? (

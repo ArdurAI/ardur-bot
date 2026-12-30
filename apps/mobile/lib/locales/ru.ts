@@ -1287,6 +1287,11 @@ export const RU_MESSAGES: Record<string, string> = {
   Ready: "Готово к работе",
   Blocks: "Блокирует",
   "Blocked by": "Заблокировано",
+  "Part of": "Входит в",
+  Contains: "Содержит",
+  "Linked items": "Связанные задачи",
+  Due: "Срок",
+  "Defer until": "Отложить до",
   "Acceptance criteria": "Критерии приёмки",
   "Could not load Board; retry.": "Не удалось загрузить доску. Повторите попытку.",
   "Beads is not installed on this computer": "Beads не установлен на этом компьютере",
@@ -1607,6 +1612,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Experimental turned on for this runtime":
     "Экспериментальный режим включён для этой среды выполнения",
   "The bot stopped responding. Retry the run.": "Бот перестал отвечать. Повторите запуск.",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "Соединение с моделью прервалось до завершения ответа. Повторите запуск.",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
     "Не удалось связаться с моделью. Проверьте подключение к интернету или запустите модель, если она работает на вашем компьютере. Затем повторите попытку.",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":
@@ -1685,4 +1692,17 @@ export const RU_MESSAGES: Record<string, string> = {
   Reopen: "Открыть снова",
   "Mark done": "Отметить готовым",
   "Could not update the plan. Try again.": "Не удалось обновить план. Попробуйте снова.",
+  "What do you want me on first?": "С чего мне начать?",
+  "Day-to-day work": "Повседневная работа",
+  "Inbox & email": "Входящие и почта",
+  "Research & writing": "Исследования и тексты",
+  "A bit of everything": "Всего понемногу",
+  "Could not save this choice": "Не удалось сохранить этот выбор.",
+  "Could not dismiss": "Не удалось закрыть",
+  "You can answer this in the chat on your computer.": "Ответить можно в этом чате на компьютере.",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "Бот предложил сервер инструментов «{name}». Проверить его можно в этом чате на компьютере.",
+  "The skill “{name}” is saved.": "Навык «{name}» сохранён.",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "Навык «{name}» готов к проверке. Проверить его можно в этом чате на компьютере.",
 };

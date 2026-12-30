@@ -21,7 +21,8 @@ On this computer, commands start in the bot's own folder or a folder you add, an
 **This computer** keeps everything in the app's data folder:
 
 - `postgres/`: the database cluster, listening on 127.0.0.1 only, on the port in `postgres.port`.
-- `data/`: files bots create. `logs/`: `postgres.log`, `api.log`, `worker.log`, and
+- `data/`: files bots create, and `tool-programs/`, the folder where your local MCP programs start.
+  `logs/`: `postgres.log`, `api.log`, `worker.log`, and
   `local-mode.log`, which holds the details a setup message leaves out.
 - `secrets.env` (readable only by you): `POSTGRES_PASSWORD` for the cluster's superuser,
   `APP_DATABASE_PASSWORD` for the application role, and the services' keys.
@@ -365,6 +366,35 @@ so install it where the API and the worker run. See [Board](./board.md).
 
 A computer keeps the engine it was created on. Moving an existing computer onto this computer is
 not available until verified migration lands; see [Fleet](./fleet.md).
+
+### Tool servers that are local programs
+
+An MCP server can be a web address or a program. In the installed desktop app the owner adds
+programs in **Settings → MCP → Edit config**. Copy the entry from the README of the tool server
+next to the ones that are there, press **Review changes**, then **Apply**:
+
+```json
+{
+  "mcpServers": {
+    "tea": { "command": "/usr/local/bin/tea-tools", "args": ["--list", "green"] }
+  }
+}
+```
+
+A server that is not in the list any more is removed. Then press **Review tools** on its card to
+start the program and choose what the bots may use.
+
+On a server installation, programs are off, because they would run inside the
+API and worker, next to the server's own secrets. To allow single programs anyway, set both of
+these for the API **and** the worker, then restart them:
+
+- `MCP_STDIO_ENABLED=true`
+- `MCP_STDIO_ALLOWED_COMMANDS`: the exact commands, separated by commas, for example
+  `/usr/local/bin/tea-tools`. A command that can start anything, such as `npx` or `sh`, allows
+  everything.
+
+With the published images and the production Compose file, both services read them from the `.env`
+of the installation.
 
 ## Choosing a computer provider
 

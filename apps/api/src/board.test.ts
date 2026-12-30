@@ -75,6 +75,17 @@ it("sends title, description and acceptance criteria through the normal turn wit
     }),
   );
 });
+it("leaves out what a work item does not have", async () => {
+  const { board, item } = fixture();
+  Object.assign(item, { description: "", acceptanceCriteria: " " });
+  await board.send(actor, input);
+  expect(sendThreadMessage).toHaveBeenLastCalledWith(
+    expect.anything(),
+    actor,
+    expect.anything(),
+    expect.objectContaining({ text: "Build view\n\nBoard item: board-a" }),
+  );
+});
 it("replays a send nonce and refuses closed items and a busy bot", async () => {
   const { board, provider, prisma, item } = fixture();
   prisma.run.findFirst.mockResolvedValueOnce({ id: "saved-run" } as never);

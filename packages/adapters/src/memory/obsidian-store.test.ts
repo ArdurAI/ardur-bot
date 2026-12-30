@@ -148,6 +148,23 @@ describe("vault filesystem boundary", () => {
       access,
     );
   });
+  it("reads a private document without opening the vault, and a shared one from the vault", async () => {
+    const f = await fakeFixture();
+    const access = memoryTestAccess();
+    const own = await f
+      .store(access.spaceId)
+      .commit(memoryTestCommit(access, "Own", "bot"), access);
+    const shared = { ...own, id: "shared", scopeKey: { kind: "space-shared", spaceId: "space-a" } };
+    const vault = { read: vi.fn(async (id: string) => (id === "shared" ? shared : null)) };
+    // A shared document that moved to the vault leaves an older copy in the database.
+    const copies = {
+      read: async (id: string) => ({ ...(id === "shared" ? shared : own), revision: 0 }),
+    };
+    const store = new VaultWithPrivateDocuments(vault as never, copies as never, null);
+    expect(await store.read(own.id, access)).toMatchObject({ id: own.id, revision: 0 });
+    expect(vault.read).not.toHaveBeenCalled();
+    expect(await store.read("shared", access)).toEqual(shared);
+  });
   it("does not partially commit when atomic publication fails, and repairs a crash after durable commit", async () => {
     const f = await fakeFixture();
     const access = memoryTestAccess();

@@ -1955,7 +1955,7 @@ describe("sendThreadMessage", () => {
       ),
     ).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "Answer the pending ask first.",
+      message: "Answer the bot's question first, then send your message.",
     });
     expect(tx.steeringMessage.create).not.toHaveBeenCalled();
   });

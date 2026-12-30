@@ -1,6 +1,6 @@
 import type { Bot } from "@ardurbot/contracts";
 import type { BoardCreate, BoardPatch, WorkItem } from "@ardurbot/contracts/board";
-import { BOARD_TYPES } from "@ardurbot/contracts/board";
+import { BOARD_TYPES, boardDayInput } from "@ardurbot/contracts/board";
 import { Button, Input, NativeSelect, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
@@ -32,7 +32,7 @@ export function ItemForm({
       const day = value(key);
       if (!day) return item ? null : undefined;
       const previous = item?.[key];
-      return previous?.slice(0, 10) === day ? previous : new Date(day).toISOString();
+      return previous && boardDayInput(previous) === day ? previous : new Date(day).toISOString();
     };
     setBusy(true);
     setError("");
@@ -192,7 +192,7 @@ export function ItemForm({
               id={`${formId}-dueAt`}
               name="dueAt"
               type="date"
-              defaultValue={item?.dueAt?.slice(0, 10)}
+              defaultValue={item?.dueAt ? boardDayInput(item.dueAt) : undefined}
             />
           </label>
           <label htmlFor={`${formId}-deferUntil`} className="block space-y-1">
@@ -203,7 +203,7 @@ export function ItemForm({
               id={`${formId}-deferUntil`}
               name="deferUntil"
               type="date"
-              defaultValue={item?.deferUntil?.slice(0, 10)}
+              defaultValue={item?.deferUntil ? boardDayInput(item.deferUntil) : undefined}
             />
           </label>
         </div>

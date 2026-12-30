@@ -1,7 +1,11 @@
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type { PrismaClient } from "@ardurbot/db";
 
-/** Workspaces keep task files apart. They do not restrict shell or filesystem authority. */
+/**
+ * Workspaces keep task files apart. They do not restrict shell or filesystem authority.
+ * Git looks for a repository in every folder above, and the one it finds there belongs to somebody
+ * else: a person who keeps the home folder in Git, for example. Only the source itself counts.
+ */
 export const DELEGATION_WORKSPACE_SCRIPT = `set -eu
 root="$PWD"
 source_dir="$1"
@@ -9,7 +13,9 @@ target="$root/$2"
 mkdir -p "$(dirname "$target")"
 if test -d "$target"; then
   if test -f "$target/.git"; then printf worktree; else printf artifacts; fi
-elif git -C "$source_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
+elif top="$(git -C "$source_dir" rev-parse --show-toplevel 2>/dev/null)" &&
+  test "$top" -ef "$source_dir" &&
+  git -C "$source_dir" rev-parse --verify HEAD >/dev/null 2>&1; then
   git -C "$source_dir" worktree add --detach "$target" HEAD >/dev/null
   printf worktree
 else

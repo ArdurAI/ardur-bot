@@ -73,10 +73,21 @@ async function exists(file: string) {
     throw error;
   }
 }
+/**
+ * `--stealth` saves this line in the nearest settings file. Without one in the board's own folder
+ * that is the person's file, and Beads would stop making commits in all their other projects.
+ */
+const BOARD_CONFIG_SEED = "no-git-ops: true\n";
 async function hasBoard(beads: string) {
+  if (await exists(path.join(beads, "metadata.json"))) return true;
+  const config = path.join(beads, "config.yaml");
+  // A start that was cut off can leave the seed behind. That is not a board yet.
   return (
-    (await exists(path.join(beads, "metadata.json"))) ||
-    (await exists(path.join(beads, "config.yaml")))
+    (await exists(config)) &&
+    !(
+      (await lstat(config)).size === BOARD_CONFIG_SEED.length &&
+      (await readFile(config, "utf8")) === BOARD_CONFIG_SEED
+    )
   );
 }
 async function hasBoardData(beads: string) {
@@ -84,11 +95,26 @@ async function hasBoardData(beads: string) {
     (await exists(path.join(beads, "beads.db"))) || (await exists(path.join(beads, "embeddeddolt")))
   );
 }
+/** Several commands print their error as JSON on stdout, with only warnings on stderr. */
+function boardErrorFromOutput(stdout: string) {
+  try {
+    const value: unknown = JSON.parse(stdout);
+    if (value && typeof value === "object" && "error" in value && typeof value.error === "string")
+      return value.error;
+  } catch {
+    // Not a JSON answer.
+  }
+  return "";
+}
+/** Not a word inside an item's code or the board's prefix, such as "home-lock-2". */
+const BUSY = /(?<![\w-])(?:lock|locked|busy)(?![\w-])|another process|\bin use\b/i;
 function boardFailureDetail(stderr: string) {
   let detail = "";
   for (const line of stderr.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || /^warning:/i.test(trimmed) || /^error:$/i.test(trimmed)) continue;
+    // The advice under the warning about the missing role.
+    if (/^(?:fix|or):\s+git config beads\.role\b/i.test(trimmed)) continue;
     detail = trimmed;
   }
   return redactHostStatus(detail);
@@ -236,7 +262,8 @@ export class BoardRunner {
             },
             (error, stdout, stderr) => {
               if (!error) return resolve(stdout);
-              const diagnostic = boardFailureDetail(stderr);
+              const reported = boardErrorFromOutput(stdout);
+              const diagnostic = boardFailureDetail(stderr) || boardFailureDetail(reported);
               // Node also marks a command it stopped for its size as killed, so look at this first.
               if ((error as NodeJS.ErrnoException).code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
                 return reject(
@@ -248,7 +275,7 @@ export class BoardRunner {
               const code =
                 error.killed || error.name === "AbortError"
                   ? "timeout"
-                  : /lock|another process|in use|busy/i.test(stderr)
+                  : BUSY.test(`${stderr}\n${reported}`)
                     ? "busy"
                     : /dolt.*(?:not found|not installed|executable)/i.test(stderr)
                       ? "dolt_missing"
@@ -397,6 +424,7 @@ export class BoardRunner {
             if (!request.prefix) return fail("forbidden", "Choose a board prefix.");
             await privateDirectory(directory, ".beads");
             await chmod(beads, 0o700);
+            await writeFile(path.join(beads, "config.yaml"), BOARD_CONFIG_SEED, { mode: 0o600 });
             // -C refuses uninitialized folders in 1.2.2; init uses execFile's confined cwd instead.
             await this.execute(
               binary,

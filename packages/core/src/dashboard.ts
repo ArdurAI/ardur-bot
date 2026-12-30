@@ -12,12 +12,41 @@ import { integrationToolsNeedReview } from "@ardurbot/contracts";
 
 export type OverviewNow = DashboardNow;
 
+const SIGN_IN_STATES = ["needs-sign-in", "awaiting-consent", "needs-client-registration"];
+
+type OverviewServer = Pick<
+  McpServer,
+  | "id"
+  | "name"
+  | "enabled"
+  | "oauthStatus"
+  | "needsReview"
+  | "spaceAllowedTools"
+  | "connectionState"
+>;
+
+/** A server that was only added has not answered yet. Switched on does not mean connected. */
+function serverState(row: OverviewServer): ConnectionOverview["state"] {
+  if (!row.enabled) return "not-connected";
+  // Tools reviewed before stay stored, so a sign-in closed half-way must be asked for first.
+  if (
+    row.oauthStatus === "reconnect" ||
+    row.connectionState === "cancelled" ||
+    SIGN_IN_STATES.includes(row.connectionState ?? "")
+  )
+    return "needs-sign-in";
+  if (row.connectionState === "discovery-failed") return "error";
+  // Tools can be reviewed only after the server has listed them, and a sign-in needs its answer.
+  return row.connectionState === "connected" ||
+    row.oauthStatus === "connected" ||
+    !integrationToolsNeedReview(row)
+    ? "connected"
+    : "not-connected";
+}
+
 export function connectionOverview(input: {
   integrations: IntegrationCatalogList;
-  servers: Pick<
-    McpServer,
-    "id" | "name" | "enabled" | "oauthStatus" | "needsReview" | "spaceAllowedTools"
-  >[];
+  servers: OverviewServer[];
   devices: Pick<DeviceGrantView, "id" | "deviceName" | "kind" | "revokedAt">[];
   channels: MessagingChannelMembership[];
 }): ConnectionOverview[] {
@@ -36,10 +65,7 @@ export function connectionOverview(input: {
         state:
           servers.get(row.id)?.enabled === false
             ? "not-connected"
-            : servers.get(row.id)?.oauthStatus === "reconnect" ||
-                ["needs-sign-in", "awaiting-consent", "needs-client-registration"].includes(
-                  row.state,
-                )
+            : servers.get(row.id)?.oauthStatus === "reconnect" || SIGN_IN_STATES.includes(row.state)
               ? "needs-sign-in"
               : row.state === "discovery-failed"
                 ? "error"
@@ -66,11 +92,7 @@ export function connectionOverview(input: {
           name: row.name,
           kind: "mcp",
           toolsNeedReview: integrationToolsNeedReview(row),
-          state: !row.enabled
-            ? "not-connected"
-            : row.oauthStatus === "reconnect"
-              ? "needs-sign-in"
-              : "connected",
+          state: serverState(row),
         }),
       ),
     ...input.devices.map(

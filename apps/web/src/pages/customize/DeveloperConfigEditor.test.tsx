@@ -78,6 +78,22 @@ it("reviews the edited JSON with its current revision after an older config arri
   }
 });
 
+it("takes no text before the saved configuration has arrived", async () => {
+  let resolve!: (value: { json: string; revision: string }) => void;
+  calls.config.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  await act(async () => root.render(<McpConfigEditor onClose={vi.fn()} onApplied={vi.fn()} />));
+  expect(element.querySelector("textarea")!.readOnly).toBe(true);
+  await act(async () => resolve({ json: '{"mcpServers":{}}', revision: "fixture" }));
+  expect(element.querySelector("textarea")!.readOnly).toBe(false);
+  await act(async () => root.unmount());
+});
 it("requires a validated diff before the native apply boundary", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const element = document.createElement("div"),

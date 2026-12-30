@@ -71,3 +71,54 @@ it("shows the result of a requested check soon and without internal ids", async 
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps looking while a check runs, but not for one that broke off", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const report = (startedAt: number, status: string) => ({
+    reports: [
+      {
+        startedAt: new Date(startedAt).toISOString(),
+        status,
+        checked: 3,
+        staleIds: [],
+        flaggedIds: [],
+        proposalIds: [],
+        durationMs: 24,
+        tokens: 0,
+      },
+    ],
+    skills: [],
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = () =>
+    act(async () =>
+      root.render(
+        <LearningCurator
+          settings={SpaceLearningConfigSchema.parse({ destination: null })}
+          busy={false}
+          change={async (action) => void (await action())}
+        />,
+      ),
+    );
+  try {
+    learning.curator.mockReset().mockResolvedValue(report(Date.now() - 3_600_000, "running"));
+    await show();
+    await act(async () => vi.advanceTimersByTimeAsync(14_000));
+    expect(learning.curator).toHaveBeenCalledOnce();
+    learning.curator.mockResolvedValue(report(Date.now(), "running"));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(container.textContent).toContain("running");
+    learning.curator.mockResolvedValue(report(Date.now(), "completed"));
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(container.textContent).toContain("completed");
+    learning.curator.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(12_000));
+    expect(learning.curator).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

@@ -7,6 +7,7 @@ import { HostMcpRegistrationSchema } from "@ardurbot/contracts/host-bridge";
 import { mcpEntryIsSecret } from "@ardurbot/contracts/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { getHostEnvironment } from "./host-environment.js";
 import {
   type HostGuardrailConfig,
   resolveGuardrailPathsSync,
@@ -38,6 +39,12 @@ export class HostMcpServers {
      */
     private readonly guard?: HostGuardrailConfig,
     private readonly platform: NodeJS.Platform = process.platform,
+    /**
+     * Where the person's own terminal finds programs. An app opened from the Dock knows only the
+     * system folders, and most servers start with `npx`, `uvx` or `node`.
+     */
+    private readonly searchPath: () => Promise<string | undefined> = async () =>
+      (await getHostEnvironment()).env.PATH,
   ) {
     if (registrations.length > 200) throw new Error("Too many local servers.");
     for (const value of registrations) {
@@ -62,7 +69,7 @@ export class HostMcpServers {
     return this.entries.get(serverId)?.registration.revision === revision;
   }
   async replace(registrations: readonly HostMcpRegistration[]) {
-    const next = new HostMcpServers(registrations, this.guard, this.platform);
+    const next = new HostMcpServers(registrations, this.guard, this.platform, this.searchPath);
     for (const [id, entry] of this.entries) {
       const replacement = next.entries.get(id);
       if (
@@ -111,13 +118,20 @@ export class HostMcpServers {
   private async client(entry: Entry, signal: AbortSignal) {
     if (entry.client) return entry.client;
     if (entry.connecting) return entry.connecting;
+    entry.connecting = this.connect(entry, signal).finally(() => {
+      entry.connecting = undefined;
+    });
+    return entry.connecting;
+  }
+  private async connect(entry: Entry, signal: AbortSignal) {
     const registration = entry.registration;
     const launch = this.launch(registration);
+    const searchPath = this.platform === "win32" ? undefined : await this.searchPath();
     const client = new Client({ name: "ardurbot-host", version: "0.1.0" });
     const transport = new StdioClientTransport({
       command: launch.command,
       args: launch.args,
-      env: registration.env,
+      env: { ...(searchPath ? { PATH: searchPath } : {}), ...registration.env },
       cwd: registration.cwd,
       stderr: "pipe",
     });
@@ -127,7 +141,7 @@ export class HostMcpServers {
       entry.client = undefined;
       entry.logs.finish();
     };
-    entry.connecting = client
+    return client
       .connect(transport, { signal, timeout: 15_000 })
       .then(() => {
         entry.client = client;
@@ -138,11 +152,7 @@ export class HostMcpServers {
         entry.logs.status("error", error);
         await client.close().catch(() => undefined);
         throw new Error(entry.logs.snapshot().lastError ?? "Server failed.");
-      })
-      .finally(() => {
-        entry.connecting = undefined;
       });
-    return entry.connecting;
   }
   async execute(operation: McpOperation, scope: HostScope, signal: AbortSignal): Promise<unknown> {
     const entry = this.entries.get(operation.serverId);
