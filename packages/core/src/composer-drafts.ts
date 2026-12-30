@@ -13,6 +13,22 @@ export interface ComposerDraft {
   reply?: { id: string } | null;
 }
 
+/**
+ * Whether the message somebody answers can still be in its chat. Only a chat that has loaded
+ * completely, without older messages behind it, can say that it is gone. The server refuses an
+ * answer to a message that is gone.
+ */
+export function canReplyTo(
+  reply: { id: string },
+  thread: { olderCursor: number | null; messages: readonly { id: string }[] } | null,
+): boolean {
+  return (
+    !thread ||
+    thread.olderCursor !== null ||
+    thread.messages.some((message) => message.id === reply.id)
+  );
+}
+
 const empty: ComposerDraft = { text: "", skill: null, mentions: [] };
 const content = ({ text, skill, mentions, reply }: ComposerDraft) =>
   JSON.stringify([text, skill?.id, mentions.map(mentionChipKey), reply?.id]);

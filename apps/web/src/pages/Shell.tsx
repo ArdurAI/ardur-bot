@@ -44,6 +44,7 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   canAddComposerFolder,
+  canReplyTo,
   chatListTime,
   composerDrafts,
   composerSkills,
@@ -2250,10 +2251,7 @@ export function ShellPage({
   }, [dockWaitingCount, initialBotsLoaded]);
   const activeDraftKey = composerDraftKey(userId, inGroup ? groupId : active?.id);
   const keptReply = replies[activeDraftKey];
-  const activeReply =
-    keptReply && activeSnapshot?.messages.some((message) => message.id === keptReply.message.id)
-      ? keptReply
-      : null;
+  const activeReply = keptReply && canReplyTo(keptReply.message, activeSnapshot) ? keptReply : null;
   const activeReplyTarget = activeReply?.message ?? null;
   const activeReplyQuote = activeReply?.quote ?? null;
   const replyTo = (message: ThreadMessage, quote: string | null) =>

@@ -328,6 +328,19 @@ it("keeps the message that unsent words answer, also when sending fails", async 
   expect(sent.map((input) => input.replyToMessageId)).toEqual(["question", "question"]);
   expect(sent[1]!.clientNonce).toBe(sent[0]!.clientNonce);
 
+  // The whole chat is loaded and the message is no longer in it, so the server would refuse.
+  get.mockResolvedValue({ ...stopped, botId: "first", olderCursor: null });
+  route.params.botId = "second";
+  await render();
+  route.params.botId = "first";
+  await render();
+  expect(cancelReply()).toBeUndefined();
+
+  get.mockResolvedValue({ ...stopped, botId: "first", olderCursor: 12 });
+  route.params.botId = "second";
+  await render();
+  route.params.botId = "first";
+  await render();
   await act(async () => cancelReply()!.click());
   expect(composerDrafts.read("first").reply).toBeNull();
 });

@@ -32,6 +32,7 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   type ComposerMention,
+  canReplyTo,
   cloudAgentHttpsUrl,
   composerCommands,
   composerDrafts,
@@ -408,7 +409,9 @@ function Thread() {
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(keptDraft.mentions);
   const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(keptDraft.skill);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
-  const [replyTarget, setReplyTarget] = useState(keptReply(keptDraft));
+  const [chosenReply, setReplyTarget] = useState(keptReply(keptDraft));
+  const shownThread = (groupId ? snap?.groupId === groupId : snap?.botId === botId) ? snap : null;
+  const replyTarget = chosenReply && canReplyTo(chosenReply, shownThread) ? chosenReply : null;
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1219,9 +1222,9 @@ function Thread() {
       text: draft,
       skill: selectedSkill,
       mentions: selectedMentions,
-      reply: replyTarget,
+      reply: chosenReply,
     });
-  }, [draftKey, draft, selectedSkill, selectedMentions, replyTarget]);
+  }, [draftKey, draft, selectedSkill, selectedMentions, chosenReply]);
   // The same chat can be open twice in the back stack. The screen in front shows the newest words.
   useFocusEffect(
     useCallback(() => {

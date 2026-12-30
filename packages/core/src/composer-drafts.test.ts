@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ComposerDraft } from "./composer-drafts.js";
-import { createComposerDrafts } from "./composer-drafts.js";
+import { canReplyTo, createComposerDrafts } from "./composer-drafts.js";
 import type { ComposerMention } from "./composer-mentions.js";
 
 const draft = (text: string, more: Partial<ComposerDraft> = {}): ComposerDraft => ({
@@ -82,4 +82,13 @@ describe("composer drafts", () => {
     drafts.sent("a", later, null);
     expect(drafts.failedSend("a")).toBeNull();
   });
+});
+
+it("gives up an answer only when its message is surely gone", () => {
+  const messages = [{ id: "kettle" }];
+  expect(canReplyTo({ id: "kettle" }, { olderCursor: null, messages })).toBe(true);
+  expect(canReplyTo({ id: "gone" }, { olderCursor: null, messages })).toBe(false);
+  // Still loading, or further up than the loaded part.
+  expect(canReplyTo({ id: "gone" }, null)).toBe(true);
+  expect(canReplyTo({ id: "gone" }, { olderCursor: 12, messages })).toBe(true);
 });
