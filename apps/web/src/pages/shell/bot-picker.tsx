@@ -72,7 +72,7 @@ export function BotCreatePicker({
       shouldFilter={false}
       label={t`Search`}
       data-testid="bot-create-picker"
-      className="w-[min(320px,calc(100vw-2rem))] rounded-none! border-0 bg-transparent p-0"
+      className="w-full rounded-none! border-0 bg-transparent p-0"
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <span className="shrink-0 text-[13px] text-muted-foreground">

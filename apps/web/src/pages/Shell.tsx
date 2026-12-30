@@ -3423,11 +3423,13 @@ export function ShellPage({
               >
                 +
               </PopoverTrigger>
-              {/* Unmount with the state change so the panel it opens never coexists with the menu. */}
+              {/* Unmount with the state change so the panel it opens never coexists with the menu.
+                  The width is set here because the picker loads later: a frame that grows after it
+                  was placed can reach past the edge of a phone. */}
               {createMenuOpen ? (
                 <PopoverContent
                   align="end"
-                  className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
+                  className="app-no-drag w-[min(320px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 data-closed:animate-none"
                 >
                   <Suspense fallback={null}>
                     <BotCreatePicker
