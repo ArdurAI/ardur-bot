@@ -41,9 +41,17 @@ it("shows the result of a requested check soon and without internal ids", async 
       ),
     );
     expect(container.textContent).toContain("No checks yet.");
+    const run = [...container.querySelectorAll("button")].find(
+      (entry) => entry.textContent === "Run now",
+    );
+    await act(async () => run?.click());
+    // A busy worker starts the check later than the first look.
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(container.textContent).toContain("No checks yet.");
     learning.curator.mockResolvedValue({
       reports: [
         {
+          id: "check",
           startedAt,
           status: "completed",
           checked: 3,
@@ -56,10 +64,6 @@ it("shows the result of a requested check soon and without internal ids", async 
       ],
       skills: [],
     });
-    const run = [...container.querySelectorAll("button")].find(
-      (entry) => entry.textContent === "Run now",
-    );
-    await act(async () => run?.click());
     await act(async () => vi.advanceTimersByTimeAsync(2000));
     expect(container.textContent).not.toContain("No checks yet.");
     expect(container.textContent).toContain(new Date(startedAt).toLocaleString());
@@ -78,6 +82,7 @@ it("keeps looking while a check runs, but not for one that broke off", async () 
   const report = (startedAt: number, status: string) => ({
     reports: [
       {
+        id: "check",
         startedAt: new Date(startedAt).toISOString(),
         status,
         checked: 3,
@@ -109,10 +114,10 @@ it("keeps looking while a check runs, but not for one that broke off", async () 
     expect(learning.curator).toHaveBeenCalledOnce();
     learning.curator.mockResolvedValue(report(Date.now(), "running"));
     await act(async () => vi.advanceTimersByTimeAsync(1000));
-    expect(container.textContent).toContain("running");
+    expect(container.textContent).toContain("Running");
     learning.curator.mockResolvedValue(report(Date.now(), "completed"));
     await act(async () => vi.advanceTimersByTimeAsync(2000));
-    expect(container.textContent).toContain("completed");
+    expect(container.textContent).toContain("Completed");
     learning.curator.mockClear();
     await act(async () => vi.advanceTimersByTimeAsync(12_000));
     expect(learning.curator).not.toHaveBeenCalled();

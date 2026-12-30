@@ -2301,6 +2301,7 @@ msgstr "완료"
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Completed"
 msgstr "완료됨"
@@ -4620,6 +4621,7 @@ msgstr "실패"
 #: src/lib/team-delivery-text.ts
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Failed"
 msgstr "실패"
@@ -8433,6 +8435,7 @@ msgstr "실행 중"
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Running"
 msgstr "실행 중"
