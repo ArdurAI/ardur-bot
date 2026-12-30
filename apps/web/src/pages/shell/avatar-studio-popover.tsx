@@ -147,7 +147,7 @@ export function AvatarStudioPopover({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               aria-label={t`Close`}
             >
               <X size={16} />
@@ -159,7 +159,7 @@ export function AvatarStudioPopover({
           </div>
 
           <div className="flex items-center justify-between border-b border-border pb-1">
-            <div className="flex items-center rounded-full bg-muted p-1 text-xs">
+            <div className="flex items-center rounded-full bg-secondary p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setActiveTab("bot")}

@@ -92,6 +92,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Skeleton,
   SlidingPanel,
 } from "@ardurbot/ui-web";
 import { copyText } from "@ardurbot/ui-web/lib/copy-text";
@@ -3943,11 +3944,7 @@ export function ShellPage({
             inert={mobileSidebarOpen}
             className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
           >
-            <Suspense
-              fallback={
-                <div className="m-4 h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-              }
-            >
+            <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
                 key={bootstrapMe?.spaceId}
                 navigation={
