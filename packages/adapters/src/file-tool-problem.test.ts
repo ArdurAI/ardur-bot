@@ -60,3 +60,11 @@ it("knows that the bot's own folder is a folder", async () => {
   });
   expect(await fileToolProblem(sandbox, computer, "", "", "folder", context)).toBeNull();
 });
+
+it("says nothing about a path outside the bot's folder", async () => {
+  const { sandbox, computer } = await computerWith("tea/green.txt");
+  const list = vi.spyOn(sandbox, "listFiles");
+  for (const path of ["../../outside.txt", "..", "tea/../../outside.txt"])
+    expect(await fileToolProblem(sandbox, computer, path, path, "file", context)).toBeNull();
+  expect(list).not.toHaveBeenCalled();
+});

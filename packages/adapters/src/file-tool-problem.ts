@@ -19,6 +19,8 @@ export async function fileToolProblem(
   context: AdapterContext,
 ): Promise<{ found: boolean; message: string } | null> {
   if (context.signal.aborted) return null;
+  // A path that leads out of the bot's folder was refused; whether it exists is not said.
+  if (storedPath.split(/[\\/]/u).includes("..")) return null;
   const path = storedPath.replace(/\/+$/u, "");
   const cut = path.lastIndexOf("/");
   const name = path.slice(cut + 1).normalize("NFC");
