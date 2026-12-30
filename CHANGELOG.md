@@ -179,6 +179,10 @@ request numbers are in brackets.
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
 - The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
   a Mac, Command+W closes the window (#553).
+- The menu of the Mac menu bar icon and the Dock no longer says "Host service: Not running" in an
+  app that never uses that service (#554).
+- Settings says "Needs sign-in on this computer" when the command-line tool of GitLab, AWS, Azure or
+  Kubernetes has no sign-in, not "Could not check this computer." (#555).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
   empty while it is still loading (#539).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
