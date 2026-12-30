@@ -3322,7 +3322,7 @@ export function ShellPage({
           type="button"
           aria-label={t`Close navigation`}
           onClick={() => setMobileSidebarOpen(false)}
-          className="absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-30 bg-overlay md:hidden"
+          className="absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-40 bg-overlay md:hidden"
         />
       ) : null}
       {!mobileSidebarOpen && !dashboard ? (

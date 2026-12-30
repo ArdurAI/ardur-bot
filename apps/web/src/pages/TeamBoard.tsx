@@ -200,7 +200,7 @@ export function TeamBoardRow({
               </span>
             ) : null}
             {/* In a phone-size window the task gets its own lines, so people see what they accept. */}
-            <span className="line-clamp-3 min-w-0 basis-full text-sm sm:block sm:flex-1 sm:basis-0 sm:truncate">
+            <span className="line-clamp-3 min-w-0 basis-full wrap-anywhere text-sm sm:block sm:flex-1 sm:basis-0 sm:truncate">
               <TeamStatus row={row} now={now} />
             </span>
           </summary>

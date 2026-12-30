@@ -80,6 +80,9 @@ function CommandInput({
   );
 }
 
+/** The bare search field, for a list that brings its own row around it. */
+const CommandField = CommandPrimitive.Input;
+
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
@@ -172,6 +175,7 @@ export {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandField,
   CommandGroup,
   CommandInput,
   CommandItem,
