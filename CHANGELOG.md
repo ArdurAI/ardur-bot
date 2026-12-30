@@ -184,6 +184,10 @@ request numbers are in brackets.
   app that never uses that service (#554).
 - Settings says "Needs sign-in on this computer" when the command-line tool of GitLab, AWS, Azure or
   Kubernetes has no sign-in, not "Could not check this computer." (#555).
+- The time next to a bot or group in the list is the time of its last message. Before, reordering the
+  list or changing a setting moved it (#557).
+- After the first question, a new bot no longer announces a check of connected apps that has no
+  result. It says where apps can be connected (#556).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
   empty while it is still loading (#539).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
