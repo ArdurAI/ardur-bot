@@ -39,6 +39,8 @@ const ROLE_ACCELERATORS = [
   "Command+H",
   "Command+Alt+H",
   "CmdOrCtrl+Q",
+  "Control+Command+F",
+  "F11",
 ];
 
 function items(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
@@ -112,6 +114,40 @@ describe("desktop application menu", () => {
       "separator",
       "quit",
     ]);
+  });
+
+  it("closes the window from the File menu on macOS", () => {
+    const [, file] = applicationMenuTemplate("darwin", server, vi.fn());
+    expect((file!.submenu as MenuItemConstructorOptions[]).at(-1)).toEqual({ role: "close" });
+  });
+
+  it("makes the page of the window in front bigger and smaller within limits", () => {
+    let level = 0;
+    const window = {
+      webContents: {
+        isDestroyed: () => false,
+        getZoomLevel: () => level,
+        setZoomLevel: (next: number) => {
+          level = next;
+        },
+      },
+    };
+    const all = items(applicationMenuTemplate("darwin", server, vi.fn()));
+    const press = (id: string, target: unknown = window) =>
+      (all.find((item) => item.id === id)!.click as (item: unknown, window: unknown) => void)(
+        {},
+        target,
+      );
+    press("zoom-in");
+    press("zoom-in-plain");
+    expect(level).toBe(1);
+    press("zoom-reset");
+    expect(level).toBe(0);
+    for (let i = 0; i < 20; i++) press("zoom-out");
+    expect(level).toBe(-1);
+    for (let i = 0; i < 20; i++) press("zoom-in");
+    expect(level).toBe(5);
+    expect(() => press("zoom-in", null)).not.toThrow();
   });
 
   it("offers the Docker entries only for a home that runs in Docker", () => {
