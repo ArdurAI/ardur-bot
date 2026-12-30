@@ -26,8 +26,13 @@ vi.mock("../../lib/rpc", () => ({
   selectedSpaceId: () => "space",
 }));
 vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
-  McpToolReview: ({ server }: { server: McpServer }) => (
-    <div data-review={server.id}>Review tools for {server.name}</div>
+  McpToolReview: ({ server, onClose }: { server: McpServer; onClose(): void }) => (
+    <div data-review={server.id}>
+      Review tools for {server.name}
+      <button type="button" onClick={onClose}>
+        Close review
+      </button>
+    </div>
   ),
 }));
 vi.mock("./McpConfigEditor", () => ({ McpConfigEditor: () => <div>Configuration review</div> }));
@@ -204,6 +209,65 @@ it("retries failed diagnostics without exposing raw configuration", async () => 
   );
   expect(host.textContent).not.toContain("Could not load server diagnostics.");
   expect(host.textContent).toContain("Running");
+});
+
+it.each([
+  ["MCP error -32000: Connection closed", "This program stopped. Its logs may say why."],
+  ["MCP error -32001: Request timed out", "This program did not answer in time."],
+  ["MCP error -3200[redacted]: Request timed out", "This program did not answer in time."],
+  ["spawn /nowhere/tea-program ENOENT", "This program was not found."],
+  ["Sign in first.", "Sign in first."],
+])("says %s in plain words", async (lastError, shown) => {
+  api.logs.mockResolvedValue({ status: "error", lines: [lastError], lastError });
+  await act(async () => root.render(<McpDiagnostics server={server()} />));
+  expect(host.querySelector("p")?.textContent).toBe(shown);
+});
+
+it("shows a failed start as soon as the tool review closes", async () => {
+  api.list.mockResolvedValueOnce([server()]);
+  api.logs.mockResolvedValueOnce({ status: "stopped", lines: [], lastError: null });
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  expect(host.textContent).toContain("Stopped");
+  api.list.mockResolvedValue([server({ updatedAt: "2026-12-30T18:00:00Z" })]);
+  api.logs.mockResolvedValue({ status: "error", lines: [], lastError: "Sign in first." });
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  await press("Review tools");
+  await press("Close review");
+  expect(host.textContent).not.toContain("Stopped");
+  expect(host.textContent).toContain("Sign in first.");
+});
+
+it("keeps the newest list when an earlier one arrives late", async () => {
+  api.list.mockResolvedValueOnce([server()]);
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  let late: (rows: McpServer[]) => void = () => undefined;
+  api.list.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  await press("Review tools");
+  await press("Close review");
+  api.list.mockResolvedValueOnce([server({ name: "Newest" })]);
+  await press("Review tools");
+  await press("Close review");
+  expect(host.textContent).toContain("Newest");
+  await act(async () => late([server({ name: "Late" })]));
+  expect(host.textContent).toContain("Newest");
+  expect(host.textContent).not.toContain("Late");
+});
+
+it.each([
+  { envKeys: [] },
+  { envKeys: ["LOG_LEVEL"], credentialFlags: { env: { LOG_LEVEL: false }, headers: {} } },
+])("claims no saved credential for a local program without one: %j", async (fields) => {
+  api.list.mockResolvedValue([server(fields)]);
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  expect(host.textContent).toContain("Running");
+  expect(host.textContent).not.toContain("credential saved");
 });
 
 it("offers defaults without connecting and opens review only after explicit enablement", async () => {

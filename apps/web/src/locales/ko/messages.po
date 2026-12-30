@@ -10029,6 +10029,18 @@ msgstr ""
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "모든 메시지를 영구적으로 삭제하고 진행 중인 작업을 중지합니다. 채팅은 계속 사용할 수 있습니다."
 
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
+msgstr ""
+
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"

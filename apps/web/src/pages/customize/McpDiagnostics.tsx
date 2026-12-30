@@ -1,9 +1,18 @@
 import type { McpDiagnostics as Diagnostics, McpServer } from "@ardurbot/contracts";
 import { Badge, Button } from "@ardurbot/ui-web";
+import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { rpc } from "../../lib/rpc";
+
+/** Technical words for a lost program; the logs keep them. Their numbers can be redacted. */
+function failureText(error: string) {
+  if (/^spawn .* ENOENT$/.test(error)) return t`This program was not found.`;
+  if (error.endsWith(": Connection closed")) return t`This program stopped. Its logs may say why.`;
+  if (error.endsWith(": Request timed out")) return t`This program did not answer in time.`;
+  return error;
+}
 
 export function McpDiagnostics({ server }: { server: McpServer }) {
   const { t } = useLingui();
@@ -31,7 +40,7 @@ export function McpDiagnostics({ server }: { server: McpServer }) {
       active = false;
       clearInterval(timer);
     };
-  }, [server.id, server.revision, expanded, retry]);
+  }, [server.id, server.revision, server.updatedAt, expanded, retry]);
   return (
     <div className="mt-3 space-y-2">
       <Badge variant="secondary">
@@ -45,7 +54,7 @@ export function McpDiagnostics({ server }: { server: McpServer }) {
             : t`Stopped`}
       </Badge>
       {diagnostics?.lastError ? (
-        <p className="break-words text-xs text-destructive">{diagnostics.lastError}</p>
+        <p className="break-words text-xs text-destructive">{failureText(diagnostics.lastError)}</p>
       ) : null}
       {failed ? (
         <div role="alert" className="space-y-2">
