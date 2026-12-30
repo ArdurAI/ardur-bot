@@ -2,6 +2,7 @@ import type { MessageBlock } from "@ardurbot/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   isReasoningSummaryBlock,
+  parseInboundEvent,
   plainTextFromMarkdown,
 } from "@ardurbot/core";
 
@@ -23,6 +24,9 @@ export function previewFromBlocks(blocks: unknown): string {
     // A coordination round is room bookkeeping; the replies after it preview.
     if (candidate.kind === "coordination") continue;
     if ("text" in candidate && typeof candidate.text === "string") {
+      const event = parseInboundEvent(candidate.text);
+      // An event from another program carries raw data; its routine's name says more.
+      if (event) return event.routines.join(", ") || event.name;
       return plainTextFromMarkdown(candidate.text);
     }
   }

@@ -58,6 +58,7 @@ import {
   isRunTerminalEvent,
   isToolActivityBlock,
   mentionChipKey,
+  messageInboundEvent,
   newClientNonce,
   projectMessageReactions,
   reorderBotTo,
@@ -169,6 +170,7 @@ import {
   splitComposerDrop,
 } from "../components/composer/folders";
 import { useComposerCommands } from "../components/composer/use-composer-commands";
+import { EventLine } from "../components/EventLine";
 import type { FeedbackEdit } from "../components/MessageFeedback";
 import { MessageHoverMetadata } from "../components/MessageHoverMetadata";
 import { PeerMessageReceipt } from "../components/PeerMessageReceipt";
@@ -5817,6 +5819,7 @@ const Transcript = memo(function Transcript({
             return null;
           const peerReceipt = isPeerReceiptBlocks(message.blocks);
           const coordination = coordinationBlock(message.blocks);
+          const inboundEvent = messageInboundEvent(message);
           const messageReactions = reactionView.reactions.get(message.id);
           return (
             <div
@@ -5824,12 +5827,12 @@ const Transcript = memo(function Transcript({
               data-message-id={message.id}
               data-message-bot-id={message.botId}
               className={cn(
-                peerReceipt || coordination
+                peerReceipt || coordination || inboundEvent
                   ? "relative py-0.5"
                   : "group/message relative hover:z-20",
               )}
             >
-              {!peerReceipt && !message.id.startsWith("progress:") ? (
+              {!peerReceipt && !inboundEvent && !message.id.startsWith("progress:") ? (
                 <time
                   dateTime={message.createdAt}
                   data-testid="message-hover-time"
@@ -5849,6 +5852,8 @@ const Transcript = memo(function Transcript({
                   block={coordination}
                   onOpenMemberSettings={onOpenMemberModelSettings}
                 />
+              ) : inboundEvent ? (
+                <EventLine event={inboundEvent} createdAt={message.createdAt} />
               ) : (
                 <div
                   className={

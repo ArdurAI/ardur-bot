@@ -4429,6 +4429,14 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "来自其他程序的事件"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "来自其他程序的事件：{name}"
+
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Every"
@@ -4870,6 +4878,10 @@ msgstr ""
 #: src/pages/customize/PluginsPage.tsx
 msgid "Git URL"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "GitHub 事件：{name}"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
@@ -6112,6 +6124,7 @@ msgstr "消息输入框"
 msgid "Message event"
 msgstr ""
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "来自 {peer} 的消息"

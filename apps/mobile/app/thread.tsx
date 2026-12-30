@@ -34,6 +34,7 @@ import {
   isRunTerminalEvent,
   isSecretAskBlock,
   mentionChipKey,
+  messageInboundEvent,
   newClientNonce,
   projectMessageReactions,
   RESTART_ACTION_MESSAGE,
@@ -133,6 +134,7 @@ import { confirmDeleteBot } from "../lib/bot-lifecycle";
 import type { ComposerMenuOption } from "../lib/composer-menu";
 import { COMPOSER_MENU_OPTIONS } from "../lib/composer-menu";
 import { chiefReceiptText } from "../lib/coordination";
+import { eventLineDetail, eventLineLabel } from "../lib/event-line";
 import { runtimeProblemText } from "../lib/failure-categories";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { groupModelNoticeText } from "../lib/group-model-notice";
@@ -2775,6 +2777,17 @@ const MessageBubble = memo(function MessageBubble({
       />
     );
   }
+  const inboundEvent = messageInboundEvent(message);
+  if (inboundEvent)
+    return (
+      <AgentEventLabel
+        actionProps={actionProps}
+        label={eventLineLabel(inboundEvent)}
+        detail={eventLineDetail(inboundEvent)}
+        expanded={peerExpanded}
+        onToggle={() => setPeerExpanded((expanded) => !expanded)}
+      />
+    );
   const coordination = coordinationBlock(message.blocks);
   if (coordination) {
     return (
