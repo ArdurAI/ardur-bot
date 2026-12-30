@@ -37,6 +37,12 @@ import { destinationForModel } from "./model-locality.js";
 import { hasBotPin, requestedBotPin } from "./pin-resolution.js";
 
 type Scope = Pick<Actor, "spaceId" | "userId">;
+/** A reason why a comparison cannot go on, written for the person who asked for it. */
+export class ComparisonError extends Error {}
+
+const MODEL_CHANGED =
+  "The model or computer of a bot changed after this preview. Look at a new preview first.";
+
 export type ComparisonDeps = {
   prisma: PrismaClient;
   jobs: JobPublisher;
@@ -108,7 +114,8 @@ async function queueComparisonRun(
       include: { thread: true },
     }),
   );
-  if (!bot.thread) throw new Error("This bot has no conversation; open it and try again.");
+  if (!bot.thread)
+    throw new ComparisonError("This bot has no conversation; open it and try again.");
   const admitted = await prepareDelegation(
     tx,
     {
@@ -125,9 +132,9 @@ async function queueComparisonRun(
     },
     target,
   );
-  if (!admitted.ok) throw new Error(admitted.error);
+  if (!admitted.ok) throw new ComparisonError(admitted.error);
   if (!isDeepStrictEqual(admitted.record.snapshot, input.participant.executing))
-    throw new Error("A computer changed; review the preview again.");
+    throw new ComparisonError(MODEL_CHANGED);
   const task = await tx.task.create({
     data: {
       ...scope,
@@ -179,7 +186,7 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
   });
   if (existing) {
     if (existing.requestHash !== deviceDigest(JSON.stringify(input)))
-      throw new Error("This comparison request changed; start a new comparison.");
+      throw new ComparisonError("This comparison request changed; start a new comparison.");
     return readComparison(deps.prisma, scope, existing.id);
   }
   const prepared = await comparisonParticipants(deps, scope, input.participantBotIds);
@@ -190,7 +197,7 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
       prepared.map((entry) => entry.participant),
     )
   )
-    throw new Error("A pin changed; review the budget preview again.");
+    throw new ComparisonError(MODEL_CHANGED);
   const coordinator = prepared.find((entry) => entry.bot.id === input.coordinatorBotId)!;
   const admitted = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx) => {
@@ -201,7 +208,7 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
       });
       if (replay) {
         if (replay.requestHash !== deviceDigest(JSON.stringify(input)))
-          throw new Error("This comparison request changed; start a new comparison.");
+          throw new ComparisonError("This comparison request changed; start a new comparison.");
         return { id: replay.id, runIds: [] };
       }
       const source = input.delegationId
@@ -370,7 +377,7 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
   const input = ComparisonMergeSchema.parse(raw);
   const entry = (await comparisonParticipants(deps, scope, [input.botId]))[0]!;
   if (input.expectedParticipant && !isDeepStrictEqual(input.expectedParticipant, entry.participant))
-    throw new Error("The merge pin changed; review the preview again.");
+    throw new ComparisonError(MODEL_CHANGED);
   const runIds = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx) => {
       const row = await scopedLookup(
@@ -383,7 +390,7 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
           comparison.merge.participant.botId !== input.botId ||
           JSON.stringify(comparison.merge.selectedRunIds) !== JSON.stringify(input.selectedRunIds)
         )
-          throw new Error(
+          throw new ComparisonError(
             "This comparison already has a merge; start another comparison to merge different outputs.",
           );
         return [];
@@ -395,9 +402,11 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
         selected.length !== input.selectedRunIds.length ||
         selected.some((result) => result.status !== "completed")
       )
-        throw new Error("Select completed outputs from this comparison.");
+        throw new ComparisonError("Select completed outputs from this comparison.");
       if (!row.mergeReserved && !input.reserveBudget)
-        throw new Error("Reserve one more run before merging; hosted providers may bill per run.");
+        throw new ComparisonError(
+          "Reserve one more run before merging; hosted providers may bill per run.",
+        );
       // The merge run reserves what its own pin needs for one request. A comparison with a
       // held reservation releases exactly what it held (older rows held the legacy 10,000);
       // when the merge bot's floor exceeds the hold, only that difference extends the cap.
