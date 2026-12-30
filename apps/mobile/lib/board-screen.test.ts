@@ -35,7 +35,7 @@ vi.mock("expo-secure-store", () => ({
   setItemAsync: fakes.save.mockResolvedValue(undefined),
 }));
 const translate = (text: string) => text;
-vi.mock("./i18n", () => ({ useI18n: () => ({ t: translate }) }));
+vi.mock("./i18n", () => ({ dateLocaleForUi: () => "en", useI18n: () => ({ t: translate }) }));
 vi.mock("./native", () => ({ useMobileTokens: () => ({}), useResolvedAppearance: () => "light" }));
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
@@ -234,6 +234,33 @@ it("follows and changes status through the shared authorized RPCs", async () => 
     patch: { status: "blocked", deferUntil: null },
   });
   expect(node.textContent).toContain("Undo");
+});
+it("shows an item's days, labels and the titles of linked items", async () => {
+  const selected: WorkItem = {
+    ...item,
+    assignee: "Mia",
+    dueAt: "2027-01-02T00:00:00Z",
+    labels: ["party"],
+    dependencies: [
+      { id: "tea-party", type: "parent-child", direction: "outgoing" },
+      { id: "gone", type: "blocks", direction: "outgoing" },
+    ],
+  };
+  vi.mocked(rpc).mockResolvedValue({
+    ...board,
+    snapshot: {
+      ...board.snapshot,
+      items: [selected, { ...item, id: "tea-party", title: "Tea party" }],
+    },
+    selected,
+  });
+  await act(async () => root.render(h(MobileBoard)));
+  const text = node.querySelector('[role="dialog"]')!.textContent;
+  expect(text).toContain("Assignee Mia");
+  expect(text).toContain("Due Jan 2, 2027");
+  expect(text).toContain("Labels party");
+  expect(text).toContain("Part ofTea partyBlocked bygone");
+  expect(text).not.toContain("Defer until");
 });
 it("offers Send only for bots that can reach the board, and says when none can", async () => {
   const boxed = { id: "boxed", name: "Boxed", canReachBoard: false };

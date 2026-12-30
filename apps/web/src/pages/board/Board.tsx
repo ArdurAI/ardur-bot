@@ -10,10 +10,12 @@ import type {
 import {
   BOARD_STATUSES,
   BOARD_TYPES,
-  BOT_FILED_LABEL,
   BoardCreateSchema,
   BoardFilterSchema,
   BoardPatchSchema,
+  boardDay,
+  boardLabels,
+  boardLinkKind,
 } from "@ardurbot/contracts/board";
 import {
   Button,
@@ -52,24 +54,11 @@ function saveExport(file: string, content: string) {
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function linkKind({ type, direction }: WorkItem["dependencies"][number]) {
-  if (type === "parent-child") return direction === "outgoing" ? "parent" : "children";
-  if (type === "blocks") return direction === "outgoing" ? "blockers" : "blocks";
-  return "other";
-}
 /** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
 function LocalTime({ value }: { value: string }) {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return <>{value}</>;
   return <time dateTime={value}>{date.toLocaleString()}</time>;
-}
-
-/** The form saves a day as midnight UTC, so it is read back as that day everywhere. */
-function boardDay(value: string, locale: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
 export function Board({
@@ -145,14 +134,12 @@ export function Board({
   const selection = useRef({ requestedWorkspace, itemId, spaceId });
   selection.current = { requestedWorkspace, itemId, spaceId };
   const catalog = snapshot.allItems ?? snapshot.items;
-  // "Filed by" already says what the label of a bot's item means.
-  const labels = selected?.labels.filter((label) => !selected.filedBy || label !== BOT_FILED_LABEL);
   const details = (
     [
       [t`Assignee`, selected?.assignee],
       [t`Due`, selected?.dueAt && boardDay(selected.dueAt, i18n.locale)],
       [t`Defer until`, selected?.deferUntil && boardDay(selected.deferUntil, i18n.locale)],
-      [t`Labels`, labels?.join(", ")],
+      [t`Labels`, selected && boardLabels(selected).join(", ")],
     ] as const
   ).filter(([, value]) => value);
   const workspace = workspaces.find((row) => row.id === workspaceId);
@@ -863,7 +850,7 @@ export function Board({
                   ["other", t`Linked items`],
                 ] as const
               ).map(([kind, heading]) => {
-                const edges = selected.dependencies.filter((edge) => linkKind(edge) === kind);
+                const edges = selected.dependencies.filter((edge) => boardLinkKind(edge) === kind);
                 if (!edges.length) return null;
                 return (
                   <div key={kind}>

@@ -379,3 +379,23 @@ export function boardColumn(
   if (item.status === "in_progress" || item.status === "hooked") return "in_progress";
   return contains(snapshot.readyIds) ? "ready" : "blocked";
 }
+
+/** What a link means for the item that shows it. */
+export function boardLinkKind({ type, direction }: WorkItem["dependencies"][number]) {
+  if (type === "parent-child") return direction === "outgoing" ? "parent" : "children";
+  if (type === "blocks") return direction === "outgoing" ? "blockers" : "blocks";
+  return "other";
+}
+
+/** "Filed by" already says what the label of a bot's item means. */
+export function boardLabels(item: Pick<WorkItem, "labels" | "filedBy">) {
+  return item.labels.filter((label) => !item.filedBy || label !== BOT_FILED_LABEL);
+}
+
+/** The form saves a day as midnight UTC, so it is read back as that day everywhere. */
+export function boardDay(value: string, locale: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
