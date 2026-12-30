@@ -1607,6 +1607,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Experimental turned on for this runtime":
     "Экспериментальный режим включён для этой среды выполнения",
   "The bot stopped responding. Retry the run.": "Бот перестал отвечать. Повторите запуск.",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "Соединение с моделью прервалось до завершения ответа. Повторите запуск.",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
     "Не удалось связаться с моделью. Проверьте подключение к интернету или запустите модель, если она работает на вашем компьютере. Затем повторите попытку.",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":

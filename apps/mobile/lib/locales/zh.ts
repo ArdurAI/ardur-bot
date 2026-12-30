@@ -1539,6 +1539,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请使用此机器人的文件夹或已注册文件夹内的路径。",
   "Experimental turned on for this runtime": "已为此运行时开启实验性功能",
   "The bot stopped responding. Retry the run.": "机器人停止响应。请重试此次运行。",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "与模型的连接在回答完成前中断。请重试此次运行。",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
     "无法连接到模型。请检查网络连接；如果模型在您自己的电脑上运行，请先启动它，然后重试。",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":

@@ -14,6 +14,7 @@ import {
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
+  MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
@@ -1540,7 +1541,8 @@ function Thread() {
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
     failureMessage === COMPUTER_STATES.error ||
     failureMessage === RUN_STALLED_MESSAGE ||
-    failureMessage === MODEL_UNREACHABLE_MESSAGE;
+    failureMessage === MODEL_UNREACHABLE_MESSAGE ||
+    failureMessage === MODEL_CONNECTION_LOST_MESSAGE;
   const runError =
     snap?.run?.status === "failed" && !refusalRunDismissed(dismissedRefusalRunIds, snap.run.id)
       ? snap.run.runtimeProblem
