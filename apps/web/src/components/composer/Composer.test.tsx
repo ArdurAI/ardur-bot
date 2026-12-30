@@ -457,8 +457,13 @@ describe("composer controls", () => {
     expect(document.querySelector('[data-testid="mention-chip"]')?.textContent).toContain(
       "Researcher",
     );
-    // Actually moving the pointer onto the second option still highlights it.
+    // The arrow keys keep the marked entry in view, because the list scrolls.
     await type("@Res");
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    await key(document.querySelector("textarea")!, "ArrowDown");
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([options()[1]]);
+    await key(document.querySelector("textarea")!, "ArrowUp");
+    // Actually moving the pointer onto the second option still highlights it.
     await act(async () => {
       options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
     });

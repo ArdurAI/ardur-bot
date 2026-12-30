@@ -6600,7 +6600,7 @@ export const Composer = memo(function Composer({
           role="listbox"
           aria-label={t`Mentions`}
           data-testid="mention-picker"
-          className="mb-2 overflow-hidden rounded-[14px] border border-border bg-muted"
+          className="mb-2 max-h-[min(18rem,40dvh)] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-muted"
         >
           {mentionOptions.map((mention, index) => {
             const optionId = `${mentionListboxId}-option-${index}`;
@@ -6800,6 +6800,9 @@ export const Composer = memo(function Composer({
               if (action.type === "move") {
                 event.preventDefault();
                 setMentionHighlightIndex(action.index);
+                document
+                  .getElementById(`${mentionListboxId}-option-${action.index}`)
+                  ?.scrollIntoView({ block: "nearest" });
                 return;
               }
               if (action.type === "dismiss") {
