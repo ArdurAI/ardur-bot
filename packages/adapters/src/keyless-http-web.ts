@@ -27,7 +27,19 @@ export type KeylessHtmlSearchBackend = {
   id: string;
   endpoint: string;
   parse(html: string, maxResults: number): WebSearchHit[];
+  /** The page asks for a human check in the place of an answer. */
+  refused?(html: string): boolean;
 };
+
+/**
+ * A model that gets an empty list tells the person that nothing exists. This says what happened
+ * and what is left to do.
+ */
+export const WEB_SEARCH_REFUSED_MESSAGE =
+  "This search did not run: the search service refuses programs right now. It does not mean that there are no results. Do not search again now. Open a page you know with web_fetch, or tell the person that web search is not available right now.";
+
+/** A service that has just refused is left alone for this long, however often a bot asks. */
+const SEARCH_REFUSED_PAUSE_MS = 10 * 60_000;
 
 export type KeylessHttpWebOptions = {
   fetch?: typeof globalThis.fetch;
@@ -44,6 +56,7 @@ export const duckDuckGoHtmlSearchBackend: KeylessHtmlSearchBackend = {
   id: "duckduckgo-html",
   endpoint: DEFAULT_SEARCH_ENDPOINT,
   parse: parseDuckDuckGoResults,
+  refused: (html) => /\bid="challenge-form"|\bclass="anomaly-modal__/.test(html),
 };
 
 /**
@@ -59,6 +72,7 @@ export class KeylessHttpWebProvider implements WebProvider {
   private readonly fetchTimeoutMs: number;
   private readonly maxBufferBytes: number;
   private readonly userAgent: string;
+  private searchRefusedUntil = 0;
 
   constructor(options: KeylessHttpWebOptions = {}) {
     this.fetchImpl = options.fetch;
@@ -89,6 +103,7 @@ export class KeylessHttpWebProvider implements WebProvider {
   async search(request: WebSearchRequest, context: AdapterContext): Promise<WebSearchHit[]> {
     const query = request.query.trim();
     if (!query) throw new Error("query is required");
+    if (Date.now() < this.searchRefusedUntil) throw new Error(WEB_SEARCH_REFUSED_MESSAGE);
     const maxResults = clampMaxResults(request.maxResults);
     const searchUrl = new URL(this.searchBackend.endpoint);
     searchUrl.searchParams.set("q", query);
@@ -99,8 +114,19 @@ export class KeylessHttpWebProvider implements WebProvider {
       maxBytes: 1024 * 1024,
       userAgent: this.userAgent,
       signal: request.signal ?? context.signal,
+    }).catch((error: unknown) => {
+      if (error instanceof Error && /\bHTTP (?:403|429)$/.test(error.message))
+        throw this.searchRefused();
+      throw error;
     });
-    return this.searchBackend.parse(body, maxResults);
+    const results = this.searchBackend.parse(body, maxResults);
+    if (!results.length && this.searchBackend.refused?.(body)) throw this.searchRefused();
+    return results;
+  }
+
+  private searchRefused() {
+    this.searchRefusedUntil = Date.now() + SEARCH_REFUSED_PAUSE_MS;
+    return new Error(WEB_SEARCH_REFUSED_MESSAGE);
   }
 
   async fetch(request: WebFetchRequest, context: AdapterContext): Promise<WebFetchResult> {
