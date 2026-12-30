@@ -692,6 +692,15 @@ describe("customization service boundaries", () => {
     const before = parseServerConfig(json);
     expect(configDiff(before, before)).toEqual([]);
   });
+  it("keeps a key that is valid as it is", () => {
+    const keys = ["tea-", "tea--pot", "tea_", "0-tea-"];
+    const config = parseServerConfig(
+      JSON.stringify({
+        mcpServers: Object.fromEntries(keys.map((key) => [key, { command: "npx" }])),
+      }),
+    );
+    expect(Object.keys(config.mcpServers)).toEqual(keys);
+  });
   it("accepts an entry as tool servers publish it", () => {
     const entry = { command: "npx", args: ["-y", "tea-server"] };
     const config = parseServerConfig(

@@ -117,7 +117,11 @@ function publishedEntries(servers: Record<string, unknown>) {
       throw new ORPCError("BAD_REQUEST", {
         message: `"${key}" has a web address. Use "Add MCP server" for it.`,
       });
-    const slug = /^[A-Za-z0-9][\w./ -]*$/.test(key) ? deriveMcpSlug(key) : key;
+    // A key that is valid as it is may belong to a saved server and must not change.
+    const slug =
+      !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(key) && /^[A-Za-z0-9][\w./ -]*$/.test(key)
+        ? deriveMcpSlug(key)
+        : key;
     if (entries.has(slug))
       throw new ORPCError("BAD_REQUEST", { message: `"${key}" is listed twice.` });
     entries.set(slug, isObject(entry) ? { name: key, ...entry } : entry);
