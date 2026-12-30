@@ -4,7 +4,8 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { settlePendingInput, TeachCaptureOverlay } from "./TeachCaptureOverlay";
+import type { TeachInputQueue } from "./TeachCaptureOverlay";
+import { emptyTeachInputQueue, settleTeachInput, TeachCaptureOverlay } from "./TeachCaptureOverlay";
 
 const input = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input } } }));
@@ -12,10 +13,10 @@ vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input } } }));
 let container: HTMLDivElement;
 let menu: HTMLButtonElement;
 let root: Root;
-let pendingInputRef: { current: Promise<void> };
+let inputQueueRef: { current: TeachInputQueue };
 beforeEach(() => {
   input.mockClear();
-  pendingInputRef = { current: Promise.resolve() };
+  inputQueueRef = { current: emptyTeachInputQueue() };
   menu = document.createElement("button");
   container = document.createElement("div");
   document.body.append(menu, container);
@@ -47,7 +48,7 @@ it("leaves the focus alone when the chat refreshes, and Shift+Tab leaves the dem
           botId="bot"
           skill={{ id: "skill", status: "recording" } as TaughtSkill}
           enabled
-          pendingInputRef={pendingInputRef}
+          inputQueueRef={inputQueueRef}
           onLeave={onLeave}
         />,
       ),
@@ -74,7 +75,7 @@ it("records typed keys although a page button had the focus", async () => {
         botId="bot"
         skill={{ id: "skill", status: "recording" } as TaughtSkill}
         enabled
-        pendingInputRef={pendingInputRef}
+        inputQueueRef={inputQueueRef}
       />,
     ),
   );
@@ -100,7 +101,7 @@ it("lets a stop wait for the keys that are still on their way", async () => {
         botId="bot"
         skill={{ id: "skill", status: "recording" } as TaughtSkill}
         enabled
-        pendingInputRef={pendingInputRef}
+        inputQueueRef={inputQueueRef}
       />,
     ),
   );
@@ -115,7 +116,7 @@ it("lets a stop wait for the keys that are still on their way", async () => {
   await press("b");
 
   let settled = false;
-  const stop = settlePendingInput(pendingInputRef.current).then(() => {
+  const stop = settleTeachInput(inputQueueRef).then(() => {
     settled = true;
   });
   await act(async () => {});
@@ -127,13 +128,39 @@ it("lets a stop wait for the keys that are still on their way", async () => {
   expect(keys()).toEqual(["a", "b"]);
 });
 
-it("stops after a few seconds when an input never arrives", async () => {
+it("does not carry an input that never arrives into the next recording", async () => {
+  const show = (id: string) =>
+    act(async () =>
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot"
+          skill={{ id, status: "recording" } as TaughtSkill}
+          enabled
+          inputQueueRef={inputQueueRef}
+        />,
+      ),
+    );
+  let arrive = () => {};
   vi.useFakeTimers();
   try {
-    const stop = settlePendingInput(new Promise(() => {}));
+    await show("first");
+    input.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () => resolve({ ok: true });
+        }),
+    );
+    await press("a");
+    await press("b");
+    const stop = settleTeachInput(inputQueueRef);
     await vi.advanceTimersByTimeAsync(5_000);
     await stop;
   } finally {
     vi.useRealTimers();
   }
+
+  await show("second");
+  await press("c");
+  await act(async () => arrive());
+  expect(keys()).toEqual(["a", "c"]);
 });

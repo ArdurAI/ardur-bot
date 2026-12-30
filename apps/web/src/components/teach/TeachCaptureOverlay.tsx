@@ -7,16 +7,30 @@ import { rpc } from "../../lib/rpc";
 /** Longest wait for inputs that are still on their way when a recording is stopped. */
 const PENDING_INPUT_LIMIT_MS = 5_000;
 
-/** Waits until every input made so far is recorded, so stopping does not lose the last ones. */
-export async function settlePendingInput(pendingInput: Promise<void>): Promise<void> {
+/** Inputs of one recording, sent one after the other. */
+export interface TeachInputQueue {
+  recordingId: string | null;
+  sent: Promise<void>;
+}
+
+export function emptyTeachInputQueue(recordingId: string | null = null): TeachInputQueue {
+  return { recordingId, sent: Promise.resolve() };
+}
+
+/**
+ * Waits until every input made so far is recorded, so stopping does not lose the last ones. What
+ * is still waiting after the limit is dropped, so it cannot hold up or enter a later recording.
+ */
+export async function settleTeachInput(queueRef: RefObject<TeachInputQueue>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    pendingInput,
+    queueRef.current.sent,
     new Promise<void>((resolve) => {
       timer = setTimeout(resolve, PENDING_INPUT_LIMIT_MS);
     }),
   ]);
   clearTimeout(timer);
+  queueRef.current = emptyTeachInputQueue(queueRef.current.recordingId);
 }
 
 export function TeachCaptureOverlay({
@@ -25,7 +39,7 @@ export function TeachCaptureOverlay({
   enabled,
   screenWidth,
   screenHeight,
-  pendingInputRef,
+  inputQueueRef,
   label,
   onLeave,
 }: {
@@ -34,8 +48,8 @@ export function TeachCaptureOverlay({
   enabled: boolean;
   screenWidth?: number;
   screenHeight?: number;
-  /** Settles once every input made so far has been sent. */
-  pendingInputRef: RefObject<Promise<void>>;
+  /** Kept by the page, because the button that ends the recording waits for it. */
+  inputQueueRef: RefObject<TeachInputQueue>;
   label?: string;
   /** Shift+Tab: every other key belongs to the demo, so this is the way out without a mouse. */
   onLeave?: () => void;
@@ -53,6 +67,9 @@ export function TeachCaptureOverlay({
     const overlay = rootRef.current;
     if (!overlay) return;
     const target: HTMLDivElement = overlay;
+    if (inputQueueRef.current.recordingId !== recordingId) {
+      inputQueueRef.current = emptyTeachInputQueue(recordingId);
+    }
 
     // The focus would otherwise stay on a page control, often one hidden behind this window, and
     // typed keys would go there. The menu that started the recording gives the focus back while
@@ -62,7 +79,10 @@ export function TeachCaptureOverlay({
     const refocus = requestAnimationFrame(takeFocus);
 
     function enqueueInput(task: () => Promise<void>) {
-      pendingInputRef.current = pendingInputRef.current.then(task).catch(() => undefined);
+      const queue = inputQueueRef.current;
+      queue.sent = queue.sent
+        .then(() => (inputQueueRef.current === queue ? task() : undefined))
+        .catch(() => undefined);
     }
 
     function pointerAt(event: PointerEvent) {
@@ -199,7 +219,7 @@ export function TeachCaptureOverlay({
       target.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [botId, height, pendingInputRef, recordingId, width]);
+  }, [botId, height, inputQueueRef, recordingId, width]);
 
   if (!recordingId) return null;
 
