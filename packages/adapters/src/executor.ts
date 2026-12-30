@@ -386,9 +386,9 @@ import {
   buildMcpCredentialBlob,
   mcpCommandLine,
   mcpProgramRefusal,
-  shownMcpArguments,
   needsOAuthProbe,
   parseMcpServerToolArgs,
+  shownMcpArguments,
 } from "./mcp-server-tool.js";
 import {
   forgetRunMemory,

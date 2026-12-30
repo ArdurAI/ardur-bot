@@ -2,10 +2,10 @@
  * the executor wires the parsed result into Prisma + the secret store. */
 
 import {
+  defaultMcpEntrySecret,
   McpRemoteEndpointSchema,
   type McpTransport,
   McpTransportSchema,
-  defaultMcpEntrySecret,
   mcpCredentialConflict,
   mcpCredentialFlagsForEntries,
 } from "@ardurbot/contracts";
