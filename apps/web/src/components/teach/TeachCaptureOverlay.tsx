@@ -27,6 +27,13 @@ export function TeachCaptureOverlay({
     if (!overlay) return;
     const target: HTMLDivElement = overlay;
 
+    // The focus would otherwise stay on a page control, often one hidden behind this window, and
+    // typed keys would go there. The menu that started the recording gives the focus back while
+    // it closes, so take it again once that is done.
+    const takeFocus = () => target.focus({ preventScroll: true });
+    takeFocus();
+    const refocus = requestAnimationFrame(takeFocus);
+
     function enqueueInput(task: () => Promise<void>) {
       inputChainRef.current = inputChainRef.current.then(task).catch(() => undefined);
     }
@@ -69,6 +76,7 @@ export function TeachCaptureOverlay({
 
     function onPointerDown(event: PointerEvent) {
       event.preventDefault();
+      takeFocus();
       target.setPointerCapture(event.pointerId);
       const { x, y } = pointerAt(event);
       enqueueInput(() => sendPointer("down", x, y, buttonFor(event)));
@@ -150,6 +158,7 @@ export function TeachCaptureOverlay({
     target.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      cancelAnimationFrame(refocus);
       target.removeEventListener("pointerdown", onPointerDown);
       target.removeEventListener("pointermove", onPointerMove);
       target.removeEventListener("pointerup", onPointerUp);
@@ -167,7 +176,8 @@ export function TeachCaptureOverlay({
       ref={rootRef}
       data-testid="teach-capture-overlay"
       role="presentation"
-      className="absolute inset-0 z-10 cursor-crosshair bg-transparent"
+      tabIndex={-1}
+      className="absolute inset-0 z-10 cursor-crosshair bg-transparent outline-none"
     />
   );
 }

@@ -2742,13 +2742,16 @@ export function ShellPage({
     if (!recording) return;
     setTeachBusy(true);
     try {
+      setSendError(null);
       await rpc.skills.stop({ skillId: recording.id });
-      await refreshThreadRef.current(id);
+      await refreshThreadRef.current(id).catch(() => undefined);
       setComputerOpen(false);
+    } catch (error) {
+      setSendError(actionMessage(error, t`Could not stop teaching. Try again.`));
     } finally {
       setTeachBusy(false);
     }
-  }, [teachBusy, taughtSkills, taughtSkillsBotId]);
+  }, [teachBusy, taughtSkills, taughtSkillsBotId, t]);
   // Transcript and MessageView are memoized; these must stay referentially stable or every
   // Shell state change re-renders the whole transcript.
   const refreshActiveThread = useCallback(async () => {

@@ -1,7 +1,8 @@
 import type { SkillPlaybook } from "@ardurbot/contracts";
 import { Button, Input, Label, Textarea } from "@ardurbot/ui-web";
-import { Trans } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useEffect, useId, useState } from "react";
+import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
 
 type SkillDraftBlock = {
@@ -31,11 +32,25 @@ export function SkillDraftCard({
   onRefresh: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
 }) {
+  const { t } = useLingui();
+  // A chat can hold several drafts, so the fields of each need their own ids.
+  const id = useId();
   const [name, setName] = useState(block.name);
   const [playbook, setPlaybook] = useState(block.playbook);
   const [saved, setSaved] = useState(block.status === "saved");
   const [revision, setRevision] = useState(block.activeRevision ?? 1);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function editName(next: string) {
+    setName(next);
+    setSaved(false);
+  }
+
+  function editPlaybook(change: Partial<SkillPlaybook>) {
+    setPlaybook((current) => ({ ...current, ...change }));
+    setSaved(false);
+  }
 
   useEffect(() => {
     setRevision(block.activeRevision ?? 1);
@@ -46,6 +61,7 @@ export function SkillDraftCard({
 
   async function saveDraft() {
     setBusy(true);
+    setError(null);
     try {
       const updated = await rpc.skills.updateDraft({
         skillId: block.skillId,
@@ -56,7 +72,9 @@ export function SkillDraftCard({
       setRevision(updated.activeRevision ?? revision);
       await rpc.skills.save({ skillId: block.skillId, name });
       setSaved(true);
-      await onRefresh();
+      await onRefresh().catch(() => undefined);
+    } catch (saveError) {
+      setError(actionMessage(saveError, t`Could not save this skill. Try again.`));
     } finally {
       setBusy(false);
     }
@@ -64,6 +82,7 @@ export function SkillDraftCard({
 
   async function testDraft() {
     setBusy(true);
+    setError(null);
     try {
       const updated = await rpc.skills.updateDraft({
         skillId: block.skillId,
@@ -73,7 +92,9 @@ export function SkillDraftCard({
       });
       setRevision(updated.activeRevision ?? revision);
       await rpc.skills.testRun({ skillId: block.skillId });
-      await onRefresh();
+      await onRefresh().catch(() => undefined);
+    } catch (testError) {
+      setError(actionMessage(testError, t`Could not start the test. Try again.`));
     } finally {
       setBusy(false);
     }
@@ -90,67 +111,62 @@ export function SkillDraftCard({
         <Trans>Draft skill</Trans>
       </div>
       <div className="mt-1 text-[13.5px] text-muted-foreground">{block.goal}</div>
-      {fieldLabel("skill-draft-name", <Trans>Name</Trans>)}
-      <Input id="skill-draft-name" value={name} onChange={(event) => setName(event.target.value)} />
-      {fieldLabel("skill-draft-when", <Trans>When to use</Trans>)}
+      {fieldLabel(`${id}-name`, <Trans>Name</Trans>)}
+      <Input id={`${id}-name`} value={name} onChange={(event) => editName(event.target.value)} />
+      {fieldLabel(`${id}-when`, <Trans>When to use</Trans>)}
       <Textarea
-        id="skill-draft-when"
+        id={`${id}-when`}
         value={playbook.whenToUse}
-        onChange={(event) => setPlaybook({ ...playbook, whenToUse: event.target.value })}
+        onChange={(event) => editPlaybook({ whenToUse: event.target.value })}
         rows={2}
       />
-      {fieldLabel("skill-draft-inputs", <Trans>Inputs</Trans>)}
+      {fieldLabel(`${id}-inputs`, <Trans>Inputs</Trans>)}
       <Textarea
-        id="skill-draft-inputs"
+        id={`${id}-inputs`}
         value={playbook.inputs.join("\n")}
-        onChange={(event) =>
-          setPlaybook({
-            ...playbook,
-            inputs: event.target.value.split("\n"),
-          })
-        }
+        onChange={(event) => editPlaybook({ inputs: event.target.value.split("\n") })}
         rows={2}
       />
-      {fieldLabel("skill-draft-steps", <Trans>Steps</Trans>)}
+      {fieldLabel(`${id}-steps`, <Trans>Steps</Trans>)}
       <Textarea
-        id="skill-draft-steps"
+        id={`${id}-steps`}
         value={playbook.steps.join("\n")}
-        onChange={(event) =>
-          setPlaybook({
-            ...playbook,
-            steps: event.target.value.split("\n"),
-          })
-        }
+        onChange={(event) => editPlaybook({ steps: event.target.value.split("\n") })}
         rows={5}
       />
-      {fieldLabel("skill-draft-check", <Trans>How to check</Trans>)}
+      {fieldLabel(`${id}-check`, <Trans>How to check</Trans>)}
       <Textarea
-        id="skill-draft-check"
+        id={`${id}-check`}
         value={playbook.howToCheck}
-        onChange={(event) => setPlaybook({ ...playbook, howToCheck: event.target.value })}
+        onChange={(event) => editPlaybook({ howToCheck: event.target.value })}
         rows={2}
       />
-      {fieldLabel("skill-draft-return", <Trans>What to return</Trans>)}
+      {fieldLabel(`${id}-return`, <Trans>What to return</Trans>)}
       <Textarea
-        id="skill-draft-return"
+        id={`${id}-return`}
         value={playbook.whatToReturn}
-        onChange={(event) => setPlaybook({ ...playbook, whatToReturn: event.target.value })}
+        onChange={(event) => editPlaybook({ whatToReturn: event.target.value })}
         rows={2}
       />
-      {fieldLabel("skill-draft-approval", <Trans>Approval boundaries</Trans>)}
+      {fieldLabel(`${id}-approval`, <Trans>Approval boundaries</Trans>)}
       <Textarea
-        id="skill-draft-approval"
+        id={`${id}-approval`}
         value={playbook.approvalBoundaries}
-        onChange={(event) => setPlaybook({ ...playbook, approvalBoundaries: event.target.value })}
+        onChange={(event) => editPlaybook({ approvalBoundaries: event.target.value })}
         rows={2}
       />
-      {fieldLabel("skill-draft-failure", <Trans>Failure handling</Trans>)}
+      {fieldLabel(`${id}-failure`, <Trans>Failure handling</Trans>)}
       <Textarea
-        id="skill-draft-failure"
+        id={`${id}-failure`}
         value={playbook.failureHandling}
-        onChange={(event) => setPlaybook({ ...playbook, failureHandling: event.target.value })}
+        onChange={(event) => editPlaybook({ failureHandling: event.target.value })}
         rows={2}
       />
+      {error ? (
+        <div role="alert" className="mt-3 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => void saveDraft()}>
           {saved ? <Trans>Saved</Trans> : busy ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}

@@ -3412,6 +3412,10 @@ msgstr "Could not save this credential. Check it and try again."
 msgid "Could not save this file. Try again."
 msgstr "Could not save this file. Try again."
 
+#: src/components/teach/SkillDraftCard.tsx
+msgid "Could not save this skill. Try again."
+msgstr "Could not save this skill. Try again."
+
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/dashboard/GovernancePanel.tsx
 #: src/pages/Shell.tsx
@@ -3481,9 +3485,17 @@ msgstr "Could not start teaching"
 msgid "Could not start the sign-in"
 msgstr "Could not start the sign-in"
 
+#: src/components/teach/SkillDraftCard.tsx
+msgid "Could not start the test. Try again."
+msgstr "Could not start the test. Try again."
+
 #: src/pages/GroupPanel.tsx
 msgid "Could not stop goal. Try again."
 msgstr "Could not stop goal. Try again."
+
+#: src/pages/Shell.tsx
+msgid "Could not stop teaching. Try again."
+msgstr "Could not stop teaching. Try again."
 
 #: src/pages/DelegationLines.tsx
 msgid "Could not stop this task; try again."
