@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { ORPCError } from "@orpc/client";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { changeInput } from "../../test/settings-ui";
 import { SkillDraftCard } from "./SkillDraftCard";
@@ -72,6 +73,15 @@ it("offers to save again after a saved draft was changed", async () => {
   await changeInput(card().querySelector("input")!, "Search for green tea");
   await press("Save");
   expect(skills.save).toHaveBeenLastCalledWith({ skillId: "one", name: "Search for green tea" });
+});
+
+it("takes no changes while it saves", async () => {
+  let done!: () => void;
+  skills.save.mockReturnValueOnce(new Promise<void>((resolve) => (done = resolve)));
+  await press("Save");
+  expect(card().querySelector("input")!.matches(":disabled")).toBe(true);
+  await act(async () => done());
+  expect(card().querySelector("input")!.matches(":disabled")).toBe(false);
 });
 
 it("gives the fields of two drafts their own ids", () => {

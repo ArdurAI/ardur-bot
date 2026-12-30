@@ -111,57 +111,60 @@ export function SkillDraftCard({
         <Trans>Draft skill</Trans>
       </div>
       <div className="mt-1 text-[13.5px] text-muted-foreground">{block.goal}</div>
-      {fieldLabel(`${id}-name`, <Trans>Name</Trans>)}
-      <Input id={`${id}-name`} value={name} onChange={(event) => editName(event.target.value)} />
-      {fieldLabel(`${id}-when`, <Trans>When to use</Trans>)}
-      <Textarea
-        id={`${id}-when`}
-        value={playbook.whenToUse}
-        onChange={(event) => editPlaybook({ whenToUse: event.target.value })}
-        rows={2}
-      />
-      {fieldLabel(`${id}-inputs`, <Trans>Inputs</Trans>)}
-      <Textarea
-        id={`${id}-inputs`}
-        value={playbook.inputs.join("\n")}
-        onChange={(event) => editPlaybook({ inputs: event.target.value.split("\n") })}
-        rows={2}
-      />
-      {fieldLabel(`${id}-steps`, <Trans>Steps</Trans>)}
-      <Textarea
-        id={`${id}-steps`}
-        value={playbook.steps.join("\n")}
-        onChange={(event) => editPlaybook({ steps: event.target.value.split("\n") })}
-        rows={5}
-      />
-      {fieldLabel(`${id}-check`, <Trans>How to check</Trans>)}
-      <Textarea
-        id={`${id}-check`}
-        value={playbook.howToCheck}
-        onChange={(event) => editPlaybook({ howToCheck: event.target.value })}
-        rows={2}
-      />
-      {fieldLabel(`${id}-return`, <Trans>What to return</Trans>)}
-      <Textarea
-        id={`${id}-return`}
-        value={playbook.whatToReturn}
-        onChange={(event) => editPlaybook({ whatToReturn: event.target.value })}
-        rows={2}
-      />
-      {fieldLabel(`${id}-approval`, <Trans>Approval boundaries</Trans>)}
-      <Textarea
-        id={`${id}-approval`}
-        value={playbook.approvalBoundaries}
-        onChange={(event) => editPlaybook({ approvalBoundaries: event.target.value })}
-        rows={2}
-      />
-      {fieldLabel(`${id}-failure`, <Trans>Failure handling</Trans>)}
-      <Textarea
-        id={`${id}-failure`}
-        value={playbook.failureHandling}
-        onChange={(event) => editPlaybook({ failureHandling: event.target.value })}
-        rows={2}
-      />
+      {/* Saving refreshes the card, which would replace text typed in the meantime. */}
+      <fieldset disabled={busy} className="contents">
+        {fieldLabel(`${id}-name`, <Trans>Name</Trans>)}
+        <Input id={`${id}-name`} value={name} onChange={(event) => editName(event.target.value)} />
+        {fieldLabel(`${id}-when`, <Trans>When to use</Trans>)}
+        <Textarea
+          id={`${id}-when`}
+          value={playbook.whenToUse}
+          onChange={(event) => editPlaybook({ whenToUse: event.target.value })}
+          rows={2}
+        />
+        {fieldLabel(`${id}-inputs`, <Trans>Inputs</Trans>)}
+        <Textarea
+          id={`${id}-inputs`}
+          value={playbook.inputs.join("\n")}
+          onChange={(event) => editPlaybook({ inputs: event.target.value.split("\n") })}
+          rows={2}
+        />
+        {fieldLabel(`${id}-steps`, <Trans>Steps</Trans>)}
+        <Textarea
+          id={`${id}-steps`}
+          value={playbook.steps.join("\n")}
+          onChange={(event) => editPlaybook({ steps: event.target.value.split("\n") })}
+          rows={5}
+        />
+        {fieldLabel(`${id}-check`, <Trans>How to check</Trans>)}
+        <Textarea
+          id={`${id}-check`}
+          value={playbook.howToCheck}
+          onChange={(event) => editPlaybook({ howToCheck: event.target.value })}
+          rows={2}
+        />
+        {fieldLabel(`${id}-return`, <Trans>What to return</Trans>)}
+        <Textarea
+          id={`${id}-return`}
+          value={playbook.whatToReturn}
+          onChange={(event) => editPlaybook({ whatToReturn: event.target.value })}
+          rows={2}
+        />
+        {fieldLabel(`${id}-approval`, <Trans>Approval boundaries</Trans>)}
+        <Textarea
+          id={`${id}-approval`}
+          value={playbook.approvalBoundaries}
+          onChange={(event) => editPlaybook({ approvalBoundaries: event.target.value })}
+          rows={2}
+        />
+        {fieldLabel(`${id}-failure`, <Trans>Failure handling</Trans>)}
+        <Textarea
+          id={`${id}-failure`}
+          value={playbook.failureHandling}
+          onChange={(event) => editPlaybook({ failureHandling: event.target.value })}
+          rows={2}
+        />
+      </fieldset>
       {error ? (
         <div role="alert" className="mt-3 text-[13px] text-destructive">
           {error}
