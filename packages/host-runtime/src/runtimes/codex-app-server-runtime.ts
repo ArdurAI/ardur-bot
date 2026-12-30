@@ -325,6 +325,8 @@ const INSTRUCTION_FILENAMES = ["AGENTS.override.md", "AGENTS.md"];
 /** Codex's own default limit for project instructions, and the most Ardur will load. */
 const INSTRUCTION_BYTES_DEFAULT = 32 * 1024;
 const INSTRUCTION_BYTES_LIMIT = 256 * 1024;
+/** The folder in the app's data that holds one folder for each computer. */
+const COMPUTER_FOLDERS = "desktop-computers";
 const PROJECT_INSTRUCTIONS_HEADING = "Project instructions (from the folder's instruction files):";
 // Codex's own session is read-only and offline by design (the ardur-read profile). Without this
 // sentence Codex reads that sandbox as a rule against changing anything and refuses to use the
@@ -422,7 +424,8 @@ async function readInstructionFile(
  * The project instructions for a folder: AGENTS.md, its override or a configured fallback
  * name, one per folder, from the folder's project root (the nearest ancestor holding a
  * configured root marker) down to the folder itself, or only the folder's own when no root is
- * found. It follows Codex's own rules and limit.
+ * found. It follows Codex's own rules and limit, and looks no higher than a computer's own
+ * folder: a repository that happens to lie around the app's data is not the bot's project.
  *
  * Ardur reads these files and hands Codex the text, and Codex's own loading is turned off.
  * Codex follows links in what it reads, with no way to check the file it ends up with; read
@@ -457,7 +460,7 @@ export async function loadProjectInstructions(
       }
     }
     const parent = path.dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory || path.basename(parent) === COMPUTER_FOLDERS) break;
     directory = parent;
   }
   const directories = (root ? chain : chain.slice(0, 1)).reverse();

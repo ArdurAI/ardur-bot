@@ -148,7 +148,8 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   asked for. Codex's own loading of project instructions is turned off
   (`project_doc_max_bytes = 0`): Ardur reads `AGENTS.md`, its override and the
   configured fallback names itself, by Codex's rules and limit, and hands Codex the
-  text. Each file is opened first and checked second, so what is checked is what is
+  text. It does not look above the computer's own folder, so a repository around the
+  app's data adds nothing. Each file is opened first and checked second, so what is checked is what is
   read: it must be an ordinary file with one name, inside the project and outside the
   protected paths, and still where it was found once it is open. A link out of the
   project, a second name for a file elsewhere (a hard link), a folder, a broken link or
