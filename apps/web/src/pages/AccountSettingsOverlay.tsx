@@ -57,7 +57,7 @@ export function ComputerSettingsPanel() {
       className="rounded-xl border border-border px-4 py-4"
     >
       <FleetSettings />
-      <details>
+      <details className="my-4">
         <summary>
           <Trans>This computer and trusted folders</Trans>
         </summary>
