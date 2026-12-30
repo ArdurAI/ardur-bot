@@ -103,10 +103,15 @@ request numbers are in brackets.
   for (#497).
 - A tool that waits for your permission no longer has a green tick above the card, and "Denied" is
   no longer green. After a page reload, a bot that waits for your answer no longer looks busy (#501).
+- "Teach a task" records what you type. Before, only clicks were recorded. When a skill draft
+  cannot be saved or tested, the card says so, and a changed draft can be saved again (#505).
+- In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
+- The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
+  (#503).
 - Switching a tool server off and on for a bot keeps the bot's own limit. Before, the bot came back
   with every tool the space allows. A bot that lost its limit this way needs it set again under
   "Review tools". Other clients: `mcp.assignments.set` replaces `mcp.assignments.replace` (#500).
-- A failed update and a failed sign-in to a tool server are explained in plain words (#499).
+- A failed update and a failed sign-in to a tool server are explained in plain words (#499, #502).
 - A bot finds a connected tool by single words. Before, only the exact phrase worked (#496).
 - The "Review tools" window for a tool server asks for a review only when one is needed (#495).
 - A new help page explains how to use a bot in Slack (#492).
