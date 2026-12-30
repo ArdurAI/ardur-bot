@@ -1,3 +1,4 @@
+import { ownerFolders } from "@ardurbot/adapters";
 import type { Actor, MessageBlock, RuntimeComputerLocation } from "@ardurbot/contracts";
 import { computerRunsOnHost } from "@ardurbot/contracts";
 import type { Prisma } from "@ardurbot/db";
@@ -38,11 +39,8 @@ export async function resolveComposerReferences(
   if (folders.length) {
     if (!computerRunsOnHost(computer ?? {}))
       throw new ORPCError("BAD_REQUEST", { message: "Folders require this computer." });
-    const registration = await tx.hostRegistration.findFirst({
-      where: { id: "default", userId: actor.userId },
-      select: { hostRoots: true },
-    });
-    if (!registration || folders.some((folder) => !registration.hostRoots.includes(folder))) {
+    const registered = await ownerFolders(tx, actor.userId);
+    if (folders.some((folder) => !registered.includes(folder))) {
       throw new ORPCError("BAD_REQUEST", {
         message: "Folder is not registered. Add it in Settings and try again.",
       });

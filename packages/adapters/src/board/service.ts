@@ -20,6 +20,7 @@ import {
 import { BoardRunner } from "@ardurbot/host-runtime/board/runner";
 import { guardrailConfigFromEnv } from "@ardurbot/host-runtime/host-guardrails";
 import { getLogger } from "@ardurbot/logging";
+import { ownerFolders } from "../owner-folders.js";
 import { createHostClient, usesHostBridge } from "../remote-host-sandbox.js";
 import { BeadsBoardProvider } from "./beads.js";
 import { goalLinkForbidsItemClose } from "./goal-link-guard.js";
@@ -167,12 +168,9 @@ export class BoardService {
       return result.ok && stdout ? { ...result, stdout } : result;
     }
     if (this.options.localRun) return this.options.localRun(request, scope);
-    const registration = await this.options.prisma.hostRegistration.findUnique({
-      where: { id: "default" },
-    });
     return new BoardRunner({
       root: this.options.dataDir,
-      hostRoots: registration?.userId === scope.userId ? registration.hostRoots : [],
+      hostRoots: await ownerFolders(this.options.prisma, scope.userId),
       guard: guardrailConfigFromEnv(),
     }).run(request, scope.spaceId, scope.signal);
   }
