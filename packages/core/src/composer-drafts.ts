@@ -85,4 +85,5 @@ export function createComposerDrafts() {
   };
 }
 
-export const composerDrafts = createComposerDrafts();
+// Marked pure, so a page without a message field does not load it.
+export const composerDrafts = /* @__PURE__ */ createComposerDrafts();
