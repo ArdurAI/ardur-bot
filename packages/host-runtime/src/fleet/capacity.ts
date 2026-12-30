@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { cpus, freemem, homedir, loadavg, totalmem } from "node:os";
+import { promisify } from "node:util";
 import type { CapacitySnapshot } from "@ardurbot/contracts";
 import { CapacitySnapshotSchema, unknownCapacity } from "@ardurbot/contracts/fleet";
 
@@ -23,13 +25,36 @@ export function cachedCapacity(sample: () => Promise<CapacitySnapshot>, now = Da
     return value;
   };
 }
+/**
+ * What a Mac can give to new work, from `vm_stat`. macOS keeps almost no page unused: it fills
+ * them with file contents and takes those back when a program needs room, as Linux does with what
+ * it reports as MemAvailable. Counting only unused pages makes every Mac look full.
+ */
+export function parseMacMemory(output: string): number | null {
+  const pageSize = Number(output.match(/page size of (\d+) bytes/)?.[1]);
+  const pages = ["free", "inactive", "speculative"].map((kind) =>
+    Number(output.match(new RegExp(`^Pages ${kind}:\\s+(\\d+)\\.$`, "m"))?.[1]),
+  );
+  const bytes = pages.reduce((sum, count) => sum + count, 0) * pageSize;
+  return Number.isFinite(bytes) ? bytes : null;
+}
+async function availableMemory(): Promise<number | null> {
+  if (process.platform !== "darwin") return freemem();
+  return promisify(execFile)("/usr/bin/vm_stat", { timeout: 2_000 }).then(
+    ({ stdout }) => parseMacMemory(stdout),
+    () => null,
+  );
+}
 export const hostCapacity = cachedCapacity(async () => {
-  const disk = await statfs(homedir()).catch(() => null);
+  const [disk, memoryFree] = await Promise.all([
+    statfs(homedir()).catch(() => null),
+    availableMemory(),
+  ]);
   return {
     cpuCount: cpus().length,
     cpuLoad1m: loadavg()[0] ?? null,
     memoryTotal: totalmem(),
-    memoryFree: freemem(),
+    memoryFree,
     diskFree: disk ? disk.bavail * disk.bsize : null,
     sampledAt: new Date().toISOString(),
     source: "host",
