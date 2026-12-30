@@ -6191,6 +6191,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           // a post-commit deleteMany would then wipe while leaving the row
           // pending with no approval prompt.
           await deps.prisma.$transaction(async (tx) => {
+            // Both owners can end the two rows of a pair at once, each starting with another row.
+            await tx.$queryRaw`
+              SELECT id FROM agent_connections
+              WHERE ("requesterBotId" = ${connection.requesterBotId} AND "targetBotId" = ${connection.targetBotId})
+                 OR ("requesterBotId" = ${connection.targetBotId} AND "targetBotId" = ${connection.requesterBotId})
+              ORDER BY id FOR UPDATE
+            `;
             const { count } = await tx.agentConnection.updateMany({
               where: { id: connection.id, status: connection.status },
               // A request that is taken back starts the same pause as a "no", so that asking and
@@ -6200,14 +6207,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             if (count === 0) throw new ORPCError("NOT_FOUND");
             // Two bots can each have asked the other. Ending the connection ends both, or they
             // could still write to each other over the second one.
-            await tx.agentConnection.updateMany({
-              where: {
-                requesterBotId: connection.targetBotId,
-                targetBotId: connection.requesterBotId,
-                status: { in: ["approved", "pending"] },
-              },
-              data: { status: "revoked" },
-            });
+            for (const [status, ended] of [
+              ["approved", "revoked"],
+              ["pending", "declined"],
+            ] as const)
+              await tx.agentConnection.updateMany({
+                where: {
+                  requesterBotId: connection.targetBotId,
+                  targetBotId: connection.requesterBotId,
+                  status,
+                },
+                data: { status: ended },
+              });
             // Cancel undelivered invites, including rows the drain already
             // claimed (status sent, no providerHandle yet). Connect-invite
             // delivery holds this connection row FOR UPDATE through

@@ -101,16 +101,14 @@ export async function connectAgent(
         "this agent has already asked to connect with you; your user can answer that request, or use respond_agent_connection on their instruction",
     };
   }
-  if (
-    existing?.status === "declined" &&
-    Date.now() - existing.updatedAt.getTime() < DECLINED_PAUSE_MS
-  ) {
-    return {
-      ok: false,
-      error:
-        "the last request to that agent was declined or taken back; you can ask again one day after that",
-    };
-  }
+  const pausedAfter = (row: { status: string; updatedAt: Date } | null | undefined) =>
+    row?.status === "declined" && Date.now() - row.updatedAt.getTime() < DECLINED_PAUSE_MS;
+  const paused = {
+    ok: false as const,
+    error:
+      "the last request to that agent was declined or taken back; you can ask again one day after that",
+  };
+  if (pausedAfter(existing)) return paused;
 
   const requesterFirst = await ownerFirstName(deps.prisma, requesterIdentity.userId);
 
@@ -123,8 +121,8 @@ export async function connectAgent(
   const claimConnection = () =>
     deps.prisma.$transaction(async (tx) => {
       if (existing) {
-        const locked = await tx.$queryRaw<Array<{ status: string }>>`
-          SELECT status FROM agent_connections WHERE id = ${existing.id} FOR UPDATE
+        const locked = await tx.$queryRaw<Array<{ status: string; updatedAt: Date }>>`
+          SELECT status, "updatedAt" FROM agent_connections WHERE id = ${existing.id} FOR UPDATE
         `;
         const status = locked[0]?.status;
         if (status === "approved" || status === "pending") {
@@ -132,6 +130,7 @@ export async function connectAgent(
         }
         // Only reopen the status we observed. A concurrent revoke of a declined
         // row would show up here as revoked and must win.
+        if (pausedAfter(locked[0])) return paused;
         if (status !== existing.status) {
           return { ok: false as const, error: "connection changed; try again" };
         }

@@ -78,7 +78,11 @@ function createDeps(
         return [{ status: "revoked" }];
       }
       if (overrides.connection && typeof overrides.connection === "object") {
-        return [{ status: (overrides.connection as { status: string }).status }];
+        const { status, updatedAt = new Date(0) } = overrides.connection as {
+          status: string;
+          updatedAt?: Date;
+        };
+        return [{ status, updatedAt }];
       }
       return [{ status: "approved" }];
     }),
@@ -344,6 +348,24 @@ describe("one connection for two bots", () => {
     expect(declined.outboundRows).toHaveLength(0);
     // The one who said no may still ask.
     expect(await connect(from("bot-2", "bot-1", "declined"))).toMatchObject({ status: "pending" });
+  });
+
+  it("keeps a no that arrives while another request is on its way", async () => {
+    const deps = createDeps({
+      connection: {
+        id: "ac-1",
+        requesterBotId: "bot-1",
+        targetBotId: "bot-2",
+        status: "declined",
+        updatedAt: new Date(0),
+      },
+    });
+    deps.prisma.$queryRaw.mockResolvedValue([
+      { status: "declined", updatedAt: new Date() },
+    ] as never);
+    expect(await connect(deps)).toMatchObject({ ok: false });
+    expect(deps.prisma.agentConnection.update).not.toHaveBeenCalled();
+    expect(deps.outboundRows).toHaveLength(0);
   });
 });
 

@@ -127,6 +127,7 @@ function messagingDeps(
         findMembership(where),
       ),
     },
+    $queryRaw: vi.fn(async () => []),
     agentConnection: {
       findMany: vi.fn(async () => overrides.connections ?? (connection ? [connection] : [])),
       findFirst: vi.fn(
@@ -612,15 +613,17 @@ describe("messaging.connections", () => {
         data: { status: "revoked" },
       }),
     );
-    // A second connection in the other direction ends with it.
-    expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
-      where: {
-        requesterBotId: "bot-9",
-        targetBotId: "bot-1",
-        status: { in: ["approved", "pending"] },
-      },
-      data: { status: "revoked" },
-    });
+    // A second connection in the other direction ends with it; a request there counts as a no.
+    for (const [status, ended] of [
+      ["approved", "revoked"],
+      ["pending", "declined"],
+    ])
+      expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
+        where: { requesterBotId: "bot-9", targetBotId: "bot-1", status },
+        data: { status: ended },
+      });
+    const [locks] = prisma.$queryRaw.mock.calls as unknown as [[string[]]];
+    expect(locks[0].join("?")).toMatch(/ORDER BY id FOR UPDATE/);
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
   });
 
@@ -737,6 +740,7 @@ describe("messaging.connections", () => {
       async (fn: (tx: unknown) => Promise<unknown>) => {
         order.push("tx-start");
         const result = await fn({
+          $queryRaw: async () => order.push("lock"),
           agentConnection: {
             updateMany: async (args: unknown) => {
               order.push("update");
@@ -759,7 +763,7 @@ describe("messaging.connections", () => {
       connectionId: "ac-5",
     });
 
-    expect(order).toEqual(["tx-start", "update", "update", "delete", "tx-end"]);
+    expect(order).toEqual(["tx-start", "lock", "update", "update", "update", "delete", "tx-end"]);
     expect(outboundRows).toEqual([]);
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
   });
@@ -782,6 +786,7 @@ describe("messaging.connections", () => {
     (prisma as unknown as Record<string, unknown>).$transaction = vi.fn(
       async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          $queryRaw: async () => [],
           agentConnection: {
             updateMany: async (args: unknown) => baseUpdateMany(args),
           },
