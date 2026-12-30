@@ -10,6 +10,7 @@ import type {
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
 import {
+  MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RuntimePinError,
   runtimePinProblem,
@@ -1950,6 +1951,8 @@ export function isOpenCodeProvider(provider: string): boolean {
 
 /** All a model library says when nothing answered at the address: no server, no network. */
 const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
+/** All it says when the connection broke in the middle of an answer. */
+const CONNECTION_LOST = /^terminated\.?$/i;
 
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 
@@ -1966,6 +1969,7 @@ function sanitizeProviderError(provider: string, message: string): string {
   if (isOpenCodeProvider(provider) && looksLikeOpenCodeSessionError(sanitized)) {
     return OPENCODE_SESSION_ERROR;
   }
+  if (CONNECTION_LOST.test(sanitized)) return MODEL_CONNECTION_LOST_MESSAGE;
   return NO_CONNECTION.test(sanitized) ? MODEL_UNREACHABLE_MESSAGE : sanitized;
 }
 

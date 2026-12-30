@@ -9675,6 +9675,10 @@ msgstr ""
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
 msgstr ""
