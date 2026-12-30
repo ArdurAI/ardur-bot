@@ -1,5 +1,5 @@
 import { TEAM_REFRESH_MS } from "@ardurbot/core";
-import { Button } from "@ardurbot/ui-web";
+import { Button, Skeleton } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import type { ErrorInfo, ReactNode } from "react";
@@ -219,12 +219,7 @@ function DashboardPanelFrame({ panel, children }: { panel: DashboardPanel; child
 }
 
 function PanelSkeleton() {
-  return (
-    <div
-      aria-busy="true"
-      className="h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none"
-    />
-  );
+  return <Skeleton aria-busy="true" className="h-20 rounded-lg" />;
 }
 
 function PanelError({ retry }: { retry: () => void }) {

@@ -165,7 +165,7 @@ export function WorkspaceGitChanges({
                   <button
                     key={`${label}:${entry.path}`}
                     type="button"
-                    className="block w-full truncate px-2 py-1 text-left font-mono text-xs hover:bg-muted"
+                    className="block w-full truncate px-2 py-1 text-left font-mono text-xs hover:bg-accent"
                     onClick={() => void open(entry.path)}
                   >
                     {entry.path}

@@ -93,6 +93,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Skeleton,
   SlidingPanel,
 } from "@ardurbot/ui-web";
 import { copyText } from "@ardurbot/ui-web/lib/copy-text";
@@ -3944,11 +3945,7 @@ export function ShellPage({
             inert={mobileSidebarOpen}
             className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
           >
-            <Suspense
-              fallback={
-                <div className="m-4 h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-              }
-            >
+            <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
                 key={bootstrapMe?.spaceId}
                 navigation={
@@ -5860,7 +5857,7 @@ const Transcript = memo(function Transcript({
             type="button"
             disabled={loadingOlder}
             onClick={() => void loadOlder()}
-            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground/75 disabled:opacity-50"
+            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground/75 disabled:opacity-50"
           >
             {loadingOlder ? t`Loading…` : t`Load earlier messages`}
           </button>
@@ -6112,7 +6109,7 @@ const QuoteSelectionButton = memo(function QuoteSelectionButton({
       onClick={onQuote}
       style={placement ? { top: placement.top, left: placement.left } : { visibility: "hidden" }}
       className={cn(
-        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-muted",
+        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-accent",
         placement?.above === false ? "translate-y-0" : "-translate-y-full",
       )}
     >

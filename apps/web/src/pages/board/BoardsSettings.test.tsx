@@ -88,6 +88,7 @@ vi.mock("@lingui/core/macro", () => ({
   t: (parts: TemplateStringsArray) => parts.join(""),
 }));
 vi.mock("@ardurbot/ui-web", () => ({
+  Skeleton: (props: ComponentProps<"div">) => <div {...props} />,
   Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
     <button {...props} />
   ),

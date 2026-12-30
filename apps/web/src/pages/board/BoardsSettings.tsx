@@ -20,6 +20,7 @@ import {
   DialogTitle,
   Input,
   NativeSelect,
+  Skeleton,
   Switch,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -233,9 +234,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
     );
   return (
     <div className="space-y-4">
-      {!loaded && !error ? (
-        <div aria-busy="true" className="h-20 animate-pulse rounded-lg bg-muted" />
-      ) : null}
+      {!loaded && !error ? <Skeleton aria-busy="true" className="h-20 rounded-lg" /> : null}
       {error ? (
         <p role="alert">
           <Trans>Could not load</Trans>{" "}
