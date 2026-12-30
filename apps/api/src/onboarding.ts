@@ -293,7 +293,7 @@ export async function chooseFocus(
   await post(deps, target, [
     {
       kind: "text",
-      text: `Got it. ${capitalize(option.summary)}. I’ll see what’s already connected so I don’t make you set something up twice.`,
+      text: `Got it. ${capitalize(option.summary)}.`,
     },
   ]);
 
@@ -334,7 +334,12 @@ export async function chooseFocus(
     ];
   });
   if (!cards.length) {
-    await post(deps, target, [{ kind: "text", text: "What would you like to work on first?" }]);
+    await post(deps, target, [
+      {
+        kind: "text",
+        text: "You can connect apps in Settings, under Integrations. What would you like to work on first?",
+      },
+    ]);
     return;
   }
   const cardNames = cards
