@@ -25,6 +25,7 @@ import {
   delegationBotBinding,
   delegationModelBinding,
   deviceDigest,
+  IsolationError,
   lockDelegationRoot,
   readComparison,
   scopedLookup,
@@ -43,6 +44,17 @@ export class ComparisonError extends Error {}
 const MODEL_CHANGED =
   "The model or computer of a bot changed after this preview. Look at a new preview first.";
 
+/** Somebody may have archived the bot since the window with the choices opened. */
+async function presentBot<T>(query: Prisma.PrismaPromise<T>): Promise<T> {
+  try {
+    return await scopedLookup(query);
+  } catch (error) {
+    if (error instanceof IsolationError)
+      throw new ComparisonError("A bot you chose is no longer there. Choose the bots again.");
+    throw error;
+  }
+}
+
 export type ComparisonDeps = {
   prisma: PrismaClient;
   jobs: JobPublisher;
@@ -56,7 +68,7 @@ export async function comparisonParticipants(
 ) {
   return Promise.all(
     ids.map(async (id) => {
-      const bot = await scopedLookup(
+      const bot = await presentBot(
         deps.prisma.bot.findFirstOrThrow({
           where: { id, ...scope, archivedAt: null },
           include: { computer: true },
@@ -108,7 +120,7 @@ async function queueComparisonRun(
   },
   target: PreparedDelegationTarget,
 ) {
-  const bot = await scopedLookup(
+  const bot = await presentBot(
     tx.bot.findFirstOrThrow({
       where: { id: input.participant.botId, ...scope, archivedAt: null },
       include: { thread: true },

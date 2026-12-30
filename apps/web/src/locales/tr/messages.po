@@ -9956,7 +9956,7 @@ msgid "This folder is not available."
 msgstr ""
 
 #: src/pages/GoalForm.tsx
-msgid "This group already has a goal. Finish or stop it first."
+msgid "This group already has a goal. Stop it, or accept its result when it is done."
 msgstr ""
 
 #: src/pages/Shell.tsx

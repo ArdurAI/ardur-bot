@@ -84,6 +84,12 @@ export function CompareStart({
       if (wasRefused(failure)) {
         setPreview(null);
         setRequest(null);
+        // A bot may be gone or have another model now.
+        const present = await rpc.bots.list().catch(() => null);
+        if (present) {
+          setBots(present);
+          setSelected((current) => current.filter((id) => present.some((bot) => bot.id === id)));
+        }
       }
       setError({
         reason: actionMessage(failure, t`Could not start comparison; review the models and retry.`),
