@@ -127,6 +127,7 @@ import {
   X,
 } from "lucide-react";
 import type { ClipboardEvent, DragEvent, MutableRefObject, RefObject } from "react";
+import { flushSync } from "react-dom";
 import {
   lazy,
   memo,
@@ -1508,12 +1509,12 @@ export function ShellPage({
       expandedHistoryThread.current = page.threadId;
       const scrollElement = messageScroll.current;
       const fromEnd = scrollElement ? scrollElement.scrollHeight - scrollElement.scrollTop : 0;
-      updateSnapshot((prev) => prependThreadMessagePage(prev, page));
-      window.requestAnimationFrame(() => {
-        const element = messageScroll.current;
-        // Some browsers already moved the text themselves, so set the place instead of adding.
-        if (element) element.scrollTop = element.scrollHeight - fromEnd;
-      });
+      // Drawn at once, so that the place is set after the older messages are there, on every
+      // computer, and nobody sees the text jump.
+      flushSync(() => updateSnapshot((prev) => prependThreadMessagePage(prev, page)));
+      const element = messageScroll.current;
+      // Some browsers already moved the text themselves, so set the place instead of adding.
+      if (element) element.scrollTop = element.scrollHeight - fromEnd;
     } finally {
       setLoadingOlder(false);
     }
