@@ -125,3 +125,53 @@ it("returns the result of a command that leaves a program running in the backgro
     await rm(root, { recursive: true, force: true });
   }
 }, 15_000);
+
+it("ends a program left in the background with its computer, and is not kept busy by it", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "command-left-")));
+  try {
+    const sandbox = new DesktopSandboxProvider({ root: path.join(root, "data") });
+    const context = {
+      operationId: "operation-1",
+      traceId: "trace-1",
+      spaceId: "space-1",
+      userId: "user-1",
+      signal: new AbortController().signal,
+    };
+    const start = async (botId: string) => {
+      const computer = await sandbox.provision({ botId, homePath: "unused" }, context);
+      let pid = "";
+      // Nothing is slower to read than a program that writes without end.
+      for await (const event of sandbox.execute(
+        computer,
+        { argv: ["bash", "-c", "yes >&2 & echo $!"], timeoutMs: 10_000 },
+        context,
+      ))
+        if (event.type === "stdout") pid += event.data;
+      return { computer, pid: Number(pid) };
+    };
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const first = await start("bot-1");
+    const second = await start("bot-2");
+    expect([alive(first.pid), alive(second.pid)]).toEqual([true, true]);
+
+    const before = process.cpuUsage();
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const used = process.cpuUsage(before);
+    expect((used.user + used.system) / 1_000).toBeLessThan(500);
+
+    await sandbox.destroy(first.computer, context);
+    await vi.waitFor(() => expect(alive(first.pid)).toBe(false));
+    expect(alive(second.pid)).toBe(true);
+    await sandbox.stop(second.computer, context);
+    await vi.waitFor(() => expect(alive(second.pid)).toBe(false));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 20_000);

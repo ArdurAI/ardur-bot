@@ -16,6 +16,7 @@ import {
 } from "node:fs/promises";
 import type { Socket } from "node:net";
 import path from "node:path";
+import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import type {
   AdapterContext,
@@ -326,6 +327,7 @@ export class DesktopSandboxProvider implements SandboxProvider {
       boundedSandboxCommandTimeoutMs(request.timeoutMs),
       context.signal,
       env,
+      box.home,
     );
     if (result.stdout) yield { type: "stdout", data: result.stdout };
     if (result.stderr) yield { type: "stderr", data: result.stderr };
@@ -512,12 +514,18 @@ export class DesktopSandboxProvider implements SandboxProvider {
 
   async stop(computer: ComputerRef, _context: AdapterContext): Promise<void> {
     const box = this.boxFor(computer);
-    if (box) box.running = false;
+    if (box) {
+      box.running = false;
+      endLeftBehind(box.home);
+    }
   }
 
   async destroy(computer: ComputerRef, _context: AdapterContext): Promise<void> {
     const box = this.boxFor(computer);
-    if (box) this.boxes.delete(box.ref.id);
+    if (box) {
+      this.boxes.delete(box.ref.id);
+      endLeftBehind(box.home);
+    }
     this.boxes.delete(computer.id);
     if (box && this.opts.root && !this.opts.restricted) {
       await writeFile(path.join(box.home, ".stopped"), new Date().toISOString(), "utf8").catch(
@@ -1064,12 +1072,45 @@ function resolveExecuteCwd(requestCwd: string | undefined, home: string) {
 /** How long the output of a finished command may stay open before its result is returned. */
 const BACKGROUND_OUTPUT_GRACE_MS = 1_000;
 
+/** Programs that finished commands left running, by process group, with their computer's folder. */
+const leftBehind = new Map<number, { home: string; env: NodeJS.ProcessEnv }>();
+
+/** End the programs left on one computer or, when this process goes, on every computer. */
+function endLeftBehind(home?: string) {
+  for (const [pid, program] of leftBehind) {
+    if (home !== undefined && program.home !== home) continue;
+    leftBehind.delete(pid);
+    killProcessTree(pid, program.env);
+  }
+}
+
+function endAllLeftBehind() {
+  endLeftBehind();
+}
+
+/**
+ * Read and drop what a program left in the background still writes: with nobody reading, it would
+ * stop at its next line. The pause between two pieces keeps one that writes without end from
+ * taking a processor for itself here.
+ */
+function drain(output: Readable | null) {
+  if (!output) return;
+  output.removeAllListeners("data");
+  output.on("data", () => {
+    output.pause();
+    setTimeout(() => output.resume(), 100).unref();
+  });
+  output.resume();
+  (output as Socket).unref?.();
+}
+
 function runCommand(
   argv: string[],
   cwd: string,
   timeoutMs: number,
   signal: AbortSignal,
   env: NodeJS.ProcessEnv,
+  home: string,
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve) => {
     const notRun = (error: unknown) => ({
@@ -1145,19 +1186,24 @@ function runCommand(
         stderr.push(`Command stopped before completion (${signal ?? "unknown exit"}).`);
       finish({ stdout: stdout.value(), stderr: stderr.value(), code: code ?? 1 });
     };
-    child.on("close", ended);
+    child.on("close", (code, signal) => {
+      if (child.pid) leftBehind.delete(child.pid);
+      ended(code, signal);
+    });
     // A program that the command left in the background, such as a web server, keeps the output
     // open. The command itself is over, so its result does not wait for that program.
     child.on("exit", (code, signal) => {
       clearTimeout(timeout);
       background = setTimeout(() => {
         ended(code, signal);
-        // Keep reading, or the program would stop at its next line of output.
-        for (const output of [child.stdout, child.stderr]) {
-          output?.removeAllListeners("data");
-          output?.resume();
-          (output as Socket | null)?.unref?.();
+        if (child.pid) {
+          leftBehind.set(child.pid, { home, env });
+          // Adding the same listener again would only pile up.
+          process.off("exit", endAllLeftBehind);
+          process.on("exit", endAllLeftBehind);
         }
+        drain(child.stdout);
+        drain(child.stderr);
       }, BACKGROUND_OUTPUT_GRACE_MS);
     });
     if (signal.aborted) abort();
