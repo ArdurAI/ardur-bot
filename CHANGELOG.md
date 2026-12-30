@@ -123,8 +123,10 @@ request numbers are in brackets.
   (#513).
 - The sign-up and sign-in forms keep what you typed when you switch tabs. "Send reset link" works on
   a slow connection instead of saying that recovery is not configured (#515).
-- In Slack, YES, NO and LEAVE answer an open invitation also when a team bot has the conversation
-  (#514).
+- In Slack, YES and NO answer an open invitation, and LEAVE leaves a group chat, also when a team bot
+  has the conversation (#514).
+- Before a bot moves to another computer, the app checks that its files fit. If a file is too large,
+  the bot stays where it is and keeps working. Before, it could lose its computer (#517).
 - A bot knows when another person's bot writes to it, is told not to take orders from it, and can
   answer (#516).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
