@@ -607,6 +607,9 @@ export function OnboardingPage() {
                     </>
                   ) : null}
                 </div>
+                {!isOpenAiCompatible && selected.billing ? (
+                  <p className="mt-4 text-sm text-muted-foreground">{selected.billing}</p>
+                ) : null}
                 {subscriptionSignIn ? (
                   <div className="mt-4">
                     {oauth ? (
