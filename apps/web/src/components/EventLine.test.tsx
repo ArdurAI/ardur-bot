@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 import type { InboundEvent } from "@ardurbot/core";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

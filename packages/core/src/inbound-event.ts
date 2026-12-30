@@ -17,22 +17,38 @@ const SOURCES = {
   "Messaging Event": "messaging",
 } as const;
 
-const EVENT =
-  /(?:^|\n)\[(Inbound Event|GitHub Event|Messaging Event): ([^\]\n]{1,200})\]\n\n[^\n]+\n\n<(untrusted_delivery_payload|github_event_metadata)>\n([\s\S]*)\n<\/\3>$/;
+const FENCES = ["untrusted_delivery_payload", "github_event_metadata"] as const;
+const LABEL = /^\[(Inbound Event|GitHub Event|Messaging Event): ([^\]\n]{1,200})\]$/;
 
 /**
- * Reads back the text that the API writes for an event: the routines' prompts, a label and the
- * fenced data. The bot needs all of it; a person needs one line and a way to look inside.
+ * Reads back the text that the API writes for an event: the routines' prompts, a label, one line
+ * of warning and the fenced data. The bot needs all of it; a person needs one line and a way to
+ * look inside.
+ *
+ * This runs on every message a person writes, so it only searches for fixed text from the end.
+ * The data itself cannot hold the opening fence: the API escapes it or writes it as JSON.
  */
 export function parseInboundEvent(text: string): InboundEvent | null {
-  const match = EVENT.exec(text);
+  const fence = FENCES.find((name) => text.endsWith(`\n</${name}>`));
+  if (!fence) return null;
+  const opening = `\n\n<${fence}>\n`;
+  const opens = text.lastIndexOf(opening);
+  if (opens < 0) return null;
+  const warns = text.lastIndexOf("\n\n", opens - 1);
+  if (warns < 0 || text.slice(warns + 2, opens).includes("\n")) return null;
+  const labels = text.lastIndexOf("\n", warns - 1) + 1;
+  // Longer than any label the API writes.
+  if (warns - labels > 250) return null;
+  const match = LABEL.exec(text.slice(labels, warns));
   if (!match) return null;
-  const [, label, name = "", fence, data = ""] = match;
-  const before = text.slice(0, match.index);
+  const [, label, name = ""] = match;
+  const data = text.slice(opens + opening.length, -`\n</${fence}>`.length);
   return {
     source: SOURCES[label as keyof typeof SOURCES],
     name,
-    routines: [...before.matchAll(/^Run routine "(.*)":$/gm)].map((found) => found[1] ?? ""),
+    routines: [...text.slice(0, labels).matchAll(/^Run routine "(.*)":$/gm)].map(
+      (found) => found[1] ?? "",
+    ),
     details:
       fence === "untrusted_delivery_payload"
         ? data.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&")

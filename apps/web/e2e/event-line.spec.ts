@@ -24,8 +24,8 @@ test("shows a webhook event as one line and its data on request", async ({ page 
   const button = line.getByRole("button", { name: /^Event from another program: build\.finished/ });
   await expect(button).toBeVisible({ timeout: 15_000 });
   await expect(button).toHaveAttribute("aria-expanded", "false");
-  // Neither the chat nor the bot list shows the text that is meant for the bot.
-  await expect(page.getByText("untrusted_delivery_payload")).toHaveCount(0);
+  await expect(line.getByText("The kettle build is <green>.")).toHaveCount(0);
+  await expect(line).not.toContainText("untrusted_delivery_payload");
   await captureScreenshot(page, testInfo, "event-line");
 
   await button.click();

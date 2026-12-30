@@ -36,6 +36,32 @@ describe("parseInboundEvent", () => {
     ).toBeNull();
   });
 
+  it("takes the real event when a routine's prompt quotes another one", () => {
+    const quoted = fenced("Inbound Event: quoted", '{ "old": true }');
+    const text = `Run routine "Tea":\n${quoted}\n\n${fenced("Inbound Event: real", '{ "new": true }')}`;
+    expect(parseInboundEvent(text)).toEqual({
+      source: "webhook",
+      name: "real",
+      routines: ["Tea"],
+      details: '{ "new": true }',
+    });
+  });
+
+  it("stays fast on a long text that only looks like events", () => {
+    const start = "[Inbound Event: a]\n\nb\n\n<untrusted_delivery_payload>\n";
+    const end = "\n</untrusted_delivery_payload>";
+    const began = performance.now();
+    expect(parseInboundEvent(start.repeat(100_000))).toBeNull();
+    expect(parseInboundEvent(`${"\n\n".repeat(2_000_000)}${end}`)).toBeNull();
+    expect(parseInboundEvent(`${"[Inbound Event: ".repeat(300_000)}${end}`)).toBeNull();
+    expect(parseInboundEvent(`${'Run routine "'.repeat(300_000)}\n${start}{}${end}`)).toMatchObject(
+      {
+        routines: [],
+      },
+    );
+    expect(performance.now() - began).toBeLessThan(2_000);
+  });
+
   it("looks only at a single text in the owner's place", () => {
     const blocks = [{ kind: "text" as const, text: fenced("Inbound Event: webhook", "{}") }];
     expect(messageInboundEvent({ role: "user", blocks })).not.toBeNull();
