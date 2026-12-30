@@ -2,6 +2,7 @@
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
 } from "@ardurbot/contracts";
 import type { ReactNode } from "react";
@@ -81,6 +82,7 @@ it.each([
   [COMPUTER_BOOT_FAILED_MESSAGE, "zh-CN", "电脑启动失败", true],
   [COMPUTER_STATES.error, "ru", "Не удалось запустить", false],
   [RUN_STALLED_MESSAGE, "zh-CN", "机器人停止响应。请重试此次运行。", false],
+  [MODEL_UNREACHABLE_MESSAGE, "ru", "Не удалось связаться с моделью.", false],
 ] as const)("translates %s and offers recovery", async (message, locale, translated, boot) => {
   error = message;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
