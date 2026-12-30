@@ -245,7 +245,11 @@ describe("createRepos.listBots", () => {
                 },
               ],
             },
-            { runId: "run-user", blocks: [{ kind: "text", text: "Visible answer" }] },
+            {
+              runId: "run-user",
+              blocks: [{ kind: "text", text: "Visible answer" }],
+              createdAt: new Date("2026-08-19T09:41:00.000Z"),
+            },
           ],
         },
       },
@@ -260,7 +264,11 @@ describe("createRepos.listBots", () => {
     };
 
     await expect(createRepos(prisma as unknown as PrismaClient).listBots(actor)).resolves.toEqual([
-      expect.objectContaining({ preview: "Visible answer" }),
+      expect.objectContaining({
+        preview: "Visible answer",
+        // The time belongs to the message the list shows, not to the hidden ones after it.
+        lastMessageAt: "2026-08-19T09:41:00.000Z",
+      }),
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -388,6 +396,33 @@ describe("createRepos.listBots", () => {
 });
 
 describe("createRepos.listSpaceBotsForSpaces", () => {
+  it("shows the same message as the list of the open space, not the traffic between bots", async () => {
+    const at = (time: string) => new Date(`2026-08-19T${time}:00.000Z`);
+    const text = (value: string) => [{ kind: "text", text: value }];
+    const bot = {
+      ...baseBot,
+      runs: [],
+      thread: {
+        ...baseBot.thread,
+        messages: [
+          { seq: 2, runId: "run-peer", blocks: text("For a bot"), createdAt: at("20:45") },
+          { seq: 1, runId: "run-user", blocks: text("For the owner"), createdAt: at("08:15") },
+        ],
+      },
+    };
+    const repos = createRepos({
+      bot: { findMany: vi.fn(async () => [bot]) },
+      run: { findMany: vi.fn(async () => [{ id: "run-peer" }]) },
+    } as unknown as PrismaClient);
+
+    const shown = expect.objectContaining({
+      preview: "For the owner",
+      lastMessageAt: "2026-08-19T08:15:00.000Z",
+    });
+    await expect(repos.listSpaceBotsForSpaces(actor, ["ws-2"])).resolves.toEqual([shown]);
+    await expect(repos.listBots(actor)).resolves.toEqual([shown]);
+  });
+
   it("loads and maps only the compact cross-space sidebar fields", async () => {
     const findMany = vi.fn(async (_query: { where: unknown; select: Record<string, unknown> }) => [
       {
@@ -403,7 +438,12 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
         parentBotId: null,
         thread: {
           unread: true,
-          messages: [{ blocks: [{ kind: "text", text: "Waiting for a reply" }] }],
+          messages: [
+            {
+              blocks: [{ kind: "text", text: "Waiting for a reply" }],
+              createdAt: new Date("2026-08-19T09:41:00.000Z"),
+            },
+          ],
         },
         runs: [{ status: "running" }],
       },
@@ -423,6 +463,7 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
         unread: true,
         parentBotId: null,
         preview: "Waiting for a reply",
+        lastMessageAt: "2026-08-19T09:41:00.000Z",
         status: "running",
         updatedAt: "2026-08-20T00:00:00.000Z",
       },
