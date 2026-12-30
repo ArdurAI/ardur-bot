@@ -105,6 +105,9 @@ request numbers are in brackets.
   no longer green. After a page reload, a bot that waits for your answer no longer looks busy (#501).
 - "Teach a task" records what you type. Before, only clicks were recorded. When a skill draft
   cannot be saved or tested, the card says so, and a changed draft can be saved again (#505).
+  A recording can be ended without a mouse: Shift+Tab leads to "Stop teaching".
+- In a phone-size window, wide settings controls move below their label instead of covering it
+  (#506).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
 - The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
   (#503).
