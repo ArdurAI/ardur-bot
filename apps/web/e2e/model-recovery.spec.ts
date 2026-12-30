@@ -291,10 +291,10 @@ test("a pin failure opens its provider settings and the bot model control", asyn
   await page.reload();
   const error = page.getByTestId("composer-error");
   await expect(error).toContainText(
-    "This bot is pinned to xAI · Grok 4.6 · high; connect it or change the pin.",
+    "This bot uses xAI · Grok 4.6 · high; connect it or change the model.",
   );
   await captureScreenshot(page, testInfo, "pin-failure-recovery");
-  await error.getByRole("button", { name: "Change pin", exact: true }).click();
+  await error.getByRole("button", { name: "Change model", exact: true }).click();
   await expect(
     page.getByTestId("bot-settings").getByRole("combobox", { name: "Model", exact: true }),
   ).toBeFocused();

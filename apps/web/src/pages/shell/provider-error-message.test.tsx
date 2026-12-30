@@ -321,7 +321,7 @@ it("maps an older record's stored sentence back to its category for rendering", 
     root.render(<ProviderErrorMessage text="" runtimeProblem={problem} />);
   });
   expect(element.textContent).toContain(
-    "Claude Code could not finish this run. Check the runtime or change the pin.",
+    "Claude Code could not finish this run. Check the runtime or change the model.",
   );
   await act(async () => root.unmount());
 });
@@ -341,22 +341,22 @@ it.each([
   [
     "experimental-off",
     "Codex is experimental. Turn on Experimental for Reviewer to use it.",
-    ["Turn on Experimental", "Change pin"],
+    ["Turn on Experimental", "Change model"],
   ],
   [
     "computer-unsupported",
     "Codex runs on the host computer, not in a sandbox. Change Reviewer's computer to use it.",
-    ["Open bot settings", "Change pin"],
+    ["Open bot settings", "Change model"],
   ],
   [
     "destinations-bot",
     "Reviewer's allowed model destinations block this model. Change them in Reviewer's settings.",
-    ["Open bot settings", "Change pin"],
+    ["Open bot settings", "Change model"],
   ],
   [
     "destinations-space",
     "This space's model policy blocks this model. Change it in Settings, under Models.",
-    ["Open Settings", "Change pin"],
+    ["Open Settings", "Change model"],
   ],
 ] as const)(
   "shows the refusal's sentence and one button per action: %s",
@@ -432,7 +432,7 @@ it("keeps an unclassified refusal exactly as an older server wrote it", async ()
   const problem = runtimePinProblem(
     refusalPin(),
     "locality-denied",
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   );
   const onChangeModel = vi.fn();
   await act(async () => {
@@ -441,10 +441,10 @@ it("keeps an unclassified refusal exactly as an older server wrote it", async ()
     );
   });
   expect(element.textContent).toContain(
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   );
   const buttons = [...element.querySelectorAll("button")].map((button) => button.textContent);
-  expect(buttons).toEqual(["Change pin"]);
+  expect(buttons).toEqual(["Change model"]);
   await act(async () => root.unmount());
 });
 

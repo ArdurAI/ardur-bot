@@ -1197,7 +1197,7 @@ describe("HermesRuntime M0 ACP seam", () => {
       [
         "provider-model-missing",
         "model-unavailable",
-        "Hermes's pinned model is unavailable. Change the pin and try again.",
+        "Hermes's model is unavailable. Change the model and try again.",
       ],
     ] as const)(
       "classifies %s as %s without echoing the provider's text",

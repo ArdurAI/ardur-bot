@@ -178,7 +178,9 @@ test("devices shows pairing, listener state and revocable grants", async ({ page
   await settings.getByTestId("settings-nav-general").click();
   await settings.getByTestId("settings-nav-devices").click();
   await expect(
-    settings.getByText("Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."),
+    settings.getByText(
+      "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
+    ),
   ).toBeVisible();
   await expect(settings.getByRole("button", { name: "Pair device", exact: true })).toBeDisabled();
   await captureScreenshot(page, testInfo, "settings-devices-server-disabled");
