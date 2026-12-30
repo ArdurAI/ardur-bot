@@ -7,7 +7,7 @@ import { app, dialog, ipcMain, safeStorage } from "electron";
 import type { BundleFile } from "./files.js";
 import { BUNDLE_MAX_BYTES, readBundleFolder, validateBundleFiles } from "./files.js";
 import { NativePluginStore } from "./plugin-store.js";
-import { refusalReason } from "./refusal.js";
+import { requestError } from "./refusal.js";
 import { ExtensionStore } from "./store.js";
 import { readBundleZip } from "./zip.js";
 
@@ -105,7 +105,7 @@ export function installCustomizationIpc(options: {
         reader.releaseLock();
       }
       const text = Buffer.concat(chunks).toString("utf8");
-      if (!response.ok) throw new Error(refusalReason(response.status, text));
+      if (!response.ok) throw requestError(response.status, text);
       return JSON.parse(text).json;
     };
     const identity = (await request("extensions/context")) as { userId: string; spaceId: string };

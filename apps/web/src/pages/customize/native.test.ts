@@ -29,7 +29,8 @@ it("keeps a reason written for people and drops what the system says", () => {
 });
 
 it("takes the server's reason as it is, and no general fault", () => {
-  const reason = "line 3: expected a name";
+  const reason = "SKILL.md: line 3: expected a name";
+  expect(customizationReason(fromDesktop(`ServerRefusal: ${reason}`))).toBe(reason);
   expect(customizationReason(new ORPCError("BAD_REQUEST", { message: reason }))).toBe(reason);
   expect(
     customizationReason(new ORPCError("INTERNAL_SERVER_ERROR", { message: "Internal error." })),
