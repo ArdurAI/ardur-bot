@@ -8,6 +8,7 @@ import ThreadRoute from "../app/thread";
 import type * as Api from "./api";
 import { rpc, subscribeThread } from "./api";
 import { threadRefreshDelayMs } from "./refresh";
+import { clearSessionToken } from "./session";
 
 const route = vi.hoisted(() => ({
   params: { botId: "first", messageId: undefined as string | undefined },
@@ -69,6 +70,7 @@ vi.mock("./native", () => ({
 vi.mock("./live-notifications", () => ({
   setOpenNotificationThread: vi.fn(async () => {}),
   dismissThreadNotifications: vi.fn(async () => {}),
+  stopLiveNotifications: vi.fn(async () => {}),
 }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("./artifact-open", () => ({}));
@@ -296,4 +298,27 @@ it("does not take away words written while an earlier message is sent", async ()
   await act(async () => field.type("and cake"));
   await act(async () => finish({ kind: "started", runId: "run", taskId: "task" }));
   expect(field.value).toBe("and cake");
+});
+
+it("does not bring a message back after the person signed out", async () => {
+  let fail!: (error: Error) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((_, reject) => {
+          fail = reject;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  await act(async () => root.unmount());
+  await clearSessionToken();
+  await act(async () => fail(new Error("signed out")));
+  root = createRoot(node);
+  await render();
+  expect(field.value).toBe("");
 });

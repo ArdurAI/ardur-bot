@@ -1,6 +1,8 @@
 import type { ComposerSkill } from "./composer-commands.js";
-import { type ComposerMention, mentionChipKey } from "./composer-mentions.js";
-import { forgetChangedSend, type SendAttempt } from "./send-retry.js";
+import type { ComposerMention } from "./composer-mentions.js";
+import { mentionChipKey } from "./composer-mentions.js";
+import type { SendAttempt } from "./send-retry.js";
+import { forgetChangedSend } from "./send-retry.js";
 
 /** What a person has written in a chat and not sent. */
 export interface ComposerDraft {
@@ -21,6 +23,7 @@ const same = (a: ComposerDraft, b: ComposerDraft) => content(a) === content(b);
 export function createComposerDrafts() {
   const drafts = new Map<string, ComposerDraft>();
   const failed = new Map<string, SendAttempt>();
+  let session = 0;
   const open = new Map<string, Set<(draft: ComposerDraft) => void>>();
 
   const store = (key: string, draft: ComposerDraft) => {
@@ -45,26 +48,31 @@ export function createComposerDrafts() {
       store(key, draft);
       setFailedSend(key, forgetChangedSend(failed.get(key) ?? null, draft.mentions));
     },
-    /** A message was not sent. It returns to its chat, ahead of anything written there since. */
-    putBack(key: string, unsent: ComposerDraft) {
-      const since = read(key);
-      replace(key, {
-        text:
-          since.text && unsent.text ? `${unsent.text}\n${since.text}` : unsent.text || since.text,
-        skill: since.skill ?? unsent.skill,
-        mentions: [
-          ...unsent.mentions,
-          ...since.mentions.filter(
-            (mention) =>
-              !unsent.mentions.some((sent) => mentionChipKey(sent) === mentionChipKey(mention)),
-          ),
-        ],
-      });
-    },
-    /** The message of this chat is on its way. */
-    remove(key: string) {
-      failed.delete(key);
+    /**
+     * Takes the message out of its chat to send it. The returned function puts it back when it
+     * was not sent, ahead of anything written there since. After `clear` it does nothing: the
+     * person has signed out, and the next one must not see it.
+     */
+    take(key: string, unsent: ComposerDraft) {
+      const from = session;
       replace(key, empty);
+      return (attempt?: SendAttempt) => {
+        if (from !== session) return;
+        if (attempt) setFailedSend(key, attempt);
+        const since = read(key);
+        replace(key, {
+          text:
+            since.text && unsent.text ? `${unsent.text}\n${since.text}` : unsent.text || since.text,
+          skill: since.skill ?? unsent.skill,
+          mentions: [
+            ...unsent.mentions,
+            ...since.mentions.filter(
+              (mention) =>
+                !unsent.mentions.some((sent) => mentionChipKey(sent) === mentionChipKey(mention)),
+            ),
+          ],
+        });
+      };
     },
     /** Tells the open field of a chat what to show when its draft changes from outside. */
     follow(key: string, show: (draft: ComposerDraft) => void) {
@@ -78,7 +86,9 @@ export function createComposerDrafts() {
     /** Kept after a failed send, so sending the same message again cannot store it twice. */
     failedSend: (key: string): SendAttempt | null => failed.get(key) ?? null,
     setFailedSend,
+    /** The person signed out. */
     clear() {
+      session += 1;
       drafts.clear();
       failed.clear();
     },

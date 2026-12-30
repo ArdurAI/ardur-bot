@@ -6412,16 +6412,13 @@ export const Composer = memo(function Composer({
     if (!canSend || sending || disabled) return;
     if (commands.submitCommand()) return;
     const text = serializeComposerPrompt(draft, selectedSkill, selectedMentions);
-    setDraft("");
+    const mentions = selectedMentions;
+    const putBack = composerDrafts.take(draftKey, { text: draft, skill: selectedSkill, mentions });
     setMentionQuery(null);
     setMarkedMention(null);
     commands.close();
-    setSelectedSkill(null);
-    const mentions = selectedMentions;
-    setSelectedMentions([]);
-    if ((await onSend(text, mentions)) !== false) return;
-    // The person may have opened another chat since; the message waits in its own.
-    composerDrafts.putBack(draftKey, { text: draft, skill: selectedSkill, mentions });
+    // The person may have opened another chat since; the message returns to its own.
+    if ((await onSend(text, mentions)) === false) putBack();
   }
 
   function handleDragEnter(event: DragEvent<HTMLFieldSetElement>) {
