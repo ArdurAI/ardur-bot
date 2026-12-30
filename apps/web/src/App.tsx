@@ -11,12 +11,8 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
-import {
-  heldSessionGate,
-  type SessionGate,
-  sessionGate,
-  sessionRetryDelayMs,
-} from "./lib/session-gate";
+import type { SessionGate } from "./lib/session-gate";
+import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
 
 const IdePage = lazy(() => import("./pages/ide/IdePage"));
