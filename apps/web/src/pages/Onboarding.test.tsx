@@ -342,7 +342,13 @@ it("says whose key a model needs when its name points to somebody else", async (
   const billing = "Uses your OpenRouter API key. Ardur does not pay for model usage.";
   api.me.mockResolvedValue({ needsModel: true });
   api.list.mockResolvedValue([
-    { provider: "openrouter", id: "openai/model", label: "OpenAI: Model", billing, auth: "api-key" },
+    {
+      provider: "openrouter",
+      id: "openai/model",
+      label: "OpenAI: Model",
+      billing,
+      auth: "api-key",
+    },
   ]);
   api.credentials.mockResolvedValue([]);
   await act(async () => root.render(<OnboardingPage />));
