@@ -44,7 +44,6 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   canAddComposerFolder,
-  clampMentionHighlightIndex,
   composerSkills,
   coordinationBlock,
   cronFromPreset,
@@ -3423,11 +3422,13 @@ export function ShellPage({
               >
                 +
               </PopoverTrigger>
-              {/* Unmount with the state change so the panel it opens never coexists with the menu. */}
+              {/* Unmount with the state change so the panel it opens never coexists with the menu.
+                  The width is set here because the picker loads later: a frame that grows after it
+                  was placed can reach past the edge of a phone. */}
               {createMenuOpen ? (
                 <PopoverContent
                   align="end"
-                  className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
+                  className="app-no-drag w-[min(320px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 data-closed:animate-none"
                 >
                   <Suspense fallback={null}>
                     <BotCreatePicker
@@ -6216,7 +6217,9 @@ export const Composer = memo(function Composer({
   const { t } = useLingui();
   const [draft, setDraft] = useState("");
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-  const [mentionHighlightIndex, setMentionHighlightIndex] = useState(0);
+  // The entry itself and not its place, because the list is loaded again while it is open.
+  const [markedMention, setMarkedMention] = useState<string | null>(null);
+  const mentionPointer = useRef<{ x: number; y: number } | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(null);
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -6310,7 +6313,7 @@ export const Composer = memo(function Composer({
   function insertMention(mention: ComposerMention) {
     setDraft((current) => current.replace(/@([\w-]*)$/, ""));
     setMentionQuery(null);
-    setMentionHighlightIndex(0);
+    setMarkedMention(null);
     setSelectedMentions((current) =>
       current.some((selected) => mentionChipKey(selected) === mentionChipKey(mention))
         ? current
@@ -6365,12 +6368,13 @@ export const Composer = memo(function Composer({
   }, [mentionQuery, mentionTargets]);
 
   useEffect(() => {
-    setMentionHighlightIndex(0);
-  }, [mentionQuery, mentionOptions]);
+    setMarkedMention(null);
+    mentionPointer.current = null;
+  }, [mentionQuery]);
 
-  const activeMentionIndex = clampMentionHighlightIndex(
-    mentionHighlightIndex,
-    mentionOptions.length,
+  const activeMentionIndex = Math.max(
+    0,
+    mentionOptions.findIndex((mention) => mentionChipKey(mention) === markedMention),
   );
   const mentionPickerOpen = mentionOptions.length > 0;
   const activeMentionOptionId = mentionPickerOpen
@@ -6389,7 +6393,7 @@ export const Composer = memo(function Composer({
     const text = serializeComposerPrompt(draft, selectedSkill, selectedMentions);
     setDraft("");
     setMentionQuery(null);
-    setMentionHighlightIndex(0);
+    setMarkedMention(null);
     commands.close();
     setSelectedSkill(null);
     const mentions = selectedMentions;
@@ -6598,7 +6602,7 @@ export const Composer = memo(function Composer({
           role="listbox"
           aria-label={t`Mentions`}
           data-testid="mention-picker"
-          className="mb-2 overflow-hidden rounded-[14px] border border-border bg-muted"
+          className="mb-2 max-h-[min(18rem,max(4rem,calc(100dvh-17rem)))] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-muted"
         >
           {mentionOptions.map((mention, index) => {
             const optionId = `${mentionListboxId}-option-${index}`;
@@ -6615,8 +6619,15 @@ export const Composer = memo(function Composer({
                 onClick={() => insertMention(mention)}
                 // Only a pointer that actually moves may take the keyboard highlight: a
                 // layout shift can open the picker under a parked cursor, and mouseenter
-                // would otherwise steal the highlight and complete the wrong mention.
-                onMouseMove={() => setMentionHighlightIndex(index)}
+                // would otherwise steal the highlight and complete the wrong mention. Safari
+                // also reports a move when the list scrolls under a resting pointer.
+                onMouseMove={(event) => {
+                  const last = mentionPointer.current;
+                  mentionPointer.current = { x: event.screenX, y: event.screenY };
+                  if (last && (last.x !== event.screenX || last.y !== event.screenY)) {
+                    setMarkedMention(mentionChipKey(mention));
+                  }
+                }}
                 className={`flex w-full items-start gap-3 px-4 py-2.5 text-start hover:bg-accent ${
                   highlighted ? "bg-accent" : ""
                 }`}
@@ -6797,13 +6808,17 @@ export const Composer = memo(function Composer({
               }
               if (action.type === "move") {
                 event.preventDefault();
-                setMentionHighlightIndex(action.index);
+                const mention = mentionOptions[action.index];
+                if (mention) setMarkedMention(mentionChipKey(mention));
+                document
+                  .getElementById(`${mentionListboxId}-option-${action.index}`)
+                  ?.scrollIntoView({ block: "nearest" });
                 return;
               }
               if (action.type === "dismiss") {
                 event.preventDefault();
                 setMentionQuery(null);
-                setMentionHighlightIndex(0);
+                setMarkedMention(null);
                 return;
               }
               if (action.type === "send") {

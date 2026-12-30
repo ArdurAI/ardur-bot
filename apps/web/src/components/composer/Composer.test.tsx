@@ -86,6 +86,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+/** Draws the mounted message field again, with what `extra` holds by then. */
+let redraw: () => Promise<void>;
+
 async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -131,7 +134,8 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
       />
     );
   }
-  await act(async () => root.render(<Harness />));
+  redraw = () => act(async () => root.render(<Harness />));
+  await redraw();
   cleanups.push(async () => {
     await act(async () => root.unmount());
     host.remove();
@@ -457,10 +461,20 @@ describe("composer controls", () => {
     expect(document.querySelector('[data-testid="mention-chip"]')?.textContent).toContain(
       "Researcher",
     );
-    // Actually moving the pointer onto the second option still highlights it.
+    // The arrow keys keep the marked entry in view, because the list scrolls.
     await type("@Res");
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    await key(document.querySelector("textarea")!, "ArrowDown");
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([options()[1]]);
+    await key(document.querySelector("textarea")!, "ArrowUp");
+    // Actually moving the pointer onto the second option still highlights it.
     await act(async () => {
-      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 80 }));
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 80 }));
+    });
+    expect(options()[0]?.getAttribute("aria-selected")).toBe("true");
+    await act(async () => {
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 81 }));
     });
     expect(options()[1]?.getAttribute("aria-selected")).toBe("true");
     await key(document.querySelector("textarea")!, "Tab");
@@ -469,6 +483,30 @@ describe("composer controls", () => {
         chip.getAttribute("aria-label"),
       ),
     ).toEqual(["Remove mention Researcher", "Remove mention Research Writer"]);
+  });
+  it("keeps the marked mention when the list is loaded again", async () => {
+    const extra: Partial<ComponentProps<typeof Composer>> = {
+      mentionTargets: [
+        { kind: "bot", id: "researcher", name: "Researcher" },
+        { kind: "bot", id: "writer", name: "Research Writer" },
+      ],
+    };
+    await mount(extra);
+    await type("@Res");
+    await key(document.querySelector("textarea")!, "ArrowDown");
+    extra.mentionTargets = [
+      { kind: "bot", id: "reserve", name: "Reserve" },
+      { kind: "bot", id: "researcher", name: "Researcher" },
+      { kind: "bot", id: "writer", name: "Research Writer" },
+    ];
+    await redraw();
+    expect(
+      document.querySelectorAll('[data-testid="mention-picker"] [role="option"]'),
+    ).toHaveLength(3);
+    await key(document.querySelector("textarea")!, "Enter");
+    expect(document.querySelector('[data-testid="mention-chip"]')?.textContent).toContain(
+      "Research Writer",
+    );
   });
   it("has a reduced-motion rule for menu and drag animations", () => {
     const css = readFileSync(path.join(import.meta.dirname, "composer.css"), "utf8");

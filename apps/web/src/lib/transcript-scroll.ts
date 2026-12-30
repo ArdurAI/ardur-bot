@@ -25,9 +25,14 @@ export function transcriptSize(element: Pick<HTMLElement, "clientWidth" | "clien
 
 type PressedTranscript = Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientWidth">;
 
-export function transcriptPress(element: PressedTranscript, following: boolean) {
-  const { scrollTop, scrollHeight, clientWidth } = element;
-  return { scrollTop, scrollHeight, clientWidth, following };
+/** A press at the very end counts as following: the last one may have stopped it by selecting text. */
+export function transcriptPress(
+  element: PressedTranscript & Pick<HTMLElement, "clientHeight">,
+  following: boolean,
+) {
+  const { scrollTop, scrollHeight, clientWidth, clientHeight } = element;
+  const atEnd = scrollHeight - scrollTop - clientHeight < 3;
+  return { scrollTop, scrollHeight, clientWidth, following: following || atEnd };
 }
 
 /**
