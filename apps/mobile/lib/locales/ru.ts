@@ -303,7 +303,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load memory. Try again.": "Не удалось загрузить память. Повторите попытку.",
   "Could not load observations.": "Не удалось загрузить наблюдения.",
   "Could not load the last check.": "Не удалось загрузить последнюю проверку.",
-  "Could not run routine": "Не удалось запустить задачу",
+  "Could not run routine": "Не удалось запустить регулярную задачу",
   "Could not save memory": "Не удалось сохранить память",
   "Could not start a new chat": "Не удалось начать новый чат",
   "Delivered to {peer}": "Доставлено для {peer}",
@@ -416,7 +416,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "things this week": "за эту неделю",
   tokens: "токены",
   "Response completions": "Завершение ответа",
-  Routines: "Задачи",
+  Routines: "Регулярные задачи",
   "Approvals needed": "Требуется разрешение",
   "Dispatch messages": "Сообщения Dispatch",
   "Could not update notifications. Check permissions and try again.":
@@ -564,7 +564,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Add thumbs-up": "Поставить отметку «Нравится»",
   "Add Treg": "Добавить Treg",
   "Agent messages": "Сообщения агента",
-  "Alerts from routines": "Уведомления от задач",
+  "Alerts from routines": "Уведомления от регулярных задач",
   "Allowed once": "Разрешено один раз",
   "Allow once": "Разрешить один раз",
   "Already have an account?": "У вас уже есть аккаунт?",
@@ -664,7 +664,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load group": "Не удалось загрузить группу",
   "Could not load integrations": "Не удалось загрузить интеграции",
   "Could not load model settings": "Не удалось загрузить настройки модели.",
-  "Could not load routine": "Не удалось загрузить программу",
+  "Could not load routine": "Не удалось загрузить регулярную задачу",
   "Could not load the desktop. This device cannot reach the screen URL.":
     "Не удалось загрузить рабочий стол. Это устройство не может получить доступ к URL-адресу экрана.",
   "Could not load this file.": "Не удалось загрузить этот файл.",
@@ -772,7 +772,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "С изученными навыками будет то же самое; сохранённые навыки будут выключены.",
   "Skills you taught it are deleted.": "Навыки, которым вы его обучили, будут удалены.",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
-    "Его диалог, файлы и задачи будут удалены навсегда. Что сделать с его памятью?",
+    "Его диалог, файлы и регулярные задачи будут удалены навсегда. Что сделать с его памятью?",
   "It could not be opened. Try again from the sidebar.":
     "Не удалось открыть. Повторите попытку из боковой панели.",
   "Jump to latest": "Перейти к последнему",
@@ -883,8 +883,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Resume notifications": "Возобновить уведомления",
   "Return to inbox": "Вернуться во входящие",
   Robot: "Робот",
-  Routine: "Задача",
-  "Routine link is incomplete": "Ссылка на задачу неполная",
+  Routine: "Регулярная задача",
+  "Routine link is incomplete": "Ссылка на регулярную задачу неполная",
   Running: "Выполняется",
   Save: "Сохранить",
   "Saved.": "Сохранено.",
@@ -892,7 +892,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Scheduled tasks": "Запланированные задачи",
   Search: "Поиск",
   "Search apps": "Поиск приложений",
-  "Search conversations, files, and routines": "Поиск диалогов, файлов и задач",
+  "Search conversations, files, and routines": "Поиск диалогов, файлов и регулярных задач",
   Searching: "Поиск",
   "Searching…": "Поиск…",
   "Section name": "Название раздела",
@@ -941,7 +941,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "The server changed while starting the request": "Сервер изменился при запуске запроса",
   "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.":
     "Это навсегда удалит аккаунт, ботов, диалоги, память, файлы и сохранённые подключения. Отменить это действие нельзя.",
-  "This routine no longer exists": "Эта задача больше не существует",
+  "This routine no longer exists": "Эта регулярная задача больше не существует",
   Thread: "Диалог",
   Title: "Заголовок",
   "Try again.": "Попробуйте еще раз.",
@@ -1053,7 +1053,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "this model": "эта модель",
   "This removes the empty space for everyone.": "Это удалит пустое пространство для всех.",
   "This removes every message and stops current work. The bot, computer, memory, and routines are kept.":
-    "Это удалит все сообщения и остановит текущую работу. Бот, компьютер, память и задачи сохранятся.",
+    "Это удалит все сообщения и остановит текущую работу. Бот, компьютер, память и регулярные задачи сохранятся.",
   "This subscription sign-in is not available in Ardur yet. Use a deployment credential or choose another provider.":
     "Вход по этой подписке пока недоступен в Ardur. Используйте учётные данные развёртывания или выберите другого провайдера.",
   "Tool sources": "Источники инструментов",

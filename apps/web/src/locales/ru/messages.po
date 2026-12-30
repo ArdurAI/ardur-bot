@@ -671,7 +671,7 @@ msgstr "Добавьте расписание, вебхук, GitHub или тр�
 
 #: src/pages/RoutineEditor.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger to run this routine."
-msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения для запуска этой задачи."
+msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения для запуска этой регулярной задачи."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Add a server name."
@@ -759,7 +759,7 @@ msgstr "Добавьте URL сервера"
 
 #: src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
-msgstr "Добавить в задачу"
+msgstr "Добавить в регулярную задачу"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Add Treg"
@@ -1358,7 +1358,7 @@ msgstr "Доступно"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Available after the routine is saved"
-msgstr "Доступно после сохранения задачи"
+msgstr "Доступно после сохранения регулярной задачи"
 
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/settings-sections.ts
@@ -2960,7 +2960,7 @@ msgstr "Не удалось удалить сервер MCP."
 
 #: src/pages/shell/dialogs.tsx
 msgid "Could not delete routine"
-msgstr "Не удалось удалить задачу"
+msgstr "Не удалось удалить регулярную задачу"
 
 #: src/pages/KnowledgeSection.tsx
 msgid "Could not delete skill"
@@ -3320,7 +3320,7 @@ msgstr "Не удалось отменить соединение"
 
 #: src/pages/Shell.tsx
 msgid "Could not run routine"
-msgstr "Не удалось запустить задачу"
+msgstr "Не удалось запустить регулярную задачу"
 
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/KnowledgeSection.tsx
@@ -3378,7 +3378,7 @@ msgstr ""
 
 #: src/pages/Shell.tsx
 msgid "Could not save routine"
-msgstr "Не удалось сохранить задачу"
+msgstr "Не удалось сохранить регулярную задачу"
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not save rule"
@@ -3658,7 +3658,7 @@ msgstr "Создать новое пространство"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Create Routine"
-msgstr "Создать задачу"
+msgstr "Создать регулярную задачу"
 
 #: src/components/AskCard.tsx
 #: src/pages/shell/dialogs.tsx
@@ -5420,7 +5420,7 @@ msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
-msgstr "Его диалог, файлы и задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
+msgstr "Его диалог, файлы и регулярные задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Jev needs a TypeSafe API key."
@@ -6377,7 +6377,7 @@ msgstr "Назовите эту группу"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Name this routine"
-msgstr "Назовите эту задачу"
+msgstr "Назовите эту регулярную задачу"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Namespace"
@@ -6681,7 +6681,7 @@ msgstr "Проверяющая модель ещё не выбрана."
 #: src/components/composer/RoutinesPanel.tsx
 #: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
-msgstr "Пока нет рутин; рутина запускает этого бота по расписанию или при наступлении события."
+msgstr "Пока нет регулярных задач; регулярная задача запускает этого бота по расписанию или при наступлении события."
 
 #: src/pages/RoutineEditor.tsx
 #: src/pages/RoutineHistory.tsx
@@ -8339,14 +8339,14 @@ msgstr "Направлено по умолчанию"
 #: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Routine"
-msgstr "Задача"
+msgstr "Регулярная задача"
 
 #: src/pages/dashboard/panels.ts
 #: src/pages/RoutineEditor.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/workspace/view-registry.ts
 msgid "Routines"
-msgstr "Задачи"
+msgstr "Регулярные задачи"
 
 #: src/pages/MemoryHistory.tsx
 msgid "Run"
@@ -10761,7 +10761,7 @@ msgstr "Какой результат вы продемонстрируете?"
 
 #: src/pages/RoutineEditor.tsx
 msgid "What should this routine do each time it runs?"
-msgstr "Что должна делать эта задача при каждом запуске?"
+msgstr "Что должна делать эта регулярная задача при каждом запуске?"
 
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/settings-sections.ts
