@@ -20,7 +20,7 @@ import { desktopBridge } from "../../lib/desktop";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import { ConfigureExtension } from "./ConfigureExtension";
-import { EmptyList, ListSection, PageError, RowMenu } from "./CustomizeControls";
+import { EmptyList, ListSection, LoadingList, PageError, RowMenu } from "./CustomizeControls";
 import { ensureCustomizationHost } from "./native";
 
 export default function ExtensionsPage({
@@ -29,7 +29,7 @@ export default function ExtensionsPage({
 }: Partial<Pick<SettingsPageProps, "navigate" | "onBusyChange">>) {
   const { t } = useLingui();
   const bridge = desktopBridge()?.customization;
-  const [items, setItems] = useState<DesktopExtension[]>([]);
+  const [items, setItems] = useState<DesktopExtension[] | null>(null);
   const [preview, setPreview] = useState<ExtensionPreview | null>(null);
   const [configuring, setConfiguring] = useState<DesktopExtension | null>(null);
   const [catalog, setCatalog] = useState<IntegrationDescriptor[] | null>(null);
@@ -123,37 +123,41 @@ export default function ExtensionsPage({
         </div>
       </div>
       {failed ? <PageError retry={() => void refresh()} /> : null}
-      <ListSection title={t`Installed on your computer`} count={items.length}>
-        {items.length ? (
-          items.map((item) => (
-            <div key={item.id} className="flex items-center gap-3 py-3">
-              <Blocks className="size-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{item.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+      {items ? (
+        <ListSection title={t`Installed on your computer`} count={items.length}>
+          {items.length ? (
+            items.map((item) => (
+              <div key={item.id} className="flex items-center gap-3 py-3">
+                <Blocks className="size-5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{item.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || item.state !== "installed"}
+                  onClick={() => setConfiguring(item)}
+                >{t`Configure`}</Button>
+                <RowMenu
+                  name={item.name}
+                  disabled={busy}
+                  actions={[
+                    {
+                      label: t`Uninstall`,
+                      action: () => void action(() => bridge.uninstall(selectedSpaceId(), item.id)),
+                    },
+                  ]}
+                />
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy || item.state !== "installed"}
-                onClick={() => setConfiguring(item)}
-              >{t`Configure`}</Button>
-              <RowMenu
-                name={item.name}
-                disabled={busy}
-                actions={[
-                  {
-                    label: t`Uninstall`,
-                    action: () => void action(() => bridge.uninstall(selectedSpaceId(), item.id)),
-                  },
-                ]}
-              />
-            </div>
-          ))
-        ) : (
-          <EmptyList />
-        )}
-      </ListSection>
+            ))
+          ) : (
+            <EmptyList />
+          )}
+        </ListSection>
+      ) : failed ? null : (
+        <LoadingList />
+      )}
       <Button
         className="self-start"
         variant="ghost"

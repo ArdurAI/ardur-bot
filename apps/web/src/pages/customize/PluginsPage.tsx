@@ -24,6 +24,7 @@ import {
   EmptyList,
   filterAndSort,
   ListSection,
+  LoadingList,
   PageError,
   RowMenu,
   readableDate,
@@ -221,7 +222,11 @@ export default function PluginsPage({
           retry={() => void refresh().catch(() => setFailed({}))}
         />
       ) : null}
-      {tab === "yours" ? (
+      {!catalog ? (
+        failed ? null : (
+          <LoadingList />
+        )
+      ) : tab === "yours" ? (
         groups.map((group) => {
           const entries = rows.filter((row) => row.source === group.source);
           return (
