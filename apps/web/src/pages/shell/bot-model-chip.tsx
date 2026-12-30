@@ -240,7 +240,7 @@ export function BotModelChip({
         <Button
           variant="ghost"
           size="xs"
-          className={`app-no-drag min-w-0 shrink overflow-hidden font-normal ${model.unavailable ? "text-warning" : "text-muted-foreground"}`}
+          className={`app-no-drag min-w-0 shrink font-normal ${model.unavailable ? "text-warning" : "text-muted-foreground"}`}
           aria-label={
             pinUnknown
               ? t`Next run`
@@ -250,12 +250,14 @@ export function BotModelChip({
           }
           onClick={onClick}
         >
-          <span className="truncate">{label}</span>
-          {display === "change" && model.isDefault ? (
-            <span className="text-muted-foreground/70">
-              <Trans>default</Trans>
-            </span>
-          ) : null}
+          <span className="truncate">
+            {label}
+            {display === "change" && model.isDefault ? (
+              <span className="ms-1 text-muted-foreground/70">
+                <Trans>default</Trans>
+              </span>
+            ) : null}
+          </span>
         </Button>
       ) : (
         <span
