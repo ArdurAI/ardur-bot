@@ -105,6 +105,7 @@ describe("computerUpdateAttentionMessage", () => {
       "engine-unreachable": "unreachable-copy",
       "too-large": "large-copy",
       "save-failed": "save-copy",
+      "destination-unreachable": "destination-copy",
     },
   };
   it.each(ComputerWorkspaceSaveFailureReasonSchema.options)(

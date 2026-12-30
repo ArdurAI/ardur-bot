@@ -7,6 +7,7 @@ import {
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
+import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import { ComputerDestinationError } from "./computer-destination.js";
@@ -204,11 +205,20 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
         ? error.detail
         : error instanceof MissingComputerProviderError || error instanceof ComputerDestinationError
           ? error.message
-          : undefined;
+          : engineStoppedAnswering(error)
+            ? "destination-unreachable"
+            : undefined;
     await finishUpdate(deps.prisma, updateId, update.computerId, "failed", failureReason);
   } finally {
     clearInterval(heartbeat);
   }
+}
+
+/** A failed start is joined by its failed clean-up when the engine is gone. */
+function engineStoppedAnswering(error: unknown): boolean {
+  if (error instanceof AggregateError) return error.errors.some(engineStoppedAnswering);
+  const reason = engineFailureReason(error);
+  return reason === "timed-out" || reason === "not-reachable" || reason === "engine-not-running";
 }
 
 async function finishUpdate(

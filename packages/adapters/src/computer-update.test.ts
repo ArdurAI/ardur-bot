@@ -273,6 +273,18 @@ describe("background computer maintenance", () => {
     await performComputerUpdate(deps, row.id);
     expect(replacement).toHaveBeenCalledOnce();
   });
+  it("says that the engine stopped answering, without the provider's own words", async () => {
+    const { row, deps } = fixture();
+    replacement.mockRejectedValueOnce(
+      new AggregateError(
+        [new Error("timed-out"), new Error("provider-private-detail")],
+        "Computer provisioning failed and its sandbox could not be rolled back",
+      ),
+    );
+    await performComputerUpdate(deps, row.id);
+    expect(row).toMatchObject({ status: "failed", failureReason: "destination-unreachable" });
+    expect(JSON.stringify(row)).not.toContain("provider-private-detail");
+  });
   it("records the missing-engine sentence as the failure reason the progress UI shows", async () => {
     const { row, deps } = fixture();
     replacement.mockRejectedValueOnce(new MissingComputerProviderError("e2b"));

@@ -107,6 +107,7 @@ describe("mobile i18n", () => {
         "The computer's engine could not be reached to save its workspace.",
         "The workspace is too large to save.",
         "The workspace could not be saved.",
+        "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
       ]) {
         expect(t(message).trim()).toBeTruthy();
         expect(t(message)).not.toBe(message);

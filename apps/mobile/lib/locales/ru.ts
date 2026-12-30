@@ -494,6 +494,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Компьютер или его рабочее пространство не найдено.",
   "The computer's engine could not be reached to save its workspace.":
     "Движок компьютера недоступен, поэтому сохранить его рабочее пространство не удалось.",
+  "The computer's engine could not be reached. When it is back, recover the last saved workspace.":
+    "Движок компьютера недоступен. Когда он снова заработает, восстановите последнее сохранённое рабочее пространство.",
   "The workspace is too large to save.": "Рабочее пространство слишком велико для сохранения.",
   "The workspace could not be saved.": "Не удалось сохранить рабочее пространство.",
   "Release computer": "Освободить компьютер",
