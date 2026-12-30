@@ -61,14 +61,19 @@ export function runAppShortcut(
 export function applicationMenuTemplate(
   platform: NodeJS.Platform,
   server: {
-    localSettings: MenuItemConstructorOptions;
     changeServer: MenuItemConstructorOptions;
-    stopStack: MenuItemConstructorOptions;
+    /** Only for a home that runs in Docker; the app's own services stop when the app quits. */
+    docker?: { settings: MenuItemConstructorOptions; stop: MenuItemConstructorOptions };
   },
   run: (id: AppShortcutId) => void,
 ): MenuItemConstructorOptions[] {
   const item = (id: AppShortcutId) => appShortcutMenuItem(id, platform, run);
-  const settings = [item("settings"), server.localSettings, server.changeServer, server.stopStack];
+  const settings = [
+    item("settings"),
+    ...(server.docker ? [server.docker.settings] : []),
+    server.changeServer,
+    ...(server.docker ? [server.docker.stop] : []),
+  ];
   const app: MenuItemConstructorOptions[] = [
     { role: "editMenu" },
     { label: "View", submenu: [item("toggleSidebar")] },

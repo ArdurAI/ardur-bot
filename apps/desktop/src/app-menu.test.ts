@@ -13,13 +13,15 @@ import {
 } from "./app-menu.js";
 
 const server = {
-  localSettings: { id: "local-server-settings", label: "Local Server Settings…" },
   changeServer: {
     id: "change-ardurbot-server",
     label: "Change Ardur Server…",
     accelerator: "CmdOrCtrl+Shift+K",
   },
-  stopStack: { id: "stop-local-stack", label: "Stop Local Stack" },
+  docker: {
+    settings: { id: "local-server-settings", label: "Local Server Settings…" },
+    stop: { id: "stop-local-stack", label: "Stop Local Stack" },
+  },
 };
 
 /** Accelerators Electron gives the roles this menu uses. */
@@ -110,6 +112,18 @@ describe("desktop application menu", () => {
       "separator",
       "quit",
     ]);
+  });
+
+  it("offers the Docker entries only for a home that runs in Docker", () => {
+    const { changeServer } = server;
+    for (const platform of ["darwin", "win32", "linux"] as const) {
+      const ids = items(applicationMenuTemplate(platform, { changeServer }, vi.fn())).map(
+        (item) => item.id,
+      );
+      expect(ids).toContain("change-ardurbot-server");
+      expect(ids).not.toContain("local-server-settings");
+      expect(ids).not.toContain("stop-local-stack");
+    }
   });
 
   it("runs a menu shortcut in the app window unless another Ardur window has focus", () => {
