@@ -90,7 +90,7 @@ const state = vi.hoisted(
       bootstrapBotId?: string;
       bootstrapGate?: Promise<void>;
       bootstrapThread?: ThreadSnapshot;
-      duplicateError?: unknown;
+      chatListError?: unknown;
       takeoverRejections: number;
       takeoverFailures: number;
       terminalAvailable: boolean;
@@ -166,6 +166,10 @@ vi.mock("../lib/rpc", () => {
     };
     return () => Promise.resolve(call());
   };
+  const chatListCall = async (name: string) => {
+    state.calls.push(name);
+    if (state.chatListError) throw state.chatListError;
+  };
   return {
     rpc: {
       bootstrap: async () => {
@@ -207,10 +211,9 @@ vi.mock("../lib/rpc", () => {
         };
       },
       bots: {
-        duplicate: async () => {
-          state.calls.push("bots.duplicate");
-          throw state.duplicateError;
-        },
+        duplicate: async () => chatListCall("bots.duplicate"),
+        update: async () => chatListCall("bots.update"),
+        archive: async () => chatListCall("bots.archive"),
       },
       spaces: {
         list: async () => ({
@@ -247,7 +250,7 @@ vi.mock("../lib/rpc", () => {
         },
         messages: record("threads.messages"),
         markRead: record("threads.markRead"),
-        markUnread: record("threads.markUnread"),
+        markUnread: async () => chatListCall("threads.markUnread"),
         send: record("threads.send"),
         stop: record("threads.stop"),
         answer: record("threads.answer"),
@@ -496,6 +499,7 @@ vi.mock("../components/PreferencesProvider", () => ({
   }),
 }));
 
+import { ORPCError } from "@orpc/client";
 import { rpc } from "../lib/rpc";
 import { ShellPage } from "./Shell";
 import * as workspaceFileSessions from "./workspace/file-sessions";
@@ -512,7 +516,7 @@ let savedLayouts: Map<string, string>;
 let narrowWindow = false;
 
 beforeEach(() => {
-  state.duplicateError = undefined;
+  state.chatListError = undefined;
   savedLayouts = new Map();
   narrowWindow = false;
   Object.defineProperty(window, "localStorage", {
@@ -705,6 +709,21 @@ const overlayTab = (label: string) =>
 const click = (element: Element | undefined | null) => {
   if (element) (element as HTMLElement).click();
 };
+
+const chatListError = () =>
+  host.querySelector('[data-testid="chat-list-error"]')?.textContent ?? undefined;
+async function chooseInChatMenu(label: string) {
+  const item = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+  await until(() => item() === undefined);
+  host
+    .querySelector('[data-roster-bot-id="bot-2"]')!
+    .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  await until(() => item() !== undefined);
+  click(item());
+}
 
 /** The 60-second keep-alive interval, if the shell currently holds one. */
 const heartbeatInterval = () =>
@@ -2223,23 +2242,30 @@ it.each([
     message: "private diagnostic",
     expected: "Could not save. Try again.",
   },
-])("shows a refused Duplicate instead of dropping its rejection: $code", async (error) => {
-  state.duplicateError = error;
+])("says in the chat list why Duplicate failed: $code", async ({ code, message, expected }) => {
+  state.chatListError = new ORPCError(code, { message });
   await renderShell("/app/bot-1");
-  const target = host.querySelector('[data-roster-bot-id="bot-1"]')!;
-  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-  await until(() => document.querySelector('[role="menuitem"]') !== null);
-  const duplicate = [...document.querySelectorAll('[role="menuitem"]')].find(
-    (item) => item.textContent?.trim() === "Duplicate",
-  );
-  expect(duplicate).toBeDefined();
-  click(duplicate);
-  await until(
-    () =>
-      host
-        .querySelector('[data-testid="composer-error"]')
-        ?.textContent?.includes(error.expected) === true,
-  );
+  await chooseInChatMenu("Duplicate");
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe(expected);
   expect(state.calls.filter((name) => name === "bots.duplicate")).toHaveLength(1);
   expect(host.textContent).not.toContain("private diagnostic");
+});
+
+it.each([
+  ["Pin", "bots.update"],
+  ["Mark as Unread", "threads.markUnread"],
+  ["Archive", "bots.archive"],
+])("says in the chat list when %s could not be saved", async (label, call) => {
+  state.chatListError = new TypeError("Failed to fetch");
+  await renderShell("/app/bot-1");
+  await chooseInChatMenu(label);
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe("Could not save. Try again.");
+  expect(state.calls).toContain(call);
+
+  // The next change that works takes the message away.
+  state.chatListError = undefined;
+  await chooseInChatMenu(label);
+  await until(() => chatListError() === undefined);
 });

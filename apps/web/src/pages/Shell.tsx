@@ -65,7 +65,6 @@ import {
   reorderBotTo,
   resolveComposerSendPlan,
   resolveMentionPickerKey,
-  rpcErrorMessage,
   runThreadSubscription,
   searchHitThreadTarget,
   sendAttempt,
@@ -568,6 +567,7 @@ export function ShellPage({
   >({});
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [chatListError, setChatListError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [panel, setPanelUnchecked] = useState<Panel>(null);
@@ -2008,6 +2008,21 @@ export function ShellPage({
     },
     [bootstrapMe?.spaceId, navigate],
   );
+  const chatListFailed = useCallback(
+    (error: unknown) =>
+      setChatListError(runSettingsMessage(actionMessage(error, t`Could not save. Try again.`))),
+    [t],
+  );
+  const changeChatList = (
+    request: Promise<unknown>,
+    changed: () => unknown = () => refreshBots(),
+  ) => {
+    setChatListError(null);
+    // Only the change itself is reported. A list that could not be read again did not undo it.
+    void request.then(async () => {
+      await Promise.resolve(changed()).catch(() => undefined);
+    }, chatListFailed);
+  };
   const flushBotOrder = useCallback(async () => {
     if (savingBotOrderRef.current) return;
     savingBotOrderRef.current = true;
@@ -2017,10 +2032,12 @@ export function ShellPage({
         pendingBotOrderRef.current = null;
         try {
           await rpc.bots.reorder({ botIds });
-        } catch {
+          setChatListError(null);
+        } catch (error) {
           // Keep a newer order queued during this failed save; only roll back
           // when nothing else is pending.
           if (pendingBotOrderRef.current === null) {
+            chatListFailed(error);
             await refreshBots(false, true).catch(() => undefined);
           }
         }
@@ -2032,7 +2049,7 @@ export function ShellPage({
         void flushBotOrder();
       }
     }
-  }, [refreshBots]);
+  }, [chatListFailed, refreshBots]);
   const reorderRosterBot = useCallback(
     (sourceId: string, targetId: string, groupBotIds: string[]) => {
       if (!groupBotIds.includes(sourceId) || !groupBotIds.includes(targetId)) return;
@@ -3090,6 +3107,7 @@ export function ShellPage({
   useEffect(() => {
     setAttachmentNotice(null);
     setSendError(null);
+    setChatListError(null);
   }, [active?.id, groupId, inGroup]);
 
   useEffect(() => {
@@ -3520,6 +3538,15 @@ export function ShellPage({
             aria-keyshortcuts={shortcutAria("find")}
           />
         </InputGroup>
+        {chatListError ? (
+          <div
+            role="alert"
+            data-testid="chat-list-error"
+            className="px-5 pb-2 text-[13px] text-destructive"
+          >
+            {chatListError}
+          </div>
+        ) : null}
         <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
           {showSpaceSearch ? (
             <SpaceSearchResults
@@ -3833,7 +3860,9 @@ export function ShellPage({
                         variant="ghost"
                         size="xs"
                         onClick={() =>
-                          void rpc.bots.restore({ botId: bot.id }).then(() => refreshBots(true))
+                          changeChatList(rpc.bots.restore({ botId: bot.id }), () =>
+                            refreshBots(true),
+                          )
                         }
                       >
                         <Trans>Restore</Trans>
@@ -3865,9 +3894,9 @@ export function ShellPage({
                         variant="ghost"
                         size="xs"
                         onClick={() =>
-                          void rpc.groups
-                            .restore({ groupId: group.id })
-                            .then(() => refreshBots(true))
+                          changeChatList(rpc.groups.restore({ groupId: group.id }), () =>
+                            refreshBots(true),
+                          )
                         }
                       >
                         <Trans>Restore</Trans>
@@ -4860,27 +4889,27 @@ export function ShellPage({
                     groupId: contextGroup!.id,
                     pinned: !contextGroup!.pinned,
                   });
-              void request.then(() => refreshBots());
+              changeChatList(request);
             }}
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
               if (contextBot) {
-                const request = unread ? markBotUnread(contextBot.id) : markBotRead(contextBot.id);
-                void request.catch(() => undefined);
+                changeChatList(
+                  unread ? markBotUnread(contextBot.id) : markBotRead(contextBot.id),
+                  () => undefined,
+                );
               } else {
                 const request = unread
                   ? rpc.threads.markUnread({ groupId: contextGroup!.id })
                   : rpc.threads.markRead({ groupId: contextGroup!.id });
-                void request
-                  .then(() =>
-                    setGroups((current) =>
-                      current.map((group) =>
-                        group.id === contextGroup!.id ? { ...group, unread } : group,
-                      ),
+                changeChatList(request, () =>
+                  setGroups((current) =>
+                    current.map((group) =>
+                      group.id === contextGroup!.id ? { ...group, unread } : group,
                     ),
-                  )
-                  .catch(() => undefined);
+                  ),
+                );
               }
             }}
             onMoveToSection={(sectionId) => {
@@ -4889,7 +4918,7 @@ export function ShellPage({
               const request = contextBot
                 ? rpc.bots.update({ botId: contextBot.id, sectionId })
                 : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
+              changeChatList(request);
             }}
             onCreateSection={() => {
               setNewSectionTarget(
@@ -4923,31 +4952,18 @@ export function ShellPage({
             }
             onDuplicate={() => {
               setBotMenu(null);
+              let path = "";
               const request = contextBot
-                ? rpc.bots.duplicate({ botId: contextBot.id })
-                : rpc.groups.duplicate({ groupId: contextGroup!.id });
-              void request
-                .then(async (chat) => {
-                  await refreshBots();
-                  navigate(contextBot ? `/app/${chat.id}` : `/app/g/${chat.id}`);
-                })
-                .catch((error: unknown) => {
-                  const fallback = t`Could not save. Try again.`;
-                  const safe =
-                    error &&
-                    typeof error === "object" &&
-                    "message" in error &&
-                    typeof error.message === "string"
-                      ? {
-                          message: error.message,
-                          code:
-                            "code" in error && typeof error.code === "string"
-                              ? error.code
-                              : undefined,
-                        }
-                      : { message: fallback };
-                  setSendError(runSettingsMessage(rpcErrorMessage(safe, fallback)));
-                });
+                ? rpc.bots.duplicate({ botId: contextBot.id }).then(({ id }) => {
+                    path = `/app/${id}`;
+                  })
+                : rpc.groups.duplicate({ groupId: contextGroup!.id }).then(({ id }) => {
+                    path = `/app/g/${id}`;
+                  });
+              changeChatList(request, async () => {
+                await refreshBots().catch(() => undefined);
+                navigate(path);
+              });
             }}
             onClear={() => {
               setClearTarget(
@@ -4962,7 +4978,7 @@ export function ShellPage({
               const request = contextBot
                 ? rpc.bots.archive({ botId: contextBot.id })
                 : rpc.groups.archive({ groupId: contextGroup!.id });
-              void request.then(() => refreshBots(true));
+              changeChatList(request, () => refreshBots(true));
             }}
             onDelete={() => {
               if (contextBot) setDeleteTarget(contextBot);
