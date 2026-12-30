@@ -9955,6 +9955,10 @@ msgstr ""
 msgid "This folder is not available."
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "This group already has a goal. Finish or stop it first."
+msgstr ""
+
 #: src/pages/Shell.tsx
 msgid "This group's model is blocked by the bot or space settings. Change the destination policy or choose another group model."
 msgstr "群组模型被 Bot 或空间设置阻止。请更改目标位置策略，或选择其他群组模型。"

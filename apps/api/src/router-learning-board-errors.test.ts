@@ -1,3 +1,4 @@
+import { LearningRefusedError } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { BoardError } from "@ardurbot/contracts/board";
 import type { PrismaClient } from "@ardurbot/db";
@@ -114,9 +115,31 @@ for (const [action, path] of [
   });
 }
 
+it.each(["approve", "reject", "edit", "revert"] as const)(
+  "says why it refused to %s a suggestion",
+  async (action) => {
+    const { call } = await routerFixture({
+      [action]: vi
+        .fn()
+        .mockRejectedValue(new LearningRefusedError("This suggestion is no longer pending.")),
+    });
+    const response = await call(`learning/${action}`, {
+      proposalId: "proposal-1",
+      ...(action === "edit" ? { edits: { proposedContent: "Text" } } : {}),
+    });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({
+      json: expect.objectContaining({
+        code: "CONFLICT",
+        message: "This suggestion is no longer pending.",
+      }),
+    });
+  },
+);
+
 it("sends only a generic code for an error it has no sentence for, so screens show their own", async () => {
   const { call } = await routerFixture({
-    reject: vi.fn().mockRejectedValue(new Error("This suggestion is no longer pending.")),
+    reject: vi.fn().mockRejectedValue(new Error("connect to 10.0.0.5 failed")),
   });
   const response = await call("learning/reject", { proposalId: "proposal-1" });
   expect(response.status).toBe(500);

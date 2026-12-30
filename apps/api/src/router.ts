@@ -69,6 +69,7 @@ import {
   isSandboxGoneError,
   isScratchpadStatus,
   kubernetesContexts,
+  LearningRefusedError,
   LocalImportInvalidFolderError,
   LocalImportService,
   listPiCatalog,
@@ -106,7 +107,6 @@ import {
   resolveBotWorkspacePath,
   revokeScreenControl,
   runtimeComputerLocation,
-  SkillNameTakenError,
   sanitizeComposioError,
   savePushToken,
   scheduleComputerControlExpiry,
@@ -171,6 +171,7 @@ import {
 import { decodeHistoricalHermesRuntimeConfig } from "@ardurbot/core/runtime-config";
 import type { Pool, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import {
+  ActiveGoalError,
   acceptGoal,
   appendEventInTransaction,
   BotCommunicationPolicyConflict,
@@ -701,6 +702,16 @@ async function enqueueGoalPlanWake(
     await deps.jobs.enqueue(runContinueJob(wake.id)).catch((error) => {
       getLogger().error("goal plan wake enqueue", error);
     });
+}
+
+async function learningCall<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await boardCall(action);
+  } catch (error) {
+    if (error instanceof LearningRefusedError)
+      throw new ORPCError("CONFLICT", { message: error.message });
+    throw error;
+  }
 }
 
 async function goalReviewCall<T>(action: () => Promise<T>): Promise<T> {
@@ -4175,12 +4186,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       approve: authed.learning.approve.handler(async ({ context, input }) => {
         try {
-          return await boardCall(() =>
+          return await learningCall(() =>
             learning.approve(input.proposalId, context.actor, input.edits),
           );
         } catch (error) {
-          if (error instanceof SkillNameTakenError)
-            throw new ORPCError("CONFLICT", { message: error.message });
           if (error instanceof MemoryRedactionError && error.proposalId && error.lineNumber)
             throw new ORPCError("BAD_REQUEST", {
               message: "Edit or reject this line.",
@@ -4195,20 +4204,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       reject: authed.learning.reject.handler(({ context, input }) =>
-        boardCall(() => learning.reject(input.proposalId, context.actor, input.reason)),
+        learningCall(() => learning.reject(input.proposalId, context.actor, input.reason)),
       ),
       edit: authed.learning.edit.handler(({ context, input }) =>
-        learning.edit(input.proposalId, context.actor, input.edits),
+        learningCall(() => learning.edit(input.proposalId, context.actor, input.edits)),
       ),
-      revert: authed.learning.revert.handler(async ({ context, input }) => {
-        try {
-          return await boardCall(() => learning.revert(input.proposalId, context.actor));
-        } catch (error) {
-          if (error instanceof SkillNameTakenError)
-            throw new ORPCError("CONFLICT", { message: error.message });
-          throw error;
-        }
-      }),
+      revert: authed.learning.revert.handler(({ context, input }) =>
+        learningCall(() => learning.revert(input.proposalId, context.actor)),
+      ),
       evidence: authed.learning.evidence.handler(({ context, input }) =>
         learning.evidence(context.actor, input.proposalId, input.evidenceId),
       ),
@@ -6764,7 +6767,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           deps.prisma,
           context.actor,
           link ? { ...input, boardWorkspaceId: link.workspaceId, boardItemId: link.itemId } : input,
-        );
+        ).catch((error: unknown) => {
+          if (error instanceof ActiveGoalError)
+            throw new ORPCError("CONFLICT", { data: { reason: "active-goal" } });
+          throw error;
+        });
         const first = await deps.prisma.run.findUnique({
           where: {
             spaceId_clientNonce: {
