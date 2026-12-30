@@ -5751,6 +5751,7 @@ const Transcript = memo(function Transcript({
     scrollRef,
     size: lastSize,
     sends,
+    press,
   });
 
   useLayoutEffect(() => {
@@ -5804,12 +5805,12 @@ const Transcript = memo(function Transcript({
           // After the click, so that whatever it opened is already there.
           window.requestAnimationFrame(() => {
             const element = scrollRef.current;
-            if (element && released && released === press.current)
-              following.current ||= transcriptFollowsAfterPress(
-                released,
-                element,
-                window.getSelection()?.isCollapsed === false,
-              );
+            if (!element || !released || released !== press.current) return;
+            const selectedText = window.getSelection()?.isCollapsed === false;
+            if (!transcriptFollowsAfterPress(released, element, selectedText)) return;
+            following.current = true;
+            // The answer that arrived during the press is still below the edge.
+            if (released.grewMeanwhile) snapToEnd();
           });
         }}
         onTouchStart={(event) => {
