@@ -1982,7 +1982,7 @@ function Thread() {
                   {t(
                     snap.run.runtimeProblem.source?.kind === "group-member"
                       ? "Group settings"
-                      : "Change pin",
+                      : "Change model",
                   )}
                 </Text>
               ) : null}

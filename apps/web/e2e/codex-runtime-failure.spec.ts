@@ -75,7 +75,7 @@ for (const [category, screenshot] of cases) {
     await expect(error).toContainText(reason);
     await expect(error).not.toContainText("private protocol detail");
     await captureScreenshot(page, testInfo, screenshot);
-    await expect(error.getByRole("button", { name: "Change pin", exact: true })).toHaveCount(0);
+    await expect(error.getByRole("button", { name: "Change model", exact: true })).toHaveCount(0);
     await error.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(page.getByRole("combobox", { name: /^Message / })).toHaveValue(
       "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.",

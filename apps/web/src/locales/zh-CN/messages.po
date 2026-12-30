@@ -160,7 +160,7 @@ msgstr ""
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
 msgstr ""
 
 #. placeholder {0}: bot.name
@@ -381,8 +381,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, other {# 次运行}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime} 无法完成此次运行。请检查运行时或更改固定模型。"
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime} 无法完成此次运行。请检查运行时或更改模型。"
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +421,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "{runtime} 的配置无效。请检查此 Bot 的设置。"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "{runtime} 的模型连接缺失。请连接或更改固定模型。"
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "{runtime} 的模型连接缺失。请连接或更改模型。"
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "{runtime} 的模型不可用。请更改模型后重试。"
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +447,6 @@ msgstr "{runtime} 的模型请求过大。请缩小任务范围后重试。"
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "{runtime} 的模型响应过大。请缩小任务范围后重试。"
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "{runtime} 固定的模型不可用。请更改固定模型后重试。"
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -503,7 +503,7 @@ msgid "1 person"
 msgstr ""
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -1818,22 +1818,18 @@ msgstr ""
 msgid "Change password"
 msgstr "修改密码"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr ""
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "请先更改这些机器人的模型：{0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "请先更改此机器人的模型。"
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr ""
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -3470,7 +3466,7 @@ msgid "Could not start comparison; retry."
 msgstr "无法开始对比；请重试。"
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
 msgstr ""
 
 #: src/pages/system/SystemDictation.tsx
@@ -4324,10 +4320,6 @@ msgstr "邮箱"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr "启用"
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "在服务器上启用 ARDURBOT_DEVICE_LISTENER_ENABLED 以配对设备。"
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -6162,6 +6154,10 @@ msgstr "分钟"
 msgid "minutes"
 msgstr "分钟"
 
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr ""
+
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/LearningInsights.tsx
@@ -7197,6 +7193,10 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "此服务器已关闭手机配对。要开启，请设置 ARDURBOT_DEVICE_LISTENER_ENABLED=true 并重启服务器。"
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -7295,10 +7295,6 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "个人凭据"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -9824,18 +9820,18 @@ msgstr "此看板事项已完成。"
 msgid "This bot"
 msgstr "此机器人"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr ""
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
 msgstr ""
 
 #: src/pages/Shell.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "此 Bot 运行在这台电脑上，而不是 Linux 桌面。Shell 和文件使用你的主目录。"
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."

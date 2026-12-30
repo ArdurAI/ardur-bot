@@ -8,7 +8,7 @@ export const COMPOSER_ACTIONS = [
   { id: "remember", description: "Save a memory note" },
   { id: "routine", description: "Open routines" },
   { id: "skills", description: "Choose a taught skill" },
-  { id: "model", description: "Change this bot’s pin" },
+  { id: "model", description: "Change this bot’s model" },
   { id: "settings", description: "Open Settings" },
   { id: "help", description: "Show slash commands" },
 ] as const;

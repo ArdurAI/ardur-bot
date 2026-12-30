@@ -237,7 +237,7 @@ describe("bot pin editing", () => {
         modelCredentialId: "removed",
         thinkingLevel: "off",
       }),
-    ).rejects.toThrow("model connection is missing. Connect it or change the pin.");
+    ).rejects.toThrow("model connection is missing. Connect it or change the model.");
     expect(deps.prisma.spaceModelPreference.findFirst).not.toHaveBeenCalled();
   });
 
@@ -489,7 +489,7 @@ describe("bot pin editing", () => {
         modelId: "grok-4.6",
         modelCredentialId: "deleted",
       }),
-    ).rejects.toThrow("model connection is missing. Connect it or change the pin.");
+    ).rejects.toThrow("model connection is missing. Connect it or change the model.");
     expect(deps.prisma.spaceModelPreference.findFirst).not.toHaveBeenCalled();
   });
   it("preserves a disconnected pin during a profile save", async () => {

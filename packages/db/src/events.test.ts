@@ -2206,7 +2206,7 @@ describe("sendUserMessage", () => {
         task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
         run: {
           create: vi.fn().mockResolvedValue({ id: "run-1" }),
-          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
           findUnique: vi.fn().mockResolvedValue({ status: "queued" }),
         },
         event: {
@@ -2290,7 +2290,7 @@ describe("sendUserMessage", () => {
       steeringMessage: { create: vi.fn() },
       task: { create: vi.fn() },
       run: {
-        findFirst: vi.fn().mockResolvedValue({ id: "run-0", taskId: "task-0" }),
+        findMany: vi.fn().mockResolvedValue([{ id: "run-0", taskId: "task-0" }]),
         findUnique: vi.fn().mockResolvedValue({ status: "running" }),
         create: vi.fn(),
       },
@@ -2327,9 +2327,96 @@ describe("sendUserMessage", () => {
       data: { messageId: "message-1", botId: "bot-1", userId: "user-1", runId: "run-0" },
     });
   });
+
+  it.each([
+    { trigger: "webhook" as const, block: { kind: "text" as const, text: "event" } },
+    {
+      trigger: "messaging" as const,
+      block: {
+        kind: "channel_message" as const,
+        provider: "sendblue",
+        channelId: "group-1",
+        fromAddress: "+15550000002",
+        fromLabel: "Mia",
+        text: "event",
+        hop: 0,
+      },
+    },
+  ])("gives a $trigger event its own run when the bot is busy", async ({ trigger, block }) => {
+    const tx = {
+      $queryRaw: vi.fn(async () => [{ id: "bot-1" }]),
+      thread: {
+        update: vi
+          .fn()
+          .mockResolvedValueOnce({ nextMessageSeq: 5 })
+          .mockResolvedValueOnce({ nextEventSeq: 9 }),
+      },
+      message: { create: vi.fn().mockResolvedValue({ id: "message-1", seq: 4 }) },
+      steeringMessage: { create: vi.fn() },
+      task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
+      run: {
+        findMany: vi.fn().mockResolvedValue([{ id: "run-0", taskId: "task-0" }]),
+        findUnique: vi.fn().mockResolvedValue({ status: "queued" }),
+        create: vi.fn().mockResolvedValue({ id: "run-1" }),
+      },
+      event: {
+        create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
+          ...event(data.seq),
+          type: data.type,
+        })),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    await expect(
+      sendUserMessage(prisma, {
+        spaceId: "workspace-1",
+        threadId: "thread-1",
+        botId: "bot-1",
+        userId: "user-1",
+        blocks: [block],
+        prompt: "event",
+        trigger,
+        routineId: "routine-1",
+      }),
+    ).resolves.toEqual({ messageId: "message-1", seq: 4, taskId: "task-1", runId: "run-1" });
+
+    expect(tx.run.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ trigger, routineId: "routine-1" }),
+    });
+    expect(tx.steeringMessage.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("claimSteering", () => {
+  it.each([
+    { trigger: "webhook", rows: [{ runId: "run-1" }] },
+    { trigger: "user", rows: [{ runId: null }, { runId: "run-1" }] },
+  ])("offers a $trigger run only the messages it may answer", async ({ trigger, rows }) => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const tx = {
+      $queryRaw: vi.fn(),
+      run: { findFirst: vi.fn().mockResolvedValue({ id: "run-1", trigger, sourceMessage: null }) },
+      steeringMessage: { findMany },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+    await claimSteering(prisma, {
+      threadId: "thread-1",
+      botId: "bot-1",
+      runId: "run-1",
+      leaseOwner: "worker-1",
+      leaseFence: 2,
+      seenIds: [],
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ OR: rows }) }),
+    );
+  });
+
   it("claims pending messages for the fenced run in message order", async () => {
     const tx = {
       $queryRaw: vi.fn(),

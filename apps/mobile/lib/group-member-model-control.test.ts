@@ -1048,7 +1048,10 @@ it("shows the server's reason when it refuses a group model", async () => {
     },
   };
   vi.mocked(rpc).mockRejectedValueOnce(
-    new RpcError("Native runtimes need a single-user host for now — change the pin.", "FORBIDDEN"),
+    new RpcError(
+      "Native runtimes need a single-user host for now. Choose another runtime.",
+      "FORBIDDEN",
+    ),
   );
   const node = document.createElement("div");
   const root = createRoot(node);
@@ -1095,7 +1098,7 @@ it("shows the server's reason when it refuses a group model", async () => {
       .onPress(),
   );
   expect(onError).toHaveBeenCalledWith(
-    "Native runtimes need a single-user host for now — change the pin.",
+    "Native runtimes need a single-user host for now. Choose another runtime.",
   );
   const retryButton = node.querySelector('button[aria-label="Runtime · Worker"]');
   expect(retryButton).not.toBeNull();

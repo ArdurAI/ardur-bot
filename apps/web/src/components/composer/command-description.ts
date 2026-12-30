@@ -17,7 +17,7 @@ export function commandDescription(command: ComposerCommand): string {
     case "skills":
       return t`Choose a taught skill`;
     case "model":
-      return t`Change this bot’s pin`;
+      return t`Change this bot’s model`;
     case "settings":
       return t`Open Settings`;
     case "help":

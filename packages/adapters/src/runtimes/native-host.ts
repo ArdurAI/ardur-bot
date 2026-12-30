@@ -10,4 +10,4 @@ export async function nativeHostOwner(prisma: PrismaClient, userId: string): Pro
   return users.length === 1 && users[0]?.id === userId;
 }
 export const NATIVE_HOST_OWNER_MESSAGE =
-  "Native runtimes need a single-user host for now — change the pin.";
+  "Native runtimes need a single-user host for now. Choose another runtime.";

@@ -90,6 +90,13 @@ describe("unattendedTriggerToolRequiresApproval", () => {
     expect(unattendedTriggerToolRequiresApproval("webhook", "github_get_issue", true)).toBe(false);
   });
 
+  it("lets a webhook run tell and ask its owner without an approval first", () => {
+    for (const name of ["message_user", "report_progress", "ask_user"])
+      expect(unattendedTriggerToolRequiresApproval("webhook", name, false)).toBe(false);
+    for (const name of ["message_bot", "message_agent"])
+      expect(unattendedTriggerToolRequiresApproval("webhook", name, false)).toBe(true);
+  });
+
   it("forces approval for webhook-triggered connector writes regardless of normal rules", () => {
     expect(unattendedTriggerToolRequiresApproval("webhook", "github_create_issue", true)).toBe(
       true,
