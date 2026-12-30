@@ -521,72 +521,98 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.event.count({ where: { runId: seeded.run.id } })).toBe(0);
   });
 
-  it("coalesces steering that races finalization into one durable continuation", async () => {
-    const seeded = await seedRun("steering-race", "start the analysis", {
-      status: "running",
-      leaseOwner: "steering-worker",
-      leaseFence: 3,
-      leaseExpiresAt: new Date(Date.now() + 60_000),
-      startedAt: new Date(),
-    });
-    const attempt = await handles.prisma.attempt.create({
-      data: { runId: seeded.run.id, fence: 3, status: "running" },
-    });
-    const events = createThreadEvents(handles.prisma);
-    for (const text of ["Use the revised data.", "Keep it concise."]) {
-      await events.sendUserMessage({
+  it.each([
+    { name: "alone", webhookWaits: false },
+    { name: "while a webhook waits its turn", webhookWaits: true },
+  ])(
+    "coalesces steering that races finalization into one durable continuation, $name",
+    async ({ webhookWaits }) => {
+      const seeded = await seedRun(`steering-race-${webhookWaits}`, "start the analysis", {
+        status: "running",
+        leaseOwner: "steering-worker",
+        leaseFence: 3,
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+        startedAt: new Date(),
+      });
+      const attempt = await handles.prisma.attempt.create({
+        data: { runId: seeded.run.id, fence: 3, status: "running" },
+      });
+      const events = createThreadEvents(handles.prisma);
+      const webhook = webhookWaits
+        ? await events.sendUserMessage({
+            spaceId: seeded.me.spaceId,
+            threadId: seeded.thread.id,
+            botId: seeded.bot.id,
+            userId: seeded.me.userId,
+            blocks: [{ kind: "text", text: "Inbound event" }],
+            prompt: "Inbound event",
+            trigger: "webhook",
+          })
+        : null;
+      for (const text of ["Use the revised data.", "Keep it concise."]) {
+        await events.sendUserMessage({
+          spaceId: seeded.me.spaceId,
+          threadId: seeded.thread.id,
+          botId: seeded.bot.id,
+          userId: seeded.me.userId,
+          blocks: [{ kind: "text", text }],
+          prompt: text,
+          trigger: "follow_up",
+        });
+      }
+
+      const finalized = await events.finalizeRun({
         spaceId: seeded.me.spaceId,
         threadId: seeded.thread.id,
         botId: seeded.bot.id,
-        userId: seeded.me.userId,
-        blocks: [{ kind: "text", text }],
-        prompt: text,
-        trigger: "follow_up",
+        runId: seeded.run.id,
+        taskId: seeded.task.id,
+        attemptId: attempt.id,
+        leaseOwner: "steering-worker",
+        leaseFence: 3,
+        outcome: "completed",
+        blocks: [{ kind: "text", text: "Initial answer" }],
       });
-    }
 
-    const finalized = await events.finalizeRun({
-      spaceId: seeded.me.spaceId,
-      threadId: seeded.thread.id,
-      botId: seeded.bot.id,
-      runId: seeded.run.id,
-      taskId: seeded.task.id,
-      attemptId: attempt.id,
-      leaseOwner: "steering-worker",
-      leaseFence: 3,
-      outcome: "completed",
-      blocks: [{ kind: "text", text: "Initial answer" }],
-    });
-
-    if (!finalized) throw new Error("Expected the active run to finalize");
-    const continuationRunId = finalized.continuationRunId;
-    expect(continuationRunId).toEqual(expect.any(String));
-    const [continuation, steering] = await Promise.all([
-      handles.prisma.run.findUniqueOrThrow({
-        where: { id: continuationRunId! },
-        include: { task: true },
-      }),
-      handles.prisma.steeringMessage.findMany({
-        where: { botId: seeded.bot.id },
-        orderBy: { message: { seq: "asc" } },
-      }),
-    ]);
-    expect(continuation).toMatchObject({ status: "queued", trigger: "follow_up" });
-    expect(continuation.task.prompt).toBe("Respond to the user's steering context.");
-    expect(steering).toHaveLength(2);
-    expect(steering).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
-        expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
-      ]),
-    );
-    const userMessages = await handles.prisma.message.findMany({
-      where: { threadId: seeded.thread.id, role: "user" },
-      orderBy: { seq: "asc" },
-    });
-    expect(userMessages).toHaveLength(2);
-    expect(userMessages[0]!.seq).toBeLessThan(userMessages[1]!.seq);
-  });
+      if (!finalized) throw new Error("Expected the active run to finalize");
+      const continuationRunId = finalized.continuationRunId;
+      expect(continuationRunId).toEqual(expect.any(String));
+      const [continuation, steering] = await Promise.all([
+        handles.prisma.run.findUniqueOrThrow({
+          where: { id: continuationRunId! },
+          include: { task: true },
+        }),
+        handles.prisma.steeringMessage.findMany({
+          where: { botId: seeded.bot.id },
+          orderBy: { message: { seq: "asc" } },
+        }),
+      ]);
+      expect(continuation).toMatchObject({ status: "queued", trigger: "follow_up" });
+      expect(continuation.task.prompt).toBe("Respond to the user's steering context.");
+      expect(steering).toHaveLength(2);
+      expect(steering).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
+          expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
+        ]),
+      );
+      const userMessages = await handles.prisma.message.findMany({
+        where: { threadId: seeded.thread.id, role: "user" },
+        orderBy: { seq: "asc" },
+      });
+      const messageIds = steering.map((item) => item.messageId);
+      expect(messageIds).not.toContain(webhook?.messageId);
+      expect(userMessages.map((message) => message.id)).toEqual(
+        webhook ? [webhook.messageId, ...messageIds] : messageIds,
+      );
+      if (webhook) {
+        expect(webhook.runId).not.toBe(seeded.run.id);
+        await expect(
+          handles.prisma.run.findUniqueOrThrow({ where: { id: webhook.runId! } }),
+        ).resolves.toMatchObject({ status: "queued", trigger: "webhook" });
+      }
+    },
+  );
 
   it.each([
     { claim: false, fresh: false, outcome: "failed" as const },
@@ -893,7 +919,7 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.run.count({ where: { threadId: thread.id } })).toBe(2);
   });
 
-  it("leaves private steering for a private continuation and excludes it from group recovery", async () => {
+  it("gives private messages their own run beside a group run and keeps them out of its history", async () => {
     const seeded = await seedRun("channel-steering", "Group request", {
       status: "running",
       leaseOwner: "channel-worker",
@@ -942,7 +968,9 @@ describeIntegration("run executor lifecycle", () => {
       text: "New private detail",
       clientNonce: `private-channel-${stamp}`,
     });
-    expect(privateSend.runId).toBe(seeded.run.id);
+    // The first private message starts a run of its own, and the second joins that one.
+    expect(privateDm.runId).not.toBe(seeded.run.id);
+    expect(privateSend.runId).toBe(privateDm.runId);
     const privateMessage = await handles.prisma.message.findUniqueOrThrow({
       where: {
         threadId_clientNonce: {
@@ -959,7 +987,12 @@ describeIntegration("run executor lifecycle", () => {
     });
     const fence = { ...scope, runId: seeded.run.id, leaseOwner: "channel-worker", leaseFence: 1 };
     const claimed = await events.claimSteering({ ...fence, seenIds: [] });
-    expect(claimed.map((item) => item.messageId)).toEqual([publicSend.messageId]);
+    // Every group message has a run of its own, since its sender decides what may run unasked.
+    expect(claimed).toEqual([]);
+    expect(publicSend.runId).not.toBe(seeded.run.id);
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: publicSend.runId! } }),
+    ).resolves.toMatchObject({ status: "queued", sourceMessageId: publicSend.messageId });
     const history = await loadRunHistoryMessages(
       handles.prisma,
       seeded.run,
@@ -979,24 +1012,15 @@ describeIntegration("run executor lifecycle", () => {
       outcome: "completed",
       blocks: [{ kind: "text", text: "Public reply" }],
     });
-    if (result === false || !result.continuationRunId)
-      throw new Error("Missing private continuation");
-    const continuation = await handles.prisma.run.findUniqueOrThrow({
-      where: { id: result.continuationRunId },
-    });
-    expect(continuation).toMatchObject({
-      trigger: "follow_up",
-      sourceMessageId: privateMessage.id,
-    });
-    const steering = await handles.prisma.steeringMessage.findUniqueOrThrow({
-      where: { messageId_botId: { messageId: privateMessage.id, botId: seeded.bot.id } },
-    });
-    expect(steering).toMatchObject({ runId: continuation.id, claimedAt: null });
-    expect(
-      await handles.prisma.steeringMessage.findUniqueOrThrow({
-        where: { messageId_botId: { messageId: privateDm.messageId, botId: seeded.bot.id } },
+    expect(result).toEqual({ continuationRunId: null });
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: privateDm.runId! } }),
+    ).resolves.toMatchObject({ status: "queued", sourceMessageId: privateDm.messageId });
+    await expect(
+      handles.prisma.steeringMessage.findUniqueOrThrow({
+        where: { messageId_botId: { messageId: privateMessage.id, botId: seeded.bot.id } },
       }),
-    ).toMatchObject({ runId: continuation.id, claimedAt: null });
+    ).resolves.toMatchObject({ runId: privateDm.runId, claimedAt: null });
     // A later group run gets channel inputs, without either run's private context or bot answers.
     expect(
       (

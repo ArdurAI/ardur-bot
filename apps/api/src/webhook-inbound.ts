@@ -19,7 +19,6 @@ export type WebhookEvents = {
     trigger: "webhook";
     routineId?: string;
     clientNonce?: string;
-    allowParallelRun?: boolean;
   }): Promise<{ messageId: string; runId: string | null; seq: number }>;
 };
 
@@ -157,8 +156,6 @@ export async function deliverWebhookEvent(
     routines: Array<{ id: string; name: string; prompt: string }>;
     source: "webhook" | "github" | "messaging";
     idempotencyKey?: string;
-    /** Messaging wakes share the live chat thread; keep a separate webhook run. */
-    allowParallelRun?: boolean;
   },
 ) {
   const promptText =
@@ -192,7 +189,6 @@ export async function deliverWebhookEvent(
     // One run answers the event for all its routines, and a run can name only one of them.
     routineId: input.routines[0]?.id,
     clientNonce,
-    ...(input.allowParallelRun ? { allowParallelRun: true } : {}),
   });
 
   if (sent.runId) {

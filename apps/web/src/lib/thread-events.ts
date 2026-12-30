@@ -74,6 +74,14 @@ export function activeThreadRuns(
   return snapshot?.activeRuns ?? (snapshot?.run ? [snapshot.run] : []);
 }
 
+function isWaiting(run: { status: RunStatus }): boolean {
+  return run.status === "waiting_input" || run.status === "waiting_takeover";
+}
+
+function isWorking(run: { status: RunStatus }): boolean {
+  return isActive(run.status) && !isWaiting(run);
+}
+
 export function activeMemberRun(runs: readonly Run[], botId: string): Run | null {
   // Snapshots list runs newest first. A run that has left the queue is the one the member is
   // working on; a newer queued run, pinned or not, must not hide it. Among equals, prefer the
@@ -107,7 +115,7 @@ export function applyThreadSendReceipt(
     return snapshot;
   }
   const currentRuns = activeThreadRuns(snapshot);
-  if (currentRuns.some((run) => isActive(run.status as RunStatus))) return snapshot;
+  if (currentRuns.some((run) => run.id === receipt.runId || isWorking(run))) return snapshot;
   const createdAt = receipt.createdAt ?? new Date().toISOString();
   const run: Run = {
     id: receipt.runId,
@@ -124,7 +132,7 @@ export function applyThreadSendReceipt(
     completedAt: null,
     createdAt,
   };
-  return { ...snapshot, run, activeRuns: [run] };
+  return { ...snapshot, run, activeRuns: [run, ...currentRuns.filter(isWaiting)] };
 }
 
 /** Reason the newest run stopped, until the reader dismisses that run's failure. */
@@ -348,8 +356,9 @@ export function reduceThreadSnapshot(
     const without = (prev.activeRuns ?? (prev.run ? [prev.run] : [])).filter(
       (candidate) => candidate.id !== run.id,
     );
-    // Bot threads keep a single primary run; groups accumulate concurrent member runs.
-    const activeRuns = prev.groupId ? [...without, run] : [run];
+    // Groups accumulate concurrent member runs. A bot works on one run at a time, but a run
+    // that waits for an answer stays beside it, or its card could no longer be answered.
+    const activeRuns = prev.groupId ? [...without, run] : [run, ...without.filter(isWaiting)];
     return {
       ...prev,
       cursor: event.seq,

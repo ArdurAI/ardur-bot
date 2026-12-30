@@ -257,8 +257,6 @@ export async function wakeMessageRoutines(
         options?.deliveryProvider ?? event.provider,
         event.handle,
       ),
-      // TeamChat channel wakes may share a live thread with an active chat run.
-      allowParallelRun: true,
     },
   );
   return true;

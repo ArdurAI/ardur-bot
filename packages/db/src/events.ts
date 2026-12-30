@@ -30,8 +30,10 @@ import {
   RESTART_SESSION_MESSAGE,
   redactTaskValue,
   resolveAskChoice,
+  runToJoin,
   StepDeadlineExceeded,
   sanitizeJsonValue,
+  startedOutside,
 } from "@ardurbot/core";
 import { classifyPeerEffectBinding } from "@ardurbot/core/node/peer-effect-digest";
 import { getLogger } from "@ardurbot/logging";
@@ -569,44 +571,14 @@ export async function sendUserMessage(
         clientNonce: input.clientNonce,
       });
       const createRun = input.createRun !== false;
-      const firstBusy =
-        createRun && !input.allowParallelRun
-          ? await tx.run.findFirst({
-              where: {
-                threadId: input.threadId,
-                botId: input.botId,
-                status: {
-                  in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-                },
-              },
-              select: {
-                id: true,
-                taskId: true,
-                delegationId: true,
-              },
-            })
-          : null;
-      let busy = firstBusy;
-      if (firstBusy && (await isReadOnlyPeerRun(tx, firstBusy))) {
-        busy = null;
-        const candidates = await tx.run.findMany({
-          where: {
-            threadId: input.threadId,
-            botId: input.botId,
-            status: {
-              in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-            },
-          },
-          select: { id: true, taskId: true, delegationId: true },
-          orderBy: { createdAt: "asc" },
-        });
-        for (const candidate of candidates) {
-          if (!(await isReadOnlyPeerRun(tx, candidate))) {
-            busy = candidate;
-            break;
-          }
-        }
-      }
+      // A webhook or a group chat never joins a run in progress: what may run without asking, and
+      // where the answer goes, depends on what started a run. A routine's history also shows only
+      // runs of its own.
+      const joinsBusyRun =
+        createRun &&
+        !input.allowParallelRun &&
+        !startedOutside({ trigger: input.trigger, sourceMessage: { blocks: input.blocks } });
+      const busy = joinsBusyRun ? await findRunToJoin(tx, input) : null;
       let task = null;
       let run = null;
       if (createRun && !busy) {
@@ -740,7 +712,9 @@ export async function claimSteering(
       where: {
         botId: input.botId,
         id: input.seenIds.length ? { notIn: input.seenIds } : undefined,
-        OR: [{ runId: null }, { runId: input.runId }],
+        // A run from outside answers what started it. What the owner wrote too late for the run
+        // before it gets a follow-up of its own.
+        OR: [...(startedOutside(run) ? [] : [{ runId: null }]), { runId: input.runId }],
         message: {
           threadId: input.threadId,
           // Private follow-ups remain unclaimed for the existing private continuation.
@@ -2249,11 +2223,17 @@ async function createSteeringContinuation(
       botId: input.botId,
       status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
     },
-    select: { id: true, delegationId: true },
+    select: {
+      id: true,
+      delegationId: true,
+      trigger: true,
+      sourceMessage: { select: { blocks: true } },
+    },
   });
-  // A queued desk peer cannot consume private steering and must not suppress its reply.
+  // A queued desk peer or a run from outside cannot consume private steering and must not
+  // suppress its reply.
   for (const run of active) {
-    if (!(await isReadOnlyPeerRun(tx, run))) return null;
+    if (!startedOutside(run) && !(await isReadOnlyPeerRun(tx, run))) return null;
   }
   const pending = await tx.steeringMessage.findMany({
     where: {
@@ -2307,6 +2287,34 @@ async function createSteeringContinuation(
     data: { runId: run.id, claimedAt: null, adopted: false },
   });
   return run.id;
+}
+
+/** The active run of a bot in a thread that the owner's message joins. */
+export async function findRunToJoin(
+  tx: Prisma.TransactionClient,
+  input: { threadId: string; botId: string },
+) {
+  const active = await tx.run.findMany({
+    where: {
+      threadId: input.threadId,
+      botId: input.botId,
+      status: { in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"] },
+    },
+    select: {
+      id: true,
+      taskId: true,
+      delegationId: true,
+      status: true,
+      trigger: true,
+      sourceMessage: { select: { blocks: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  const joinable: typeof active = [];
+  for (const run of active) {
+    if (!(await isReadOnlyPeerRun(tx, run))) joinable.push(run);
+  }
+  return runToJoin(joinable) ?? null;
 }
 
 async function isReadOnlyPeerRun(
