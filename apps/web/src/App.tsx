@@ -158,7 +158,7 @@ function SessionApp() {
           <Route
             path="/onboarding"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <OnboardingPage />
               </RequireAuth>
             }
@@ -166,7 +166,7 @@ function SessionApp() {
           <Route
             path="/guided-onboarding"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 {window.ardurbotDesktop?.guidedSetup ? (
                   <GuidedOnboardingPage />
                 ) : (
@@ -178,7 +178,7 @@ function SessionApp() {
           <Route
             path="/mcp/oauth/callback"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <McpOAuthCallbackPage />
               </RequireAuth>
             }
@@ -186,7 +186,7 @@ function SessionApp() {
           <Route
             path="/integrations/setup"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <IntegrationSetupPage />
               </RequireAuth>
             }
@@ -194,7 +194,7 @@ function SessionApp() {
           <Route
             path="/app/board"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <ShellPage dashboard />
               </RequireAuth>
             }
@@ -202,7 +202,7 @@ function SessionApp() {
           <Route
             path="/app/ide"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <IdePage />
               </RequireAuth>
             }
@@ -210,7 +210,7 @@ function SessionApp() {
           <Route
             path="/app/team"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage team />
               </RequireAuth>
             }
@@ -218,7 +218,7 @@ function SessionApp() {
           <Route
             path="/app"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage dashboard />
               </RequireAuth>
             }
@@ -226,7 +226,7 @@ function SessionApp() {
           <Route
             path="/app/bots"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -234,7 +234,7 @@ function SessionApp() {
           <Route
             path="/app/g/:groupId"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -242,7 +242,7 @@ function SessionApp() {
           <Route
             path="/app/:botId"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -314,8 +314,18 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
   );
 }
 
-function RequireAuth({ user, children }: { user: unknown; children: React.ReactElement }) {
+function RequireAuth({
+  user,
+  pending,
+  children,
+}: {
+  user: unknown;
+  pending: boolean;
+  children: React.ReactElement;
+}) {
   const location = useLocation();
+  // Right after signing in, the page changes before the new session has arrived.
+  if (!user && pending) return <ShellSkeleton />;
   if (!user) {
     const next = location.pathname + location.search;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;
