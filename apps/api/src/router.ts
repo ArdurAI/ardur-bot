@@ -2708,7 +2708,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (!answered) {
           throw new ORPCError("CONFLICT", {
-            message: "This prompt is no longer awaiting an answer",
+            message: "This question no longer needs an answer.",
           });
         }
         await deps.jobs.enqueue(runContinueJob(input.runId)).catch((error) => {
@@ -3117,7 +3117,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         guardComputerTakeover(deps.prisma, async ({ context, input }) => {
           let bot = await repos.getBot(context.actor, input.botId);
           if (!bot.computer?.providerRef || bot.computer.state !== "running") {
-            throw new ORPCError("BAD_REQUEST", { message: "computer must be running" });
+            throw new ORPCError("BAD_REQUEST", { message: "Start the computer first." });
           }
           if (hasActiveComputerControl(bot.computer) && bot.computer.controlBotId === bot.id) {
             await bindWaitingTakeoverToControl(deps, {
@@ -3688,7 +3688,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (input.active && isOneShotRoutineCrons(input.crons)) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "One-shot schedules must be created from chat.",
+            message: "Ask the bot in its chat to set up something that runs only once.",
           });
         }
         const bot = await repos.getBot(context.actor, input.botId);
@@ -3758,12 +3758,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (active && isOneShotRoutineCrons(crons)) {
           if (!isOneShotRoutineCrons(existing.crons)) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "One-shot schedules must be created from chat.",
+              message: "Ask the bot in its chat to set up something that runs only once.",
             });
           }
           if (!existing.nextRunAt && existing.lastRunAt) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "This one-shot already ran.",
+              message: "This one-time routine already ran.",
             });
           }
         }
@@ -3782,7 +3782,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (active && isOneShotRoutineCrons(crons) && !existing.nextRunAt && !existing.lastRunAt) {
           if (!input.runAt) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "Add a run time for this one-shot.",
+              message: "Choose when this one-time routine runs.",
             });
           }
           const parsed = new Date(input.runAt);
@@ -3794,7 +3794,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           armedOneShotAt = parsed;
         } else if (input.runAt !== undefined) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "A run time is only for one-shots that have not run yet.",
+            message: "Only a one-time routine that has not run yet can have a run time.",
           });
         }
         const nextRunAt = !active

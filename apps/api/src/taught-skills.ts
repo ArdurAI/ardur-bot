@@ -149,7 +149,8 @@ async function ensureGraphicalComputer(
 ) {
   if (computerRunsOnHost(bot.computer)) {
     throw new ORPCError("BAD_REQUEST", {
-      message: "Teaching needs a graphical sandbox computer, not a desktop host",
+      message:
+        "Teaching needs a computer with its own screen. A bot that works directly on your computer cannot be taught this way.",
     });
   }
   if (!bot.computer) throw new IsolationError();
@@ -188,11 +189,12 @@ async function ensureGraphicalComputer(
     });
   }
   if (!bot.computer?.providerRef || bot.computer.state !== "running") {
-    throw new ORPCError("BAD_REQUEST", { message: "Computer must be running to teach" });
+    throw new ORPCError("BAD_REQUEST", { message: "Start the computer before you teach." });
   }
   if (computerRunsOnHost(bot.computer)) {
     throw new ORPCError("BAD_REQUEST", {
-      message: "Teaching needs a graphical sandbox computer, not a desktop host",
+      message:
+        "Teaching needs a computer with its own screen. A bot that works directly on your computer cannot be taught this way.",
     });
   }
   return bot;
@@ -321,7 +323,7 @@ export async function stopTeachingSession(
     return mapTaughtSkill(await getOwnedSkill(deps, actor, current.id));
   }
   if (current.status !== "recording" && current.status !== "drafting") {
-    throw new ORPCError("BAD_REQUEST", { message: "Teaching session is not active" });
+    throw new ORPCError("BAD_REQUEST", { message: "This teaching session has ended." });
   }
   const bot = await deps.prisma.bot.findUnique({
     where: { id: current.botId },
@@ -367,7 +369,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
         select: { id: true },
       });
       if (alreadyRecording) {
-        throw new ORPCError("CONFLICT", { message: "A teaching session is already active" });
+        throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
       }
       await cancelActiveRuns(deps, actor, botId);
       bot = await ensureGraphicalComputer(deps, actor, bot);
@@ -382,7 +384,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
             where: { botId, status: "recording" },
           });
           if (existing) {
-            throw new ORPCError("CONFLICT", { message: "A teaching session is already active" });
+            throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
           }
           return tx.taughtSkill.create({
             data: {
@@ -405,7 +407,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
           "code" in error &&
           (error as { code?: string }).code === "P2002"
         ) {
-          throw new ORPCError("CONFLICT", { message: "A teaching session is already active" });
+          throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
         }
         throw error;
       }
@@ -432,11 +434,15 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
       await expireTeachingSessionIfNeeded(deps, skillId);
       const current = await deps.prisma.taughtSkill.findUniqueOrThrow({ where: { id: skillId } });
       if (current.status !== "recording") {
-        throw new ORPCError("BAD_REQUEST", { message: "Teaching session is not recording" });
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This teaching session is no longer recording.",
+        });
       }
       const updated = await appendRecordingEvent(deps, skillId, event, { requireRecording: true });
       if (updated.status !== "recording") {
-        throw new ORPCError("BAD_REQUEST", { message: "Teaching session is not recording" });
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This teaching session is no longer recording.",
+        });
       }
       return mapTaughtSkill(updated);
     },
@@ -446,7 +452,9 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
       await expireTeachingSessionIfNeeded(deps, skillId);
       const current = await deps.prisma.taughtSkill.findUniqueOrThrow({ where: { id: skillId } });
       if (current.status !== "recording") {
-        throw new ORPCError("BAD_REQUEST", { message: "Teaching session is not recording" });
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This teaching session is no longer recording.",
+        });
       }
       const bot = await deps.prisma.bot.findUnique({
         where: { id: current.botId },

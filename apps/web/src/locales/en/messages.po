@@ -662,10 +662,6 @@ msgid "Add a model in Settings to use this."
 msgstr "Add a model in Settings to use this."
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr "Add a run time for this one-shot."
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Add a schedule, webhook, GitHub, or message trigger"
 
@@ -2035,6 +2031,10 @@ msgstr "Choose Only this bot to use a different location from the Team computer.
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "Choose Trim older context or Stop the run."
 msgstr "Choose Trim older context or Stop the run."
+
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr "Choose when this one-time routine runs."
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
