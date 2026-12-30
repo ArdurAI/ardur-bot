@@ -4,13 +4,15 @@ import type { RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { rpc } from "../../lib/rpc";
 
-/** Longest wait for inputs that are still on their way when a recording is stopped. */
-const PENDING_INPUT_LIMIT_MS = 5_000;
+/** Longest wait for a single input that is still on its way when a recording is stopped. */
+const STUCK_INPUT_LIMIT_MS = 5_000;
 
 /** Inputs of one recording, sent one after the other. */
 export interface TeachInputQueue {
   recordingId: string | null;
   sent: Promise<void>;
+  /** Called each time one more input is through. */
+  onProgress?: () => void;
 }
 
 export function emptyTeachInputQueue(recordingId: string | null = null): TeachInputQueue {
@@ -18,19 +20,25 @@ export function emptyTeachInputQueue(recordingId: string | null = null): TeachIn
 }
 
 /**
- * Waits until every input made so far is recorded, so stopping does not lose the last ones. What
- * is still waiting after the limit is dropped, so it cannot hold up or enter a later recording.
+ * Waits until every input made so far is recorded, so stopping does not lose the last ones. Only
+ * an input that is stuck ends the wait early. What is left then is dropped, so it cannot hold up
+ * or enter a later recording.
  */
 export async function settleTeachInput(queueRef: RefObject<TeachInputQueue>): Promise<void> {
+  const queue = queueRef.current;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    queueRef.current.sent,
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, PENDING_INPUT_LIMIT_MS);
-    }),
-  ]);
+  const stuck = new Promise<void>((resolve) => {
+    queue.onProgress = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resolve, STUCK_INPUT_LIMIT_MS);
+    };
+    queue.onProgress();
+  });
+  await Promise.race([queue.sent, stuck]);
+  queue.onProgress = undefined;
   clearTimeout(timer);
-  queueRef.current = emptyTeachInputQueue(queueRef.current.recordingId);
+  // Another recording may have started in the meantime; its inputs stay.
+  if (queueRef.current === queue) queueRef.current = emptyTeachInputQueue(queue.recordingId);
 }
 
 export function TeachCaptureOverlay({
@@ -82,7 +90,8 @@ export function TeachCaptureOverlay({
       const queue = inputQueueRef.current;
       queue.sent = queue.sent
         .then(() => (inputQueueRef.current === queue ? task() : undefined))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .then(() => queue.onProgress?.());
     }
 
     function pointerAt(event: PointerEvent) {
@@ -133,18 +142,19 @@ export function TeachCaptureOverlay({
     // stream would queue faster than it drains. Keep only the newest position and send it once
     // the previous one has landed.
     let pendingMove: { x: number; y: number; button: "left" | "right" } | null = null;
-    let moveInFlight = false;
+    let movingIn: TeachInputQueue | null = null;
 
     function pumpMove() {
-      if (moveInFlight || !pendingMove) return;
+      // A queue that was replaced never runs its waiting move, so it does not count.
+      if (movingIn === inputQueueRef.current || !pendingMove) return;
       const move = pendingMove;
       pendingMove = null;
-      moveInFlight = true;
+      movingIn = inputQueueRef.current;
       enqueueInput(async () => {
         try {
           await sendPointer("move", move.x, move.y, move.button);
         } finally {
-          moveInFlight = false;
+          movingIn = null;
           pumpMove();
         }
       });
@@ -189,6 +199,7 @@ export function TeachCaptureOverlay({
       }
       if (event.key === "Tab" && event.shiftKey && leaveRef.current) {
         event.preventDefault();
+        cancelAnimationFrame(refocus);
         leaveRef.current();
         return;
       }

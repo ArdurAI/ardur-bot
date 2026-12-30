@@ -164,3 +164,30 @@ it("does not carry an input that never arrives into the next recording", async (
   await act(async () => arrive());
   expect(keys()).toEqual(["a", "c"]);
 });
+
+it("keeps waiting while inputs arrive slowly, and leaves a newer recording alone", async () => {
+  vi.useFakeTimers();
+  try {
+    const slow = emptyTeachInputQueue("first");
+    inputQueueRef.current = slow;
+    for (let n = 0; n < 4; n++) {
+      slow.sent = slow.sent
+        .then(() => new Promise<void>((resolve) => setTimeout(resolve, 3_000)))
+        .then(() => slow.onProgress?.());
+    }
+    let settled = false;
+    const stop = settleTeachInput(inputQueueRef).then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(settled).toBe(false);
+
+    const newer = emptyTeachInputQueue("second");
+    inputQueueRef.current = newer;
+    await vi.advanceTimersByTimeAsync(1_000);
+    await stop;
+    expect(inputQueueRef.current).toBe(newer);
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -2754,7 +2754,8 @@ export function ShellPage({
       await refreshThreadRef.current(id).catch(() => undefined);
       setComputerOpen(false);
     } catch (error) {
-      setSendError(actionMessage(error, t`Could not stop teaching. Try again.`));
+      if (activeBotId.current === id)
+        setSendError(actionMessage(error, t`Could not stop teaching. Try again.`));
     } finally {
       setTeachBusy(false);
     }

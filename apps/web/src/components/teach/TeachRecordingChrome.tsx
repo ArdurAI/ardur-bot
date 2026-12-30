@@ -95,6 +95,8 @@ export function TeachStopButton({
     <Button
       ref={ref}
       aria-keyshortcuts="Shift+Tab"
+      // Escape on this button must not close the window while the recording goes on.
+      data-teach-capture
       type="button"
       variant="outline"
       size="sm"
