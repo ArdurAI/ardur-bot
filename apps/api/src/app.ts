@@ -1,5 +1,6 @@
 import { createPrivateKey, randomUUID, sign, X509Certificate } from "node:crypto";
 import { rm } from "node:fs/promises";
+import path from "node:path";
 import type {
   AgentRuntime,
   JobPublisher,
@@ -87,6 +88,7 @@ import {
   provisionMessagingIdentity,
   requireMembership,
 } from "@ardurbot/db";
+import { guardrailConfigFromEnv } from "@ardurbot/host-runtime/host-guardrails";
 import type { Logger } from "@ardurbot/logging";
 import {
   createServiceLogger,
@@ -112,13 +114,14 @@ import { reconcileFleetSecretCleanup } from "./fleet.js";
 import { goalBoardDeliveryRetry } from "./goal-board.js";
 import { HostBridge } from "./host-bridge.js";
 import { mountHostMcpRoutes } from "./host-mcp-routes.js";
-import { sourceHostStatus } from "./host-status.js";
+import { runsToolPrograms, sourceHostStatus } from "./host-status.js";
 import { ensureInstanceIdentity } from "./instance-identity.js";
 import { IntegrationConnections } from "./integration-connections.js";
 import { integrationOAuthReturn } from "./integration-oauth-return.js";
 import { createLearningService } from "./learning.js";
 import { LocalImportRequests } from "./local-import-requests.js";
 import { mountLocalSettings, validLocalSettingsToken } from "./local-settings.js";
+import { LocalToolPrograms } from "./local-tool-programs.js";
 import { createLegacyChatDispatch, mountMessagingDispatch } from "./messaging-dispatch.js";
 import {
   createMessagingInboundHandler,
@@ -266,7 +269,14 @@ export async function createApp(
             throw new Error("Graphile job publisher requires a PostgreSQL pool");
           })(),
       );
-  const hostBridge = new HostBridge(prisma, env.encryptionKey);
+  const localPrograms = new LocalToolPrograms({
+    prisma,
+    secrets,
+    root: path.join(path.resolve(env.dataDir), "tool-programs"),
+    guard: guardrailConfigFromEnv(),
+    available: (userId) => runsToolPrograms(prisma, userId, env.sandboxProvider),
+  });
+  const hostBridge = new HostBridge(prisma, env.encryptionKey, localPrograms);
   const events = createThreadEvents(prisma, realtime, {
     runSecretWriter: createRunSecretWriter(secrets),
     jobs,
@@ -1197,6 +1207,7 @@ export async function createApp(
       stopIntegrationHealth();
       clearInterval(fleetCleanupTimer);
       hostBridge.hub.detach();
+      await localPrograms.close();
       await terminals.gateway?.stop();
       oauthLogins.abortAll();
       messagingStopped = true;
