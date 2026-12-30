@@ -322,7 +322,7 @@ export default function IdePage() {
             {tabs.map((current) => (
               <div
                 key={current.id}
-                className={`flex shrink-0 items-center border-r border-border ${current.id === active && !diff ? "bg-muted" : ""}`}
+                className={`flex shrink-0 items-center border-r border-border ${current.id === active && !diff ? "bg-secondary" : ""}`}
               >
                 <button
                   type="button"

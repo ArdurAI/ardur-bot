@@ -73,7 +73,7 @@ export function FleetStatus() {
                 accessibilityRole="progressbar"
                 accessibilityLabel={t("Free memory")}
                 accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
-                style={[styles.bar, { backgroundColor: tokens.muted }]}
+                style={[styles.bar, { backgroundColor: tokens.secondary }]}
               >
                 <View
                   style={[styles.fill, { backgroundColor: tokens.primary, width: `${percent}%` }]}

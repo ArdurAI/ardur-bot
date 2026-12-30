@@ -1,10 +1,10 @@
 import { darkTokens, lightTokens } from "@ardurbot/ui-tokens";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { expect, test } from "vitest";
 
 test("state classes do not use bg-muted or bg-input for interaction states", () => {
-  const components = ["button.tsx", "toggle.tsx", "tabs.tsx", "switch.tsx", "command.tsx"];
+  const components = readdirSync(__dirname).filter((file) => /(?<!\.test)\.tsx$/.test(file));
   const badClasses = [
     "hover:bg-muted",
     "aria-pressed:bg-muted",
