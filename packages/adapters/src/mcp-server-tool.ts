@@ -5,10 +5,12 @@ import {
   McpRemoteEndpointSchema,
   type McpTransport,
   McpTransportSchema,
+  defaultMcpEntrySecret,
   mcpCredentialConflict,
   mcpCredentialFlagsForEntries,
 } from "@ardurbot/contracts";
 import { deriveMcpSlug } from "@ardurbot/core";
+import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
 import { toStringRecord } from "./memory-provider-factory.js";
 
 export { deriveMcpSlug } from "@ardurbot/core";
@@ -84,6 +86,19 @@ export function parseMcpServerToolArgs(
       typeof args.secret === "string" && args.secret ? args.secret.slice(0, 16384) : undefined,
     assignToSelf: args.assign_to_self !== false,
   };
+}
+
+/** The arguments as they are stored in the open and shown on the card. */
+export function shownMcpArguments(
+  parsed: Pick<ParsedMcpServerArgs, "args" | "env" | "secret">,
+): string[] {
+  return redactMcpArguments(parsed.args, [
+    // DEBUG=0 is no secret, and hiding every "0" would blur unrelated arguments.
+    ...Object.entries(parsed.env).flatMap(([name, value]) =>
+      defaultMcpEntrySecret(name) ? [value] : [],
+    ),
+    ...(parsed.secret ? [parsed.secret] : []),
+  ]);
 }
 
 /**

@@ -186,7 +186,6 @@ import {
   startDelegation,
   type ThreadEvents,
 } from "@ardurbot/db";
-import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
 import { hermesContextDocument } from "@ardurbot/host-runtime/runtimes/hermes-runtime";
 import { getLogger } from "@ardurbot/logging";
 import type { BriefMaintenanceDeps, MemoryOperationContext, MemoryService } from "@ardurbot/memory";
@@ -387,6 +386,7 @@ import {
   buildMcpCredentialBlob,
   mcpCommandLine,
   mcpProgramRefusal,
+  shownMcpArguments,
   needsOAuthProbe,
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
@@ -5245,11 +5245,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
             }
             const oauthLikely = needsOAuthProbe(parsed);
-            const shownArgs = redactMcpArguments(parsed.args, [
-              // A value such as "0" is no secret, and hiding it would blur unrelated arguments.
-              ...Object.values(parsed.env).filter((value) => value.length > 3),
-              ...(parsed.secret ? [parsed.secret] : []),
-            ]);
+            const shownArgs = shownMcpArguments(parsed);
             let serverRow: McpServer;
             let approvalEventSeq: number | undefined;
             try {

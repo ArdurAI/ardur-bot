@@ -6,6 +6,7 @@ import {
   mcpProgramRefusal,
   needsOAuthProbe,
   parseMcpServerToolArgs,
+  shownMcpArguments,
 } from "./mcp-server-tool.js";
 
 describe("deriveMcpSlug", () => {
@@ -13,6 +14,18 @@ describe("deriveMcpSlug", () => {
     expect(deriveMcpSlug("Brex MCP Server!")).toBe("brex-mcp-server");
     expect(deriveMcpSlug("  --  ")).toMatch(/^mcp-\d+$/);
     expect(deriveMcpSlug("x".repeat(100))).toHaveLength(64);
+  });
+});
+
+describe("shownMcpArguments", () => {
+  it("hides every value that may be a secret, however short, and leaves plain settings", () => {
+    expect(
+      shownMcpArguments({
+        args: ["--port", "8080", "pin-742", "two-word-secret"],
+        env: { DEBUG: "0", TEA_PIN: "742" },
+        secret: "two-word-secret",
+      }),
+    ).toEqual(["--port", "8080", "pin-[redacted]", "[redacted]"]);
   });
 });
 
