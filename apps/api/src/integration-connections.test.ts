@@ -737,7 +737,10 @@ describe("catalog connection lifecycle", () => {
       .mockRejectedValueOnce(failure);
     await f.service.capture(actor, "connection");
     expect(f.row().connectionState).toBe("connected");
-    await expect(f.service.capture(actor, "connection")).rejects.toThrow();
+    await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "Could not connect this server. Check its configuration and try again.",
+    });
     expect(f.row().connectionState).toBe(state);
     if (state === "connected")
       expect(f.row().lastError).toBe("Could not reach this integration. Try again.");
