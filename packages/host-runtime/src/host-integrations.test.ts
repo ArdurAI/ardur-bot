@@ -106,6 +106,46 @@ describe("host sign-in identity boundary", () => {
       false,
     );
   });
+  it("asks for a sign-in when a tool fails because nobody is signed in", async () => {
+    // glab writes everything to its error output, which the probe adds to the output for it.
+    const answers: Record<string, { output: string; errorOutput?: string }> = {
+      glab: {
+        output:
+          "gitlab.com\n  x gitlab.com: API call failed: GET https://gitlab.com/api/v4/user: 401 {message: 401 Unauthorized}\n  ! No token found (checked config file, keyring, and environment variables).",
+      },
+      aws: {
+        output: "",
+        errorOutput:
+          'Unable to locate credentials. You can configure credentials by running "aws configure".',
+      },
+      az: { output: "", errorOutput: "ERROR: Please run 'az login' to setup account." },
+      kubectl: { output: "", errorOutput: "error: current-context is not set" },
+      "jenkins-cli": { output: "", errorOutput: "fake-sensitive-diagnostic" },
+    };
+    const result = await detectHostIntegrations({
+      getHostEnvironment: async () => ({ env: {} }),
+      resolveHostBinary: async (name: string) => (answers[name] ? name : undefined),
+      hostProbe: async (binary: string) => ({ code: 1, ...answers[binary]! }),
+    });
+    const states = Object.fromEntries(result.map((entry) => [entry.id, entry.state]));
+    expect(states).toMatchObject({
+      gitlab: "needs-sign-in",
+      aws: "needs-sign-in",
+      azure: "needs-sign-in",
+      kubernetes: "needs-sign-in",
+      jenkins: "unavailable",
+    });
+    expect(JSON.stringify(result)).not.toContain("fake-sensitive-diagnostic");
+    expect(JSON.stringify(result)).not.toContain("credentials");
+  });
+  it("still calls it unavailable when a signed-in tool cannot reach its server", async () => {
+    const result = await detectHostIntegrations({
+      getHostEnvironment: async () => ({ env: {} }),
+      resolveHostBinary: async (name: string) => name,
+      hostProbe: async () => ({ code: 1, output: "", errorOutput: "dial tcp: no such host" }),
+    });
+    expect(result.every((entry) => entry.state === "unavailable")).toBe(true);
+  });
   it("treats a network or process failure as unavailable, without claiming credentials expired", async () => {
     const result = await detectHostIntegrations({
       getHostEnvironment: async () => ({ env: {} }),

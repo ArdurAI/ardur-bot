@@ -90,7 +90,13 @@ export function getHostEnvironment() {
   return capture;
 }
 
-type ProbeResult = { code: number | null; output: string; failure?: string };
+type ProbeResult = {
+  code: number | null;
+  output: string;
+  /** The start of the error output, to recognize a known answer. Never show or store it. */
+  errorOutput?: string;
+  failure?: string;
+};
 
 /** Bound time and output even when a profile or CLI never closes its pipes. */
 export function hostProbe(
@@ -105,6 +111,7 @@ export function hostProbe(
   return new Promise((resolve) => {
     let child: ChildProcessWithoutNullStreams;
     let output = "";
+    let errorOutput = "";
     const decoder = new StringDecoder("utf8");
     let bytes = 0;
     let settled = false;
@@ -113,7 +120,12 @@ export function hostProbe(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve({ code, output, ...(failure ? { failure } : {}) });
+      resolve({
+        code,
+        output,
+        ...(errorOutput ? { errorOutput } : {}),
+        ...(failure ? { failure } : {}),
+      });
     };
     let command = binary;
     let commandArgs = args;
@@ -173,6 +185,10 @@ export function hostProbe(
         secrets: [...argumentSecrets(commandArgs), ...environmentSecrets(env)],
         logger: childProcessLogger(),
       });
+      if (captureOutput)
+        child.stderr.on("data", (chunk: Buffer) => {
+          if (errorOutput.length < 4096) errorOutput += chunk.toString("utf8").slice(0, 4096);
+        });
     }
     timer = setTimeout(() => stop("timeout"), timeoutMs);
     child.stdin.end();
