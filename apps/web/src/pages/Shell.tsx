@@ -210,6 +210,7 @@ import {
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
 import { actionMessage, errorMessage } from "../lib/orpc-action-message";
+import { pageConnectionSignal } from "../lib/page-connection";
 import {
   isFileDrag,
   isFilePaste,
@@ -1723,6 +1724,7 @@ export function ShellPage({
     expandedHistoryThread.current = null;
     historyEpoch.current += 1;
     const abort = new AbortController();
+    const connection = pageConnectionSignal(abort.signal);
     void runThreadSubscription({
       signal: abort.signal,
       loadInitial: async () => {
@@ -1740,7 +1742,7 @@ export function ShellPage({
       refresh: () => refreshThread(active.id, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) =>
-        rpc.threads.subscribe({ botId: active.id, cursor }, { signal: abort.signal }),
+        rpc.threads.subscribe({ botId: active.id, cursor }, { signal: connection() }),
       beforeEvent: (event) => {
         if (isRunTerminalEvent(event) && event.runId) {
           terminalRunReceipts.current.add(event.runId);
@@ -1828,6 +1830,7 @@ export function ShellPage({
     }
     historyEpoch.current += 1;
     const abort = new AbortController();
+    const connection = pageConnectionSignal(abort.signal);
     void runThreadSubscription({
       signal: abort.signal,
       loadInitial: () =>
@@ -1837,7 +1840,7 @@ export function ShellPage({
       loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
       refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
-      subscribe: (cursor) => rpc.threads.subscribe({ groupId, cursor }, { signal: abort.signal }),
+      subscribe: (cursor) => rpc.threads.subscribe({ groupId, cursor }, { signal: connection() }),
       applyEvent: (event) =>
         applyThreadEvent(
           event,
