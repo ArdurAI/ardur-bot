@@ -240,7 +240,7 @@ export function BotModelChip({
         <Button
           variant="ghost"
           size="xs"
-          className={`app-no-drag min-w-0 shrink font-normal ${model.unavailable ? "text-warning" : "text-muted-foreground"}`}
+          className={`app-no-drag min-w-0 shrink overflow-hidden font-normal ${model.unavailable ? "text-warning" : "text-muted-foreground"}`}
           aria-label={
             pinUnknown
               ? t`Next run`
