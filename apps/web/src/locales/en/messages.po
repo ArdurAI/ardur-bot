@@ -3854,6 +3854,7 @@ msgstr "Default scope"
 msgid "Default servers"
 msgstr "Default servers"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Defer until"
 msgstr "Defer until"
@@ -4262,6 +4263,7 @@ msgstr "Drag .MCPB or .DXT files here to install"
 msgid "Drag, drop, or paste an image"
 msgstr "Drag, drop, or paste an image"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Due"
 msgstr "Due"
@@ -5549,6 +5551,7 @@ msgstr "Kubernetes context"
 msgid "Label"
 msgstr "Label"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 #: src/pages/LearningInbox.tsx
 msgid "Labels"

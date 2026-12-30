@@ -13,6 +13,9 @@ import {
   BoardCreateSchema,
   BoardFilterSchema,
   BoardPatchSchema,
+  boardDay,
+  boardLabels,
+  boardLinkKind,
 } from "@ardurbot/contracts/board";
 import {
   Button,
@@ -26,7 +29,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LoadingState } from "../../components/ai/primitives";
 import { errorMessage } from "../../lib/orpc-action-message";
@@ -52,11 +55,6 @@ function saveExport(board: string, content: string) {
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function linkKind({ type, direction }: WorkItem["dependencies"][number]) {
-  if (type === "parent-child") return direction === "outgoing" ? "parent" : "children";
-  if (type === "blocks") return direction === "outgoing" ? "blockers" : "blocks";
-  return "other";
-}
 /** Board times arrive as ISO strings; show them the way the reader's locale writes them. */
 function LocalTime({ value }: { value: string }) {
   const date = new Date(value);
@@ -77,7 +75,7 @@ export function Board({
   spaceId?: string;
   bots?: (Pick<Bot, "id" | "name"> & { canReachBoard?: boolean })[];
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requestedWorkspace = params.get("workspace") ?? params.get("workspaceId") ?? undefined;
@@ -137,6 +135,14 @@ export function Board({
   const selection = useRef({ requestedWorkspace, itemId, spaceId });
   selection.current = { requestedWorkspace, itemId, spaceId };
   const catalog = snapshot.allItems ?? snapshot.items;
+  const details = (
+    [
+      [t`Assignee`, selected?.assignee],
+      [t`Due`, selected?.dueAt && boardDay(selected.dueAt, i18n.locale)],
+      [t`Defer until`, selected?.deferUntil && boardDay(selected.deferUntil, i18n.locale)],
+      [t`Labels`, selected && boardLabels(selected).join(", ")],
+    ] as const
+  ).filter(([, value]) => value);
   const workspace = workspaces.find((row) => row.id === workspaceId);
   useEffect(() => {
     if (!selected || !workspaceId) {
@@ -665,6 +671,16 @@ export function Board({
                     {selected.id} · P{selected.priority} · {selected.type}
                   </p>
                   {selected.filedBy ? <FiledBy filing={selected.filedBy} /> : null}
+                  {details.length ? (
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                      {details.map(([name, value]) => (
+                        <Fragment key={name}>
+                          <dt className="text-muted-foreground">{name}</dt>
+                          <dd className="break-words">{value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  ) : null}
                   {goalResult?.summary ? (
                     <p>
                       <a href={goalResult.path}>
@@ -834,7 +850,7 @@ export function Board({
                   ["other", t`Linked items`],
                 ] as const
               ).map(([kind, heading]) => {
-                const edges = selected.dependencies.filter((edge) => linkKind(edge) === kind);
+                const edges = selected.dependencies.filter((edge) => boardLinkKind(edge) === kind);
                 if (!edges.length) return null;
                 return (
                   <div key={kind}>
@@ -843,7 +859,7 @@ export function Board({
                       <Button
                         key={`${edge.id}:${edge.type}:${edge.direction}`}
                         variant="ghost"
-                        className="h-auto max-w-full whitespace-normal break-words text-start"
+                        className="h-auto max-w-full whitespace-normal wrap-anywhere text-start"
                         onClick={() => open(edge.id)}
                       >
                         <span className="min-w-0">

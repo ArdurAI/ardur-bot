@@ -12,7 +12,7 @@ import { ItemForm } from "./ItemForm";
 const translate = (parts: TemplateStringsArray) => parts.join("");
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
-  useLingui: () => ({ t: translate }),
+  useLingui: () => ({ t: translate, i18n: { locale: "en" } }),
 }));
 vi.mock("../../components/ai/primitives", () => ({ LoadingState: () => <span>Loading…</span> }));
 vi.mock("@ardurbot/ui-web", () => ({
@@ -742,6 +742,18 @@ it("names linked items, and leaves out a heading with nothing under it", async (
   const text = (await render(<Board />)).querySelector('[role="dialog"]')!.textContent;
   expect(text).toContain("Part ofpartyContainscupBlocked byBoil waterLinked itemsgone · related");
   expect(text).not.toContain("Blocks");
+});
+it("shows who an item is for, its days and its labels only when they are set", async () => {
+  const selected: WorkItem = {
+    ...item("ready"),
+    assignee: "Mia",
+    dueAt: "2027-01-02T00:00:00Z",
+    deferUntil: null,
+    labels: ["party", "tea"],
+  };
+  calls.view.mockResolvedValue({ ...view([selected]), selected });
+  const list = (await render(<Board />)).querySelector('[role="dialog"] dl');
+  expect(list?.textContent).toBe("AssigneeMiaDueJan 2, 2027Labelsparty, tea");
 });
 it("lays prerequisites before dependents and makes graph nodes keyboard accessible", async () => {
   const graph = { items: [item("a"), item("b")], edges: [{ from: "b", to: "a", type: "blocks" }] };
