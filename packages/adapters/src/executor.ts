@@ -3508,7 +3508,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return occurrence;
         };
 
-        const checkCeiling = async (name: string) => {
+        const checkCeiling = async (name: string, calledName = name) => {
           const denied = await checkDelegationExecution(deps.prisma, runId, name);
           if (denied) throw new Error(denied);
           return enforceRemoteExecution({
@@ -3527,7 +3527,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
                 blocks: [
-                  ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
+                  ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
                   {
                     kind: "ask",
                     text: reason,
@@ -3546,6 +3546,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           args: Record<string, unknown>,
           executionId: string,
         ) => {
+          // A catalog call takes the name of the tool it runs; the message lists it as called.
+          const calledName = name;
           const evidenceDecisions = new Map<string, ReturnType<typeof recordToolDecision>>();
           const recordEvidence = (
             decisionKind: DecisionKind,
@@ -3905,7 +3907,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "shell" && !commandRecording.matchesRequest(executionId, args)) {
             return { error: "This command changed during approval; request it again." };
           }
-          const enforceCeiling = () => checkCeiling(name);
+          const enforceCeiling = () => checkCeiling(name, calledName);
           if (!(await enforceCeiling())) return pauseForApproval();
           if (!helperToolDelegations.has(executionId)) await chiefFeed?.startTool(connectorCall);
           const integrationDetails = await integrationApprovalDetailsForCall(
@@ -4312,7 +4314,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
                 buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
                   reviewReason,
                   allowAlways:
@@ -5504,7 +5506,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseOwner: workerId,
               leaseFence: fence,
               blocks: [
-                ...redactBlocks(segmentsBeforeAsk(name), runSecrets),
+                ...redactBlocks(segmentsBeforeAsk(calledName), runSecrets),
                 {
                   kind: "ask",
                   text: String(args.label ?? "Code"),

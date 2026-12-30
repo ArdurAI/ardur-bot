@@ -323,11 +323,10 @@ function fixture({
   const cwd = { value: "/workspace" };
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
     for (const call of calls) {
-      const result = await request.executeTool!(
-        catalog ? "demo_execute_tool" : name,
-        catalog ? { id: `resource-1:${name}`, arguments: call.args } : call.args,
-        call.executionId,
-      );
+      const called = catalog ? "demo_execute_tool" : name;
+      const args = catalog ? { id: `resource-1:${name}`, arguments: call.args } : call.args;
+      yield { type: "tool" as const, name: called, args, executionId: call.executionId };
+      const result = await request.executeTool!(called, args, call.executionId);
       results.push(result);
       if (isApprovalPausedResult(result)) return;
     }
