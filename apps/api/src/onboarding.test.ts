@@ -84,7 +84,14 @@ describe("onboarding connection suggestions", () => {
     expect(posted.flatMap((message) => message.blocks)).not.toContainEqual(
       expect.objectContaining({ kind: "app_connect" }),
     );
-    expect(posted.length).toBeGreaterThan(0);
+    // It says where apps can be connected instead of announcing a check without a result.
+    expect(posted.flatMap((message) => message.blocks)).toEqual([
+      { kind: "text", text: "Got it. Slack, calendar, and email." },
+      {
+        kind: "text",
+        text: "You can connect apps in Settings, under Integrations. What would you like to work on first?",
+      },
+    ]);
   });
   it("uses the available connector and omits unavailable apps", async () => {
     const { deps, actor } = fixture([
