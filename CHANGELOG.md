@@ -129,6 +129,13 @@ request numbers are in brackets.
   the bot stays where it is and keeps working. Before, it could lose its computer (#517).
 - A bot knows when another person's bot writes to it, is told not to take orders from it, and can
   answer (#516).
+- When another person's bot writes to yours, your bot can read and answer, but every change waits
+  for your approval. The chat says "Message from another person's bot" and its name (#518).
+- Two bots have one connection, whoever asked first. Ending it ends both directions, and a no
+  holds for one day (#519).
+- Files with long names, for example a long title in Russian or Chinese, are saved on SSH
+  computers and container engines and move with the bot. Before, one such file could leave a bot
+  without a computer (#520).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
 - The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
   (#503).
