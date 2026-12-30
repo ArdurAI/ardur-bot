@@ -10,6 +10,7 @@ import type {
 import {
   BOARD_STATUSES,
   BOARD_TYPES,
+  BOT_FILED_LABEL,
   BoardCreateSchema,
   BoardFilterSchema,
   BoardPatchSchema,
@@ -26,7 +27,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LoadingState } from "../../components/ai/primitives";
 import { errorMessage } from "../../lib/orpc-action-message";
@@ -63,6 +64,14 @@ function LocalTime({ value }: { value: string }) {
   return <time dateTime={value}>{date.toLocaleString()}</time>;
 }
 
+/** The form saves a day as midnight UTC, so it is read back as that day everywhere. */
+function boardDay(value: string, locale: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
+
 export function Board({
   navigation,
   bots: initialBots = [],
@@ -76,7 +85,7 @@ export function Board({
   spaceId?: string;
   bots?: (Pick<Bot, "id" | "name"> & { canReachBoard?: boolean })[];
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requestedWorkspace = params.get("workspace") ?? params.get("workspaceId") ?? undefined;
@@ -136,6 +145,16 @@ export function Board({
   const selection = useRef({ requestedWorkspace, itemId, spaceId });
   selection.current = { requestedWorkspace, itemId, spaceId };
   const catalog = snapshot.allItems ?? snapshot.items;
+  // "Filed by" already says what the label of a bot's item means.
+  const labels = selected?.labels.filter((label) => !selected.filedBy || label !== BOT_FILED_LABEL);
+  const details = (
+    [
+      [t`Assignee`, selected?.assignee],
+      [t`Due`, selected?.dueAt && boardDay(selected.dueAt, i18n.locale)],
+      [t`Defer until`, selected?.deferUntil && boardDay(selected.deferUntil, i18n.locale)],
+      [t`Labels`, labels?.join(", ")],
+    ] as const
+  ).filter(([, value]) => value);
   const workspace = workspaces.find((row) => row.id === workspaceId);
   useEffect(() => {
     if (!selected || !workspaceId) {
@@ -665,6 +684,16 @@ export function Board({
                     {selected.id} · P{selected.priority} · {selected.type}
                   </p>
                   {selected.filedBy ? <FiledBy filing={selected.filedBy} /> : null}
+                  {details.length ? (
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                      {details.map(([name, value]) => (
+                        <Fragment key={name}>
+                          <dt className="text-muted-foreground">{name}</dt>
+                          <dd className="break-words">{value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  ) : null}
                   {goalResult?.summary ? (
                     <p>
                       <a href={goalResult.path}>
