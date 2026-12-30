@@ -5822,7 +5822,8 @@ const Transcript = memo(function Transcript({
               autoScrolling.current = false;
               window.clearTimeout(autoScrollTimer.current);
             }
-          } else if (!autoScrolling.current) {
+          } else if (!autoScrolling.current && !scrolledDown) {
+            // Only the reader moves up. A panel that opens makes the text below grow instead.
             following.current = false;
           }
         }}
