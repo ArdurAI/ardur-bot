@@ -16,6 +16,8 @@ import type { SessionGate } from "./lib/session-gate";
 import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
 
+const SESSION_LOOK_PAUSE_MS = 5_000;
+
 const IdePage = lazy(() => import("./pages/ide/IdePage"));
 const ShellPage = lazy(() =>
   import("./pages/Shell").then((module) => ({ default: module.ShellPage })),
@@ -95,8 +97,11 @@ function SessionApp() {
     return onUnauthorized(() => {
       if (looking) return;
       looking = true;
+      // The sign-in can be good and only a space gone. Then every request is refused, so pause.
       void refetchRef.current().finally(() => {
-        looking = false;
+        setTimeout(() => {
+          looking = false;
+        }, SESSION_LOOK_PAUSE_MS);
       });
     });
   }, []);
