@@ -42,7 +42,7 @@ export function WorkspaceScreen({
             style={{ pointerEvents: "none" }}
           />
         ) : (
-          <div className="grid h-full place-items-center text-sm text-muted-foreground">
+          <div className="grid h-full place-items-center p-4 text-center text-sm text-muted-foreground">
             {status || t`Open screen to view this computer.`}
           </div>
         )}
