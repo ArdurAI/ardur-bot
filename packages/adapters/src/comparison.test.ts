@@ -6,8 +6,8 @@ import {
   RunSchema,
   ThreadSnapshotSchema,
 } from "@ardurbot/contracts";
-import { comparisonMergeInput, readComparison } from "@ardurbot/db";
-import { describe, expect, it } from "vitest";
+import { comparisonMergeInput, IsolationError, readComparison } from "@ardurbot/db";
+import { describe, expect, it, vi } from "vitest";
 import { mergeComparison, startComparison } from "./comparison.js";
 import { comparisonFixture, comparisonInput, comparisonScope } from "./comparison-test-fixture.js";
 
@@ -48,6 +48,16 @@ describe("comparison orchestration through P2 admission", () => {
         }).success,
       ).toBe(true);
     }
+  });
+  it("says that a bot is gone when somebody archived it after the preview", async () => {
+    const f = comparisonFixture();
+    f.prisma.bot.findFirstOrThrow = vi.fn(async () => {
+      throw new IsolationError();
+    }) as never;
+    await expect(startComparison(f.deps, comparisonScope, comparisonInput)).rejects.toThrow(
+      "A bot you chose is no longer there. Choose the bots again.",
+    );
+    expect(f.enqueue).not.toHaveBeenCalled();
   });
   it("keeps effort evidence in comparison results and exported JSON", async () => {
     const f = comparisonFixture();

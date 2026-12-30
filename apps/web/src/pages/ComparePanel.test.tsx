@@ -378,5 +378,18 @@ it("says why the server refused to start and asks for a new preview", async () =
   expect(node.querySelector('[role="alert"]')?.textContent).toBe("The model of a bot changed.");
   expect(button("Start comparison")).toBeUndefined();
   expect(button("Preview")!.disabled).toBe(false);
+
+  // Somebody archived the other bot: it leaves the list and the choice.
+  await act(async () => button("Preview")!.click());
+  calls.create.mockRejectedValueOnce(
+    new ORPCError("CONFLICT", { message: "A bot you chose is no longer there." }),
+  );
+  calls.list.mockResolvedValue([{ id: "a", name: "a" }]);
+  await act(async () => button("Start comparison")!.click());
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
+    "A bot you chose is no longer there.",
+  );
+  expect(node.querySelector("#compare-bot-b")).toBeNull();
+  expect(button("Preview")!.disabled).toBe(true);
   await act(async () => root.unmount());
 });

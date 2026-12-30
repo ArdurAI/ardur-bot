@@ -83,7 +83,7 @@ it.each([
   [
     "active-goal",
     new ORPCError("CONFLICT", { data: { reason: "active-goal" } }),
-    "This group already has a goal. Finish or stop it first.",
+    "This group already has a goal. Stop it, or accept its result when it is done.",
   ],
   [
     "generic",

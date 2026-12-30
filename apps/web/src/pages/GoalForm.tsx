@@ -60,7 +60,7 @@ export function StartGoalForm({
         reason === "board-link"
           ? t`Could not link that board item.`
           : reason === "active-goal"
-            ? t`This group already has a goal. Finish or stop it first.`
+            ? t`This group already has a goal. Stop it, or accept its result when it is done.`
             : t`Could not start goal. Check the deadline and try again.`,
       );
     } finally {
