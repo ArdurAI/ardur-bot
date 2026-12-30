@@ -495,6 +495,7 @@ export async function createApp(
       ),
     secretStore: secrets,
     secretHttp: remoteConnectors,
+    mcpProgramsForBots: env.mcpStdioEnabled ? env.mcpStdioAllowedCommands : [],
     deploymentModelKey: env.deploymentModelKey,
     dataDir: env.dataDir,
     notifications,

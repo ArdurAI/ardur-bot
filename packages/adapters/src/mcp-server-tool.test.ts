@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildMcpCredentialBlob,
   deriveMcpSlug,
+  mcpCommandLine,
+  mcpProgramRefusal,
   needsOAuthProbe,
   parseMcpServerToolArgs,
+  shownMcpArguments,
 } from "./mcp-server-tool.js";
 
 describe("deriveMcpSlug", () => {
@@ -11,6 +14,18 @@ describe("deriveMcpSlug", () => {
     expect(deriveMcpSlug("Brex MCP Server!")).toBe("brex-mcp-server");
     expect(deriveMcpSlug("  --  ")).toMatch(/^mcp-\d+$/);
     expect(deriveMcpSlug("x".repeat(100))).toHaveLength(64);
+  });
+});
+
+describe("shownMcpArguments", () => {
+  it("hides every value that may be a secret, however short, and leaves plain settings", () => {
+    expect(
+      shownMcpArguments({
+        args: ["--port", "8080", "pin-742", "two-word-secret"],
+        env: { DEBUG: "0", TEA_PIN: "742" },
+        secret: "two-word-secret",
+      }),
+    ).toEqual(["--port", "8080", "pin-[redacted]", "[redacted]"]);
   });
 });
 
@@ -131,5 +146,25 @@ describe("needsOAuthProbe", () => {
       false,
     );
     expect(needsOAuthProbe({ transport: "stdio", command: "c" } as never)).toBe(false);
+  });
+});
+
+describe("a program as an MCP server", () => {
+  it("refuses a program that the operator did not allow, and says who can add it", () => {
+    const tea = { transport: "stdio", command: "/usr/bin/tea" } as const;
+    expect(mcpProgramRefusal(tea)).toContain("Settings > MCP");
+    expect(mcpProgramRefusal(tea, ["/usr/bin/coffee"])).toContain("operator");
+    expect(mcpProgramRefusal(tea, ["/usr/bin/tea"])).toBeUndefined();
+    expect(mcpProgramRefusal({ transport: "streamable_http", command: undefined })).toBeUndefined();
+  });
+
+  it("shows the whole command, and only the names of its variables", () => {
+    expect(mcpCommandLine("/usr/bin/tea", ["--cups", "two big"], ["TEA_KEY"])).toBe(
+      'TEA_KEY=… /usr/bin/tea --cups "two big"',
+    );
+    // A name that is no name would read like another program.
+    expect(mcpCommandLine("/usr/bin/tea", ["serve"], ["A=1 /usr/bin/other --x", "B"])).toBe(
+      "B=… /usr/bin/tea serve",
+    );
   });
 });

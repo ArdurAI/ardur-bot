@@ -7511,6 +7511,7 @@ const MessageView = memo(function MessageView({
                 serverId={block.serverId}
                 transport={block.transport}
                 endpoint={block.endpoint}
+                command={block.command}
                 needsOAuth={block.needsOAuth}
                 onOpenMcp={onOpenMcp}
               />
