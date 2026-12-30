@@ -1,7 +1,9 @@
 import type { Session } from "electron";
-import { BrowserWindow, shell } from "electron";
+import { BrowserWindow, screen, shell } from "electron";
 import { desktopAccessibilityWebPreferences } from "../accessibility.js";
 import { safeExternalUrl } from "../setup-config.js";
+
+const QUICK_ACCESS = { width: 560, height: 240 };
 
 export function createQuickAccessWindow(input: {
   rendererUrl: string;
@@ -13,8 +15,7 @@ export function createQuickAccessWindow(input: {
   if (url.origin !== new URL(input.targetUrl).origin || !safeExternalUrl(url.href))
     throw new Error("Open your home before using quick access.");
   const window = new BrowserWindow({
-    width: 560,
-    height: 240,
+    ...QUICK_ACCESS,
     minWidth: 400,
     minHeight: 180,
     alwaysOnTop: true,
@@ -43,6 +44,16 @@ export function createQuickAccessWindow(input: {
     }
   });
   window.once("ready-to-show", () => {
+    // The page has the text size of the main window, so the window needs the same factor.
+    const zoom = window.webContents.getZoomFactor();
+    if (zoom > 1) {
+      const { workArea } = screen.getDisplayMatching(window.getBounds());
+      window.setSize(
+        Math.min(workArea.width, Math.round(QUICK_ACCESS.width * zoom)),
+        Math.min(workArea.height, Math.round(QUICK_ACCESS.height * zoom)),
+      );
+      window.center();
+    }
     window.show();
     window.focus();
   });
