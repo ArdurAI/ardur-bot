@@ -47,6 +47,7 @@ vi.mock("react-native", () => ({
     return null;
   },
   FlatList: () => null,
+  ScrollView: () => null,
   Pressable: ({
     accessibilityLabel,
     onPress,

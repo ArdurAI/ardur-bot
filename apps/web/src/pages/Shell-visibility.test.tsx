@@ -1733,7 +1733,7 @@ describe("opening a message link", () => {
     expect(send.mock.calls[0]![0].replyToMessageId).toBeUndefined();
     // Nothing is left that a later message could still answer.
     state.threads["bot-2"] = { ...whole, cursor: bus.nextSeq() };
-    await act(async () => bus.push("bot-2", "thread.cleared"));
+    await act(async () => bus.push("bot-2", "run.completed"));
     await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
     expect(message("dm-reply")).not.toBeNull();
     expect(button("Cancel reply")).toBeUndefined();
