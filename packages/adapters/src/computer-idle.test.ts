@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type {
   AdapterContext,
   AgentHomeStore,
+  CommandRequest,
   ComputerRef,
   JobPublisher,
   SandboxProvider,
@@ -16,9 +17,11 @@ import { MissingComputerProviderError } from "./computer-connections.js";
 import {
   BACKGROUND_WORK_LAUNCH,
   BACKGROUND_WORK_PROBE,
+  backgroundShellArgv,
   CANCEL_COMPUTER_RUN_WORK,
   CANCEL_PRIMARY_BROWSER_WORK,
   DEFAULT_SANDBOX_IDLE_MS,
+  endHostComputerWork,
   sandboxIdleMs,
   scheduleComputerSleep,
   sleepComputerIfIdle,
@@ -582,6 +585,80 @@ describe("background work launch and probe", () => {
       expect(await probeBackgroundWork(computerId)).toBe(1);
     },
   );
+
+  it.skipIf(process.platform === "win32")(
+    "ends the work of every run on a person's own computer, and of no other computer",
+    async () => {
+      const launch = (computerId: string, runId: string) => {
+        markers.add(activityMarker(computerId, runId, "active"));
+        const child = spawn(
+          "bash",
+          backgroundShellArgv(computerId, runId, "active", "exec sleep 30", true).slice(1),
+          { stdio: "ignore", env: { ...process.env, HOME: shellHome } },
+        );
+        children.push(child);
+        return child;
+      };
+      const first = launch("computer-end", "run-1");
+      const second = launch("computer-end", "run-2");
+      launch("computer-stays", "run-1");
+      await expect.poll(() => probeBackgroundWork("computer-end")).toBe(0);
+      await expect.poll(() => probeBackgroundWork("computer-stays")).toBe(0);
+      const ended = Promise.all([processExit(first), processExit(second)]);
+      const execute = vi.fn(async function* (_computer: ComputerRef, request: CommandRequest) {
+        const child = spawn("bash", request.argv.slice(1), { stdio: "ignore" });
+        children.push(child);
+        yield { type: "exit" as const, code: await processExit(child) };
+      });
+      const computer = (kind: "desktop" | "docker"): ComputerRef => ({
+        id: "ref",
+        botId: "bot-1",
+        kind,
+        providerRef: "ref",
+      });
+      const context = { signal: new AbortController().signal } as AdapterContext;
+
+      // A container ends its own programs.
+      await endHostComputerWork({ execute } as never, computer("docker"), "computer-end", context);
+      expect(execute).not.toHaveBeenCalled();
+      await endHostComputerWork({ execute } as never, computer("desktop"), "computer-end", context);
+
+      await ended;
+      expect(await probeBackgroundWork("computer-end")).toBe(1);
+      expect(await probeBackgroundWork("computer-stays")).toBe(0);
+    },
+  );
+
+  it("does not wait for a computer that never answers the clean-up", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      // biome-ignore lint/correctness/useYield: this computer never says anything
+      const execute = vi.fn(async function* (
+        _ref: unknown,
+        _request: unknown,
+        ctx: AdapterContext,
+      ) {
+        signal = ctx.signal;
+        await new Promise<never>(() => undefined);
+      });
+      const done = vi.fn();
+      const ended = endHostComputerWork(
+        { execute } as never,
+        { id: "ref", botId: "bot-1", kind: "desktop", providerRef: "ref" },
+        "computer-silent",
+        { signal: new AbortController().signal } as AdapterContext,
+      ).then(done);
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(done).not.toHaveBeenCalled();
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await ended;
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it.skipIf(process.platform === "win32")(
     "opens its activity marker in ARDURBOT_BACKGROUND_DIR so a read-only /tmp does not block the command",

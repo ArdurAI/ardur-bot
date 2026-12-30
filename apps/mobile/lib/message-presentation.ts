@@ -39,6 +39,7 @@ export function messagePresentationSegments(
   const content = blocks.filter(
     (block, index) =>
       block.kind !== "app_connect" &&
+      block.kind !== "choice" &&
       block.kind !== "coordination" &&
       !isToolActivityBlock(block) &&
       !isReasoningSummaryBlock(block) &&

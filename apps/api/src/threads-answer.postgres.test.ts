@@ -24,7 +24,7 @@ function failure(status: number, code: string, message: string) {
   return { status, body: { json: { code, message } } };
 }
 
-const stale = failure(409, "CONFLICT", "This prompt is no longer awaiting an answer");
+const stale = failure(409, "CONFLICT", "This question no longer needs an answer.");
 const unexpected = failure(500, "INTERNAL_SERVER_ERROR", "Internal server error");
 
 describe.skipIf(!enabled)("threads/answer errors", () => {

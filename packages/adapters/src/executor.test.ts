@@ -420,6 +420,23 @@ describe("run tool selection", () => {
       messagingChannelRun: false,
     }).map((tool) => tool.name);
 
+  it("offers to hand over the screen only where there is one", () => {
+    const names = (hasScreen?: boolean) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        hasScreen,
+        groupId: null,
+        trigger: "message",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+      }).map((tool) => tool.name);
+    expect(names()).toContain("request_takeover");
+    expect(names(true)).toContain("request_takeover");
+    expect(names(false)).not.toContain("request_takeover");
+    // Everything else stays.
+    expect(names(false)).toEqual(names(true).filter((name) => name !== "request_takeover"));
+  });
+
   it("keeps page browser tools without vision, and hides them without a graphical computer", () => {
     const withPage = toolNames("message", null, {
       graphicalToolsAllowed: false,

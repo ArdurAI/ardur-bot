@@ -70,7 +70,7 @@ describeJourneys("required product journeys", () => {
   let app: App;
   let stop: () => Promise<void>;
   let prisma: Awaited<ReturnType<typeof createApp>>["prisma"];
-  let connector: Awaited<ReturnType<typeof createApp>>["connector"];
+  let connector: NonNullable<Awaited<ReturnType<typeof createApp>>["connector"]>;
   let executor: Awaited<ReturnType<typeof createApp>>["executor"];
   let jobs: Awaited<ReturnType<typeof createApp>>["jobs"];
   let sandbox: Awaited<ReturnType<typeof createApp>>["sandbox"];
@@ -177,7 +177,7 @@ describeJourneys("required product journeys", () => {
     app = handles.app;
     stop = handles.stop;
     prisma = handles.prisma;
-    connector = handles.connector;
+    connector = handles.connector!;
     executor = handles.executor;
     jobs = handles.jobs;
     sandbox = handles.sandbox;

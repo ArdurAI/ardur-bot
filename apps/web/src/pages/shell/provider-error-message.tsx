@@ -10,6 +10,7 @@ import {
   FailureCategoryIdSchema,
   failureCategory,
   failureCategoryFromText,
+  MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimeNames,
@@ -94,14 +95,20 @@ export function ProviderErrorMessage({
       </>
     );
   }
-  if (text === MODEL_UNREACHABLE_MESSAGE) {
+  if (text === MODEL_UNREACHABLE_MESSAGE || text === MODEL_CONNECTION_LOST_MESSAGE) {
     return (
       <>
         <span className="min-w-0 flex-1">
-          <Trans>
-            Could not reach the model. Check your internet connection, or start the model if it runs
-            on your own computer. Then retry.
-          </Trans>
+          {text === MODEL_CONNECTION_LOST_MESSAGE ? (
+            <Trans>
+              The connection to the model was lost before the answer was complete. Retry the run.
+            </Trans>
+          ) : (
+            <Trans>
+              Could not reach the model. Check your internet connection, or start the model if it
+              runs on your own computer. Then retry.
+            </Trans>
+          )}
         </span>
         {onRetry ? (
           <Button variant="link" size="xs" onClick={onRetry}>
