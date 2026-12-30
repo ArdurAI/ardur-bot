@@ -35,16 +35,22 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
 ]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set(["create_space"]);
 
+/** Progress and questions stay in the bot's own chat, where its answer arrives without asking too. */
 const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
+  "ask_user",
   "board_ready",
   "board_show",
   "browser_snapshot",
   "cloud_agent_status",
   "computer_observe",
+  "delegation_status",
+  "list_bots",
   "list_files",
   "list_secrets",
+  "message_user",
   "read_file",
   "recall_memory",
+  "report_progress",
   "request_takeover",
   "run_subagent",
   "schedule_list",
@@ -53,9 +59,6 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "web_fetch",
   "web_search",
 ]);
-
-/** These reach only the owner. */
-const CONNECTED_AGENT_TALK_TOOLS = new Set(["ask_user", "message_user", "report_progress"]);
 
 const READ_ONLY_CONNECTOR_PATTERN = /(^|_)(get|list|search|find|read)(_|$)/i;
 const MUTATING_CONNECTOR_PATTERN =
@@ -114,7 +117,6 @@ export function unattendedTriggerToolRequiresApproval(
   viaConnector: boolean,
 ): boolean {
   if (trigger !== "webhook" && trigger !== CONNECTED_AGENT_TRIGGER) return false;
-  if (trigger === CONNECTED_AGENT_TRIGGER && CONNECTED_AGENT_TALK_TOOLS.has(toolName)) return false;
   return viaConnector
     ? connectorToolRequiresApproval(toolName)
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);
