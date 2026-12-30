@@ -54,7 +54,7 @@ export function buildApprovalAskBlock(
   // A command keeps text from its own arguments: a bot could repeat words there to blank them out.
   const inField: FieldRules = (key) =>
     COMMAND_KEY.test(plainName(key)) ? { secrets, command: true } : { secrets: hidden };
-  const requester = options?.requester ? requesterLine(options.requester) : undefined;
+  const requester = options?.requester ? requesterLine(options.requester, hidden) : undefined;
   const hostCommand = options?.integration?.hostCommand;
   if (options?.integration?.hostCommandRequired && !hostCommand)
     throw new Error("The command preview is unavailable. Request approval again.");
@@ -631,6 +631,11 @@ const APPROVAL_QUESTIONS: Record<string, string> = {
   write_file: "Write this file?",
 };
 
+/** The question of a card, for a place that must not show the command itself. */
+export function approvalNotice(card: Extract<MessageBlock, { kind: "ask" }>, command: boolean) {
+  return command ? approvalQuestion("shell") : card.text;
+}
+
 /** What the person decides, in words that do not need the name of a tool. */
 export function approvalQuestion(toolName: string, args: Record<string, unknown> = {}): string {
   if (toolName === "destination.write") {
@@ -655,16 +660,16 @@ export function approvalQuestion(toolName: string, args: Record<string, unknown>
 /** Who started the run, when it was not the owner. */
 export type ApprovalRequester = { kind: "event" } | { kind: "agent"; name: string };
 
-function requesterLine(requester: ApprovalRequester): string {
+function requesterLine(requester: ApprovalRequester, secrets: string[]): string {
   if (requester.kind === "event") return "An event from another program started this.";
   // Other people choose these names, so they stay short and cannot format the card.
-  const name = truncate(
-    requester.name
+  const letters = [
+    ...redactText(requester.name, { secrets })
       .replace(/[^\p{L}\p{M}\p{N}'’ -]+/gu, " ")
       .replace(/\s+/g, " ")
       .trim(),
-    40,
-  );
+  ];
+  const name = letters.length > 40 ? `${letters.slice(0, 40).join("")}…` : letters.join("");
   return `Another person's bot${name ? `, “${name}”,` : ""} asked for this.`;
 }
 

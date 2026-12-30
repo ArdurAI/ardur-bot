@@ -1,7 +1,7 @@
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
+import { approvalNotice, approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
 
 function commandAsk(argv: string[], secrets: string[] = []) {
   const hostCommand: HostCommandApproval = {
@@ -438,6 +438,22 @@ describe("what the card asks", () => {
     expect(shown).toMatch(/^Another person's bot, “You https example test Owner a+…”, asked/);
     expect(shown).not.toMatch(/[[\]()#\n\u202e]/);
     expect(shown.length).toBeLessThan(110);
+  });
+
+  it("hides a known secret in the name and never cuts a letter in half", () => {
+    const requester = { kind: "agent" as const, name: `Milk ${"k".repeat(60)}` };
+    const card = buildApprovalAskBlock("effect", "shell", {}, ["k".repeat(60)], { requester });
+    expect(card.text).toBe(
+      "Another person's bot, “Milk redacted”, asked for this. Run this command?",
+    );
+    const long = { kind: "agent" as const, name: `${"A".repeat(39)}\u{10400}B` };
+    expect(text("shell", {}, { requester: long })).toContain(`“${"A".repeat(39)}\u{10400}…”`);
+  });
+
+  it("asks the same question in a notification, without a command", () => {
+    const space = buildApprovalAskBlock("effect", "create_space", { name: "Support" }, []);
+    expect(approvalNotice(space, false)).toBe("Create space “Support”?");
+    expect(approvalNotice(space, true)).toBe("Run this command?");
   });
 });
 

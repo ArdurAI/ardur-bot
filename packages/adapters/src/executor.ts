@@ -204,7 +204,8 @@ import {
   respondAgentConnection,
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
-import { type ApprovalRequester, approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
+import type { ApprovalRequester } from "./approval-ask.js";
+import { approvalNotice, buildApprovalAskBlock } from "./approval-ask.js";
 import {
   approvalPausedToolResult,
   approvalReplayPathError,
@@ -4325,6 +4326,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await runStep("workspace", () => workspaceCheckpoint.flush());
             await bindDeviceApproval(deps.prisma, run, applied!.effect);
             await flushProgressSaves();
+            const card = buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
+              reviewReason,
+              allowAlways:
+                !requiresMandatoryApproval &&
+                !run.originDeviceGrantId &&
+                !run.delegationId &&
+                !helperToolDelegations.has(executionId),
+              integration: integrationDetails?.integration,
+              requester: approvalRequester,
+            });
             const paused = await deps.events.pauseRunForInput({
               helperDelegationId: helperToolDelegations.get(executionId),
               spaceId: run.spaceId,
@@ -4336,16 +4347,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseFence: fence,
               blocks: [
                 ...redactBlocks(segmentsBeforeAsk(calledName, executionId), runSecrets),
-                buildApprovalAskBlock(applied!.effect.id, name, args, runSecrets, {
-                  reviewReason,
-                  allowAlways:
-                    !requiresMandatoryApproval &&
-                    !run.originDeviceGrantId &&
-                    !run.delegationId &&
-                    !helperToolDelegations.has(executionId),
-                  integration: integrationDetails?.integration,
-                  requester: approvalRequester,
-                }),
+                card,
               ],
             });
             // pauseRunForInput returning false after a successful renew means the run row no
@@ -4362,7 +4364,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await notifyRun(deps, run, {
               kind: "help",
               title: `${bot.name} needs approval`,
-              body: approvalQuestion(name),
+              body: approvalNotice(card, Boolean(hostCommand)),
               botId: bot.id,
               threadId: thread.id,
             });
