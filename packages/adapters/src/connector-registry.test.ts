@@ -6,7 +6,7 @@ import type {
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
 import { describe, expect, it } from "vitest";
-import { ConnectorRegistry } from "./composio-connector.js";
+import { ConnectorRegistry, createConnectorStack } from "./composio-connector.js";
 import { DestinationEmulator } from "./destination-emulator.js";
 
 class StubConnector implements ConnectorProvider {
@@ -45,6 +45,24 @@ const context: AdapterContext = {
 };
 
 describe("ConnectorRegistry", () => {
+  it("offers the stand-in destination to scripted tests only", async () => {
+    const names = async (options?: { testDestination?: boolean }) =>
+      (
+        await createConnectorStack(false, undefined, [], options).connector.discoverTools(context)
+      ).map((entry) => entry.name);
+    expect(await names({ testDestination: true })).toEqual(["destination.write"]);
+    expect(await names()).toEqual([]);
+
+    const events: unknown[] = [];
+    const { connector } = createConnectorStack(false);
+    for await (const event of connector.execute(
+      { tool: "destination.write", args: { title: "Tea" }, executionId: "tea" },
+      context,
+    ))
+      events.push(event);
+    expect(events).toEqual([{ type: "error", message: "unknown connector destination" }]);
+  });
+
   it("preserves every colliding tool and routes through hidden source metadata", async () => {
     const first = new StubConnector("first", [tool("shared.tool")]);
     const second = new StubConnector("second", [tool("shared.tool")]);
