@@ -3299,11 +3299,6 @@ export function ShellPage({
       }}
     >
       <WorkspaceFileGuard />
-      <ComputerUpdateProgress
-        onCompleted={() => {
-          if (active) void refreshThread(active.id);
-        }}
-      />
       {bootstrapMe !== undefined ? (
         <HostComputerPrompt initialMe={bootstrapMe ?? undefined} />
       ) : null}
@@ -5314,7 +5309,7 @@ export function ShellPage({
       </Suspense>
 
       {booting ? (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-[22px] bg-background/95">
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-[22px] bg-background/95">
           <div className="text-[19px] font-medium text-foreground" role="status">
             {computer?.imagePulling
               ? computerPullLabel(computer.imagePullPercent)
@@ -5330,7 +5325,7 @@ export function ShellPage({
           </div>
         </div>
       ) : computerOpen && computerBot ? (
-        <div className="fixed inset-0 z-30 bg-background">
+        <div className="fixed inset-0 z-50 bg-background">
           <div
             data-testid="computer-viewport"
             className="fixed inset-x-0 top-0 flex flex-col bg-background"
@@ -5489,6 +5484,12 @@ export function ShellPage({
           </div>
         </div>
       ) : null}
+      {/* Same layer as the computer window above, so it has to come after it to stay visible. */}
+      <ComputerUpdateProgress
+        onCompleted={() => {
+          if (active) void refreshThread(active.id);
+        }}
+      />
     </div>
   );
 

@@ -30,6 +30,22 @@ test("teach a task records interaction and saves a draft", async ({ page }, test
 
   await openButton.click();
   await expect(page.getByRole("button", { name: "Close computer" })).toBeVisible();
+  // In a narrow window the side pane covers the whole chat; the screen has to lie on top of it.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 900, height: viewport.height });
+  await expect(sidePanel).toHaveAttribute("data-overlay", "true");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Boolean(
+          document
+            .elementFromPoint(window.innerWidth * 0.75, window.innerHeight / 2)
+            ?.closest('[data-testid="computer-viewport"]'),
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.setViewportSize(viewport);
   const chrome = page.getByTestId("computer-chrome");
   // The workspace opens the screen to watch; taking control is its own step.
   await chrome.getByRole("button", { name: "Take control" }).click();

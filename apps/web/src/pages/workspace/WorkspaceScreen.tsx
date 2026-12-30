@@ -46,7 +46,7 @@ export function WorkspaceScreen({
             {status || t`Open screen to view this computer.`}
           </div>
         )}
-        {!error ? (
+        {!error && !open ? (
           <button
             type="button"
             data-testid="computer-preview-open"
@@ -54,7 +54,7 @@ export function WorkspaceScreen({
             aria-label={t`Open screen`}
             onClick={onOpen}
           >
-            <span className="rounded-full bg-overlay px-3 py-2 text-sm text-foreground">
+            <span className="rounded-full bg-background px-3 py-2 text-sm text-foreground shadow-sm">
               {t`Open screen`}
             </span>
           </button>
