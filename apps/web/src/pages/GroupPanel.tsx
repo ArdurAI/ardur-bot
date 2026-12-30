@@ -93,7 +93,7 @@ function MemberPicker({
             aria-pressed={checked}
             onClick={() => toggle(bot.id)}
             className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-start ${
-              checked ? "bg-muted" : "hover:bg-accent"
+              checked ? "bg-secondary" : "hover:bg-accent"
             }`}
           >
             <BotAvatar

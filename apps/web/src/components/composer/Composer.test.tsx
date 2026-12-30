@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { composerDrafts } from "@ardurbot/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,7 +12,6 @@ const fake = vi.hoisted(() => ({
   summary: vi.fn(),
   servers: vi.fn(),
   send: vi.fn(),
-  draftChange: vi.fn(),
   action: vi.fn(),
   routine: vi.fn(),
   stop: vi.fn(),
@@ -81,10 +81,14 @@ beforeEach(() => {
   fake.summary.mockResolvedValue({ needingReconnection: 1 });
 });
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0)) await cleanup();
+  await leave();
+  composerDrafts.clear();
   delete window.ardurbotDesktop;
   vi.unstubAllGlobals();
 });
+
+/** Draws the mounted message field again, with what `extra` holds by then. */
+let redraw: () => Promise<void>;
 
 async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
   const host = document.createElement("div");
@@ -119,7 +123,7 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
           setAttachments(attachments.filter((item) => item.id !== removed.id))
         }
         onSend={fake.send}
-        onDraftChange={fake.draftChange}
+        draftKey="person:kettle"
         onStop={fake.stop}
         onComposerError={setNotice}
         onManage={fake.manage}
@@ -131,12 +135,17 @@ async function mount(extra: Partial<ComponentProps<typeof Composer>> = {}) {
       />
     );
   }
-  await act(async () => root.render(<Harness />));
+  redraw = () => act(async () => root.render(<Harness />));
+  await redraw();
   cleanups.push(async () => {
     await act(async () => root.unmount());
     host.remove();
   });
   return host;
+}
+/** Closes the chat, as opening another one does. */
+async function leave() {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
 }
 function button(label: string): HTMLButtonElement {
   const target = [...document.querySelectorAll("button")].find(
@@ -291,20 +300,40 @@ describe("composer controls", () => {
       "Daily review",
     );
   });
-  it("reports a changed message, but not one that was put back", async () => {
-    fake.send.mockResolvedValue(false);
+  it("keeps a failed send until the person changes the message", async () => {
+    const attempt = { key: "k", nonce: "n", routineNonces: {} };
+    fake.send.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      composerDrafts.setFailedSend("person:kettle", attempt);
+      return false;
+    });
     await mount();
     await type("yes");
     await click(button("Send"));
-    expect(document.querySelector("textarea")!.value).toBe("yes");
-    // Emptying the box reports before the failed send is known.
-    fake.draftChange.mockClear();
-    await click(button("Send"));
-    expect(document.querySelector("textarea")!.value).toBe("yes");
-    expect(fake.draftChange).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(document.querySelector("textarea")!.value).toBe("yes"));
+    expect(composerDrafts.failedSend("person:kettle")).toEqual(attempt);
     await type("");
     await type("yes");
-    expect(fake.draftChange).toHaveBeenCalledTimes(3);
+    expect(composerDrafts.failedSend("person:kettle")).toBeNull();
+  });
+  it("shows an unsent message again when the chat is opened again", async () => {
+    let finish!: (sent: boolean) => void;
+    fake.send.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await mount();
+    await type("Check the tea order");
+    await leave();
+    await mount();
+    expect(document.querySelector("textarea")!.value).toBe("Check the tea order");
+    // Sending fails only after the chat was left.
+    await click(button("Send"));
+    await leave();
+    await act(async () => finish(false));
+    await mount();
+    expect(document.querySelector("textarea")!.value).toBe("Check the tea order");
   });
   it("leaves the box empty after the message was sent", async () => {
     fake.send.mockResolvedValue(true);
@@ -457,10 +486,20 @@ describe("composer controls", () => {
     expect(document.querySelector('[data-testid="mention-chip"]')?.textContent).toContain(
       "Researcher",
     );
-    // Actually moving the pointer onto the second option still highlights it.
+    // The arrow keys keep the marked entry in view, because the list scrolls.
     await type("@Res");
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    await key(document.querySelector("textarea")!, "ArrowDown");
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([options()[1]]);
+    await key(document.querySelector("textarea")!, "ArrowUp");
+    // Actually moving the pointer onto the second option still highlights it.
     await act(async () => {
-      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 80 }));
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 80 }));
+    });
+    expect(options()[0]?.getAttribute("aria-selected")).toBe("true");
+    await act(async () => {
+      options()[1]?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, screenY: 81 }));
     });
     expect(options()[1]?.getAttribute("aria-selected")).toBe("true");
     await key(document.querySelector("textarea")!, "Tab");
@@ -469,6 +508,30 @@ describe("composer controls", () => {
         chip.getAttribute("aria-label"),
       ),
     ).toEqual(["Remove mention Researcher", "Remove mention Research Writer"]);
+  });
+  it("keeps the marked mention when the list is loaded again", async () => {
+    const extra: Partial<ComponentProps<typeof Composer>> = {
+      mentionTargets: [
+        { kind: "bot", id: "researcher", name: "Researcher" },
+        { kind: "bot", id: "writer", name: "Research Writer" },
+      ],
+    };
+    await mount(extra);
+    await type("@Res");
+    await key(document.querySelector("textarea")!, "ArrowDown");
+    extra.mentionTargets = [
+      { kind: "bot", id: "reserve", name: "Reserve" },
+      { kind: "bot", id: "researcher", name: "Researcher" },
+      { kind: "bot", id: "writer", name: "Research Writer" },
+    ];
+    await redraw();
+    expect(
+      document.querySelectorAll('[data-testid="mention-picker"] [role="option"]'),
+    ).toHaveLength(3);
+    await key(document.querySelector("textarea")!, "Enter");
+    expect(document.querySelector('[data-testid="mention-chip"]')?.textContent).toContain(
+      "Research Writer",
+    );
   });
   it("has a reduced-motion rule for menu and drag animations", () => {
     const css = readFileSync(path.join(import.meta.dirname, "composer.css"), "utf8");

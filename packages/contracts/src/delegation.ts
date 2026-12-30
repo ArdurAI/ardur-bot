@@ -192,16 +192,16 @@ const problemCopy = {
     "Raise budget",
   ],
   "runtime-unbudgeted": [
-    "This runtime reports token usage only after the run ends, so a worker budget cannot stop it mid-run; pin a runtime that reports usage while it runs.",
-    "Change pin",
+    "This runtime reports token usage only after the run ends, so a worker budget cannot stop it mid-run; choose a runtime that reports usage while it runs.",
+    "Change model",
   ],
   "deadline-passed": [
     "This task's deadline has passed or it is stopping; start a new task to continue.",
     "Start task",
   ],
   "locality-denied": [
-    "This destination is outside the bot or space policy; change the pin or allowed destinations.",
-    "Change pin",
+    "This destination is outside the bot or space policy; change the model or the allowed destinations.",
+    "Change model",
   ],
   "authority-exceeded": [
     "This handoff exceeds the requester's permission; ask the owner to review access.",

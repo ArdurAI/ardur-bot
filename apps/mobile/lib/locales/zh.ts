@@ -161,15 +161,15 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请在这台电脑上登录 {runtime}，然后重试。",
   "{runtime} reached this run's turn limit. Narrow the task and try again.":
     "{runtime} 已达到此次运行的轮次上限。请缩小任务范围后重试。",
-  "{runtime}'s pinned model is unavailable. Change the pin and try again.":
-    "{runtime} 固定的模型不可用。请更改固定模型后重试。",
+  "{runtime}'s model is unavailable. Change the model and try again.":
+    "{runtime} 的模型不可用。请更改模型后重试。",
   "{runtime}'s configuration is invalid. Check this bot's settings.":
     "{runtime} 的配置无效。请检查 Bot 设置。",
-  "{runtime}'s model connection is missing. Connect it or change the pin.":
-    "{runtime} 的模型连接缺失。请连接或更改固定模型。",
+  "{runtime}'s model connection is missing. Connect it or change the model.":
+    "{runtime} 的模型连接缺失。请连接或更改模型。",
   "{runtime} stopped before finishing this run.": "{runtime} 在完成此次运行前已停止。",
-  "{runtime} could not finish this run. Check the runtime or change the pin.":
-    "{runtime} 无法完成此次运行。请检查运行时或更改固定模型。",
+  "{runtime} could not finish this run. Check the runtime or change the model.":
+    "{runtime} 无法完成此次运行。请检查运行时或更改模型。",
   "{runtime} is experimental. Turn on Experimental for {bot} to use it.":
     "{runtime} 是实验性运行时。为 {bot} 启用「实验性」后才能使用。",
   "{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.":
@@ -307,6 +307,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Waiting for a turn": "等待轮次",
   "Waiting for a free place": "正在等待空位",
   "Waiting for the model": "正在等待模型",
+  "Waiting until you answer the screen request above": "正在等待你处理上面的屏幕请求",
   Expired: "已过期",
   "Could not update learning. Try again.": "无法更新学习设置。请重试。",
   "Could not update this task; try again.": "无法更新此任务，请重试。",
@@ -880,7 +881,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Space actions for {name}": "{name} 的空间操作",
   "This removes the empty space for everyone.": "这将为所有人删除此空空间。",
   "Space created": "空间已创建",
-  "Change pin": "更改固定模型",
   "Space default": "空间默认",
   "Speak + transcribe": "朗读并转写",
   "Speak message": "朗读消息",
@@ -979,6 +979,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   Image: "图片",
   "Markdown file": "Markdown 文件",
   "Message from {peer}": "来自 {peer} 的消息",
+  "Event from another program": "来自其他程序的事件",
+  "Event from another program: {name}": "来自其他程序的事件：{name}",
+  "GitHub event: {name}": "GitHub 事件：{name}",
   "Message from another person's bot: {peer}": "来自他人机器人的消息：{peer}",
   "Show reply": "查看回复",
   "Hide reply": "收起回复",
@@ -1152,8 +1155,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Owner edited recently": "所有者最近已编辑",
   "Could not load data": "无法加载数据",
   "7 days": "7 天",
-  "This bot may only run locally — change the pin or the space policy":
-    "此 Bot 只能在本地运行 — 请更改固定模型或空间策略",
+  "This bot may only use local models. Change its model or the space policy.":
+    "此 Bot 只能使用本地模型。请更改其模型或空间策略。",
   Overview: "概览",
   Connections: "连接",
   "Could not load": "无法加载",
@@ -1236,6 +1239,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   Ready: "可开始",
   Blocks: "阻塞",
   "Blocked by": "被以下事项阻塞",
+  "Part of": "属于",
+  Contains: "包含",
+  "Linked items": "关联事项",
+  Due: "截止日期",
+  "Defer until": "推迟到",
   "Acceptance criteria": "验收标准",
   "Could not load Board; retry.": "无法加载看板，请重试。",
   "Beads is not installed on this computer": "此电脑未安装 Beads",
@@ -1536,6 +1544,10 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请使用此机器人的文件夹或已注册文件夹内的路径。",
   "Experimental turned on for this runtime": "已为此运行时开启实验性功能",
   "The bot stopped responding. Retry the run.": "机器人停止响应。请重试此次运行。",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "与模型的连接在回答完成前中断。请重试此次运行。",
+  "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
+    "无法连接到模型。请检查网络连接；如果模型在您自己的电脑上运行，请先启动它，然后重试。",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":
     "从已保存的结果继续中断的运行。重复任何结果不确定的操作前，请先核实。",
   "{runtime}'s runtime stopped. Retry the run.": "{runtime} 的运行时已停止。请重试运行。",
@@ -1608,4 +1620,17 @@ export const ZH_MESSAGES: Record<string, string> = {
   Reopen: "重新打开",
   "Mark done": "标记完成",
   "Could not update the plan. Try again.": "无法更新计划，请重试。",
+  "What do you want me on first?": "你想让我先做什么？",
+  "Day-to-day work": "日常工作",
+  "Inbox & email": "收件箱和邮件",
+  "Research & writing": "调研和写作",
+  "A bit of everything": "什么都做一点",
+  "Could not save this choice": "无法保存此选择",
+  "Could not dismiss": "无法关闭",
+  "You can answer this in the chat on your computer.": "你可以在电脑上的聊天中回答。",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "机器人提议添加工具服务器“{name}”。你可以在电脑上的此聊天中查看。",
+  "The skill “{name}” is saved.": "技能“{name}”已保存。",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "技能“{name}”可以检查了。你可以在电脑上的此聊天中查看。",
 };

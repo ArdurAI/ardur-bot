@@ -634,7 +634,7 @@ it.each(["claude-code", "codex-app-server"] as const)(
       kind: "problem",
       code: "runtime-unavailable",
       reason:
-        "Native runtimes use their own sign-in. Remove the pinned connection or change the runtime.",
+        "Native runtimes use their own sign-in. Remove the chosen connection or change the runtime.",
     });
   },
 );

@@ -14,9 +14,9 @@ export const failureCategoryMessages: Record<FailureCategoryId, ReturnType<typeo
   "usage-limit": msg`{runtime}'s usage limit is reached. Try again after it resets.`,
   "signed-out": msg`Sign in to {runtime} on this computer, then try again.`,
   "max-turns": msg`{runtime} reached this run's turn limit. Narrow the task and try again.`,
-  "model-unavailable": msg`{runtime}'s pinned model is unavailable. Change the pin and try again.`,
+  "model-unavailable": msg`{runtime}'s model is unavailable. Change the model and try again.`,
   "configuration-invalid": msg`{runtime}'s configuration is invalid. Check this bot's settings.`,
-  "connection-missing": msg`{runtime}'s model connection is missing. Connect it or change the pin.`,
+  "connection-missing": msg`{runtime}'s model connection is missing. Connect it or change the model.`,
   "experimental-off": msg`{runtime} is experimental. Turn on Experimental for {bot} to use it.`,
   "computer-unsupported": msg`{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.`,
   "destinations-bot": msg`{bot}'s allowed model destinations block this model. Change them in {bot}'s settings.`,
@@ -31,7 +31,7 @@ export const failureCategoryMessages: Record<FailureCategoryId, ReturnType<typeo
   "provider-grant-refused": msg`{runtime}'s model request was outside this run's allowance. Narrow the task and try again.`,
   "provider-auth-failed": msg`{runtime}'s model provider rejected the connection key. Check it in Settings, under Models.`,
   "provider-request-failed": msg`{runtime}'s model request failed. Check the connection in Settings, under Models, and try again.`,
-  other: msg`{runtime} could not finish this run. Check the runtime or change the pin.`,
+  other: msg`{runtime} could not finish this run. Check the runtime or change the model.`,
 };
 
 /** Stands in a sentence for a runtime whose name is not known. */

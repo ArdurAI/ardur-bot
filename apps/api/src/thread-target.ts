@@ -485,7 +485,8 @@ export async function threadSnapshot(
                 select: { id: true },
               })
             : null;
-        const currentRun = run?.status === "failed" && newestTerminal?.id !== run.id ? null : run;
+        const outdated = run?.status === "failed" && newestTerminal?.id !== run.id;
+        const currentRun = outdated ? headlineRun(activeRuns, null as typeof busyOrFailed) : run;
         const liveEvents =
           activeRuns.length > 0
             ? await tx.event.findMany({
@@ -623,6 +624,7 @@ function headlineRun<
     id: string;
     status: string;
     trigger: string;
+    outsideSource: unknown;
     sourceMessage?: { blocks: unknown } | null;
   },
   B extends { id: string; status: string },
@@ -931,6 +933,7 @@ export async function sendThreadMessage(
             taskId: true,
             status: true,
             trigger: true,
+            outsideSource: true,
             sourceMessage: { select: { blocks: true } },
           },
           orderBy: { createdAt: "asc" },
@@ -950,7 +953,7 @@ export async function sendThreadMessage(
           const answerText = input.text?.trim();
           if (!answerText) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           for (const run of waitingRuns) {
@@ -963,7 +966,7 @@ export async function sendThreadMessage(
             });
             if (!answered) {
               throw new ORPCError("CONFLICT", {
-                message: "Answer the pending ask first.",
+                message: "Answer the bot's question first, then send your message.",
               });
             }
           }
@@ -992,7 +995,7 @@ export async function sendThreadMessage(
         }
         if (steerableRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
           throw new ORPCError("CONFLICT", {
-            message: "Answer the pending ask first.",
+            message: "Answer the bot's question first, then send your message.",
           });
         }
         const active = runToJoin(steerableRuns);
@@ -1297,6 +1300,7 @@ export async function sendThreadMessage(
           botId: true,
           status: true,
           trigger: true,
+          outsideSource: true,
           sourceMessage: { select: { blocks: true } },
           goalId: true,
           delegationRootTaskId: true,
@@ -1346,7 +1350,7 @@ export async function sendThreadMessage(
           const answerText = input.text?.trim();
           if (!answerText) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           const answered = await answerWaitingRunWithTextInTransaction(tx, {
@@ -1358,7 +1362,7 @@ export async function sendThreadMessage(
           });
           if (!answered) {
             throw new ORPCError("CONFLICT", {
-              message: "Answer the pending ask first.",
+              message: "Answer the bot's question first, then send your message.",
             });
           }
           const queuedRun = { ...run, status: "queued" };
@@ -1369,7 +1373,7 @@ export async function sendThreadMessage(
         }
         if (!STEERABLE_RUN_STATUSES.has(run.status)) {
           throw new ORPCError("CONFLICT", {
-            message: "Answer the pending ask first.",
+            message: "Answer the bot's question first, then send your message.",
           });
         }
         const chosen = activeByBotId.get(run.botId);

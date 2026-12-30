@@ -165,15 +165,15 @@ export const RU_MESSAGES: Record<string, string> = {
     "Войдите в {runtime} на этом компьютере и повторите попытку.",
   "{runtime} reached this run's turn limit. Narrow the task and try again.":
     "{runtime} достиг лимита шагов этого запуска. Сузьте задачу и повторите попытку.",
-  "{runtime}'s pinned model is unavailable. Change the pin and try again.":
-    "Закреплённая модель {runtime} недоступна. Измените закреплённую модель и повторите попытку.",
+  "{runtime}'s model is unavailable. Change the model and try again.":
+    "Модель {runtime} недоступна. Измените модель и повторите попытку.",
   "{runtime}'s configuration is invalid. Check this bot's settings.":
     "Недействительная конфигурация {runtime}. Проверьте настройки этого бота.",
-  "{runtime}'s model connection is missing. Connect it or change the pin.":
-    "Подключение модели {runtime} отсутствует. Подключите его или измените закрепление.",
+  "{runtime}'s model connection is missing. Connect it or change the model.":
+    "Подключение модели {runtime} отсутствует. Подключите его или измените модель.",
   "{runtime} stopped before finishing this run.": "{runtime} остановился, не завершив этот запуск.",
-  "{runtime} could not finish this run. Check the runtime or change the pin.":
-    "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените закрепление.",
+  "{runtime} could not finish this run. Check the runtime or change the model.":
+    "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените модель.",
   "{runtime} is experimental. Turn on Experimental for {bot} to use it.":
     "{runtime} — экспериментальная среда. Включите «Экспериментально» для {bot}, чтобы использовать её.",
   "{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.":
@@ -303,7 +303,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load memory. Try again.": "Не удалось загрузить память. Повторите попытку.",
   "Could not load observations.": "Не удалось загрузить наблюдения.",
   "Could not load the last check.": "Не удалось загрузить последнюю проверку.",
-  "Could not run routine": "Не удалось запустить задачу",
+  "Could not run routine": "Не удалось запустить регулярную задачу",
   "Could not save memory": "Не удалось сохранить память",
   "Could not start a new chat": "Не удалось начать новый чат",
   "Delivered to {peer}": "Доставлено для {peer}",
@@ -318,6 +318,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Waiting for a turn": "Ожидает очереди",
   "Waiting for a free place": "Ждёт свободного места",
   "Waiting for the model": "Ждёт модель",
+  "Waiting until you answer the screen request above":
+    "Ждёт, пока вы не ответите на запрос экрана выше",
   Expired: "Срок истёк",
   "Could not update learning. Try again.": "Не удалось обновить обучение. Повторите попытку.",
   "Could not update this task; try again.": "Не удалось обновить задачу. Повторите попытку.",
@@ -414,7 +416,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "things this week": "за эту неделю",
   tokens: "токены",
   "Response completions": "Завершение ответа",
-  Routines: "Задачи",
+  Routines: "Регулярные задачи",
   "Approvals needed": "Требуется разрешение",
   "Dispatch messages": "Сообщения Dispatch",
   "Could not update notifications. Check permissions and try again.":
@@ -509,7 +511,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Server integrations": "Интеграции сервера",
   "Set up Executor on your server in the web app.":
     "Настройте Executor на сервере в веб-приложении.",
-  "Change pin": "Изменить закреплённую модель",
   "Space default": "Пространство по умолчанию",
   "Stop all workers and confirm that provider operations have stopped before releasing this computer.":
     "Остановите всех воркеров и убедитесь, что операции провайдера остановлены, прежде чем освобождать этот компьютер.",
@@ -563,7 +564,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Add thumbs-up": "Поставить отметку «Нравится»",
   "Add Treg": "Добавить Treg",
   "Agent messages": "Сообщения агента",
-  "Alerts from routines": "Уведомления от задач",
+  "Alerts from routines": "Уведомления от регулярных задач",
   "Allowed once": "Разрешено один раз",
   "Allow once": "Разрешить один раз",
   "Already have an account?": "У вас уже есть аккаунт?",
@@ -663,7 +664,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load group": "Не удалось загрузить группу",
   "Could not load integrations": "Не удалось загрузить интеграции",
   "Could not load model settings": "Не удалось загрузить настройки модели.",
-  "Could not load routine": "Не удалось загрузить программу",
+  "Could not load routine": "Не удалось загрузить регулярную задачу",
   "Could not load the desktop. This device cannot reach the screen URL.":
     "Не удалось загрузить рабочий стол. Это устройство не может получить доступ к URL-адресу экрана.",
   "Could not load this file.": "Не удалось загрузить этот файл.",
@@ -771,7 +772,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "С изученными навыками будет то же самое; сохранённые навыки будут выключены.",
   "Skills you taught it are deleted.": "Навыки, которым вы его обучили, будут удалены.",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
-    "Его диалог, файлы и задачи будут удалены навсегда. Что сделать с его памятью?",
+    "Его диалог, файлы и регулярные задачи будут удалены навсегда. Что сделать с его памятью?",
   "It could not be opened. Try again from the sidebar.":
     "Не удалось открыть. Повторите попытку из боковой панели.",
   "Jump to latest": "Перейти к последнему",
@@ -882,8 +883,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Resume notifications": "Возобновить уведомления",
   "Return to inbox": "Вернуться во входящие",
   Robot: "Робот",
-  Routine: "Задача",
-  "Routine link is incomplete": "Ссылка на задачу неполная",
+  Routine: "Регулярная задача",
+  "Routine link is incomplete": "Ссылка на регулярную задачу неполная",
   Running: "Выполняется",
   Save: "Сохранить",
   "Saved.": "Сохранено.",
@@ -891,7 +892,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Scheduled tasks": "Запланированные задачи",
   Search: "Поиск",
   "Search apps": "Поиск приложений",
-  "Search conversations, files, and routines": "Поиск диалогов, файлов и задач",
+  "Search conversations, files, and routines": "Поиск диалогов, файлов и регулярных задач",
   Searching: "Поиск",
   "Searching…": "Поиск…",
   "Section name": "Название раздела",
@@ -940,7 +941,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "The server changed while starting the request": "Сервер изменился при запуске запроса",
   "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.":
     "Это навсегда удалит аккаунт, ботов, диалоги, память, файлы и сохранённые подключения. Отменить это действие нельзя.",
-  "This routine no longer exists": "Эта задача больше не существует",
+  "This routine no longer exists": "Эта регулярная задача больше не существует",
   Thread: "Диалог",
   Title: "Заголовок",
   "Try again.": "Попробуйте еще раз.",
@@ -1020,6 +1021,9 @@ export const RU_MESSAGES: Record<string, string> = {
   Image: "Изображение",
   "Markdown file": "Файл Markdown",
   "Message from {peer}": "Сообщение от {peer}",
+  "Event from another program": "Событие от другой программы",
+  "Event from another program: {name}": "Событие от другой программы: {name}",
+  "GitHub event: {name}": "Событие GitHub: {name}",
   "Message from another person's bot: {peer}": "Сообщение от бота другого человека: {peer}",
   "Show reply": "Показать ответ",
   "Hide reply": "Скрыть ответ",
@@ -1049,7 +1053,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "this model": "эта модель",
   "This removes the empty space for everyone.": "Это удалит пустое пространство для всех.",
   "This removes every message and stops current work. The bot, computer, memory, and routines are kept.":
-    "Это удалит все сообщения и остановит текущую работу. Бот, компьютер, память и задачи сохранятся.",
+    "Это удалит все сообщения и остановит текущую работу. Бот, компьютер, память и регулярные задачи сохранятся.",
   "This subscription sign-in is not available in Ardur yet. Use a deployment credential or choose another provider.":
     "Вход по этой подписке пока недоступен в Ardur. Используйте учётные данные развёртывания или выберите другого провайдера.",
   "Tool sources": "Источники инструментов",
@@ -1195,8 +1199,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Owner edited recently": "Владелец недавно изменил сводку",
   "Could not load data": "Не удалось загрузить данные",
   "7 days": "7 дней",
-  "This bot may only run locally — change the pin or the space policy":
-    "Этот бот может работать только локально — измените закреплённую модель или политику пространства",
+  "This bot may only use local models. Change its model or the space policy.":
+    "Этот бот может использовать только локальные модели. Измените его модель или политику пространства.",
   Overview: "Обзор",
   Connections: "Подключения",
   "Could not load": "Не удалось загрузить",
@@ -1283,6 +1287,11 @@ export const RU_MESSAGES: Record<string, string> = {
   Ready: "Готово к работе",
   Blocks: "Блокирует",
   "Blocked by": "Заблокировано",
+  "Part of": "Входит в",
+  Contains: "Содержит",
+  "Linked items": "Связанные задачи",
+  Due: "Срок",
+  "Defer until": "Отложить до",
   "Acceptance criteria": "Критерии приёмки",
   "Could not load Board; retry.": "Не удалось загрузить доску. Повторите попытку.",
   "Beads is not installed on this computer": "Beads не установлен на этом компьютере",
@@ -1603,6 +1612,10 @@ export const RU_MESSAGES: Record<string, string> = {
   "Experimental turned on for this runtime":
     "Экспериментальный режим включён для этой среды выполнения",
   "The bot stopped responding. Retry the run.": "Бот перестал отвечать. Повторите запуск.",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "Соединение с моделью прервалось до завершения ответа. Повторите запуск.",
+  "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
+    "Не удалось связаться с моделью. Проверьте подключение к интернету или запустите модель, если она работает на вашем компьютере. Затем повторите попытку.",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":
     "Продолжите прерванный запуск с сохранённых результатов. Проверьте действия с неизвестным результатом, прежде чем повторять их.",
   "{runtime}'s runtime stopped. Retry the run.":
@@ -1679,4 +1692,17 @@ export const RU_MESSAGES: Record<string, string> = {
   Reopen: "Открыть снова",
   "Mark done": "Отметить готовым",
   "Could not update the plan. Try again.": "Не удалось обновить план. Попробуйте снова.",
+  "What do you want me on first?": "С чего мне начать?",
+  "Day-to-day work": "Повседневная работа",
+  "Inbox & email": "Входящие и почта",
+  "Research & writing": "Исследования и тексты",
+  "A bit of everything": "Всего понемногу",
+  "Could not save this choice": "Не удалось сохранить этот выбор.",
+  "Could not dismiss": "Не удалось закрыть",
+  "You can answer this in the chat on your computer.": "Ответить можно в этом чате на компьютере.",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "Бот предложил сервер инструментов «{name}». Проверить его можно в этом чате на компьютере.",
+  "The skill “{name}” is saved.": "Навык «{name}» сохранён.",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "Навык «{name}» готов к проверке. Проверить его можно в этом чате на компьютере.",
 };

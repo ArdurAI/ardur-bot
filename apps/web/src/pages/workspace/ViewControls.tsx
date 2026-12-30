@@ -51,7 +51,7 @@ export function ViewControls({
       >
         <MoreVertical size={18} aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-max">
+      <DropdownMenuContent align="end" className="w-max max-w-(--available-width)">
         {(capabilities ? Object.values(workspaceViews) : []).map((view) => {
           if (!view.available(capabilities!)) {
             if (view.id !== "terminal" || !terminalUnavailable) return null;

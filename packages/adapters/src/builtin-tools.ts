@@ -327,7 +327,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "request_secret",
     description:
-      "Collect a credential in a masked field. Supply credential to save a named API credential for this bot and user at one HTTPS origin, or connectionId for a one-use connector code. Existing named credentials are reused unless replace is true. For website logins, CAPTCHA, passkeys, or anything that needs the live desktop, call request_takeover instead.",
+      "Collect a credential in a masked field. Supply credential to save a named API credential for this bot and user at one HTTPS origin, or connectionId for a one-use connector code. Existing named credentials are reused unless replace is true. For website logins, CAPTCHA, passkeys, or anything that needs the live desktop, use request_takeover instead if you have it.",
     // Exactly one destination: credential XOR connectionId. Sibling optionals
     // looked schema-valid to models but the executor rejects both and neither.
     inputSchema: {
@@ -440,13 +440,13 @@ export const builtinAgentTools: ConnectorTool[] = [
         command: {
           type: "string",
           description:
-            "Executable path for stdio transport (required for stdio). Must be allowlisted by the deployment.",
+            "Executable path for stdio transport (required for stdio). Works only for programs that the operator of this installation allowed.",
         },
         args: {
           type: "array",
           items: { type: "string" },
           description:
-            "Arguments for the stdio command. A single space-separated string also works.",
+            "Arguments for the stdio command. A single space-separated string also works. Put secrets in env, never here: the user sees these arguments.",
         },
         env: {
           type: "object",

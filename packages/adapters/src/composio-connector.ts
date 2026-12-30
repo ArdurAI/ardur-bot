@@ -628,10 +628,10 @@ export class ConnectorRegistry implements ConnectorProvider {
   private readonly providers = new Map<string, ConnectorProvider>();
 
   constructor(
-    readonly destination: DestinationEmulator,
+    readonly destination: DestinationEmulator | undefined,
     providers: ConnectorProvider[],
   ) {
-    this.providers.set("destination", destination);
+    if (destination) this.providers.set("destination", destination);
     for (const provider of providers) {
       const id = provider.describe().id;
       if (this.providers.has(id)) throw new Error(`Duplicate connector id ${id}`);
@@ -747,8 +747,13 @@ export function createConnectorStack(
   composioEnabled: boolean,
   composioOverride?: ComposioProvider,
   additionalProviders: ConnectorProvider[] = [],
+  /**
+   * The stand-in destination keeps records in memory only, for scripted tests. A real bot must
+   * never get it: the bot would tell a person that something was written.
+   */
+  options: { testDestination?: boolean } = {},
 ) {
-  const destination = new DestinationEmulator();
+  const destination = options.testDestination ? new DestinationEmulator() : undefined;
   const composio = composioOverride ?? (composioEnabled ? new ComposioConnector() : undefined);
   return {
     destination,

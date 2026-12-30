@@ -98,6 +98,13 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   File requests still require registered roots. MCP requests still require the
   current server revision; bot calls also require an active run and explicit tool
   grants. Responses revalidate these checks before delivery.
+- The installed desktop app has no paired host service of its own. There the API process
+  runs the owner's local MCP programs itself, for the owner of the installation only, with
+  the same checks before and after each call and the same command guardrail. A program
+  starts with its first use, in `data/tool-programs/` when its configuration names no
+  folder; other commands cannot use that folder. It ends when its server is changed, switched
+  off or removed, when a computer is paired, and when the app quits.
+  A paired computer always takes precedence. A server installation never runs them.
 - Host loss, cancellation, overflow and revoked grants stop requests with a
   `RuntimeProblem`. Request IDs and disconnected runs are tombstoned for the API process lifetime. The
   reconnect path never resends a request. Giving a disconnected run a new request ID
@@ -141,7 +148,8 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   asked for. Codex's own loading of project instructions is turned off
   (`project_doc_max_bytes = 0`): Ardur reads `AGENTS.md`, its override and the
   configured fallback names itself, by Codex's rules and limit, and hands Codex the
-  text. Each file is opened first and checked second, so what is checked is what is
+  text. It does not look above the computer's own folder, so a repository around the
+  app's data adds nothing. Each file is opened first and checked second, so what is checked is what is
   read: it must be an ordinary file with one name, inside the project and outside the
   protected paths, and still where it was found once it is open. A link out of the
   project, a second name for a file elsewhere (a hard link), a folder, a broken link or

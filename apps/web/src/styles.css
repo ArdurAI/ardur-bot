@@ -78,6 +78,17 @@ body,
   d: var(--ardur-organic-path);
 }
 
+/* On a phone or tablet, Safari zooms into the page when somebody taps a field with smaller text.
+   This stays outside every layer, so that it wins over the text sizes of the components. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
 .rk-scroll::-webkit-scrollbar {
   width: 6px;
 }

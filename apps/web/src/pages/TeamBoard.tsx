@@ -6,7 +6,7 @@ import {
   TEAM_REFRESH_MS,
   teamTaskGoal,
 } from "@ardurbot/core";
-import { Button } from "@ardurbot/ui-web";
+import { Button, Skeleton } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -113,9 +113,7 @@ export function TeamBoard({ navigation }: { navigation?: ReactNode }) {
           <Trans>Could not load Team; retry.</Trans>
         </Button>
       ) : null}
-      {!loaded && !error ? (
-        <div className="h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-      ) : null}
+      {!loaded && !error ? <Skeleton className="h-20 rounded-lg" /> : null}
       <ComparisonList />
       <div ref={list} className="space-y-2">
         {rows.map((row) => (

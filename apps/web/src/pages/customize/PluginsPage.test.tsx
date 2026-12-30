@@ -10,6 +10,7 @@ const calls = vi.hoisted(() => ({
   catalog: vi.fn(),
   addMarketplace: vi.fn(),
   importSkills: vi.fn(),
+  bridge: undefined as unknown,
 }));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -18,7 +19,7 @@ vi.mock("@lingui/react/macro", () => ({
     i18n: { locale: "en" },
   }),
 }));
-vi.mock("../../lib/desktop", () => ({ desktopBridge: () => undefined }));
+vi.mock("../../lib/desktop", () => ({ desktopBridge: () => calls.bridge }));
 vi.mock("../LearningInbox", () => ({ LearningInbox: () => null }));
 vi.mock("../../lib/rpc", () => ({
   rpc: {
@@ -89,6 +90,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   element.remove();
+  calls.bridge = undefined;
   vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
@@ -117,6 +119,25 @@ it("shows why a marketplace was refused inside the open dialog, and forgets it a
   await press("Cancel");
   expect(alerts()).toEqual([]);
   await press("Add marketplace");
+  expect(alerts()).toEqual([]);
+});
+
+it("still lists the plugins when this computer's storage is locked, and says why", async () => {
+  const reason = "Unlock secure storage, then try again.";
+  const recoverPlugins = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new Error(
+        `Error invoking remote method 'desktop.customization.recoverPlugins': Error: ${reason}`,
+      ),
+    )
+    .mockResolvedValue(undefined);
+  calls.bridge = { customization: { recoverPlugins } };
+  await act(async () => root.render(<PluginsPage />));
+  expect(calls.list).toHaveBeenCalledOnce();
+  expect(element.textContent).toContain("In this space");
+  expect(element.querySelector("[role=alert]")!.textContent).toContain(reason);
+  await press("Try again");
   expect(alerts()).toEqual([]);
 });
 
@@ -156,3 +177,28 @@ it("shows why a skills ZIP was refused", async () => {
   expect(element.querySelector("[role=alert]")!.textContent).toContain("The ZIP is too large.");
   expect(calls.importSkills).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["plugins", PluginsPage],
+  ["skills", SkillsPage],
+])(
+  "does not call the %s empty before they are loaded, or when that failed",
+  async (_name, Page) => {
+    let answer = (_value: unknown) => {};
+    calls.catalog.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await act(async () => root.render(<Page />));
+    expect(element.textContent).toContain("Loading…");
+    expect(element.textContent).not.toContain("No items found.");
+    await act(async () => answer({ skills: [], plugins: [] }));
+    expect(element.textContent).toContain("No items found.");
+    expect(element.textContent).not.toContain("Loading…");
+
+    await act(async () => root.unmount());
+    root = createRoot(element);
+    calls.catalog.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => root.render(<Page />));
+    expect(alerts()).toEqual([expect.stringContaining("Could not")]);
+    expect(element.textContent).not.toContain("No items found.");
+    expect(element.textContent).not.toContain("Loading…");
+  },
+);

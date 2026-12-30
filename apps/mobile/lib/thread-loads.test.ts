@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { composerDrafts } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,10 +8,12 @@ import ThreadRoute from "../app/thread";
 import type * as Api from "./api";
 import { rpc, subscribeThread } from "./api";
 import { threadRefreshDelayMs } from "./refresh";
+import { clearSessionToken } from "./session";
 
 const route = vi.hoisted(() => ({
   params: { botId: "first", messageId: undefined as string | undefined },
   isFocused: () => true,
+  behind: false,
   setOptions: vi.fn(),
   setParams: vi.fn(),
 }));
@@ -18,7 +21,10 @@ vi.mock("expo-router", () => ({
   useRouter: () => route,
   useNavigation: () => route,
   useLocalSearchParams: () => route.params,
-  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => undefined | (() => void)) => {
+    const { behind } = route;
+    useEffect(() => (behind ? undefined : effect()), [behind, effect]);
+  },
 }));
 vi.mock("expo-router/react-navigation", () => ({ useHeaderHeight: () => 0 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -36,7 +42,10 @@ vi.mock("react-native", () => ({
   View: box,
   Text: box,
   Modal: () => null,
-  TextInput: () => null,
+  TextInput: ({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) => {
+    field = { value, type: onChangeText };
+    return null;
+  },
   FlatList: () => null,
   Pressable: ({
     accessibilityLabel,
@@ -65,6 +74,7 @@ vi.mock("./native", () => ({
 vi.mock("./live-notifications", () => ({
   setOpenNotificationThread: vi.fn(async () => {}),
   dismissThreadNotifications: vi.fn(async () => {}),
+  stopLiveNotifications: vi.fn(async () => {}),
 }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("./artifact-open", () => ({}));
@@ -104,16 +114,19 @@ function deferredSnapshot() {
   });
   return { promise, resolve, reject };
 }
+let field: { value: string; type: (text: string) => void };
 const get = vi.fn();
 let node: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const render = () => act(async () => root.render(createElement(ThreadRoute)));
+const send = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Send");
 const stop = () => [...node.querySelectorAll("button")].find((b) => b.textContent === "Stop");
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   route.params = { botId: "first", messageId: undefined };
+  route.behind = false;
   get.mockReset();
   vi.mocked(rpc)
     .mockReset()
@@ -127,6 +140,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  composerDrafts.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -228,4 +242,103 @@ it("ignores a message jump failure after leaving the search result", async () =>
   await render();
   await act(async () => jump.reject(new Error("Previous result failed")));
   expect(node.textContent).not.toContain("Previous result failed");
+});
+
+it("keeps unsent words with their chat, also when sending fails after it was left", async () => {
+  let fail!: (error: Error) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  route.params.botId = "second";
+  await render();
+  expect(field.value).toBe("");
+  route.params.botId = "first";
+  await render();
+  expect(field.value).toBe("tea for two");
+
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((_, reject) => {
+          fail = reject;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  route.params.botId = "second";
+  await render();
+  await act(async () => fail(new Error("offline")));
+  expect(field.value).toBe("");
+  route.params.botId = "first";
+  await render();
+  expect(field.value).toBe("tea for two");
+
+  // The same words once more: the server must see that it is the same message.
+  await act(async () => send()!.click());
+  const nonces = vi
+    .mocked(rpc)
+    .mock.calls.filter(([path]) => path === "threads/send")
+    .map(([, input]) => (input as { clientNonce: string }).clientNonce);
+  expect(nonces).toHaveLength(2);
+  expect(nonces[0]).toBeTruthy();
+  expect(nonces[1]).toBe(nonces[0]);
+});
+
+it("shows what was written on another screen of the same chat after going back", async () => {
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea"));
+  route.behind = true;
+  await render();
+  composerDrafts.save("first", { text: "tea and cake", skill: null, mentions: [] });
+  route.behind = false;
+  await render();
+  expect(field.value).toBe("tea and cake");
+  await act(async () => field.type("tea and cake for two"));
+  expect(composerDrafts.read("first").text).toBe("tea and cake for two");
+});
+
+it("does not take away words written while an earlier message is sent", async () => {
+  let finish!: (sent: unknown) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  expect(field.value).toBe("");
+  await act(async () => field.type("and cake"));
+  await act(async () => finish({ kind: "started", runId: "run", taskId: "task" }));
+  expect(field.value).toBe("and cake");
+});
+
+it("does not bring a message back after the person signed out", async () => {
+  let fail!: (error: Error) => void;
+  get.mockResolvedValue(stopped);
+  await render();
+  await act(async () => field.type("tea for two"));
+  vi.mocked(rpc).mockImplementation(async (path) =>
+    path === "threads/send"
+      ? new Promise((_, reject) => {
+          fail = reject;
+        })
+      : path === "threads/get"
+        ? get()
+        : [],
+  );
+  await act(async () => send()!.click());
+  await act(async () => root.unmount());
+  await clearSessionToken();
+  await act(async () => fail(new Error("signed out")));
+  root = createRoot(node);
+  await render();
+  expect(field.value).toBe("");
 });

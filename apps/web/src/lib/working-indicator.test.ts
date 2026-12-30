@@ -84,3 +84,15 @@ it("says waiting for the model in a direct thread only while the run waits", () 
     workingIndicatorLabel([{ name: "Ada", status: "running", retrying: false }], { room: false }),
   ).toBe("Ada is working");
 });
+
+it("says what to do while a run waits behind a request to use the screen", () => {
+  const waiting = { name: "Ada", status: "queued", waitsForScreen: true };
+  for (const room of [true, false]) {
+    expect(workingIndicatorLabel([waiting], { room })).toBe(
+      "Waiting until you answer the screen request above",
+    );
+  }
+  expect(
+    workingIndicatorLabel([waiting, { name: "Beck", status: "running" }], { room: true }),
+  ).toBe("Bots are working");
+});

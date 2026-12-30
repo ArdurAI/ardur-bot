@@ -160,7 +160,7 @@ msgstr "{0} ч. сводки"
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
 msgstr ""
 
 #. placeholder {0}: bot.name
@@ -270,6 +270,10 @@ msgstr "{days} дн. назад"
 #: src/pages/LearningInsights.tsx
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr "Личных записей памяти: {documents}, {kb} КБ; поиск по памяти не настроен."
+
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "Готово: {done} из {total}"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -381,8 +385,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, one {# запуск} few {# запуска} many {# запусков} other {# запуска}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените закрепление."
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime} не смог завершить этот запуск. Проверьте среду выполнения или измените модель."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +425,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "Недействительная конфигурация {runtime}. Проверьте настройки этого бота."
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "Подключение модели {runtime} отсутствует. Подключите его или измените закрепление."
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "Подключение модели {runtime} отсутствует. Подключите его или измените модель."
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "Модель {runtime} недоступна. Измените модель и повторите попытку."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +451,6 @@ msgstr "Запрос к модели {runtime} был слишком больш�
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "Ответ модели {runtime} был слишком большим. Сократите задачу и повторите попытку."
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "Закреплённая модель {runtime} недоступна. Измените закреплённую модель и повторите попытку."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -503,7 +507,7 @@ msgid "1 person"
 msgstr ""
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -662,16 +666,12 @@ msgid "Add a model in Settings to use this."
 msgstr "Чтобы использовать это, добавьте модель в настройках."
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr "Добавьте время выполнения для разового запуска."
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения."
 
 #: src/pages/RoutineEditor.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger to run this routine."
-msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения для запуска этой задачи."
+msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения для запуска этой регулярной задачи."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Add a server name."
@@ -759,7 +759,7 @@ msgstr "Добавьте URL сервера"
 
 #: src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
-msgstr "Добавить в задачу"
+msgstr "Добавить в регулярную задачу"
 
 #: src/pages/PluginsOverlay.tsx
 msgid "Add Treg"
@@ -777,6 +777,10 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
 msgstr "Добавлен"
+
+#: src/pages/shell/message-cards.tsx
+msgid "Added. Review its tools in MCP settings."
+msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -1358,7 +1362,7 @@ msgstr "Доступно"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Available after the routine is saved"
-msgstr "Доступно после сохранения задачи"
+msgstr "Доступно после сохранения регулярной задачи"
 
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/settings-sections.ts
@@ -1818,22 +1822,18 @@ msgstr ""
 msgid "Change password"
 msgstr "Изменить пароль"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr ""
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "Сначала измените модели этих ботов: {0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "Сначала измените модель этого бота."
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr ""
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -2040,6 +2040,10 @@ msgstr "Выберите Только этот бот, чтобы использ
 msgid "Choose Trim older context or Stop the run."
 msgstr "Выберите «Обрезать старый контекст» или «Остановить запуск»."
 
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr "Добавьте время выполнения для разового запуска."
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
 msgstr "Выберите, какую подключенную модель использует Ardur."
@@ -2066,6 +2070,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Подписки Claude работают только в собственных приложениях Anthropic; добавьте API-ключ Anthropic, чтобы использовать Claude с Hermes."
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "Очистить"
@@ -2632,6 +2637,10 @@ msgstr ""
 msgid "Container"
 msgstr "Контейнер"
 
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr ""
+
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
@@ -2964,7 +2973,7 @@ msgstr "Не удалось удалить сервер MCP."
 
 #: src/pages/shell/dialogs.tsx
 msgid "Could not delete routine"
-msgstr "Не удалось удалить задачу"
+msgstr "Не удалось удалить регулярную задачу"
 
 #: src/pages/KnowledgeSection.tsx
 msgid "Could not delete skill"
@@ -3236,6 +3245,10 @@ msgstr "Не удалось показать предпросмотр конфи
 msgid "Could not reach the local server. Start it and try again."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry."
+msgstr ""
+
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Could not reach the server"
@@ -3324,7 +3337,7 @@ msgstr "Не удалось отменить соединение"
 
 #: src/pages/Shell.tsx
 msgid "Could not run routine"
-msgstr "Не удалось запустить задачу"
+msgstr "Не удалось запустить регулярную задачу"
 
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/KnowledgeSection.tsx
@@ -3382,7 +3395,7 @@ msgstr ""
 
 #: src/pages/Shell.tsx
 msgid "Could not save routine"
-msgstr "Не удалось сохранить задачу"
+msgstr "Не удалось сохранить регулярную задачу"
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not save rule"
@@ -3470,7 +3483,7 @@ msgid "Could not start comparison; retry."
 msgstr "Не удалось начать сравнение; повторите попытку."
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
 msgstr ""
 
 #: src/pages/system/SystemDictation.tsx
@@ -3662,7 +3675,7 @@ msgstr "Создать новое пространство"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Create Routine"
-msgstr "Создать задачу"
+msgstr "Создать регулярную задачу"
 
 #: src/components/AskCard.tsx
 #: src/pages/shell/dialogs.tsx
@@ -3842,6 +3855,7 @@ msgstr "Область действия по умолчанию"
 msgid "Default servers"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Defer until"
 msgstr ""
@@ -4203,7 +4217,7 @@ msgstr "Критерии завершения (по одному на строк
 msgid "Done: {title}"
 msgstr "Готово: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
@@ -4250,6 +4264,7 @@ msgstr ""
 msgid "Drag, drop, or paste an image"
 msgstr "Перетащите или вставьте изображение"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Due"
 msgstr ""
@@ -4324,10 +4339,6 @@ msgstr "Электронная почта"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr ""
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "Включите ARDURBOT_DEVICE_LISTENER_ENABLED на сервере, чтобы подключить устройство."
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -4428,6 +4439,14 @@ msgstr ""
 #: src/pages/dashboard/ConnectionsPanel.tsx
 msgid "Error"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "Событие от другой программы"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "Событие от другой программы: {name}"
 
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
@@ -4870,6 +4889,10 @@ msgstr ""
 #: src/pages/customize/PluginsPage.tsx
 msgid "Git URL"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "Событие GitHub: {name}"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
@@ -5416,7 +5439,7 @@ msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
-msgstr "Его диалог, файлы и задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
+msgstr "Его диалог, файлы и регулярные задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Jev needs a TypeSafe API key."
@@ -5529,6 +5552,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 #: src/pages/LearningInbox.tsx
 msgid "Labels"
@@ -5693,6 +5717,10 @@ msgstr "Задача Linear"
 msgid "Link a chat app"
 msgstr "Связать приложение чата"
 
+#: src/pages/board/Board.tsx
+msgid "Linked items"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -5800,6 +5828,7 @@ msgstr ""
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
@@ -6112,6 +6141,7 @@ msgstr "Поле сообщения"
 msgid "Message event"
 msgstr "Событие сообщения"
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "Сообщение от {peer}"
@@ -6161,6 +6191,10 @@ msgstr "минута"
 #: src/pages/RoutineSchedule.tsx
 msgid "minutes"
 msgstr "минуты"
+
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
@@ -6368,7 +6402,7 @@ msgstr "Назовите эту группу"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Name this routine"
-msgstr "Назовите эту задачу"
+msgstr "Назовите эту регулярную задачу"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Namespace"
@@ -6536,7 +6570,7 @@ msgstr "Нет ботов"
 msgid "No bots match"
 msgstr "Ни один бот не подходит"
 
-#: src/pages/workspace/WorkspaceChanges.tsx
+#: src/pages/ide/changes.tsx
 #: src/pages/workspace/WorkspaceGitChanges.tsx
 msgid "No changes to show"
 msgstr "Нет изменений для отображения"
@@ -6659,6 +6693,7 @@ msgstr "Нет готовых задач"
 msgid "No remote MCP servers found"
 msgstr "Удаленные MCP-серверы не найдены"
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
@@ -6672,7 +6707,7 @@ msgstr "Проверяющая модель ещё не выбрана."
 #: src/components/composer/RoutinesPanel.tsx
 #: src/pages/Shell.tsx
 msgid "No routines yet; a routine runs this bot on a schedule or when an event arrives."
-msgstr "Пока нет рутин; рутина запускает этого бота по расписанию или при наступлении события."
+msgstr "Пока нет регулярных задач; регулярная задача запускает этого бота по расписанию или при наступлении события."
 
 #: src/pages/RoutineEditor.tsx
 #: src/pages/RoutineHistory.tsx
@@ -7197,6 +7232,14 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone."
+msgstr ""
+
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "Подключение телефонов на этом сервере выключено. Чтобы включить его, задайте ARDURBOT_DEVICE_LISTENER_ENABLED=true и перезапустите сервер."
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -7208,6 +7251,10 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "Приостановить"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr ""
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"
@@ -7295,10 +7342,6 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "Личные учётные данные"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -8330,14 +8373,14 @@ msgstr "Направлено по умолчанию"
 #: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Routine"
-msgstr "Задача"
+msgstr "Регулярная задача"
 
 #: src/pages/dashboard/panels.ts
 #: src/pages/RoutineEditor.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/workspace/view-registry.ts
 msgid "Routines"
-msgstr "Задачи"
+msgstr "Регулярные задачи"
 
 #: src/pages/MemoryHistory.tsx
 msgid "Run"
@@ -9657,6 +9700,10 @@ msgstr ""
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
 msgstr ""
@@ -9824,18 +9871,18 @@ msgstr "Эта задача на доске выполнена."
 msgid "This bot"
 msgstr "Этот бот"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr ""
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
+msgstr ""
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "Этот бот работает на этом компьютере, а не на рабочем столе Linux. Оболочка и файлы используют вашу домашнюю папку."
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
@@ -9946,6 +9993,10 @@ msgstr ""
 msgid "This folder is not available."
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "This group already has a goal. Stop it, or accept its result when it is done."
+msgstr ""
+
 #: src/pages/Shell.tsx
 msgid "This group's model is blocked by the bot or space settings. Change the destination policy or choose another group model."
 msgstr "Модель группы заблокирована настройками бота или пространства. Измените правила для места назначения или выберите другую модель группы."
@@ -9979,6 +10030,18 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Это навсегда удалит все сообщения и остановит текущую работу. Чат останется доступным."
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
+msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
@@ -10691,6 +10754,10 @@ msgstr ""
 msgid "Waiting for your approval"
 msgstr ""
 
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "Ждёт, пока вы не ответите на запрос экрана выше"
+
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"
 msgstr "Ожидание…"
@@ -10744,7 +10811,7 @@ msgstr "Какой результат вы продемонстрируете?"
 
 #: src/pages/RoutineEditor.tsx
 msgid "What should this routine do each time it runs?"
-msgstr "Что должна делать эта задача при каждом запуске?"
+msgstr "Что должна делать эта регулярная задача при каждом запуске?"
 
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/settings-sections.ts

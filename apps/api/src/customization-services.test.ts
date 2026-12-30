@@ -191,7 +191,7 @@ async function hostFixture() {
   });
   const stop = vi.fn(async () => ({}));
   f.deps.hostBridge = {
-    status: vi.fn(async () => ({ configured: true, connected: true })),
+    programHost: vi.fn(async () => ({ configured: true, connected: true })),
     result: stop,
   } as unknown as RouterDeps["hostBridge"];
   f.deps.prisma.deploymentSettings = {
@@ -258,7 +258,7 @@ describe("customization service boundaries", () => {
     });
     const stop = vi.fn(async () => ({}));
     f.deps.hostBridge = {
-      status: vi.fn(async () => ({ connected: true })),
+      programHost: vi.fn(async () => ({ connected: true })),
       result: stop,
     } as unknown as RouterDeps["hostBridge"];
     const preview = await f.mcp.preview(actor, await f.mcp.config(actor));
@@ -691,6 +691,77 @@ describe("customization service boundaries", () => {
     expect(() => parseServerConfig('{"mcpServers":{"../bad":{"command":"node"}}}')).toThrow();
     const before = parseServerConfig(json);
     expect(configDiff(before, before)).toEqual([]);
+  });
+  it("keeps a key that is valid as it is", () => {
+    const keys = ["tea-", "tea--pot", "tea_", "0-tea-"];
+    const config = parseServerConfig(
+      JSON.stringify({
+        mcpServers: Object.fromEntries(keys.map((key) => [key, { command: "npx" }])),
+      }),
+    );
+    expect(Object.keys(config.mcpServers)).toEqual(keys);
+  });
+  it("keeps a server off that another app had switched off", () => {
+    const read = (entry: object) =>
+      parseServerConfig(JSON.stringify({ mcpServers: { tea: { command: "npx", ...entry } } }))
+        .mcpServers.tea!.enabled;
+    expect(read({ disabled: true })).toBe(false);
+    expect(read({ disabled: false })).toBe(true);
+    expect(read({ disabled: true, enabled: true })).toBe(true);
+  });
+  it("accepts an entry as tool servers publish it", () => {
+    const entry = { command: "npx", args: ["-y", "tea-server"] };
+    const config = parseServerConfig(
+      JSON.stringify({
+        mcpServers: {
+          tea: entry,
+          "Tea Pot": { type: "stdio", ...entry },
+          cup: { name: "Cup", ...entry },
+        },
+      }),
+    );
+    expect(Object.entries(config.mcpServers).map(([slug, row]) => [slug, row.name])).toEqual([
+      ["tea", "tea"],
+      ["tea-pot", "Tea Pot"],
+      ["cup", "Cup"],
+    ]);
+    expect(config.mcpServers.tea).toEqual({
+      name: "tea",
+      description: "",
+      enabled: true,
+      command: "npx",
+      args: ["-y", "tea-server"],
+      env: {},
+    });
+  });
+  it.each([
+    [{ tea: { args: [] } }, 'Check "command" of "tea".'],
+    [{ tea: { command: "npx", args: ["a", 7] } }, 'Check "args.1" of "tea".'],
+    [{ tea: { command: "npx", env: { TOKEN: 5 } } }, 'Check "env.TOKEN" of "tea".'],
+    [
+      { tea: { command: "npx", env: { "my-key": "private-value" } } },
+      'Check "env.my-key" of "tea".',
+    ],
+    [{ tea: { command: "npx", env: { "TOKEN=private-value": "" } } }, 'Check "env" of "tea".'],
+    [{ tea: { command: "npx", env: ["private-value"] } }, 'Check "env" of "tea".'],
+    [{ tea: "npx" }, 'Check the entry "tea".'],
+    [
+      { Constructor: { command: "npx" } },
+      '"Constructor" is not a valid name. Use letters, digits, "-" and "_".',
+    ],
+    [
+      { "../tea": { command: "npx" } },
+      '"../tea" is not a valid name. Use letters, digits, "-" and "_".',
+    ],
+    [{ Tea: { command: "npx" }, tea: { command: "npx" } }, '"tea" is listed twice.'],
+    [
+      { tea: { type: "http", url: "https://tools.example.test/mcp" } },
+      '"tea" has a web address. Use "Add MCP server" for it.',
+    ],
+  ])("says which entry to check: %j", (mcpServers, message) => {
+    expect(() => parseServerConfig(JSON.stringify({ mcpServers }))).toThrow(
+      expect.objectContaining({ code: "BAD_REQUEST", message }),
+    );
   });
   it.each([
     {

@@ -34,20 +34,50 @@ export function isActive(status: RunStatus): boolean {
   return (ACTIVE_RUN_STATUSES as readonly RunStatus[]).includes(status);
 }
 
-type RunSource = { trigger: string; sourceMessage?: { blocks: unknown } | null };
+type RunSource = {
+  trigger: string;
+  /** What the run inherited from the run that led to it. Required, so that no reader forgets it. */
+  outsideSource: unknown;
+  sourceMessage?: { blocks: unknown } | null;
+};
+
+/** Who asked for the work of a run when it was not the owner. */
+export type OutsideSource =
+  | { kind: "event" }
+  | { kind: "agent"; name: string }
+  | { kind: "group"; name: string };
+
+/**
+ * Who outside asked for the work of a run: directly, or through another run of the same owner. A
+ * bot that passes such a request on does not make it a request of the owner.
+ */
+export function outsideSource(run: RunSource): OutsideSource | undefined {
+  if (run.trigger === "webhook") return { kind: "event" };
+  const block = sourceBlocks(run).find(
+    (item) => item.kind === "bot_message_received" && item.fromAnotherPerson === true,
+  );
+  if (block?.kind === "bot_message_received") return { kind: "agent", name: block.fromBotName };
+  const post = sourceBlocks(run).find((item) => item.kind === "channel_message");
+  if (post?.kind === "channel_message" && post.fromOwner !== true)
+    return { kind: "group", name: post.fromLabel };
+  const inherited = run.outsideSource as { kind?: unknown; name?: unknown } | null | undefined;
+  if (inherited?.kind === "event") return { kind: "event" };
+  if (inherited?.kind === "agent" || inherited?.kind === "group")
+    return { kind: inherited.kind, name: String(inherited.name ?? "") };
+  return undefined;
+}
 
 /** Whether a run answers something from outside: a webhook, a group chat or another person's bot. */
 export function startedOutside(run: RunSource): boolean {
-  if (run.trigger === "webhook") return true;
-  const blocks = run.sourceMessage?.blocks;
   return (
-    Array.isArray(blocks) &&
-    (blocks as MessageBlock[]).some(
-      (block) =>
-        block.kind === "channel_message" ||
-        (block.kind === "bot_message_received" && block.fromAnotherPerson === true),
-    )
+    outsideSource(run) !== undefined ||
+    sourceBlocks(run).some((block) => block.kind === "channel_message")
   );
+}
+
+function sourceBlocks(run: RunSource): MessageBlock[] {
+  const blocks = run.sourceMessage?.blocks;
+  return Array.isArray(blocks) ? (blocks as MessageBlock[]) : [];
 }
 
 /**
@@ -64,6 +94,21 @@ export function runToJoin<T extends RunSource & { status: string }>(
 ): T | undefined {
   const own = ownRuns(runs);
   return own.find((run) => run.status === "running" || run.status === "leased") ?? own[0];
+}
+
+/**
+ * Whether a run cannot start because an earlier run of the same bot has asked a person to use the
+ * bot's screen. The chat says so: the way on is that request, not patience.
+ */
+export function waitsForScreenRequest(
+  run: { botId?: string; status: string },
+  runs: readonly { botId?: string; status: string }[],
+): boolean {
+  return (
+    // A worker takes such a run again and again and puts it back, so "leased" is no start either.
+    (run.status === "queued" || run.status === "leased") &&
+    runs.some((other) => other.botId === run.botId && other.status === "waiting_takeover")
+  );
 }
 
 export function isTerminal(status: RunStatus): boolean {

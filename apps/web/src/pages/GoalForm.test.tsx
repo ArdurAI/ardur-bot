@@ -81,6 +81,11 @@ it.each([
     "Could not start goal. Check the deadline and try again.",
   ],
   [
+    "active-goal",
+    new ORPCError("CONFLICT", { data: { reason: "active-goal" } }),
+    "This group already has a goal. Stop it, or accept its result when it is done.",
+  ],
+  [
     "generic",
     new Error("private diagnostic"),
     "Could not start goal. Check the deadline and try again.",

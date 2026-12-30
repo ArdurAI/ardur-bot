@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   assertTransition,
   canTransition,
+  outsideSource,
   ownRuns,
   runToJoin,
   startedOutside,
+  waitsForScreenRequest,
 } from "./run-state.js";
 
 describe("run state machine", () => {
@@ -38,10 +40,20 @@ describe("run state machine", () => {
 });
 
 describe("the run a person's message joins", () => {
-  const waitingWebhook = { id: "webhook", trigger: "webhook", status: "queued" };
-  const askingWebhook = { id: "webhook", trigger: "webhook", status: "waiting_input" };
-  const working = { id: "working", trigger: "user", status: "running" };
-  const next = { id: "next", trigger: "follow_up", status: "queued" };
+  const waitingWebhook = {
+    id: "webhook",
+    trigger: "webhook",
+    outsideSource: null,
+    status: "queued",
+  };
+  const askingWebhook = {
+    id: "webhook",
+    trigger: "webhook",
+    outsideSource: null,
+    status: "waiting_input",
+  };
+  const working = { id: "working", trigger: "user", outsideSource: null, status: "running" };
+  const next = { id: "next", trigger: "follow_up", outsideSource: null, status: "queued" };
 
   it.each([
     { runs: [waitingWebhook, working], joins: "working" },
@@ -55,17 +67,66 @@ describe("the run a person's message joins", () => {
 
   it.each([
     { block: { kind: "channel_message" }, outside: true },
+    { block: { kind: "channel_message", fromOwner: true }, outside: true },
     { block: { kind: "bot_message_received", fromAnotherPerson: true }, outside: true },
     { block: { kind: "bot_message_received" }, outside: false },
     { block: { kind: "text" }, outside: false },
   ])("treats a run that $block.kind started as outside work: $outside", ({ block, outside }) => {
-    const run = { id: "other", trigger: "messaging", sourceMessage: { blocks: [block] } };
+    const run = {
+      id: "other",
+      trigger: "messaging",
+      outsideSource: null,
+      sourceMessage: { blocks: [block] },
+    };
     expect(startedOutside(run)).toBe(outside);
     expect(runToJoin([{ ...run, status: "running" }, next])?.id).toBe(outside ? "next" : "other");
+  });
+
+  it("keeps the source of a request that another bot of the owner passed on", () => {
+    const passedOn = {
+      trigger: "bot_message",
+      sourceMessage: { blocks: [{ kind: "bot_message_received", fromBotName: "Zoe" }] },
+    };
+    expect(outsideSource({ ...passedOn, outsideSource: null })).toBeUndefined();
+    for (const source of [
+      { kind: "event" },
+      { kind: "agent", name: "Mia" },
+      { kind: "group", name: "Mia" },
+    ]) {
+      expect(outsideSource({ ...passedOn, outsideSource: source })).toEqual(source);
+      expect(startedOutside({ ...passedOn, outsideSource: source })).toBe(true);
+    }
+    expect(startedOutside({ ...passedOn, outsideSource: { kind: "unknown" } })).toBe(false);
+  });
+
+  it("tells the owner's own words in a group chat from those of the others", () => {
+    const post = { kind: "channel_message", fromLabel: "Mia" };
+    const run = (block: object) =>
+      outsideSource({
+        trigger: "messaging",
+        outsideSource: null,
+        sourceMessage: { blocks: [block] },
+      });
+    expect(run(post)).toEqual({ kind: "group", name: "Mia" });
+    expect(run({ ...post, fromOwner: true })).toBeUndefined();
   });
 
   it("never holds up the owner with a webhook's card", () => {
     expect(ownRuns([askingWebhook, working])).toEqual([working]);
     expect(ownRuns([askingWebhook])).toEqual([]);
+  });
+});
+
+describe("waitsForScreenRequest", () => {
+  it("is true only for a run that has not started behind the same bot's screen request", () => {
+    const asks = { botId: "ada", status: "waiting_takeover" as const };
+    const queued = { botId: "ada", status: "queued" as const };
+    expect(waitsForScreenRequest(queued, [asks, queued])).toBe(true);
+    const leased = { ...queued, status: "leased" as const };
+    expect(waitsForScreenRequest(leased, [asks, leased])).toBe(true);
+    expect(waitsForScreenRequest(asks, [asks, queued])).toBe(false);
+    expect(waitsForScreenRequest({ ...queued, status: "running" }, [asks])).toBe(false);
+    expect(waitsForScreenRequest(queued, [{ ...asks, botId: "beck" }, queued])).toBe(false);
+    expect(waitsForScreenRequest(queued, [{ ...asks, status: "waiting_input" }])).toBe(false);
   });
 });

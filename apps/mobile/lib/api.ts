@@ -831,6 +831,7 @@ export type MobileMessage = {
   botId?: string;
   replyToMessageId?: string;
   replyQuote?: string;
+  fromEvent?: true;
   createdAt?: string;
   blocks: MessageBlock[];
 };
@@ -1000,6 +1001,9 @@ export function blockText(
       if (block.kind === "child_bot") {
         return `${block.status === "archived" ? "Archived" : block.status === "deleted" ? "Deleted" : "Bot"} ${block.name ?? ""}`;
       }
+      // The folders and connections picked for a message have no label.
+      if (block.kind === "card")
+        return block.lines.map((line) => (line.k ? `${line.k}: ${line.v}` : line.v)).join("\n");
       if (block.kind === "chart") return `[chart: ${block.name ?? "chart"}]`;
       if (block.kind === "image") return `[image: ${block.name ?? "attachment"}]`;
       if (block.kind === "file") {
@@ -1010,6 +1014,19 @@ export function blockText(
           .map((step) => `${step.label}${step.count > 1 ? ` ×${step.count}` : ""}`)
           .join(" · ");
       }
+      // These need the web or desktop app. Say so: an empty message would hide that the bot waits.
+      if (block.kind === "mcp_approval")
+        return t(
+          "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.",
+          { name: block.name },
+        );
+      if (block.kind === "skill_draft")
+        return block.status === "saved"
+          ? t("The skill “{name}” is saved.", { name: block.name })
+          : t(
+              "The skill “{name}” is ready to check. You can review it in this chat on your computer.",
+              { name: block.name },
+            );
       const text = ("text" in block ? block.text : "state" in block ? block.state : "") ?? "";
       return typeof text === "string"
         ? goalDisplayText(text, t("The goal reached owner review before this work started."))
@@ -1358,6 +1375,7 @@ export function applyMobileThreadEvent(
         ? String(event.payload.replyToMessageId)
         : undefined,
       replyQuote: event.payload?.replyQuote ? String(event.payload.replyQuote) : undefined,
+      ...(event.payload?.fromEvent === true ? { fromEvent: true as const } : {}),
     };
     const without = prev.messages.filter(
       (message) =>

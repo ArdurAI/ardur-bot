@@ -55,10 +55,13 @@ export function StartGoalForm({
           : {}),
       });
     } catch (error) {
+      const reason = error instanceof ORPCError ? error.data?.reason : undefined;
       setError(
-        error instanceof ORPCError && error.data?.reason === "board-link"
+        reason === "board-link"
           ? t`Could not link that board item.`
-          : t`Could not start goal. Check the deadline and try again.`,
+          : reason === "active-goal"
+            ? t`This group already has a goal. Stop it, or accept its result when it is done.`
+            : t`Could not start goal. Check the deadline and try again.`,
       );
     } finally {
       setSubmitting(false);

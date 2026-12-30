@@ -2,8 +2,11 @@
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  MODEL_CONNECTION_LOST_MESSAGE,
+  MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
 } from "@ardurbot/contracts";
+import { composerDrafts } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -70,6 +73,7 @@ vi.mock("./artifact-open", () => ({}));
 vi.mock("./last-bot", () => ({}));
 vi.mock("./pick-attachments", () => ({}));
 vi.mock("./voice", () => ({}));
+vi.mock("../components/ChoiceCard", () => ({}));
 vi.mock("../components/DispatchStatus", () => ({ DispatchStatus: () => null }));
 vi.mock("../components/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../components/compact-work-record", () => ({}));
@@ -81,6 +85,8 @@ it.each([
   [COMPUTER_BOOT_FAILED_MESSAGE, "zh-CN", "电脑启动失败", true],
   [COMPUTER_STATES.error, "ru", "Не удалось запустить", false],
   [RUN_STALLED_MESSAGE, "zh-CN", "机器人停止响应。请重试此次运行。", false],
+  [MODEL_UNREACHABLE_MESSAGE, "ru", "Не удалось связаться с моделью.", false],
+  [MODEL_CONNECTION_LOST_MESSAGE, "zh-CN", "与模型的连接在回答完成前中断。", false],
 ] as const)("translates %s and offers recovery", async (message, locale, translated, boot) => {
   error = message;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -112,6 +118,7 @@ it.each([
     expect(element.textContent).not.toContain(translated);
   } finally {
     await act(async () => root.unmount());
+    composerDrafts.clear();
     router.push.mockClear();
     resetI18nForTests();
     vi.unstubAllGlobals();

@@ -9,7 +9,13 @@ import type {
   AgentUsage,
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
-import { RuntimePinError, runtimePinProblem, usableModelId } from "@ardurbot/contracts";
+import {
+  MODEL_CONNECTION_LOST_MESSAGE,
+  MODEL_UNREACHABLE_MESSAGE,
+  RuntimePinError,
+  runtimePinProblem,
+  usableModelId,
+} from "@ardurbot/contracts";
 import { getLogger } from "@ardurbot/logging";
 import {
   Agent,
@@ -128,7 +134,7 @@ function thinkingLevelFor(
           revision: 0,
         },
         "pin-effort-unsupported",
-        "The pinned model does not support this effort.",
+        "The chosen model does not support this thinking level.",
       ),
     );
   }
@@ -221,7 +227,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "runtime-unavailable",
-              "This operation cannot use the pinned runtime yet — change the pin.",
+              "This operation cannot use the chosen runtime yet — change the model.",
             ),
           );
         const selectedModel = resolveRuntimeModel(request.model);
@@ -230,7 +236,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "pin-model-unknown",
-              "The pinned model is not available in this runtime.",
+              "The chosen model is not available in this runtime.",
             ),
           );
         }
@@ -257,7 +263,7 @@ export class PiAgentRuntime implements AgentRuntime {
             runtimePinProblem(
               request.model.runtimePin,
               "pin-effort-unsupported",
-              "The pinned model does not support this effort.",
+              "The chosen model does not support this thinking level.",
             ),
           );
         }
@@ -689,7 +695,7 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
       runtimePinProblem(
         modelConfig.runtimePin!,
         "pin-credential-missing",
-        "The pinned connection has no endpoint.",
+        "The chosen connection has no endpoint.",
       ),
     );
   }
@@ -723,7 +729,7 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
       runtimePinProblem(
         modelConfig.runtimePin!,
         "pin-credential-missing",
-        "The pinned connection secret is missing.",
+        "The chosen connection secret is missing.",
       ),
     );
   }
@@ -1943,6 +1949,15 @@ export function isOpenCodeProvider(provider: string): boolean {
   return provider === "opencode" || provider === "opencode-go";
 }
 
+/** All a model library says when nothing answered at the address: no server, no network. */
+const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
+/**
+ * All it says when an answer stopped half-way: the connection broke, or the service ended it without
+ * finishing. A closed socket that names a reason keeps it, because a retry may not help there.
+ */
+const CONNECTION_LOST =
+  /^(?:terminated|websocket closed(?: 1006)?|websocket stream closed before response\.completed|(?:[\w-]+ ){0,3}stream ended (?:without (?:a )?(?:finish[_ ]reason|stop reason|terminal event)|before (?:message_stop|a terminal response event)))\.?$/i;
+
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 
 function looksLikeOpenCodeSessionError(message: string): boolean {
@@ -1958,7 +1973,8 @@ function sanitizeProviderError(provider: string, message: string): string {
   if (isOpenCodeProvider(provider) && looksLikeOpenCodeSessionError(sanitized)) {
     return OPENCODE_SESSION_ERROR;
   }
-  return sanitized;
+  if (CONNECTION_LOST.test(sanitized)) return MODEL_CONNECTION_LOST_MESSAGE;
+  return NO_CONNECTION.test(sanitized) ? MODEL_UNREACHABLE_MESSAGE : sanitized;
 }
 
 interface EventQueue {

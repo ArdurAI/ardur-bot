@@ -28,6 +28,29 @@ function launched(binary: string, args: readonly string[]) {
 }
 
 const roots: string[] = [];
+it("keeps only the start of the error output, and only when output is wanted", async () => {
+  const failing = () => {
+    const process = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: vi.fn(),
+    }) as unknown as ChildProcessWithoutNullStreams;
+    setImmediate(() => {
+      process.stderr.emit("data", Buffer.from("a".repeat(4000)));
+      process.stderr.emit("data", Buffer.from("b".repeat(60_000)));
+      process.emit("close", 1);
+    });
+    return process;
+  };
+  fake.spawn.mockImplementation(failing);
+  const wanted = await hostProbe("fixture", [], {}, true, 2000, "linux");
+  expect(wanted).toMatchObject({ code: 1, output: "" });
+  expect(wanted.errorOutput).toBe("a".repeat(4000) + "b".repeat(96));
+  const unwanted = await hostProbe("fixture", [], {}, false, 2000, "linux");
+  expect(unwanted).not.toHaveProperty("errorOutput");
+});
+
 it("redacts bare bridge-shaped environment and argument credentials in probe stderr", async () => {
   vi.stubEnv("LOG_LEVEL", "debug");
   vi.stubEnv("ARDUR_DETAILED_PROCESS_LOGS", "1");

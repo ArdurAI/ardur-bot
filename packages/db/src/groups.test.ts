@@ -15,7 +15,12 @@ describe("listSpaceGroupsForSpaces", () => {
         updatedAt: new Date("2026-08-20T00:00:00.000Z"),
         thread: {
           unread: true,
-          messages: [{ blocks: [{ kind: "text", text: "Escalation pending" }] }],
+          messages: [
+            {
+              blocks: [{ kind: "text", text: "Escalation pending" }],
+              createdAt: new Date("2026-08-19T09:41:00.000Z"),
+            },
+          ],
         },
         members: [
           { bot: { id: "bot-1", name: "Triage", color: "#111", runs: [] } },
@@ -50,6 +55,7 @@ describe("listSpaceGroupsForSpaces", () => {
           { botId: "bot-2", name: "Responder", color: "#222", status: "running" },
         ],
         preview: "Escalation pending",
+        lastMessageAt: "2026-08-19T09:41:00.000Z",
         unread: true,
         updatedAt: "2026-08-20T00:00:00.000Z",
       },

@@ -112,6 +112,7 @@ export interface LocalModeDependencies {
     signal: AbortSignal;
   }) => Promise<boolean>;
   migrationsReady?: (input: { databaseUrl: string; signal: AbortSignal }) => Promise<boolean>;
+  countEnabledRoutines?: (databaseUrl: string) => Promise<number>;
   /** May load the embedded binaries first; a missing package rejects with its name. */
   postgresFactory: (
     options: EmbeddedPostgresOptions,
@@ -304,6 +305,12 @@ export class LocalModeController {
   async migrationsReady(signal: AbortSignal): Promise<boolean> {
     if (!(await this.databaseOwned()) || !this.deps.migrationsReady) return false;
     return this.deps.migrationsReady({ databaseUrl: this.databaseUrl, signal });
+  }
+
+  /** How many routines are switched on; none while the services are not running. */
+  async enabledRoutines(): Promise<number> {
+    if (this.current.phase !== "ready" || !this.deps.countEnabledRoutines) return 0;
+    return this.deps.countEnabledRoutines(this.databaseUrl);
   }
 
   private stage(

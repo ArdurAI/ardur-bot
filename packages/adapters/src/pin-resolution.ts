@@ -68,7 +68,7 @@ export function selectConfiguredModel(input: {
     return runtimePinProblem(
       pin,
       "pin-model-unknown",
-      "The pinned model is not available on this connection.",
+      "The chosen model is not available on this connection.",
     );
   }
   const effort = ThinkingLevelSchema.safeParse(
@@ -83,7 +83,7 @@ export function selectConfiguredModel(input: {
     return runtimePinProblem(
       pin,
       "pin-effort-unsupported",
-      "The pinned model does not support this effort.",
+      "The chosen model does not support this thinking level.",
     );
   }
   return {
@@ -109,7 +109,7 @@ export function validateRuntimePin(
     return runtimePinProblem(
       pin,
       "pin-credential-missing",
-      "The pinned connection has no endpoint.",
+      "The chosen connection has no endpoint.",
     );
   }
   const concrete = modelsForRequest({ model }, model.provider).getModel(model.provider, model.id);
@@ -117,13 +117,13 @@ export function validateRuntimePin(
     return runtimePinProblem(
       pin,
       "pin-model-unknown",
-      "The pinned model is not available in this runtime.",
+      "The chosen model is not available in this runtime.",
     );
   if (!getSupportedThinkingLevels(concrete).includes(pin.effort as ThinkingLevel)) {
     return runtimePinProblem(
       pin,
       "pin-effort-unsupported",
-      "The pinned model does not support this effort.",
+      "The chosen model does not support this thinking level.",
     );
   }
   return undefined;

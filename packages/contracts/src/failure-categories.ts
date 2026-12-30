@@ -164,9 +164,9 @@ export const FAILURE_CATEGORIES: readonly FailureCategory[] = [
   },
   {
     id: "model-unavailable",
-    message: "{runtime}'s pinned model is unavailable. Change the pin and try again.",
+    message: "{runtime}'s model is unavailable. Change the model and try again.",
     action: { kind: "open-settings", target: "model-pin" },
-    legacy: [],
+    legacy: ["{runtime}'s pinned model is unavailable. Change the pin and try again."],
   },
   {
     id: "configuration-invalid",
@@ -178,11 +178,11 @@ export const FAILURE_CATEGORIES: readonly FailureCategory[] = [
   },
   {
     id: "connection-missing",
-    message: "{runtime}'s model connection is missing. Connect it or change the pin.",
+    message: "{runtime}'s model connection is missing. Connect it or change the model.",
     groupMessage:
       "{bot} couldn't use the model set for this group. Reconnect it or change the group model.",
     action: { kind: "connect" },
-    legacy: [],
+    legacy: ["{runtime}'s model connection is missing. Connect it or change the pin."],
   },
   {
     id: "experimental-off",
@@ -225,10 +225,13 @@ export const FAILURE_CATEGORIES: readonly FailureCategory[] = [
   },
   {
     id: "other",
-    message: "{runtime} could not finish this run. Check the runtime or change the pin.",
+    message: "{runtime} could not finish this run. Check the runtime or change the model.",
     memberMessage: "{member} failed.",
     action: { kind: "none" },
-    legacy: ["{runtime} could not finish this run — connect it or change the pin."],
+    legacy: [
+      "{runtime} could not finish this run. Check the runtime or change the pin.",
+      "{runtime} could not finish this run — connect it or change the pin.",
+    ],
   },
   {
     id: "model-context-too-small",

@@ -47,7 +47,7 @@ export function LearningObservationView({ observation: o }: { observation: Learn
         <p>
           <Trans>Failures</Trans>: {o.failuresAfter.task} <Trans>task</Trans>,{" "}
           {o.failuresAfter.integration} <Trans>integration</Trans>, {o.failuresAfter.provider}{" "}
-          <Trans>provider</Trans>, {o.failuresAfter.pin} <Trans>pin</Trans>,{" "}
+          <Trans>provider</Trans>, {o.failuresAfter.pin} <Trans>model</Trans>,{" "}
           {o.failuresAfter.unknown} <Trans>unclassified</Trans> / {o.exposedRuns}
         </p>
         <p>

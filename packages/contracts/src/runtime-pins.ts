@@ -161,7 +161,7 @@ export type ResolvedPin = {
 };
 
 export const MODEL_LOCALITY_DENIED_MESSAGE =
-  "This bot may only run locally — change the pin or the space policy";
+  "This bot may only use local models. Change its model or the space policy.";
 
 /** Bounded, redacted diagnostics; never used as the sentence shown in chat. */
 export const RuntimeFailureSchema = z.object({
@@ -240,9 +240,9 @@ export function runtimePinMessage(
       : (pin.effort ?? "an unset effort");
   const recovery =
     pin.runtimeKind === "pi"
-      ? "connect it or change the pin"
-      : "check the runtime or change the pin";
-  return `This bot is pinned to ${runtime}${labels?.provider ?? pin.provider ?? "an unset provider"} · ${labels?.model ?? pin.modelId ?? "an unset model"} · ${effort}; ${recovery}.`;
+      ? "connect it or change the model"
+      : "check the runtime or change the model";
+  return `This bot uses ${runtime}${labels?.provider ?? pin.provider ?? "an unset provider"} · ${labels?.model ?? pin.modelId ?? "an unset model"} · ${effort}; ${recovery}.`;
 }
 
 /** Carries a configuration failure across adapter boundaries without losing its type. */

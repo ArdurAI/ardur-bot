@@ -16,6 +16,7 @@ vi.mock("./ComparePanel", () => ({ ComparisonList: () => null }));
 vi.mock("./PeerMessagesOverlay", () => ({ PeerMessagesOverlay: () => null }));
 vi.mock("../lib/rpc", () => ({ rpc: { delegations: {} } }));
 vi.mock("@ardurbot/ui-web", () => ({
+  Skeleton: (props: ComponentProps<"div">) => <div {...props} />,
   Button: ({
     variant: _v,
     size: _s,

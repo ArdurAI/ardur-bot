@@ -980,6 +980,8 @@ describe("createMessagingInboundHandler channel routing", () => {
           fromLabel: "Alice",
           text: "hi group",
           hop: 0,
+          // Only the bot of the person who wrote it works without asking.
+          ...(input.botId === "bot-1" ? { fromOwner: true } : {}),
         },
       ]);
     }

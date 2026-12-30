@@ -134,7 +134,7 @@ describe("mobile API authentication", () => {
   );
   it.each([
     "Memory review is not available with Claude Code or Codex yet; import memory or edit a document directly.",
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   ])("decodes a memory refusal from the real oRPC envelope: %s", async (message) => {
     paired.loadHome.mockResolvedValue(null);
     vi.stubGlobal(
@@ -1859,6 +1859,17 @@ describe("mobile thread event reduction", () => {
     expect(next?.cursor).toBe(4);
   });
 
+  it("marks only what the server says came from an event", () => {
+    const created = (payload: Record<string, unknown>) =>
+      applyMobileThreadEvent(snapshot([]), {
+        type: "thread.message.created",
+        seq: 4,
+        payload: { messageId: "sent", role: "user", blocks: [], ...payload },
+      })?.messages[0];
+    expect(created({ fromEvent: true })?.fromEvent).toBe(true);
+    expect(created({})).not.toHaveProperty("fromEvent");
+  });
+
   it("appends a quoted reply carrying its excerpt", () => {
     const initial = snapshot([mobileMessage("message-1", [{ kind: "text", text: "Done" }])]);
 
@@ -2136,6 +2147,46 @@ describe("mobile thread event reduction", () => {
     expect(blockText(structured)).toBe("English fallback");
     expect(blockText(mobileMessage("legacy", [{ kind: "text", text: "Legacy notice" }]))).toBe(
       "Legacy notice",
+    );
+  });
+
+  it("does not leave a card empty that only the web and desktop app can answer", () => {
+    expect(
+      blockText(
+        mobileMessage("server", [
+          {
+            kind: "mcp_approval",
+            name: "Tea tools",
+            serverId: "server-1",
+            transport: "streamable_http",
+            endpoint: "https://tea.example.test/mcp",
+            needsOAuth: false,
+          },
+        ]),
+      ),
+    ).toBe(
+      "The bot proposed the tool server “Tea tools”. You can review it in this chat on your computer.",
+    );
+    const skill = {
+      kind: "skill_draft" as const,
+      skillId: "skill-1",
+      name: "Pour tea",
+      goal: "",
+      playbook: {
+        whenToUse: "",
+        inputs: [],
+        steps: [],
+        howToCheck: "",
+        whatToReturn: "",
+        approvalBoundaries: "",
+        failureHandling: "",
+      },
+    };
+    expect(blockText(mobileMessage("draft", [{ ...skill, status: "draft" }]))).toContain(
+      "“Pour tea” is ready to check",
+    );
+    expect(blockText(mobileMessage("saved", [{ ...skill, status: "saved" }]))).toBe(
+      "The skill “Pour tea” is saved.",
     );
   });
 
@@ -3030,6 +3081,25 @@ describe("mobile clipboard text", () => {
         ],
       }),
     ).toBe("Hello\nSMS · Sender: Reply");
+  });
+  it("names the folders picked for a message", async () => {
+    const { blockText } = await import("./api");
+    expect(
+      blockText({
+        id: "message",
+        role: "user",
+        blocks: [
+          { kind: "text", text: "Look here" },
+          {
+            kind: "card",
+            lines: [
+              { k: "", v: "/fixture/reports" },
+              { k: "Status", v: "ready" },
+            ],
+          },
+        ],
+      }),
+    ).toBe("Look here\n/fixture/reports\nStatus: ready");
   });
   it("copies the full peer answer from a completed receipt", async () => {
     const { copyableMobileMessageText } = await import("./api");

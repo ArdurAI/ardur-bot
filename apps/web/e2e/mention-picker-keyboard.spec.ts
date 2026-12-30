@@ -71,6 +71,24 @@ test("mention picker completes with Enter and Tab", async ({ page }, testInfo) =
   await expect(page.getByTestId("mention-chip")).toHaveCount(0);
   await expect(composer).toBeFocused();
 
+  // In a low window the list scrolls, so the message field stays on the screen.
+  await page.setViewportSize({ width: 390, height: 300 });
+  await composer.fill("");
+  await composer.fill("@Res");
+  await expect(picker).toBeVisible();
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  await composer.press("ArrowDown");
+  await expect(picker.getByRole("option", { name: "@Research Writer" })).toBeInViewport({
+    ratio: 0.9,
+  });
+  await captureScreenshot(page, testInfo, "mention-picker-low-window");
+  // Typing on marks the first match again, and the list shows it.
+  await composer.pressSequentially("e");
+  await expect(picker.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await expect(picker.getByRole("option").first()).toBeInViewport({ ratio: 0.9 });
+  await composer.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await composer.fill("hello without a picker");
   await composer.press("Enter");
   await expect(page.getByTestId("transcript")).toContainText("hello without a picker", {

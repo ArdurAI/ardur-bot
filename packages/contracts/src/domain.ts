@@ -106,6 +106,8 @@ export const BotSchema = z.object({
   memoryScope: MemoryScopeSchema.nullable(),
   threadId: Id,
   preview: z.string(),
+  /** When the newest message was written; null without one, absent from older servers. */
+  lastMessageAt: z.string().nullable().optional(),
   status: z.string(),
   computerMode: ComputerModeSchema,
   updatedAt: z.string(),
@@ -167,6 +169,8 @@ export const GroupSchema = z.object({
   members: z.array(GroupMemberSchema),
   threadId: Id,
   preview: z.string(),
+  /** When the newest message was written; null without one, absent from older servers. */
+  lastMessageAt: z.string().nullable().optional(),
   unread: z.boolean(),
   /** Effective room policy; absent only from older servers, which applied the defaults. */
   roomPolicy: RoomPolicyV1Schema.optional(),
@@ -254,6 +258,7 @@ export const SpaceBotSchema = BotSchema.pick({
   unread: true,
   parentBotId: true,
   preview: true,
+  lastMessageAt: true,
   status: true,
   updatedAt: true,
 });
@@ -267,6 +272,7 @@ export const SpaceGroupSchema = GroupSchema.pick({
   sectionId: true,
   members: true,
   preview: true,
+  lastMessageAt: true,
   unread: true,
   updatedAt: true,
 });

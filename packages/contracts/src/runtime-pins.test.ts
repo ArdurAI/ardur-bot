@@ -43,7 +43,7 @@ describe("runtime pin contracts", () => {
       problem,
     );
     expect(runtimePinMessage(pin, { provider: "Local", model: "My model" })).toBe(
-      "This bot is pinned to Local · My model · high; connect it or change the pin.",
+      "This bot uses Local · My model · high; connect it or change the model.",
     );
   });
   it("preserves a runtime reason identifier across failure payloads", () => {
@@ -71,7 +71,7 @@ describe("runtime pin contracts", () => {
   });
   it("includes the native runtime in the preserved pin sentence", () => {
     expect(runtimePinMessage({ ...pin, runtimeKind: "claude-code" })).toContain(
-      "pinned to Claude Code · local · model · high",
+      "uses Claude Code · local · model · high",
     );
   });
 });
@@ -127,14 +127,14 @@ it("uses the real reason and offers Connect only for a hosted credential failure
     const problem = runtimePinProblem(
       selected,
       "pin-model-unknown",
-      "The pinned model is unavailable in this runtime.",
+      "The chosen model is unavailable in this runtime.",
     );
     expect(new RuntimePinError(problem).message).toBe(problem.reason);
     expect(problem.actions).toEqual(["change-pin"]);
   }
   const missing = runtimePinProblem(pin, "pin-credential-missing", "Missing connection");
   expect(missing.actions).toEqual(["connect", "change-pin"]);
-  expect(new RuntimePinError(missing).message).toContain("connect it or change the pin");
+  expect(new RuntimePinError(missing).message).toContain("connect it or change the model");
 });
 
 it("offers no pin action for a local-import problem, unlike other problem codes", () => {

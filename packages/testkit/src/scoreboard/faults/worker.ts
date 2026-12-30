@@ -212,7 +212,7 @@ async function main(input: Input) {
         .$executeRaw`INSERT INTO scoreboard_fixture.runtime_calls (run_id, valid_pin) VALUES (${request.runId ?? "missing"}, ${validPin})`;
       yield* runRuntime(request, context);
     };
-    handles.connector.execute = async function* (call, context): AsyncIterable<ConnectorEvent> {
+    handles.connector!.execute = async function* (call, context): AsyncIterable<ConnectorEvent> {
       const effect = await db.prisma.externalEffect.findFirst({
         where: { runId: context.runId, status: "executing" },
       });

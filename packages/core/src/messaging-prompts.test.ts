@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  channelMessageFromAnotherPerson,
   isMessagingChannelRun,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -43,34 +42,5 @@ describe("isMessagingChannelRun", () => {
     expect(isMessagingChannelRun("messaging", [{ kind: "text", text: "hi" }])).toBe(false);
     expect(isMessagingChannelRun("user", [channelBlock])).toBe(false);
     expect(isMessagingChannelRun("messaging", undefined)).toBe(false);
-  });
-});
-
-describe("channelMessageFromAnotherPerson", () => {
-  const written = [
-    { kind: "text" as const, text: "hi" },
-    {
-      kind: "channel_message" as const,
-      provider: "sendblue",
-      channelId: "ch-1",
-      fromAddress: "+15551234567",
-      fromLabel: "Alice",
-      text: "hi",
-      hop: 0,
-    },
-  ];
-
-  it("tells the owner's own messages from those of the others", () => {
-    const owner = { provider: "sendblue", address: "+15551234567" };
-    expect(channelMessageFromAnotherPerson(written, owner)).toBe(false);
-    expect(channelMessageFromAnotherPerson(written, { ...owner, address: "+15557654321" })).toBe(
-      true,
-    );
-    // The same address in another app may belong to somebody else.
-    expect(channelMessageFromAnotherPerson(written, { ...owner, provider: "whatsapp" })).toBe(true);
-    // An owner who is no longer linked cannot be recognised.
-    expect(channelMessageFromAnotherPerson(written, null)).toBe(true);
-    expect(channelMessageFromAnotherPerson([written[0]!], null)).toBe(false);
-    expect(channelMessageFromAnotherPerson(undefined, null)).toBe(false);
   });
 });

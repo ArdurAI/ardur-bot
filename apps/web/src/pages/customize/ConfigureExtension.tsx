@@ -14,6 +14,7 @@ import {
 } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
+import { customizationReason } from "./native";
 
 export type { ExtensionConfigField, ExtensionConfigValue } from "@ardurbot/contracts";
 
@@ -116,17 +117,17 @@ export function ConfigureExtension({
     ),
   );
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ message: string } | null>(null);
   const put = (key: string, value: ExtensionConfigValue) =>
     setValues((current) => ({ ...current, [key]: value }));
   async function save() {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await onSave(values);
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed({ message: customizationReason(error) });
     } finally {
       setBusy(false);
     }
@@ -244,7 +245,7 @@ export function ConfigureExtension({
                             .then((paths) => {
                               if (paths) put(field.key, field.multiple ? paths : (paths[0] ?? ""));
                             })
-                            .catch(() => setFailed(true))
+                            .catch((error) => setFailed({ message: customizationReason(error) }))
                         }
                       >{t`Choose`}</Button>
                     ) : null}
@@ -254,10 +255,9 @@ export function ConfigureExtension({
             );
           })}
           {failed ? (
-            <p
-              role="alert"
-              className="text-sm text-destructive"
-            >{t`Could not save configuration. Check the fields and try again.`}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {failed.message || t`Could not save configuration. Check the fields and try again.`}
+            </p>
           ) : null}
           <DialogFooter>
             <Button

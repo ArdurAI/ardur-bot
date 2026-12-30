@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Comparison, ComparisonParticipant, ComparisonResult } from "@ardurbot/contracts";
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -337,5 +338,61 @@ it("clears stale bots on reopen and does not show old roster on load failure", a
   const button = (label: string) =>
     [...node.querySelectorAll("button")].find((btn) => btn.textContent === label)!;
   expect(button("Preview").disabled).toBe(true);
+  await act(async () => root.unmount());
+});
+
+it("says why the server refused to start and asks for a new preview", async () => {
+  calls.list.mockResolvedValue([
+    { id: "a", name: "a" },
+    { id: "b", name: "b" },
+  ]);
+  calls.preview.mockResolvedValue({
+    participants: [participant("a"), participant("b")],
+    runs: 3,
+    tokens: 30000,
+  });
+  calls.create.mockClear();
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(<CompareStart botId="a" text="One task" open onOpenChange={() => undefined} />),
+  );
+  const button = (label: string) =>
+    [...node.querySelectorAll("button")].find((button) => button.textContent === label);
+  await act(async () => node.querySelector<HTMLInputElement>("#compare-bot-b")!.click());
+  await act(async () => button("Preview")!.click());
+
+  // A lost answer: the comparison may have started, so the same request is sent again.
+  calls.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(async () => button("Start comparison")!.click());
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not start comparison; review the models and retry.",
+  );
+  calls.create.mockRejectedValueOnce(
+    new ORPCError("CONFLICT", { message: "The model of a bot changed." }),
+  );
+  await act(async () => button("Start comparison")!.click());
+  const [first, second] = calls.create.mock.calls as unknown as { clientNonce: string }[][];
+  expect(second![0]!.clientNonce).toBe(first![0]!.clientNonce);
+
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("The model of a bot changed.");
+  expect(button("Start comparison")).toBeUndefined();
+  expect(button("Preview")!.disabled).toBe(false);
+
+  // Somebody archived the other bot: it leaves the list and the choice.
+  await act(async () => button("Preview")!.click());
+  calls.create.mockRejectedValueOnce(
+    new ORPCError("CONFLICT", { message: "A bot you chose is no longer there." }),
+  );
+  let answer = (_bots: unknown) => {};
+  calls.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+  await act(async () => button("Start comparison")!.click());
+  // The reason does not wait for the new list.
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
+    "A bot you chose is no longer there.",
+  );
+  await act(async () => answer([{ id: "a", name: "a" }]));
+  expect(node.querySelector("#compare-bot-b")).toBeNull();
+  expect(button("Preview")!.disabled).toBe(true);
   await act(async () => root.unmount());
 });

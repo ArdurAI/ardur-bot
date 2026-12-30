@@ -111,7 +111,7 @@ export function hermesCompatibility(
     return runtimePinProblem(
       pin,
       "pin-effort-unsupported",
-      "This connection cannot honor the pinned effort.",
+      "This connection cannot use the chosen thinking level.",
     );
   return undefined;
 }

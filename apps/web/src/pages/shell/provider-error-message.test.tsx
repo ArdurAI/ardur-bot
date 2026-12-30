@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runtimePinProblem } from "@ardurbot/contracts";
+import {
+  MODEL_CONNECTION_LOST_MESSAGE,
+  MODEL_UNREACHABLE_MESSAGE,
+  runtimePinProblem,
+} from "@ardurbot/contracts";
 import { i18n } from "@lingui/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -321,7 +325,7 @@ it("maps an older record's stored sentence back to its category for rendering", 
     root.render(<ProviderErrorMessage text="" runtimeProblem={problem} />);
   });
   expect(element.textContent).toContain(
-    "Claude Code could not finish this run. Check the runtime or change the pin.",
+    "Claude Code could not finish this run. Check the runtime or change the model.",
   );
   await act(async () => root.unmount());
 });
@@ -341,22 +345,22 @@ it.each([
   [
     "experimental-off",
     "Codex is experimental. Turn on Experimental for Reviewer to use it.",
-    ["Turn on Experimental", "Change pin"],
+    ["Turn on Experimental", "Change model"],
   ],
   [
     "computer-unsupported",
     "Codex runs on the host computer, not in a sandbox. Change Reviewer's computer to use it.",
-    ["Open bot settings", "Change pin"],
+    ["Open bot settings", "Change model"],
   ],
   [
     "destinations-bot",
     "Reviewer's allowed model destinations block this model. Change them in Reviewer's settings.",
-    ["Open bot settings", "Change pin"],
+    ["Open bot settings", "Change model"],
   ],
   [
     "destinations-space",
     "This space's model policy blocks this model. Change it in Settings, under Models.",
-    ["Open Settings", "Change pin"],
+    ["Open Settings", "Change model"],
   ],
 ] as const)(
   "shows the refusal's sentence and one button per action: %s",
@@ -432,7 +436,7 @@ it("keeps an unclassified refusal exactly as an older server wrote it", async ()
   const problem = runtimePinProblem(
     refusalPin(),
     "locality-denied",
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   );
   const onChangeModel = vi.fn();
   await act(async () => {
@@ -441,10 +445,10 @@ it("keeps an unclassified refusal exactly as an older server wrote it", async ()
     );
   });
   expect(element.textContent).toContain(
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   );
   const buttons = [...element.querySelectorAll("button")].map((button) => button.textContent);
-  expect(buttons).toEqual(["Change pin"]);
+  expect(buttons).toEqual(["Change model"]);
   await act(async () => root.unmount());
 });
 
@@ -529,5 +533,35 @@ it.each([true, false])(
     } finally {
       await act(async () => root.unmount());
     }
+  },
+);
+
+it.each([MODEL_UNREACHABLE_MESSAGE, MODEL_CONNECTION_LOST_MESSAGE])(
+  "shows %s and offers the ways on",
+  async (message) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const onRetry = vi.fn();
+    const onChangeModel = vi.fn();
+    await act(async () =>
+      root.render(
+        <ProviderErrorMessage
+          text={message}
+          providerErrorKind="other"
+          onRetry={onRetry}
+          onChangeModel={onChangeModel}
+        />,
+      ),
+    );
+    expect(container.querySelector("span")?.textContent).toBe(message);
+    const buttons = Array.from(container.querySelectorAll("button"));
+    expect(buttons.map((button) => button.textContent)).toEqual(["Retry", "Change model"]);
+    await act(async () => {
+      for (const button of buttons) button.click();
+    });
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(onChangeModel).toHaveBeenCalledOnce();
+    await act(async () => root.unmount());
   },
 );

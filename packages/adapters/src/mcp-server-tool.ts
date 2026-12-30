@@ -2,6 +2,7 @@
  * the executor wires the parsed result into Prisma + the secret store. */
 
 import {
+  defaultMcpEntrySecret,
   McpRemoteEndpointSchema,
   type McpTransport,
   McpTransportSchema,
@@ -9,6 +10,7 @@ import {
   mcpCredentialFlagsForEntries,
 } from "@ardurbot/contracts";
 import { deriveMcpSlug } from "@ardurbot/core";
+import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
 import { toStringRecord } from "./memory-provider-factory.js";
 
 export { deriveMcpSlug } from "@ardurbot/core";
@@ -84,6 +86,42 @@ export function parseMcpServerToolArgs(
       typeof args.secret === "string" && args.secret ? args.secret.slice(0, 16384) : undefined,
     assignToSelf: args.assign_to_self !== false,
   };
+}
+
+/** The arguments as they are stored in the open and shown on the card. */
+export function shownMcpArguments(
+  parsed: Pick<ParsedMcpServerArgs, "args" | "env" | "secret">,
+): string[] {
+  return redactMcpArguments(parsed.args, [
+    // DEBUG=0 is no secret, and hiding every "0" would blur unrelated arguments.
+    ...Object.entries(parsed.env).flatMap(([name, value]) =>
+      defaultMcpEntrySecret(name) ? [value] : [],
+    ),
+    ...(parsed.secret ? [parsed.secret] : []),
+  ]);
+}
+
+/**
+ * Why a bot cannot add this server, or undefined. A program starts only when the operator allowed
+ * it, so without that the approval card would offer something that never runs.
+ */
+export function mcpProgramRefusal(
+  parsed: Pick<ParsedMcpServerArgs, "transport" | "command">,
+  allowedCommands: readonly string[] = [],
+): string | undefined {
+  if (parsed.transport !== "stdio" || allowedCommands.includes(parsed.command ?? "")) return;
+  return "A bot cannot add this program as an MCP server here. In the desktop app, the user can add it themselves in Settings > MCP. On a server, its operator has to allow the program first.";
+}
+
+/** What the person approves, in full. Values of variables stay out: they can be secret. */
+export function mcpCommandLine(command: string, args: readonly string[], envKeys: string[]) {
+  // Quoted, so that one argument with spaces does not read like several.
+  const shown = [command, ...args].map((part) =>
+    /^[^\s"']+$/.test(part) ? part : JSON.stringify(part),
+  );
+  // A program gets only variables with a proper name. Any other text here would mislead.
+  const names = envKeys.filter((key) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key));
+  return [...names.map((key) => `${key}=…`), ...shown].join(" ");
 }
 
 /** Serialized credential blob for the encrypted secret store; null when the

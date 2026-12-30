@@ -41,7 +41,7 @@ it("serializes a typed locality denial as the safe existing problem", async () =
   expect(response.status).toBe(403);
   const payload = await response.json();
   expect(payload.json).toMatchObject({
-    message: "This bot may only run locally — change the pin or the space policy",
+    message: "This bot may only use local models. Change its model or the space policy.",
     data: { code: "locality-denied" },
   });
   expect(JSON.stringify(payload)).not.toContain("untrusted provider detail");

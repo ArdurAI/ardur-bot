@@ -74,6 +74,25 @@ describe("project instructions", () => {
     expect(await loadProjectInstructions(folder)).toMatchObject({ text: "own", sources: [own] });
   });
 
+  it("does not look above a computer's own folder", async () => {
+    // Somebody keeps the home folder in Git, and the app's data lies inside it.
+    const home = await scratch();
+    await mkdir(path.join(home, ".git"), { recursive: true });
+    await write(path.join(home, "AGENTS.md"), "the owner's own rules");
+    const computer = path.join(home, "app", "desktop-computers", "team");
+    const own = await write(path.join(computer, "AGENTS.md"), "own");
+    expect(await loadProjectInstructions(computer)).toEqual({
+      text: "own",
+      sources: [own],
+      directories: [computer],
+    });
+    // A project inside the computer's folder is read as before.
+    await mkdir(path.join(computer, ".git"), { recursive: true });
+    const inner = path.join(computer, "service");
+    const service = await write(path.join(inner, "AGENTS.md"), "service");
+    expect((await loadProjectInstructions(inner)).sources).toEqual([own, service]);
+  });
+
   it("takes one file per folder: the override, then AGENTS.md, then a fallback name", async () => {
     const project = path.join(await scratch(), "project");
     const folder = path.join(project, "services", "api");

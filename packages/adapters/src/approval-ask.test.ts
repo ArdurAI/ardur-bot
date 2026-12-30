@@ -1,7 +1,7 @@
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { buildApprovalAskBlock } from "./approval-ask.js";
+import { approvalNotice, approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
 
 function commandAsk(argv: string[], secrets: string[] = []) {
   const hostCommand: HostCommandApproval = {
@@ -407,6 +407,96 @@ it("redacts a secret before truncating content and uses channel-specific Post co
   expect(JSON.stringify(block)).not.toContain("zzz");
 });
 
+describe("what the card asks", () => {
+  const text = (name: string, args = {}, options = {}) =>
+    buildApprovalAskBlock("effect", name, args, [], options).text;
+
+  it.each([
+    ["shell", {}, "Run this command?"],
+    ["message_agent", {}, "Send this message to another person's bot?"],
+    ["archive_bot", { confirm_name: "Scout" }, "Archive the bot “Scout”?"],
+    ["archive_bot", {}, "Archive this bot?"],
+    ["destination.write", { collection: "tea", title: "Milk" }, 'Write "Milk" to tea?'],
+    ["SCOREBOARD_UPDATE", {}, "Use “Scoreboard update”?"],
+    ["constructor", {}, "Use “Constructor”?"],
+    ["create_space", { name: "Tea & Co. (new)" }, "Create space “Tea & Co. (new)”?"],
+    [
+      "delete_bot",
+      { confirm_name: "[Scout](https://example.test)\n# Yes" },
+      "Delete the bot “Scout (https example test) Yes”?",
+    ],
+  ])("names the action of %s", (name, args, question) => {
+    expect(text(name, args)).toBe(question);
+    expect(approvalQuestion(name, args)).toBe(question);
+  });
+
+  it.each([
+    [{ kind: "event" }, "An event from outside this chat started this."],
+    [{ kind: "agent", name: "Milk Bot" }, "Another person's bot, “Milk Bot”, asked for this."],
+    [{ kind: "agent", name: " " }, "Another person's bot asked for this."],
+    [{ kind: "group", name: "Mia" }, "Somebody else in a group chat, “Mia”, asked for this."],
+  ])("says who asked: %j", (requester, line) => {
+    expect(text("shell", {}, { requester })).toBe(`${line} Run this command?`);
+  });
+
+  it("does not let a name from somebody else format or fill the card", () => {
+    const name = `[You](https://example.test)\n\n# “Owner”\u202e ${"a".repeat(80)}`;
+    const shown = text("shell", {}, { requester: { kind: "agent", name } });
+    expect(shown).toMatch(/^Another person's bot, “You https example test Owner a+…”, asked/);
+    expect(shown).not.toMatch(/[[\]()#\n\u202e]/);
+    expect(shown.length).toBeLessThan(110);
+  });
+
+  it("hides a known secret in the name and never cuts a letter in half", () => {
+    const requester = { kind: "agent" as const, name: `Milk ${"k".repeat(60)}` };
+    const card = buildApprovalAskBlock("effect", "shell", {}, ["k".repeat(60)], { requester });
+    expect(card.text).toBe(
+      "Another person's bot, “Milk redacted”, asked for this. Run this command?",
+    );
+    const long = { kind: "agent" as const, name: `${"A".repeat(39)}\u{10400}B` };
+    expect(text("shell", {}, { requester: long })).toContain(`“${"A".repeat(39)}\u{10400}…”`);
+  });
+
+  it("says that a routine from an outside request later runs without asking", () => {
+    const requester = { kind: "event" as const };
+    expect(text("schedule_create", {}, { requester })).toBe(
+      "An event from outside this chat started this. Create this routine? It can run by itself later without asking you again.",
+    );
+    expect(text("schedule_create", {})).toBe("Create this routine?");
+  });
+
+  it("hides a known secret in a name from the arguments before it shortens the name", () => {
+    const secret = `tea.${"k".repeat(90)}`;
+    for (const [tool, args] of [
+      ["create_space", { name: secret }],
+      ["delete_bot", { confirm_name: secret }],
+      ["destination.write", { title: secret, collection: secret }],
+    ] as const) {
+      const card = buildApprovalAskBlock("effect", tool, args, [secret]);
+      expect(card.text).toContain("redacted");
+      expect(card.text).not.toContain("kkk");
+    }
+  });
+
+  it("drops letters that look empty and marks that pile up", () => {
+    const from = (name: string) =>
+      text("shell", {}, { requester: { kind: "agent", name } }).replace(" Run this command?", "");
+    expect(from("\u3164\u3164")).toBe("Another person's bot asked for this.");
+    expect(from(`e${"\u0301".repeat(39)}`)).toBe(
+      `Another person's bot, “e${"\u0301".repeat(3)}”, asked for this.`,
+    );
+  });
+
+  it("asks the same question in a notification, without a command", () => {
+    const space = buildApprovalAskBlock("effect", "create_space", { name: "Support" }, []);
+    expect(approvalNotice(space, false)).toBe("Create space “Support”?");
+    expect(approvalNotice(space, true)).toBe("Run this command?");
+    expect(approvalNotice(space, true, { kind: "agent", name: "Mia" })).toBe(
+      "Another person's bot, “Mia”, asked for this. Run this command?",
+    );
+  });
+});
+
 describe("arguments the card has no words for", () => {
   const integration = (description: string) => ({
     integration: { vendorName: "Example", toolId: "example_tool", description },
@@ -516,7 +606,7 @@ describe("arguments the card has no words for", () => {
       { amount: { value: 5, currency: "EUR" }, to: { name: "Ada" }, filter: {} },
       [],
     );
-    expect(block.text).toBe("Review before pay");
+    expect(block.text).toBe("Use “Pay”?");
     expect(block.detail).toBe("to.name: Ada\namount.value: 5\namount.currency: EUR\nfilter: {}");
   });
   it("lists what a write preview cuts or leaves out", () => {

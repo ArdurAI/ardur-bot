@@ -96,8 +96,9 @@ coordinator finishes.
 ## Task files
 
 Delegated work receives a durable directory under `tasks/<root>/<delegation>` on
-the selected computer. If its source workspace has a Git HEAD, it receives a
-detached worktree; otherwise it receives an artifact directory. Helpers use their
+the selected computer. If its source workspace is the top folder of a Git repository
+with a commit, it receives a detached worktree; otherwise it receives an artifact
+directory. A repository in a folder above the source is never used. Helpers use their
 own workspace when invoking parent-executor tools. Command recordings resolve the
 same working directory as execution. Workspaces are organizational isolation,
 not security boundaries. Absolute paths and shell authority remain governed by
@@ -262,7 +263,7 @@ locality policy; compare adds no hosted dependency.
 
 Visible copy is limited to the entry/actions (**Compare with…**, **Run on other
 bots**, **Merge selected**), orientation (**Same task, N bots**), necessary budget
-disclosure (**N runs at these pins; hosted providers may bill per run**), and
+disclosure (**N runs with these models; hosted providers may bill per run**), and
 existing status/provenance labels such as **Not reported**, **Waiting for approval**
 and **Failed — reason**. Detailed inputs, environment and computer information are
 collapsed. The budget disclosure is shown before execution because each extra run

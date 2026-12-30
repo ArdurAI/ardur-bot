@@ -36,10 +36,24 @@ export function CollaborationMarker({
   );
 }
 
-export function ActiveBotGlyph({ bots, label }: { bots: GroupAvatarMember[]; label: string }) {
+export function ActiveBotGlyph({
+  bots,
+  label,
+  waiting,
+}: {
+  bots: GroupAvatarMember[];
+  label: string;
+  /** What the bots wait for. Shown in words, because the pictures look the same as at work. */
+  waiting?: string;
+}) {
   return (
-    <div className="flex min-h-10 items-center px-1">
+    <div className="flex min-h-10 items-center gap-2.5 px-1">
       <LoadingState indicator={<GroupAvatar members={bots} size={28} />} label={label} />
+      {waiting ? (
+        <span aria-hidden className="text-[13px] text-muted-foreground">
+          {waiting}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -48,6 +48,7 @@ import type { Prisma, PrismaClient, TeamGoal } from "./client.js";
 import { Prisma as PrismaNS } from "./client.js";
 import { finishDelegation, requestCancel, requestCancelInTransaction } from "./delegation.js";
 import { appendEventInTransaction } from "./events.js";
+import { inheritedOutsideSource } from "./outside-source.js";
 import { IsolationError } from "./scope.js";
 import { assertRunEvidenceAccess } from "./thread-access.js";
 import { withTransactionRetry } from "./transaction-retry.js";
@@ -360,6 +361,13 @@ async function queueGoalBoardDelivery(
   }
 }
 
+/** The group has a goal that is not finished yet, perhaps started in another window. */
+export class ActiveGoalError extends Error {
+  constructor() {
+    super("This group already has an active goal");
+  }
+}
+
 export async function startGoal(prisma: PrismaClient, actor: Actor, raw: GoalStartInput) {
   if (!actor.isDeploymentOwner) throw new IsolationError();
   const input = GoalStartInputSchema.parse(raw);
@@ -407,7 +415,7 @@ export async function startGoal(prisma: PrismaClient, actor: Actor, raw: GoalSta
           status: { in: ["running", "needs-owner", "paused", "blocked", "completed"] },
         },
       });
-      if (existing) throw new Error("This group already has an active goal");
+      if (existing) throw new ActiveGoalError();
       const maxConcurrent = input.maxConcurrent ?? group.members.length;
       const task = await tx.task.create({
         data: {
@@ -647,6 +655,7 @@ export async function wakeGoalCoordinatorForDelegation(prisma: PrismaClient, del
         });
         const wake = await tx.run.create({
           data: {
+            ...(await inheritedOutsideSource(tx, [row.runId])),
             spaceId: goal.spaceId,
             userId: goal.userId,
             botId: goal.coordinatorBotId,

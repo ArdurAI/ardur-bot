@@ -104,19 +104,19 @@ export function toolRequiresExplicitApproval(toolName: string): boolean {
   return EXPLICIT_APPROVAL_BUILTIN_TOOLS.has(toolName);
 }
 
-/** Stands in for the trigger of a run that another person or their bot started with a message. */
-export const ANOTHER_PERSON_TRIGGER = "another_person";
+/** Stands in for the trigger of a run that another person's bot started with a message. */
+export const CONNECTED_AGENT_TRIGGER = "agent_connection";
 
 /**
- * Runs that somebody else can start, through a webhook, a connected bot or a group chat, may
- * inspect state unattended, but side effects always need the owner.
+ * Runs that somebody else can start, through a webhook or a connected bot, may inspect state
+ * unattended, but side effects always need the owner.
  */
 export function unattendedTriggerToolRequiresApproval(
   trigger: string,
   toolName: string,
   viaConnector: boolean,
 ): boolean {
-  if (trigger !== "webhook" && trigger !== ANOTHER_PERSON_TRIGGER) return false;
+  if (trigger !== "webhook" && trigger !== CONNECTED_AGENT_TRIGGER) return false;
   return viaConnector
     ? connectorToolRequiresApproval(toolName)
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);

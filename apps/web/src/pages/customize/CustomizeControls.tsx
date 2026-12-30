@@ -160,6 +160,11 @@ export function ListSection({
     </section>
   );
 }
+/** Stands in for the lists until the first answer, so that a page never claims to be empty early. */
+export function LoadingList() {
+  const { t } = useLingui();
+  return <p role="status" className="py-6 text-sm text-muted-foreground">{t`Loading…`}</p>;
+}
 export function EmptyList() {
   const { t } = useLingui();
   return <p className="py-6 text-sm text-muted-foreground">{t`No items found.`}</p>;

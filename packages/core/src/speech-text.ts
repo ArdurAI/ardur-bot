@@ -215,7 +215,7 @@ export function speechFromBlocks(blocks: MessageBlock[]): string {
         return block.result || `${block.name} finished`;
       }
       if (block.kind === "card") {
-        return block.lines.map((line) => `${line.k}: ${line.v}`).join(". ");
+        return block.lines.map((line) => (line.k ? `${line.k}: ${line.v}` : line.v)).join(". ");
       }
       return "";
     })

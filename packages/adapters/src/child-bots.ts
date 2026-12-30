@@ -23,6 +23,7 @@ import {
   withTransactionRetry,
 } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
+import { endHostComputerWork } from "./computer-idle.js";
 import { toComputerRef } from "./computer-support.js";
 import { checkpointAndRecordComputerWorkspace } from "./computer-workspace.js";
 import { delegationFailure, prepareDelegation } from "./delegation.js";
@@ -411,6 +412,7 @@ export async function archiveBot(
   if (currentDedicated?.providerRef && currentDedicated.state === "running") {
     const ref = toComputerRef(currentDedicated);
     await checkpointAndRecordComputerWorkspace(deps, currentDedicated, ref, context);
+    await endHostComputerWork(deps.sandbox, ref, currentDedicated.id, context);
     await deps.sandbox.stop(ref, context);
     await deps.prisma.computer.updateMany({
       where: {
@@ -450,7 +452,9 @@ export async function destroyBot(
   ]);
   await releaseTeamComputerScreen(deps, bot, dedicated?.id, context);
   if (dedicated?.providerRef) {
-    await deps.sandbox.destroy(toComputerRef(dedicated), context).catch(() => undefined);
+    const ref = toComputerRef(dedicated);
+    await endHostComputerWork(deps.sandbox, ref, dedicated.id, context);
+    await deps.sandbox.destroy(ref, context).catch(() => undefined);
   }
   // Keep the bot deletion transaction from committing if raw transcript cleanup fails.
   await removePiBotSessions(deps.dataDir, bot.userId, bot.id);

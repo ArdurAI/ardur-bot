@@ -591,6 +591,7 @@ export function reduceThreadSnapshot(
           : undefined,
       replyQuote:
         typeof event.payload.replyQuote === "string" ? event.payload.replyQuote : undefined,
+      ...(event.payload.fromEvent === true ? { fromEvent: true as const } : {}),
       createdAt:
         typeof event.payload.createdAt === "string" ? event.payload.createdAt : event.createdAt,
     };

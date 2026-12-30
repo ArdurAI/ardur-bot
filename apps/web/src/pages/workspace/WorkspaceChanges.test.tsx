@@ -11,7 +11,7 @@ const changes = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/rpc", () => ({ rpc: { ide: { changes } } }));
 vi.mock("./change-target", () => ({ readWorkspaceChange: read }));
 vi.mock("../ide/changes", () => ({
-  useChanges: () => ({ items: [], more: undefined }),
+  useChanges: () => ({ items: [], more: undefined, loaded: true }),
   Changes: () => <div data-history />,
 }));
 vi.mock("../ide/diff", () => ({

@@ -217,7 +217,6 @@ function fixture(
   const replayRequest = { command: "pnpm test", cwd: "/workspace" };
   const prisma = {
     chatGroupMember: { findMany: vi.fn(async () => []) },
-    messagingIdentity: { findUnique: vi.fn(async () => null) },
     botMessageDelivery: {
       findFirst: vi.fn(async () => null),
       findMany: vi.fn(async () => []),
@@ -625,6 +624,101 @@ describe("registered local file tools through the executor", () => {
       }
     },
   );
+});
+
+it("tells the bot what is really at a path a file tool cannot use", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "executor-file-answers-")));
+  try {
+    const desktop = new DesktopSandboxProvider({ root });
+    vi.spyOn(desktop, "environmentNote").mockResolvedValue("");
+    const own = await desktop.provision(
+      { botId: "bot-1", homePath: "" },
+      {
+        operationId: "files",
+        traceId: "files",
+        spaceId: "space-1",
+        userId: "user-1",
+        signal: new AbortController().signal,
+      },
+    );
+    await mkdir(path.join(own.providerRef, "tea"));
+    await writeFile(path.join(own.providerRef, "tea", "green.txt"), "green");
+    const f = fixture("file-answers", undefined, desktop);
+    f.computer.providerRef = own.providerRef;
+    vi.mocked(provisionComputer).mockResolvedValueOnce(own);
+    f.setCalls([
+      { name: "read_file", args: { path: "tea" }, executionId: "read-folder" },
+      { name: "read_file", args: { path: "tea/black.txt" }, executionId: "read-missing" },
+      { name: "read_file", args: { path: "coffee/a/b.txt" }, executionId: "read-no-folder" },
+      { name: "list_files", args: { path: "coffee" }, executionId: "list-missing" },
+      { name: "list_files", args: { path: "tea/green.txt" }, executionId: "list-file" },
+      { name: "write_file", args: { path: "tea", content: "x" }, executionId: "write-folder" },
+      { name: "read_file", args: { path: "tea/green.txt" }, executionId: "read" },
+      {
+        name: "render_plot",
+        args: { spec: { marks: [{ type: "line" }] }, data_path: "tea/cups.csv" },
+        executionId: "plot-missing",
+      },
+      {
+        name: "render_plot",
+        args: {
+          spec: { marks: [{ type: "barY", options: { x: "day", y: "cups" } }] },
+          data: [{ day: "Mon", cups: 3 }],
+          path: "tea",
+        },
+        executionId: "plot-onto-folder",
+      },
+      {
+        name: "render_plot",
+        args: {
+          spec: { marks: [{ type: "barY", options: { x: "day", y: "cups" } }] },
+          data: [{ day: "Mon", cups: 3 }],
+          path: "tea/full.png",
+        },
+        executionId: "plot-disk-full",
+      },
+    ]);
+    const write = desktop.writeFile.bind(desktop);
+    vi.spyOn(desktop, "writeFile").mockImplementation(async (ref, file, context) => {
+      if (file.path.endsWith("full.png")) throw new Error("No space left on this computer.");
+      return write(ref, file, context);
+    });
+    await f.run();
+    expect(f.results).toEqual([
+      { error: "tea is a folder, not a file. Use list_files to see what is in it." },
+      { error: "There is no file at tea/black.txt. If it is a link, use the path it leads to." },
+      { error: "There is no file at coffee/a/b.txt. If it is a link, use the path it leads to." },
+      { error: "There is no folder at coffee. If it is a link, use the path it leads to." },
+      { error: "tea/green.txt is a file, not a folder." },
+      { error: "tea is a folder, not a file." },
+      { path: "tea/green.txt", content: "green" },
+      { error: "There is no file at tea/cups.csv. If it is a link, use the path it leads to." },
+      { error: "tea is a folder, not a file." },
+      // A new picture never exists yet, so its own error is the only true one.
+      { error: "No space left on this computer." },
+    ]);
+    // Nothing in the answers shows where the bot's folder is on the person's disk.
+    expect(JSON.stringify(f.results)).not.toContain(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  }
+});
+
+it("answers a chart whose path a shared computer refuses", async () => {
+  const f = fixture();
+  f.computer.scope = "team";
+  f.setCalls([
+    {
+      name: "render_plot",
+      args: { spec: { marks: [{ type: "line" }] }, data_path: "../cups.csv" },
+      executionId: "plot-outside",
+    },
+  ]);
+  await f.run();
+  expect(f.results).toEqual([
+    expect.objectContaining({ error: "Path escapes the computer workspace" }),
+  ]);
 });
 
 it("does not access evidence storage or count gaps without an injected recorder", async () => {
@@ -3176,7 +3270,7 @@ describe("executor restart journeys without a database", () => {
       expect.objectContaining({
         blocks: [
           { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
-          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+          expect.objectContaining({ kind: "ask", text: "Run this command?" }),
         ],
       }),
     );
@@ -3195,7 +3289,7 @@ describe("executor restart journeys without a database", () => {
     await f.executor.continueRun(f.runRecord.id, "worker-1");
     expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
       expect.objectContaining({
-        blocks: [expect.objectContaining({ kind: "ask", text: "Review before shell" })],
+        blocks: [expect.objectContaining({ kind: "ask", text: "Run this command?" })],
       }),
     );
   });
@@ -3239,7 +3333,7 @@ describe("executor restart journeys without a database", () => {
               { label: "Run subagent", count: 1 },
             ],
           },
-          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+          expect.objectContaining({ kind: "ask", text: "Run this command?" }),
         ],
       }),
     );

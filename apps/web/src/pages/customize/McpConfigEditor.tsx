@@ -9,9 +9,8 @@ import {
 } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
-import { ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost } from "./native";
 
 type Preview = Awaited<ReturnType<typeof rpc.developer.preview>>;
 export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApplied(): void }) {
@@ -46,7 +45,7 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
         onClose();
       }
     } catch (error) {
-      setError(errorMessage(error, t`Could not complete this action.`));
+      setError(customizationReason(error) || t`Could not complete this action.`);
     } finally {
       setBusy(false);
     }
@@ -78,17 +77,19 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
                   {change.action === "change" && change.before === change.after ? (
                     <p className="text-xs text-muted-foreground">{t`Credentials changed`}</p>
                   ) : null}
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div
+                    className={`grid gap-2 ${change.before && change.after ? "sm:grid-cols-2" : ""}`}
+                  >
                     {change.before ? (
                       <section aria-label={t`Before`}>
-                        <pre className="overflow-auto rounded border border-border bg-muted p-2 text-xs">
+                        <pre className="whitespace-pre-wrap wrap-anywhere rounded border border-border bg-muted p-2 text-xs">
                           {change.before}
                         </pre>
                       </section>
                     ) : null}
                     {change.after ? (
                       <section aria-label={t`After`}>
-                        <pre className="overflow-auto rounded border border-border bg-muted p-2 text-xs">
+                        <pre className="whitespace-pre-wrap wrap-anywhere rounded border border-border bg-muted p-2 text-xs">
                           {change.after}
                         </pre>
                       </section>
@@ -105,6 +106,8 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
             aria-label={t`Server configuration JSON`}
             className="min-h-72 font-mono text-[13px] normal-case"
             value={config.json}
+            // The saved text replaces what the field holds when it arrives.
+            readOnly={!config.revision}
             onChange={(event) => setConfig({ ...config, json: event.target.value })}
             spellCheck={false}
           />

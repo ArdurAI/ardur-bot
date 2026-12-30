@@ -786,6 +786,16 @@ describe("threadSnapshot", () => {
       expect(snapshot.run?.id).toBe("hook");
     });
 
+    it("shows the webhook's card first once an old failure is out of date", async () => {
+      const snapshot = await load([
+        run("hook", "waiting_input", "webhook", 1),
+        run("old", "failed", "user", 2),
+        run("new", "completed", "user", 3),
+      ]);
+      expect(snapshot.run?.id).toBe("hook");
+      expect(snapshot.activeRuns).toBeUndefined();
+    });
+
     it("lists no other runs when there is only one", async () => {
       const snapshot = await load([run("hook", "waiting_input", "webhook", 1)]);
       expect(snapshot.run?.id).toBe("hook");
@@ -1945,7 +1955,7 @@ describe("sendThreadMessage", () => {
       ),
     ).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "Answer the pending ask first.",
+      message: "Answer the bot's question first, then send your message.",
     });
     expect(tx.steeringMessage.create).not.toHaveBeenCalled();
   });

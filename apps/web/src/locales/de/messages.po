@@ -160,7 +160,7 @@ msgstr ""
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
 msgstr ""
 
 #. placeholder {0}: bot.name
@@ -270,6 +270,10 @@ msgstr "vor {days} T."
 #: src/pages/LearningInsights.tsx
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr ""
+
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "{done} von {total} erledigt"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -381,8 +385,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, one {# Ausführung} other {# Ausführungen}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime} konnte diesen Lauf nicht abschließen. Prüfen Sie die Laufzeitumgebung oder ändern Sie die Festlegung."
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime} konnte diesen Lauf nicht abschließen. Prüfen Sie die Laufzeitumgebung oder ändern Sie das Modell."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +425,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "Die Konfiguration von {runtime} ist ungültig. Prüfen Sie die Einstellungen dieses Bots."
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "Die Modellverbindung von {runtime} fehlt. Verbinden Sie sie oder ändern Sie die Festlegung."
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "Die Modellverbindung von {runtime} fehlt. Verbinden Sie sie oder ändern Sie das Modell."
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "Das Modell für {runtime} ist nicht verfügbar. Ändern Sie das Modell und versuchen Sie es erneut."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +451,6 @@ msgstr "Die Modellanfrage von {runtime} war zu groß. Grenze die Aufgabe ein und
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "Die Modellantwort von {runtime} war zu groß. Grenze die Aufgabe ein und versuche es erneut."
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "Das für {runtime} festgelegte Modell ist nicht verfügbar. Ändern Sie die Festlegung und versuchen Sie es erneut."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -503,7 +507,7 @@ msgid "1 person"
 msgstr ""
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -662,10 +666,6 @@ msgid "Add a model in Settings to use this."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr ""
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -776,6 +776,10 @@ msgstr ""
 #: src/pages/account/AccountTables.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Added"
+msgstr ""
+
+#: src/pages/shell/message-cards.tsx
+msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
@@ -1818,22 +1822,18 @@ msgstr ""
 msgid "Change password"
 msgstr "Passwort ändern"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr ""
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "Ändere zuerst die Modelle dieser Bots: {0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "Ändere zuerst das Modell dieses Bots."
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr ""
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -2040,6 +2040,10 @@ msgstr "Wähle Nur dieser Bot, um einen anderen Ort als den Team-Computer zu ver
 msgid "Choose Trim older context or Stop the run."
 msgstr "Wählen Sie „Älteren Kontext kürzen“ oder „Lauf stoppen“."
 
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
 msgstr "Wähle das verbundene Modell aus, das Ardur verwendet."
@@ -2066,6 +2070,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude-Abonnements funktionieren nur in Anthropics eigenen Apps; füge einen Anthropic-API-Schlüssel hinzu, um Claude mit Hermes zu nutzen."
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "Leeren"
@@ -2631,6 +2636,10 @@ msgstr ""
 #: src/pages/shell/runtime-summary.tsx
 msgid "Container"
 msgstr "Container"
+
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr ""
 
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
@@ -3236,6 +3245,10 @@ msgstr "Die Konfiguration konnte nicht in der Vorschau angezeigt werden. Erneut 
 msgid "Could not reach the local server. Start it and try again."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry."
+msgstr ""
+
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Could not reach the server"
@@ -3470,7 +3483,7 @@ msgid "Could not start comparison; retry."
 msgstr "Vergleich konnte nicht gestartet werden; bitte erneut versuchen."
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
 msgstr ""
 
 #: src/pages/system/SystemDictation.tsx
@@ -3842,6 +3855,7 @@ msgstr "Standardbereich"
 msgid "Default servers"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Defer until"
 msgstr ""
@@ -4203,7 +4217,7 @@ msgstr "Erfolgskriterien (eine pro Zeile)"
 msgid "Done: {title}"
 msgstr "Fertig: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
@@ -4250,6 +4264,7 @@ msgstr ""
 msgid "Drag, drop, or paste an image"
 msgstr "Bild ziehen, ablegen oder einfügen"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Due"
 msgstr ""
@@ -4324,10 +4339,6 @@ msgstr "E-Mail"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr ""
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "Aktiviere ARDURBOT_DEVICE_LISTENER_ENABLED auf dem Server, um ein Gerät zu koppeln."
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -4428,6 +4439,14 @@ msgstr ""
 #: src/pages/dashboard/ConnectionsPanel.tsx
 msgid "Error"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "Ereignis von einem anderen Programm"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "Ereignis von einem anderen Programm: {name}"
 
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
@@ -4870,6 +4889,10 @@ msgstr ""
 #: src/pages/customize/PluginsPage.tsx
 msgid "Git URL"
 msgstr ""
+
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "GitHub-Ereignis: {name}"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
@@ -5529,6 +5552,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 #: src/pages/LearningInbox.tsx
 msgid "Labels"
@@ -5693,6 +5717,10 @@ msgstr ""
 msgid "Link a chat app"
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "Linked items"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -5800,6 +5828,7 @@ msgstr ""
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
@@ -6112,6 +6141,7 @@ msgstr ""
 msgid "Message event"
 msgstr ""
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "Nachricht von {peer}"
@@ -6161,6 +6191,10 @@ msgstr "Minute"
 #: src/pages/RoutineSchedule.tsx
 msgid "minutes"
 msgstr "Minuten"
+
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
@@ -6536,7 +6570,7 @@ msgstr ""
 msgid "No bots match"
 msgstr ""
 
-#: src/pages/workspace/WorkspaceChanges.tsx
+#: src/pages/ide/changes.tsx
 #: src/pages/workspace/WorkspaceGitChanges.tsx
 msgid "No changes to show"
 msgstr "Keine Änderungen anzuzeigen"
@@ -6659,6 +6693,7 @@ msgstr "Keine bereiten Aufgaben"
 msgid "No remote MCP servers found"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
@@ -7197,6 +7232,14 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone."
+msgstr ""
+
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "Das Koppeln von Telefonen ist auf diesem Server ausgeschaltet. Setze zum Einschalten ARDURBOT_DEVICE_LISTENER_ENABLED=true und starte den Server neu."
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -7208,6 +7251,10 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "Zurückstellen"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr ""
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"
@@ -7295,10 +7342,6 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "Persönliche Zugangsdaten"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -9657,6 +9700,10 @@ msgstr ""
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
 msgstr ""
@@ -9824,18 +9871,18 @@ msgstr ""
 msgid "This bot"
 msgstr "Dieser Bot"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr ""
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
+msgstr ""
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "Dieser Bot wird auf diesem Computer und nicht auf einem Linux-Desktop ausgeführt. Shell und Dateien verwenden deinen persönlichen Ordner."
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
@@ -9946,6 +9993,10 @@ msgstr ""
 msgid "This folder is not available."
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "This group already has a goal. Stop it, or accept its result when it is done."
+msgstr ""
+
 #: src/pages/Shell.tsx
 msgid "This group's model is blocked by the bot or space settings. Change the destination policy or choose another group model."
 msgstr "Das Gruppenmodell wird durch die Bot- oder Bereichseinstellungen blockiert. Ändere die Zielrichtlinie oder wähle ein anderes Gruppenmodell."
@@ -9978,6 +10029,18 @@ msgstr ""
 
 #: src/pages/shell/dialogs.tsx
 msgid "This permanently removes every message and stops current work. The chat remains available."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
 msgstr ""
 
 #: src/pages/capabilities/CapabilitiesPage.tsx
@@ -10690,6 +10753,10 @@ msgstr ""
 #: src/pages/dashboard/NowPanel.tsx
 msgid "Waiting for your approval"
 msgstr ""
+
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "Wartet, bis du die Bildschirmanfrage oben beantwortest"
 
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"

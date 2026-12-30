@@ -1085,10 +1085,10 @@ it("renders a typed pin failure with labels and both repair actions", async () =
     ),
   );
   expect(container.querySelector("span")?.textContent).toBe(
-    "This bot is pinned to OpenAI Codex · GPT-6 Astra · high; connect it or change the pin.",
+    "This bot uses OpenAI Codex · GPT-6 Astra · high; connect it or change the model.",
   );
   const buttons = [...container.querySelectorAll("button")];
-  expect(buttons.map((button) => button.textContent)).toEqual(["Connect", "Change pin"]);
+  expect(buttons.map((button) => button.textContent)).toEqual(["Connect", "Change model"]);
   await act(async () => {
     buttons[0]!.click();
     buttons[1]!.click();
@@ -1806,7 +1806,7 @@ it.each([
     [...container.querySelectorAll("button")].some((button) => button.textContent === "Connect"),
   ).toBe(false);
 });
-it("keeps a native pin failure's real reason and offers only Change pin", async () => {
+it("keeps a native pin failure's real reason and offers only Change model", async () => {
   await act(async () =>
     root.render(
       <ProviderErrorMessage
@@ -1832,7 +1832,7 @@ it("keeps a native pin failure's real reason and offers only Change pin", async 
   expect(container.textContent).toContain("The pinned model is unavailable in Codex.");
   expect(container.textContent).not.toContain("connect it");
   expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
-    "Change pin",
+    "Change model",
   ]);
 });
 

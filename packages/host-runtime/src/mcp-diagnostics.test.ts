@@ -146,6 +146,30 @@ describe("MCP diagnostics", () => {
       "9000",
     ]);
   });
+  it("finds secrets behind short flags and in addresses, and leaves ordinary values", () => {
+    for (const args of [
+      ["--pass", "fixture"],
+      ["--pwd=fixture"],
+      ["--db-pass", "fixture"],
+      ["--auth", "fixture"],
+      ["--bearer", "fixture"],
+      ["--pat=fixture"],
+      ["postgres://user:fixture@localhost:5432/tea"],
+      ["--url=redis://:fixture@cache:6379"],
+      ["-c", "tea --db postgresql://user:fixture@db/tea"],
+    ]) {
+      expect(argumentSecrets(args)).toEqual(["fixture"]);
+      expect(JSON.stringify(redactMcpArguments(args))).not.toContain("fixture");
+    }
+    for (const args of [
+      ["--path", "fixture"],
+      ["--passes", "3"],
+      ["--no-auth", "fixture"],
+      ["--author", "fixture"],
+      ["https://tea.example.test:8443/mcp?at=a@b"],
+    ])
+      expect(argumentSecrets(args)).toEqual([]);
+  });
   it("matches the same credential spellings that text redaction masks", () => {
     for (const [value, secret] of [
       ["synthetic-credential", "synthetic-credential"],

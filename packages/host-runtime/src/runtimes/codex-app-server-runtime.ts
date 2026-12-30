@@ -325,6 +325,8 @@ const INSTRUCTION_FILENAMES = ["AGENTS.override.md", "AGENTS.md"];
 /** Codex's own default limit for project instructions, and the most Ardur will load. */
 const INSTRUCTION_BYTES_DEFAULT = 32 * 1024;
 const INSTRUCTION_BYTES_LIMIT = 256 * 1024;
+/** The folder in the app's data that holds one folder for each computer. */
+const COMPUTER_FOLDERS = "desktop-computers";
 const PROJECT_INSTRUCTIONS_HEADING = "Project instructions (from the folder's instruction files):";
 // Codex's own session is read-only and offline by design (the ardur-read profile). Without this
 // sentence Codex reads that sandbox as a rule against changing anything and refuses to use the
@@ -422,7 +424,8 @@ async function readInstructionFile(
  * The project instructions for a folder: AGENTS.md, its override or a configured fallback
  * name, one per folder, from the folder's project root (the nearest ancestor holding a
  * configured root marker) down to the folder itself, or only the folder's own when no root is
- * found. It follows Codex's own rules and limit.
+ * found. It follows Codex's own rules and limit, and looks no higher than a computer's own
+ * folder: a repository that happens to lie around the app's data is not the bot's project.
  *
  * Ardur reads these files and hands Codex the text, and Codex's own loading is turned off.
  * Codex follows links in what it reads, with no way to check the file it ends up with; read
@@ -457,7 +460,7 @@ export async function loadProjectInstructions(
       }
     }
     const parent = path.dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory || path.basename(parent) === COMPUTER_FOLDERS) break;
     directory = parent;
   }
   const directories = (root ? chain : chain.slice(0, 1)).reverse();
@@ -673,7 +676,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
     )
       throw problem(
         "runtime-unavailable",
-        "Codex uses its own ChatGPT sign-in. Remove the pinned connection or change the runtime.",
+        "Codex uses its own ChatGPT sign-in. Remove the chosen connection or change the runtime.",
       );
     // Codex runs under its own sandbox, so Ardur's protected paths are enforced on its
     // profile here: the bot's folder may not sit inside them or contain them, and no
@@ -690,7 +693,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
     )
       throw problem(
         "runtime-unavailable",
-        "Codex could not start a session in this bot's folder — change the bot's computer or the pin.",
+        "Codex could not start a session in this bot's folder — change the bot's computer or the model.",
       );
     const rpc = await openCodex(
       (binary, args) => this.start(binary, args, folder),
@@ -760,7 +763,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       }
       if (message.method === "model/rerouted") {
         pinValid = false;
-        queue.end(problem("pin-model-unknown", "Codex rerouted the pinned model."));
+        queue.end(problem("pin-model-unknown", "Codex switched away from the chosen model."));
         void interrupt();
       }
     };
@@ -779,9 +782,12 @@ export class CodexAppServerRuntime implements AgentRuntime {
           rpc.diagnostic(new Error("Not signed in — run codex login."), "handshake", false),
         );
       const model = (await codexModels(rpc)).find((entry) => entry.id === pin.modelId);
-      if (!model) throw problem("pin-model-unknown", "The pinned model is unavailable in Codex.");
+      if (!model) throw problem("pin-model-unknown", "The chosen model is unavailable in Codex.");
       if (!model.efforts.includes(pin.effort!))
-        throw problem("pin-effort-unsupported", "The pinned effort is unavailable in Codex.");
+        throw problem(
+          "pin-effort-unsupported",
+          "The chosen thinking level is unavailable in Codex.",
+        );
       // Disable every configured MCP before adding this run's private bridge. Never launch
       // user-configured servers and then try to police their effects after initialization.
       const { config } = await rpc.request<{
@@ -796,7 +802,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       if (Object.hasOwn(config.mcp_servers ?? {}, "ardur"))
         throw problem(
           "runtime-unavailable",
-          "Codex already has an ardur MCP server configured — remove it or change the pin.",
+          "Codex already has an ardur MCP server configured — remove it or change the model.",
         );
       // A user profile with the same id is merged into this run's profile and can widen it
       // (a "/" write entry turns it into workspace-write). A user default_permissions is fine:
@@ -804,7 +810,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       if (Object.hasOwn(config.permissions ?? {}, "ardur-read"))
         throw problem(
           "runtime-unavailable",
-          "Codex already has an ardur-read permission profile configured — remove it or change the pin.",
+          "Codex already has an ardur-read permission profile configured — remove it or change the model.",
         );
       const mcpServers: Record<string, unknown> = Object.fromEntries(
         Object.keys(config.mcp_servers ?? {}).map((name) => [name, { enabled: false }]),
@@ -840,7 +846,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
         if (!inventory.success)
           throw problem(
             "runtime-unavailable",
-            "Codex could not isolate saved skills — retry or change the pin.",
+            "Codex could not isolate saved skills — retry or change the model.",
           );
         for (const entry of inventory.data.data)
           for (const { path } of entry.skills) comparisonSkills.push({ path, enabled: false });
@@ -910,7 +916,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       if (folder && resolveRealPathSync(folder) !== folder)
         throw problem(
           "runtime-unavailable",
-          "Codex could not start a session in this bot's folder — change the bot's computer or the pin.",
+          "Codex could not start a session in this bot's folder — change the bot's computer or the model.",
         );
       const askedAtMs = Date.now();
       const session = await rpc.request<{
@@ -937,7 +943,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       )
         throw problem(
           "runtime-unavailable",
-          "Codex cannot enforce the requested sandbox — change the pin.",
+          "Codex cannot enforce the requested sandbox — change the model.",
         );
       // Codex answers with the folder it was asked to use, as it was spelled. The folder is
       // looked at once more now that the session exists, before any turn is sent: a swap
@@ -951,7 +957,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
       )
         throw problem(
           "runtime-unavailable",
-          "Codex could not start a session in this bot's folder — change the bot's computer or the pin.",
+          "Codex could not start a session in this bot's folder — change the bot's computer or the model.",
         );
       if (
         !(await trustedInstructionSources(session.instructionSources, {
@@ -981,7 +987,7 @@ export class CodexAppServerRuntime implements AgentRuntime {
               break;
             }
             if (event.method === "model/rerouted") {
-              queue.end(problem("pin-model-unknown", "Codex rerouted the pinned model."));
+              queue.end(problem("pin-model-unknown", "Codex switched away from the chosen model."));
               void interrupt();
               break;
             }
