@@ -1236,6 +1236,8 @@ export async function returnBotMessageOutcome(
   intent: "result" | "status" = "result",
 ) {
   const saved = await deps.prisma.run.findUnique({ where: { id: run.id } });
+  // Returned before, or a message from another person's bot, which gets no automatic answer.
+  if (saved?.botOutcomeReturnedAt) return true;
   if (saved?.delegationId) {
     await markBotOutcomeReturned(deps.prisma, run.id);
     return true;

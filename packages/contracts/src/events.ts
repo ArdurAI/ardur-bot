@@ -377,6 +377,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     kind: z.literal("bot_message_received"),
     fromBotId: Id,
     fromBotName: z.string(),
+    /** The sender belongs to somebody else and wrote over an agent connection. */
+    fromAnotherPerson: z.boolean().optional(),
     recipientBotName: z.string().optional(),
     text: z.string(),
     intent: BotMessageIntent.optional(),
