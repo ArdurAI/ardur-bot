@@ -53,6 +53,15 @@ export function withSpaceHeaders(
   return headers;
 }
 
+const unauthorizedListeners = new Set<() => void>();
+/** The server did not accept the sign-in of a request, for example after "sign out everywhere". */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
 const link = new RPCLink<RpcClientContext>({
   interceptors: [
     ({ path, next }) => {
@@ -87,6 +96,7 @@ const link = new RPCLink<RpcClientContext>({
         credentials: "include",
       });
       serverReach.lost = response.status >= 502;
+      if (response.status === 401) for (const listener of unauthorizedListeners) listener();
       return response;
     } catch (error) {
       if (!request.signal.aborted) serverReach.lost = true;
