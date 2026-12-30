@@ -5482,10 +5482,10 @@ export function ShellPage({
             {terminalSurface.tabs}
             <div className="relative min-h-0 flex-1 bg-background">
               {terminalSurface.content ??
-                (computer?.capabilities?.graphical === false ? (
-                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
-                ) : computer?.runsOnHost === true ? (
+                (computer?.runsOnHost === true ? (
                   <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground" />
+                ) : computer?.capabilities?.graphical === false ? (
+                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
                 ) : computer?.state === "running" && embeddedScreenUrl ? (
                   <>
                     <iframe
@@ -7680,7 +7680,8 @@ function DesktopKindEmptyState({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Trans>
-        This bot runs on this computer, not a Linux desktop. Shell and files use your home folder.
+        This bot works directly on your computer, so it has no screen of its own to show. Its work
+        is under Files.
       </Trans>
     </div>
   );

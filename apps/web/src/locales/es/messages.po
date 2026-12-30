@@ -9843,12 +9843,12 @@ msgstr "Este bot"
 msgid "This bot may only use local models. Change its model or the space policy."
 msgstr ""
 
-#: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "Este bot se ejecuta en esta computadora, no en un escritorio Linux. El shell y los archivos usan tu carpeta de inicio."
-
 #: src/pages/shell/provider-error-message.tsx
 msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr ""
+
+#: src/pages/Shell.tsx
+msgid "This bot works directly on your computer, so it has no screen of its own to show. Its work is under Files."
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
