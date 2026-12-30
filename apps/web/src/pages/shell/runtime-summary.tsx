@@ -14,9 +14,10 @@ import {
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ReleaseInterruptedComputer } from "../../components/ReleaseInterruptedComputer";
 import { useComputerStateLabels } from "../../lib/computer-state-labels";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { MoveToHost } from "./move-to-host";
 

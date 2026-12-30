@@ -3026,6 +3026,7 @@ msgstr "उस बोर्ड आइटम को लिंक नहीं क
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/Shell.tsx
 msgid "Could not load"
 msgstr "लोड नहीं हो सका"
 
@@ -8225,6 +8226,7 @@ msgstr "टीम संदेश फिर शुरू करें"
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
 #: src/pages/system/SystemPage.tsx

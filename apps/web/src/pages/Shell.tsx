@@ -130,7 +130,6 @@ import {
 } from "lucide-react";
 import type { ClipboardEvent, DragEvent, MutableRefObject, RefObject } from "react";
 import {
-  lazy,
   memo,
   Suspense,
   useCallback,
@@ -221,6 +220,7 @@ import {
   revokePendingAttachmentPreviews,
 } from "../lib/pending-attachments";
 import { markAfterPaint, markOnce } from "../lib/performance";
+import { lazy } from "../lib/preload-recovery";
 import { quoteDraftForSelection } from "../lib/quote-selection";
 import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-storage";
@@ -869,6 +869,7 @@ export function ShellPage({
   const { takingControl, takeControl } = useTakeControl(bootComputer);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
+  const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
   const modelSettings = useModelSettings(bootstrapMe?.spaceId, settingsOpen, Boolean(bootstrapMe));
   const [routineDraft, setRoutineDraft] = useState<RoutineDraftState>(emptyRoutineDraft());
@@ -1624,7 +1625,7 @@ export function ShellPage({
       .catch(() => {
         if (cancelled) return;
         setBootstrapMe(null);
-        void refreshBots(true);
+        refreshBots(true).catch(() => setFirstLoadFailed(true));
       });
     let refreshTimer: number | undefined;
     const refreshVisibleBots = () => {
@@ -4037,7 +4038,7 @@ export function ShellPage({
                   >
                     {inGroup
                       ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-                      : (active?.name ?? t`Select a bot`)}
+                      : (active?.name ?? (initialBotsLoaded ? t`Select a bot` : null))}
                   </span>
                 </span>
               </button>
@@ -4134,7 +4135,20 @@ export function ShellPage({
                 ) : null,
               )
             : null}
-          {!active && !activeGroup && initialBotsLoaded ? (
+          {firstLoadFailed && !initialBotsLoaded ? (
+            <div
+              role="alert"
+              className="grid flex-1 place-content-center justify-items-center gap-2"
+            >
+              <Trans>Could not load</Trans>
+              <Button
+                variant="secondary"
+                onClick={() => void refreshBots(true).catch(() => undefined)}
+              >
+                <Trans>Retry</Trans>
+              </Button>
+            </div>
+          ) : !active && !activeGroup && initialBotsLoaded ? (
             <div className="grid flex-1 place-items-center">
               <Button onClick={() => setPanel("create")}>
                 <Plus size={16} aria-hidden="true" />

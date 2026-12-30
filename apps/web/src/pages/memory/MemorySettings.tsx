@@ -1,7 +1,8 @@
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { SettingsRow } from "../../components/SettingsRow";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import { MemoryPage } from "./MemoryPage";

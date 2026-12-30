@@ -1,5 +1,9 @@
+import { lazy as reactLazy } from "react";
+import { sessionRetryDelayMs } from "./session-gate";
+
 const PRELOAD_RECOVERY_KEY = "rk:preload-recovery";
 const PRELOAD_RECOVERY_COOLDOWN_MS = 30_000;
+const SERVER_ANSWER_TIMEOUT_MS = 5_000;
 
 type PreloadRecoveryWindow = Pick<
   Window,
@@ -11,6 +15,99 @@ type PreloadRecoveryWindow = Pick<
   | "setTimeout"
 >;
 
+async function serverAnswers(): Promise<boolean> {
+  try {
+    const answer = await fetch("/", {
+      method: "HEAD",
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(SERVER_ANSWER_TIMEOUT_MS),
+    });
+    return answer.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+let reloading = false;
+/** Whether the page is being reloaded. Once in a while only, or a missing file would never end. */
+function reloadOnce(target: PreloadRecoveryWindow): boolean {
+  if (reloading) return true;
+  if (target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) return false;
+  reloading = true;
+  target.sessionStorage.setItem(PRELOAD_RECOVERY_KEY, "1");
+  target.location.reload();
+  return true;
+}
+
+let serverReturn: Promise<void> | undefined;
+const listeners = new Set<() => void>();
+const announce = () => {
+  for (const listener of listeners) listener();
+};
+export const watchServerReturn = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+/** Whether a part of the app waits for the server before it can open. */
+export const waitsForServer = () => serverReturn !== undefined;
+
+async function untilServerAnswers() {
+  let attempt = 0;
+  do {
+    await new Promise<void>((resolve) => {
+      const go = () => {
+        clearTimeout(timer);
+        window.removeEventListener("online", go);
+        resolve();
+      };
+      const timer = setTimeout(go, sessionRetryDelayMs(attempt++));
+      window.addEventListener("online", go);
+    });
+  } while (!(await serverAnswers()));
+  // A stylesheet that failed is not asked for again with its page.
+  await Promise.all(
+    [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
+      .filter((link) => !link.sheet)
+      .map(
+        (link) =>
+          new Promise((resolve) => {
+            const again = link.cloneNode() as HTMLLinkElement;
+            again.onload = again.onerror = resolve;
+            link.replaceWith(again);
+          }),
+      ),
+  );
+}
+
+function serverReturns(): Promise<void> {
+  if (!serverReturn) {
+    serverReturn = untilServerAnswers().finally(() => {
+      serverReturn = undefined;
+      announce();
+    });
+    announce();
+  }
+  return serverReturn;
+}
+
+/**
+ * React's `lazy` for a part of the app that is loaded when somebody opens it. While the server
+ * cannot be reached it waits, because a reload would lose the app and everything unsent.
+ */
+export const lazy: typeof reactLazy = (load) =>
+  reactLazy(async () => {
+    for (;;) {
+      try {
+        return await load();
+      } catch (error) {
+        if (!(await serverAnswers())) await serverReturns();
+        else if (reloadOnce(window)) await new Promise(() => {});
+        else throw error;
+      }
+    }
+  });
+
 /**
  * Vite emits this event when a lazy chunk from an older deployment no longer
  * exists. Reload once so the browser receives the current asset manifest.
@@ -20,11 +117,8 @@ export function installPreloadRecovery(target: PreloadRecoveryWindow = window): 
     () => target.sessionStorage.removeItem(PRELOAD_RECOVERY_KEY),
     PRELOAD_RECOVERY_COOLDOWN_MS,
   );
-  const onPreloadError = (event: Event) => {
-    if (target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) return;
-    event.preventDefault();
-    target.sessionStorage.setItem(PRELOAD_RECOVERY_KEY, "1");
-    target.location.reload();
+  const onPreloadError = async () => {
+    if (await serverAnswers()) reloadOnce(target);
   };
 
   target.addEventListener("vite:preloadError", onPreloadError);

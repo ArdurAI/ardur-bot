@@ -1,48 +1,100 @@
-import { describe, expect, it, vi } from "vitest";
-import { installPreloadRecovery } from "./preload-recovery";
+// @vitest-environment jsdom
+import { act, createElement, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-describe("preload recovery", () => {
-  function createTarget(store = new Map<string, string>()) {
-    let listener: EventListener | undefined;
-    const reload = vi.fn();
-    const target = {
-      addEventListener: (_type: string, next: EventListener) => {
-        listener = next;
-      },
-      clearTimeout: vi.fn(),
-      removeEventListener: vi.fn(),
-      location: { reload },
-      sessionStorage: {
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => store.set(key, value),
-        removeItem: (key: string) => store.delete(key),
-      },
-      setTimeout: vi.fn(() => 1),
-    };
-    installPreloadRecovery(target as unknown as Window);
-    return { listener: () => listener, reload };
-  }
+const answer = vi.fn<() => Promise<Response>>();
+const reload = vi.fn();
+let store: Map<string, string>;
 
-  it("reloads once without suppressing another failure during navigation", () => {
-    const { listener, reload } = createTarget();
-    const first = new Event("vite:preloadError", { cancelable: true });
-    const second = new Event("vite:preloadError", { cancelable: true });
-    listener()?.(first);
-    listener()?.(second);
+function target() {
+  const listeners = new Map<string, EventListener>();
+  return {
+    addEventListener: (type: string, next: EventListener) => listeners.set(type, next),
+    removeEventListener: (type: string) => listeners.delete(type),
+    clearTimeout: vi.fn(),
+    setTimeout: vi.fn(() => 1),
+    location: { reload },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+    fail: async () => {
+      const event = new Event("vite:preloadError", { cancelable: true });
+      await (listeners.get("vite:preloadError") as (event: Event) => unknown)(event);
+      return event;
+    },
+  };
+}
 
-    expect(first.defaultPrevented).toBe(true);
-    expect(second.defaultPrevented).toBe(false);
-    expect(reload).toHaveBeenCalledOnce();
-  });
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  store = new Map();
+  reload.mockReset();
+  answer.mockReset().mockResolvedValue(new Response());
+  vi.stubGlobal("fetch", answer);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
 
-  it("does not suppress a new failure after the recovery reload", () => {
-    const store = new Map([["rk:preload-recovery", "1"]]);
-    const { listener, reload } = createTarget(store);
-    const nextPageFailure = new Event("vite:preloadError", { cancelable: true });
+it("reloads once for a page that the server no longer has", async () => {
+  const { installPreloadRecovery } = await import("./preload-recovery");
+  const page = target();
+  installPreloadRecovery(page as unknown as Window);
+  await page.fail();
+  await page.fail();
+  expect(reload).toHaveBeenCalledOnce();
 
-    listener()?.(nextPageFailure);
+  // The page after the reload does not try again at once.
+  vi.resetModules();
+  const next = await import("./preload-recovery");
+  next.installPreloadRecovery(page as unknown as Window);
+  await page.fail();
+  expect(reload).toHaveBeenCalledOnce();
+});
 
-    expect(nextPageFailure.defaultPrevented).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
+it.each([
+  ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ["a proxy without its server", async () => new Response(null, { status: 502 })],
+])("keeps the app open with %s", async (_name, gone) => {
+  answer.mockImplementation(gone);
+  const { installPreloadRecovery } = await import("./preload-recovery");
+  const page = target();
+  installPreloadRecovery(page as unknown as Window);
+  await page.fail();
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it("opens a page by itself when the server is back", async () => {
+  const { lazy, waitsForServer, watchServerReturn } = await import("./preload-recovery");
+  const heard = vi.fn();
+  watchServerReturn(heard);
+  const gone = () => Promise.reject(new TypeError("Failed to fetch"));
+  answer.mockImplementation(gone);
+  const load = vi.fn<() => Promise<{ default: () => string }>>(gone);
+  const Page = lazy(load);
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(Page))),
+  );
+  expect(node.textContent).toBe("wait");
+  expect(waitsForServer()).toBe(true);
+  await act(async () => void (await vi.advanceTimersByTimeAsync(3_500)));
+  expect(load).toHaveBeenCalledOnce();
+
+  answer.mockResolvedValue(new Response());
+  load.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  expect(node.textContent).toBe("tea");
+  expect(waitsForServer()).toBe(false);
+  expect(heard).toHaveBeenCalledTimes(2);
+  expect(reload).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
 });

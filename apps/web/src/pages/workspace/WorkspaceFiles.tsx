@@ -12,7 +12,6 @@ import { ORPCError } from "@orpc/client";
 import { X } from "lucide-react";
 import {
   createElement,
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -21,6 +20,7 @@ import {
   useState,
 } from "react";
 import { actionMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { AskBot, QuickOpen } from "./dialogs";
 import type { EditorHandle, EditorSelection } from "./editor";

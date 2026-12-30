@@ -1,6 +1,7 @@
 import { Button, Dialog, DialogContent, DialogTitle, Skeleton } from "@ardurbot/ui-web";
 import { Trans } from "@lingui/react/macro";
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 
 const IntegrationCatalog = lazy(() =>
   import("../../components/integrations/catalog/IntegrationCatalog").then((module) => ({

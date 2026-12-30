@@ -1,7 +1,8 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { ComponentType, ReactNode } from "react";
-import { createElement, lazy, useSyncExternalStore } from "react";
+import { createElement, useSyncExternalStore } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import type { SettingsSection } from "../SettingsOverlay";
 
 export type PanelContext = { spaceId: string; signal: AbortSignal };

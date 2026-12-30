@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazy } from "../lib/preload-recovery";
 import type {
   BotContext as BotContextComponent,
   RunContext as RunContextComponent,

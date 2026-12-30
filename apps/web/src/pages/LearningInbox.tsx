@@ -17,9 +17,10 @@ import {
   Textarea,
 } from "@ardurbot/ui-web";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { boardCloseFailedTitle, boardCloseTriedBody } from "../lib/board-close-copy";
 import { actionMessage } from "../lib/orpc-action-message";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import { LearningCurator } from "./LearningCurator";
 import { LearningObservations, LearningObservationView } from "./LearningObservation";

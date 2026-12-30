@@ -4,8 +4,9 @@ import { Button, NativeSelect, NativeSelectOption, Splitter } from "@ardurbot/ui
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import type { CSSProperties } from "react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { WindowChrome } from "../WindowChrome";
 import { AskBot, QuickOpen } from "../workspace/dialogs";
