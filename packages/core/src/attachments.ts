@@ -6,6 +6,7 @@ import {
   isAttachmentImageMimeType,
   type MessageBlock,
 } from "@ardurbot/contracts";
+import { sanitizeMessagingLabel } from "./messaging-prompts.js";
 import { isReasoningSummaryBlock } from "./tool-activity.js";
 
 export class AttachmentValidationError extends Error {
@@ -127,7 +128,13 @@ export function blocksToAgentHistoryText(
       }
       // Keep attribution on peer messages: without it a later turn cannot tell
       // which lines came from another bot rather than the user.
-      if (block.kind === "bot_message_received") return `[from ${block.fromBotName}] ${block.text}`;
+      if (block.kind === "bot_message_received") {
+        // Another person's bot is in no directory, so the id is the only way to answer it later.
+        const from = block.fromAnotherPerson
+          ? `another person's bot "${sanitizeMessagingLabel(block.fromBotName)}", message_agent address ${block.fromBotId}`
+          : block.fromBotName;
+        return `[from ${from}] ${block.text}`;
+      }
       if (block.kind === "bot_message_sent") return `[to ${block.toBotName}] ${block.text}`;
       if (block.kind === "handoff") {
         return `[handoff ${block.fromBotId} -> ${block.toBotId}] ${block.text}`;

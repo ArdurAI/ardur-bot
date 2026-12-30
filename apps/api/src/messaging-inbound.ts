@@ -347,9 +347,26 @@ export async function tryRedeemLinkCode(
   return true;
 }
 
+/**
+ * YES, NO or LEAVE in a direct message, when another bot answers in that
+ * conversation. The invitation asked for exactly this word, so it must not
+ * reach that bot as an ordinary message. False when nothing was waiting.
+ */
+export async function tryAnswerInvitation(
+  deps: Pick<MessagingInboundDeps, "prisma" | "jobs">,
+  event: MessagingInboundMessage,
+): Promise<boolean> {
+  const command = parseMessagingCommand(event.content);
+  if (!command) return false;
+  const identity = await deps.prisma.messagingIdentity.findUnique({
+    where: { provider_address: { provider: event.provider, address: event.from } },
+  });
+  return identity ? applyOwnerCommand(deps, identity, command) : false;
+}
+
 /** Returns true when the command matched a pending item and was handled. */
 async function applyOwnerCommand(
-  deps: MessagingInboundDeps,
+  deps: Pick<MessagingInboundDeps, "prisma" | "jobs">,
   identity: IdentityRow,
   command: "approve" | "decline" | "leave",
 ): Promise<boolean> {
@@ -474,7 +491,7 @@ async function writeConfirmation(
   });
 }
 
-async function enqueueDeliverJob(deps: MessagingInboundDeps): Promise<void> {
+async function enqueueDeliverJob(deps: Pick<MessagingInboundDeps, "jobs">): Promise<void> {
   await deps.jobs.enqueue(messagingDeliverJob()).catch((error) => {
     getLogger().error("messaging delivery enqueue error", error);
   });

@@ -108,6 +108,7 @@ describe("lingui catalogs", () => {
         "The computer's engine could not be reached to save its workspace.",
         "The workspace is too large to save.",
         "The workspace could not be saved.",
+        "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
       ]) {
         expect(source.split(`msgid ${JSON.stringify(message)}\n`)).toHaveLength(2);
         const entry = Object.values(catalog).find((value) => value.message === message);

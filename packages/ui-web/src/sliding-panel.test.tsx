@@ -358,3 +358,46 @@ it("adjusts resize handle for RTL layouts and custom translated labels", async (
     await act(async () => root.unmount());
   }
 });
+
+it("covers the chat instead of squeezing it when the row is too tight for both", async () => {
+  let resize: (width: number) => void = () => undefined;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        resize = (width) =>
+          callback(
+            [{ contentRect: { width, height: 800 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <SlidingPanel open panel="settings" size="wide">
+          Settings
+        </SlidingPanel>,
+      ),
+    );
+    const spacer = () => host.querySelector('div[aria-hidden="true"]');
+    await act(async () => resize(700));
+    expect(spacer()).not.toBeNull();
+    expect(host.querySelector('[role="slider"]')).not.toBeNull();
+    // A tablet held upright with the bot list open.
+    await act(async () => resize(452));
+    expect(spacer()).toBeNull();
+    expect(host.querySelector('[role="slider"]')).toBeNull();
+    expect(host.querySelector("aside")?.className).not.toContain("md:w-");
+    await act(async () => resize(700));
+    expect(spacer()).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

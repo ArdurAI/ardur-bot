@@ -1,3 +1,5 @@
+import { skippedBrowserProfileDirectories, skippedBrowserProfileFiles } from "./portable-files.js";
+
 /** All file traversals use directory descriptors. Shell commands retain the remote account's permissions. */
 export const LINUX_ROOT = `
 import os,sys,json,stat,uuid,shutil,signal,time
@@ -166,10 +168,13 @@ os.close(state)
  * exported) it writes one batch: files are walked in a fixed order, the first N are skipped,
  * and the batch stops before it would pass 48 MiB or 9,000 files, so a workspace larger than
  * one archive is exported in several calls. An empty archive means there is nothing left.
+ * Browser files that are not worth restoring are left out before anything is counted.
  */
 export const LINUX_ARCHIVE_SCRIPT = `${LINUX_ROOT}
 import tarfile
 start=int(sys.argv[2]) if len(sys.argv)>2 else -1
+skip_dirs=set(json.loads(${JSON.stringify(JSON.stringify([...skippedBrowserProfileDirectories]))}))
+skip_files=set(json.loads(${JSON.stringify(JSON.stringify([...skippedBrowserProfileFiles]))}))
 seen=0; count=0; total=0; full=False
 with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.USTAR_FORMAT) as archive:
  def walk(parent,prefix):
@@ -179,6 +184,7 @@ with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.USTAR_FORMA
    if name=='.ardurbot-runtime': continue
    info=os.stat(name,dir_fd=parent,follow_symlinks=False)
    rel=prefix+name
+   if rel.startswith('.browser-profiles/') and (name in skip_dirs or (name in skip_files and not stat.S_ISDIR(info.st_mode))): continue
    if stat.S_ISDIR(info.st_mode):
     child=os.open(name,flags,dir_fd=parent)
     try: walk(child,rel+'/')

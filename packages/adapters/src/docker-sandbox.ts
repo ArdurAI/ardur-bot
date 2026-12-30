@@ -23,6 +23,7 @@ import {
   ComputerEngineUnavailableError,
   ComputerEngineUnavailableSchema,
   ComputerImageDownloadError,
+  ComputerWorkspaceSaveError,
   currentComputerLimits,
   isComputerImageDownloadReason,
   profileCommandError,
@@ -31,6 +32,10 @@ import { CapacitySnapshotSchema, unknownCapacity } from "@ardurbot/contracts/fle
 import { boundedSandboxCommandTimeoutMs, resolveSupervisorToken } from "@ardurbot/core";
 import { secretEnvironment } from "@ardurbot/core/node/service-secrets";
 import { cachedCapacity } from "@ardurbot/host-runtime/fleet/capacity";
+import {
+  shouldSkipPortableWorkspaceFile,
+  shouldSkipPortableWorkspaceFolder,
+} from "@ardurbot/host-runtime/fleet/portable-files";
 import { outgoingCorrelationHeaders } from "@ardurbot/logging";
 import {
   boundedComputerActions,
@@ -38,6 +43,7 @@ import {
   computerObservation,
   normalizeWorkspacePath,
 } from "./computer-support.js";
+import { PORTABLE_FILE_BYTES } from "./computer-workspace.js";
 import {
   type ContainerCommandRunner,
   decodeContainerExecOutput,
@@ -808,7 +814,14 @@ export class DockerSandboxProvider implements SandboxProvider {
     directory: string,
     context: AdapterContext,
   ): AsyncIterable<PortableFile> {
-    const entries = await this.listFiles(computer, directory, context);
+    const entries = (await this.listFiles(computer, directory, context)).filter(
+      (entry) =>
+        !(entry.kind === "dir"
+          ? shouldSkipPortableWorkspaceFolder(entry.path)
+          : shouldSkipPortableWorkspaceFile(entry.path)),
+    );
+    if (entries.some((entry) => entry.kind === "file" && entry.size > PORTABLE_FILE_BYTES))
+      throw new ComputerWorkspaceSaveError("too-large", "too-large");
     for (let index = 0; index < entries.length; ) {
       const entry = entries[index]!;
       if (entry.kind === "dir") {
@@ -824,7 +837,9 @@ export class DockerSandboxProvider implements SandboxProvider {
       const batch = await Promise.all(
         files.map(async (file) => ({
           path: file.path,
-          content: await this.readFile(computer, file.path, context),
+          content: await this.readFile(computer, file.path, context, {
+            maxBytes: PORTABLE_FILE_BYTES,
+          }),
           executable: file.executable,
         })),
       );

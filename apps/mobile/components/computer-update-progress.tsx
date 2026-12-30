@@ -103,6 +103,9 @@ export function ComputerUpdateProgress() {
                     ),
                     "too-large": t("The workspace is too large to save."),
                     "save-failed": t("The workspace could not be saved."),
+                    "destination-unreachable": t(
+                      "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
+                    ),
                   },
                 })}
               </Text>

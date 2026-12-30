@@ -1150,7 +1150,7 @@ export const agentConnectionTools: ConnectorTool[] = [
         address: {
           type: "string",
           description:
-            "Chat address (phone number or platform user id) of the connected agent's owner.",
+            "Chat address (phone number or platform user id) of the connected agent's owner, or the bot id of a connected agent that wrote to you.",
         },
         message: { type: "string", description: "What to send." },
       },

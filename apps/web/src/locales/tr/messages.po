@@ -9629,6 +9629,10 @@ msgstr "Çalışma alanı kaydedilemeden bilgisayar durdu."
 msgid "The computer's engine could not be reached to save its workspace."
 msgstr "Çalışma alanını kaydetmek için bilgisayarın motoruna ulaşılamadı."
 
+#: src/components/ComputerUpdateProgress.tsx
+msgid "The computer's engine could not be reached. When it is back, recover the last saved workspace."
+msgstr "Bilgisayarın motoruna ulaşılamadı. Yeniden çalıştığında son kaydedilen çalışma alanını kurtarın."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key."
 msgstr ""

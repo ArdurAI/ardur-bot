@@ -105,6 +105,7 @@ describe("computerUpdateAttentionMessage", () => {
       "engine-unreachable": "unreachable-copy",
       "too-large": "large-copy",
       "save-failed": "save-copy",
+      "destination-unreachable": "destination-copy",
     },
   };
   it.each(ComputerWorkspaceSaveFailureReasonSchema.options)(
@@ -126,6 +127,15 @@ describe("computerUpdateAttentionMessage", () => {
       }
     },
   );
+  it("keeps the warning about unsaved work when a recovery did not reach the engine", () => {
+    const failed = { status: "failed", failureReason: "destination-unreachable" } as const;
+    expect(computerUpdateAttentionMessage({ ...failed, action: "recover" }, copy)).toBe(
+      "destination-copy generic-copy",
+    );
+    expect(computerUpdateAttentionMessage({ ...failed, action: "update" }, copy)).toBe(
+      "destination-copy",
+    );
+  });
   it("shows the missing-engine sentence in place of the generic recovery warning", () => {
     expect(computerUpdateAttentionMessage({ status: "failed" }, copy)).toBe("generic-copy");
     expect(

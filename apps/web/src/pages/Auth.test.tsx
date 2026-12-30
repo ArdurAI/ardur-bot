@@ -5,12 +5,18 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ signUp: vi.fn(), signIn: vi.fn(), refetch: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  signUp: vi.fn(),
+  signIn: vi.fn(),
+  refetch: vi.fn(),
+  reset: vi.fn(),
+}));
 vi.mock("../lib/auth", () => ({
   authClient: {
     useSession: () => ({ data: null, isPending: false, refetch: auth.refetch }),
     signUp: { email: auth.signUp },
     signIn: { email: auth.signIn },
+    requestPasswordReset: auth.reset,
   },
 }));
 vi.mock("../lib/rpc", () => ({ clearSpaceSelection: vi.fn() }));
@@ -111,4 +117,54 @@ it("keeps the guided destination through sign-up and returns there after registr
   });
   expect(container.querySelector('[data-testid="guided"]')?.textContent).toBe("ready");
   expect(container.querySelector('[data-testid="legacy"]')).toBeNull();
+});
+
+async function submitForgotPassword() {
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={["/forgot-password"]}>
+        <AuthPage mode="forgot" />
+      </MemoryRouter>,
+    );
+  });
+  await act(async () => {
+    container
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+}
+
+it("sends the reset link when the button is pressed before the server has answered", async () => {
+  const resetUrl = "https://bot.example.test/reset-password";
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockImplementation(async () => Response.json({ passwordReset: true, resetUrl })),
+  );
+  auth.reset.mockResolvedValue({ error: null });
+  await submitForgotPassword();
+  expect(auth.reset).toHaveBeenCalledWith({ email: "", redirectTo: resetUrl });
+  expect(container.textContent).toContain("Check your email");
+});
+
+it.each([
+  [
+    "the server has no recovery",
+    async () => Response.json({ passwordReset: false, resetUrl: null }),
+    "Password recovery is not configured for this server",
+  ],
+  [
+    "the server does not answer",
+    async () => {
+      throw new TypeError("Failed to fetch");
+    },
+    "Could not reach the server",
+  ],
+])("names the reason when %s", async (_case, answer, message) => {
+  vi.stubGlobal("fetch", vi.fn(answer));
+  await submitForgotPassword();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(message);
+  expect(auth.reset).not.toHaveBeenCalled();
 });

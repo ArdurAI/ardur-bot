@@ -140,6 +140,10 @@ Disconnection closes terminals. Kubernetes host transport accepts only the provi
 non-root pod/PVC specifications, running a published computer image,
 and embedded HTTPS kubeconfig credentials.
 
+Moving a computer leaves out browser caches and browser components that Chromium downloads again;
+cookies and sign-ins move along. A file over 16 MiB stops the move with "The workspace is too large
+to save." and changes nothing.
+
 Direct SSH/container transfers allow 16 MiB per file and a 64 MiB checkpoint. Host bridge transfers
 retain the existing 128 KiB file-operation limit and 8 MiB total response limit. Checkpoints
 exceeding an export limit fail before source teardown. A destination write-limit failure retains
