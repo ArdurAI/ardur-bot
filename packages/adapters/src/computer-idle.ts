@@ -19,6 +19,7 @@ import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
 
 export const DEFAULT_SANDBOX_IDLE_MS = 10 * 60 * 1000;
+const CLEANUP_LIMIT_MS = 20_000;
 const SLEEP_PUBLISH_RETRY_MS = [250, 1_000] as const;
 const BACKGROUND_WORK_IDLE_SENTINEL = "ardurbot-background-idle";
 // The launcher, cancel, and idle probe must share one directory. TMPDIR is not that
@@ -199,13 +200,31 @@ async function runCleanup(
   argv: string[],
   context: AdapterContext,
 ): Promise<void> {
-  try {
-    for await (const _event of sandbox.execute(computer, { argv, timeoutMs: 15_000 }, context)) {
+  // The limit below is only a request to the computer. One that never answers must not hold up the
+  // person's Stop, so the wait ends here as well.
+  const limit = new AbortController();
+  const work = (async () => {
+    for await (const _event of sandbox.execute(
+      computer,
+      { argv, timeoutMs: 15_000 },
+      { ...context, signal: AbortSignal.any([context.signal, limit.signal]) },
+    )) {
       // Drain so providers can finish the exec session.
     }
-  } catch {
-    // Best effort after the run is already cancelled.
-  }
+  })();
+  // Best effort after the run is already cancelled.
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      limit.abort();
+      resolve();
+    }, CLEANUP_LIMIT_MS);
+    void work
+      .catch(() => undefined)
+      .then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+  });
 }
 
 export const BACKGROUND_WORK_PROBE = [

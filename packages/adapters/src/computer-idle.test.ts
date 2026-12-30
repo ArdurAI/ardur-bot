@@ -629,6 +629,37 @@ describe("background work launch and probe", () => {
     },
   );
 
+  it("does not wait for a computer that never answers the clean-up", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      // biome-ignore lint/correctness/useYield: this computer never says anything
+      const execute = vi.fn(async function* (
+        _ref: unknown,
+        _request: unknown,
+        ctx: AdapterContext,
+      ) {
+        signal = ctx.signal;
+        await new Promise<never>(() => undefined);
+      });
+      const done = vi.fn();
+      const ended = endHostComputerWork(
+        { execute } as never,
+        { id: "ref", botId: "bot-1", kind: "desktop", providerRef: "ref" },
+        "computer-silent",
+        { signal: new AbortController().signal } as AdapterContext,
+      ).then(done);
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(done).not.toHaveBeenCalled();
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await ended;
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.skipIf(process.platform === "win32")(
     "opens its activity marker in ARDURBOT_BACKGROUND_DIR so a read-only /tmp does not block the command",
     async () => {
