@@ -218,7 +218,7 @@ it.each([false, true])(
 it.each([false, true])(
   "uses the same owner PATH and filtered environment in dev and bridge modes (%s)",
   async (restricted) => {
-    const { execute, root } = await fixture(restricted);
+    const { execute, home, root } = await fixture(restricted);
     fake.spawn.mockImplementation(() => processStub());
     expect(
       await execute({ argv: ["bash", "-c", "which gh && gh auth status 2>&1 | head -5"] }),
@@ -228,6 +228,8 @@ it.each([false, true])(
     expect(args).toEqual(["-c", "which gh && gh auth status 2>&1 | head -5"]);
     expect(options.shell).toBe(false);
     expect(options.env).toEqual({
+      // Git does not look for a repository above the computer's own folder.
+      GIT_CEILING_DIRECTORIES: path.dirname(home),
       AWS_PROFILE: "placeholder",
       PATH: root,
       HOME: "/fixture/home",
