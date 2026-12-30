@@ -76,7 +76,11 @@ export function installHostService(options: {
       resourcesPath: process.resourcesPath,
       appPath: app.getAppPath(),
     }),
-    (connected) => updateHostTray(options.tray(), connected),
+    (connected) => {
+      const target = options.target();
+      const local = target !== null && options.local.owns(target);
+      updateHostTray(options.tray(), local ? undefined : connected);
+    },
     undefined,
     (config) => ({
       ...withGuardPorts(config),

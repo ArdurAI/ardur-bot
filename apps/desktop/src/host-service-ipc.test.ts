@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   clear: vi.fn(),
   start: vi.fn(),
   stop: vi.fn(),
+  tray: vi.fn(),
   storageAvailable: true,
   keepRunning: true,
   saveLifecycle: vi.fn(),
@@ -43,6 +44,10 @@ vi.mock("./host-service.js", () => ({
     clear = fake.clear;
   },
   HostServiceSupervisor: class {
+    constructor(_launch: unknown, changed: (connected: boolean) => void) {
+      // Like the real one, it reports on every stop, also when nothing ran.
+      fake.stop.mockImplementation(() => changed(false));
+    }
     start = fake.start;
     stop = fake.stop;
   },
@@ -51,7 +56,7 @@ vi.mock("./host-service.js", () => ({
   hostStorageAvailable: vi.fn(() => fake.storageAvailable),
   selectedHostRoot: async (path: string) => path,
 }));
-vi.mock("./tray.js", () => ({ updateHostTray: vi.fn() }));
+vi.mock("./tray.js", () => ({ updateHostTray: fake.tray }));
 
 import { installHostService } from "./host-service-ipc.js";
 
@@ -138,6 +143,11 @@ describe("saved host pairing activation", () => {
     await fixture(LOCAL_ORIGIN).service.activate(LOCAL_ORIGIN);
     expect(fake.read).not.toHaveBeenCalled();
     expect(fake.start).not.toHaveBeenCalled();
+    // The menu does not call a service stopped that has no part in local mode.
+    expect(fake.tray).toHaveBeenLastCalledWith(null, undefined);
+    fake.read.mockResolvedValue(null);
+    await fixture().service.activate("https://example.test");
+    expect(fake.tray).toHaveBeenLastCalledWith(null, false);
   });
 
   it("does not read or start a pairing without secure storage", async () => {
