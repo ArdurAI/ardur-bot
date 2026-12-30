@@ -32,7 +32,11 @@ export async function fileToolProblem(
       ? { found: true, message: `${shownPath || "."} is a folder, not a file.` }
       : null;
   const parent = cut > 0 ? path.slice(0, cut) : cut === 0 ? "/" : "";
-  const missing = { found: false, message: `There is no ${wanted} at ${shownPath}.` };
+  // Some computers leave links out of their list and do not follow them.
+  const missing = {
+    found: false,
+    message: `There is no ${wanted} at ${shownPath}. If it is a link, use the path it leads to.`,
+  };
   let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
   try {
     entries = await sandbox.listFiles(computer, parent, context);

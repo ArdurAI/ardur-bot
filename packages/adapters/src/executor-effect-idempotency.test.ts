@@ -658,9 +658,9 @@ it("tells the bot what is really at a path a file tool cannot use", async () => 
     await f.run();
     expect(f.results).toEqual([
       { error: "tea is a folder, not a file. Use list_files to see what is in it." },
-      { error: "There is no file at tea/black.txt." },
-      { error: "There is no file at coffee/a/b.txt." },
-      { error: "There is no folder at coffee." },
+      { error: "There is no file at tea/black.txt. If it is a link, use the path it leads to." },
+      { error: "There is no file at coffee/a/b.txt. If it is a link, use the path it leads to." },
+      { error: "There is no folder at coffee. If it is a link, use the path it leads to." },
       { error: "tea/green.txt is a file, not a folder." },
       { error: "tea is a folder, not a file." },
       { path: "tea/green.txt", content: "green" },
