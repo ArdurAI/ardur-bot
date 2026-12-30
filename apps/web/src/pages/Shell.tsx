@@ -70,6 +70,7 @@ import {
   serializeComposerPrompt,
   speechFromBlocks,
   userVisibleMessages,
+  waitsForScreenRequest,
   workRecordEntries,
 } from "@ardurbot/core";
 import type { GroupRecipientContext } from "@ardurbot/core/group-message-recipients";
@@ -223,6 +224,7 @@ import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-st
 import type {} from "../lib/scoreboard-trace";
 import { sharedInflight } from "../lib/shared-inflight";
 import {
+  activeMemberRun,
   activeThreadRuns,
   applyThreadSendReceipt,
   clearActiveThreadRuns,
@@ -249,7 +251,8 @@ import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
 import { runSettingsMessage } from "../lib/use-can-run";
 import { useModelSettings } from "../lib/use-model-settings";
 import { useNotifications } from "../lib/use-notifications";
-import { workingIndicatorLabel } from "../lib/working-indicator";
+import type { WorkingIndicatorBot } from "../lib/working-indicator";
+import { waitingIndicatorLabel, workingIndicatorLabel } from "../lib/working-indicator";
 import type { ContextMenuPosition } from "./BotContextMenu";
 import { ConnectorSuggestion } from "./capabilities/ConnectorSuggestion";
 import { DashboardPage } from "./dashboard/DashboardPage";
@@ -2269,7 +2272,10 @@ export function ShellPage({
     },
     [bots, transcriptMembers],
   );
-  const workingBots: GroupAvatarMember[] = workingRuns.map((run) => {
+  // A bot can have a second run waiting; it is still one bot.
+  const workingBotIds = [...new Set(workingRuns.map((run) => run.botId))];
+  const workingBots: (GroupAvatarMember & WorkingIndicatorBot)[] = workingBotIds.map((botId) => {
+    const run = activeMemberRun(workingRuns, botId)!;
     const bot = resolveTranscriptBot(run.botId);
     return {
       botId: run.botId,
@@ -2277,6 +2283,7 @@ export function ShellPage({
       name: bot?.name,
       status: run.status,
       retrying: run.providerRetryAt != null,
+      waitsForScreen: waitsForScreenRequest(run, currentRuns),
     };
   });
   const resolveTranscriptMemberName = useCallback(
@@ -5586,7 +5593,7 @@ const Transcript = memo(function Transcript({
   loadingOlder: boolean;
   answerableAskIds: ReadonlySet<string>;
   running: boolean;
-  workingBots: GroupAvatarMember[];
+  workingBots: (GroupAvatarMember & WorkingIndicatorBot)[];
   restarting: boolean;
   room: boolean;
   onLoadOlder: () => void | Promise<void>;
@@ -5625,7 +5632,10 @@ const Transcript = memo(function Transcript({
     [messages],
   );
   const reactionView = useMemo(() => projectMessageReactions(messages), [messages]);
-  const indicatorBots = workingBotsWithoutVisibleActivity(workingBots, messages);
+  // The activity on screen belongs to the run that asks for the screen, not to the one behind it.
+  const indicatorBots = workingBots.every((bot) => bot.waitsForScreen)
+    ? workingBots
+    : workingBotsWithoutVisibleActivity(workingBots, messages);
   const workingLabel = workingIndicatorLabel(indicatorBots, { room });
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
@@ -5955,7 +5965,11 @@ const Transcript = memo(function Transcript({
             <Trans>Updating — your bots will continue after the update</Trans>
           </p>
         ) : running && indicatorBots.length > 0 ? (
-          <ActiveBotGlyph bots={indicatorBots} label={workingLabel} />
+          <ActiveBotGlyph
+            bots={indicatorBots}
+            label={workingLabel}
+            waiting={waitingIndicatorLabel(indicatorBots, { room })}
+          />
         ) : null}
       </div>
       {quoteDraft ? (

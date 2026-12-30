@@ -42,6 +42,7 @@ import {
   sendAttempt,
   serializeComposerPrompt,
   userVisibleMessages,
+  waitsForScreenRequest,
   workingBotsWithoutVisibleActivity,
 } from "@ardurbot/core";
 import {
@@ -1669,8 +1670,10 @@ function Thread() {
         (currentBot?.id === activityBotId ? currentBot : undefined))
       : undefined;
     const activityStatus = activityBotId
-      ? (snap?.activeRuns?.find((run) => run.botId === activityBotId)?.status ??
-        (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
+      ? ((
+          snap?.activeRuns?.find((run) => message.id === `progress:${run.id}`) ??
+          snap?.activeRuns?.find((run) => run.botId === activityBotId)
+        )?.status ?? (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
       : undefined;
     return (
       <View
@@ -1798,15 +1801,26 @@ function Thread() {
     );
   }
 
-  const restarting = (snap?.activeRuns ?? (snap?.run ? [snap.run] : [])).some(
-    (run) => run.restarting,
+  const activeRuns = snap?.activeRuns ?? (snap?.run ? [snap.run] : []);
+  const restarting = activeRuns.some((run) => run.restarting);
+  const workingRuns = activeRuns.filter((run) =>
+    ["queued", "leased", "running"].includes(run.status),
   );
+  const waitingForScreen =
+    workingRuns.length > 0 && workingRuns.every((run) => waitsForScreenRequest(run, activeRuns));
   const workingFooter = restarting ? (
     <Text
       accessibilityRole="text"
       style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
     >
       {t("Updating — your bots will continue after the update")}
+    </Text>
+  ) : waitingForScreen ? (
+    <Text
+      accessibilityRole="text"
+      style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
+    >
+      {t("Waiting until you answer the screen request above")}
     </Text>
   ) : !inGroup && currentBot && isWorkingStatus(currentBotStatus) && !hasLiveProgress ? (
     <View

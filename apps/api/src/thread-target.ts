@@ -485,7 +485,8 @@ export async function threadSnapshot(
                 select: { id: true },
               })
             : null;
-        const currentRun = run?.status === "failed" && newestTerminal?.id !== run.id ? null : run;
+        const outdated = run?.status === "failed" && newestTerminal?.id !== run.id;
+        const currentRun = outdated ? headlineRun(activeRuns, null as typeof busyOrFailed) : run;
         const liveEvents =
           activeRuns.length > 0
             ? await tx.event.findMany({

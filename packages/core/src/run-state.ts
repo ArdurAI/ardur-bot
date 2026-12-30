@@ -66,6 +66,20 @@ export function runToJoin<T extends RunSource & { status: string }>(
   return own.find((run) => run.status === "running" || run.status === "leased") ?? own[0];
 }
 
+/**
+ * Whether a run cannot start because an earlier run of the same bot has asked a person to use the
+ * bot's screen. The chat says so: the way on is that request, not patience.
+ */
+export function waitsForScreenRequest(
+  run: { botId?: string; status: string },
+  runs: readonly { botId?: string; status: string }[],
+): boolean {
+  return (
+    run.status === "queued" &&
+    runs.some((other) => other.botId === run.botId && other.status === "waiting_takeover")
+  );
+}
+
 export function isTerminal(status: RunStatus): boolean {
   return TERMINAL.includes(status);
 }

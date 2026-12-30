@@ -6,6 +6,7 @@ import {
   ownRuns,
   runToJoin,
   startedOutside,
+  waitsForScreenRequest,
 } from "./run-state.js";
 
 describe("run state machine", () => {
@@ -67,5 +68,17 @@ describe("the run a person's message joins", () => {
   it("never holds up the owner with a webhook's card", () => {
     expect(ownRuns([askingWebhook, working])).toEqual([working]);
     expect(ownRuns([askingWebhook])).toEqual([]);
+  });
+});
+
+describe("waitsForScreenRequest", () => {
+  it("is true only for a queued run behind the same bot's screen request", () => {
+    const asks = { botId: "ada", status: "waiting_takeover" as const };
+    const queued = { botId: "ada", status: "queued" as const };
+    expect(waitsForScreenRequest(queued, [asks, queued])).toBe(true);
+    expect(waitsForScreenRequest(asks, [asks, queued])).toBe(false);
+    expect(waitsForScreenRequest({ ...queued, status: "running" }, [asks])).toBe(false);
+    expect(waitsForScreenRequest(queued, [{ ...asks, botId: "beck" }, queued])).toBe(false);
+    expect(waitsForScreenRequest(queued, [{ ...asks, status: "waiting_input" }])).toBe(false);
   });
 });
