@@ -77,3 +77,16 @@ it("keeps recording metadata while playbook edits, stale writes and deletion use
   await memory.service.restore(row.documentId!, 1, 3, context);
   expect((await memory.service.exportBundle(context)).documents[0]?.revisions).toHaveLength(4);
 });
+
+it("names the reason when the bot is already being taught", async () => {
+  const service = createTaughtSkillsService({
+    prisma: {
+      bot: { findFirst: async () => ({ id: "bot" }) },
+      taughtSkill: { findFirst: async () => ({ id: "running" }) },
+    },
+  } as unknown as TaughtSkillsDeps);
+  // The web app opens the running recording by this reason.
+  await expect(
+    service.start({ spaceId: "space", userId: "user" } as Actor, "bot", "Make tea"),
+  ).rejects.toMatchObject({ code: "CONFLICT", data: { reason: "already-teaching" } });
+});

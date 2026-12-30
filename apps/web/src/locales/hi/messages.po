@@ -662,10 +662,6 @@ msgid "Add a model in Settings to use this."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
-msgstr ""
-
-#: src/pages/Shell.tsx
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -2035,6 +2031,10 @@ msgstr "टीम के कंप्यूटर से अलग स्था�
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "Choose Trim older context or Stop the run."
 msgstr "«पुराना कॉन्टेक्स्ट छाँटें» या «रन रोकें» चुनें।"
+
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
