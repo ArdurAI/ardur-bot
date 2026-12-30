@@ -96,8 +96,9 @@ coordinator finishes.
 ## Task files
 
 Delegated work receives a durable directory under `tasks/<root>/<delegation>` on
-the selected computer. If its source workspace has a Git HEAD, it receives a
-detached worktree; otherwise it receives an artifact directory. Helpers use their
+the selected computer. If its source workspace is the top folder of a Git repository
+with a commit, it receives a detached worktree; otherwise it receives an artifact
+directory. A repository in a folder above the source is never used. Helpers use their
 own workspace when invoking parent-executor tools. Command recordings resolve the
 same working directory as execution. Workspaces are organizational isolation,
 not security boundaries. Absolute paths and shell authority remain governed by

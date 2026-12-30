@@ -300,7 +300,12 @@ export class DesktopSandboxProvider implements SandboxProvider {
       yield { type: "exit", code: 0 };
       return;
     }
-    const { env } = await getHostEnvironment();
+    // Git searches upwards for a repository. Above this computer's folder it would find the owner's
+    // own one, for example a home folder kept in Git, and a bot's commit would land there.
+    const env = {
+      ...(await getHostEnvironment()).env,
+      GIT_CEILING_DIRECTORIES: path.dirname(box.home),
+    };
     if (request.hostIntegration) {
       if (cwd !== request.cwd)
         throw new Error("The command's working directory changed. Review it again.");
