@@ -12,6 +12,14 @@ export function actionMessage(error: unknown, fallback: string): string {
   return message === HERMES_CONTEXT_LIMIT_MESSAGE ? i18n._(HERMES_CONTEXT_LIMIT_MESSAGE) : message;
 }
 
+/** The server looked at the request and said no, so sending the same one again cannot help. */
+export function wasRefused(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    (error.code === "CONFLICT" || error.code === "PRECONDITION_FAILED")
+  );
+}
+
 /**
  * Like `actionMessage`, for calls that can also fail in the app itself, such as a microphone or a
  * file: that error's own sentence stays. A lost connection gives the fallback instead of the

@@ -1,8 +1,9 @@
 import type { Bot, ComparisonParticipant, ComparisonStart } from "@ardurbot/contracts";
 import { inferAttachmentMimeType } from "@ardurbot/core";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from "@ardurbot/ui-web";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { actionMessage, wasRefused } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ComparePanel, ComparisonPin } from "./ComparePanel";
 
@@ -26,6 +27,7 @@ export function CompareStart({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
+  const { t } = useLingui();
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
@@ -41,7 +43,7 @@ export function CompareStart({
   const [comparisonId, setComparisonId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<"load" | "start" | null>(null);
+  const [error, setError] = useState<"load" | { reason: string } | null>(null);
   // Every opening starts from this bot and a fresh list of the space's bots.
   useEffect(() => {
     if (!open) return;
@@ -76,8 +78,16 @@ export function CompareStart({
     setError(null);
     try {
       await fn();
-    } catch {
-      setError("start");
+    } catch (failure) {
+      // After any other error the comparison may have started, so the same request stays: sending
+      // it again cannot start a second one.
+      if (wasRefused(failure)) {
+        setPreview(null);
+        setRequest(null);
+      }
+      setError({
+        reason: actionMessage(failure, t`Could not start comparison; review the models and retry.`),
+      });
     } finally {
       setBusy(false);
     }
@@ -159,9 +169,7 @@ export function CompareStart({
               <Trans>Could not start comparison; retry.</Trans>
             </p>
           ) : error ? (
-            <p role="alert">
-              <Trans>Could not start comparison; review the models and retry.</Trans>
-            </p>
+            <p role="alert">{error.reason}</p>
           ) : null}
           <Button
             disabled={busy || loading || error === "load" || selected.length < 2}

@@ -15,6 +15,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useState } from "react";
 import { AskCard } from "../components/AskCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
+import { actionMessage, wasRefused } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 
 /** While answers are still arriving, someone is watching this window. */
@@ -69,8 +70,9 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
     setError("");
     try {
       await fn();
-    } catch {
-      setError(t`Could not update comparison; retry.`);
+    } catch (failure) {
+      if (wasRefused(failure)) setMergePreview(null);
+      setError(actionMessage(failure, t`Could not update comparison; retry.`));
     } finally {
       setBusy(false);
     }
