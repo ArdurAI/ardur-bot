@@ -110,8 +110,17 @@ request numbers are in brackets.
   (#506).
 - In a phone-size window, the Team page shows the task you accept, the IDE shows full file names,
   and the message box no longer covers the settings of a bot or group (#507).
-- "Create new Group" and "Create new Space" stay visible in the "+" menu when there are many bots
-  (#508).
+- "Create new Group" and "Create new Space" stay visible in the "+" menu when there are many bots,
+  and the menu works with the arrow keys and Enter (#508).
+- Small grey, green, yellow and red text is strong enough to read in light and dark (#509).
+- A bot that has used its browser can move to another computer. Before, large files that the browser
+  downloads for itself stopped the move. Cookies and sign-ins move along (#510).
+- On a tablet or in a narrow window, the settings of a bot lie over the chat instead of squeezing it
+  into a thin strip. "Open screen" is visible on touch screens (#511).
+- The app no longer stops loading after several page visits in one tab on a server without https
+  (#512).
+- If a computer stops answering while a bot moves to it, the message says so and says what to do
+  (#513).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
 - The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
   (#503).
