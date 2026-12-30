@@ -5418,6 +5418,10 @@ msgstr "Jev needs a TypeSafe API key."
 msgid "Jira project keys"
 msgstr "Jira project keys"
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Join"
+msgstr "Join"
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Jump host"
 msgstr "Jump host"
@@ -6781,6 +6785,10 @@ msgstr "Not in the plugin catalog"
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "Not initialized"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Not joined"
+msgstr "Not joined"
 
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Not measured"

@@ -369,6 +369,24 @@ describeMessaging("messaging surface journeys", () => {
       const member = await prisma.messagingChannelMember.findUnique({
         where: { channelId_address: { channelId: channel.id, address: owner } },
       });
+      return member?.status === "declined";
+    });
+
+    // Removed from the group, then added back: only that asks again.
+    const removed = await app.request(
+      emulator.buildInboundRequest({
+        fromNumber: stranger,
+        content: "without the owner",
+        groupId,
+        participants: [stranger, emulator.phoneNumber],
+        handle: `leave-removed-${stamp}`,
+      }),
+    );
+    expect(removed.status).toBe(200);
+    await waitForDatabase(async () => {
+      const member = await prisma.messagingChannelMember.findUnique({
+        where: { channelId_address: { channelId: channel.id, address: owner } },
+      });
       return member?.status === "left";
     });
 

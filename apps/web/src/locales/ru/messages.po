@@ -5418,6 +5418,10 @@ msgstr ""
 msgid "Jira project keys"
 msgstr ""
 
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Join"
+msgstr ""
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Jump host"
 msgstr ""
@@ -6781,6 +6785,10 @@ msgstr "Нет в каталоге плагинов"
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "Не инициализировано"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Not joined"
+msgstr ""
 
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Not measured"

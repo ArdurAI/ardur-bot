@@ -6058,11 +6058,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 include: { channel: { include: { members: ACTIVE_CHANNEL_MEMBERS } } },
               })
             : null;
-          if (membership?.status !== "invited") {
+          // Somebody who said no, or left with their agent, is still in the group and can join later.
+          const canAnswer =
+            membership?.status === "invited" || (input.accept && membership?.status === "declined");
+          if (!membership || !canAnswer) {
             throw new ORPCError("NOT_FOUND");
           }
           const { count } = await deps.prisma.messagingChannelMember.updateMany({
-            where: { id: membership.id, status: "invited" },
+            where: { id: membership.id, status: membership.status },
             data: { status: input.accept ? "approved" : "declined" },
           });
           if (count === 0) {
@@ -6087,9 +6090,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               })
             : null;
           if (!membership) throw new ORPCError("NOT_FOUND");
-          await deps.prisma.messagingChannelMember.update({
-            where: { id: membership.id },
-            data: { status: "left" },
+          // "left" means no longer in the group. The person is still there; only the agent goes.
+          await deps.prisma.messagingChannelMember.updateMany({
+            where: { id: membership.id, status: { in: ["invited", "approved"] } },
+            data: { status: "declined" },
           });
           return { ok: true as const };
         }),

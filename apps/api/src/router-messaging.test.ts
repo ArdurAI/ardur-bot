@@ -494,10 +494,33 @@ describe("messaging.channels", () => {
     const response = await call(handler, actor, "messaging/channels/leave", {
       membershipId: "cm-1",
     });
-    expect(prisma.messagingChannelMember.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: "left" } }),
-    );
+    expect(prisma.messagingChannelMember.updateMany).toHaveBeenCalledWith({
+      where: { id: "cm-1", status: { in: ["invited", "approved"] } },
+      data: { status: "declined" },
+    });
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
+  });
+
+  it.each([
+    { status: "declined", joins: true },
+    // No longer in the group, so there is nothing to join.
+    { status: "left", joins: false },
+  ])("lets the owner join later when the membership is $status: $joins", async (test) => {
+    const { handler, actor, prisma } = messagingDeps({
+      membership: {
+        id: "cm-1",
+        channelId: "ch-1",
+        identityId: "mi-1",
+        status: test.status,
+        channel: { id: "ch-1", provider: "sendblue", name: "Family", members: [] },
+      },
+    });
+    const response = await call(handler, actor, "messaging/channels/respond", {
+      membershipId: "cm-1",
+      accept: true,
+    });
+    expect(response.status === 200).toBe(test.joins);
+    expect(prisma.messagingChannelMember.updateMany).toHaveBeenCalledTimes(test.joins ? 1 : 0);
   });
 
   it("answers the named membership when one user has two chat apps in a group", async () => {
