@@ -211,6 +211,25 @@ it("reveals chat pairing only when requested and shares the device list", async 
   expect(container.textContent).toContain("private message");
 });
 
+it("says where the token of a new chat bot comes from", async () => {
+  api.installations.mockResolvedValue([]);
+  await act(async () => root.render(<DevicesSettings owner />));
+  await click("Pair a chat account");
+  expect(container.textContent).toContain("create a new bot with @BotFather");
+  const service = container.querySelector<HTMLSelectElement>('[aria-label="Chat service"]')!;
+  for (const [provider, hint] of [
+    ["discord", "Message Content intent"],
+    ["slack", "connections:write"],
+  ] as const) {
+    await act(async () => {
+      service.value = provider;
+      service.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.textContent).toContain(hint);
+    expect(container.textContent).not.toContain("@BotFather");
+  }
+});
+
 it("says why a chat bot could not be connected", async () => {
   api.installations.mockResolvedValue([]);
   api.configure.mockRejectedValue(
