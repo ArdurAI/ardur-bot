@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { COMMAND_OUTPUT_LIMIT, COMMAND_TRUNCATED } from "@ardurbot/core";
@@ -83,3 +83,45 @@ it("gives a command no input to wait for and does not run the person's .bashrc",
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("returns the result of a command that leaves a program running in the background", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "command-background-")));
+  const file = path.join(root, "alive");
+  try {
+    const sandbox = new DesktopSandboxProvider({ root: path.join(root, "data") });
+    const context = {
+      operationId: "operation-1",
+      traceId: "trace-1",
+      spaceId: "space-1",
+      userId: "user-1",
+      signal: new AbortController().signal,
+    };
+    const computer = await sandbox.provision({ botId: "bot-1", homePath: "unused" }, context);
+    const events = [];
+    const started = Date.now();
+    for await (const event of sandbox.execute(
+      computer,
+      {
+        argv: [
+          "bash",
+          "-c",
+          `(sleep 3; echo still-talking && echo yes > '${file}'; exit) & echo started`,
+        ],
+        timeoutMs: 10_000,
+      },
+      context,
+    ))
+      events.push(event);
+    expect(Date.now() - started).toBeLessThan(2_800);
+    expect(events).toEqual([
+      { type: "stdout", data: "started\n" },
+      { type: "exit", code: 0 },
+    ]);
+    // The program goes on, also after it has written another line.
+    await vi.waitFor(async () => expect(await readFile(file, "utf8")).toBe("yes\n"), {
+      timeout: 5_000,
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 15_000);

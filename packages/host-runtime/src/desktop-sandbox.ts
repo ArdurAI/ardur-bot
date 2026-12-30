@@ -14,6 +14,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
+import type { Socket } from "node:net";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type {
@@ -1060,6 +1061,9 @@ function resolveExecuteCwd(requestCwd: string | undefined, home: string) {
   return path.resolve(home, requestCwd);
 }
 
+/** How long the output of a finished command may stay open before its result is returned. */
+const BACKGROUND_OUTPUT_GRACE_MS = 1_000;
+
 function runCommand(
   argv: string[],
   cwd: string,
@@ -1099,9 +1103,11 @@ function runCommand(
     const stderr = createBoundedCommandOutput();
     const errDecoder = new StringDecoder("utf8");
     let settled = false;
+    let background: ReturnType<typeof setTimeout> | undefined;
     const finish = (result: { stdout: string; stderr: string; code: number }) => {
       if (settled) return;
       settled = true;
+      clearTimeout(background);
       clearTimeout(timeout);
       signal.removeEventListener("abort", abort);
       resolve(result);
@@ -1130,12 +1136,29 @@ function runCommand(
     child.on("error", (error) => {
       finish(notRun(error));
     });
-    child.on("close", (code, signal) => {
+    const ended = (code: number | null, signal: NodeJS.Signals | null) => {
+      clearTimeout(background);
+      if (settled) return;
       stdout.push(outDecoder.end());
       stderr.push(errDecoder.end());
       if (code === null)
         stderr.push(`Command stopped before completion (${signal ?? "unknown exit"}).`);
       finish({ stdout: stdout.value(), stderr: stderr.value(), code: code ?? 1 });
+    };
+    child.on("close", ended);
+    // A program that the command left in the background, such as a web server, keeps the output
+    // open. The command itself is over, so its result does not wait for that program.
+    child.on("exit", (code, signal) => {
+      clearTimeout(timeout);
+      background = setTimeout(() => {
+        ended(code, signal);
+        // Keep reading, or the program would stop at its next line of output.
+        for (const output of [child.stdout, child.stderr]) {
+          output?.removeAllListeners("data");
+          output?.resume();
+          (output as Socket | null)?.unref?.();
+        }
+      }, BACKGROUND_OUTPUT_GRACE_MS);
     });
     if (signal.aborted) abort();
   });
