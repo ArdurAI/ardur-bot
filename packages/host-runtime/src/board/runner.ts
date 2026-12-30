@@ -106,6 +106,8 @@ function boardErrorFromOutput(stdout: string) {
   }
   return "";
 }
+/** Not a word inside an item's code or the board's prefix, such as "home-lock-2". */
+const BUSY = /(?<![\w-])(?:lock|locked|busy)(?![\w-])|another process|\bin use\b/i;
 function boardFailureDetail(stderr: string) {
   let detail = "";
   for (const line of stderr.split(/\r?\n/)) {
@@ -277,7 +279,7 @@ export class BoardRunner {
               const code =
                 error.killed || error.name === "AbortError"
                   ? "timeout"
-                  : /\block|another process|\bin use\b|\bbusy\b/i.test(`${stderr}\n${reported}`)
+                  : BUSY.test(`${stderr}\n${reported}`)
                     ? "busy"
                     : /dolt.*(?:not found|not installed|executable)/i.test(stderr)
                       ? "dolt_missing"

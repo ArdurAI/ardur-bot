@@ -362,6 +362,8 @@ it.each([
   'resolving ID nope: no issue found matching "nope"',
   "cannot add self-dependency: board-a cannot depend on itself",
   "cannot close board-a: blocked by board-b",
+  "cannot close home-lock-2: blocked by home-lock-3",
+  'resolving ID busy-1: no issue found matching "busy-1"',
 ])("reports an error that Beads prints as JSON: %s", async (error) => {
   const f = await fixture({ BOARD_FIXTURE_ERROR: error });
   await expect(f.command(["close", "board-a"])).rejects.toMatchObject({
