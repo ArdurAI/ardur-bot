@@ -176,7 +176,7 @@ start=int(sys.argv[2]) if len(sys.argv)>2 else -1
 skip_dirs=set(json.loads(${JSON.stringify(JSON.stringify([...skippedBrowserProfileDirectories]))}))
 skip_files=set(json.loads(${JSON.stringify(JSON.stringify([...skippedBrowserProfileFiles]))}))
 seen=0; count=0; total=0; full=False
-with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.USTAR_FORMAT) as archive:
+with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.GNU_FORMAT) as archive:
  def walk(parent,prefix):
   global seen,count,total,full
   for name in sorted(os.listdir(parent)):
@@ -197,6 +197,8 @@ with tarfile.open(fileobj=sys.stdout.buffer,mode='w|',format=tarfile.USTAR_FORMA
      actual=os.fstat(stream.fileno())
      if not stat.S_ISREG(actual.st_mode) or actual.st_size>16*1024*1024: raise ValueError('File exceeds limit')
      need=512+((actual.st_size+511)//512)*512
+     length=len(os.fsencode(rel))
+     if length>100: need+=512+((length+512)//512)*512
      if start>=0 and count>0 and (total+need>48*1024*1024 or count>=9000): full=True; return
      entry=tarfile.TarInfo(rel); entry.size=actual.st_size; entry.mode=0o755 if actual.st_mode & 0o111 else 0o644
      archive.addfile(entry,stream); count+=1; total+=need
