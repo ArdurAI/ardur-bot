@@ -59,6 +59,68 @@ export async function getOwnedBot(
 /** Newest messages loaded for sidebar preview; enough to skip a short peer-run tail. */
 const SIDEBAR_PREVIEW_MESSAGE_WINDOW = 16;
 
+type ListedMessage = {
+  seq: number;
+  runId: string | null;
+  blocks: unknown;
+  origin: string;
+  createdAt: Date;
+};
+
+/**
+ * What a list shows for each bot: the text and time of the newest message its owner can see.
+ * Traffic between bots does not count. Every list uses this, so a bot looks the same in all of
+ * them. The runs of the messages already loaded are looked up once for all bots.
+ */
+async function newestVisibleMessages(
+  prisma: PrismaClient,
+  bots: Array<{ thread: { id: string; messages: ListedMessage[] } | null }>,
+) {
+  const peerRunIds = new Set<string>();
+  // Remembers ordinary runs too, so none is looked up twice.
+  const checkedRunIds = new Set<string>();
+  const checkRuns = async (messages: ListedMessage[]) => {
+    const runIds = [
+      ...new Set(messages.flatMap((message) => (message.runId ? [message.runId] : []))),
+    ].filter((runId) => !checkedRunIds.has(runId));
+    if (!runIds.length) return;
+    const peers = await prisma.run.findMany({
+      where: { id: { in: runIds }, trigger: "bot_message" },
+      select: { id: true },
+    });
+    for (const run of peers) peerRunIds.add(run.id);
+    for (const runId of runIds) checkedRunIds.add(runId);
+  };
+  await checkRuns(bots.flatMap((bot) => bot.thread?.messages ?? []));
+  return async (bot: (typeof bots)[number]) => {
+    let messages = bot.thread?.messages ?? [];
+    let preview = "";
+    let lastMessageAt: Date | null = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await checkRuns(messages);
+      const visible = userVisibleMessages(
+        messages.map((message) => ({
+          ...message,
+          blocks: message.blocks as MessageBlock[],
+          runId: message.runId ?? undefined,
+        })),
+        { knownPeerRunIds: peerRunIds, includeDelegatedReplyText: false },
+      );
+      preview = previewFromMessage(visible[0]);
+      lastMessageAt ??= visible[0]?.createdAt ?? null;
+      const oldest = messages.at(-1);
+      if (preview || !oldest || !bot.thread || attempt === 4) break;
+      messages = await prisma.message.findMany({
+        where: { threadId: bot.thread.id, seq: { lt: oldest.seq } },
+        orderBy: { seq: "desc" },
+        take: SIDEBAR_PREVIEW_MESSAGE_WINDOW,
+      });
+      if (messages.length === 0) break;
+    }
+    return { preview, lastMessageAt };
+  };
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
 }
@@ -109,6 +171,7 @@ function mapBot(
   preview = "",
   status = "idle",
   groupModelOverrideCount = 0,
+  lastMessageAt?: Date | null,
 ): Bot {
   if (!bot.thread) {
     throw new IsolationError("Bot is missing its thread");
@@ -131,6 +194,7 @@ function mapBot(
     memoryScope: bot.memoryScope as "isolated" | "shared" | null,
     threadId: bot.thread.id,
     preview,
+    lastMessageAt: lastMessageAt === undefined ? undefined : (lastMessageAt?.toISOString() ?? null),
     status,
     computerMode: bot.computer ? parseComputerMode(bot.computer.scope) : "team",
     createdAt: bot.createdAt.toISOString(),
@@ -206,11 +270,12 @@ export function createRepos(
         parentBotId: true,
         thread: {
           select: {
+            id: true,
             unread: true,
             messages: {
               orderBy: { seq: "desc" },
-              take: 1,
-              select: { blocks: true, origin: true },
+              take: SIDEBAR_PREVIEW_MESSAGE_WINDOW,
+              select: { seq: true, runId: true, blocks: true, origin: true, createdAt: true },
             },
           },
         },
@@ -218,24 +283,29 @@ export function createRepos(
       },
       orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
     });
-    return bots.map((bot) => {
-      if (!bot.thread) throw new IsolationError("Bot is missing its thread");
-      return {
-        id: bot.id,
-        spaceId: bot.spaceId,
-        name: bot.name,
-        title: bot.title,
-        color: bot.color,
-        notifyOnFinish: bot.notifyOnFinish,
-        pinned: bot.pinned,
-        sectionId: bot.sectionId,
-        unread: bot.thread.unread,
-        parentBotId: bot.parentBotId,
-        preview: previewFromMessage(bot.thread.messages[0]),
-        status: bot.runs[0]?.status ?? "idle",
-        updatedAt: bot.updatedAt.toISOString(),
-      };
-    });
+    const newest = await newestVisibleMessages(prisma, bots);
+    return Promise.all(
+      bots.map(async (bot) => {
+        if (!bot.thread) throw new IsolationError("Bot is missing its thread");
+        const { preview, lastMessageAt } = await newest(bot);
+        return {
+          id: bot.id,
+          spaceId: bot.spaceId,
+          name: bot.name,
+          title: bot.title,
+          color: bot.color,
+          notifyOnFinish: bot.notifyOnFinish,
+          pinned: bot.pinned,
+          sectionId: bot.sectionId,
+          unread: bot.thread.unread,
+          parentBotId: bot.parentBotId,
+          preview,
+          lastMessageAt: lastMessageAt?.toISOString() ?? null,
+          status: bot.runs[0]?.status ?? "idle",
+          updatedAt: bot.updatedAt.toISOString(),
+        };
+      }),
+    );
   }
 
   return {
@@ -366,22 +436,7 @@ export function createRepos(
         },
         orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
       });
-      const candidateRunIds = [
-        ...new Set(
-          bots.flatMap((bot) =>
-            (bot.thread?.messages ?? []).flatMap((message) =>
-              message.runId ? [message.runId] : [],
-            ),
-          ),
-        ),
-      ];
-      const peerRuns = candidateRunIds.length
-        ? await prisma.run.findMany({
-            where: { id: { in: candidateRunIds }, trigger: "bot_message" },
-            select: { id: true },
-          })
-        : [];
-      const peerRunIds = new Set(peerRuns.map((run) => run.id));
+      const newest = await newestVisibleMessages(prisma, bots);
       const groupedOverrides =
         bots.length && prisma.chatGroupMember?.groupBy
           ? await prisma.chatGroupMember.groupBy({
@@ -395,48 +450,15 @@ export function createRepos(
             })
           : [];
       const overrideCounts = new Map(groupedOverrides.map((row) => [row.botId, row._count._all]));
-      // Cache negative results too; ordinary runs were already checked in the batch above.
-      const checkedRunIds = new Set(candidateRunIds);
       return Promise.all(
         bots.map(async (bot) => {
-          let messages = bot.thread?.messages ?? [];
-          let preview = "";
-          for (let attempt = 0; attempt < 5; attempt++) {
-            const windowRunIds = [
-              ...new Set(messages.flatMap((message) => (message.runId ? [message.runId] : []))),
-            ].filter((runId) => !checkedRunIds.has(runId));
-            if (windowRunIds.length > 0) {
-              const morePeers = await prisma.run.findMany({
-                where: { id: { in: windowRunIds }, trigger: "bot_message" },
-                select: { id: true },
-              });
-              for (const run of morePeers) peerRunIds.add(run.id);
-              for (const runId of windowRunIds) checkedRunIds.add(runId);
-            }
-            const visible = userVisibleMessages(
-              messages.map((message) => ({
-                ...message,
-                blocks: message.blocks as MessageBlock[],
-                runId: message.runId ?? undefined,
-              })),
-              { knownPeerRunIds: peerRunIds, includeDelegatedReplyText: false },
-            );
-            preview = previewFromMessage(visible[0]);
-            if (preview || messages.length === 0 || !bot.thread || attempt === 4) break;
-            const oldest = messages[messages.length - 1];
-            if (!oldest) break;
-            messages = await prisma.message.findMany({
-              where: { threadId: bot.thread.id, seq: { lt: oldest.seq } },
-              orderBy: { seq: "desc" },
-              take: SIDEBAR_PREVIEW_MESSAGE_WINDOW,
-            });
-            if (messages.length === 0) break;
-          }
+          const { preview, lastMessageAt } = await newest(bot);
           return mapBot(
             bot,
             preview,
             bot.runs[0]?.status ?? "idle",
             overrideCounts.get(bot.id) ?? 0,
+            lastMessageAt,
           );
         }),
       );

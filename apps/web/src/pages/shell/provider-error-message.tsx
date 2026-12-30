@@ -10,6 +10,7 @@ import {
   FailureCategoryIdSchema,
   failureCategory,
   failureCategoryFromText,
+  MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimeNames,
 } from "@ardurbot/contracts";
@@ -88,6 +89,28 @@ export function ProviderErrorMessage({
         {onRetry ? (
           <Button variant="link" size="xs" onClick={onRetry}>
             <Trans>Retry</Trans>
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+  if (text === MODEL_UNREACHABLE_MESSAGE) {
+    return (
+      <>
+        <span className="min-w-0 flex-1">
+          <Trans>
+            Could not reach the model. Check your internet connection, or start the model if it runs
+            on your own computer. Then retry.
+          </Trans>
+        </span>
+        {onRetry ? (
+          <Button variant="link" size="xs" onClick={onRetry}>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
+        {onChangeModel ? (
+          <Button variant="link" size="xs" onClick={onChangeModel}>
+            <Trans>Change model</Trans>
           </Button>
         ) : null}
       </>

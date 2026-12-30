@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ changes: vi.fn() }));
 vi.mock("../../lib/rpc", () => ({ rpc: { ide: api } }));
 vi.mock("@ardurbot/ui-web", () => ({ Button: "button" }));
-vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({}) }));
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
+}));
 
-import { useChanges } from "./changes";
+import { Changes, useChanges } from "./changes";
 
 const change = (id: string): IdeChange => ({
   id,
@@ -50,6 +52,33 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 describe("Changes refresh", () => {
+  it("says that there is nothing only after the list was read", async () => {
+    function List() {
+      const { items, more, loaded } = useChanges("root", true, onError, onFilesChanged);
+      return (
+        <Changes items={items} more={more} loaded={loaded} onOpen={vi.fn()} onError={onError} />
+      );
+    }
+    let resolve!: (page: { items: IdeChange[]; nextCursor: null }) => void;
+    api.changes.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    await act(async () => renderer.render(<List />));
+    expect(host.textContent).toBe("");
+    await act(async () => resolve({ items: [], nextCursor: null }));
+    expect(host.textContent).toBe("No changes to show");
+    api.changes.mockResolvedValueOnce({ items: [change("first")], nextCursor: null });
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(host.textContent).toBe("first.txt");
+  });
+  it("does not call a list empty that could not be read", async () => {
+    api.changes.mockRejectedValue(new Error("offline"));
+    await render();
+    expect(result.loaded).toBe(false);
+  });
   it.each([null, "older-cursor"])(
     "keeps a missing interval reachable after a disjoint head replaces exhausted cursor %s",
     async (oldCursor) => {

@@ -38,7 +38,7 @@ type GroupRecord = {
   thread: {
     id: string;
     unread: boolean;
-    messages: Array<{ blocks: unknown }>;
+    messages: Array<{ blocks: unknown; createdAt: Date }>;
   } | null;
   members: Array<{
     id?: string;
@@ -65,7 +65,7 @@ type SpaceGroupRecord = Pick<
 > & {
   thread: {
     unread: boolean;
-    messages: Array<{ blocks: unknown }>;
+    messages: Array<{ blocks: unknown; createdAt: Date }>;
   } | null;
 };
 
@@ -120,6 +120,7 @@ function mapGroup(group: GroupRecord): Group {
     members: mapGroupMembers(group.members),
     threadId: group.thread.id,
     preview,
+    lastMessageAt: group.thread.messages[0]?.createdAt.toISOString() ?? null,
     unread: group.thread.unread,
     roomPolicy: parseRoomPolicy(group.policy),
     updatedAt: group.updatedAt.toISOString(),
@@ -137,6 +138,7 @@ function mapSpaceGroup(group: SpaceGroupRecord): SpaceGroup {
     sectionId: group.sectionId,
     members: mapGroupMembers(group.members),
     preview: previewFromBlocks(group.thread.messages[0]?.blocks),
+    lastMessageAt: group.thread.messages[0]?.createdAt.toISOString() ?? null,
     unread: group.thread.unread,
     updatedAt: group.updatedAt.toISOString(),
   };
@@ -289,7 +291,7 @@ export function createGroupRepos(prisma: PrismaClient) {
             messages: {
               orderBy: { seq: "desc" },
               take: 1,
-              select: { blocks: true },
+              select: { blocks: true, createdAt: true },
             },
           },
         },

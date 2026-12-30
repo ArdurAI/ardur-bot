@@ -626,6 +626,53 @@ describe("registered local file tools through the executor", () => {
   );
 });
 
+it("tells the bot what is really at a path a file tool cannot use", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "executor-file-answers-")));
+  try {
+    const desktop = new DesktopSandboxProvider({ root });
+    vi.spyOn(desktop, "environmentNote").mockResolvedValue("");
+    const own = await desktop.provision(
+      { botId: "bot-1", homePath: "" },
+      {
+        operationId: "files",
+        traceId: "files",
+        spaceId: "space-1",
+        userId: "user-1",
+        signal: new AbortController().signal,
+      },
+    );
+    await mkdir(path.join(own.providerRef, "tea"));
+    await writeFile(path.join(own.providerRef, "tea", "green.txt"), "green");
+    const f = fixture("file-answers", undefined, desktop);
+    f.computer.providerRef = own.providerRef;
+    vi.mocked(provisionComputer).mockResolvedValueOnce(own);
+    f.setCalls([
+      { name: "read_file", args: { path: "tea" }, executionId: "read-folder" },
+      { name: "read_file", args: { path: "tea/black.txt" }, executionId: "read-missing" },
+      { name: "read_file", args: { path: "coffee/a/b.txt" }, executionId: "read-no-folder" },
+      { name: "list_files", args: { path: "coffee" }, executionId: "list-missing" },
+      { name: "list_files", args: { path: "tea/green.txt" }, executionId: "list-file" },
+      { name: "write_file", args: { path: "tea", content: "x" }, executionId: "write-folder" },
+      { name: "read_file", args: { path: "tea/green.txt" }, executionId: "read" },
+    ]);
+    await f.run();
+    expect(f.results).toEqual([
+      { error: "tea is a folder, not a file. Use list_files to see what is in it." },
+      { error: "There is no file at tea/black.txt. If it is a link, use the path it leads to." },
+      { error: "There is no file at coffee/a/b.txt. If it is a link, use the path it leads to." },
+      { error: "There is no folder at coffee. If it is a link, use the path it leads to." },
+      { error: "tea/green.txt is a file, not a folder." },
+      { error: "tea is a folder, not a file." },
+      { path: "tea/green.txt", content: "green" },
+    ]);
+    // Nothing in the answers shows where the bot's folder is on the person's disk.
+    expect(JSON.stringify(f.results)).not.toContain(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  }
+});
+
 it("does not access evidence storage or count gaps without an injected recorder", async () => {
   const f = fixture();
   f.setCalls([{ name: "shell", args: { command: "fixture command" }, executionId: "call-1" }]);

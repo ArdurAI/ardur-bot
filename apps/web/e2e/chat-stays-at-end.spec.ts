@@ -30,6 +30,14 @@ test("keeps the latest message in view after a click, a new panel and a smaller 
   // A click between the messages must not lose the end of the chat.
   const box = (await transcript.boundingBox())!;
   await page.mouse.click(box.x + 6, box.y + box.height / 2);
+  // Neither must an answer that arrives while the button is down.
+  await composer.fill(`Slow kettle ${"and a long line about tea ".repeat(30)}`);
+  await composer.press("Enter");
+  await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
+  await page.mouse.down();
+  await expect(transcript).toContainText("handled: Slow kettle", { timeout: 60_000 });
+  await page.mouse.up();
+  await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
   await page.setViewportSize({ width: 1280, height: 480 });
   await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
   await page.setViewportSize({ width: 1280, height: 600 });

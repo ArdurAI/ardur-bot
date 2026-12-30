@@ -32,13 +32,24 @@ export function transcriptPress(
 ) {
   const { scrollTop, scrollHeight, clientWidth, clientHeight } = element;
   const atEnd = scrollHeight - scrollTop - clientHeight < 3;
-  return { scrollTop, scrollHeight, clientWidth, following: following || atEnd };
+  return {
+    scrollTop,
+    scrollHeight,
+    clientWidth,
+    following: following || atEnd,
+    /** Whether the messages grew since then. */
+    grewMeanwhile: false,
+    /** Whether the button is up again. What grows from then on may be what the click opened. */
+    released: false,
+  };
 }
 
 /**
  * A press pauses follow-to-end, because it can be the start of a drag. A plain click gives it
  * back, unless it opened something long that the reader now wants to look at. A press that
- * selected text does not, because the next message would move that text away.
+ * selected text does not, because the next message would move that text away. An answer that
+ * arrives during the press is not something the reader opened: `useTranscriptFollowSnap` takes
+ * its height out of the comparison.
  */
 export function transcriptFollowsAfterPress(
   press: ReturnType<typeof transcriptPress>,
@@ -48,7 +59,8 @@ export function transcriptFollowsAfterPress(
   return (
     press.following &&
     !selectedText &&
-    element.scrollTop === press.scrollTop &&
+    // The browser itself moves the position down when something above it grows.
+    element.scrollTop >= press.scrollTop &&
     (element.clientWidth !== press.clientWidth || element.scrollHeight - press.scrollHeight < 80)
   );
 }
@@ -78,6 +90,7 @@ export function useTranscriptFollowSnap({
   scrollRef,
   size,
   sends,
+  press,
 }: {
   messages: unknown;
   running: boolean;
@@ -88,11 +101,19 @@ export function useTranscriptFollowSnap({
   /** The size that the last scroll position belongs to. */
   size: { current: string | null };
   sends: number;
+  /** The last press on the transcript, which pauses following until it is over. */
+  press: { readonly current: ReturnType<typeof transcriptPress> | null };
 }): void {
   const seenSends = useRef(sends);
   useLayoutEffect(() => {
     if (transcriptSnapFollows(following.current, quoteOpen)) snapToEnd();
   }, [messages, running, quoteOpen, following, snapToEnd]);
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    if (!press.current || press.current.released || !element) return;
+    press.current.grewMeanwhile ||= element.scrollHeight > press.current.scrollHeight;
+    press.current.scrollHeight = element.scrollHeight;
+  }, [messages, running, press, scrollRef]);
   useLayoutEffect(() => {
     if (seenSends.current === sends) return;
     seenSends.current = sends;

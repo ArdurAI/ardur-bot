@@ -409,6 +409,9 @@ export class DesktopSandboxProvider implements SandboxProvider {
         listEntry(entry).catch((error: unknown) => {
           // A protected folder is left out. The rest of the owner's folder stays usable.
           if (error instanceof ProtectedPathError) return undefined;
+          // One link that leads outside or nowhere, or a file that is gone by now, must not hide
+          // the rest of the folder. A Python environment always holds such a link.
+          if (hasErrorCode(error, "ENOENT") || entry.isSymbolicLink()) return undefined;
           throw error;
         }),
       ),

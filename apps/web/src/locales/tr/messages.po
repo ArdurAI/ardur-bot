@@ -3232,6 +3232,10 @@ msgstr "Yapılandırma önizlenemedi. Tekrar deneyin."
 msgid "Could not reach the local server. Start it and try again."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry."
+msgstr ""
+
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Could not reach the server"
@@ -6546,7 +6550,7 @@ msgstr ""
 msgid "No bots match"
 msgstr ""
 
-#: src/pages/workspace/WorkspaceChanges.tsx
+#: src/pages/ide/changes.tsx
 #: src/pages/workspace/WorkspaceGitChanges.tsx
 msgid "No changes to show"
 msgstr "Gösterilecek değişiklik yok"
@@ -9843,12 +9847,12 @@ msgstr "Bu bot"
 msgid "This bot may only use local models. Change its model or the space policy."
 msgstr ""
 
-#: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "Bu bot bir Linux masaüstünde değil, bu bilgisayarda çalışır. Kabuk ve dosyalar senin kullanıcı klasörünü kullanır."
-
 #: src/pages/shell/provider-error-message.tsx
 msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
+msgstr ""
+
+#: src/pages/Shell.tsx
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx

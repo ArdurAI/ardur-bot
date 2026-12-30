@@ -44,6 +44,7 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   canAddComposerFolder,
+  chatListTime,
   composerSkills,
   coordinationBlock,
   cronFromPreset,
@@ -92,6 +93,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Skeleton,
   SlidingPanel,
 } from "@ardurbot/ui-web";
 import { copyText } from "@ardurbot/ui-web/lib/copy-text";
@@ -3728,7 +3730,7 @@ export function ShellPage({
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="text-[11.5px] text-muted-foreground tabular-nums">
-                                  {formatRosterTime(item.chat.updatedAt)}
+                                  {formatRosterTime(chatListTime(item.chat))}
                                 </span>
                                 {item.chat.unread ? (
                                   <span
@@ -3943,11 +3945,7 @@ export function ShellPage({
             inert={mobileSidebarOpen}
             className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
           >
-            <Suspense
-              fallback={
-                <div className="m-4 h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-              }
-            >
+            <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
                 key={bootstrapMe?.spaceId}
                 navigation={
@@ -5482,10 +5480,10 @@ export function ShellPage({
             {terminalSurface.tabs}
             <div className="relative min-h-0 flex-1 bg-background">
               {terminalSurface.content ??
-                (computer?.capabilities?.graphical === false ? (
-                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
-                ) : computer?.runsOnHost === true ? (
+                (computer?.runsOnHost === true ? (
                   <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground" />
+                ) : computer?.capabilities?.graphical === false ? (
+                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
                 ) : computer?.state === "running" && embeddedScreenUrl ? (
                   <>
                     <iframe
@@ -5751,6 +5749,7 @@ const Transcript = memo(function Transcript({
     scrollRef,
     size: lastSize,
     sends,
+    press,
   });
 
   useLayoutEffect(() => {
@@ -5801,15 +5800,16 @@ const Transcript = memo(function Transcript({
         }}
         onPointerUp={() => {
           const released = press.current;
+          if (released) released.released = true;
           // After the click, so that whatever it opened is already there.
           window.requestAnimationFrame(() => {
             const element = scrollRef.current;
-            if (element && released && released === press.current)
-              following.current ||= transcriptFollowsAfterPress(
-                released,
-                element,
-                window.getSelection()?.isCollapsed === false,
-              );
+            if (!element || !released || released !== press.current) return;
+            const selectedText = window.getSelection()?.isCollapsed === false;
+            if (!transcriptFollowsAfterPress(released, element, selectedText)) return;
+            following.current = true;
+            // The answer that arrived during the press is still below the edge.
+            if (released.grewMeanwhile) snapToEnd();
           });
         }}
         onTouchStart={(event) => {
@@ -5819,6 +5819,8 @@ const Transcript = memo(function Transcript({
         }}
         onWheel={(event) => {
           if (event.deltaY < 0) {
+            // Moving up during a press is the reader's own wish, so its end follows nothing.
+            press.current = null;
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;
             following.current = false;
@@ -5844,6 +5846,7 @@ const Transcript = memo(function Transcript({
           } else if (!autoScrolling.current && !scrolledDown && !resized) {
             // Only a reader who moves up leaves the end. A panel that opens or a smaller window
             // moves the text too, and the follow hook goes back to the end after that.
+            press.current = null;
             following.current = false;
           }
         }}
@@ -5854,7 +5857,7 @@ const Transcript = memo(function Transcript({
             type="button"
             disabled={loadingOlder}
             onClick={() => void loadOlder()}
-            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground/75 disabled:opacity-50"
+            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground/75 disabled:opacity-50"
           >
             {loadingOlder ? t`Loading…` : t`Load earlier messages`}
           </button>
@@ -6106,7 +6109,7 @@ const QuoteSelectionButton = memo(function QuoteSelectionButton({
       onClick={onQuote}
       style={placement ? { top: placement.top, left: placement.left } : { visibility: "hidden" }}
       className={cn(
-        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-muted",
+        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-accent",
         placement?.above === false ? "translate-y-0" : "-translate-y-full",
       )}
     >
@@ -6370,7 +6373,10 @@ export const Composer = memo(function Composer({
   useEffect(() => {
     setMarkedMention(null);
     mentionPointer.current = null;
-  }, [mentionQuery]);
+    // The mark is on the first entry again, so the list must show it.
+    const list = document.getElementById(mentionListboxId);
+    if (list) list.scrollTop = 0;
+  }, [mentionQuery, mentionListboxId]);
 
   const activeMentionIndex = Math.max(
     0,
@@ -7680,7 +7686,8 @@ function DesktopKindEmptyState({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Trans>
-        This bot runs on this computer, not a Linux desktop. Shell and files use your home folder.
+        This bot works directly on the computer where Ardur runs, so it has no screen of its own to
+        show. Its work is under Files.
       </Trans>
     </div>
   );

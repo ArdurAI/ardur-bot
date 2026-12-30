@@ -13,6 +13,7 @@ import type { LocalModeDependencies } from "./local-mode.js";
 import { LocalModeController, migrationsDir } from "./local-mode.js";
 import type { EmbeddedPostgresBinaries, EmbeddedPostgresLike } from "./local-postgres.js";
 import {
+  countEnabledRoutines,
   loadEmbeddedPostgres,
   loopbackPortAvailable,
   MissingDatabaseBinariesError,
@@ -85,6 +86,21 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
          FROM _prisma_migrations`,
     );
     expect(rows[0]).toEqual({ unfinished: 0, steps: [1] });
+
+    // "Keep computer awake" counts the routines that can run.
+    expect(await countEnabledRoutines(url)).toBe(0);
+    await query(
+      url,
+      `SET session_replication_role = replica;
+       INSERT INTO bots (id, "spaceId", "userId", name, color, "updatedAt", "archivedAt")
+       VALUES ('bot', 's', 'u', 'Bot', 'red', now(), NULL),
+              ('old', 's', 'u', 'Old', 'red', now(), now());
+       INSERT INTO routines (id, "spaceId", "botId", "userId", name, prompt, crons, "updatedAt", active)
+       VALUES ('on', 's', 'bot', 'u', 'On', 'x', '{}', now(), true),
+              ('off', 's', 'bot', 'u', 'Off', 'x', '{}', now(), false),
+              ('gone', 's', 'old', 'u', 'Gone', 'x', '{}', now(), true)`,
+    );
+    expect(await countEnabledRoutines(url)).toBe(1);
   });
 
   it("offers a reset for a database made in a Windows code page, and the new one is UTF-8", {

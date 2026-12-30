@@ -80,6 +80,7 @@ describe("local mode start", () => {
       harness(root, {
         allocatePort: async () => 23456,
         portAvailable: async () => true,
+        countEnabledRoutines: async (url) => (new URL(url).pathname === "/ardurbot" ? 3 : 0),
         spawn: (command, args, options) => {
           spawned.push([command, ...args]);
           envs.push(options.env ?? {});
@@ -93,8 +94,10 @@ describe("local mode start", () => {
         },
       }),
     );
+    expect(await controller.enabledRoutines()).toBe(0);
     const state = await controller.start();
     expect(state.phase).toBe("ready");
+    expect(await controller.enabledRoutines()).toBe(3);
     // The database listens on loopback TCP only; no unix socket exists for a
     // sandboxed host command to connect to.
     expect(flags).toEqual([...EMBEDDED_POSTGRES_FLAGS]);

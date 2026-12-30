@@ -10,6 +10,11 @@ vi.mock("@lingui/react/macro", () => ({
 import { TakeControlButton } from "./take-control-button";
 
 const computer = (busyBotName: string | null) => ({ busyBotName }) as ComputerStatus;
+const without = (interactiveTerminal: boolean) =>
+  ({
+    ...computer(null),
+    capabilities: { graphical: false, interactiveTerminal },
+  }) as ComputerStatus;
 const run = (botId: string, status: Run["status"]) =>
   ({ id: `run-${botId}`, botId, status }) as Run;
 
@@ -27,6 +32,14 @@ it.each([
     true,
   ],
   ["offers Take control when no bot is working", computer(null), [], true],
+  ["hides Take control when there is nothing to control", without(false), [], false],
+  ["offers Take control for a terminal without a screen", without(true), [], true],
+  [
+    "offers Take control when the bot asks for a person",
+    { ...without(false), takeoverRequested: true },
+    [],
+    true,
+  ],
   [
     // In a group the thread's headline run can be another member's waiting takeover.
     "hides Take control while the open computer's bot works in a group",

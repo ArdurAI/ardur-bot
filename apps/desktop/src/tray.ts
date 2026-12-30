@@ -1,6 +1,7 @@
 import { app, Menu, nativeImage, Tray } from "electron";
 
-let lastHostConnected = false;
+/** Unset while the host service has no part: an app with its own services never uses it. */
+let lastHostConnected: boolean | undefined;
 const trayActions = new WeakMap<Tray, { show: () => void; quit: () => void }>();
 
 export function createDesktopTray(
@@ -42,15 +43,20 @@ export function staysRunning(platform: NodeJS.Platform, hasTray: boolean, keepRu
   return keepRunning && (platform === "darwin" || hasTray);
 }
 
-export function updateHostTray(tray: Tray | null, connected: boolean) {
+export function updateHostTray(tray: Tray | null, connected: boolean | undefined) {
   lastHostConnected = connected;
-  const state = {
-    label: connected ? "Host service: Connected" : "Host service: Not running",
-    enabled: false,
-  };
+  const state =
+    connected === undefined
+      ? []
+      : [
+          {
+            label: connected ? "Host service: Connected" : "Host service: Not running",
+            enabled: false,
+          },
+        ];
   if (process.platform === "darwin") {
     // Keep the dock status available when the optional menu bar item is hidden.
-    app?.dock?.setMenu(Menu.buildFromTemplate([state]));
+    app?.dock?.setMenu(Menu.buildFromTemplate(state));
   }
   if (!tray) return;
   const actions = trayActions.get(tray);
@@ -58,7 +64,7 @@ export function updateHostTray(tray: Tray | null, connected: boolean) {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Open Ardur", click: actions.show },
-      state,
+      ...state,
       { type: "separator" },
       { label: "Quit", click: actions.quit },
     ]),

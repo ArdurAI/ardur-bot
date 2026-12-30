@@ -21,7 +21,7 @@ import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import { ConfigureExtension } from "./ConfigureExtension";
 import { EmptyList, ListSection, LoadingList, PageError, RowMenu } from "./CustomizeControls";
-import { ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost } from "./native";
 
 export default function ExtensionsPage({
   navigate,
@@ -36,7 +36,7 @@ export default function ExtensionsPage({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogBusy, setCatalogBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
@@ -50,9 +50,9 @@ export default function ExtensionsPage({
         const items = await bridge.list(selectedSpaceId());
         if (!isActive()) return;
         setItems(items);
-        setFailed(false);
-      } catch {
-        if (isActive()) setFailed(true);
+        setFailed(null);
+      } catch (error) {
+        if (isActive()) setFailed({ message: customizationReason(error) });
       }
     },
     [bridge],
@@ -66,12 +66,12 @@ export default function ExtensionsPage({
   }, [refresh]);
   async function action(run: () => Promise<unknown>) {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await run();
       await refresh();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed({ message: customizationReason(error) });
     } finally {
       setBusy(false);
     }
@@ -122,7 +122,7 @@ export default function ExtensionsPage({
           </Button>
         </div>
       </div>
-      {failed ? <PageError retry={() => void refresh()} /> : null}
+      {failed ? <PageError message={failed.message} retry={() => void refresh()} /> : null}
       {items ? (
         <ListSection title={t`Installed on your computer`} count={items.length}>
           {items.length ? (

@@ -64,6 +64,7 @@ vi.mock("@ardurbot/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@ardurbot/ui-web", () => ({
+  Skeleton: (props: ComponentProps<"div">) => <div {...props} />,
   Popover: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PopoverTrigger: ({ children, ...props }: ComponentProps<"button">) => (
     <button {...props}>{children}</button>

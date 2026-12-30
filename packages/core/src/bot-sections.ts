@@ -63,3 +63,15 @@ export function reorderBotTo<T extends { id: string }>(
   reordered.splice(targetIndex, 0, source);
   return reordered;
 }
+
+/**
+ * The time a list shows next to a chat: when its newest message was written, and nothing for a
+ * chat without messages. `updatedAt` also moves when the list is reordered or a setting changes,
+ * so it stands in only for older servers, which do not send the message time.
+ */
+export function chatListTime(chat: {
+  lastMessageAt?: string | null;
+  updatedAt?: string;
+}): string | null {
+  return chat.lastMessageAt === undefined ? (chat.updatedAt ?? null) : chat.lastMessageAt;
+}

@@ -1,6 +1,15 @@
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -62,6 +71,7 @@ function processStub(code = 0) {
 async function fixture(opts: {
   guard?: { paths: string[]; ports: number[]; sockets: string[] };
   platform?: NodeJS.Platform;
+  restricted?: boolean;
 }) {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "host-guard-")));
   roots.push(root);
@@ -77,7 +87,7 @@ async function fixture(opts: {
   });
   const provider = new DesktopSandboxProvider({
     root,
-    restricted: true,
+    restricted: opts.restricted ?? true,
     hostRoots: [root],
     guard: opts.guard ?? {
       paths: [path.join(root, "control-plane")],
@@ -206,6 +216,36 @@ it.each(["darwin", "win32", "linux"] as const)(
     // A path that merely shares the prefix is not caught.
     await mkdir(path.join(root, "control-plane-notes"));
     expect(await provider.listFiles(folderComputer, "control-plane-notes", context)).toEqual([]);
+  },
+);
+
+it.skipIf(process.platform === "win32")(
+  "lists a folder that holds links it cannot follow",
+  async () => {
+    const { root, provider, computer } = await fixture({
+      platform: process.platform,
+      restricted: false,
+    });
+    const home = computer.providerRef;
+    await mkdir(path.join(home, "venv"));
+    await writeFile(path.join(home, "venv", "activate"), "tea");
+    await symlink("activate", path.join(home, "venv", "inside"));
+    await symlink("/usr/bin/env", path.join(home, "venv", "python3"));
+    await symlink("nowhere", path.join(home, "venv", "broken"));
+    await symlink("round", path.join(home, "venv", "round"));
+    const names = (await provider.listFiles(computer, "venv", context)).map((file) => file.path);
+    expect(names.sort()).toEqual(["venv/activate", "venv/inside"]);
+
+    // A link to a protected folder is left out like the folder itself, and still cannot be opened.
+    const folderComputer = { ...computer, id: "folder", botId: "folder", providerRef: root };
+    await mkdir(path.join(root, "links"));
+    await symlink(path.join(root, "control-plane"), path.join(root, "links", "secrets"));
+    await writeFile(path.join(root, "links", "tea.txt"), "tea");
+    const linked = await provider.listFiles(folderComputer, "links", context);
+    expect(linked.map((file) => file.path)).toEqual(["links/tea.txt"]);
+    await expect(provider.listFiles(folderComputer, "links/secrets", context)).rejects.toThrow(
+      "This path is protected by the host guardrail.",
+    );
   },
 );
 
