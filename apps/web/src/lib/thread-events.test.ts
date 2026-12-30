@@ -275,6 +275,35 @@ describe("thread event reduction", () => {
     );
   });
 
+  it("keeps a waiting card beside the run that starts or is sent after it", () => {
+    const waiting = { ...threadRun("run-hook"), status: "waiting_input" as const };
+    const beside: ThreadSnapshot = { ...snapshot([]), run: waiting };
+
+    const sent = applyThreadSendReceipt(beside, {
+      botId: "bot-1",
+      runId: "run-own",
+      taskId: "task-own",
+    });
+    expect(sent?.run).toMatchObject({ id: "run-own", status: "queued" });
+    expect(sent?.activeRuns?.map((run) => run.id)).toEqual(["run-own", "run-hook"]);
+
+    const started = reduceThreadSnapshot(
+      sent,
+      event({ type: "run.started", runId: "run-own", payload: { trigger: "user" } }),
+    );
+    expect(started?.run).toMatchObject({ id: "run-own", status: "running" });
+    expect(started?.activeRuns?.map((run) => [run.id, run.status])).toEqual([
+      ["run-own", "running"],
+      ["run-hook", "waiting_input"],
+    ]);
+
+    const done = reduceThreadSnapshot(
+      started,
+      event({ type: "run.completed", runId: "run-own", payload: {} }),
+    );
+    expect(done?.run?.id).toBe("run-hook");
+  });
+
   it("appends an emoji reply with its exact target", () => {
     const initial = snapshot([message("message-1", [{ kind: "text", text: "Done" }], 1)]);
 

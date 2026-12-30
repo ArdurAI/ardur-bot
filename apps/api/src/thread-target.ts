@@ -19,7 +19,6 @@ import {
   MessageBlock as MessageBlockSchema,
   type MessageReaction,
   RoutingRuleSchema,
-  type RunStatus,
   RunTriggerSchema,
   RuntimeInfoSchema,
   RuntimePinSchema,
@@ -30,7 +29,6 @@ import { RunPlacementSchema } from "@ardurbot/contracts/fleet";
 import {
   ACTIVE_RUN_STATUSES,
   chiefIntent,
-  isActive,
   ownRuns,
   parseChiefCorrection,
   progressMessageId,
@@ -427,20 +425,26 @@ export async function threadSnapshot(
       target.bot.computer ? deploymentHostLabel(deps.prisma) : Promise.resolve(undefined),
       deps.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
-        const [messagePage, last, waitingRun, busyOrFailed, contextRun] = await Promise.all([
+        const [messagePage, last, activeRuns, busyOrFailed, contextRun] = await Promise.all([
           loadMessagePage(tx, target.threadId, undefined, THREAD_MESSAGE_PAGE_SIZE),
           tx.event.findFirst({
             where: { threadId: target.threadId },
             orderBy: { seq: "desc" },
             select: { seq: true },
           }),
-          // Waiting asks win over a concurrent busy run (including peer bot_message).
-          tx.run.findFirst({
+          // Several runs can be active: one from outside waits beside the owner's own work.
+          tx.run.findMany({
             where: {
               botId: target.botId,
               threadId: target.threadId,
-              status: { in: ["waiting_input", "waiting_takeover"] },
+              status: { in: [...ACTIVE_RUN_STATUSES] },
+              // Include waiting peer runs so their ask cards stay answerable.
+              OR: [
+                { trigger: { not: "bot_message" } },
+                { status: { in: ["waiting_input", "waiting_takeover"] } },
+              ],
             },
+            include: { sourceMessage: { select: { blocks: true } } },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           }),
           tx.run.findFirst({
@@ -460,7 +464,7 @@ export async function threadSnapshot(
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           }),
         ]);
-        const run = waitingRun ?? busyOrFailed;
+        const run = headlineRun(activeRuns, busyOrFailed);
         // A failed run is only the thread's word while it is still the newest
         // terminal run; otherwise a stale failure would resurface in the
         // composer error strip on every load, forever. Instead of comparing
@@ -483,11 +487,11 @@ export async function threadSnapshot(
             : null;
         const currentRun = run?.status === "failed" && newestTerminal?.id !== run.id ? null : run;
         const liveEvents =
-          currentRun && isActive(currentRun.status as RunStatus)
+          activeRuns.length > 0
             ? await tx.event.findMany({
                 where: {
                   threadId: target.threadId,
-                  runId: currentRun.id,
+                  runId: { in: activeRuns.map((active) => active.id) },
                   type: { in: [...LIVE_EVENT_TYPES] },
                 },
                 orderBy: { seq: "asc" },
@@ -498,6 +502,7 @@ export async function threadSnapshot(
           messagePage,
           last,
           run: currentRun,
+          activeRuns,
           liveEvents,
           failure: await storedRunFailure(tx, currentRun),
         };
@@ -508,11 +513,7 @@ export async function threadSnapshot(
       threadId: target.threadId,
       contextRun: core.contextRun ? mapRun(core.contextRun) : null,
       cursor: core.last?.seq ?? -1,
-      messages: messagesWithLiveEvents(
-        core.messagePage.messages,
-        core.liveEvents,
-        core.run ? [core.run] : [],
-      ),
+      messages: messagesWithLiveEvents(core.messagePage.messages, core.liveEvents, core.activeRuns),
       olderCursor: core.messagePage.olderCursor,
       run: core.run
         ? {
@@ -520,6 +521,10 @@ export async function threadSnapshot(
             ...core.failure,
           }
         : null,
+      // Only when `run` does not tell the whole story, so every waiting card can be answered.
+      ...(core.activeRuns.some((active) => active.id !== core.run?.id)
+        ? { activeRuns: core.activeRuns.map(mapRun) }
+        : {}),
       computer: toComputerStatus(target.botId, target.bot.computer, busyBotName, hostLabel),
     };
   }
@@ -609,6 +614,35 @@ export async function threadSnapshot(
 }
 
 /**
+ * The one run a chat with a single bot shows first. The owner's own waiting run wins, then a run
+ * that holds the bot's computer until somebody hands it back, then what is in progress or failed.
+ * A question from outside comes last: its card stays answerable through `activeRuns`.
+ */
+function headlineRun<
+  A extends {
+    id: string;
+    status: string;
+    trigger: string;
+    sourceMessage?: { blocks: unknown } | null;
+  },
+  B extends { id: string; status: string },
+>(activeRuns: readonly A[], latest: B | null): A | B | null {
+  const waiting = activeRuns.filter(isWaitingRun);
+  return (
+    ownRuns(waiting)[0] ??
+    waiting.find((run) => run.status === "waiting_takeover") ??
+    (latest && !isWaitingRun(latest) ? latest : undefined) ??
+    activeRuns.find((run) => !isWaitingRun(run)) ??
+    waiting[0] ??
+    latest
+  );
+}
+
+function isWaitingRun(run: { status: string }): boolean {
+  return run.status === "waiting_input" || run.status === "waiting_takeover";
+}
+
+/**
  * Prefer a waiting ask/takeover over a merely-busy run for the group's headline
  * `run` field, even when the busy run started more recently — createdAt-desc
  * ordering alone would let a fresh busy run for one bot bury an older waiting
@@ -617,10 +651,7 @@ export async function threadSnapshot(
  * single-run summary field.
  */
 function pickPrimaryActiveRun<T extends { status: string }>(runs: readonly T[]): T | undefined {
-  return (
-    runs.find((run) => run.status === "waiting_input" || run.status === "waiting_takeover") ??
-    runs[0]
-  );
+  return runs.find(isWaitingRun) ?? runs[0];
 }
 
 /** Latest terminal by end time (completedAt, else createdAt), then createdAt, then id. */
@@ -904,7 +935,11 @@ export async function sendThreadMessage(
           },
           orderBy: { createdAt: "asc" },
         });
-        if (input.board && activeRuns.length)
+        // An unanswered card of a run from outside is not work in progress.
+        if (
+          input.board &&
+          (ownRuns(activeRuns).length || activeRuns.some((run) => run.status !== "waiting_input"))
+        )
           throw new ORPCError("CONFLICT", {
             message: "This bot is already working. Try again when it finishes.",
           });
