@@ -173,7 +173,7 @@ import type { FeedbackEdit } from "../components/MessageFeedback";
 import { MessageHoverMetadata } from "../components/MessageHoverMetadata";
 import { PeerMessageReceipt } from "../components/PeerMessageReceipt";
 import { SkillDraftCard } from "../components/teach/SkillDraftCard";
-import { TeachCaptureOverlay } from "../components/teach/TeachCaptureOverlay";
+import { settlePendingInput, TeachCaptureOverlay } from "../components/teach/TeachCaptureOverlay";
 import { TeachComputerOverlayControl } from "../components/teach/TeachComputerOverlay";
 import { TeachRecordingChrome, TeachStopButton } from "../components/teach/TeachRecordingChrome";
 import { readActivityMode, writeActivityMode } from "../lib/activity-mode";
@@ -670,6 +670,7 @@ export function ShellPage({
     }>
   >([]);
   const [teachBusy, setTeachBusy] = useState(false);
+  const teachPendingInput = useRef(Promise.resolve());
   const [computer, setComputer] = useState<ComputerStatus | null>(null);
   const computerRef = useRef<ComputerStatus | null>(null);
   const threadRefreshEpoch = useRef(0);
@@ -2743,6 +2744,7 @@ export function ShellPage({
     setTeachBusy(true);
     try {
       setSendError(null);
+      await settlePendingInput(teachPendingInput.current);
       await rpc.skills.stop({ skillId: recording.id });
       await refreshThreadRef.current(id).catch(() => undefined);
       setComputerOpen(false);
@@ -5476,6 +5478,7 @@ export function ShellPage({
                         enabled={Boolean(recordingSkill)}
                         screenWidth={computer?.screenWidth}
                         screenHeight={computer?.screenHeight}
+                        pendingInputRef={teachPendingInput}
                       />
                     ) : null}
                   </>

@@ -1,7 +1,23 @@
 import type { TaughtSkill } from "@ardurbot/contracts";
 import { DEFAULT_COMPUTER_SCREEN, mapTeachPointer, teachCaptureKey } from "@ardurbot/core";
+import type { RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { rpc } from "../../lib/rpc";
+
+/** Longest wait for inputs that are still on their way when a recording is stopped. */
+const PENDING_INPUT_LIMIT_MS = 5_000;
+
+/** Waits until every input made so far is recorded, so stopping does not lose the last ones. */
+export async function settlePendingInput(pendingInput: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    pendingInput,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, PENDING_INPUT_LIMIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+}
 
 export function TeachCaptureOverlay({
   botId,
@@ -9,15 +25,17 @@ export function TeachCaptureOverlay({
   enabled,
   screenWidth,
   screenHeight,
+  pendingInputRef,
 }: {
   botId: string;
   skill: TaughtSkill | null;
   enabled: boolean;
   screenWidth?: number;
   screenHeight?: number;
+  /** Settles once every input made so far has been sent. */
+  pendingInputRef: RefObject<Promise<void>>;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const inputChainRef = useRef(Promise.resolve());
   const width = screenWidth ?? DEFAULT_COMPUTER_SCREEN.width;
   const height = screenHeight ?? DEFAULT_COMPUTER_SCREEN.height;
 
@@ -35,7 +53,7 @@ export function TeachCaptureOverlay({
     const refocus = requestAnimationFrame(takeFocus);
 
     function enqueueInput(task: () => Promise<void>) {
-      inputChainRef.current = inputChainRef.current.then(task).catch(() => undefined);
+      pendingInputRef.current = pendingInputRef.current.then(task).catch(() => undefined);
     }
 
     function pointerAt(event: PointerEvent) {
@@ -167,7 +185,7 @@ export function TeachCaptureOverlay({
       target.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [botId, enabled, height, skill, width]);
+  }, [botId, enabled, height, pendingInputRef, skill, width]);
 
   if (!enabled || !skill || skill.status !== "recording") return null;
 

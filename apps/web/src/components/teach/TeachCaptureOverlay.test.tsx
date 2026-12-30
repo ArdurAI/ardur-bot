@@ -4,7 +4,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TeachCaptureOverlay } from "./TeachCaptureOverlay";
+import { settlePendingInput, TeachCaptureOverlay } from "./TeachCaptureOverlay";
 
 const input = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
 vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input } } }));
@@ -12,8 +12,10 @@ vi.mock("../../lib/rpc", () => ({ rpc: { computer: { input } } }));
 let container: HTMLDivElement;
 let menu: HTMLButtonElement;
 let root: Root;
+let pendingInputRef: { current: Promise<void> };
 beforeEach(() => {
   input.mockClear();
+  pendingInputRef = { current: Promise.resolve() };
   menu = document.createElement("button");
   container = document.createElement("div");
   document.body.append(menu, container);
@@ -44,6 +46,7 @@ it("records typed keys although a page button had the focus", async () => {
         botId="bot"
         skill={{ id: "skill", status: "recording" } as TaughtSkill}
         enabled
+        pendingInputRef={pendingInputRef}
       />,
     ),
   );
@@ -60,4 +63,49 @@ it("records typed keys although a page button had the focus", async () => {
   await press("b");
 
   expect(keys()).toEqual(["a", "b"]);
+});
+
+it("lets a stop wait for the keys that are still on their way", async () => {
+  await act(async () =>
+    root.render(
+      <TeachCaptureOverlay
+        botId="bot"
+        skill={{ id: "skill", status: "recording" } as TaughtSkill}
+        enabled
+        pendingInputRef={pendingInputRef}
+      />,
+    ),
+  );
+  let arrive = () => {};
+  input.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        arrive = () => resolve({ ok: true });
+      }),
+  );
+  await press("a");
+  await press("b");
+
+  let settled = false;
+  const stop = settlePendingInput(pendingInputRef.current).then(() => {
+    settled = true;
+  });
+  await act(async () => {});
+  expect(keys()).toEqual(["a"]);
+  expect(settled).toBe(false);
+
+  arrive();
+  await stop;
+  expect(keys()).toEqual(["a", "b"]);
+});
+
+it("stops after a few seconds when an input never arrives", async () => {
+  vi.useFakeTimers();
+  try {
+    const stop = settlePendingInput(new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await stop;
+  } finally {
+    vi.useRealTimers();
+  }
 });
