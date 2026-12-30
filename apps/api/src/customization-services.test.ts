@@ -701,6 +701,14 @@ describe("customization service boundaries", () => {
     );
     expect(Object.keys(config.mcpServers)).toEqual(keys);
   });
+  it("keeps a server off that another app had switched off", () => {
+    const read = (entry: object) =>
+      parseServerConfig(JSON.stringify({ mcpServers: { tea: { command: "npx", ...entry } } }))
+        .mcpServers.tea!.enabled;
+    expect(read({ disabled: true })).toBe(false);
+    expect(read({ disabled: false })).toBe(true);
+    expect(read({ disabled: true, enabled: true })).toBe(true);
+  });
   it("accepts an entry as tool servers publish it", () => {
     const entry = { command: "npx", args: ["-y", "tea-server"] };
     const config = parseServerConfig(
@@ -734,7 +742,13 @@ describe("customization service boundaries", () => {
       { tea: { command: "npx", env: { "my-key": "private-value" } } },
       'Check "env.my-key" of "tea".',
     ],
+    [{ tea: { command: "npx", env: { "TOKEN=private-value": "" } } }, 'Check "env" of "tea".'],
+    [{ tea: { command: "npx", env: ["private-value"] } }, 'Check "env" of "tea".'],
     [{ tea: "npx" }, 'Check the entry "tea".'],
+    [
+      { Constructor: { command: "npx" } },
+      '"Constructor" is not a valid name. Use letters, digits, "-" and "_".',
+    ],
     [
       { "../tea": { command: "npx" } },
       '"../tea" is not a valid name. Use letters, digits, "-" and "_".',

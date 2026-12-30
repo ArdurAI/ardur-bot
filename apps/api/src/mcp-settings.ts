@@ -109,6 +109,8 @@ export function configDiff(
 }
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const invalidName = (name: string) =>
+  `"${name}" is not a valid name. Use letters, digits, "-" and "_".`;
 /** Tool servers publish entries without a name, under keys such as "GitHub" or "My Server". */
 function publishedEntries(servers: Record<string, unknown>) {
   const entries = new Map<string, unknown>();
@@ -122,9 +124,17 @@ function publishedEntries(servers: Record<string, unknown>) {
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(key) && /^[A-Za-z0-9][\w./ -]*$/.test(key)
         ? deriveMcpSlug(key)
         : key;
+    // "constructor" and "__proto__" mean something else to JavaScript.
+    if (slug in {}) throw new ORPCError("BAD_REQUEST", { message: invalidName(key) });
     if (entries.has(slug))
       throw new ORPCError("BAD_REQUEST", { message: `"${key}" is listed twice.` });
-    entries.set(slug, isObject(entry) ? { name: key, ...entry } : entry);
+    entries.set(
+      slug,
+      // Other apps switch a server off with "disabled".
+      isObject(entry)
+        ? { name: key, ...(entry.disabled === true ? { enabled: false } : {}), ...entry }
+        : entry,
+    );
   }
   return Object.fromEntries(entries);
 }
@@ -142,8 +152,9 @@ export function parseServerConfig(json: string): LocalServerConfig {
   );
   if (result.success) return result.data;
   const issue = result.error.issues[0];
-  // The path holds names only, never a value.
-  const [list, server, ...field] = issue?.path ?? [];
+  const [list, server, ...path] = issue?.path ?? [];
+  // A pasted "TOKEN=value" can stand where a name belongs. Never repeat it.
+  const field = path.filter((part) => /^[\w.-]{1,64}$/.test(String(part)));
   const named = list === "mcpServers" && server !== undefined;
   throw new ORPCError("BAD_REQUEST", {
     message: !named
@@ -151,7 +162,7 @@ export function parseServerConfig(json: string): LocalServerConfig {
       : field.length
         ? `Check "${field.join(".")}" of "${String(server)}".`
         : issue?.code === "invalid_key"
-          ? `"${String(server)}" is not a valid name. Use letters, digits, "-" and "_".`
+          ? invalidName(String(server))
           : `Check the entry "${String(server)}".`,
   });
 }
