@@ -747,7 +747,7 @@ export function PluginsOverlay({
           ) : (
             <>
               {loading ? (
-                <p className="text-muted-foreground/80">
+                <p className="text-muted-foreground">
                   <Trans>Loading integrations…</Trans>
                 </p>
               ) : null}
@@ -755,7 +755,7 @@ export function PluginsOverlay({
               {showFeatured ? (
                 <div className="mb-6" data-testid="featured-connectors">
                   {!loading && catalog.length === 0 ? (
-                    <p className="text-[13.5px] leading-6 text-muted-foreground/80">
+                    <p className="text-[13.5px] leading-6 text-muted-foreground">
                       {EMPTY_PLUGIN_CATALOG_MESSAGE}
                     </p>
                   ) : (
@@ -799,12 +799,12 @@ export function PluginsOverlay({
               ) : null}
 
               {!loading && catalog.length === 0 && !showFeatured ? (
-                <p className="text-muted-foreground/80">
+                <p className="text-muted-foreground">
                   <Trans>No managed app catalog is configured on this deployment.</Trans>
                 </p>
               ) : null}
               {!loading && catalog.length > 0 && visible.length === 0 && !showFeatured ? (
-                <p className="text-muted-foreground/80">
+                <p className="text-muted-foreground">
                   <Trans>No apps match your search.</Trans>
                 </p>
               ) : null}
@@ -1133,7 +1133,7 @@ export function PluginsOverlay({
                       <Trans>Tool sources</Trans>
                     </div>
                     {sources.length === 0 && !sourceKind ? (
-                      <p className="text-muted-foreground/80">
+                      <p className="text-muted-foreground">
                         <Trans>No MCP or API tool sources installed yet.</Trans>
                       </p>
                     ) : null}
@@ -1149,7 +1149,7 @@ export function PluginsOverlay({
                           <div className="text-[15.5px] font-medium text-foreground">
                             {source.name}
                           </div>
-                          <div className="truncate text-[13.5px] text-muted-foreground/70">
+                          <div className="truncate text-[13.5px] text-muted-foreground">
                             {source.kind.toUpperCase()} · {source.source} ·{" "}
                             {source.secretConfigured ? (
                               <Trans>credential saved</Trans>

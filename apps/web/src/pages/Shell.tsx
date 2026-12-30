@@ -3370,7 +3370,7 @@ export function ShellPage({
               className={`app-no-drag flex h-7 w-7 items-center justify-center rounded-full ${
                 activityMode
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground/70 hover:text-foreground/75"
+                  : "text-muted-foreground hover:text-foreground/75"
               }`}
             >
               <Bell
@@ -3382,7 +3382,7 @@ export function ShellPage({
             </button>
             <button
               type="button"
-              className="app-no-drag hidden h-7 w-7 items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground/75 md:inline-flex"
+              className="app-no-drag hidden h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground/75 md:inline-flex"
               aria-label={t`Minimize bots`}
               title={t`Minimize bots`}
               data-testid="minimize-bots-sidebar"
@@ -3393,7 +3393,7 @@ export function ShellPage({
             </button>
             <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
               <PopoverTrigger
-                className="app-no-drag text-[21px] text-muted-foreground/70 hover:text-foreground/75"
+                className="app-no-drag text-[21px] text-muted-foreground hover:text-foreground/75"
                 title={t`Create`}
                 data-testid="create-menu-trigger"
                 onPointerEnter={preloadBotCreatePicker}
@@ -3479,7 +3479,7 @@ export function ShellPage({
               {activityMode ? (
                 <Suspense
                   fallback={
-                    <div className="px-2.5 py-2 text-[13px] text-muted-foreground/80">
+                    <div className="px-2.5 py-2 text-[13px] text-muted-foreground">
                       <Trans>Loading activity…</Trans>
                     </div>
                   }
@@ -3504,7 +3504,7 @@ export function ShellPage({
                       <div className="flex items-center pt-3 pb-0.5">
                         <button
                           type="button"
-                          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                           onClick={() => {
                             if (group.emptySpaceId) {
                               openSpaceChat(group.emptySpaceId, "/onboarding");
@@ -3706,7 +3706,7 @@ export function ShellPage({
                                 ) : null}
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
-                                <span className="text-[11.5px] text-muted-foreground/60 tabular-nums">
+                                <span className="text-[11.5px] text-muted-foreground tabular-nums">
                                   {formatRosterTime(item.chat.updatedAt)}
                                 </span>
                                 {item.chat.unread ? (
@@ -3729,7 +3729,7 @@ export function ShellPage({
                               className={`mt-1 line-clamp-2 text-[12.5px] break-words whitespace-normal ${
                                 item.chat.unread
                                   ? "font-medium text-foreground/75"
-                                  : "text-muted-foreground/60"
+                                  : "text-muted-foreground"
                               }`}
                             >
                               {item.kind === "bot"
@@ -5463,7 +5463,7 @@ export function ShellPage({
                 (computer?.capabilities?.graphical === false ? (
                   <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
                 ) : computer?.runsOnHost === true ? (
-                  <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground/80" />
+                  <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground" />
                 ) : computer?.state === "running" && embeddedScreenUrl ? (
                   <>
                     <iframe
@@ -5492,7 +5492,7 @@ export function ShellPage({
                     ) : null}
                   </>
                 ) : (
-                  <div className="grid h-full place-items-center text-sm text-muted-foreground/80">
+                  <div className="grid h-full place-items-center text-sm text-muted-foreground">
                     {computer?.state === "suspended"
                       ? t`Computer is asleep`
                       : computer?.imagePulling
@@ -6614,7 +6614,7 @@ export const Composer = memo(function Composer({
                 data-testid="skill-chip"
                 className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[13px] text-foreground"
               >
-                <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />
+                <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
                 <span dir="auto" className="truncate">
                   {selectedSkill.name}
                 </span>
@@ -6866,10 +6866,10 @@ function MentionOptionIcon({ mention }: { mention: ComposerMention }) {
 
 function MentionChipIcon({ mention }: { mention: ComposerMention }) {
   if (mention.kind === "routine") {
-    return <Clock size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />;
+    return <Clock size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "connector" || mention.kind === "mcp" || mention.kind === "folder") {
-    return <Puzzle size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />;
+    return <Puzzle size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "group" || mention.kind === "everyone") {
     return (

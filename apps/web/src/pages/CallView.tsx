@@ -273,7 +273,7 @@ export function CallView({
         className="max-w-[420px] rounded-3xl p-6 text-center sm:max-w-[420px]"
       >
         <DialogHeader className="items-center gap-2">
-          <div className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground/80">
+          <div className="text-[13px] uppercase tracking-[0.12em] text-muted-foreground">
             <Trans>Call</Trans>
           </div>
           <DialogTitle className="text-[22px]">{botName}</DialogTitle>
@@ -303,7 +303,7 @@ export function CallView({
             <Trans>Hang up</Trans>
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground/80">
+        <p className="text-xs text-muted-foreground">
           <Trans>Space interrupts · Esc hangs up</Trans>
         </p>
       </DialogContent>

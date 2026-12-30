@@ -104,7 +104,7 @@ function SessionApp() {
       <ShellSkeleton />
     ) : (
       <div
-        className="grid h-full place-items-center text-muted-foreground/80"
+        className="grid h-full place-items-center text-muted-foreground"
         data-ardur-app-state="session-pending"
       >
         <Trans>Loading…</Trans>
@@ -298,7 +298,7 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
     <div className="grid h-full place-items-center bg-background px-6 text-center">
       <div className="flex flex-col items-center">
         <LoadingState label={t`Reconnecting`} />
-        <p className="mt-3 text-[13.5px] text-muted-foreground/80">
+        <p className="mt-3 text-[13.5px] text-muted-foreground">
           <Trans>Can&apos;t reach the server.</Trans>
         </p>
         <div className="mt-4">

@@ -70,13 +70,13 @@ export function HostComputerPrompt({ initialMe }: { initialMe?: Me }) {
                 bots work with your local files and tools.
               </Trans>
             </span>
-            <span className="block text-xs text-muted-foreground/80">
+            <span className="block text-xs text-muted-foreground">
               <Trans>
                 Local access lets bots run commands without asking. Avoid it on shared or public
                 servers.
               </Trans>
             </span>
-            <span className="block text-xs text-muted-foreground/80">
+            <span className="block text-xs text-muted-foreground">
               {mac
                 ? t`macOS will not ask for extra permission if you let bots run on this Mac. They run as you.`
                 : t`Your OS will not ask for extra permission if you let bots run on ${hostLabel}. They run as you.`}

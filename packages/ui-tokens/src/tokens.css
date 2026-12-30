@@ -64,7 +64,7 @@
   --muted-foreground: #6b655d;
   --accent: #d8d2c6;
   --accent-foreground: #1c1a17;
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
   --border: #e3ded3;
   --input: #e3ded3;
@@ -75,8 +75,8 @@
   --sidebar-accent: #e3ded3;
   --sidebar-accent-foreground: #1c1a17;
   --link: #1c1a17;
-  --success: #228b3b;
-  --warning: #b7791f;
+  --success: #1a6e2e;
+  --warning: #855510;
   --overlay: rgba(28, 26, 23, 0.45);
   --scrollbar: #e3ded3;
   --scrollbar-hover: #c4bfaf;

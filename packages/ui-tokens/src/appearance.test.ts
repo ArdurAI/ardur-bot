@@ -189,3 +189,36 @@ describe("tokens.css", () => {
     expect(css).toContain(`--background: ${darkTokens.background.toLowerCase()};`);
   });
 });
+
+function luminance(colour: string): number {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(colour.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(first: string, second: string): number {
+  const [low, high] = [luminance(first), luminance(second)].sort((a, b) => a - b) as [
+    number,
+    number,
+  ];
+  return (high + 0.05) / (low + 0.05);
+}
+
+describe("text colours", () => {
+  // 4.5 is the WCAG AA minimum for normal text.
+  it.each([
+    ["dark", darkTokens],
+    ["light", lightTokens],
+  ] as const)("are readable on the page and on cards in the %s theme", (_theme, tokens) => {
+    for (const name of ["mutedForeground", "success", "warning", "destructive"] as const) {
+      for (const surface of ["background", "card"] as const) {
+        expect(
+          contrast(tokens[name], tokens[surface]),
+          `${name} on ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
