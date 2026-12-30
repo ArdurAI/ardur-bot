@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, View, type ViewProps } from "react-native";
 import { rpc } from "../lib/api";
 import { type ChoiceBlock, choicePresentation } from "../lib/choice";
+import { hasPairedDevice } from "../lib/dispatch";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { errorMessage } from "../lib/rpc-error";
@@ -22,8 +23,21 @@ export function ChoiceCard({
   const tokens = useMobileTokens();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A phone paired directly with a computer may read this question, but not answer it.
+  const [paired, setPaired] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void hasPairedDevice().then(
+      (value) => current && setPaired(value),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
   const view = choicePresentation(block);
   if (!view) return null;
+  const readOnly = paired && !view.answered;
 
   // The server sends the message again with the answer in it, which redraws the card.
   async function send(path: string, input: Record<string, string>, failure: string) {
@@ -61,7 +75,7 @@ export function ChoiceCard({
       {view.subtitle ? (
         <Text style={{ color: tokens.mutedForeground, fontSize: 13.5 }}>{view.subtitle}</Text>
       ) : null}
-      {view.options.map((option) => (
+      {(readOnly ? [] : view.options).map((option) => (
         <Pressable
           key={option.id}
           accessibilityRole="button"
@@ -90,7 +104,12 @@ export function ChoiceCard({
           ) : null}
         </Pressable>
       ))}
-      {view.answered ? null : (
+      {readOnly ? (
+        <Text style={{ color: tokens.mutedForeground, fontSize: 13.5 }}>
+          {t("You can answer this in the chat on your computer.")}
+        </Text>
+      ) : null}
+      {view.answered || readOnly ? null : (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -100,7 +119,10 @@ export function ChoiceCard({
           <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{t("Dismiss")}</Text>
         </Pressable>
       )}
-      {error ? <Text style={{ color: tokens.destructive, fontSize: 13 }}>{error}</Text> : null}
+      {/* The answer can be saved although its reply came too late: then there is no error to show. */}
+      {error && !view.answered ? (
+        <Text style={{ color: tokens.destructive, fontSize: 13 }}>{error}</Text>
+      ) : null}
     </View>
   );
 }
