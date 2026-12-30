@@ -3,6 +3,7 @@ import { ideHandoffText } from "@ardurbot/contracts";
 import { Button, NativeSelect, NativeSelectOption, Splitter } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
+import type { CSSProperties } from "react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -259,8 +260,12 @@ export default function IdePage() {
           {error ?? status}
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex min-w-0 flex-col" style={{ width: `${layout.tree}%` }}>
+      {/* In a phone-size window the files are above the editor, so their names can be read. */}
+      <div className="flex min-h-0 flex-1 flex-col max-sm:[&>hr]:hidden sm:flex-row">
+        <aside
+          className="flex h-2/5 min-w-0 shrink-0 flex-col border-b border-border sm:h-auto sm:w-(--ide-tree) sm:shrink sm:border-b-0"
+          style={{ "--ide-tree": `${layout.tree}%` } as CSSProperties}
+        >
           <div className="border-b border-border p-2">
             <NativeSelect
               aria-label={t`Computer`}
@@ -308,7 +313,7 @@ export default function IdePage() {
             setLayout((current) => ({ ...current, tree: clamp(tree, 15, 40, 22) }))
           }
         />
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             role="tablist"
             aria-label={t`IDE`}

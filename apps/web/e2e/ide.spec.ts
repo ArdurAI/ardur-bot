@@ -190,6 +190,15 @@ test("inbuilt IDE opens, edits, saves, hands off selections and binds the shared
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("ardurbot:ide-layout")!).tree),
   ).toBeGreaterThan(26);
+  // On a phone the files are above the editor and use the whole width.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(divider).toBeHidden();
+  await expect
+    .poll(async () => (await page.getByRole("tree").first().boundingBox())?.width ?? 0)
+    .toBeGreaterThan(380);
+  await page.setViewportSize(size);
+  await expect(divider).toBeVisible();
   const largeEditor = page.locator('[data-ide-editor][aria-label="large.ts"]');
   const allTimes: number[] = [];
   // One warm-up, then five measured opens; closing the tab forces a fresh file read each time.
