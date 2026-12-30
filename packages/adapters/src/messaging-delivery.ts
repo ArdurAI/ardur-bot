@@ -140,6 +140,12 @@ async function mirrorChannelRun(
     where: { id: channelBlock.channelId },
   });
   if (!channel) return;
+  // The owner may have left while the bot was answering. The answer stays in their own chat.
+  const membership = await deps.prisma.messagingChannelMember.findFirst({
+    where: { channelId: channel.id, identityId: identity.id, status: "approved" },
+    select: { id: true },
+  });
+  if (!membership) return;
   const owner = await deps.prisma.user.findUnique({
     where: { id: identity.userId },
     select: { name: true },

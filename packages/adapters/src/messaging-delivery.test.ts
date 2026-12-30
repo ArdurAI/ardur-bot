@@ -591,6 +591,7 @@ function createChannelDeps(
     transport?: string;
     peerBotName?: string | null;
     messages?: unknown[];
+    ownStatus?: string;
   } = {},
 ) {
   const text = overrides.text ?? "found it";
@@ -686,6 +687,13 @@ function createChannelDeps(
       })),
     },
     messagingChannelMember: {
+      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        where.channelId === "ch-1" &&
+        where.identityId === "mi-1" &&
+        where.status === (overrides.ownStatus ?? "approved")
+          ? { id: "mm-1" }
+          : null,
+      ),
       findMany: vi.fn(async () => [
         {
           id: "mm-2",
@@ -771,6 +779,15 @@ describe("deliverMessagingOutbound channel runs", () => {
       ],
     });
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.rows).toEqual([]);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.contextMessages).toEqual([]);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not post an answer in a group its owner has left meanwhile", async () => {
+    const deps = createChannelDeps({ text: "@Helper found it", ownStatus: "declined" });
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.rows).toEqual([]);
     expect(deps.sendToThread).not.toHaveBeenCalled();
