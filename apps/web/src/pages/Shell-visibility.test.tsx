@@ -91,6 +91,7 @@ const state = vi.hoisted(
       bootstrapGate?: Promise<void>;
       bootstrapThread?: ThreadSnapshot;
       chatListError?: unknown;
+      listError?: unknown;
       takeoverRejections: number;
       takeoverFailures: number;
       terminalAvailable: boolean;
@@ -166,6 +167,27 @@ vi.mock("../lib/rpc", () => {
     };
     return () => Promise.resolve(call());
   };
+  const navigation = () => ({
+    current: {
+      id: "space-1",
+      name: "Space",
+      bots: state.bots,
+      groups: state.groups,
+      externalConversations: [],
+      botSections: [],
+    },
+    spaces: [
+      {
+        id: "space-1",
+        name: "Space",
+        isDefault: true,
+        hasContent: true,
+        bots: state.bots,
+        groups: state.groups,
+        botSections: [],
+      },
+    ],
+  });
   const chatListCall = async (name: string) => {
     state.calls.push(name);
     if (state.chatListError) throw state.chatListError;
@@ -211,32 +233,19 @@ vi.mock("../lib/rpc", () => {
         };
       },
       bots: {
-        duplicate: async () => chatListCall("bots.duplicate"),
+        duplicate: async () => {
+          await chatListCall("bots.duplicate");
+          return { id: "bot-copy" };
+        },
         update: async () => chatListCall("bots.update"),
         archive: async () => chatListCall("bots.archive"),
       },
       spaces: {
-        list: async () => ({
-          current: {
-            id: "space-1",
-            name: "Space",
-            bots: state.bots,
-            groups: state.groups,
-            externalConversations: [],
-            botSections: [],
-          },
-          spaces: [
-            {
-              id: "space-1",
-              name: "Space",
-              isDefault: true,
-              hasContent: true,
-              bots: state.bots,
-              groups: state.groups,
-              botSections: [],
-            },
-          ],
-        }),
+        list: async () => {
+          state.calls.push("spaces.list");
+          if (state.listError) throw state.listError;
+          return navigation();
+        },
       },
       threads: {
         get: async (input: { botId?: string; groupId?: string }) => {
@@ -517,6 +526,7 @@ let narrowWindow = false;
 
 beforeEach(() => {
   state.chatListError = undefined;
+  state.listError = undefined;
   savedLayouts = new Map();
   narrowWindow = false;
   Object.defineProperty(window, "localStorage", {
@@ -2268,4 +2278,17 @@ it.each([
   state.chatListError = undefined;
   await chooseInChatMenu(label);
   await until(() => chatListError() === undefined);
+});
+
+it("stays in the open chat when the copy is not in the list yet", async () => {
+  await renderShell("/app/bot-2");
+  const field = () => host.querySelector<HTMLTextAreaElement>('[name="chat-message"]')?.placeholder;
+  await until(() => field() === "Message Plain");
+  state.listError = new TypeError("Failed to fetch");
+  const before = count("spaces.list");
+  await chooseInChatMenu("Duplicate");
+  await until(() => count("spaces.list") > before);
+  await tick(100);
+  expect(field()).toBe("Message Plain");
+  expect(chatListError()).toBeUndefined();
 });

@@ -4961,7 +4961,8 @@ export function ShellPage({
                     path = `/app/g/${id}`;
                   });
               changeChatList(request, async () => {
-                await refreshBots().catch(() => undefined);
+                // A copy that is not in the list yet would open another chat.
+                await refreshBots();
                 navigate(path);
               });
             }}
