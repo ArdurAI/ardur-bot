@@ -199,6 +199,10 @@ it.each(["darwin", "win32", "linux"] as const)(
     expect(await readFile(path.join(root, "control-plane", "secrets.env"), "utf8")).toBe(
       "FAKE=1\n",
     );
+    // The folder above it can be listed, without the protected one.
+    const above = await provider.listFiles(folderComputer, "", context);
+    expect(above.map((entry) => entry.path)).toContain("bash");
+    expect(above.map((entry) => entry.path)).not.toContain("control-plane");
     // A path that merely shares the prefix is not caught.
     await mkdir(path.join(root, "control-plane-notes"));
     expect(await provider.listFiles(folderComputer, "control-plane-notes", context)).toEqual([]);

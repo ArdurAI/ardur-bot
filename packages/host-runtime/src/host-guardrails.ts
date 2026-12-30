@@ -348,7 +348,9 @@ function readMemoryFolderList(file: string): string[] {
     return folders;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw new Error("The list of protected memory folders cannot be read.", { cause: error });
+    throw new Error(`The list of protected memory folders cannot be read: ${file}`, {
+      cause: error,
+    });
   }
 }
 
@@ -359,7 +361,9 @@ function memoryFolderLists(directory: string): string[] {
       .map((name) => path.join(directory, name));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw new Error("The list of protected memory folders cannot be read.", { cause: error });
+    throw new Error(`The list of protected memory folders cannot be read: ${directory}`, {
+      cause: error,
+    });
   }
 }
 
@@ -408,12 +412,15 @@ async function realpathAncestor(entry: string): Promise<string | undefined> {
   }
 }
 
-/** Synchronous twin of resolveGuardrailPaths for spawn sites that cannot await. */
+/**
+ * Synchronous twin of resolveGuardrailPaths for spawn sites that cannot await. Like the other one
+ * it takes the spelling on disk; plain realpathSync would keep the letter case as it was typed.
+ */
 export function resolveGuardrailPathsSync(paths: string[]): string[] {
   const resolved = withMemoryFolders(paths).map((entry) => {
     let real: string | undefined;
     try {
-      real = realpathSync(entry);
+      real = realpathSync.native(entry);
     } catch {
       real = undefined;
     }
@@ -431,7 +438,7 @@ export function resolveGuardrailPathsSync(paths: string[]): string[] {
  */
 export function resolveRealPathSync(entry: string): string {
   try {
-    return realpathSync(entry);
+    return realpathSync.native(entry);
   } catch {
     return realpathAncestorSync(entry) ?? entry;
   }
@@ -446,7 +453,7 @@ function realpathAncestorSync(entry: string): string | undefined {
     if (parent === candidate) return undefined;
     let real: string | undefined;
     try {
-      real = realpathSync(parent);
+      real = realpathSync.native(parent);
     } catch {
       real = undefined;
     }
@@ -501,13 +508,22 @@ function quotePort(port: number): string {
 export function seatbeltProfile(config: HostGuardrailConfig): string {
   const rules = ["(version 1)", "(allow default)"];
   const paths = [...config.paths].sort();
-  if (paths.length)
+  if (paths.length) {
+    // Every file operation, so that a second name for a file (a hard link or a clone) is refused too.
     rules.push(
-      `(deny file-read* file-write* ${paths
+      `(deny file* ${paths
         .map(quotePath)
         .map((p) => `(subpath ${p})`)
         .join(" ")})`,
     );
+    // The rules name paths. Renaming a folder above one would give its files another path.
+    rules.push(
+      `(deny file-write-unlink ${foldersAbove(paths)
+        .map(quotePath)
+        .map((p) => `(literal ${p})`)
+        .join(" ")})`,
+    );
+  }
   if (config.ports.length)
     rules.push(
       `(deny network-outbound ${[...config.ports]
@@ -524,6 +540,17 @@ export function seatbeltProfile(config: HostGuardrailConfig): string {
         .join(" ")})`,
     );
   return rules.join("\n");
+}
+
+/** Every folder on the way to these paths, without the root and the paths themselves. */
+function foldersAbove(paths: string[]): string[] {
+  const above = new Set<string>();
+  for (const entry of paths)
+    for (let folder = path.dirname(entry); folder !== path.dirname(folder); ) {
+      above.add(folder);
+      folder = path.dirname(folder);
+    }
+  return [...above].sort();
 }
 
 export const SEATBELT_BINARY = "/usr/bin/sandbox-exec";

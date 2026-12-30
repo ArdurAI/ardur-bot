@@ -199,7 +199,7 @@ export class DesktopSandboxProvider implements SandboxProvider {
   /** The file tools run in-process, so the deny list is applied to the resolved target. */
   private assertNotGuarded(paths: string[], target: string) {
     if (isGuardedPath(paths, target, this.opts.platform ?? process.platform))
-      throw new Error("This path is protected by the host guardrail.");
+      throw new ProtectedPathError();
   }
 
   async environmentNote(_computer: ComputerRef, _context: AdapterContext): Promise<string> {
@@ -377,36 +377,43 @@ export class DesktopSandboxProvider implements SandboxProvider {
     const entries = this.opts.restricted
       ? await boundedDirectoryEntries(target)
       : await readdir(target, { withFileTypes: true });
+    const listEntry = async (entry: (typeof entries)[number]): Promise<ComputerFileEntry> => {
+      const listedPath = path.isAbsolute(directory)
+        ? path.join(directory, entry.name)
+        : relative
+          ? `${relative}/${entry.name}`
+          : entry.name;
+      // POSIX permits literal backslashes. List their metadata without treating them as
+      // separators or following a link; clients can reject unsupported names individually.
+      const literalName = process.platform !== "win32" && entry.name.includes("\\");
+      const child = literalName
+        ? path.join(target, entry.name)
+        : await localWorkspaceTarget(
+            resolvedRoot,
+            path.relative(resolvedRoot, path.join(target, entry.name)),
+            true,
+            (candidate) => this.assertNotGuarded(guarded, candidate),
+            resolvedRoot,
+          );
+      this.assertNotGuarded(guarded, child);
+      const info = literalName ? await lstat(child) : await stat(child);
+      return {
+        path: listedPath,
+        kind: info.isDirectory() ? ("dir" as const) : ("file" as const),
+        size: info.size,
+        ...(info.isFile() && info.mode & 0o100 ? { executable: true } : {}),
+      };
+    };
     const listed = await Promise.all(
-      entries.map(async (entry) => {
-        const listedPath = path.isAbsolute(directory)
-          ? path.join(directory, entry.name)
-          : relative
-            ? `${relative}/${entry.name}`
-            : entry.name;
-        // POSIX permits literal backslashes. List their metadata without treating them as
-        // separators or following a link; clients can reject unsupported names individually.
-        const literalName = process.platform !== "win32" && entry.name.includes("\\");
-        const child = literalName
-          ? path.join(target, entry.name)
-          : await localWorkspaceTarget(
-              resolvedRoot,
-              path.relative(resolvedRoot, path.join(target, entry.name)),
-              true,
-              (candidate) => this.assertNotGuarded(guarded, candidate),
-              resolvedRoot,
-            );
-        this.assertNotGuarded(guarded, child);
-        const info = literalName ? await lstat(child) : await stat(child);
-        return {
-          path: listedPath,
-          kind: info.isDirectory() ? ("dir" as const) : ("file" as const),
-          size: info.size,
-          ...(info.isFile() && info.mode & 0o100 ? { executable: true } : {}),
-        };
-      }),
+      entries.map((entry) =>
+        listEntry(entry).catch((error: unknown) => {
+          // A protected folder is left out. The rest of the owner's folder stays usable.
+          if (error instanceof ProtectedPathError) return undefined;
+          throw error;
+        }),
+      ),
     );
-    return listed;
+    return listed.filter((entry) => entry !== undefined);
   }
 
   async readFile(
@@ -671,6 +678,12 @@ async function readContainedWorkspaceFile(
   } finally {
     await handle?.close();
     await parent.close();
+  }
+}
+
+class ProtectedPathError extends Error {
+  constructor() {
+    super("This path is protected by the host guardrail.");
   }
 }
 

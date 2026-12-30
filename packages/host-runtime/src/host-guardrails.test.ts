@@ -41,7 +41,8 @@ describe("seatbeltProfile", () => {
       [
         "(version 1)",
         "(allow default)",
-        '(deny file-read* file-write* (subpath "/srv/data/secrets") (subpath "/srv/stack/.env"))',
+        '(deny file* (subpath "/srv/data/secrets") (subpath "/srv/stack/.env"))',
+        '(deny file-write-unlink (literal "/srv") (literal "/srv/data") (literal "/srv/stack"))',
         '(deny network-outbound (remote ip "localhost:5433") (remote ip "localhost:7091"))',
       ].join("\n"),
     );
@@ -461,6 +462,32 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     const allowedRun = await sandboxed(profile, ["/bin/cat", allowed]);
     expect(allowedRun.code).toBe(0);
     expect(allowedRun.stdout).toBe("ordinary work\n");
+  });
+
+  it.each([
+    ["renaming the folder above", 'mv "$1/docs" "$1/moved" && cat "$1/moved/vault/note.md"'],
+    ["a hard link", 'ln "$1/docs/vault/note.md" "$1/link.md" && cat "$1/link.md"'],
+    ["a clone of the file", 'cp -c "$1/docs/vault/note.md" "$1/clone.md" && cat "$1/clone.md"'],
+    ["a clone of the folder above", 'cp -cR "$1/docs" "$1/clone"; cat "$1/clone/vault/note.md"'],
+  ])("does not give out a denied file through %s", async (_way, script) => {
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), "guard-exec-way-")));
+    cleanup.push(root);
+    const vault = path.join(root, "docs", "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, "note.md"), "FAKE=1\n");
+    const profile = seatbeltProfile({
+      paths: await resolveGuardrailPaths([vault]),
+      ports: [],
+      sockets: [],
+    });
+    const argv = ["/bin/sh", "-c", script, "sh", root];
+    const denied = await sandboxed(profile, argv);
+    expect(denied.code).not.toBe(0);
+    expect(denied.stdout).not.toContain("FAKE=1");
+    // Work beside it goes on, and the same command gives the file out without the profile.
+    const beside = 'echo x > "$1/docs/a" && mv "$1/docs/a" "$1/docs/b" && rm "$1/docs/b"';
+    expect((await sandboxed(profile, ["/bin/sh", "-c", beside, "sh", root])).code).toBe(0);
+    expect((await run(argv)).stdout).toContain("FAKE=1");
   });
 
   it("fails reading a denied folder whose name has a control character", async () => {

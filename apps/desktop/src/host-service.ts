@@ -33,7 +33,8 @@ export function hostGuardPaths(userDataDir: string): string[] {
     path.join(userDataDir, "backups"),
     path.join(userDataDir, "stack", ".env"),
     path.join(userDataDir, "stack", ".desktop-stack-token"),
-    // With Docker, the memory folders that the containers see are on this list.
+    // With Docker, memory kept through Git is here, and the chosen memory folders are on this list.
+    path.join(userDataDir, "stack", "memory-git"),
     path.join(userDataDir, "stack", "memory-folders.json"),
     path.join(userDataDir, "host-service", "host-service.enc"),
     ...GUARDED_DATA_DIR_CHILDREN.map((child) => path.join(userDataDir, "data", child)),
