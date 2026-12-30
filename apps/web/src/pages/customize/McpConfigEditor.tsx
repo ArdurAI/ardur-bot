@@ -77,17 +77,19 @@ export function McpConfigEditor({ onClose, onApplied }: { onClose(): void; onApp
                   {change.action === "change" && change.before === change.after ? (
                     <p className="text-xs text-muted-foreground">{t`Credentials changed`}</p>
                   ) : null}
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div
+                    className={`grid gap-2 ${change.before && change.after ? "sm:grid-cols-2" : ""}`}
+                  >
                     {change.before ? (
                       <section aria-label={t`Before`}>
-                        <pre className="overflow-auto rounded border border-border bg-muted p-2 text-xs">
+                        <pre className="whitespace-pre-wrap wrap-anywhere rounded border border-border bg-muted p-2 text-xs">
                           {change.before}
                         </pre>
                       </section>
                     ) : null}
                     {change.after ? (
                       <section aria-label={t`After`}>
-                        <pre className="overflow-auto rounded border border-border bg-muted p-2 text-xs">
+                        <pre className="whitespace-pre-wrap wrap-anywhere rounded border border-border bg-muted p-2 text-xs">
                           {change.after}
                         </pre>
                       </section>
