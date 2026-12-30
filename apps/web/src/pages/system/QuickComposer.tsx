@@ -2,6 +2,7 @@ import type { Bot, Me } from "@ardurbot/contracts";
 import { Button, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
+import { forgetDeletedSpace } from "../../lib/deleted-space";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import { systemBridge } from "./bridge";
 
@@ -33,7 +34,9 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
         text.current?.focus();
       })
       .catch(() => {
-        if (active) setError(t`Could not load your bots; reopen quick access.`);
+        if (!active) return;
+        setError(t`Could not load your bots; reopen quick access.`);
+        void forgetDeletedSpace("/desktop/quick-access");
       });
     return () => {
       active = false;
