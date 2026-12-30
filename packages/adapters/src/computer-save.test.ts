@@ -428,7 +428,7 @@ it.each(["automatic placement", "a connection chosen in Settings"])(
 
       await expect(move()).rejects.toMatchObject({ reason: "too-large" });
       expect(destroyed).not.toHaveBeenCalled();
-      expect(row.providerRef).toBe(first.providerRef);
+      expect(row).toMatchObject({ providerRef: first.providerRef, state: "running" });
 
       await write("picture.png", 128 * 1024);
       await write(".browser-profiles/chromium/Default/Cache/data", 128 * 1024 + 1);
