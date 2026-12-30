@@ -108,6 +108,8 @@ request numbers are in brackets.
   A recording can be ended without a mouse: Shift+Tab leads to "Stop teaching".
 - In a phone-size window, wide settings controls move below their label instead of covering it
   (#506).
+- In a phone-size window, the Team page shows the task you accept, the IDE shows full file names,
+  and the message box no longer covers the settings of a bot or group (#507).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
 - The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
   (#503).
