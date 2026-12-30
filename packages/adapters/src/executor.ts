@@ -72,6 +72,7 @@ import { BoardError } from "@ardurbot/contracts/board";
 import { HOST_TURN_MAX_IMAGES } from "@ardurbot/contracts/host-bridge";
 import {
   type ActionApprovalRule,
+  ANOTHER_PERSON_TRIGGER,
   appendTextSegment,
   appendToolCallSegment,
   applyJudgeDecision,
@@ -80,8 +81,8 @@ import {
   beforeDeadline,
   botInstructionText,
   botMessageAllowsSilence,
-  CONNECTED_AGENT_TRIGGER,
   capabilityAllowsTool,
+  channelMessageFromAnotherPerson,
   classifyRemoteTool,
   connectorKindFromToolName,
   containsSecret,
@@ -2959,6 +2960,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const hasMessagingIdentity = deps.messaging
           ? await deps.messaging.hasIdentity(bot.id)
           : false;
+        const startedByAnotherPerson =
+          peerMessage?.fromAnotherPerson === true ||
+          (messagingChannelRun &&
+            channelMessageFromAnotherPerson(
+              sourceBlocks,
+              await deps.prisma.messagingIdentity.findUnique({ where: { botId: bot.id } }),
+            ));
         const messagingContext = hasMessagingIdentity
           ? [messagingDmSurfaceNote(), messagingChannelRun ? messagingChannelPrivacyBlock() : null]
               .filter(Boolean)
@@ -3972,7 +3980,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             integrationApproval !== "allow" &&
             !answersSender &&
             unattendedTriggerToolRequiresApproval(
-              peerMessage?.fromAnotherPerson ? CONNECTED_AGENT_TRIGGER : run.trigger,
+              startedByAnotherPerson ? ANOTHER_PERSON_TRIGGER : run.trigger,
               name,
               viaConnector,
             );

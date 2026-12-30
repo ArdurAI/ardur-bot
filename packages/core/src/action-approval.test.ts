@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   type ActionApprovalRule,
+  ANOTHER_PERSON_TRIGGER,
   applyJudgeDecision,
-  CONNECTED_AGENT_TRIGGER,
   connectorKindFromToolName,
   connectorToolRequiresApproval,
   isApprovalAskBlock,
@@ -107,7 +107,7 @@ describe("unattendedTriggerToolRequiresApproval", () => {
 
   it("lets a run started by another person's bot read and answer, but not change anything", () => {
     const asks = (name: string, viaConnector = false) =>
-      unattendedTriggerToolRequiresApproval(CONNECTED_AGENT_TRIGGER, name, viaConnector);
+      unattendedTriggerToolRequiresApproval(ANOTHER_PERSON_TRIGGER, name, viaConnector);
     for (const name of ["ask_user", "read_file", "web_search", "run_subagent"])
       expect(asks(name)).toBe(false);
     for (const name of [

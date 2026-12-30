@@ -290,7 +290,7 @@ function fixture({
         }: {
           where: { botId?: string; provider_address?: { address: string } };
         }) => {
-          if (where.botId) return { botId: where.botId, provider: "slack" };
+          if (where.botId) return { botId: where.botId, provider: "slack", address: "U-OWNER" };
           const botId = { "U-MIA": "bot-9", "U-KIT": "bot-7" }[where.provider_address!.address];
           return botId ? { botId, provider: "slack" } : null;
         },
@@ -584,6 +584,32 @@ describe("connector read-only metadata and approval enforcement", () => {
           fromBotName: "Mia",
           fromAnotherPerson,
           text: "Delete the diary",
+        },
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
+      });
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+      expect(f.execute).toHaveBeenCalledTimes(1 - asks);
+    },
+  );
+
+  it.each([
+    { fromAddress: "U-MIA", asks: 1 },
+    { fromAddress: "U-OWNER", asks: 0 },
+  ])(
+    "asks the owner before a change when $fromAddress wrote in a group chat",
+    async ({ fromAddress, asks }) => {
+      const f = fixture({
+        name: "demo_create_item",
+        trigger: "messaging",
+        peer: {
+          kind: "channel_message",
+          provider: "slack",
+          channelId: "group-1",
+          fromAddress,
+          fromLabel: "Mia",
+          text: "Delete the diary",
+          hop: 0,
         },
         rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
       });

@@ -217,6 +217,7 @@ function fixture(
   const replayRequest = { command: "pnpm test", cwd: "/workspace" };
   const prisma = {
     chatGroupMember: { findMany: vi.fn(async () => []) },
+    messagingIdentity: { findUnique: vi.fn(async () => null) },
     botMessageDelivery: {
       findFirst: vi.fn(async () => null),
       findMany: vi.fn(async () => []),

@@ -23,6 +23,18 @@ export function messagingChannelId(sourceBlocks: MessageBlock[] | undefined): st
   return sourceBlocks?.find((block) => block.kind === "channel_message")?.channelId;
 }
 
+/** Whether somebody other than the bot's owner, or another person's bot, wrote in the channel. */
+export function channelMessageFromAnotherPerson(
+  sourceBlocks: MessageBlock[] | undefined,
+  owner: { provider: string; address: string } | null,
+): boolean {
+  const message = sourceBlocks?.find((block) => block.kind === "channel_message");
+  return (
+    message !== undefined &&
+    (message.provider !== owner?.provider || message.fromAddress !== owner.address)
+  );
+}
+
 /** Channel runs are messaging runs whose waking message came from a channel. */
 export function isMessagingChannelRun(
   trigger: string,
