@@ -384,11 +384,14 @@ it("says why the server refused to start and asks for a new preview", async () =
   calls.create.mockRejectedValueOnce(
     new ORPCError("CONFLICT", { message: "A bot you chose is no longer there." }),
   );
-  calls.list.mockResolvedValue([{ id: "a", name: "a" }]);
+  let answer = (_bots: unknown) => {};
+  calls.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
   await act(async () => button("Start comparison")!.click());
+  // The reason does not wait for the new list.
   expect(node.querySelector('[role="alert"]')?.textContent).toBe(
     "A bot you chose is no longer there.",
   );
+  await act(async () => answer([{ id: "a", name: "a" }]));
   expect(node.querySelector("#compare-bot-b")).toBeNull();
   expect(button("Preview")!.disabled).toBe(true);
   await act(async () => root.unmount());

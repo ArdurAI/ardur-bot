@@ -79,6 +79,9 @@ export function CompareStart({
     try {
       await fn();
     } catch (failure) {
+      setError({
+        reason: actionMessage(failure, t`Could not start comparison; review the models and retry.`),
+      });
       // After any other error the comparison may have started, so the same request stays: sending
       // it again cannot start a second one.
       if (wasRefused(failure)) {
@@ -91,9 +94,6 @@ export function CompareStart({
           setSelected((current) => current.filter((id) => present.some((bot) => bot.id === id)));
         }
       }
-      setError({
-        reason: actionMessage(failure, t`Could not start comparison; review the models and retry.`),
-      });
     } finally {
       setBusy(false);
     }
