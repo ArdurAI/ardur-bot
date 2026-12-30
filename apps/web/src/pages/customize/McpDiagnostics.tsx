@@ -6,11 +6,11 @@ import { AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { rpc } from "../../lib/rpc";
 
-/** The protocol library's own words for a lost program; the logs keep them. */
+/** Technical words for a lost program; the logs keep them. Their numbers can be redacted. */
 function failureText(error: string) {
-  if (error.endsWith("-32000: Connection closed"))
-    return t`This program stopped. Its logs may say why.`;
-  if (error.endsWith("-32001: Request timed out")) return t`This program did not answer in time.`;
+  if (/^spawn .* ENOENT$/.test(error)) return t`This program was not found.`;
+  if (error.endsWith(": Connection closed")) return t`This program stopped. Its logs may say why.`;
+  if (error.endsWith(": Request timed out")) return t`This program did not answer in time.`;
   return error;
 }
 

@@ -5,6 +5,7 @@ import type {
   McpServer,
   McpTransport,
 } from "@ardurbot/contracts";
+import { mcpEntryIsSecret } from "@ardurbot/contracts";
 import { LOCAL_IMPORT_TOOL_NAMES } from "@ardurbot/contracts/local-import";
 import { deriveMcpSlug } from "@ardurbot/core";
 import {
@@ -53,7 +54,11 @@ function oauthStatusText(server: McpServer): string | null {
   if (server.oauthStatus === "connected") return t`signed in`;
   if (server.oauthStatus === "reconnect") return t`sign-in expired`;
   // A local program always has a stored start command, which is not a credential.
-  if (server.transport === "stdio" && !server.envKeys.length) return null;
+  if (
+    server.transport === "stdio" &&
+    !server.envKeys.some((key) => mcpEntryIsSecret(server.credentialFlags, "env", key))
+  )
+    return null;
   return server.hasSecret ? t`credential saved` : null;
 }
 
@@ -79,6 +84,7 @@ export function McpServersOverlay({
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState<McpServer | null>(null);
+  const refreshes = useRef({ asked: 0, shown: 0 });
   const [servers, setServers] = useState<McpServer[]>([]);
   const [bots, setBots] = useState<Bot[]>([]);
   const [botAssignments, setBotAssignments] = useState<Record<string, BotMcpServer[]>>({});
@@ -122,12 +128,15 @@ export function McpServersOverlay({
 
   const [loaded, setLoaded] = useState(false);
   async function refresh(signal?: AbortSignal): Promise<McpServer[]> {
+    const request = ++refreshes.current.asked;
     const [nextServers, nextBots, assignments] = await Promise.all([
       rpc.mcp.servers.list(undefined, { signal }),
       rpc.bots.list(undefined, { signal }),
       rpc.mcp.assignments.all(undefined, { signal }),
     ]);
-    if (signal?.aborted) return nextServers;
+    // A slow earlier list must not replace a newer one.
+    if (signal?.aborted || request < refreshes.current.shown) return nextServers;
+    refreshes.current.shown = request;
     setLoaded(true);
     const activeBots = nextBots.filter((bot) => !bot.archivedAt);
     setServers(nextServers.filter((server) => !server.catalogId));
@@ -190,7 +199,7 @@ export function McpServersOverlay({
       setError(t`Add a stdio command.`);
       return;
     }
-    if (secret.trim() && headerValue.trim()) {
+    if (transport !== "stdio" && secret.trim() && headerValue.trim()) {
       setError(t`Choose one credential: a token or a header.`);
       return;
     }
@@ -209,7 +218,6 @@ export function McpServersOverlay({
               command: command.trim(),
               args: args.split(/\s+/).filter(Boolean),
               env: {},
-              secret: secret || undefined,
               enabled: true,
             })
           : await rpc.mcp.servers.create({
@@ -487,32 +495,33 @@ export function McpServersOverlay({
                       />
                     </Field>
                   )}
-                  <details className="group rounded-xl border border-border">
-                    <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm text-foreground">
-                      <span>
-                        <Trans>Advanced</Trans>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-muted-foreground transition-transform group-open:rotate-90"
-                      >
-                        ›
-                      </span>
-                    </summary>
-                    <div className="space-y-4 border-t border-border p-3">
-                      <Field>
-                        <FieldLabel htmlFor="mcp-secret">
-                          <Trans>Access token (optional)</Trans>
-                        </FieldLabel>
-                        <Input
-                          id="mcp-secret"
-                          type="password"
-                          value={secret}
-                          onChange={(e) => setSecret(e.target.value)}
-                          placeholder={t`Stored encrypted`}
-                        />
-                      </Field>
-                      {transport !== "stdio" ? (
+                  {/* A local program gets environment entries only, never a token. */}
+                  {transport !== "stdio" ? (
+                    <details className="group rounded-xl border border-border">
+                      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm text-foreground">
+                        <span>
+                          <Trans>Advanced</Trans>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-muted-foreground transition-transform group-open:rotate-90"
+                        >
+                          ›
+                        </span>
+                      </summary>
+                      <div className="space-y-4 border-t border-border p-3">
+                        <Field>
+                          <FieldLabel htmlFor="mcp-secret">
+                            <Trans>Access token (optional)</Trans>
+                          </FieldLabel>
+                          <Input
+                            id="mcp-secret"
+                            type="password"
+                            value={secret}
+                            onChange={(e) => setSecret(e.target.value)}
+                            placeholder={t`Stored encrypted`}
+                          />
+                        </Field>
                         <div className="grid grid-cols-[.7fr_1fr] gap-2">
                           <Input
                             aria-label={t`Header name`}
@@ -527,9 +536,9 @@ export function McpServersOverlay({
                             placeholder={t`Optional header value`}
                           />
                         </div>
-                      ) : null}
-                    </div>
-                  </details>
+                      </div>
+                    </details>
+                  ) : null}
                   <p className="text-sm text-muted-foreground">
                     <Trans>All bots have access (bots you create later too).</Trans>
                   </p>

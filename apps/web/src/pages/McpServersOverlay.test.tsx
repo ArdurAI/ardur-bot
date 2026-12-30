@@ -109,6 +109,26 @@ it("does not claim there are no servers when the list could not load", async () 
   expect(container.textContent).not.toContain("No MCP servers yet.");
 });
 
+it("offers no token for a local program, which would never get it", async () => {
+  await mount();
+  await click("Add MCP server");
+  await fill("mcp-name", "Notes");
+  await fill("mcp-secret", "synthetic-token");
+  await click("STDIO");
+  expect(document.querySelector("#mcp-secret")).toBeNull();
+  await fill("mcp-command", "notes-server");
+  await click("Add server");
+  expect(fake.create).toHaveBeenCalledWith({
+    slug: "notes",
+    name: "Notes",
+    transport: "stdio",
+    command: "notes-server",
+    args: [],
+    env: {},
+    enabled: true,
+  });
+});
+
 it("reveals the add form on demand, creates a server and returns to management", async () => {
   const container = await mount();
   expect(container.textContent).toContain("Manage MCP servers");

@@ -10030,6 +10030,10 @@ msgstr "This program did not answer in time."
 msgid "This program stopped. Its logs may say why."
 msgstr "This program stopped. Its logs may say why."
 
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
+msgstr "This program was not found."
+
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
