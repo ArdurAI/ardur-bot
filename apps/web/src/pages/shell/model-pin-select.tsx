@@ -20,6 +20,7 @@ export function ModelPinSelect({
   unavailableSelection = false,
   needsConnection = false,
   isCredentialDisabled,
+  label,
 }: {
   settings: ModelSettings | null;
   showAll: boolean;
@@ -33,6 +34,8 @@ export function ModelPinSelect({
   needsConnection?: boolean;
   /** Connections that stay visible but cannot be picked (e.g. sign-ins for Hermes). */
   isCredentialDisabled?: (credential: ModelSettings["credentials"][number]) => boolean;
+  /** Accessible name, for a place without a visible label. */
+  label?: string;
 }) {
   const { t } = useLingui();
   const catalog = settings?.catalog ?? [];
@@ -96,6 +99,7 @@ export function ModelPinSelect({
     <NativeSelect
       ref={inputRef}
       id={id}
+      aria-label={label}
       className="mt-2 w-full"
       value={value}
       disabled={disabled}

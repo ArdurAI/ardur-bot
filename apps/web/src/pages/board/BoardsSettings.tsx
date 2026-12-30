@@ -332,6 +332,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
                   {kind === "pi" || kind === "hermes" ? (
                     <ModelPinSelect
                       id="learning-reviewer"
+                      label={t`Model`}
                       settings={modelSettings}
                       showAll={false}
                       disabled={busy || !canChooseReviewer}
