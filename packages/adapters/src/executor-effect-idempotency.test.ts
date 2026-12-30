@@ -3198,7 +3198,7 @@ describe("executor restart journeys without a database", () => {
       }),
     );
   });
-  it("does not list a helper whose tool waits for permission as finished", async () => {
+  it("lists a finished helper but not one whose tool waits for permission", async () => {
     const f = fixture("ask-steps-helper");
     f.prisma.actionApprovalRule.findMany.mockResolvedValue([
       { effect: "require_approval", matchKind: "tool", matchValue: "shell" },
@@ -3215,7 +3215,11 @@ describe("executor restart journeys without a database", () => {
       const note = { title: "follow up with design" };
       yield { type: "tool", name: "scratchpad_add", args: note, executionId: "note" };
       await request.executeTool!("scratchpad_add", note, "note");
-      yield { type: "tool", name: "run_subagent", args: { task: "Look" }, executionId: "helper" };
+      for (const executionId of ["done", "helper"]) {
+        yield { type: "tool", name: "run_subagent", args: { task: "Look" }, executionId };
+        if (executionId === "done")
+          await request.onToolCompleted!({ name: "run_subagent", executionId, durationMs: 1 });
+      }
       await request.executeHelperTool!(
         "helper-1",
         "shell",
@@ -3227,7 +3231,13 @@ describe("executor restart journeys without a database", () => {
     expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
       expect.objectContaining({
         blocks: [
-          { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
+          {
+            kind: "steps",
+            steps: [
+              { label: "Scratchpad add", count: 1 },
+              { label: "Run subagent", count: 1 },
+            ],
+          },
           expect.objectContaining({ kind: "ask", text: "Review before shell" }),
         ],
       }),

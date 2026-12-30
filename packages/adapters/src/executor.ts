@@ -7339,8 +7339,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     resolveConnectedModel(run, provider, modelId, (values) =>
                       runSecrets.push(...values),
                     ),
-              onToolCompleted: (completion) =>
-                appendToolCompletionAudit(
+              onToolCompleted: (completion) => {
+                // The runtime runs a helper itself, so its result is only known from here.
+                if (completion.name === "run_subagent" && !completion.paused)
+                  startToolOutcome(completion.name, completion.executionId).finished = true;
+                return appendToolCompletionAudit(
                   deps,
                   {
                     spaceId: run.spaceId,
@@ -7350,7 +7353,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   },
                   completion,
                   runSecrets,
-                ),
+                );
+              },
               claimSteering:
                 scripted || peerReadOnly
                   ? undefined
