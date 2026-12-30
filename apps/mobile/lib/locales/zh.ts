@@ -1613,4 +1613,16 @@ export const ZH_MESSAGES: Record<string, string> = {
   Reopen: "重新打开",
   "Mark done": "标记完成",
   "Could not update the plan. Try again.": "无法更新计划，请重试。",
+  "What do you want me on first?": "你想让我先做什么？",
+  "Day-to-day work": "日常工作",
+  "Inbox & email": "收件箱和邮件",
+  "Research & writing": "调研和写作",
+  "A bit of everything": "什么都做一点",
+  "Could not save this choice": "无法保存此选择",
+  "Could not dismiss": "无法关闭",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "机器人提议添加工具服务器“{name}”。你可以在电脑上的此聊天中查看。",
+  "The skill “{name}” is saved.": "技能“{name}”已保存。",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "技能“{name}”可以检查了。你可以在电脑上的此聊天中查看。",
 };
