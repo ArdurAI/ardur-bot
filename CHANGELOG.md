@@ -248,6 +248,12 @@ request numbers are in brackets.
   back to its own chat. Before, both were lost. On the web and desktop, attached files stay too
   (#588).
 - "Run now" for the learning check shows the result as soon as the check ends (#590).
+- With memory in a Git repository, a server with several skills could stop answering for many
+  seconds, because the text of every skill was looked up in the whole repository. Private notes
+  and skills now come straight from the database (#591).
+- "Log out" shows that it is running, and says so when you are still signed in (#593).
+- A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
+  not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
