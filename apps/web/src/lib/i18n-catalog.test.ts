@@ -106,7 +106,7 @@ describe("lingui catalogs", () => {
         "The computer stopped before its workspace could be saved.",
         "The computer or its workspace could not be found.",
         "The computer's engine could not be reached to save its workspace.",
-        "The workspace is too large to save.",
+        "The workspace or one of its files is too large to copy. The computer was left as it is.",
         "The workspace could not be saved.",
         "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
       ]) {

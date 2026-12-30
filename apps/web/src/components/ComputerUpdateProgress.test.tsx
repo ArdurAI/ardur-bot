@@ -115,7 +115,10 @@ it.each([
   ["source-not-running", "The computer stopped before its workspace could be saved."],
   ["source-missing", "The computer or its workspace could not be found."],
   ["engine-unreachable", "The computer's engine could not be reached to save its workspace."],
-  ["too-large", "The workspace is too large to save."],
+  [
+    "too-large",
+    "The workspace or one of its files is too large to copy. The computer was left as it is.",
+  ],
   ["save-failed", "The workspace could not be saved."],
   [
     "destination-unreachable",

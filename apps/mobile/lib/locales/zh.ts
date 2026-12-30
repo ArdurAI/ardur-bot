@@ -456,7 +456,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "无法连接电脑的引擎来保存其工作区。",
   "The computer's engine could not be reached. When it is back, recover the last saved workspace.":
     "无法连接电脑的引擎。引擎恢复后，请恢复上次保存的工作区。",
-  "The workspace is too large to save.": "工作区过大，无法保存。",
+  "The workspace or one of its files is too large to copy. The computer was left as it is.":
+    "工作区或其中的某个文件过大，无法复制。计算机保持不变。",
   "The workspace could not be saved.": "无法保存工作区。",
   Reconnecting: "正在重新连接",
   "Recovering Team Computer": "正在恢复团队电脑",
