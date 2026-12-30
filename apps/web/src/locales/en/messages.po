@@ -2070,6 +2070,7 @@ msgstr "Claude Code runs on host computers for now — change the bot's computer
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "Clear"
@@ -6692,6 +6693,7 @@ msgstr "No ready work"
 msgid "No remote MCP servers found"
 msgstr "No remote MCP servers found"
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx

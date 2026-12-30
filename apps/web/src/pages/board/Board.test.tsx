@@ -607,6 +607,31 @@ it("quick-adds in the column and persists filters without another summary reques
   });
   expect(calls.view).toHaveBeenCalledTimes(before);
 });
+it("does not blame the filters for a board without items", async () => {
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "tea" }));
+  calls.view.mockResolvedValue(view([]));
+  const node = await render(<Board scope="owner:space" />);
+  expect(node.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(node.textContent).not.toContain("No results");
+});
+it("says when remembered filters leave nothing to see, and clears them", async () => {
+  localStorage.setItem(
+    "ardurbot:board-filters:owner:space",
+    JSON.stringify({ search: "missing", filter: { label: "tea" } }),
+  );
+  const node = await render(<Board scope="owner:space" />);
+  const clear = [...node.querySelectorAll("button")].find((row) => row.textContent === "Clear")!;
+  expect(node.textContent).toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]")).toHaveLength(0);
+  await act(async () => clear.click());
+  expect(node.textContent).not.toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]").length).toBeGreaterThan(0);
+  expect(JSON.parse(localStorage.getItem("ardurbot:board-filters:owner:space")!)).toEqual({
+    filter: {},
+    search: "",
+    botId: "",
+  });
+});
 it.each([
   ["edit", "resolves"],
   ["create", "resolves"],

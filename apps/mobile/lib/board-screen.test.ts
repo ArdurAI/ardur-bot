@@ -105,14 +105,18 @@ vi.mock("react-native", () => ({
   FlatList: ({
     data,
     renderItem,
+    ListEmptyComponent,
   }: {
     data: WorkItem[];
     renderItem: (value: { item: WorkItem }) => ReactNode;
+    ListEmptyComponent?: ReactNode;
   }) =>
     h(
       "div",
       null,
-      data.map((item) => h("div", { key: item.id }, renderItem({ item }))),
+      data.length
+        ? data.map((item) => h("div", { key: item.id }, renderItem({ item })))
+        : ListEmptyComponent,
     ),
 }));
 const item = WorkItemSchema.parse({
@@ -346,6 +350,11 @@ it("quick-adds in the chosen column and persists local filters without fetching 
     expect.stringContaining('"text":"missing"'),
   );
   expect(rpc).toHaveBeenCalledTimes(count);
+  expect(node.textContent).toContain("No results");
+  await act(async () => button("Clear").click());
+  expect(node.textContent).not.toContain("No results");
+  await act(async () => button("Ready").click());
+  expect(node.textContent).toContain("Ready work");
 });
 it("never saves one space's filters under another space while its storage read is pending", async () => {
   await act(async () => root.render(h(MobileBoard)));

@@ -367,6 +367,14 @@ export function MobileBoard() {
           ) : null}
           <FlatList
             data={items}
+            ListEmptyComponent={
+              data?.snapshot.items.length && Object.values(filters).some(Boolean) ? (
+                <View style={styles.row}>
+                  <Text style={{ color: tokens.mutedForeground }}>{t("No results")}</Text>
+                  <Button title={t("Clear")} onPress={() => setFilters(emptyFilters)} />
+                </View>
+              ) : null
+            }
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <View

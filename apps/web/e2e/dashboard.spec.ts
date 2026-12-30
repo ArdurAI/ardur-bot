@@ -318,6 +318,11 @@ test("Dashboard opens first, preserves Bots navigation and approves through the 
   await expect(page.getByRole("button", { name: "Unfollow", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "dashboard-board-item");
   await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "Search", exact: true }).fill("no such item");
+  await expect(page.getByText("No results", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "dashboard-board-no-results");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.locator('[data-board-item="work-1"]')).toBeVisible();
   await page
     .getByRole("navigation", { name: "Dashboard", exact: true })
     .getByRole("link", { name: "Overview", exact: true })

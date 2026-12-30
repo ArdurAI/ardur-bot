@@ -2070,6 +2070,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude सब्सक्रिप्शन सिर्फ़ Anthropic के अपने ऐप में काम करते हैं; Hermes के साथ Claude इस्तेमाल करने के लिए Anthropic API कुंजी जोड़ें।"
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "साफ़ करें"
@@ -6692,6 +6693,7 @@ msgstr "कोई तैयार काम नहीं"
 msgid "No remote MCP servers found"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
