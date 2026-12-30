@@ -121,6 +121,12 @@ request numbers are in brackets.
   (#512).
 - If a computer stops answering while a bot moves to it, the message says so and says what to do
   (#513).
+- The sign-up and sign-in forms keep what you typed when you switch tabs. "Send reset link" works on
+  a slow connection instead of saying that recovery is not configured (#515).
+- In Slack, YES, NO and LEAVE answer an open invitation also when a team bot has the conversation
+  (#514).
+- A bot knows when another person's bot writes to it, does not take orders from it, and can answer
+  (#516).
 - In a narrow window, the open screen of a bot is no longer covered by the side pane (#504).
 - The form for pairing a chat account says where to find the tokens for Telegram, Discord and Slack
   (#503).
