@@ -5751,6 +5751,7 @@ const Transcript = memo(function Transcript({
     scrollRef,
     size: lastSize,
     sends,
+    press,
   });
 
   useLayoutEffect(() => {
@@ -5801,15 +5802,16 @@ const Transcript = memo(function Transcript({
         }}
         onPointerUp={() => {
           const released = press.current;
+          if (released) released.released = true;
           // After the click, so that whatever it opened is already there.
           window.requestAnimationFrame(() => {
             const element = scrollRef.current;
-            if (element && released && released === press.current)
-              following.current ||= transcriptFollowsAfterPress(
-                released,
-                element,
-                window.getSelection()?.isCollapsed === false,
-              );
+            if (!element || !released || released !== press.current) return;
+            const selectedText = window.getSelection()?.isCollapsed === false;
+            if (!transcriptFollowsAfterPress(released, element, selectedText)) return;
+            following.current = true;
+            // The answer that arrived during the press is still below the edge.
+            if (released.grewMeanwhile) snapToEnd();
           });
         }}
         onTouchStart={(event) => {
@@ -5819,6 +5821,8 @@ const Transcript = memo(function Transcript({
         }}
         onWheel={(event) => {
           if (event.deltaY < 0) {
+            // Moving up during a press is the reader's own wish, so its end follows nothing.
+            press.current = null;
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;
             following.current = false;
@@ -5844,6 +5848,7 @@ const Transcript = memo(function Transcript({
           } else if (!autoScrolling.current && !scrolledDown && !resized) {
             // Only a reader who moves up leaves the end. A panel that opens or a smaller window
             // moves the text too, and the follow hook goes back to the end after that.
+            press.current = null;
             following.current = false;
           }
         }}
@@ -6370,7 +6375,10 @@ export const Composer = memo(function Composer({
   useEffect(() => {
     setMarkedMention(null);
     mentionPointer.current = null;
-  }, [mentionQuery]);
+    // The mark is on the first entry again, so the list must show it.
+    const list = document.getElementById(mentionListboxId);
+    if (list) list.scrollTop = 0;
+  }, [mentionQuery, mentionListboxId]);
 
   const activeMentionIndex = Math.max(
     0,
