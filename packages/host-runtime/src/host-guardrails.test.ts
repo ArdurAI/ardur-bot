@@ -493,6 +493,8 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     // Work beside it goes on, and the same command gives the file out without the profile.
     const beside = 'echo x > "$1/docs/a" && mv "$1/docs/a" "$1/docs/b" && rm "$1/docs/b"';
     expect((await sandboxed(profile, ["/bin/sh", "-c", beside, "sh", root])).code).toBe(0);
+    // A refused copy can leave an empty folder behind, and the next copy would go inside it.
+    await rm(path.join(root, "clone"), { recursive: true, force: true });
     expect((await run(argv)).stdout).toContain("FAKE=1");
   });
 

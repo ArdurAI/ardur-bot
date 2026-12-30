@@ -220,6 +220,11 @@ describe("atomic memory location migration", () => {
         "This folder does not exist. Create it first, or check the path.",
       );
       expect(await reason(file)).toBe("This path is a file. Choose a folder.");
+      const broken = path.join(f.root, "tea\nnotes");
+      await mkdir(broken);
+      expect(await reason(broken)).toBe(
+        "This folder name contains a line break. Choose another folder.",
+      );
       expect(await reason(link)).toBe("Choose a folder without symbolic links.");
       await mkdir(path.join(f.folder, "inner"));
       expect(await reason(path.join(link, "inner"))).toBe(

@@ -103,7 +103,10 @@ describe("vault filesystem boundary", () => {
     const f = await fakeFixture();
     const shape = ["gh", "p_", "x".repeat(36)].join("");
     f.fake.entries.set("/fixture/space-a/.ardur-memory.json", { kind: "file", text: shape });
+    // The file also marks the folder as one to protect, so it is never gone, not for a moment.
+    const removed = vi.spyOn(f.fake.filesystem, "unlink");
     await expect(f.vault("space-a").list({}, memoryTestAccess())).rejects.toThrow("quarantined");
+    expect(removed).not.toHaveBeenCalledWith("/fixture/space-a/.ardur-memory.json");
     expect(
       [...f.fake.entries].some(
         ([name, file]) => name.startsWith("/fixture/quarantine/") && file.text === shape,
