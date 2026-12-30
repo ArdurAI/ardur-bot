@@ -6520,6 +6520,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               name: server.name,
               enabled: server.enabled,
               needsReview: server.needsReview,
+              connectionState: server.connectionState,
               spaceAllowedTools: Array.isArray(server.spaceAllowedTools)
                 ? server.spaceAllowedTools.filter((id): id is string => typeof id === "string")
                 : [],
