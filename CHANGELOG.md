@@ -135,7 +135,21 @@ request numbers are in brackets.
 - Two bots have one connection, whoever asked first. Ending it ends both directions, and a no
   holds for one day (#519).
 - An event from a webhook always gets its own run. Before, an event that arrived while the bot was
-  busy joined that run, and its commands did not wait for your approval (#521).
+  busy joined that run, and its commands did not wait for your approval. Your own chat no longer
+  waits for a question that such an event asked, and both cards can be answered (#521).
+- In a group chat, your bot asks you before it changes anything because somebody else wrote. Reading
+  and answering stay free, and your own messages work as before (#527).
+- After LEAVE, new messages in a group chat no longer invite your bot again. Under Messaging, a
+  Join button lets it in later, also after a NO (#523). An answer your bot was still working on
+  stays out of the group too (#526).
+- A bot woken by a webhook can send you a note or a question without an approval first (#524).
+- When a move is refused because a file is too large, the bot keeps its true state (#522).
+- An event from a webhook, GitHub or a chat app shows as one short line in the chat. Its data opens
+  on request (#528).
+- A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
+  "Open computer" button for it, and the chat says when a message waits behind such a request (#529).
+- Messages about a bot's model say "model" instead of "pin", and the Devices page says clearly when
+  phone pairing is off (#525, #530).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
   computers and container engines and move with the bot. Before, one such file could leave a bot
   without a computer (#520).
