@@ -1233,12 +1233,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
         pin.provider!,
         pin.credentialId!,
       );
-      if (!credential) throw new Error("The pinned connection was removed.");
+      if (!credential) throw new Error("The chosen connection was removed.");
       const secret = await deps.prisma.secret.findFirst({
         where: { id: credential.secretId, userId: owner.userId, spaceId: null },
         select: { id: true },
       });
-      if (!secret) throw new Error("The pinned connection was removed.");
+      if (!secret) throw new Error("The chosen connection was removed.");
       if (summary && request.tools !== "none")
         throw new Error("Summary maintenance cannot use tools.");
       const operationManifest = summary
@@ -1338,7 +1338,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         ? catalogModels().getModel(pin.provider!, pin.modelId!)
         : undefined;
       if (translated && !catalogModel)
-        throw new Error("The pinned model is not available in this runtime.");
+        throw new Error("The chosen model is not available in this runtime.");
       const broker = new HermesProviderBroker({
         scope,
         credentialId: pin.credentialId!,
@@ -1507,7 +1507,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             runtimePinProblem(
               pin,
               "pin-credential-missing",
-              "The pinned connection secret is missing.",
+              "The chosen connection secret is missing.",
             ),
           );
         }
@@ -1646,7 +1646,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         return runtimePinProblem(
           pin,
           "runtime-unavailable",
-          "The pinned runtime is unavailable — change the pin.",
+          "The chosen runtime is unavailable — change the model.",
         );
       if (pin.runtimeKind !== "pi" && !(await nativeHostOwner(deps.prisma, run.userId)))
         return runtimePinProblem(pin, "runtime-unavailable", NATIVE_HOST_OWNER_MESSAGE);
@@ -9308,7 +9308,7 @@ export async function resolveModelKey(
               revision: 0,
             },
             "pin-credential-missing",
-            "The pinned connection secret is missing.",
+            "The chosen connection secret is missing.",
           ),
         );
       const plaintext = deps.secretStore.load(row.ciphertext, row.id);
@@ -9403,7 +9403,7 @@ export async function resolveModelKey(
   }
   if (pin && provider !== "scripted")
     throw new RuntimePinError(
-      runtimePinProblem(pin, "pin-credential-missing", "The pinned connection is missing."),
+      runtimePinProblem(pin, "pin-credential-missing", "The chosen connection is missing."),
     );
   return { apiKey: pin ? undefined : deploymentKeyFor(deps, provider), redact: [] };
 }

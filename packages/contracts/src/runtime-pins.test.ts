@@ -127,7 +127,7 @@ it("uses the real reason and offers Connect only for a hosted credential failure
     const problem = runtimePinProblem(
       selected,
       "pin-model-unknown",
-      "The pinned model is unavailable in this runtime.",
+      "The chosen model is unavailable in this runtime.",
     );
     expect(new RuntimePinError(problem).message).toBe(problem.reason);
     expect(problem.actions).toEqual(["change-pin"]);

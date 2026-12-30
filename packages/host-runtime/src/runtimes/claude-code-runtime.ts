@@ -177,7 +177,7 @@ export function assertClaudeTools(tools: unknown, pin: RuntimePin) {
       runtimePinProblem(
         pin,
         "runtime-unavailable",
-        "Claude Code cannot restrict this session to Ardur tools — change the pin.",
+        "Claude Code cannot restrict this session to Ardur tools — change the model.",
       ),
     );
   }
@@ -242,12 +242,12 @@ export class ClaudeStreamParser {
     if (value.effort !== this.pin.effort) {
       this.initialized = false;
       this.effortAttested = false;
-      this.effortAttestationReason = "This runtime cannot attest the pinned effort.";
+      this.effortAttestationReason = "This runtime cannot confirm the chosen thinking level.";
       throw new RuntimePinError(
         runtimePinProblem(
           this.pin,
           "pin-effort-unsupported",
-          "This runtime cannot attest the pinned effort.",
+          "This runtime cannot confirm the chosen thinking level.",
         ),
       );
     }
@@ -391,7 +391,7 @@ export class ClaudeStreamParser {
             : runtimePinProblem(
                 this.pin,
                 "runtime-unavailable",
-                "Claude Code could not finish this run — connect it or change the pin.",
+                "Claude Code could not finish this run. Check the runtime or change the model.",
               ),
         );
       }
@@ -412,7 +412,7 @@ export class ClaudeStreamParser {
         runtimePinProblem(
           this.pin,
           "runtime-unavailable",
-          "Claude Code could not start — connect it or change the pin.",
+          "Claude Code could not start — connect it or change the model.",
         ),
       );
     return [];
@@ -446,7 +446,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
         runtimePinProblem(
           pin,
           "runtime-unavailable",
-          "The pinned runtime is unavailable — connect it or change the pin.",
+          "The chosen runtime is unavailable — connect it or change the model.",
         ),
       );
     const binary = await findNativeBinary("claude");
@@ -472,8 +472,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
           pin,
           model ? "pin-effort-unsupported" : "pin-model-unknown",
           model
-            ? "This runtime cannot attest the pinned effort."
-            : "The pinned model is unavailable in this runtime.",
+            ? "This runtime cannot confirm the chosen thinking level."
+            : "The chosen model is unavailable in this runtime.",
         ),
       );
     const queue = new RuntimeQueue<AgentRuntimeEvent>();
@@ -496,7 +496,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
         runtimePinProblem(
           pin,
           "runtime-unavailable",
-          "Claude Code tools could not start — change the pin.",
+          "Claude Code tools could not start — change the model.",
         ),
       );
     });
@@ -548,7 +548,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
             runtimePinProblem(
               pin,
               "runtime-unavailable",
-              "Claude Code could not start — connect it or change the pin.",
+              "Claude Code could not start — connect it or change the model.",
             ),
           ),
         );
@@ -598,7 +598,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
               runtimePinProblem(
                 pin,
                 "runtime-unavailable",
-                "Claude Code stopped before completing this run — connect it or change the pin.",
+                "Claude Code stopped before completing this run — connect it or change the model.",
               ),
             );
           if (parser.finished && !paused && !suspended && !context?.signal?.aborted)
@@ -622,7 +622,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
                   runtimePinProblem(
                     pin,
                     "runtime-unavailable",
-                    "Claude Code returned an invalid response — connect it or change the pin.",
+                    "Claude Code returned an invalid response — connect it or change the model.",
                   ),
                 ),
           );

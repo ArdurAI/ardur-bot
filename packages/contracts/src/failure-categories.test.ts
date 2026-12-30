@@ -228,6 +228,9 @@ describe("failure categories table", () => {
     // The old locality sentence named neither the bot's nor the space's policy; it maps
     // to no category, so an older record keeps its recorded sentence.
     expect(
+      failureCategoryFromText("This bot may only run locally — change the pin or the space policy"),
+    ).toBeUndefined();
+    expect(
       failureCategoryFromText(
         "This bot may only use local models. Change its model or the space policy.",
       ),

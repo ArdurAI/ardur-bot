@@ -92,7 +92,7 @@ export function hermesConfig(request: AgentRunRequest, pinned = false) {
   if (pinned && (!request.model.maxTokens || !request.model.contextWindow))
     throw new Error("Hermes requires finite model limits.");
   const endpoint = request.model.baseUrl;
-  if (!endpoint) throw new Error("Hermes needs a pinned provider endpoint.");
+  if (!endpoint) throw new Error("Hermes needs a provider address.");
   const url = new URL(endpoint);
   if (
     url.protocol !== "http:" ||
@@ -106,7 +106,7 @@ export function hermesConfig(request: AgentRunRequest, pinned = false) {
   if (!request.model.apiKey || Buffer.byteLength(request.model.apiKey) > 4096)
     throw new Error("Hermes needs a bounded provider key for this turn.");
   if (!request.model.id || !/^[\w./:-]+$/.test(request.model.id))
-    throw new Error("Hermes needs a valid pinned model.");
+    throw new Error("Hermes needs a valid model.");
   return {
     model: {
       default: request.model.id,
@@ -500,7 +500,7 @@ export class HermesRuntime implements AgentRuntime {
         ? HermesRuntimeConfigSchema.safeParse(request.model.runtimePin?.runtimeConfig)
         : null;
     if (parsedLimits && !parsedLimits.success)
-      throw new Error("The recorded Hermes limits are missing or invalid. Change the pin.");
+      throw new Error("The recorded Hermes limits are missing or invalid. Change the model.");
     if (
       !profile &&
       (request.model.runtimePin?.runtimeConfig as { version?: number } | undefined)?.version === 2
