@@ -61,6 +61,25 @@ describe.skipIf(!python)("exporting a workspace larger than one archive", () => 
     expect(new Set(batches.flat()).size).toBe(9_100);
   });
 
+  it("leaves out the browser parts that Chromium downloads again, and counts right without them", () => {
+    const root = workspace();
+    const profile = ".browser-profiles/chromium";
+    for (const folder of [`${profile}/WasmTtsEngine/1`, `${profile}/Default/Cache`, "a/Cache"])
+      mkdirSync(path.join(root, folder), { recursive: true });
+    writeFileSync(path.join(root, `${profile}/WasmTtsEngine/1/main.wasm`), Buffer.alloc(24 << 20));
+    writeFileSync(path.join(root, `${profile}/Default/Cache/data`), "x");
+    writeFileSync(path.join(root, `${profile}/SingletonLock`), "x");
+    const kept = [`${profile}/Default/Cookies`, "a/Cache/notes.txt", "a/lock"];
+    for (const file of kept) writeFileSync(path.join(root, file), "x");
+    for (let i = 0; i < 4; i += 1) {
+      writeFileSync(path.join(root, `big-${i}`), Buffer.alloc(15 * 1024 * 1024, i));
+      kept.push(`big-${i}`);
+    }
+    const batches = exportAll(root);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat().sort()).toEqual(kept.sort());
+  });
+
   it("returns an empty archive for an empty workspace and keeps the one-call form", () => {
     const root = workspace();
     expect(exportAll(root)).toEqual([]);

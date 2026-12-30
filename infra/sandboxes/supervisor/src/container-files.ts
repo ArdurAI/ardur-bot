@@ -42,7 +42,8 @@ def main():
    out = []
    for name in os.listdir(fd):
     info = os.stat(name, dir_fd=fd, follow_symlinks=False)
-    if stat.S_ISLNK(info.st_mode):
+    # Links, sockets and pipes have no content to show or copy.
+    if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
      continue
     child = "/".join(item for item in (relative, name) if item)
     item = {"path": child, "kind": "dir" if stat.S_ISDIR(info.st_mode) else "file", "size": info.st_size}

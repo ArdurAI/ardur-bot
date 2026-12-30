@@ -96,6 +96,12 @@ describe("E2B computer backend", () => {
     expect(shouldSkipPortableWorkspaceFile("project/lock")).toBe(false);
     expect(shouldSkipPortableWorkspaceFile(".browser-profiles/chromium/Cache/data")).toBe(true);
     expect(shouldSkipPortableWorkspaceFile(".browser-profiles/chromium/SingletonLock")).toBe(true);
+    expect(
+      shouldSkipPortableWorkspaceFile(".browser-profiles/chromium/WasmTtsEngine/1/main.wasm"),
+    ).toBe(true);
+    expect(shouldSkipPortableWorkspaceFile(".browser-profiles/chromium/Default/Cookies")).toBe(
+      false,
+    );
   });
 
   it.each([

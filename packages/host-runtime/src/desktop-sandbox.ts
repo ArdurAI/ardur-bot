@@ -57,6 +57,10 @@ import {
   win32NtRelativeAvailable,
 } from "./desktop-sandbox-win32-path.js";
 import { hostCapacity } from "./fleet/capacity.js";
+import {
+  shouldSkipPortableWorkspaceFile,
+  shouldSkipPortableWorkspaceFolder,
+} from "./fleet/portable-files.js";
 import { observeHostGitChanges, redactGitChanges } from "./git-reader.js";
 import { getHostEnvironment, inspectHostEnvironment } from "./host-environment.js";
 import type { HostGuardrailConfig } from "./host-guardrails.js";
@@ -1039,8 +1043,9 @@ async function* walkDesktopWorkspace(home: string, directory: string): AsyncIter
     const child = await localWorkspaceTarget(home, relative, true).catch(() => null);
     if (!child) continue;
     const info = await stat(child);
-    if (info.isDirectory()) yield* walkDesktopWorkspace(home, relative);
-    else if (info.isFile()) {
+    if (info.isDirectory()) {
+      if (!shouldSkipPortableWorkspaceFolder(relative)) yield* walkDesktopWorkspace(home, relative);
+    } else if (info.isFile() && !shouldSkipPortableWorkspaceFile(relative)) {
       yield {
         path: relative,
         content: new Uint8Array(await readFile(child)),
