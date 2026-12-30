@@ -5802,6 +5802,7 @@ const Transcript = memo(function Transcript({
         }}
         onPointerUp={() => {
           const released = press.current;
+          if (released) released.released = true;
           // After the click, so that whatever it opened is already there.
           window.requestAnimationFrame(() => {
             const element = scrollRef.current;
@@ -5820,6 +5821,8 @@ const Transcript = memo(function Transcript({
         }}
         onWheel={(event) => {
           if (event.deltaY < 0) {
+            // Moving up during a press is the reader's own wish, so its end follows nothing.
+            press.current = null;
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;
             following.current = false;
@@ -5845,6 +5848,7 @@ const Transcript = memo(function Transcript({
           } else if (!autoScrolling.current && !scrolledDown && !resized) {
             // Only a reader who moves up leaves the end. A panel that opens or a smaller window
             // moves the text too, and the follow hook goes back to the end after that.
+            press.current = null;
             following.current = false;
           }
         }}

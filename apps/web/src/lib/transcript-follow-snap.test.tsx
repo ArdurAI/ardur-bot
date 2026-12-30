@@ -134,7 +134,9 @@ it("does not take an answer that arrives during a press for something the reader
   expect(transcriptFollowsAfterPress(press.current, element, false)).toBe(false);
   press.current.scrollTop = scrollTop;
 
-  // What the click itself opened still counts.
+  // What the click itself opened still counts, also when a message arrives right after it.
+  press.current.released = true;
   height = 1_600;
+  await act(async () => root.render(<Harness messages="c" press={press} {...props} />));
   expect(transcriptFollowsAfterPress(press.current, element, false)).toBe(false);
 });

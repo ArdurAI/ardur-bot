@@ -39,6 +39,8 @@ export function transcriptPress(
     following: following || atEnd,
     /** Whether the messages grew since then. */
     grewMeanwhile: false,
+    /** Whether the button is up again. What grows from then on may be what the click opened. */
+    released: false,
   };
 }
 
@@ -108,7 +110,7 @@ export function useTranscriptFollowSnap({
   }, [messages, running, quoteOpen, following, snapToEnd]);
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (!press.current || !element) return;
+    if (!press.current || press.current.released || !element) return;
     press.current.grewMeanwhile ||= element.scrollHeight > press.current.scrollHeight;
     press.current.scrollHeight = element.scrollHeight;
   }, [messages, running, press, scrollRef]);
