@@ -1,6 +1,7 @@
 import type { TaughtSkill } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { Trans } from "@lingui/react/macro";
+import type { Ref } from "react";
 import { useEffect, useState } from "react";
 
 export function formatRemaining(expiresAt: string | null): string {
@@ -84,12 +85,16 @@ export function TeachRecordingChrome({
 export function TeachStopButton({
   busy,
   onStop,
+  ref,
 }: {
   busy?: boolean;
   onStop: () => void | Promise<void>;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <Button
+      ref={ref}
+      aria-keyshortcuts="Shift+Tab"
       type="button"
       variant="outline"
       size="sm"

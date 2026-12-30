@@ -26,6 +26,8 @@ export function TeachCaptureOverlay({
   screenWidth,
   screenHeight,
   pendingInputRef,
+  label,
+  onLeave,
 }: {
   botId: string;
   skill: TaughtSkill | null;
@@ -34,13 +36,20 @@ export function TeachCaptureOverlay({
   screenHeight?: number;
   /** Settles once every input made so far has been sent. */
   pendingInputRef: RefObject<Promise<void>>;
+  label?: string;
+  /** Shift+Tab: every other key belongs to the demo, so this is the way out without a mouse. */
+  onLeave?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const leaveRef = useRef(onLeave);
+  leaveRef.current = onLeave;
+  // Every refresh of the chat brings a new skill object. Only a new recording may take the focus.
+  const recordingId = enabled && skill?.status === "recording" ? skill.id : null;
   const width = screenWidth ?? DEFAULT_COMPUTER_SCREEN.width;
   const height = screenHeight ?? DEFAULT_COMPUTER_SCREEN.height;
 
   useEffect(() => {
-    if (!enabled || !skill || skill.status !== "recording") return;
+    if (!recordingId) return;
     const overlay = rootRef.current;
     if (!overlay) return;
     const target: HTMLDivElement = overlay;
@@ -158,6 +167,11 @@ export function TeachCaptureOverlay({
       ) {
         return;
       }
+      if (event.key === "Tab" && event.shiftKey && leaveRef.current) {
+        event.preventDefault();
+        leaveRef.current();
+        return;
+      }
       const key = teachCaptureKey(event.key, event);
       if (!key) return;
       event.preventDefault();
@@ -185,17 +199,20 @@ export function TeachCaptureOverlay({
       target.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [botId, enabled, height, pendingInputRef, skill, width]);
+  }, [botId, height, pendingInputRef, recordingId, width]);
 
-  if (!enabled || !skill || skill.status !== "recording") return null;
+  if (!recordingId) return null;
 
   return (
     <div
       ref={rootRef}
       data-testid="teach-capture-overlay"
-      role="presentation"
-      tabIndex={-1}
-      className="absolute inset-0 z-10 cursor-crosshair bg-transparent outline-none"
+      data-teach-capture
+      role="application"
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: It takes the keys of the demo, and Tab has to lead back to it.
+      tabIndex={0}
+      className="absolute inset-0 z-10 cursor-crosshair bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     />
   );
 }

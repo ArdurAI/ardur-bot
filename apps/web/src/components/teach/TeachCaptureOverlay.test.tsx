@@ -38,6 +38,34 @@ const press = (key: string) =>
     );
   });
 
+it("leaves the focus alone when the chat refreshes, and Shift+Tab leaves the demo", async () => {
+  const onLeave = vi.fn(() => menu.focus());
+  const show = () =>
+    act(async () =>
+      root.render(
+        <TeachCaptureOverlay
+          botId="bot"
+          skill={{ id: "skill", status: "recording" } as TaughtSkill}
+          enabled
+          pendingInputRef={pendingInputRef}
+          onLeave={onLeave}
+        />,
+      ),
+    );
+  await show();
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }),
+    );
+  });
+  expect(onLeave).toHaveBeenCalledOnce();
+
+  // The same recording arrives as a new object.
+  await show();
+  expect(document.activeElement).toBe(menu);
+  expect(keys()).toEqual([]);
+});
+
 it("records typed keys although a page button had the focus", async () => {
   menu.focus();
   await act(async () =>

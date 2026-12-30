@@ -55,6 +55,9 @@ test("teach a task records interaction and saves a draft", async ({ page }, test
   await expect(page.getByTestId("teach-capture-overlay")).toBeVisible();
   await page.getByTestId("teach-capture-overlay").click({ position: { x: 200, y: 200 } });
   await page.keyboard.type("demo");
+  // Without a mouse, Shift+Tab leads out of the demo to the button that ends it.
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByTestId("teach-stop-overlay")).toBeFocused();
   await page.getByTestId("teach-stop-overlay").click();
   await expect(page.getByTestId("skill-draft-card")).toBeVisible({ timeout: 20_000 });
   // What was typed during the demo has to be one of the steps.

@@ -862,6 +862,7 @@ export function ShellPage({
   const [computerOpen, setComputerOpen] = useState(false);
   const [computerBotId, setComputerBotId] = useState<string | undefined>();
   const computerOpenRef = useRef(false);
+  const teachStopRef = useRef<HTMLButtonElement>(null);
   const computerBotIdRef = useRef<string | undefined>(undefined);
   const computerTabRef = useRef<"screen" | "terminal">("screen");
   // Latest panel/tab identity for guards that run before React re-renders.
@@ -3038,7 +3039,11 @@ export function ShellPage({
   useEffect(() => {
     if (!computerOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.target instanceof Element && event.target.closest("[data-terminal-root]")) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-terminal-root], [data-teach-capture]")
+      )
+        return;
       if (event.key === "Escape") setComputerOpen(false);
     }
     window.addEventListener("keydown", onKey);
@@ -5395,7 +5400,7 @@ export function ShellPage({
                   </Button>
                 ) : null}
                 {recordingSkill ? (
-                  <TeachStopButton busy={teachBusy} onStop={stopTeaching} />
+                  <TeachStopButton ref={teachStopRef} busy={teachBusy} onStop={stopTeaching} />
                 ) : hasControl ? (
                   <ComputerReleaseActions
                     takeoverRequested={Boolean(computer?.takeoverRequested)}
@@ -5463,6 +5468,8 @@ export function ShellPage({
                   <>
                     <iframe
                       title={t`Bot screen`}
+                      // Keys typed inside the screen would not be recorded.
+                      tabIndex={recordingSkill ? -1 : undefined}
                       src={embeddedScreenUrl}
                       sandbox={screenIframeSandbox(embeddedScreenUrl)}
                       className="h-full w-full border-0 bg-black"
@@ -5479,6 +5486,8 @@ export function ShellPage({
                         screenWidth={computer?.screenWidth}
                         screenHeight={computer?.screenHeight}
                         pendingInputRef={teachPendingInput}
+                        label={t`Bot screen`}
+                        onLeave={() => teachStopRef.current?.focus()}
                       />
                     ) : null}
                   </>
