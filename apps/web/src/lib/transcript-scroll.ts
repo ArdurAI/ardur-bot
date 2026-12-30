@@ -18,6 +18,10 @@ export function transcriptMovedDown(previousScrollTop: number | null, scrollTop:
   return previousScrollTop !== null && scrollTop >= previousScrollTop;
 }
 
+export function transcriptSize(element: Pick<HTMLElement, "clientWidth" | "clientHeight">): string {
+  return `${element.clientWidth}x${element.clientHeight}`;
+}
+
 type PressedTranscript = Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientWidth">;
 
 export function transcriptPress(element: PressedTranscript, following: boolean) {
@@ -63,6 +67,7 @@ export function useTranscriptFollowSnap({
   following,
   snapToEnd,
   scrollRef,
+  size,
   sends,
 }: {
   messages: unknown;
@@ -71,6 +76,8 @@ export function useTranscriptFollowSnap({
   following: { readonly current: boolean };
   snapToEnd: () => void;
   scrollRef: RefObject<HTMLElement | null>;
+  /** The size that the last scroll position belongs to. */
+  size: { current: string | null };
   sends: number;
 }): void {
   const seenSends = useRef(sends);
@@ -87,11 +94,12 @@ export function useTranscriptFollowSnap({
     if (!element || typeof ResizeObserver === "undefined") return;
     let measured = false;
     const observer = new ResizeObserver(() => {
+      size.current = transcriptSize(element);
       // The first call only reports the size that is already there.
       if (measured && transcriptSnapFollows(following.current, quoteOpen)) snapToEnd();
       measured = true;
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [scrollRef, quoteOpen, following, snapToEnd]);
+  }, [scrollRef, size, quoteOpen, following, snapToEnd]);
 }

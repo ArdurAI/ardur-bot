@@ -19,6 +19,7 @@ function Harness({
 }) {
   const following = useRef(follows);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const size = useRef<string | null>(null);
   useTranscriptFollowSnap({
     messages,
     running: true,
@@ -26,6 +27,7 @@ function Harness({
     following,
     snapToEnd,
     scrollRef,
+    size,
     sends,
   });
   return <div ref={scrollRef} />;

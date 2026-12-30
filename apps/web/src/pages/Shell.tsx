@@ -247,6 +247,7 @@ import {
   transcriptIsNearEnd,
   transcriptMovedDown,
   transcriptPress,
+  transcriptSize,
   useTranscriptFollowSnap,
 } from "../lib/transcript-scroll";
 import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
@@ -5742,6 +5743,7 @@ const Transcript = memo(function Transcript({
     following,
     snapToEnd,
     scrollRef,
+    size: lastSize,
     sends,
   });
 
@@ -5815,7 +5817,7 @@ const Transcript = memo(function Transcript({
             event.currentTarget.scrollTop,
           );
           lastScrollTop.current = event.currentTarget.scrollTop;
-          const size = `${event.currentTarget.clientWidth}x${event.currentTarget.clientHeight}`;
+          const size = transcriptSize(event.currentTarget);
           const resized = lastSize.current !== null && lastSize.current !== size;
           lastSize.current = size;
           const nearEnd = transcriptIsNearEnd(event.currentTarget);
