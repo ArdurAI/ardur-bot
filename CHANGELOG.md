@@ -222,7 +222,10 @@ request numbers are in brackets.
 - The Dashboard says "Connected" for a tool server only after the server has answered (#573).
 - In the installed desktop app, folders you added also work when you attach one to a message,
   start a board or import settings (#574).
-- The side panel of a board item starts at the top, and long titles wrap (#576).
+- The side panel of a board item starts at the top, and long titles wrap. Linked items show their
+  titles, and items inside an epic are no longer listed as blocking it (#576).
+- On the Board, "Export" reacts to every click and names the file after the board, and text on a
+  card with a long title no longer overlaps (#578).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
