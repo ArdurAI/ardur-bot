@@ -130,7 +130,7 @@ posixCommandTest("denies a memory folder that was chosen after the first command
   await mkdir(vault);
   await writeFile(path.join(vault, ".ardur-memory.json"), "{}");
   const { execute } = await fixture({
-    guard: { paths: [path.join(data, "memory-folders.json")], ports: [], sockets: [] },
+    guard: { paths: [path.join(data, "memory-folders")], ports: [], sockets: [] },
     platform: "darwin",
   });
   fake.spawn.mockImplementation(() => processStub());

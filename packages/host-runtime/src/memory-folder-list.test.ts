@@ -36,7 +36,7 @@ it("keeps commands out of a chosen memory folder, also one chosen later", async 
   expect(isGuardedPath(await resolveGuardrailPaths(paths), note)).toBe(true);
   expect(isGuardedPath(resolveGuardrailPathsSync(paths), note)).toBe(true);
   // The list, Git memory and notes set aside are protected as well.
-  for (const child of ["memory-folders.json", "memory-git/a.md", "memory-quarantine/b.txt"])
+  for (const child of ["memory-folders/c.json", "memory-git/a.md", "memory-quarantine/b.txt"])
     expect(isGuardedPath(resolveGuardrailPathsSync(paths), path.join(data, child))).toBe(true);
   // The rest of the vault stays the owner's to share.
   expect(isGuardedPath(resolveGuardrailPathsSync(paths), path.join(root, "other.md"))).toBe(false);
@@ -52,16 +52,32 @@ it("leaves a folder alone that was only looked at, and keeps every folder in use
   const resolved = resolveGuardrailPathsSync(guard());
   expect(resolved).toEqual(expect.arrayContaining([first, second]));
   expect(resolved).not.toContain(looked);
-  expect(await readdir(data)).toEqual(["memory-folders.json"]);
+  // Nothing but one complete list for each folder is left behind.
+  const lists = await readdir(path.join(data, "memory-folders"));
+  expect(lists.filter((name) => /^[0-9a-f]{64}\.json$/.test(name))).toHaveLength(3);
+  expect(lists).toHaveLength(3);
 });
 
-it("refuses commands while the list is damaged, until a folder is used again", async () => {
-  const vault = await folder("vault");
+it("refuses commands while a list is damaged, and keeps the other folders", async () => {
+  const [vault, other] = [await folder("vault"), await folder("other")];
+  await listMemoryFolder(data, vault);
+  const [file] = await readdir(path.join(data, "memory-folders"));
+  await listMemoryFolder(data, other);
   for (const damaged of ["{", "{}", '[{"hostPath":"relative"}]', "[null]"]) {
-    await writeFile(path.join(data, "memory-folders.json"), damaged);
+    await writeFile(path.join(data, "memory-folders", file!), damaged);
+    // The use of another folder does not hide the damage.
+    await listMemoryFolder(data, other);
     await expect(resolveGuardrailPaths(guard())).rejects.toThrow();
     expect(() => resolveGuardrailPathsSync(guard())).toThrow();
   }
   await listMemoryFolder(data, vault);
-  expect(resolveGuardrailPathsSync(guard())).toContain(vault);
+  expect(resolveGuardrailPathsSync(guard())).toEqual(expect.arrayContaining([vault, other]));
+});
+
+it("respects the desktop app's list for its containers", async () => {
+  const vault = await folder("vault");
+  const list = path.join(root, "memory-folders.json");
+  expect(resolveGuardrailPathsSync([list])).toEqual([list]);
+  await writeFile(list, JSON.stringify([{ spaceId: "a", hostPath: vault, internalPath: "/b" }]));
+  expect(resolveGuardrailPathsSync([list])).toEqual([list, vault]);
 });

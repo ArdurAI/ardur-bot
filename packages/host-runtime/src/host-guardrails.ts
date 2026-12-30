@@ -40,11 +40,13 @@ export interface HostGuardrailConfig {
 }
 
 /**
- * The list of folders outside DATA_DIR that hold Ardur's memory, such as one in an Obsidian vault.
- * It is a protected path itself, and the folders on it are protected with it. Its entries have the
- * folder as `hostPath`.
+ * Lists of folders outside DATA_DIR that hold Ardur's memory, such as one in an Obsidian vault.
+ * Under DATA_DIR it is a directory with one list for each folder, so that the API and the worker
+ * can add folders at the same moment. The desktop app keeps a single list for its containers.
+ * The lists are protected paths themselves, and the folders on them are protected with them.
  */
-export const MEMORY_FOLDER_LIST = "memory-folders.json";
+export const MEMORY_FOLDER_LISTS = "memory-folders";
+const DESKTOP_MEMORY_FOLDER_LIST = "memory-folders.json";
 /** The file that marks a folder as Ardur's memory. It is written before the first note. */
 const MEMORY_FOLDER_MARK = ".ardur-memory.json";
 
@@ -56,7 +58,7 @@ export const GUARDED_DATA_DIR_CHILDREN = [
   "artifacts",
   "home-revisions",
   "homes",
-  MEMORY_FOLDER_LIST,
+  MEMORY_FOLDER_LISTS,
   "memory-git",
   "memory-quarantine",
   "pi-sessions",
@@ -337,7 +339,7 @@ export async function resolveGuardrailPaths(paths: string[]): Promise<string[]> 
 }
 
 /** The folders on a list, or none when there is no list. A list that cannot be read throws. */
-export function readMemoryFolderList(file: string): string[] {
+function readMemoryFolderList(file: string): string[] {
   try {
     const entries: { hostPath: string }[] = JSON.parse(readFileSync(file, "utf8"));
     const folders = entries.map((entry) => entry.hostPath);
@@ -350,8 +352,19 @@ export function readMemoryFolderList(file: string): string[] {
   }
 }
 
+function memoryFolderLists(directory: string): string[] {
+  try {
+    return readdirSync(directory)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => path.join(directory, name));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error("The list of protected memory folders cannot be read.", { cause: error });
+  }
+}
+
 /** Whether notes are, or were, kept in this folder. In doubt they are. */
-export function holdsMemory(folder: string): boolean {
+function holdsMemory(folder: string): boolean {
   try {
     lstatSync(path.join(folder, MEMORY_FOLDER_MARK));
     return true;
@@ -362,11 +375,16 @@ export function holdsMemory(folder: string): boolean {
 }
 
 function withMemoryFolders(paths: string[]): string[] {
-  return paths.flatMap((entry) =>
-    path.basename(entry) === MEMORY_FOLDER_LIST
-      ? [entry, ...readMemoryFolderList(entry).filter(holdsMemory)]
-      : [entry],
-  );
+  return paths.flatMap((entry) => {
+    const name = path.basename(entry);
+    const lists =
+      name === MEMORY_FOLDER_LISTS
+        ? memoryFolderLists(entry)
+        : name === DESKTOP_MEMORY_FOLDER_LIST
+          ? [entry]
+          : [];
+    return [entry, ...lists.flatMap(readMemoryFolderList).filter(holdsMemory)];
+  });
 }
 
 async function resolveGuardrailPath(entry: string): Promise<string[]> {

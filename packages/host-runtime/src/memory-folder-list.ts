@@ -1,35 +1,19 @@
-import { randomUUID } from "node:crypto";
-import { rename, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { holdsMemory, MEMORY_FOLDER_LIST, readMemoryFolderList } from "./host-guardrails.js";
-
-let last: Promise<void> = Promise.resolve();
+import { MEMORY_FOLDER_LISTS } from "./host-guardrails.js";
 
 /**
  * Puts a memory folder on the list that keeps bots' commands out of it. Call it before the folder
- * is read or written. The API and the worker share the list; should both write it at the same
- * moment, the entry that was lost is back at that folder's next use.
+ * is read or written. Each folder has its own file, which is written anew at every call: nothing
+ * that another process adds is lost, and a damaged file mends itself at the folder's next use.
  */
-export function listMemoryFolder(dataDir: string, folder: string): Promise<void> {
-  const added = last.then(() => add(path.join(path.resolve(dataDir), MEMORY_FOLDER_LIST), folder));
-  last = added.catch(() => undefined);
-  return added;
-}
-
-async function add(file: string, folder: string): Promise<void> {
-  let listed: string[];
-  try {
-    listed = readMemoryFolderList(file);
-  } catch {
-    // A damaged list stops every command, so it is written anew. Other folders come back with use.
-    listed = [];
-  }
-  if (listed.includes(folder)) return;
-  const folders = [...listed.filter(holdsMemory), folder];
+export async function listMemoryFolder(dataDir: string, folder: string): Promise<void> {
+  const lists = path.join(path.resolve(dataDir), MEMORY_FOLDER_LISTS);
+  await mkdir(lists, { recursive: true, mode: 0o700 });
+  const file = path.join(lists, `${createHash("sha256").update(folder).digest("hex")}.json`);
+  // Commands read the lists at any moment, so a file appears only when it is complete.
   const temporary = `${file}.${randomUUID()}`;
-  await writeFile(temporary, JSON.stringify(folders.map((hostPath) => ({ hostPath }))), {
-    flag: "wx",
-    mode: 0o600,
-  });
+  await writeFile(temporary, JSON.stringify([{ hostPath: folder }]), { flag: "wx", mode: 0o600 });
   await rename(temporary, file);
 }

@@ -164,7 +164,7 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   own `desktop-computers` homes and the `board` databases that host board commands
   write). A folder that the owner chose for memory, such as one in an Obsidian vault, is
   denied too, and stays denied while it holds Ardur's notes, even after the memory moved
-  elsewhere. Such folders are on the list `memory-folders.json` under `DATA_DIR`, which is
+  elsewhere. Such folders are listed in `memory-folders` under `DATA_DIR`, which is
   read for every new command; a program that was already running when the folder was chosen
   keeps the access it started with. It also denies outbound connections to the loopback ports of the database,
   the API and the sandbox supervisor, taken from `DATABASE_URL`, `API_PORT`/`API_URL`
