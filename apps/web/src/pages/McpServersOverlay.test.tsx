@@ -336,6 +336,29 @@ const unchecked = {
   lastError: null,
 } as McpServer;
 
+it.each([
+  [
+    "authorization_not_requested",
+    "This server does not ask you to sign in. You can use its tools as they are.",
+  ],
+  ["already_connected", "You are already signed in. To sign in again, sign out first."],
+])("explains in plain words why no sign-in started: %s", async (outcome, sentence) => {
+  fake.list.mockResolvedValue([
+    {
+      id: "docs",
+      name: "Docs",
+      transport: "streamable_http",
+      endpoint: "https://docs.example.test/mcp",
+      enabled: true,
+      oauthStatus: "none",
+    } as McpServer,
+  ]);
+  oauth.mockResolvedValue(outcome);
+  const container = await mount();
+  await click("Sign in");
+  expect(container.textContent).toContain(sentence);
+});
+
 it("says a replaced sign-in window was replaced", async () => {
   fake.list.mockResolvedValue([unchecked]);
   oauth.mockResolvedValue("replaced");

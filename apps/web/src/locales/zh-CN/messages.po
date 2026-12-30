@@ -4048,7 +4048,6 @@ msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/account/AccountTables.tsx
-#: src/pages/McpServersOverlay.tsx
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Disconnect"
 msgstr "断开"
@@ -8972,6 +8971,7 @@ msgid "Sign in to use quick access."
 msgstr ""
 
 #: src/pages/account/AccountTables.tsx
+#: src/pages/McpServersOverlay.tsx
 msgid "Sign out"
 msgstr ""
 
@@ -9970,16 +9970,12 @@ msgid "This server did not offer browser sign-in. Enter a token instead."
 msgstr "此服务器未提供浏览器登录。请改为输入令牌。"
 
 #: src/pages/McpServersOverlay.tsx
-msgid "This server did not request browser authorization."
-msgstr "此服务器未请求浏览器授权。"
+msgid "This server does not ask you to sign in. You can use its tools as they are."
+msgstr ""
 
 #: src/pages/customize/McpCredentialFix.tsx
 msgid "This server has two credentials. Keep one."
 msgstr "此服务器有两种凭据。请只保留一种。"
-
-#: src/pages/McpServersOverlay.tsx
-msgid "This server is already connected. Disconnect it first to authorize again."
-msgstr "此服务器已连接。请先断开再重新授权。"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by a plugin"
@@ -10849,6 +10845,10 @@ msgstr "你"
 #: src/pages/LearningInsights.tsx
 msgid "You approved {tool} for {bot} {count} times this week."
 msgstr "本周你为 {bot} 批准了 {tool} {count} 次。"
+
+#: src/pages/McpServersOverlay.tsx
+msgid "You are already signed in. To sign in again, sign out first."
+msgstr ""
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."

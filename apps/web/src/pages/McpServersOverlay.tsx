@@ -272,9 +272,9 @@ export function McpServersOverlay({
       if (result === "connected") return;
       setError(
         result === "already_connected"
-          ? t`This server is already connected. Disconnect it first to authorize again.`
+          ? t`You are already signed in. To sign in again, sign out first.`
           : result === "authorization_not_requested"
-            ? t`This server did not request browser authorization.`
+            ? t`This server does not ask you to sign in. You can use its tools as they are.`
             : mcpOutcomeSentence(
                 result,
                 userCancelled.current,
@@ -698,7 +698,7 @@ export function McpServersOverlay({
                                   disabled={oauthPending === server.id}
                                   onClick={() => void disconnectOAuth(server)}
                                 >
-                                  <Trans>Disconnect</Trans>
+                                  <Trans>Sign out</Trans>
                                 </Button>
                               ) : null}
                             </>
