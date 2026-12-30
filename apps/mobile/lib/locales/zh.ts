@@ -979,6 +979,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Image: "图片",
   "Markdown file": "Markdown 文件",
   "Message from {peer}": "来自 {peer} 的消息",
+  "Message from another person's bot: {peer}": "来自他人机器人的消息：{peer}",
   "Show reply": "查看回复",
   "Hide reply": "收起回复",
   "Reply shortened — open the conversation with {peer} for the full text":

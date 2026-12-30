@@ -80,6 +80,7 @@ import {
   beforeDeadline,
   botInstructionText,
   botMessageAllowsSilence,
+  CONNECTED_AGENT_TRIGGER,
   capabilityAllowsTool,
   classifyRemoteTool,
   connectorKindFromToolName,
@@ -197,6 +198,7 @@ import {
 import { parse as parseShellCommand } from "shell-quote";
 import { loadAccountInstructionContext } from "./account-instructions.js";
 import {
+  addressReachesAgent,
   connectAgent,
   messageConnectedAgent,
   respondAgentConnection,
@@ -3962,9 +3964,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
               : boundDirectApprovalRequest({ ...route, hostCommand }, args, CATALOG_APPROVAL_TOOL);
           }
           const viaConnector = !BUILTIN_AGENT_TOOL_NAMES.has(name);
+          const answersSender =
+            name === "message_agent" &&
+            peerMessage?.fromAnotherPerson === true &&
+            (await addressReachesAgent(deps.prisma, bot.id, args.address, peerMessage.fromBotId));
           const requiresUnattendedApproval =
             integrationApproval !== "allow" &&
-            unattendedTriggerToolRequiresApproval(run.trigger, name, viaConnector);
+            !answersSender &&
+            unattendedTriggerToolRequiresApproval(
+              peerMessage?.fromAnotherPerson ? CONNECTED_AGENT_TRIGGER : run.trigger,
+              name,
+              viaConnector,
+            );
           const requiresApprovalByDefault =
             requiresUnattendedApproval || toolRequiresApproval(name, viaConnector);
           const requiresMandatoryApproval =

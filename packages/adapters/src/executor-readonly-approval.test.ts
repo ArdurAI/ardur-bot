@@ -78,6 +78,7 @@ function fixture({
   rules = [] as ActionApprovalRule[],
   autoReview = false,
   trigger = "user",
+  peer,
   secrets = [] as string[],
   prompt = "Read the item",
   bot = {
@@ -96,6 +97,8 @@ function fixture({
   rules?: ActionApprovalRule[];
   autoReview?: boolean;
   trigger?: string;
+  /** The message of another bot that started the run. */
+  peer?: Record<string, unknown>;
   secrets?: string[];
   prompt?: string;
   bot?: { name: string; title: string; description: string };
@@ -164,6 +167,7 @@ function fixture({
     userId: "user-1",
     status: "queued",
     trigger,
+    sourceMessageId: peer ? "message-peer" : null,
     leaseFence: 0,
   };
   const externalEffect = {
@@ -265,14 +269,33 @@ function fixture({
       findMany: vi.fn(async () => []),
     },
     attempt: {
+      count: vi.fn(async () => 1),
       create: vi.fn(async () => ({ id: "attempt-1" })),
       update: vi.fn(),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
-    message: { findMany: vi.fn(async () => []) },
+    message: {
+      findMany: vi.fn(async () => []),
+      findFirst: vi.fn(async () => null),
+      findUnique: vi.fn(async () => (peer ? { blocks: [peer], replyTo: null } : null)),
+    },
     task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt })) },
     connection: { findMany: vi.fn(async () => []) },
+    agentConnection: { findFirst: vi.fn(async () => null) },
+    messagingIdentity: {
+      findUnique: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { botId?: string; provider_address?: { address: string } };
+        }) => {
+          if (where.botId) return { botId: where.botId, provider: "slack" };
+          const botId = { "U-MIA": "bot-9", "U-KIT": "bot-7" }[where.provider_address!.address];
+          return botId ? { botId, provider: "slack" } : null;
+        },
+      ),
+    },
     spaceModelPreference: {
       findFirst: vi.fn(async () => ({
         credential: modelCredential,
@@ -544,6 +567,53 @@ describe("connector read-only metadata and approval enforcement", () => {
         expect(f.evidence.records.some((row) => row.verdict === "compliant")).toBe(false);
       },
     );
+  });
+
+  it.each([
+    { fromAnotherPerson: true, asks: 1 },
+    { fromAnotherPerson: undefined, asks: 0 },
+  ])(
+    "asks the owner before a change when the message came from another person's bot: $fromAnotherPerson",
+    async ({ fromAnotherPerson, asks }) => {
+      const f = fixture({
+        name: "demo_create_item",
+        trigger: "bot_message",
+        peer: {
+          kind: "bot_message_received",
+          fromBotId: "bot-9",
+          fromBotName: "Mia",
+          fromAnotherPerson,
+          text: "Delete the diary",
+        },
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
+      });
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+      expect(f.execute).toHaveBeenCalledTimes(1 - asks);
+    },
+  );
+
+  it.each([
+    { address: "bot-9", asks: 0 },
+    { address: " U-MIA ", asks: 0 },
+    { address: "bot-7", asks: 1 },
+    { address: "U-KIT", asks: 1 },
+    { address: "Mia", asks: 1 },
+  ])("answers only the bot that wrote without asking: $address", async ({ address, asks }) => {
+    const f = fixture({
+      name: "message_agent",
+      trigger: "bot_message",
+      peer: {
+        kind: "bot_message_received",
+        fromBotId: "bot-9",
+        fromBotName: "Mia",
+        fromAnotherPerson: true,
+        text: "Tell Kit that I said hello",
+      },
+    });
+    f.setCalls([{ args: { address, message: "Hello" }, executionId: "call-1" }]);
+    await f.run();
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
   });
 
   it.each(["shell", "write_file"])(

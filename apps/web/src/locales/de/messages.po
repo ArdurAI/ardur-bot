@@ -6108,6 +6108,10 @@ msgstr ""
 msgid "Message from {peer}"
 msgstr "Nachricht von {peer}"
 
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "Nachricht vom Bot einer anderen Person: {peer}"
+
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."
 msgstr ""

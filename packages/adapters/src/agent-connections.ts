@@ -194,6 +194,32 @@ export async function respondAgentConnection(
  * Mirror of messageBot across Spaces: the target is resolved through an
  * approved connection instead of the sender's Space roster.
  */
+/**
+ * Provider-scoped for the same reason as connect_agent: an address match on another platform
+ * could belong to someone else entirely. A bot that was written to knows the sender's bot id,
+ * not its owner's phone number; the approved connection decides either way.
+ */
+async function identityAt(prisma: PrismaClient, provider: string, address: string) {
+  return (
+    (await prisma.messagingIdentity.findUnique({
+      where: { provider_address: { provider, address } },
+    })) ?? (await prisma.messagingIdentity.findUnique({ where: { botId: address } }))
+  );
+}
+
+/** Whether `address` leads to `agentId`, so that an answer goes back to the bot that wrote. */
+export async function addressReachesAgent(
+  prisma: PrismaClient,
+  senderId: string,
+  address: unknown,
+  agentId: string,
+): Promise<boolean> {
+  if (typeof address !== "string" || !address.trim()) return false;
+  const sender = await prisma.messagingIdentity.findUnique({ where: { botId: senderId } });
+  if (!sender) return false;
+  return (await identityAt(prisma, sender.provider, address.trim()))?.botId === agentId;
+}
+
 export async function messageConnectedAgent(
   deps: AgentConnectionDeps,
   run: ConnectionRun,
@@ -212,14 +238,7 @@ export async function messageConnectedAgent(
     return { ok: false, error: "only chat-linked agents can use agent connections" };
   }
 
-  // Provider-scoped for the same reason as connect_agent: an address match
-  // on another platform could belong to someone else entirely.
-  // A bot that was written to knows the sender's bot id, not its owner's phone number; the
-  // approved connection below decides either way.
-  const targetIdentity =
-    (await deps.prisma.messagingIdentity.findUnique({
-      where: { provider_address: { provider: senderIdentity.provider, address } },
-    })) ?? (await deps.prisma.messagingIdentity.findUnique({ where: { botId: address } }));
+  const targetIdentity = await identityAt(deps.prisma, senderIdentity.provider, address);
   // One generic answer for unknown and unconnected addresses, mirroring
   // connect_agent: the tool must not enumerate registered addresses.
   if (!targetIdentity) return { ok: false, error: "no agent can be reached at that address" };

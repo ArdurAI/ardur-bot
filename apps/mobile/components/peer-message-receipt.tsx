@@ -36,6 +36,10 @@ export function PeerMessageReceipt({
   const peer = sent ? block.toBotName : block.fromBotName;
   const peerBotId = sent ? block.toBotId : block.fromBotId;
   const receipt = botMessageReceiptKind(block);
+  const received =
+    block.kind === "bot_message_received" && block.fromAnotherPerson
+      ? t("Message from another person's bot: {peer}", { peer })
+      : t("Message from {peer}", { peer });
   const recipient = sent ? peer : (block.recipientBotName ?? recipientName);
   const label =
     receipt === "held"
@@ -60,12 +64,14 @@ export function PeerMessageReceipt({
                       ? sent
                         ? t("Delivered to {peer}", { peer })
                         : t("Delivered from {peer}", { peer })
-                      : t("Sent");
+                      : sent
+                        ? t("Sent")
+                        : received;
   const accessibleLabel =
     receipt === "sent"
       ? sent
         ? t("Sent to {peer}", { peer })
-        : t("Message from {peer}", { peer })
+        : received
       : receipt === "delivered"
         ? label
         : `${label} · ${sent ? t("to {peer}", { peer }) : t("from {peer}", { peer })}`;

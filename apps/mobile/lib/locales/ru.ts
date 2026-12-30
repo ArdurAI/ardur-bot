@@ -1020,6 +1020,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Image: "Изображение",
   "Markdown file": "Файл Markdown",
   "Message from {peer}": "Сообщение от {peer}",
+  "Message from another person's bot: {peer}": "Сообщение от бота другого человека: {peer}",
   "Show reply": "Показать ответ",
   "Hide reply": "Скрыть ответ",
   "Reply shortened — open the conversation with {peer} for the full text":
