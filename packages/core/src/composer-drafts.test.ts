@@ -22,8 +22,10 @@ describe("composer drafts", () => {
     expect(drafts.read("b").mentions).toEqual([kettle]);
     drafts.save("a", draft(""));
     expect(drafts.read("a")).toEqual(draft(""));
+    expect(drafts.any()).toBe(true);
     drafts.clear();
     expect(drafts.read("b")).toEqual(draft(""));
+    expect(drafts.any()).toBe(false);
   });
 
   it("puts a message back ahead of what was written since, also on the open screen", () => {

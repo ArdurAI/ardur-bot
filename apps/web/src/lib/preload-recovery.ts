@@ -26,11 +26,15 @@ async function serverAnswers(): Promise<boolean> {
       redirect: "manual",
       signal: AbortSignal.timeout(SERVER_ANSWER_TIMEOUT_MS),
     });
-    return answer.status < 500;
+    serverReach.lost = answer.status >= 500;
   } catch {
-    return false;
+    serverReach.lost = true;
   }
+  return !serverReach.lost;
 }
+
+/** Text that a reload would lose. The part of the app that holds it says whether there is any. */
+export const unsentText = { any: () => false };
 
 let reloading = false;
 let reloadRefused = false;
@@ -39,7 +43,12 @@ let stillMissing = 0;
 /** Whether the page is being reloaded. Once in a while only, or a missing file would never end. */
 function reloadOnce(target: PreloadRecoveryWindow): boolean {
   if (reloading) return true;
-  if (reloadRefused || stillMissing || target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY))
+  if (
+    reloadRefused ||
+    stillMissing ||
+    unsentText.any() ||
+    target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)
+  )
     return false;
   reloading = true;
   target.sessionStorage.setItem(PRELOAD_RECOVERY_KEY, "1");
@@ -56,8 +65,14 @@ export const watchServerReturn = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
-/** Whether a part of the app waits for the server before it can open. */
-export const waitsForServer = () => serverReturn !== undefined;
+/**
+ * What a part of the app waits for before it can open: the server, or a file that the server does
+ * not have. An update removes the old files, and only a reload brings the new ones.
+ */
+export const waitsFor = (): "server" | "file" | null => {
+  if (stillMissing && !serverReach.lost) return "file";
+  return serverReturn ? "server" : null;
+};
 
 const failedFiles = new Set<string>();
 const onFileError = ({ target }: Event) => {
@@ -137,7 +152,10 @@ export const lazy: typeof reactLazy = (load) =>
     for (let attempt = 1; ; attempt++) {
       try {
         const part = await load();
-        if (missing) stillMissing--;
+        if (missing) {
+          stillMissing--;
+          announce();
+        }
         return part;
       } catch {
         if (!(await serverAnswers())) await serverReturns();

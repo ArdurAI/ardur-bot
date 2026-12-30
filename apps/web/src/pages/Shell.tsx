@@ -221,7 +221,7 @@ import {
   revokePendingAttachmentPreviews,
 } from "../lib/pending-attachments";
 import { markAfterPaint, markOnce } from "../lib/performance";
-import { lazy } from "../lib/preload-recovery";
+import { lazy, unsentText } from "../lib/preload-recovery";
 import { quoteDraftForSelection } from "../lib/quote-selection";
 import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-storage";
@@ -459,6 +459,8 @@ function voiceStatusRefreshTimeout(): Promise<never> {
 }
 
 /** Another person who signs in on this page must not find somebody's unsent words. */
+unsentText.any = composerDrafts.any;
+
 function composerDraftKey(userId: string | undefined, threadKey: string | null | undefined) {
   return `${userId}:${threadKey}`;
 }

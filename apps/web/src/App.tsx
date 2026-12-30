@@ -18,7 +18,7 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
-import { lazy, waitsForServer, watchServerReturn } from "./lib/preload-recovery";
+import { lazy, waitsFor, watchServerReturn } from "./lib/preload-recovery";
 import { onUnauthorized } from "./lib/rpc";
 import type { SessionGate } from "./lib/session-gate";
 import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
@@ -89,12 +89,28 @@ export function App() {
 
 /** Says why a page that somebody opened does not come yet. */
 function ServerWait() {
-  const waits = useSyncExternalStore(watchServerReturn, waitsForServer);
+  const waits = useSyncExternalStore(watchServerReturn, waitsFor);
   return (
     <div aria-live="polite">
       {waits ? (
         <p className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto w-fit rounded-full border border-border bg-popover px-4 py-2 text-[13.5px] text-popover-foreground shadow-md">
-          <Trans>Can&apos;t reach the server.</Trans> <Trans>Reconnecting</Trans>…
+          {waits === "server" ? (
+            <>
+              <Trans>Can&apos;t reach the server.</Trans> <Trans>Reconnecting</Trans>…
+            </>
+          ) : (
+            <>
+              <Trans>Could not load</Trans>{" "}
+              <Button
+                variant="link"
+                size="xs"
+                className="pointer-events-auto"
+                onClick={() => window.location.reload()}
+              >
+                <Trans>Reload</Trans>
+              </Button>
+            </>
+          )}
         </p>
       ) : null}
     </div>

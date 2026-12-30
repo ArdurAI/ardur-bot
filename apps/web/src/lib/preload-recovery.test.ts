@@ -72,7 +72,7 @@ it.each([
 });
 
 it("opens a page by itself when the server is back", async () => {
-  const { lazy, waitsForServer, watchServerReturn } = await import("./preload-recovery");
+  const { lazy, waitsFor, watchServerReturn } = await import("./preload-recovery");
   const heard = vi.fn();
   watchServerReturn(heard);
   const gone = () => Promise.reject(new TypeError("Failed to fetch"));
@@ -85,7 +85,7 @@ it("opens a page by itself when the server is back", async () => {
     root.render(createElement(Suspense, { fallback: "wait" }, createElement(Page))),
   );
   expect(node.textContent).toBe("wait");
-  expect(waitsForServer()).toBe(true);
+  expect(waitsFor()).toBe("server");
   await act(async () => void (await vi.advanceTimersByTimeAsync(3_500)));
   expect(load).toHaveBeenCalledOnce();
 
@@ -93,7 +93,7 @@ it("opens a page by itself when the server is back", async () => {
   load.mockResolvedValue({ default: () => "tea" });
   await act(async () => void window.dispatchEvent(new Event("online")));
   expect(node.textContent).toBe("tea");
-  expect(waitsForServer()).toBe(false);
+  expect(waitsFor()).toBeNull();
   expect(heard).toHaveBeenCalledTimes(2);
   expect(reload).not.toHaveBeenCalled();
   await act(async () => root.unmount());
@@ -143,7 +143,7 @@ it("asks the server first when the last request did not reach it", async () => {
 });
 
 it("asks fresh for the files that failed, and never leaves an empty page", async () => {
-  const { installPreloadRecovery, lazy, waitsForServer } = await import("./preload-recovery");
+  const { installPreloadRecovery, lazy, waitsFor } = await import("./preload-recovery");
   const uninstall = installPreloadRecovery(target() as unknown as Window);
   const link = document.head.appendChild(document.createElement("link"));
   link.rel = "modulepreload";
@@ -157,7 +157,7 @@ it("asks fresh for the files that failed, and never leaves an empty page", async
     root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
   );
   expect(document.body.textContent).toBe("wait");
-  expect(waitsForServer()).toBe(true);
+  expect(waitsFor()).toBe("file");
   load.mockResolvedValue({ default: () => "tea" });
   await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
   expect(answer).toHaveBeenCalledWith(link.href, expect.objectContaining({ cache: "reload" }));
@@ -238,4 +238,29 @@ it("does not wait for ever for a file that stalls after the server is back", asy
   await act(async () => root.unmount());
   uninstall();
   link.remove();
+});
+
+it("does not reload by itself while there is unsent text", async () => {
+  vi.stubGlobal("location", { ...window.location, reload });
+  const { installPreloadRecovery, lazy, unsentText, waitsFor } = await import("./preload-recovery");
+  const uninstall = installPreloadRecovery();
+  unsentText.any = () => true;
+  const load = vi.fn<() => Promise<{ default: () => string }>>(() => Promise.reject(new Error()));
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
+  );
+  expect(waitsFor()).toBe("file");
+  // The connection is lost as well: that is what the person has to know first.
+  answer.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  expect(waitsFor()).toBe("server");
+  answer.mockResolvedValue(new Response());
+  load.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+  expect(waitsFor()).toBeNull();
+  expect(document.body.textContent).toBe("tea");
+  expect(reload).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+  uninstall();
 });
