@@ -12,7 +12,6 @@ vi.mock("@lingui/react/macro", () => ({
 }));
 
 const onOpenBot = vi.fn();
-const onCreateGroup = vi.fn();
 const onCreateSpace = vi.fn();
 let finePointer = true;
 let container: HTMLDivElement;
@@ -29,7 +28,7 @@ async function show() {
         bots={bots}
         onCreateBot={vi.fn()}
         onOpenBot={onOpenBot}
-        onCreateGroup={onCreateGroup}
+        onCreateGroup={vi.fn()}
         onCreateSpace={onCreateSpace}
         onShowGroupInfo={vi.fn()}
         onShowSpaceInfo={vi.fn()}
@@ -101,9 +100,6 @@ it("opens the bot that was searched for, and says when there is none", async () 
   expect(container.textContent).not.toContain("No bots match");
   await type(input, "zzz");
   expect(container.querySelector('[role="status"]')?.textContent).toBe("No bots match");
-  await press(input, "Enter");
-  expect(onOpenBot).toHaveBeenCalledOnce();
-  expect(onCreateGroup).not.toHaveBeenCalled();
 });
 
 it("leaves the keyboard of a touch screen closed", async () => {

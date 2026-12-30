@@ -57,9 +57,9 @@ export function BotCreatePicker({
   const showCreate = matchesCreateBot(query);
   const search = (next: string) => {
     setQuery(next);
-    // Enter opens the first match, and does nothing when there is none.
+    // Enter opens the first match.
     const first = next.trim() ? matchingBots(bots, next)[0]?.id : undefined;
-    setSelected(first ?? (matchesCreateBot(next) ? "create-new-bot" : ""));
+    setSelected(first ?? "create-new-bot");
   };
 
   return (
