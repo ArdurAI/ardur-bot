@@ -82,6 +82,10 @@ test("mention picker completes with Enter and Tab", async ({ page }, testInfo) =
     ratio: 0.9,
   });
   await captureScreenshot(page, testInfo, "mention-picker-low-window");
+  // Typing on marks the first match again, and the list shows it.
+  await composer.pressSequentially("e");
+  await expect(picker.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await expect(picker.getByRole("option").first()).toBeInViewport({ ratio: 0.9 });
   await composer.press("Escape");
   await page.setViewportSize({ width: 1280, height: 720 });
 

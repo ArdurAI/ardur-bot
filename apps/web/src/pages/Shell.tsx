@@ -6371,7 +6371,10 @@ export const Composer = memo(function Composer({
   useEffect(() => {
     setMarkedMention(null);
     mentionPointer.current = null;
-  }, [mentionQuery]);
+    // The mark is on the first entry again, so the list must show it.
+    const list = document.getElementById(mentionListboxId);
+    if (list) list.scrollTop = 0;
+  }, [mentionQuery, mentionListboxId]);
 
   const activeMentionIndex = Math.max(
     0,
