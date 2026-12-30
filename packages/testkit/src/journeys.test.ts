@@ -5398,10 +5398,10 @@ describeJourneys("required product journeys", () => {
                 if (key !== "run") return Reflect.get(target, key);
                 return new Proxy(target.run, {
                   get(runClient, operation) {
-                    if (operation !== "findFirst") return Reflect.get(runClient, operation);
-                    return async (...args: Parameters<typeof runClient.findFirst>) => {
-                      const busy = await runClient.findFirst(...args);
-                      if (busy?.id === run.id) {
+                    if (operation !== "findMany") return Reflect.get(runClient, operation);
+                    return async (...args: Parameters<typeof runClient.findMany>) => {
+                      const busy = await runClient.findMany(...args);
+                      if (busy.some((active) => active.id === run.id)) {
                         reachedBusy();
                         await continueSend;
                       }
