@@ -83,7 +83,8 @@ body,
 @media (pointer: coarse) {
   input,
   textarea,
-  select {
+  select,
+  [contenteditable="true"] {
     font-size: 16px;
   }
 }

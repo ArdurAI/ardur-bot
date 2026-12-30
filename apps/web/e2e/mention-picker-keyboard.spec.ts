@@ -73,6 +73,7 @@ test("mention picker completes with Enter and Tab", async ({ page }, testInfo) =
 
   // In a low window the list scrolls, so the message field stays on the screen.
   await page.setViewportSize({ width: 390, height: 300 });
+  await composer.fill("");
   await composer.fill("@Res");
   await expect(picker).toBeVisible();
   await expect(composer).toBeInViewport({ ratio: 1 });
