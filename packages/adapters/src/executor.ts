@@ -4781,21 +4781,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
               return { guide: PLOT_TOOL_GUIDE };
             }
             // The file in use when something fails, so that the answer can say what is there.
-            let filePath: string | undefined;
+            let file: { stored: string; shown: string } | undefined;
             let saving = false;
             try {
               let rows = Array.isArray(args.data) ? (args.data as unknown[]) : undefined;
               const dataPath =
                 typeof args.data_path === "string" && args.data_path ? args.data_path : undefined;
               if (!rows && dataPath) {
-                filePath = dataPath;
-                const bytes = await deps.sandbox.readFile(
-                  computer,
-                  toolWorkspacePath(dataPath),
-                  context,
-                  { maxBytes: ATTACHMENT_MAX_BYTES },
-                );
-                filePath = undefined;
+                file = { stored: toolWorkspacePath(dataPath), shown: dataPath };
+                const bytes = await deps.sandbox.readFile(computer, file.stored, context, {
+                  maxBytes: ATTACHMENT_MAX_BYTES,
+                });
+                file = undefined;
                 rows = parsePlotData(dataPath, new TextDecoder().decode(bytes));
               }
               assertPlotDataWithinLimits(args.spec as PlotSpec, rows);
@@ -4812,14 +4809,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ? args.path
                   : `charts/plot-${Date.now()}.png`;
               workspaceCheckpoint.markDirty();
-              filePath = outPath;
+              file = { stored: toolWorkspacePath(outPath), shown: outPath };
               saving = true;
               await deps.sandbox.writeFile(
                 computer,
-                { path: toolWorkspacePath(outPath), content: png },
+                { path: file.stored, content: png },
                 context,
               );
-              filePath = undefined;
+              file = undefined;
               let attached = false;
               const chartName = outPath.split("/").pop() ?? "chart";
               const chartRows = rows ?? (args.spec as { data?: unknown[] }).data ?? [];
@@ -4860,12 +4857,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
               getLogger().error(`render_plot failed for bot ${bot.id}: ${message}`);
-              const problem = filePath
+              const problem = file
                 ? await fileToolProblem(
                     deps.sandbox,
                     computer,
-                    toolWorkspacePath(filePath),
-                    filePath,
+                    file.stored,
+                    file.shown,
                     "file",
                     context,
                   )

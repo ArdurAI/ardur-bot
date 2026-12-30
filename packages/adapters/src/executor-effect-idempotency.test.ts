@@ -705,6 +705,22 @@ it("tells the bot what is really at a path a file tool cannot use", async () => 
   }
 });
 
+it("answers a chart whose path a shared computer refuses", async () => {
+  const f = fixture();
+  f.computer.scope = "team";
+  f.setCalls([
+    {
+      name: "render_plot",
+      args: { spec: { marks: [{ type: "line" }] }, data_path: "../cups.csv" },
+      executionId: "plot-outside",
+    },
+  ]);
+  await f.run();
+  expect(f.results).toEqual([
+    expect.objectContaining({ error: "Path escapes the computer workspace" }),
+  ]);
+});
+
 it("does not access evidence storage or count gaps without an injected recorder", async () => {
   const f = fixture();
   f.setCalls([{ name: "shell", args: { command: "fixture command" }, executionId: "call-1" }]);
