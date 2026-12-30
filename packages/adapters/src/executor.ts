@@ -385,6 +385,8 @@ import {
 } from "./lazy-tool-catalog.js";
 import {
   buildMcpCredentialBlob,
+  mcpCommandLine,
+  mcpProgramRefusal,
   needsOAuthProbe,
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
@@ -849,6 +851,8 @@ export interface ExecutorDeps {
   /** Page browser (DOM refs) on the bot computer. Defaults to the sandbox live browser when supported. */
   browser?: BrowserProvider;
   secretHttp?: RemoteTransportDependencies;
+  /** Programs that the operator lets run as MCP servers. A bot can add no others. */
+  mcpProgramsForBots?: readonly string[];
   /** Remote cloud coding agents. Null/omit means tools stay uninjected. */
   cloudAgent?: CloudAgentConnection | null;
   /** Optional Auto Review verifier. When omitted, the factory selects from env (llm | jev | scripted). */
@@ -5222,6 +5226,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (!deps.secretStore) {
               return finish({ error: "Secret storage is not available in this deployment." });
             }
+            const programRefusal = mcpProgramRefusal(parsed, deps.mcpProgramsForBots);
+            if (programRefusal) return finish({ error: programRefusal });
             const credentialConflict = mcpCredentialConflict(parsed);
             if (credentialConflict) return finish({ error: credentialConflict });
             const credentialBlob = buildMcpCredentialBlob(parsed);
@@ -5237,6 +5243,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
             }
             const oauthLikely = needsOAuthProbe(parsed);
+            const shownArgs = redactMcpArguments(parsed.args, [
+              ...Object.values(parsed.env),
+              ...(parsed.secret ? [parsed.secret] : []),
+            ]);
             let serverRow: McpServer;
             let approvalEventSeq: number | undefined;
             try {
@@ -5262,10 +5272,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     transport: parsed.transport,
                     endpoint: parsed.endpoint ?? null,
                     command: parsed.command ?? null,
-                    args: redactMcpArguments(parsed.args, [
-                      ...Object.values(parsed.env),
-                      ...(parsed.secret ? [parsed.secret] : []),
-                    ]) as Prisma.InputJsonValue,
+                    args: shownArgs as Prisma.InputJsonValue,
                     env: Object.fromEntries(Object.keys(parsed.env).map((key) => [key, true])),
                     headers: Object.fromEntries(
                       Object.keys(parsed.headers).map((key) => [key, true]),
@@ -5282,6 +5289,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     serverId: server.id,
                     transport: parsed.transport,
                     endpoint: parsed.endpoint ?? null,
+                    command: parsed.command
+                      ? mcpCommandLine(parsed.command, shownArgs, Object.keys(parsed.env))
+                      : null,
                     needsOAuth: oauthLikely,
                   },
                 ];

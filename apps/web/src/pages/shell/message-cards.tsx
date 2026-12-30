@@ -342,6 +342,7 @@ export function McpApprovalCard({
   serverId,
   transport,
   endpoint,
+  command,
   needsOAuth,
   onOpenMcp,
 }: {
@@ -350,6 +351,7 @@ export function McpApprovalCard({
   serverId: string;
   transport: string;
   endpoint: string | null;
+  command?: string | null;
   needsOAuth: boolean;
   onOpenMcp?: (serverId: string) => void;
 }) {
@@ -432,7 +434,6 @@ export function McpApprovalCard({
     }
   }
 
-  const summary = endpoint ?? `stdio · ${transport}`;
   return (
     <BuiCard className="max-w-full p-4">
       <div className="flex items-center gap-2">
@@ -443,7 +444,12 @@ export function McpApprovalCard({
           <Trans>Connect MCP server “{name}”</Trans>
         </span>
       </div>
-      <p className="mt-1.5 truncate text-[12px] text-muted-foreground">{summary}</p>
+      {/* In full: a cut-off line could hide what the person approves. */}
+      <p
+        className={`mt-1.5 text-[12px] break-all whitespace-pre-wrap text-muted-foreground${command ? " font-mono" : ""}`}
+      >
+        {endpoint ?? command ?? transport}
+      </p>
       {state === "pending" || state === "connecting" || state === "waiting" ? (
         <>
           <p className="mt-2 text-[13px] leading-[1.5] text-foreground/75">
@@ -505,7 +511,14 @@ export function McpApprovalCard({
       ) : null}
       {state === "connected" ? (
         <div className="mt-3">
-          <SuccessPop label={t`Connected. Review tools in MCP settings.`} />
+          <SuccessPop
+            label={
+              // Without a sign-in nothing has talked to the server yet.
+              needsOAuth
+                ? t`Connected. Review tools in MCP settings.`
+                : t`Added. Review its tools in MCP settings.`
+            }
+          />
         </div>
       ) : null}
       {state === "dismissed" ? (

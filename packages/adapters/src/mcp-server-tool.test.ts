@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildMcpCredentialBlob,
   deriveMcpSlug,
+  mcpCommandLine,
+  mcpProgramRefusal,
   needsOAuthProbe,
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
@@ -131,5 +133,21 @@ describe("needsOAuthProbe", () => {
       false,
     );
     expect(needsOAuthProbe({ transport: "stdio", command: "c" } as never)).toBe(false);
+  });
+});
+
+describe("a program as an MCP server", () => {
+  it("refuses a program that the operator did not allow, and says who can add it", () => {
+    const tea = { transport: "stdio", command: "/usr/bin/tea" } as const;
+    expect(mcpProgramRefusal(tea)).toContain("Settings > MCP");
+    expect(mcpProgramRefusal(tea, ["/usr/bin/coffee"])).toContain("operator");
+    expect(mcpProgramRefusal(tea, ["/usr/bin/tea"])).toBeUndefined();
+    expect(mcpProgramRefusal({ transport: "streamable_http", command: undefined })).toBeUndefined();
+  });
+
+  it("shows the whole command, and only the names of its variables", () => {
+    expect(mcpCommandLine("/usr/bin/tea", ["--cups", "two big"], ["TEA_KEY"])).toBe(
+      'TEA_KEY=… /usr/bin/tea --cups "two big"',
+    );
   });
 });

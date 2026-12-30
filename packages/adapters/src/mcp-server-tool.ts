@@ -86,6 +86,27 @@ export function parseMcpServerToolArgs(
   };
 }
 
+/**
+ * Why a bot cannot add this server, or undefined. A program starts only when the operator allowed
+ * it, so without that the approval card would offer something that never runs.
+ */
+export function mcpProgramRefusal(
+  parsed: Pick<ParsedMcpServerArgs, "transport" | "command">,
+  allowedCommands: readonly string[] = [],
+): string | undefined {
+  if (parsed.transport !== "stdio" || allowedCommands.includes(parsed.command ?? "")) return;
+  return "A bot cannot add this program as an MCP server here. In the desktop app, the user can add it themselves in Settings > MCP. On a server, its operator has to allow the program first.";
+}
+
+/** What the person approves, in full. Values of variables stay out: they can be secret. */
+export function mcpCommandLine(command: string, args: readonly string[], envKeys: string[]) {
+  // Quoted, so that one argument with spaces does not read like several.
+  const shown = [command, ...args].map((part) =>
+    /^[^\s"']+$/.test(part) ? part : JSON.stringify(part),
+  );
+  return [...envKeys.map((key) => `${key}=…`), ...shown].join(" ");
+}
+
 /** Serialized credential blob for the encrypted secret store; null when the
  * server has no static credential material. */
 export function buildMcpCredentialBlob(parsed: {
