@@ -131,6 +131,11 @@ it.each([
   ["ssh: connect to host engine.example port 22: Operation timed out", "timed-out"],
   ["runner@example: Permission denied (publickey,password).", "sign-in-refused"],
   ["ssh: Could not resolve hostname engine.example: Name or service not known", "not-reachable"],
+  [
+    "kex_exchange_identification: Connection closed by remote host\nConnection closed by 192.0.2.10 port 22",
+    "not-reachable",
+  ],
+  ["Connection reset by 192.0.2.10 port 22", "not-reachable"],
   ["dial unix /var/run/docker.sock: connect: permission denied", "permission-denied"],
 ] as const)("names the cause of %j", (message, reason) =>
   expect(engineFailureReason(new Error(message))).toBe(reason),
