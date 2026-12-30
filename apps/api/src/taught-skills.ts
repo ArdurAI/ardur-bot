@@ -339,6 +339,14 @@ export async function stopTeachingSession(
   return mapTaughtSkill(await getOwnedSkill(deps, actor, finalized.id));
 }
 
+/** The web app opens the running recording by the reason, so the sentence can change freely. */
+function alreadyTeaching() {
+  return new ORPCError("CONFLICT", {
+    message: "You are already teaching this bot.",
+    data: { reason: "already-teaching" },
+  });
+}
+
 export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
   return {
     async list(actor: Actor, botId: string): Promise<TaughtSkill[]> {
@@ -369,7 +377,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
         select: { id: true },
       });
       if (alreadyRecording) {
-        throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
+        throw alreadyTeaching();
       }
       await cancelActiveRuns(deps, actor, botId);
       bot = await ensureGraphicalComputer(deps, actor, bot);
@@ -384,7 +392,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
             where: { botId, status: "recording" },
           });
           if (existing) {
-            throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
+            throw alreadyTeaching();
           }
           return tx.taughtSkill.create({
             data: {
@@ -407,7 +415,7 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
           "code" in error &&
           (error as { code?: string }).code === "P2002"
         ) {
-          throw new ORPCError("CONFLICT", { message: "You are already teaching this bot." });
+          throw alreadyTeaching();
         }
         throw error;
       }
