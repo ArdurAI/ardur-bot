@@ -1015,7 +1015,7 @@ function syncAppShortcutMenu(win: BrowserWindow) {
 
 function installApplicationMenu() {
   if (process.platform === "darwin") app.setAboutPanelOptions({ applicationName: "Ardur" });
-  const localSettings: Electron.MenuItemConstructorOptions = {
+  const dockerSettings: Electron.MenuItemConstructorOptions = {
     id: "local-server-settings",
     label: "Local Server Settings…",
     click: () => {
@@ -1028,19 +1028,20 @@ function installApplicationMenu() {
     accelerator: "CmdOrCtrl+Shift+K",
     click: () => showSetupWindow(),
   };
-  const stopStack: Electron.MenuItemConstructorOptions = {
+  const stopDocker: Electron.MenuItemConstructorOptions = {
     id: "stop-local-stack",
     label: "Stop Local Stack",
     // The stack keeps running after quit (bots are always on); this is the explicit off switch.
     click: () => {
-      if (currentSetup?.mode !== "new") return;
-      if (legacyCompose) void localStack.stop();
-      else void localMode.stop();
+      if (currentSetup?.mode === "new") void localStack.stop();
     },
   };
   const template = applicationMenuTemplate(
     process.platform,
-    { localSettings, changeServer, stopStack },
+    {
+      changeServer,
+      ...(legacyCompose ? { docker: { settings: dockerSettings, stop: stopDocker } } : {}),
+    },
     (id) => runAppShortcut(mainWindow, id, BrowserWindow.getFocusedWindow()),
   );
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
