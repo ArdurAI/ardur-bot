@@ -919,7 +919,7 @@ export function ShellPage({
     };
   }, [computerOpen]);
   useEffect(() => {
-    if (!session.data?.user) return;
+    if (!userId) return;
     let cancelled = false;
     void rpc.messaging
       .status()
@@ -933,7 +933,7 @@ export function ShellPage({
     return () => {
       cancelled = true;
     };
-  }, [session.data?.user]);
+  }, [userId]);
   const [usage, setUsage] = useState<{
     inputTokens: number;
     outputTokens: number;

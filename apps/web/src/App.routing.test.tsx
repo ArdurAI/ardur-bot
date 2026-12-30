@@ -6,10 +6,12 @@ import { MemoryRouter, useLocation, useNavigate, useParams } from "react-router-
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { authReturnPath } from "./lib/auth-return-path";
+import { rpc } from "./lib/rpc";
 import { readOpenTo, writeOpenTo } from "./pages/shell/open-to";
 
 let mockSessionUser: { id: string } | null = { id: "viewer" };
 let mockSessionPending = false;
+const refetch = vi.fn<() => Promise<void>>();
 
 vi.mock("./lib/auth", () => ({
   authClient: {
@@ -17,6 +19,7 @@ vi.mock("./lib/auth", () => ({
       data: mockSessionUser ? { user: mockSessionUser } : null,
       isPending: mockSessionPending,
       error: null,
+      refetch,
     }),
   },
 }));
@@ -269,4 +272,46 @@ it("waits for the new session after signing in instead of going back to the sign
   mockSessionUser = { id: "new" };
   await show();
   expect(node.querySelector('[data-testid="onboarding-page"]')).not.toBeNull();
+});
+
+it("looks at the session at once when the server refuses the sign-in of a request", async () => {
+  const render = () =>
+    act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/app/bot-id"]}>
+          <App />
+        </MemoryRouter>,
+      ),
+    );
+  let done = () => {};
+  refetch.mockReset().mockImplementation(() => new Promise((resolve) => (done = resolve)));
+  const answer = vi.fn(async () => new Response("{}", { status: 503 }));
+  vi.stubGlobal("fetch", answer);
+  await render();
+  const ask = () => act(async () => void (await rpc.me().catch(() => undefined)));
+  await ask();
+  expect(answer).toHaveBeenCalledOnce();
+  expect(refetch).not.toHaveBeenCalled();
+
+  answer.mockImplementation(async () => new Response("{}", { status: 401 }));
+  await ask();
+  await ask();
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(node.textContent).toBe("bots:bot-id");
+
+  // The sign-in is good and only a space is gone: no look after look while requests are refused.
+  vi.useFakeTimers();
+  await act(async () => done());
+  await ask();
+  expect(refetch).toHaveBeenCalledOnce();
+  // The refusal during the pause is not forgotten.
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+  expect(refetch).toHaveBeenCalledTimes(2);
+
+  // The person really is signed out, and comes back to the same page after signing in.
+  mockSessionUser = null;
+  await act(async () => done());
+  await render();
+  expect(node.textContent).toBe("in:/sign-in?next=%2Fapp%2Fbot-id");
+  vi.useRealTimers();
 });

@@ -11,9 +11,12 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
+import { onUnauthorized } from "./lib/rpc";
 import type { SessionGate } from "./lib/session-gate";
 import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
+
+const SESSION_LOOK_PAUSE_MS = 5_000;
 
 const IdePage = lazy(() => import("./pages/ide/IdePage"));
 const ShellPage = lazy(() =>
@@ -84,6 +87,29 @@ function SessionApp() {
       publishDockWaitingCount(0);
     }
   }, [gate]);
+
+  // Look at once when the server refuses a sign-in, instead of saying "try again" until the next
+  // regular look. Only the answer to this look decides whether the person is signed out.
+  const refetchRef = useRef(session.refetch);
+  refetchRef.current = session.refetch;
+  useEffect(() => {
+    let looking = false;
+    let again = false;
+    const look = () => {
+      again = looking;
+      if (looking) return;
+      looking = true;
+      // The sign-in can be good and only a space gone. Then every request is refused, so pause.
+      void refetchRef.current().finally(() => {
+        setTimeout(() => {
+          looking = false;
+          // The sign-in can also have ended during the pause.
+          if (again) look();
+        }, SESSION_LOOK_PAUSE_MS);
+      });
+    };
+    return onUnauthorized(look);
+  }, []);
 
   useLayoutEffect(() => {
     if (session.isPending) return;
