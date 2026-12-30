@@ -9848,8 +9848,8 @@ msgid "This bot uses {provider} · {model} · {effort}; connect it or change the
 msgstr "This bot uses {provider} · {model} · {effort}; connect it or change the model."
 
 #: src/pages/Shell.tsx
-msgid "This bot works directly on your computer, so it has no screen of its own to show. Its work is under Files."
-msgstr "This bot works directly on your computer, so it has no screen of its own to show. Its work is under Files."
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
+msgstr "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."

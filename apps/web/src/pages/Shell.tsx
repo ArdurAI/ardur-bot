@@ -7680,8 +7680,8 @@ function DesktopKindEmptyState({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Trans>
-        This bot works directly on your computer, so it has no screen of its own to show. Its work
-        is under Files.
+        This bot works directly on the computer where Ardur runs, so it has no screen of its own to
+        show. Its work is under Files.
       </Trans>
     </div>
   );
