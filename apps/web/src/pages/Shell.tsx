@@ -44,6 +44,7 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   canAddComposerFolder,
+  chatListTime,
   composerSkills,
   coordinationBlock,
   cronFromPreset,
@@ -3728,7 +3729,7 @@ export function ShellPage({
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="text-[11.5px] text-muted-foreground tabular-nums">
-                                  {formatRosterTime(item.chat.updatedAt)}
+                                  {formatRosterTime(chatListTime(item.chat))}
                                 </span>
                                 {item.chat.unread ? (
                                   <span

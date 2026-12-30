@@ -245,7 +245,11 @@ describe("createRepos.listBots", () => {
                 },
               ],
             },
-            { runId: "run-user", blocks: [{ kind: "text", text: "Visible answer" }] },
+            {
+              runId: "run-user",
+              blocks: [{ kind: "text", text: "Visible answer" }],
+              createdAt: new Date("2026-08-19T09:41:00.000Z"),
+            },
           ],
         },
       },
@@ -260,7 +264,11 @@ describe("createRepos.listBots", () => {
     };
 
     await expect(createRepos(prisma as unknown as PrismaClient).listBots(actor)).resolves.toEqual([
-      expect.objectContaining({ preview: "Visible answer" }),
+      expect.objectContaining({
+        preview: "Visible answer",
+        // The time belongs to the message the list shows, not to the hidden ones after it.
+        lastMessageAt: "2026-08-19T09:41:00.000Z",
+      }),
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -403,7 +411,12 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
         parentBotId: null,
         thread: {
           unread: true,
-          messages: [{ blocks: [{ kind: "text", text: "Waiting for a reply" }] }],
+          messages: [
+            {
+              blocks: [{ kind: "text", text: "Waiting for a reply" }],
+              createdAt: new Date("2026-08-19T09:41:00.000Z"),
+            },
+          ],
         },
         runs: [{ status: "running" }],
       },
@@ -423,6 +436,7 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
         unread: true,
         parentBotId: null,
         preview: "Waiting for a reply",
+        lastMessageAt: "2026-08-19T09:41:00.000Z",
         status: "running",
         updatedAt: "2026-08-20T00:00:00.000Z",
       },

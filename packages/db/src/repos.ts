@@ -109,6 +109,7 @@ function mapBot(
   preview = "",
   status = "idle",
   groupModelOverrideCount = 0,
+  lastMessageAt?: Date | null,
 ): Bot {
   if (!bot.thread) {
     throw new IsolationError("Bot is missing its thread");
@@ -131,6 +132,7 @@ function mapBot(
     memoryScope: bot.memoryScope as "isolated" | "shared" | null,
     threadId: bot.thread.id,
     preview,
+    lastMessageAt: lastMessageAt === undefined ? undefined : (lastMessageAt?.toISOString() ?? null),
     status,
     computerMode: bot.computer ? parseComputerMode(bot.computer.scope) : "team",
     createdAt: bot.createdAt.toISOString(),
@@ -210,7 +212,7 @@ export function createRepos(
             messages: {
               orderBy: { seq: "desc" },
               take: 1,
-              select: { blocks: true, origin: true },
+              select: { blocks: true, origin: true, createdAt: true },
             },
           },
         },
@@ -232,6 +234,7 @@ export function createRepos(
         unread: bot.thread.unread,
         parentBotId: bot.parentBotId,
         preview: previewFromMessage(bot.thread.messages[0]),
+        lastMessageAt: bot.thread.messages[0]?.createdAt.toISOString() ?? null,
         status: bot.runs[0]?.status ?? "idle",
         updatedAt: bot.updatedAt.toISOString(),
       };
@@ -401,6 +404,7 @@ export function createRepos(
         bots.map(async (bot) => {
           let messages = bot.thread?.messages ?? [];
           let preview = "";
+          let lastMessageAt: Date | null = null;
           for (let attempt = 0; attempt < 5; attempt++) {
             const windowRunIds = [
               ...new Set(messages.flatMap((message) => (message.runId ? [message.runId] : []))),
@@ -422,6 +426,7 @@ export function createRepos(
               { knownPeerRunIds: peerRunIds, includeDelegatedReplyText: false },
             );
             preview = previewFromMessage(visible[0]);
+            lastMessageAt ??= visible[0]?.createdAt ?? null;
             if (preview || messages.length === 0 || !bot.thread || attempt === 4) break;
             const oldest = messages[messages.length - 1];
             if (!oldest) break;
@@ -437,6 +442,7 @@ export function createRepos(
             preview,
             bot.runs[0]?.status ?? "idle",
             overrideCounts.get(bot.id) ?? 0,
+            lastMessageAt,
           );
         }),
       );
