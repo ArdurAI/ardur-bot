@@ -6,6 +6,7 @@ import type { Actor, CommandBlock } from "@ardurbot/contracts";
 import {
   commandRecordingIsLive,
   exportCommandLog,
+  outsideSource,
   projectCommandBlocks,
   searchCommandBlocks,
   settleCommandBlock,
@@ -27,6 +28,7 @@ export function createCommandRoutes(deps: Deps) {
       },
       include: {
         bot: { include: { computer: true } },
+        sourceMessage: { select: { blocks: true } },
         attempts: { select: { id: true, fence: true } },
       },
     });
@@ -193,6 +195,7 @@ export function createCommandRoutes(deps: Deps) {
             status: "queued",
             // Retain restrictions such as mandatory approval on webhook-originated work.
             trigger: run.trigger,
+            outsideSource: outsideSource(run),
             commandReplayId: block.commandId,
             clientNonce: `command-rerun:${randomUUID()}`,
           },

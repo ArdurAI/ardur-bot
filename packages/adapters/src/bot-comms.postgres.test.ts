@@ -1699,6 +1699,31 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     expect(steering[0]?.text).toContain("The fixture is complete.");
   });
 
+  it("does not put a reply to an outside request into a turn that would not ask", async () => {
+    const f = await fixture("compatible");
+    await prisma.run.update({
+      where: { id: f.workerRun.id },
+      data: { outsideSource: { kind: "agent", name: "Mia" } },
+    });
+    const result = await replyToBotDelivery(f.deps, f.workerRun, f.worker, {
+      inReplyToDeliveryId: f.parent.id,
+      message: "The fixture is complete.",
+      intent: "result",
+      deliveryKey: `outside-${f.parent.id}`,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(await prisma.steeringMessage.count({ where: { runId: f.activeRun!.id } })).toBe(0);
+    const wake = await prisma.botMessageWake.findFirstOrThrow({
+      where: { rootTaskId: f.rootTask.id },
+    });
+    expect(wake.runId).toBeNull();
+    await prisma.run.update({ where: { id: f.activeRun!.id }, data: { status: "completed" } });
+    const { runId } = await dispatchBotMessageWake(prisma, wake.id);
+    expect(await prisma.run.findUniqueOrThrow({ where: { id: runId! } })).toMatchObject({
+      outsideSource: { kind: "agent", name: "Mia" },
+    });
+  });
+
   it("marks an idle delivery Read only for its owning run and fresh lease", async () => {
     const f = await fixture();
     const result = await replyToBotDelivery(f.deps, f.workerRun, f.worker, {

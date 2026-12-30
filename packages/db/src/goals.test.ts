@@ -199,6 +199,7 @@ describe("goal scheduling", () => {
             kind: "group-handoff",
             status: "completed",
             coordinatorWokenAt: null,
+            runId: "run-worker",
             summaryMessageId: "message-summary",
             actingName: "Reviewer",
           })),
@@ -227,6 +228,9 @@ describe("goal scheduling", () => {
         chatGroup: { findFirst: vi.fn(async () => ({ id: "group-1" })) },
         run: {
           findFirst: vi.fn(async () => (active ? { id: "run-finalizing" } : null)),
+          findMany: vi.fn(async () => [
+            { trigger: "follow_up", outsideSource: { kind: "event" }, sourceMessage: null },
+          ]),
           create: runCreate,
         },
         steeringMessage: { create: steeringCreate },
@@ -251,7 +255,10 @@ describe("goal scheduling", () => {
         return;
       }
       expect(runCreate).toHaveBeenCalledWith({
-        data: expect.objectContaining({ clientNonce: "goal-wake:delegation-1" }),
+        data: expect.objectContaining({
+          clientNonce: "goal-wake:delegation-1",
+          outsideSource: { kind: "event" },
+        }),
       });
       expect(steeringCreate).not.toHaveBeenCalled();
     },

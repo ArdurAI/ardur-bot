@@ -783,7 +783,7 @@ async function bindBotMessageWakeInTransaction(
   const incoming = active
     ? await tx.botMessageDelivery.findMany({
         where: { id: { in: wake.deliveryIds } },
-        select: { inReplyToDeliveryId: true },
+        select: { inReplyToDeliveryId: true, sourceRunId: true },
       })
     : [];
   const parents =
@@ -798,7 +798,7 @@ async function bindBotMessageWakeInTransaction(
       parents.length === incoming.length &&
       parents.every((parent) => parent.sourceRunId === active.id),
   );
-  const compatible =
+  const joinable =
     active?.status === "running" &&
     active.goalId === goal.id &&
     active.delegationRootTaskId === root.rootTaskId &&
@@ -810,6 +810,16 @@ async function bindBotMessageWakeInTransaction(
     active.trigger !== "user" &&
     sameCard &&
     active.peerAuthorityFingerprint === wake.authorityFingerprint;
+  // A run that never came from outside would not ask before it acts on an outside request.
+  const compatible =
+    joinable &&
+    (!(
+      await inheritedOutsideSource(
+        tx,
+        incoming.map((row) => row.sourceRunId),
+      )
+    ).outsideSource ||
+      Boolean((await inheritedOutsideSource(tx, [active.id])).outsideSource));
   if (active && !compatible) return { runId: null, updatedThreads };
   if (
     compatible &&
