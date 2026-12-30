@@ -285,6 +285,26 @@ describe("background computer maintenance", () => {
     expect(row).toMatchObject({ status: "failed", failureReason: "destination-unreachable" });
     expect(JSON.stringify(row)).not.toContain("provider-private-detail");
   });
+  it("recognises a refused connection to the engine service", async () => {
+    const { row, deps } = fixture();
+    const refused = Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
+    replacement.mockRejectedValueOnce(new TypeError("fetch failed", { cause: refused }));
+    await performComputerUpdate(deps, row.id);
+    expect(row).toMatchObject({ status: "failed", failureReason: "destination-unreachable" });
+  });
+  it.each([
+    "This operation was aborted",
+    "SSH key is unavailable.",
+    "TLS certificates are unavailable.",
+    "Timed out fetching a new connection from the connection pool",
+    "no space left on device",
+  ])("does not blame the engine's connection for: %s", async (message) => {
+    const { row, deps } = fixture();
+    replacement.mockRejectedValueOnce(new Error(message));
+    await performComputerUpdate(deps, row.id);
+    expect(row.status).toBe("failed");
+    expect(row.failureReason ?? null).toBeNull();
+  });
   it("records the missing-engine sentence as the failure reason the progress UI shows", async () => {
     const { row, deps } = fixture();
     replacement.mockRejectedValueOnce(new MissingComputerProviderError("e2b"));

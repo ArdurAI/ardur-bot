@@ -124,7 +124,8 @@ export function computerUpdateOffersRecover(
 /** The sentence to show while a failed or interrupted update waits for the user's decision.
  * One source of truth for web and mobile; each supplies its own translated copy. */
 export function computerUpdateAttentionMessage(
-  update: Pick<ComputerUpdate, "status" | "failureReason">,
+  update: Pick<ComputerUpdate, "status" | "failureReason"> &
+    Partial<Pick<ComputerUpdate, "action">>,
   copy: {
     interrupted: string;
     generic: string;
@@ -133,6 +134,9 @@ export function computerUpdateAttentionMessage(
 ): string {
   if (update.status === "interrupted") return copy.interrupted;
   const reason = computerWorkspaceSaveFailureReason(update.failureReason);
+  // A move saved the workspace a moment before; a recovery goes back to an older copy.
+  if (reason === "destination-unreachable" && update.action === "recover")
+    return `${copy.workspaceSave[reason]} ${copy.generic}`;
   if (reason) return copy.workspaceSave[reason];
   return update.failureReason ?? copy.generic;
 }

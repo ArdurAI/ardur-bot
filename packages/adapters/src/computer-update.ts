@@ -7,7 +7,6 @@ import {
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { withTransactionRetry } from "@ardurbot/db";
-import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import { ComputerDestinationError } from "./computer-destination.js";
@@ -205,7 +204,7 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
         ? error.detail
         : error instanceof MissingComputerProviderError || error instanceof ComputerDestinationError
           ? error.message
-          : engineStoppedAnswering(error)
+          : !controller.signal.aborted && engineStoppedAnswering(error)
             ? "destination-unreachable"
             : undefined;
     await finishUpdate(deps.prisma, updateId, update.computerId, "failed", failureReason);
@@ -214,11 +213,39 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
   }
 }
 
-/** A failed start is joined by its failed clean-up when the engine is gone. */
+/** The engine commands' own words for a connection that did not answer; see `engineFailureReason`. */
+const ENGINE_SILENT_MESSAGES = new Set([
+  "timed-out",
+  "not-reachable",
+  "engine-not-running",
+  "Computer operation stopped.",
+]);
+const CONNECTION_FAILED_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "ETIMEDOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+]);
+
+/**
+ * Only what an engine call reports itself. A database timeout or a missing key uses similar words
+ * but needs other help. A failed start is joined by its failed clean-up when the engine is gone.
+ */
 function engineStoppedAnswering(error: unknown): boolean {
-  if (error instanceof AggregateError) return error.errors.some(engineStoppedAnswering);
-  const reason = engineFailureReason(error);
-  return reason === "timed-out" || reason === "not-reachable" || reason === "engine-not-running";
+  if (error instanceof AggregateError && error.errors.some(engineStoppedAnswering)) return true;
+  if (!(error instanceof Error) || error.name.startsWith("Prisma")) return false;
+  if (ENGINE_SILENT_MESSAGES.has(error.message)) return true;
+  return [error, error.cause].some(
+    (item) =>
+      item instanceof Error &&
+      "code" in item &&
+      typeof item.code === "string" &&
+      CONNECTION_FAILED_CODES.has(item.code),
+  );
 }
 
 async function finishUpdate(
