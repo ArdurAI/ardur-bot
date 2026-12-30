@@ -297,6 +297,26 @@ export async function postgresServesFolder(input: {
   }
 }
 
+/** Routines that are switched on, for "Keep computer awake". The same count as the API's. */
+export async function countEnabledRoutines(databaseUrl: string): Promise<number> {
+  const client = new Client({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 3_000,
+    query_timeout: 5_000,
+  });
+  client.on("error", () => undefined);
+  try {
+    await client.connect();
+    const result = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM routines r JOIN bots b ON b.id = r."botId"
+        WHERE r.active AND b."archivedAt" IS NULL`,
+    );
+    return result.rows[0]?.count ?? 0;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 /**
  * Stops a server that proved it serves this folder but that this run did not start, with
  * Postgres's own `pg_ctl`. Only the `pg_ctl` child is ever killed, if it hangs.

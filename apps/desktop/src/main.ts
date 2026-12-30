@@ -61,6 +61,7 @@ import {
 import { LocalFolders, localFoldersFile } from "./local-folders.js";
 import { LocalModeController, localResetFailure, migrationsDir } from "./local-mode.js";
 import {
+  countEnabledRoutines,
   legacyStackEnvExists,
   loadEmbeddedPostgres,
   loopbackPortAvailable,
@@ -1529,6 +1530,7 @@ const startup = app.whenReady().then(async () => {
           appPath: app.getAppPath(),
         }),
       }),
+    countEnabledRoutines,
     migrate: async ({ databaseUrl, signal }) => {
       await applySqlMigrationsToDatabase({
         connectionString: databaseUrl,
@@ -2036,6 +2038,8 @@ const startup = app.whenReady().then(async () => {
     preload: path.join(import.meta.dirname, "preload.cjs"),
     menuBar: setMenuBar,
     routines: async () => {
+      if (currentTargetUrl !== null && localModeOwns(currentTargetUrl))
+        return localMode.enabledRoutines();
       if (
         currentSetup?.mode !== "new" ||
         !currentTargetUrl ||
