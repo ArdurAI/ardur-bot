@@ -30,6 +30,7 @@ import {
   RESTART_SESSION_MESSAGE,
   redactTaskValue,
   resolveAskChoice,
+  runToJoin,
   StepDeadlineExceeded,
   sanitizeJsonValue,
 } from "@ardurbot/core";
@@ -572,43 +573,7 @@ export async function sendUserMessage(
       // A webhook never joins a run in progress: what may run without asking depends on what
       // started a run, and a routine's history shows only runs of its own.
       const joinsBusyRun = createRun && !input.allowParallelRun && input.trigger !== "webhook";
-      const firstBusy = joinsBusyRun
-        ? await tx.run.findFirst({
-            where: {
-              threadId: input.threadId,
-              botId: input.botId,
-              status: {
-                in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-              },
-            },
-            select: {
-              id: true,
-              taskId: true,
-              delegationId: true,
-            },
-          })
-        : null;
-      let busy = firstBusy;
-      if (firstBusy && (await isReadOnlyPeerRun(tx, firstBusy))) {
-        busy = null;
-        const candidates = await tx.run.findMany({
-          where: {
-            threadId: input.threadId,
-            botId: input.botId,
-            status: {
-              in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-            },
-          },
-          select: { id: true, taskId: true, delegationId: true },
-          orderBy: { createdAt: "asc" },
-        });
-        for (const candidate of candidates) {
-          if (!(await isReadOnlyPeerRun(tx, candidate))) {
-            busy = candidate;
-            break;
-          }
-        }
-      }
+      const busy = joinsBusyRun ? await findRunToJoin(tx, input) : null;
       let task = null;
       let run = null;
       if (createRun && !busy) {
@@ -742,7 +707,9 @@ export async function claimSteering(
       where: {
         botId: input.botId,
         id: input.seenIds.length ? { notIn: input.seenIds } : undefined,
-        OR: [{ runId: null }, { runId: input.runId }],
+        // A webhook run answers its event. What the owner wrote too late for the run before it
+        // gets a follow-up of its own.
+        OR: [...(run.trigger === "webhook" ? [] : [{ runId: null }]), { runId: input.runId }],
         message: {
           threadId: input.threadId,
           // Private follow-ups remain unclaimed for the existing private continuation.
@@ -2251,11 +2218,11 @@ async function createSteeringContinuation(
       botId: input.botId,
       status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
     },
-    select: { id: true, delegationId: true },
+    select: { id: true, delegationId: true, trigger: true },
   });
-  // A queued desk peer cannot consume private steering and must not suppress its reply.
+  // A queued desk peer or webhook cannot consume private steering and must not suppress its reply.
   for (const run of active) {
-    if (!(await isReadOnlyPeerRun(tx, run))) return null;
+    if (run.trigger !== "webhook" && !(await isReadOnlyPeerRun(tx, run))) return null;
   }
   const pending = await tx.steeringMessage.findMany({
     where: {
@@ -2309,6 +2276,27 @@ async function createSteeringContinuation(
     data: { runId: run.id, claimedAt: null, adopted: false },
   });
   return run.id;
+}
+
+/** The active run of a bot in a thread that a person's message joins. */
+export async function findRunToJoin(
+  tx: Prisma.TransactionClient,
+  input: { threadId: string; botId: string },
+) {
+  const active = await tx.run.findMany({
+    where: {
+      threadId: input.threadId,
+      botId: input.botId,
+      status: { in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"] },
+    },
+    select: { id: true, taskId: true, delegationId: true, status: true, trigger: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const joinable: typeof active = [];
+  for (const run of active) {
+    if (!(await isReadOnlyPeerRun(tx, run))) joinable.push(run);
+  }
+  return runToJoin(joinable) ?? null;
 }
 
 async function isReadOnlyPeerRun(

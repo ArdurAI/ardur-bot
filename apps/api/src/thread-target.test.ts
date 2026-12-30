@@ -1935,6 +1935,18 @@ describe("sendThreadMessage", () => {
     expect(trace.snapshot().points).toEqual([]);
   });
 
+  it("adds the message to the run at work while a webhook waits for its card", async () => {
+    const { tx, send } = steeringSend("queued");
+    tx.run.findMany.mockResolvedValue([
+      { id: "run-webhook", taskId: "task-2", status: "waiting_input", trigger: "webhook" },
+      { id: "run-working", taskId: "task-1", status: "running", trigger: "user" },
+    ]);
+    await expect(send()).resolves.toMatchObject({ runId: "run-working" });
+    expect(tx.steeringMessage.create).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({ runId: "run-working" }),
+    });
+  });
+
   describe("rejected steering wakes", () => {
     const job = {
       name: "run.continue",

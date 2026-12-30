@@ -31,10 +31,12 @@ import {
   ACTIVE_RUN_STATUSES,
   chiefIntent,
   isActive,
+  ownRuns,
   parseChiefCorrection,
   progressMessageId,
   projectMessages,
   runFailureError,
+  runToJoin,
 } from "@ardurbot/core";
 import { localTaskClassifier } from "@ardurbot/core/effort-router";
 import {
@@ -893,13 +895,16 @@ export async function sendThreadMessage(
             botId: target.botId,
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
-          select: { id: true, taskId: true, status: true },
+          select: { id: true, taskId: true, status: true, trigger: true },
+          orderBy: { createdAt: "asc" },
         });
         if (input.board && activeRuns.length)
           throw new ORPCError("CONFLICT", {
             message: "This bot is already working. Try again when it finishes.",
           });
-        const waitingRuns = activeRuns.filter((run) => run.status === "waiting_input");
+        // A typed answer is for the owner's own work, not for the card of a webhook's run.
+        const steerableRuns = ownRuns(activeRuns);
+        const waitingRuns = steerableRuns.filter((run) => run.status === "waiting_input");
         if (waitingRuns.length) {
           const answerText = input.text?.trim();
           if (!answerText) {
@@ -944,12 +949,12 @@ export async function sendThreadMessage(
           });
           return { message, runs: answered, eventSeq: event.seq };
         }
-        if (activeRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
+        if (steerableRuns.some((run) => !STEERABLE_RUN_STATUSES.has(run.status))) {
           throw new ORPCError("CONFLICT", {
             message: "Answer the pending ask first.",
           });
         }
-        const active = activeRuns[0];
+        const active = runToJoin(steerableRuns);
         if (active) {
           await tx.steeringMessage.create({
             data: {
@@ -1250,9 +1255,11 @@ export async function sendThreadMessage(
           taskId: true,
           botId: true,
           status: true,
+          trigger: true,
           goalId: true,
           delegationRootTaskId: true,
         },
+        orderBy: { createdAt: "asc" },
       });
       const goalIds = activeRuns.flatMap((run) => (run.goalId ? [run.goalId] : []));
       const rootTaskIds = activeRuns.flatMap((run) =>
@@ -1292,7 +1299,10 @@ export async function sendThreadMessage(
       });
       const activeByBotId = new Map<string, (typeof activeRuns)[number]>();
       const answeredByBotId = new Map<string, Array<(typeof activeRuns)[number]>>();
-      for (const run of routableRuns) {
+      const steerableRuns = targetBotIds.flatMap((botId) =>
+        ownRuns(routableRuns.filter((run) => run.botId === botId)),
+      );
+      for (const run of steerableRuns) {
         if (run.status === "waiting_input") {
           const answerText = input.text?.trim();
           if (!answerText) {
@@ -1323,7 +1333,8 @@ export async function sendThreadMessage(
             message: "Answer the pending ask first.",
           });
         }
-        if (!activeByBotId.has(run.botId)) activeByBotId.set(run.botId, run);
+        const chosen = activeByBotId.get(run.botId);
+        activeByBotId.set(run.botId, chosen ? (runToJoin([chosen, run]) ?? run) : run);
       }
       const runs: Array<{ id: string; taskId: string; botId: string; status: string }> = [];
       for (const botId of targetBotIds) {

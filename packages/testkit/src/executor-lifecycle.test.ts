@@ -521,72 +521,98 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.event.count({ where: { runId: seeded.run.id } })).toBe(0);
   });
 
-  it("coalesces steering that races finalization into one durable continuation", async () => {
-    const seeded = await seedRun("steering-race", "start the analysis", {
-      status: "running",
-      leaseOwner: "steering-worker",
-      leaseFence: 3,
-      leaseExpiresAt: new Date(Date.now() + 60_000),
-      startedAt: new Date(),
-    });
-    const attempt = await handles.prisma.attempt.create({
-      data: { runId: seeded.run.id, fence: 3, status: "running" },
-    });
-    const events = createThreadEvents(handles.prisma);
-    for (const text of ["Use the revised data.", "Keep it concise."]) {
-      await events.sendUserMessage({
+  it.each([
+    { name: "alone", webhookWaits: false },
+    { name: "while a webhook waits its turn", webhookWaits: true },
+  ])(
+    "coalesces steering that races finalization into one durable continuation, $name",
+    async ({ webhookWaits }) => {
+      const seeded = await seedRun(`steering-race-${webhookWaits}`, "start the analysis", {
+        status: "running",
+        leaseOwner: "steering-worker",
+        leaseFence: 3,
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+        startedAt: new Date(),
+      });
+      const attempt = await handles.prisma.attempt.create({
+        data: { runId: seeded.run.id, fence: 3, status: "running" },
+      });
+      const events = createThreadEvents(handles.prisma);
+      const webhook = webhookWaits
+        ? await events.sendUserMessage({
+            spaceId: seeded.me.spaceId,
+            threadId: seeded.thread.id,
+            botId: seeded.bot.id,
+            userId: seeded.me.userId,
+            blocks: [{ kind: "text", text: "Inbound event" }],
+            prompt: "Inbound event",
+            trigger: "webhook",
+          })
+        : null;
+      for (const text of ["Use the revised data.", "Keep it concise."]) {
+        await events.sendUserMessage({
+          spaceId: seeded.me.spaceId,
+          threadId: seeded.thread.id,
+          botId: seeded.bot.id,
+          userId: seeded.me.userId,
+          blocks: [{ kind: "text", text }],
+          prompt: text,
+          trigger: "follow_up",
+        });
+      }
+
+      const finalized = await events.finalizeRun({
         spaceId: seeded.me.spaceId,
         threadId: seeded.thread.id,
         botId: seeded.bot.id,
-        userId: seeded.me.userId,
-        blocks: [{ kind: "text", text }],
-        prompt: text,
-        trigger: "follow_up",
+        runId: seeded.run.id,
+        taskId: seeded.task.id,
+        attemptId: attempt.id,
+        leaseOwner: "steering-worker",
+        leaseFence: 3,
+        outcome: "completed",
+        blocks: [{ kind: "text", text: "Initial answer" }],
       });
-    }
 
-    const finalized = await events.finalizeRun({
-      spaceId: seeded.me.spaceId,
-      threadId: seeded.thread.id,
-      botId: seeded.bot.id,
-      runId: seeded.run.id,
-      taskId: seeded.task.id,
-      attemptId: attempt.id,
-      leaseOwner: "steering-worker",
-      leaseFence: 3,
-      outcome: "completed",
-      blocks: [{ kind: "text", text: "Initial answer" }],
-    });
-
-    if (!finalized) throw new Error("Expected the active run to finalize");
-    const continuationRunId = finalized.continuationRunId;
-    expect(continuationRunId).toEqual(expect.any(String));
-    const [continuation, steering] = await Promise.all([
-      handles.prisma.run.findUniqueOrThrow({
-        where: { id: continuationRunId! },
-        include: { task: true },
-      }),
-      handles.prisma.steeringMessage.findMany({
-        where: { botId: seeded.bot.id },
-        orderBy: { message: { seq: "asc" } },
-      }),
-    ]);
-    expect(continuation).toMatchObject({ status: "queued", trigger: "follow_up" });
-    expect(continuation.task.prompt).toBe("Respond to the user's steering context.");
-    expect(steering).toHaveLength(2);
-    expect(steering).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
-        expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
-      ]),
-    );
-    const userMessages = await handles.prisma.message.findMany({
-      where: { threadId: seeded.thread.id, role: "user" },
-      orderBy: { seq: "asc" },
-    });
-    expect(userMessages).toHaveLength(2);
-    expect(userMessages[0]!.seq).toBeLessThan(userMessages[1]!.seq);
-  });
+      if (!finalized) throw new Error("Expected the active run to finalize");
+      const continuationRunId = finalized.continuationRunId;
+      expect(continuationRunId).toEqual(expect.any(String));
+      const [continuation, steering] = await Promise.all([
+        handles.prisma.run.findUniqueOrThrow({
+          where: { id: continuationRunId! },
+          include: { task: true },
+        }),
+        handles.prisma.steeringMessage.findMany({
+          where: { botId: seeded.bot.id },
+          orderBy: { message: { seq: "asc" } },
+        }),
+      ]);
+      expect(continuation).toMatchObject({ status: "queued", trigger: "follow_up" });
+      expect(continuation.task.prompt).toBe("Respond to the user's steering context.");
+      expect(steering).toHaveLength(2);
+      expect(steering).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
+          expect.objectContaining({ runId: continuationRunId, claimedAt: null }),
+        ]),
+      );
+      const userMessages = await handles.prisma.message.findMany({
+        where: { threadId: seeded.thread.id, role: "user" },
+        orderBy: { seq: "asc" },
+      });
+      const messageIds = steering.map((item) => item.messageId);
+      expect(messageIds).not.toContain(webhook?.messageId);
+      expect(userMessages.map((message) => message.id)).toEqual(
+        webhook ? [webhook.messageId, ...messageIds] : messageIds,
+      );
+      if (webhook) {
+        expect(webhook.runId).not.toBe(seeded.run.id);
+        await expect(
+          handles.prisma.run.findUniqueOrThrow({ where: { id: webhook.runId! } }),
+        ).resolves.toMatchObject({ status: "queued", trigger: "webhook" });
+      }
+    },
+  );
 
   it.each([
     { claim: false, fresh: false, outcome: "failed" as const },

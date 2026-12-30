@@ -191,6 +191,7 @@ import {
   findDefaultModelCredential,
   findDefaultVoiceCredential,
   findModelCredential,
+  findRunToJoin,
   findSpaceMemoryConfig,
   findUserModelCredentials,
   formatMessagingLinkCode,
@@ -2615,14 +2616,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             role: "user",
             blocks,
           });
-          const active = await tx.run.findFirst({
-            where: {
-              threadId: target.threadId,
-              botId,
-              status: { in: [...ACTIVE_RUN_STATUSES] },
-            },
-            select: { id: true },
-          });
+          const active = await findRunToJoin(tx, { threadId: target.threadId, botId });
           let run: { id: string } | null = null;
           if (!active) {
             const task = await tx.task.create({

@@ -2206,7 +2206,7 @@ describe("sendUserMessage", () => {
         task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
         run: {
           create: vi.fn().mockResolvedValue({ id: "run-1" }),
-          findFirst: vi.fn().mockResolvedValue(null),
+          findMany: vi.fn().mockResolvedValue([]),
           findUnique: vi.fn().mockResolvedValue({ status: "queued" }),
         },
         event: {
@@ -2290,7 +2290,7 @@ describe("sendUserMessage", () => {
       steeringMessage: { create: vi.fn() },
       task: { create: vi.fn() },
       run: {
-        findFirst: vi.fn().mockResolvedValue({ id: "run-0", taskId: "task-0" }),
+        findMany: vi.fn().mockResolvedValue([{ id: "run-0", taskId: "task-0" }]),
         findUnique: vi.fn().mockResolvedValue({ status: "running" }),
         create: vi.fn(),
       },
@@ -2341,7 +2341,7 @@ describe("sendUserMessage", () => {
       steeringMessage: { create: vi.fn() },
       task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
       run: {
-        findFirst: vi.fn().mockResolvedValue({ id: "run-0", taskId: "task-0" }),
+        findMany: vi.fn().mockResolvedValue([{ id: "run-0", taskId: "task-0" }]),
         findUnique: vi.fn().mockResolvedValue({ status: "queued" }),
         create: vi.fn().mockResolvedValue({ id: "run-1" }),
       },
@@ -2377,6 +2377,32 @@ describe("sendUserMessage", () => {
 });
 
 describe("claimSteering", () => {
+  it.each([
+    { trigger: "webhook", rows: [{ runId: "run-1" }] },
+    { trigger: "user", rows: [{ runId: null }, { runId: "run-1" }] },
+  ])("offers a $trigger run only the messages it may answer", async ({ trigger, rows }) => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const tx = {
+      $queryRaw: vi.fn(),
+      run: { findFirst: vi.fn().mockResolvedValue({ id: "run-1", trigger, sourceMessage: null }) },
+      steeringMessage: { findMany },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+    await claimSteering(prisma, {
+      threadId: "thread-1",
+      botId: "bot-1",
+      runId: "run-1",
+      leaseOwner: "worker-1",
+      leaseFence: 2,
+      seenIds: [],
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ OR: rows }) }),
+    );
+  });
+
   it("claims pending messages for the fenced run in message order", async () => {
     const tx = {
       $queryRaw: vi.fn(),
