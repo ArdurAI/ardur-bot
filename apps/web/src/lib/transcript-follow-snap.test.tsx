@@ -8,27 +8,49 @@ function Harness({
   messages,
   quoteOpen,
   snapToEnd,
+  sends = 0,
+  follows = true,
 }: {
   messages: string;
   quoteOpen: boolean;
   snapToEnd: () => void;
+  sends?: number;
+  follows?: boolean;
 }) {
-  const following = useRef(true);
+  const following = useRef(follows);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const size = useRef<string | null>(null);
   useTranscriptFollowSnap({
     messages,
     running: true,
     quoteOpen,
     following,
     snapToEnd,
+    scrollRef,
+    size,
+    sends,
   });
-  return null;
+  return <div ref={scrollRef} />;
 }
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+let resize: () => void;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {
+        resize();
+      }
+      disconnect() {}
+    },
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -56,4 +78,30 @@ it("holds the transcript while a quote is open and follows again when the quote 
     root.render(<Harness messages="b" quoteOpen={false} snapToEnd={snapToEnd} />),
   );
   expect(snapToEnd).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the latest message in view when the transcript changes its size", async () => {
+  const snapToEnd = vi.fn();
+  await act(async () =>
+    root.render(<Harness messages="a" quoteOpen={false} snapToEnd={snapToEnd} />),
+  );
+  expect(snapToEnd).toHaveBeenCalledTimes(1);
+  resize();
+  expect(snapToEnd).toHaveBeenCalledTimes(2);
+
+  await act(async () => root.render(<Harness messages="a" quoteOpen snapToEnd={snapToEnd} />));
+  resize();
+  expect(snapToEnd).toHaveBeenCalledTimes(2);
+});
+
+it("leaves a reader of older messages alone until they send one", async () => {
+  const snapToEnd = vi.fn();
+  const props = { quoteOpen: false, follows: false, snapToEnd };
+  await act(async () => root.render(<Harness messages="a" {...props} />));
+  resize();
+  await act(async () => root.render(<Harness messages="b" {...props} />));
+  expect(snapToEnd).not.toHaveBeenCalled();
+
+  await act(async () => root.render(<Harness messages="b" sends={1} {...props} />));
+  expect(snapToEnd).toHaveBeenCalledTimes(1);
 });

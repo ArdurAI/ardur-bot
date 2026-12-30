@@ -141,7 +141,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArtifactFileCard } from "../components/ArtifactFileCard";
 import { AskCard } from "../components/AskCard";
@@ -245,8 +245,11 @@ import {
 } from "../lib/thread-events";
 import {
   transcriptCanSnapAfterFrame,
+  transcriptFollowsAfterPress,
   transcriptIsNearEnd,
   transcriptMovedDown,
+  transcriptPress,
+  transcriptSize,
   useTranscriptFollowSnap,
 } from "../lib/transcript-scroll";
 import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
@@ -958,6 +961,7 @@ export function ShellPage({
   );
   const initiallyScrolledThread = useRef<string | null>(null);
   const messageScroll = useRef<HTMLDivElement>(null);
+  const [transcriptSends, setTranscriptSends] = useState(0);
   const pinnedAroundRef = useRef<{
     botId?: string;
     groupId?: string;
@@ -1489,8 +1493,6 @@ export function ShellPage({
     )
       return;
     pinnedAroundRef.current = null;
-    const scrollElement = messageScroll.current;
-    const previousHeight = scrollElement?.scrollHeight ?? 0;
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     setLoadingOlder(true);
@@ -1506,11 +1508,14 @@ export function ShellPage({
       )
         return;
       expandedHistoryThread.current = page.threadId;
-      updateSnapshot((prev) => prependThreadMessagePage(prev, page));
-      window.requestAnimationFrame(() => {
-        const element = messageScroll.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-      });
+      const scrollElement = messageScroll.current;
+      const fromEnd = scrollElement ? scrollElement.scrollHeight - scrollElement.scrollTop : 0;
+      // Drawn at once, so that the place is set after the older messages are there, on every
+      // computer, and nobody sees the text jump.
+      flushSync(() => updateSnapshot((prev) => prependThreadMessagePage(prev, page)));
+      const element = messageScroll.current;
+      // Some browsers already moved the text themselves, so set the place instead of adding.
+      if (element) element.scrollTop = element.scrollHeight - fromEnd;
     } finally {
       setLoadingOlder(false);
     }
@@ -2619,6 +2624,9 @@ export function ShellPage({
           );
           artifactIds.push(artifact.id);
         }
+        // An upload can end after the person has opened another chat, which must stay where it is.
+        if (groupTarget ? activeGroupId.current === groupTarget : activeBotId.current === botTarget)
+          setTranscriptSends((count) => count + 1);
         if (groupTarget) {
           const sent = await rpc.threads.send({
             groupId: groupTarget,
@@ -4127,6 +4135,7 @@ export function ShellPage({
             <Transcript
               key={activeSnapshot?.threadId}
               scrollRef={messageScroll}
+              sends={transcriptSends}
               artifactTarget={transcriptArtifactTarget}
               messages={transcriptMessages}
               olderCursor={activeSnapshot?.olderCursor ?? null}
@@ -5559,6 +5568,7 @@ export function ShellPage({
 
 const Transcript = memo(function Transcript({
   scrollRef,
+  sends,
   artifactTarget,
   messages,
   olderCursor,
@@ -5589,6 +5599,7 @@ const Transcript = memo(function Transcript({
   onOpenMcp,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
+  sends: number;
   artifactTarget: ArtifactTarget;
   messages: ThreadMessage[];
   olderCursor: number | null;
@@ -5625,8 +5636,10 @@ const Transcript = memo(function Transcript({
   const { t } = useLingui();
   const [atEnd, setAtEnd] = useState(true);
   const following = useRef(true);
+  const press = useRef<ReturnType<typeof transcriptPress> | null>(null);
   const autoScrolling = useRef(false);
   const lastScrollTop = useRef<number | null>(null);
+  const lastSize = useRef<string | null>(null);
   const autoScrollTimer = useRef<number | undefined>(undefined);
   const jumpButtonRef = useRef<HTMLButtonElement>(null);
   const messageById = useMemo(
@@ -5734,6 +5747,9 @@ const Transcript = memo(function Transcript({
     quoteOpen: quoteDraft !== null,
     following,
     snapToEnd,
+    scrollRef,
+    size: lastSize,
+    sends,
   });
 
   useLayoutEffect(() => {
@@ -5744,8 +5760,11 @@ const Transcript = memo(function Transcript({
   }, [atEnd]);
 
   const loadOlder = useCallback(() => {
-    const wasFollowing = following.current;
-    // Prepend must not race the messages-driven snap-to-end follow path.
+    // The press on the button has already paused following.
+    const wasFollowing = following.current || press.current?.following === true;
+    // Prepend must not race the messages-driven snap-to-end follow path, nor may the end of this
+    // press start it again.
+    press.current = null;
     following.current = false;
     autoScrolling.current = false;
     const pending = onLoadOlder();
@@ -5774,9 +5793,23 @@ const Transcript = memo(function Transcript({
         data-testid="transcript"
         data-chat-transcript
         onPointerDown={(event) => {
+          press.current = transcriptPress(event.currentTarget, following.current);
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
           following.current = false;
+        }}
+        onPointerUp={() => {
+          const released = press.current;
+          // After the click, so that whatever it opened is already there.
+          window.requestAnimationFrame(() => {
+            const element = scrollRef.current;
+            if (element && released && released === press.current)
+              following.current ||= transcriptFollowsAfterPress(
+                released,
+                element,
+                window.getSelection()?.isCollapsed === false,
+              );
+          });
         }}
         onTouchStart={(event) => {
           lastScrollTop.current = event.currentTarget.scrollTop;
@@ -5796,6 +5829,9 @@ const Transcript = memo(function Transcript({
             event.currentTarget.scrollTop,
           );
           lastScrollTop.current = event.currentTarget.scrollTop;
+          const size = transcriptSize(event.currentTarget);
+          const resized = lastSize.current !== null && lastSize.current !== size;
+          lastSize.current = size;
           const nearEnd = transcriptIsNearEnd(event.currentTarget);
           setAtEnd(nearEnd);
           if (nearEnd) {
@@ -5804,7 +5840,9 @@ const Transcript = memo(function Transcript({
               autoScrolling.current = false;
               window.clearTimeout(autoScrollTimer.current);
             }
-          } else if (!autoScrolling.current) {
+          } else if (!autoScrolling.current && !scrolledDown && !resized) {
+            // Only a reader who moves up leaves the end. A panel that opens or a smaller window
+            // moves the text too, and the follow hook goes back to the end after that.
             following.current = false;
           }
         }}
