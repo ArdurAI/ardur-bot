@@ -247,7 +247,9 @@ request numbers are in brackets.
   on the desktop and on the phone, until you close the app. A message that could not be sent goes
   back to its own chat. Before, both were lost. On the web and desktop, attached files stay too
   (#588).
-- "Run now" for the learning check shows the result as soon as the check ends (#590).
+- The message you reply to stays with your unsent text in each chat (#595).
+- "Run now" for the learning check shows the result as soon as the check ends, on the phone too
+  (#590, #594).
 - With memory in a Git repository, a server with several skills could stop answering for many
   seconds, because the text of every skill was looked up in the whole repository. Private notes
   and skills now come straight from the database (#591).
