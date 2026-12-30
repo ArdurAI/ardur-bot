@@ -102,10 +102,13 @@ export default function SignIn() {
     setError(null);
     try {
       if (mode === "forgot") {
-        if (!reset?.passwordReset || !reset.resetUrl) {
+        // Pressed before the server said what it supports, or that answer never came.
+        const capabilities = reset ?? (await passwordResetCapabilities());
+        setReset(capabilities);
+        if (!capabilities.passwordReset || !capabilities.resetUrl) {
           throw new Error(t("Password recovery is not configured for this server"));
         }
-        await requestPasswordReset(email.trim(), reset.resetUrl);
+        await requestPasswordReset(email.trim(), capabilities.resetUrl);
         setResetSent(true);
         return;
       }

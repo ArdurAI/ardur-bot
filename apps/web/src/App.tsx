@@ -11,12 +11,8 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
-import {
-  holdUnreachableGate,
-  sessionGate,
-  sessionRetryDelayMs,
-  showSessionUnavailable,
-} from "./lib/session-gate";
+import type { SessionGate } from "./lib/session-gate";
+import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
 
 const IdePage = lazy(() => import("./pages/ide/IdePage"));
@@ -79,16 +75,15 @@ function SessionApp() {
   const [searchParams] = useSearchParams();
   const signInDestination = authReturnPath(searchParams.get("next"));
   const session = authClient.useSession();
-  const gate = sessionGate(session);
+  const [previousGate, setPreviousGate] = useState<SessionGate>("loading");
+  const gate = heldSessionGate(sessionGate(session), previousGate);
+  if (gate !== previousGate) setPreviousGate(gate);
   useEffect(() => {
     if (gate === "anonymous") {
       resetPreferences();
       publishDockWaitingCount(0);
     }
   }, [gate]);
-  const [holdingUnreachable, setHoldingUnreachable] = useState(false);
-  const nextHolding = holdUnreachableGate(gate, holdingUnreachable);
-  if (nextHolding !== holdingUnreachable) setHoldingUnreachable(nextHolding);
 
   useLayoutEffect(() => {
     if (session.isPending) return;
@@ -96,7 +91,7 @@ function SessionApp() {
     markAfterPaint("rk:renderer:session-painted");
   }, [session.isPending]);
 
-  if (showSessionUnavailable(gate, nextHolding)) {
+  if (gate === "unreachable") {
     return <SessionUnavailable refetch={session.refetch} />;
   }
   if (gate === "loading") {
@@ -163,7 +158,7 @@ function SessionApp() {
           <Route
             path="/onboarding"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <OnboardingPage />
               </RequireAuth>
             }
@@ -171,7 +166,7 @@ function SessionApp() {
           <Route
             path="/guided-onboarding"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 {window.ardurbotDesktop?.guidedSetup ? (
                   <GuidedOnboardingPage />
                 ) : (
@@ -183,7 +178,7 @@ function SessionApp() {
           <Route
             path="/mcp/oauth/callback"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <McpOAuthCallbackPage />
               </RequireAuth>
             }
@@ -191,7 +186,7 @@ function SessionApp() {
           <Route
             path="/integrations/setup"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <IntegrationSetupPage />
               </RequireAuth>
             }
@@ -199,7 +194,7 @@ function SessionApp() {
           <Route
             path="/app/board"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <ShellPage dashboard />
               </RequireAuth>
             }
@@ -207,7 +202,7 @@ function SessionApp() {
           <Route
             path="/app/ide"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <IdePage />
               </RequireAuth>
             }
@@ -215,7 +210,7 @@ function SessionApp() {
           <Route
             path="/app/team"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage team />
               </RequireAuth>
             }
@@ -223,7 +218,7 @@ function SessionApp() {
           <Route
             path="/app"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage dashboard />
               </RequireAuth>
             }
@@ -231,7 +226,7 @@ function SessionApp() {
           <Route
             path="/app/bots"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -239,7 +234,7 @@ function SessionApp() {
           <Route
             path="/app/g/:groupId"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -247,7 +242,7 @@ function SessionApp() {
           <Route
             path="/app/:botId"
             element={
-              <RequireAuth user={user}>
+              <RequireAuth user={user} pending={session.isPending}>
                 <StartPage />
               </RequireAuth>
             }
@@ -319,8 +314,18 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
   );
 }
 
-function RequireAuth({ user, children }: { user: unknown; children: React.ReactElement }) {
+function RequireAuth({
+  user,
+  pending,
+  children,
+}: {
+  user: unknown;
+  pending: boolean;
+  children: React.ReactElement;
+}) {
   const location = useLocation();
+  // Right after signing in, the page changes before the new session has arrived.
+  if (!user && pending) return <ShellSkeleton />;
   if (!user) {
     const next = location.pathname + location.search;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  holdUnreachableGate,
-  sessionGate,
-  sessionRetryDelayMs,
-  showSessionUnavailable,
-} from "./session-gate.js";
+import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./session-gate.js";
 
 const user = { user: { id: "u_1" } };
 
@@ -39,13 +34,14 @@ describe("session gate", () => {
     );
   });
 
-  it("holds the reconnect screen across a null-session refetch", () => {
-    expect(holdUnreachableGate("unreachable", false)).toBe(true);
-    expect(holdUnreachableGate("loading", true)).toBe(true);
-    expect(holdUnreachableGate("authenticated", true)).toBe(false);
-    expect(holdUnreachableGate("anonymous", true)).toBe(false);
-    expect(showSessionUnavailable("loading", true)).toBe(true);
-    expect(showSessionUnavailable("loading", false)).toBe(false);
+  it("keeps the last answer while a signed-out session is asked for again", () => {
+    expect(heldSessionGate("loading", "unreachable")).toBe("unreachable");
+    expect(heldSessionGate("loading", "anonymous")).toBe("anonymous");
+    expect(heldSessionGate("loading", "loading")).toBe("loading");
+    expect(heldSessionGate("loading", "authenticated")).toBe("loading");
+    expect(heldSessionGate("authenticated", "anonymous")).toBe("authenticated");
+    expect(heldSessionGate("unreachable", "anonymous")).toBe("unreachable");
+    expect(heldSessionGate("anonymous", "unreachable")).toBe("anonymous");
   });
 
   it("backs off between retries and stops growing", () => {

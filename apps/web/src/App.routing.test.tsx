@@ -2,19 +2,20 @@
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, useLocation, useParams } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate, useParams } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { authReturnPath } from "./lib/auth-return-path";
 import { readOpenTo, writeOpenTo } from "./pages/shell/open-to";
 
 let mockSessionUser: { id: string } | null = { id: "viewer" };
+let mockSessionPending = false;
 
 vi.mock("./lib/auth", () => ({
   authClient: {
     useSession: () => ({
       data: mockSessionUser ? { user: mockSessionUser } : null,
-      isPending: false,
+      isPending: mockSessionPending,
       error: null,
     }),
   },
@@ -91,6 +92,7 @@ beforeEach(() => {
     dispatchEvent: vi.fn(),
   }));
   mockSessionUser = { id: "viewer" };
+  mockSessionPending = false;
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -222,3 +224,49 @@ it.each([
     ).toBe(path);
   },
 );
+
+it("keeps the sign-up form in place while the session is asked for again", async () => {
+  mockSessionUser = null;
+  const show = () =>
+    act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/sign-up"]}>
+          <App />
+        </MemoryRouter>,
+      ),
+    );
+  await show();
+  const form = node.querySelector('[data-testid="auth-page"]');
+  expect(form).not.toBeNull();
+  // What Better Auth reports when the tab becomes visible again.
+  mockSessionPending = true;
+  await show();
+  expect(node.querySelector('[data-testid="auth-page"]')).toBe(form);
+});
+
+it("waits for the new session after signing in instead of going back to the sign-in page", async () => {
+  mockSessionUser = null;
+  const show = () =>
+    act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/sign-up"]}>
+          <Go />
+          <App />
+        </MemoryRouter>,
+      ),
+    );
+  let go!: ReturnType<typeof useNavigate>;
+  const Go = () => {
+    go = useNavigate();
+    return null;
+  };
+  await show();
+  mockSessionPending = true;
+  await act(async () => go("/onboarding"));
+  await show();
+  expect(node.querySelector('[data-testid="auth-page"]')).toBeNull();
+  mockSessionPending = false;
+  mockSessionUser = { id: "new" };
+  await show();
+  expect(node.querySelector('[data-testid="onboarding-page"]')).not.toBeNull();
+});
