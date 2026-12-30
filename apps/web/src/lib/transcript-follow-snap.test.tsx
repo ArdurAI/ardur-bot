@@ -126,6 +126,13 @@ it("does not take an answer that arrives during a press for something the reader
   await act(async () => root.render(<Harness messages="b" press={press} {...props} />));
   expect(press.current.grewMeanwhile).toBe(true);
   expect(transcriptFollowsAfterPress(press.current, element, false)).toBe(true);
+  // The browser may move the position down together with the height. The reader moves it up.
+  const { scrollTop } = press.current;
+  element.scrollTop = scrollTop + 18;
+  expect(transcriptFollowsAfterPress(press.current, element, false)).toBe(true);
+  press.current.scrollTop = scrollTop + 19;
+  expect(transcriptFollowsAfterPress(press.current, element, false)).toBe(false);
+  press.current.scrollTop = scrollTop;
 
   // What the click itself opened still counts.
   height = 1_600;

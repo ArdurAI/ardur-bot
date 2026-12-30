@@ -57,7 +57,8 @@ export function transcriptFollowsAfterPress(
   return (
     press.following &&
     !selectedText &&
-    element.scrollTop === press.scrollTop &&
+    // The browser itself moves the position down when something above it grows.
+    element.scrollTop >= press.scrollTop &&
     (element.clientWidth !== press.clientWidth || element.scrollHeight - press.scrollHeight < 80)
   );
 }
