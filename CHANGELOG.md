@@ -165,6 +165,10 @@ request numbers are in brackets.
 - A chat stays at its latest message also when an answer arrives while you click in it (#544).
 - "Keep computer awake" works when Ardur runs inside the desktop app. Before, the computer went to
   sleep although routines were on (#546).
+- The desktop app's menu offers "Local Server Settings…" and "Stop Local Stack" only when Ardur runs
+  in Docker. Without it, the first showed an error and the second stopped everything (#547).
+- The desktop app lets you choose a folder for memory, such as one in an Obsidian vault, also when it
+  runs Ardur without Docker (#548).
 - A Mac shows the memory that it can really give to new work. Before, it looked almost full, and a
   bot could be moved away from it for no reason (#542).
 - In the desktop app, Extensions and Plugins say why they cannot be read, for example because the
@@ -271,6 +275,9 @@ request numbers are in brackets.
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
   meantime, you review them again. Other clients of `integrations.assign` and
   `mcp.servers.permissions` must now send `revision` (#498).
+- Bots that work on your own computer can no longer read or change the folder you chose for memory,
+  memory kept through Git, or notes that were set aside. On macOS this holds for commands and file
+  tools, on Linux and Windows for file tools (#549).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
