@@ -10,6 +10,7 @@ import {
   createMessagingInboundHandler,
   type MessagingInboundDeps,
   teamChatSenderCanWakeMessageRoutines,
+  tryAnswerInvitation,
   tryRedeemLinkCode,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
@@ -804,6 +805,33 @@ describe("createMessagingInboundHandler owner commands", () => {
       ]),
     );
     expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("answers an invitation where a team bot has the conversation, and nothing else", async () => {
+    const deps = createDeps();
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const findFirst = vi.fn(async () => ({
+      id: "ac-1",
+      requesterBotId: "bot-9",
+      targetBotId: "bot-1",
+      status: "pending",
+      updatedAt: new Date("2026-08-28T00:00:00.000Z"),
+    }));
+    deps.prisma.agentConnection = { findFirst, update: vi.fn(), updateMany } as never;
+
+    expect(await tryAnswerInvitation(deps, { ...dmEvent, content: "yes please" })).toBe(false);
+    expect(findFirst).not.toHaveBeenCalled();
+    expect(await tryAnswerInvitation(deps, { ...dmEvent, content: "no" })).toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: "ac-1", status: "pending" },
+      data: { status: "declined" },
+    });
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+
+    findFirst.mockResolvedValue(null as never);
+    expect(await tryAnswerInvitation(deps, { ...dmEvent, content: "YES" })).toBe(false);
+    const stranger = createDeps({ identity: null });
+    expect(await tryAnswerInvitation(stranger, { ...dmEvent, content: "YES" })).toBe(false);
   });
 
   it("treats YES without a pending invite as a normal message", async () => {
