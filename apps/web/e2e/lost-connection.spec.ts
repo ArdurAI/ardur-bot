@@ -18,7 +18,7 @@ test("a lost connection keeps the app and its unsent text", async ({ page }, tes
   await page.route("**/*", lost);
   await online(false);
   await page.getByRole("link", { name: "IDE", exact: true }).click();
-  const status = page.getByRole("status").getByText("Can't reach the server.");
+  const status = page.getByText("Can't reach the server.");
   await expect(status).toBeVisible();
   await expect(field).toHaveValue("Boil the water first");
   await captureScreenshot(page, testInfo, "lost-connection");

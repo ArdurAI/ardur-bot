@@ -5,6 +5,7 @@ import { sessionRetryDelayMs } from "./session-gate";
 const PRELOAD_RECOVERY_KEY = "rk:preload-recovery";
 const PRELOAD_RECOVERY_COOLDOWN_MS = 30_000;
 const SERVER_ANSWER_TIMEOUT_MS = 5_000;
+const RELOAD_PATIENCE_MS = 5_000;
 
 type PreloadRecoveryWindow = Pick<
   Window,
@@ -126,8 +127,12 @@ export const lazy: typeof reactLazy = (load) =>
         return await load();
       } catch {
         if (!(await serverAnswers())) await serverReturns();
-        else if (reloadOnce(window)) await new Promise(() => {});
-        else await serverReturns(attempt);
+        else if (reloadOnce(window)) {
+          await new Promise((resolve) => setTimeout(resolve, RELOAD_PATIENCE_MS));
+          // Still here: the browser asked about unsaved changes, and the person stayed.
+          reloading = false;
+          reloadRefused = true;
+        } else await serverReturns(attempt);
       }
     }
   });

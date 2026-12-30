@@ -167,3 +167,21 @@ it("asks fresh for the files that failed, and never leaves an empty page", async
   link.remove();
   sessionStorage.clear();
 });
+
+it("goes on by itself when the person does not let the page reload", async () => {
+  vi.stubGlobal("location", { ...window.location, reload });
+  const { lazy } = await import("./preload-recovery");
+  const load = vi.fn<() => Promise<{ default: () => string }>>(() => Promise.reject(new Error()));
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
+  );
+  expect(reload).toHaveBeenCalledOnce();
+  await act(async () => void (await vi.advanceTimersByTimeAsync(6_000)));
+  load.mockResolvedValue({ default: () => "tea" });
+  await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  expect(document.body.textContent).toBe("tea");
+  expect(reload).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+  sessionStorage.clear();
+});

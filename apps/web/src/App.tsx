@@ -88,7 +88,7 @@ export function App() {
 function ServerWait() {
   const waits = useSyncExternalStore(watchServerReturn, waitsForServer);
   return (
-    <div role="status">
+    <div aria-live="polite">
       {waits ? (
         <p className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto w-fit rounded-full border border-border bg-popover px-4 py-2 text-[13.5px] text-popover-foreground shadow-md">
           <Trans>Can&apos;t reach the server.</Trans> <Trans>Reconnecting</Trans>…
