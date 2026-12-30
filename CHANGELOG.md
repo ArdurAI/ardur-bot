@@ -156,6 +156,8 @@ request numbers are in brackets.
   only said to try again (#533, #534, #537).
 - On a phone, the "Views" and "+" menus stay on the screen, and Safari no longer zooms into the page
   when you tap a field (#536).
+- The list that opens with "@" no longer pushes the message field off the screen, and the marked
+  entry stays marked while the list is refreshed (#536).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
   "Open computer" button for it, and the chat says when a message waits behind such a request (#529).
 - Messages about a bot's model say "model" instead of "pin", and the Devices page says clearly when
