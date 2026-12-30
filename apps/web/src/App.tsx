@@ -12,10 +12,10 @@ import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
 import {
-  holdUnreachableGate,
+  heldSessionGate,
+  type SessionGate,
   sessionGate,
   sessionRetryDelayMs,
-  showSessionUnavailable,
 } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
 
@@ -79,16 +79,15 @@ function SessionApp() {
   const [searchParams] = useSearchParams();
   const signInDestination = authReturnPath(searchParams.get("next"));
   const session = authClient.useSession();
-  const gate = sessionGate(session);
+  const [previousGate, setPreviousGate] = useState<SessionGate>("loading");
+  const gate = heldSessionGate(sessionGate(session), previousGate);
+  if (gate !== previousGate) setPreviousGate(gate);
   useEffect(() => {
     if (gate === "anonymous") {
       resetPreferences();
       publishDockWaitingCount(0);
     }
   }, [gate]);
-  const [holdingUnreachable, setHoldingUnreachable] = useState(false);
-  const nextHolding = holdUnreachableGate(gate, holdingUnreachable);
-  if (nextHolding !== holdingUnreachable) setHoldingUnreachable(nextHolding);
 
   useLayoutEffect(() => {
     if (session.isPending) return;
@@ -96,7 +95,7 @@ function SessionApp() {
     markAfterPaint("rk:renderer:session-painted");
   }, [session.isPending]);
 
-  if (showSessionUnavailable(gate, nextHolding)) {
+  if (gate === "unreachable") {
     return <SessionUnavailable refetch={session.refetch} />;
   }
   if (gate === "loading") {

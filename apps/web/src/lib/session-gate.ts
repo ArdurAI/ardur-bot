@@ -22,19 +22,14 @@ export function sessionGate(session: SessionGateInput): SessionGate {
 }
 
 /**
- * Better Auth clears `error` and sets `isPending` while a null-session refetch
- * runs, which would otherwise look like a cold "loading" and unmount the
- * reconnect UI (resetting backoff). Hold the unreachable screen across that
- * refetch until the gate resolves to authenticated or anonymous.
+ * While signed out, Better Auth asks again whenever the tab becomes visible, and reports that as
+ * pending without data. That looks like a cold "loading", which would unmount the page: a form
+ * somebody is filling in would be emptied, and the reconnect screen would lose its backoff. Keep
+ * the answer from before until there is a new one.
  */
-export function holdUnreachableGate(gate: SessionGate, holding: boolean): boolean {
-  if (gate === "unreachable") return true;
-  if (gate === "authenticated" || gate === "anonymous") return false;
-  return holding;
-}
-
-export function showSessionUnavailable(gate: SessionGate, holding: boolean): boolean {
-  return gate === "unreachable" || (holding && gate === "loading");
+export function heldSessionGate(gate: SessionGate, previous: SessionGate): SessionGate {
+  const held = previous === "unreachable" || previous === "anonymous";
+  return gate === "loading" && held ? previous : gate;
 }
 
 const RETRY_BASE_MS = 1_000;
