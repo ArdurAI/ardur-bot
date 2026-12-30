@@ -134,7 +134,9 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
         <p role="status">
           {desktop && listener?.available === undefined
             ? t`Restart the desktop app to update it.`
-            : t`Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.`}
+            : desktop && listener?.mode === "new"
+              ? t`Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone.`
+              : t`Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.`}
         </p>
       ) : null}
       {desktop && listener?.available && !serverListener?.enabled ? (
