@@ -229,6 +229,10 @@ request numbers are in brackets.
 - A board item shows its assignee, due date, defer date and labels without opening the form, on the
   phone too (#580).
 - When the tools of a tool server cannot be loaded, the window says why (#579).
+- A due date set with Beads' own command line shows the right day in every time zone (#580).
+- A board name cannot be saved blank, and a rename made elsewhere is no longer undone (#581).
+- The card of a local tool server says when its program stopped, did not answer or was not found. It
+  claims a saved credential only when there is one (#582).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
   reason. If you started a board with an earlier version, look for `no-git-ops: true` in
   `~/.config/bd/config.yaml`: it stops Beads from committing in your other projects. Remove the
@@ -331,7 +335,7 @@ request numbers are in brackets.
 
 ### Security
 
-- Dependency updates for published advisories (#319, #361).
+- Dependency updates for published advisories (#319, #361, #583).
 - The export of your data leaves out the certificate and key store of a bot's browser (#454) and
   the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
