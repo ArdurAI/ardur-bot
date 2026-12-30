@@ -15,7 +15,6 @@ import { useLingui } from "@lingui/react/macro";
 import { Folder, Puzzle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
-import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import type { CatalogTab, ListSort } from "./CustomizeControls";
@@ -29,7 +28,7 @@ import {
   RowMenu,
   readableDate,
 } from "./CustomizeControls";
-import { ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost } from "./native";
 
 export function PluginInstallReview({
   summary,
@@ -121,7 +120,11 @@ export default function PluginsPage({
   const native = desktopBridge()?.customization;
   const refresh = useCallback(
     async (isActive: () => boolean = () => true) => {
-      await native?.recoverPlugins(selectedSpaceId());
+      // Local storage can be locked. That stops plugins of this computer, not the list.
+      const local = await native?.recoverPlugins(selectedSpaceId()).then(
+        () => null,
+        (error: unknown) => ({ message: customizationReason(error) }),
+      );
       const [value, manifest] = await Promise.all([
         rpc.plugins.list(),
         rpc.customizationSkills.catalog(),
@@ -129,7 +132,7 @@ export default function PluginsPage({
       if (!isActive()) return;
       setData(value);
       setCatalog(manifest);
-      setFailed(null);
+      setFailed(local ?? null);
     },
     [native],
   );
@@ -149,7 +152,7 @@ export default function PluginsPage({
       await run();
       await refresh();
     } catch (error) {
-      setFailed({ message: actionMessage(error, "") });
+      setFailed({ message: customizationReason(error) });
     } finally {
       setBusy(false);
     }
