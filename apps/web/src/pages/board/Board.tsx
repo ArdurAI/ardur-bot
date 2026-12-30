@@ -633,8 +633,8 @@ export function Board({
           if (!open) clearSelection();
         }}
       >
-        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 overflow-auto rounded-none sm:max-w-xl">
-          <DialogTitle>{selected?.title}</DialogTitle>
+        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 content-start overflow-auto rounded-none sm:max-w-xl">
+          <DialogTitle className="min-w-0 break-words pe-8">{selected?.title}</DialogTitle>
           {error ? (
             <p role="alert" className="text-destructive">
               {error}
@@ -678,7 +678,9 @@ export function Board({
                       <span className="mt-1 block whitespace-pre-wrap">{goalResult.summary}</span>
                     </p>
                   ) : null}
-                  <p className="whitespace-pre-wrap">{selected.description}</p>
+                  {selected.description ? (
+                    <p className="whitespace-pre-wrap">{selected.description}</p>
+                  ) : null}
                   {selected.acceptanceCriteria ? (
                     <div>
                       <h2 className="font-medium">
@@ -818,25 +820,27 @@ export function Board({
                   <Trans>Close when the bot reports done</Trans>
                 </span>
               </label>
-              {(["incoming", "outgoing"] as const).map((direction) => (
-                <div key={direction}>
-                  <h2 className="font-medium">
-                    {direction === "incoming" ? <Trans>Blocks</Trans> : <Trans>Blocked by</Trans>}
-                  </h2>
-                  {selected.dependencies
-                    .filter((edge) => edge.direction === direction)
-                    .map((edge) => (
+              {(["incoming", "outgoing"] as const).map((direction) => {
+                const edges = selected.dependencies.filter((edge) => edge.direction === direction);
+                if (!edges.length) return null;
+                return (
+                  <div key={direction}>
+                    <h2 className="font-medium">
+                      {direction === "incoming" ? <Trans>Blocks</Trans> : <Trans>Blocked by</Trans>}
+                    </h2>
+                    {edges.map((edge) => (
                       <Button
                         key={`${edge.id}:${edge.type}`}
                         variant="ghost"
                         onClick={() => open(edge.id)}
                       >
-                        {edge.id}
+                        {catalog.find((entry) => entry.id === edge.id)?.title ?? edge.id}
                         {edge.type !== "blocks" ? ` · ${edge.type}` : ""}
                       </Button>
                     ))}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
               <details>
                 <summary className="cursor-pointer">
                   <Trans>History</Trans>
