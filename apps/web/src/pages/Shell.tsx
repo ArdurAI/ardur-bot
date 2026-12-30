@@ -5633,6 +5633,7 @@ const Transcript = memo(function Transcript({
   const press = useRef<ReturnType<typeof transcriptPress> | null>(null);
   const autoScrolling = useRef(false);
   const lastScrollTop = useRef<number | null>(null);
+  const lastSize = useRef<string | null>(null);
   const autoScrollTimer = useRef<number | undefined>(undefined);
   const jumpButtonRef = useRef<HTMLButtonElement>(null);
   const messageById = useMemo(
@@ -5814,6 +5815,9 @@ const Transcript = memo(function Transcript({
             event.currentTarget.scrollTop,
           );
           lastScrollTop.current = event.currentTarget.scrollTop;
+          const size = `${event.currentTarget.clientWidth}x${event.currentTarget.clientHeight}`;
+          const resized = lastSize.current !== null && lastSize.current !== size;
+          lastSize.current = size;
           const nearEnd = transcriptIsNearEnd(event.currentTarget);
           setAtEnd(nearEnd);
           if (nearEnd) {
@@ -5822,8 +5826,9 @@ const Transcript = memo(function Transcript({
               autoScrolling.current = false;
               window.clearTimeout(autoScrollTimer.current);
             }
-          } else if (!autoScrolling.current && !scrolledDown) {
-            // Only the reader moves up. A panel that opens makes the text below grow instead.
+          } else if (!autoScrolling.current && !scrolledDown && !resized) {
+            // Only a reader who moves up leaves the end. A panel that opens or a smaller window
+            // moves the text too, and the follow hook goes back to the end after that.
             following.current = false;
           }
         }}

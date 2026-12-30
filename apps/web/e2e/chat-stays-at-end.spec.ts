@@ -36,8 +36,14 @@ test("keeps the latest message in view after a click, a new panel and a smaller 
   await expect(page.getByTestId("side-panel")).toBeVisible();
   await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
   await captureScreenshot(page, testInfo, "chat-stays-at-end");
-  await page.setViewportSize({ width: 1100, height: 480 });
-  await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
+  for (const size of [
+    { width: 1000, height: 600 },
+    { width: 1280, height: 420 },
+    { width: 1100, height: 480 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => hiddenBelow(page)).toBeLessThan(3);
+  }
 
   // Somebody who reads older messages stays there, until they send one.
   await transcript.hover();
