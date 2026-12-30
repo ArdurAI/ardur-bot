@@ -4778,17 +4778,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (args.help === true || !args.spec || typeof args.spec !== "object") {
               return { guide: PLOT_TOOL_GUIDE };
             }
+            // The file in use when something fails, so that the answer can say what is there.
+            let filePath: string | undefined;
             try {
               let rows = Array.isArray(args.data) ? (args.data as unknown[]) : undefined;
               const dataPath =
                 typeof args.data_path === "string" && args.data_path ? args.data_path : undefined;
               if (!rows && dataPath) {
+                filePath = dataPath;
                 const bytes = await deps.sandbox.readFile(
                   computer,
                   toolWorkspacePath(dataPath),
                   context,
                   { maxBytes: ATTACHMENT_MAX_BYTES },
                 );
+                filePath = undefined;
                 rows = parsePlotData(dataPath, new TextDecoder().decode(bytes));
               }
               assertPlotDataWithinLimits(args.spec as PlotSpec, rows);
@@ -4805,11 +4809,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ? args.path
                   : `charts/plot-${Date.now()}.png`;
               workspaceCheckpoint.markDirty();
+              filePath = outPath;
               await deps.sandbox.writeFile(
                 computer,
                 { path: toolWorkspacePath(outPath), content: png },
                 context,
               );
+              filePath = undefined;
               let attached = false;
               const chartName = outPath.split("/").pop() ?? "chart";
               const chartRows = rows ?? (args.spec as { data?: unknown[] }).data ?? [];
@@ -4850,6 +4856,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
               getLogger().error(`render_plot failed for bot ${bot.id}: ${message}`);
+              const problem = filePath
+                ? await fileToolProblem(
+                    deps.sandbox,
+                    computer,
+                    toolWorkspacePath(filePath),
+                    filePath,
+                    "file",
+                    context,
+                  )
+                : undefined;
+              // The guide to charts does not help with a path.
+              if (problem) return finish({ error: problem.message });
               return finish({
                 error: message,
                 hint: 'Call render_plot with {"charts": true} for runnable example specs, or {"help": true} for the full guide.',
