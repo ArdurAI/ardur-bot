@@ -23,6 +23,7 @@ import {
   ComputerEngineUnavailableError,
   ComputerEngineUnavailableSchema,
   ComputerImageDownloadError,
+  ComputerWorkspaceSaveError,
   currentComputerLimits,
   isComputerImageDownloadReason,
   profileCommandError,
@@ -38,6 +39,7 @@ import {
   computerObservation,
   normalizeWorkspacePath,
 } from "./computer-support.js";
+import { PORTABLE_FILE_BYTES, shouldSkipPortableWorkspaceFile } from "./computer-workspace.js";
 import {
   type ContainerCommandRunner,
   decodeContainerExecOutput,
@@ -808,7 +810,14 @@ export class DockerSandboxProvider implements SandboxProvider {
     directory: string,
     context: AdapterContext,
   ): AsyncIterable<PortableFile> {
-    const entries = await this.listFiles(computer, directory, context);
+    const entries = (await this.listFiles(computer, directory, context)).filter(
+      (entry) =>
+        !shouldSkipPortableWorkspaceFile(
+          entry.kind === "dir" ? `${entry.path}/placeholder` : entry.path,
+        ),
+    );
+    if (entries.some((entry) => entry.kind === "file" && entry.size > PORTABLE_FILE_BYTES))
+      throw new ComputerWorkspaceSaveError("too-large", "too-large");
     for (let index = 0; index < entries.length; ) {
       const entry = entries[index]!;
       if (entry.kind === "dir") {
@@ -824,7 +833,9 @@ export class DockerSandboxProvider implements SandboxProvider {
       const batch = await Promise.all(
         files.map(async (file) => ({
           path: file.path,
-          content: await this.readFile(computer, file.path, context),
+          content: await this.readFile(computer, file.path, context, {
+            maxBytes: PORTABLE_FILE_BYTES,
+          }),
           executable: file.executable,
         })),
       );

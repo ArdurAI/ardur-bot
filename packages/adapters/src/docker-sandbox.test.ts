@@ -254,6 +254,52 @@ describe("Docker sandbox", () => {
     ).resolves.toEqual(new Uint8Array());
   });
 
+  it("exports sign-ins but not the parts a browser downloads again", async () => {
+    const big = 24 * 1024 * 1024;
+    const profile = ".browser-profiles/chromium";
+    const folders: Record<string, unknown[]> = {
+      "": [
+        { path: ".browser-profiles", kind: "dir", size: 0 },
+        { path: "notes.txt", kind: "file", size: 5 },
+      ],
+      ".browser-profiles": [{ path: profile, kind: "dir", size: 0 }],
+      [profile]: [
+        { path: `${profile}/WasmTtsEngine`, kind: "dir", size: 0 },
+        { path: `${profile}/component_crx_cache`, kind: "dir", size: 0 },
+        { path: `${profile}/SingletonLock`, kind: "file", size: 0 },
+        { path: `${profile}/Cookies`, kind: "file", size: 5 },
+      ],
+      [`${profile}/WasmTtsEngine`]: [
+        { path: `${profile}/WasmTtsEngine/main.wasm`, kind: "file", size: big },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const query = new URL(input).searchParams;
+        return query.get("mode") === "read"
+          ? Response.json({ content: Buffer.from("bytes").toString("base64") })
+          : Response.json(folders[query.get("path") ?? ""] ?? []);
+      }),
+    );
+    const provider = new DockerSandboxProvider("http://supervisor.test", "test-token");
+    const computer: ComputerRef = {
+      id: "computer",
+      botId: "bot",
+      kind: "docker",
+      providerRef: "computer",
+    };
+    const exported = async () => {
+      const paths: string[] = [];
+      for await (const file of provider.exportWorkspace(computer, context)) paths.push(file.path);
+      return paths;
+    };
+    expect(await exported()).toEqual([`${profile}/Cookies`, "notes.txt"]);
+
+    folders[""]!.push({ path: "film.mp4", kind: "file", size: big });
+    await expect(exported()).rejects.toMatchObject({ reason: "too-large" });
+  });
+
   it("releases this bot's screen assignment through the supervisor", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);

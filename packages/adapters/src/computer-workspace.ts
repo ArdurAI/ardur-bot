@@ -16,6 +16,8 @@ import { normalizeWorkspacePath, teamBotWorkspaceDirectory } from "./computer-su
 import { LocalAgentHomeStore } from "./home.js";
 
 export const PORTABLE_TRANSFER_BATCH_BYTES = 8 * 1024 * 1024;
+/** The largest single file every destination accepts. */
+export const PORTABLE_FILE_BYTES = 16 * 1024 * 1024;
 
 const skippedBrowserProfileDirectories = new Set([
   "Cache",
@@ -26,6 +28,15 @@ const skippedBrowserProfileDirectories = new Set([
   "DawnGraphiteCache",
   "DawnWebGPUCache",
   "Crashpad",
+  "GPUPersistentCache",
+  // Chromium downloads these again when it needs them. Single files can pass the size limit.
+  "component_crx_cache",
+  "extensions_crx_cache",
+  "WasmTtsEngine",
+  "OnDeviceHeadSuggestModel",
+  "OptGuideOnDeviceModel",
+  "optimization_guide_model_store",
+  "screen_ai",
 ]);
 const skippedBrowserProfileFiles = new Set([
   "BrowserMetrics",
