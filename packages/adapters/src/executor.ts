@@ -4811,11 +4811,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               workspaceCheckpoint.markDirty();
               file = { stored: toolWorkspacePath(outPath), shown: outPath };
               saving = true;
-              await deps.sandbox.writeFile(
-                computer,
-                { path: file.stored, content: png },
-                context,
-              );
+              await deps.sandbox.writeFile(computer, { path: file.stored, content: png }, context);
               file = undefined;
               let attached = false;
               const chartName = outPath.split("/").pop() ?? "chart";
