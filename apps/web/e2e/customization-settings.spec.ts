@@ -35,6 +35,18 @@ test("customization settings share searchable lists and hide native pages on web
   await expect(settings.getByTestId("settings-nav-connectors")).toHaveCount(0);
   await settings.getByTestId("settings-nav-mcp").click();
   await expect(settings.getByRole("heading", { name: "Default servers" })).toBeVisible();
+  // On a phone the buttons of a row move below its name instead of covering it.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = settings.locator('[data-settings-row="Context7"]');
+  await expect
+    .poll(async () => {
+      const address = await row.getByText("https://mcp.context7.com/mcp").boundingBox();
+      const button = await row.getByText("Documentation").boundingBox();
+      return Boolean(address && button && button.y >= address.y + address.height);
+    })
+    .toBe(true);
+  await page.setViewportSize(size);
   await expect(settings.getByRole("button", { name: "Enable", exact: true })).toHaveCount(2);
   await captureScreenshot(page, testInfo, "customization-mcp");
 });
