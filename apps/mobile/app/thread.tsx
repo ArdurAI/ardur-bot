@@ -32,6 +32,7 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   type ComposerMention,
+  canReplyTo,
   cloudAgentHttpsUrl,
   composerCommands,
   composerDrafts,
@@ -187,6 +188,8 @@ const ComposerSheet = lazy(() =>
 );
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
+/** This screen is the only one that stores a reply, and stores the whole message. */
+const keptReply = (draft: ComposerDraft) => (draft.reply as MobileMessage | undefined) ?? null;
 type AskAction = NonNullable<Extract<MessageBlock, { kind: "ask" }>["actions"]>[number];
 
 function formatApprovalAnswer(
@@ -406,7 +409,12 @@ function Thread() {
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(keptDraft.mentions);
   const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(keptDraft.skill);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
-  const [replyTarget, setReplyTarget] = useState<MobileMessage | null>(null);
+  const [chosenReply, setReplyTarget] = useState(keptReply(keptDraft));
+  const shownThread = (groupId ? snap?.groupId === groupId : snap?.botId === botId) ? snap : null;
+  // A page around an old message lacks the newest messages, so it cannot say that one is gone.
+  const wholeThread =
+    pinnedAroundRef.current?.threadId === shownThread?.threadId ? null : shownThread;
+  const replyTarget = chosenReply && canReplyTo(chosenReply, wholeThread) ? chosenReply : null;
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1106,7 +1114,7 @@ function Thread() {
     setSelectedMentions(kept.mentions);
     setMentionQuery(null);
     setSlashQuery(null);
-    setReplyTarget(null);
+    setReplyTarget(keptReply(kept));
     setAttachmentNotice(null);
     setError(null);
   }, [threadKey]);
@@ -1217,8 +1225,9 @@ function Thread() {
       text: draft,
       skill: selectedSkill,
       mentions: selectedMentions,
+      reply: chosenReply,
     });
-  }, [draftKey, draft, selectedSkill, selectedMentions]);
+  }, [draftKey, draft, selectedSkill, selectedMentions, chosenReply]);
   // The same chat can be open twice in the back stack. The screen in front shows the newest words.
   useFocusEffect(
     useCallback(() => {
@@ -1226,6 +1235,7 @@ function Thread() {
         setDraft(kept.text);
         setSelectedSkill(kept.skill);
         setSelectedMentions(kept.mentions);
+        setReplyTarget(keptReply(kept));
       };
       show(composerDrafts.read(draftKey));
       return composerDrafts.follow(draftKey, show);
@@ -1276,6 +1286,7 @@ function Thread() {
       text: draft,
       skill: selectedSkill,
       mentions: selectedMentions,
+      reply: replyTarget,
     });
     setMentionQuery(null);
     setSlashQuery(null);
@@ -1298,7 +1309,6 @@ function Thread() {
           current.filter((attachment) => !attachments.includes(attachment)),
         );
         if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
-        setReplyTarget(null);
         setAttachmentNotice(null);
       };
       if (!plan.shouldSend) {
