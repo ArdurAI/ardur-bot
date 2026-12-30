@@ -1,6 +1,6 @@
 import type { HostCommandApproval, MessageBlock } from "@ardurbot/contracts";
 import { looksLikeChatSecret } from "@ardurbot/contracts";
-import { integrationToolKind, redactSecrets } from "@ardurbot/core";
+import { humanizeToolName, integrationToolKind, redactSecrets } from "@ardurbot/core";
 import { shellQuote } from "@ardurbot/core/node/desktop-runtime";
 
 const MAX_APPROVAL_SUMMARY_LENGTH = 500;
@@ -31,6 +31,7 @@ export function buildApprovalAskBlock(
     reviewReason?: string;
     allowAlways?: boolean;
     integration?: IntegrationApprovalAction;
+    requester?: ApprovalRequester;
   },
 ): Extract<MessageBlock, { kind: "ask" }> {
   const found: string[] = [];
@@ -53,6 +54,7 @@ export function buildApprovalAskBlock(
   // A command keeps text from its own arguments: a bot could repeat words there to blank them out.
   const inField: FieldRules = (key) =>
     COMMAND_KEY.test(plainName(key)) ? { secrets, command: true } : { secrets: hidden };
+  const requester = options?.requester ? requesterLine(options.requester) : undefined;
   const hostCommand = options?.integration?.hostCommand;
   if (options?.integration?.hostCommandRequired && !hostCommand)
     throw new Error("The command preview is unavailable. Request approval again.");
@@ -70,6 +72,7 @@ export function buildApprovalAskBlock(
       ),
       detail: visible(
         [
+          requester,
           `Identity: ${redactApprovalText(hostCommand.identity, { secrets: hidden })}`,
           hostCommand.workspace === null
             ? undefined
@@ -102,7 +105,7 @@ export function buildApprovalAskBlock(
     preview?.question ??
     (options?.integration
       ? describeIntegrationAction(options.integration, args)
-      : describeApprovalAction(toolName, args));
+      : approvalQuestion(toolName, args));
   const head = [
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
@@ -129,14 +132,7 @@ export function buildApprovalAskBlock(
     approvalEffectId: effectId,
     text: truncate(
       redactSecrets(
-        redactText(
-          options?.integration
-            ? summary
-            : toolName === "create_space"
-              ? `${summary}?`
-              : `Review before ${summary}`,
-          { secrets: hidden },
-        ),
+        redactText([requester, summary].filter(Boolean).join(" "), { secrets: hidden }),
         hidden,
       ),
       MAX_APPROVAL_SUMMARY_LENGTH,
@@ -598,22 +594,78 @@ function describeIntegrationAction(
   return `${integration.vendorName} · ${action}${target ? ` on ${target}` : ""}`;
 }
 
-function describeApprovalAction(toolName: string, args: Record<string, unknown>): string {
+const APPROVAL_QUESTIONS: Record<string, string> = {
+  add_mcp_server: "Add this tool server?",
+  archive_bot: "Archive this bot?",
+  attach_file: "Send this file in the chat?",
+  browser_act: "Click or type in the browser?",
+  browser_navigate: "Open this page in the browser?",
+  cloud_agent_cancel: "Stop this cloud agent?",
+  cloud_agent_launch: "Start a cloud agent?",
+  cloud_agent_reply: "Send this to the cloud agent?",
+  computer_act: "Click or type on the computer?",
+  connect_agent: "Ask this person to connect their bot with yours?",
+  delete_bot: "Delete this bot?",
+  forget_memory: "Remove this from memory?",
+  forget_secret: "Delete this saved credential?",
+  launch_app: "Start this app?",
+  message_agent: "Send this message to another person's bot?",
+  message_bot: "Send this message to another of your bots?",
+  open_path: "Open this on the computer?",
+  remember: "Save this to memory?",
+  respond_agent_connection: "Answer this connection request?",
+  save_memory: "Save this to memory?",
+  schedule_cancel: "Cancel this routine?",
+  schedule_create: "Create this routine?",
+  scratchpad_add: "Add this to the scratchpad?",
+  scratchpad_complete: "Mark this as done on the scratchpad?",
+  scratchpad_remove: "Remove this from the scratchpad?",
+  scratchpad_update: "Change this on the scratchpad?",
+  secret_request: "Use a saved credential for this request?",
+  shell: "Run this command?",
+  skill_create: "Create this skill?",
+  skill_delete: "Delete this skill?",
+  skill_update: "Change this skill?",
+  spawn_bot: "Create this bot?",
+  update_bot: "Change this bot?",
+  write_file: "Write this file?",
+};
+
+/** What the person decides, in words that do not need the name of a tool. */
+export function approvalQuestion(toolName: string, args: Record<string, unknown> = {}): string {
   if (toolName === "destination.write") {
     const collection = args.collection ? String(args.collection) : "records";
-    const title = args.title ? ` "${String(args.title)}"` : "";
-    return `writing${title} to ${collection}`;
+    const title = args.title ? `"${String(args.title)}"` : "this";
+    return `Write ${title} to ${collection}?`;
   }
   if (toolName === "delete_bot" || toolName === "archive_bot") {
     const name = args.confirm_name ?? args.confirmName;
-    return name ? `${toolName.replace("_", " ")} (${String(name)})` : toolName.replace("_", " ");
+    if (name)
+      return `${toolName === "delete_bot" ? "Delete" : "Archive"} the bot “${String(name)}”?`;
   }
   if (toolName === "create_space") {
     const name = args.name ? String(args.name) : "Untitled";
-    return `Create space “${name}”`;
+    return `Create space “${name}”?`;
   }
-  const target = pickScopeLabel(args);
-  return target ? `${toolName} → ${target}` : toolName;
+  return Object.hasOwn(APPROVAL_QUESTIONS, toolName)
+    ? APPROVAL_QUESTIONS[toolName]!
+    : `Use “${humanizeToolName(toolName)}”?`;
+}
+
+/** Who started the run, when it was not the owner. */
+export type ApprovalRequester = { kind: "event" } | { kind: "agent"; name: string };
+
+function requesterLine(requester: ApprovalRequester): string {
+  if (requester.kind === "event") return "An event from another program started this.";
+  // Other people choose these names, so they stay short and cannot format the card.
+  const name = truncate(
+    requester.name
+      .replace(/[^\p{L}\p{M}\p{N}'’ -]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+    40,
+  );
+  return `Another person's bot${name ? `, “${name}”,` : ""} asked for this.`;
 }
 
 function approvalNotes(toolName: string, reviewReason?: string): string | undefined {

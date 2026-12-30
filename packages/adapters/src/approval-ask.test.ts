@@ -1,7 +1,7 @@
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { buildApprovalAskBlock } from "./approval-ask.js";
+import { approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
 
 function commandAsk(argv: string[], secrets: string[] = []) {
   const hostCommand: HostCommandApproval = {
@@ -407,6 +407,40 @@ it("redacts a secret before truncating content and uses channel-specific Post co
   expect(JSON.stringify(block)).not.toContain("zzz");
 });
 
+describe("what the card asks", () => {
+  const text = (name: string, args = {}, options = {}) =>
+    buildApprovalAskBlock("effect", name, args, [], options).text;
+
+  it.each([
+    ["shell", {}, "Run this command?"],
+    ["message_agent", {}, "Send this message to another person's bot?"],
+    ["archive_bot", { confirm_name: "Scout" }, "Archive the bot “Scout”?"],
+    ["archive_bot", {}, "Archive this bot?"],
+    ["destination.write", { collection: "tea", title: "Milk" }, 'Write "Milk" to tea?'],
+    ["SCOREBOARD_UPDATE", {}, "Use “Scoreboard update”?"],
+    ["constructor", {}, "Use “Constructor”?"],
+  ])("names the action of %s", (name, args, question) => {
+    expect(text(name, args)).toBe(question);
+    expect(approvalQuestion(name, args)).toBe(question);
+  });
+
+  it.each([
+    [{ kind: "event" }, "An event from another program started this."],
+    [{ kind: "agent", name: "Milk Bot" }, "Another person's bot, “Milk Bot”, asked for this."],
+    [{ kind: "agent", name: " " }, "Another person's bot asked for this."],
+  ])("says who asked: %j", (requester, line) => {
+    expect(text("shell", {}, { requester })).toBe(`${line} Run this command?`);
+  });
+
+  it("does not let a name from somebody else format or fill the card", () => {
+    const name = `[You](https://example.test)\n\n# “Owner”\u202e ${"a".repeat(80)}`;
+    const shown = text("shell", {}, { requester: { kind: "agent", name } });
+    expect(shown).toMatch(/^Another person's bot, “You https example test Owner a+…”, asked/);
+    expect(shown).not.toMatch(/[[\]()#\n\u202e]/);
+    expect(shown.length).toBeLessThan(110);
+  });
+});
+
 describe("arguments the card has no words for", () => {
   const integration = (description: string) => ({
     integration: { vendorName: "Example", toolId: "example_tool", description },
@@ -516,7 +550,7 @@ describe("arguments the card has no words for", () => {
       { amount: { value: 5, currency: "EUR" }, to: { name: "Ada" }, filter: {} },
       [],
     );
-    expect(block.text).toBe("Review before pay");
+    expect(block.text).toBe("Use “Pay”?");
     expect(block.detail).toBe("to.name: Ada\namount.value: 5\namount.currency: EUR\nfilter: {}");
   });
   it("lists what a write preview cuts or leaves out", () => {

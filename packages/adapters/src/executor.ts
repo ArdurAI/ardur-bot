@@ -204,7 +204,7 @@ import {
   respondAgentConnection,
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
-import { buildApprovalAskBlock } from "./approval-ask.js";
+import { type ApprovalRequester, approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
 import {
   approvalPausedToolResult,
   approvalReplayPathError,
@@ -2959,6 +2959,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const hasMessagingIdentity = deps.messaging
           ? await deps.messaging.hasIdentity(bot.id)
           : false;
+        const approvalRequester: ApprovalRequester | undefined = peerMessage?.fromAnotherPerson
+          ? { kind: "agent", name: peerMessage.fromBotName }
+          : run.trigger === "webhook"
+            ? { kind: "event" }
+            : undefined;
         const messagingContext = hasMessagingIdentity
           ? [messagingDmSurfaceNote(), messagingChannelRun ? messagingChannelPrivacyBlock() : null]
               .filter(Boolean)
@@ -4339,6 +4344,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     !run.delegationId &&
                     !helperToolDelegations.has(executionId),
                   integration: integrationDetails?.integration,
+                  requester: approvalRequester,
                 }),
               ],
             });
@@ -4356,7 +4362,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await notifyRun(deps, run, {
               kind: "help",
               title: `${bot.name} needs approval`,
-              body: `Review before ${name}`,
+              body: approvalQuestion(name),
               botId: bot.id,
               threadId: thread.id,
             });

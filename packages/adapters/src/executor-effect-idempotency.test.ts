@@ -3175,7 +3175,7 @@ describe("executor restart journeys without a database", () => {
       expect.objectContaining({
         blocks: [
           { kind: "steps", steps: [{ label: "Scratchpad add", count: 1 }] },
-          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+          expect.objectContaining({ kind: "ask", text: "Run this command?" }),
         ],
       }),
     );
@@ -3194,7 +3194,7 @@ describe("executor restart journeys without a database", () => {
     await f.executor.continueRun(f.runRecord.id, "worker-1");
     expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
       expect.objectContaining({
-        blocks: [expect.objectContaining({ kind: "ask", text: "Review before shell" })],
+        blocks: [expect.objectContaining({ kind: "ask", text: "Run this command?" })],
       }),
     );
   });
@@ -3238,7 +3238,7 @@ describe("executor restart journeys without a database", () => {
               { label: "Run subagent", count: 1 },
             ],
           },
-          expect.objectContaining({ kind: "ask", text: "Review before shell" }),
+          expect.objectContaining({ kind: "ask", text: "Run this command?" }),
         ],
       }),
     );
