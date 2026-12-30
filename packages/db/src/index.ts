@@ -18,6 +18,7 @@ export * from "./delegation.js";
 export * from "./delegation-rework.js";
 export * from "./device-grants.js";
 export * from "./dispatch.js";
+export * from "./outside-source.js";
 export * from "./events.js";
 export * from "./evidence.js";
 export * from "./external-conversations.js";

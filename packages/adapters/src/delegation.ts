@@ -24,6 +24,7 @@ import {
   delegationBotBinding,
   delegationModelBinding,
   finishDelegation,
+  inheritedOutsideSource,
   inheritedRemoteOrigin,
   withTransactionRetry,
 } from "@ardurbot/db";
@@ -250,6 +251,7 @@ export async function prepareDelegation(
     record,
     runData: {
       ...(await inheritedRemoteOrigin(tx, parent.id)),
+      ...(await inheritedOutsideSource(tx, [parent.id])),
       comparisonId: record.comparisonId,
       delegationId: record.id,
       delegationRootTaskId: record.rootTaskId,

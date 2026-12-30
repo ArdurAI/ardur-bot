@@ -739,6 +739,9 @@ model Run {
   userId               String
   status               String
   trigger              String
+  /// Who outside asked for this work, when another run passed the request on. A run that was
+  /// started from outside itself is known by its trigger or its source message.
+  outsideSource        Json?
   runtimePin           Json?
   peerAuthorityFingerprint String?
   runtimePinSource     Json?

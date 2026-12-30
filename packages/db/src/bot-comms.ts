@@ -17,6 +17,7 @@ import type { Prisma, PrismaClient } from "./client.js";
 import { finishDelegation } from "./delegation.js";
 import { appendEventInTransaction } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import { inheritedOutsideSource } from "./outside-source.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
 const RETRY_DELAYS_MS = [30_000, 120_000, 300_000] as const;
@@ -915,8 +916,16 @@ async function createWakeRunInTransaction(
       status: "queued",
     },
   });
+  const sources = await tx.botMessageDelivery.findMany({
+    where: { id: { in: liveIds } },
+    select: { sourceRunId: true },
+  });
   const run = await tx.run.create({
     data: {
+      ...(await inheritedOutsideSource(
+        tx,
+        sources.map((delivery) => delivery.sourceRunId),
+      )),
       spaceId: wake.spaceId,
       userId: wake.userId,
       botId: wake.recipientBotId,

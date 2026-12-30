@@ -71,6 +71,7 @@ function fakeDb(options: { slowWorkMs: number; ignoreTransactionOptions?: boolea
   const tx = {
     $queryRaw: async () => [],
     run: {
+      findMany: async () => [PARENT],
       findUnique: async ({ where }: { where: { id: string } }) =>
         where.id === PARENT.id ? PARENT : undefined,
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {

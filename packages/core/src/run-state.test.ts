@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertTransition,
   canTransition,
+  outsideSource,
   ownRuns,
   runToJoin,
   startedOutside,
@@ -39,10 +40,10 @@ describe("run state machine", () => {
 });
 
 describe("the run a person's message joins", () => {
-  const waitingWebhook = { id: "webhook", trigger: "webhook", status: "queued" };
-  const askingWebhook = { id: "webhook", trigger: "webhook", status: "waiting_input" };
-  const working = { id: "working", trigger: "user", status: "running" };
-  const next = { id: "next", trigger: "follow_up", status: "queued" };
+  const waitingWebhook = { id: "webhook", trigger: "webhook", outsideSource: null, status: "queued" };
+  const askingWebhook = { id: "webhook", trigger: "webhook", outsideSource: null, status: "waiting_input" };
+  const working = { id: "working", trigger: "user", outsideSource: null, status: "running" };
+  const next = { id: "next", trigger: "follow_up", outsideSource: null, status: "queued" };
 
   it.each([
     { runs: [waitingWebhook, working], joins: "working" },
@@ -60,9 +61,27 @@ describe("the run a person's message joins", () => {
     { block: { kind: "bot_message_received" }, outside: false },
     { block: { kind: "text" }, outside: false },
   ])("treats a run that $block.kind started as outside work: $outside", ({ block, outside }) => {
-    const run = { id: "other", trigger: "messaging", sourceMessage: { blocks: [block] } };
+    const run = {
+      id: "other",
+      trigger: "messaging",
+      outsideSource: null,
+      sourceMessage: { blocks: [block] },
+    };
     expect(startedOutside(run)).toBe(outside);
     expect(runToJoin([{ ...run, status: "running" }, next])?.id).toBe(outside ? "next" : "other");
+  });
+
+  it("keeps the source of a request that another bot of the owner passed on", () => {
+    const passedOn = {
+      trigger: "bot_message",
+      sourceMessage: { blocks: [{ kind: "bot_message_received", fromBotName: "Zoe" }] },
+    };
+    expect(outsideSource({ ...passedOn, outsideSource: null })).toBeUndefined();
+    for (const source of [{ kind: "event" }, { kind: "agent", name: "Mia" }]) {
+      expect(outsideSource({ ...passedOn, outsideSource: source })).toEqual(source);
+      expect(startedOutside({ ...passedOn, outsideSource: source })).toBe(true);
+    }
+    expect(startedOutside({ ...passedOn, outsideSource: { kind: "unknown" } })).toBe(false);
   });
 
   it("never holds up the owner with a webhook's card", () => {

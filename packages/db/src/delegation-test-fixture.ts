@@ -105,6 +105,9 @@ export function fixture() {
     run: {
       findFirstOrThrow: vi.fn(async ({ where }) => state.runs.find((row) => row.id === where.id)),
       findUnique: vi.fn(async ({ where }) => state.runs.find((row) => row.id === where.id)),
+      findMany: vi.fn(async ({ where }) =>
+        state.runs.filter((row) => where.id.in.includes(row.id)),
+      ),
       create: vi.fn(async ({ data }) => {
         const row = { id: "rework-run", ...data };
         state.runs.push(row);
