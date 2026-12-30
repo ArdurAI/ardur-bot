@@ -1286,6 +1286,69 @@ describe("mobile API authentication", () => {
     stop();
   });
 
+  it("notices the end when a message is sent in a chosen space, and not when only it is gone", async () => {
+    const storage = new Map([
+      ["ardurbot.session_token", "chosen-space"],
+      ["ardurbot.space_id", "space-support"],
+    ]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    await loadApiBase();
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const refused = () => jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+    const asked: string[] = [];
+    let signedIn = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        const space = (init.headers as Record<string, string>)["x-ardurbot-space-id"];
+        asked.push(`${url.split("/rpc/")[1]} ${space ?? "no space"}`);
+        return signedIn && !space ? jsonResponse({ json: { spaces: [] } }) : refused();
+      }),
+    );
+    const sendMessage = () => rpc("threads/send", { botId: "bot", text: "tea" });
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(asked).toEqual(["aiConsent/status space-support", "spaces/list no space"]);
+    expect(ended).not.toHaveBeenCalled();
+
+    signedIn = false;
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(asked).toHaveLength(5);
+    stop();
+  });
+
+  it("keeps this phone signed in after its password was changed", async () => {
+    const storage = new Map([["ardurbot.session_token", "before"]]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    vi.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+      storage.set(key, value);
+    });
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    // The old sign-in ends with the change. Another request with it is refused before the answer.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!url.endsWith("/change-password"))
+          return jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+        await rpc("bots/list").catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return jsonResponse({ token: "after", user: {} });
+      }),
+    );
+    await changePassword("old-password", "new-password");
+    expect(storage.get("ardurbot.session_token")).toBe("after");
+    expect(ended).not.toHaveBeenCalled();
+    stop();
+  });
+
   it("keeps a Space selected during unauthorized recovery when the retry succeeds", async () => {
     const storage = new Map<string, string>([["ardurbot.space_id", "space-deleted"]]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
