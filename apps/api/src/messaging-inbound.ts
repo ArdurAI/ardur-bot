@@ -658,7 +658,7 @@ async function handleChannelEvent(
       threadId: thread.id,
       botId: identity.botId,
       userId: identity.userId,
-      blocks: [block],
+      blocks: [identity.userId === senderIdentity?.userId ? { ...block, fromOwner: true } : block],
       prompt,
       trigger: "messaging",
       clientNonce: `messaging:${event.provider}:${event.handle}`,

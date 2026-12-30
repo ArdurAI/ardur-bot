@@ -704,7 +704,8 @@ function requesterLine(requester: ApprovalRequester, secrets: string[]): string 
   const name = shownName(requester.name, secrets, 40)
     .replace(/[.,&+()!\s]+/g, " ")
     .trim();
-  return `Another person's bot${name ? `, “${name}”,` : ""} asked for this.`;
+  const who = requester.kind === "agent" ? "Another person's bot" : "Somebody else in a group chat";
+  return `${who}${name ? `, “${name}”,` : ""} asked for this.`;
 }
 
 function approvalNotes(toolName: string, reviewReason?: string): string | undefined {
