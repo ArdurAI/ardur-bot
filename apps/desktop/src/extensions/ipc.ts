@@ -63,12 +63,9 @@ export function installCustomizationIpc(options: {
       throw new Error("Customization is unavailable here.");
     return { window, target };
   }
-  async function scoped(event: IpcMainInvokeEvent, spaceId: unknown) {
+  /** Calls to the server as the signed-in person. Needs none of the app's own secure storage. */
+  function connection(event: IpcMainInvokeEvent, spaceId: unknown) {
     const { window, target } = trusted(event);
-    if (currentWindowId !== window.webContents.id) {
-      stores.clear();
-      currentWindowId = window.webContents.id;
-    }
     if (spaceId !== null && spaceId !== undefined) identifier(spaceId);
     const request: Request = async (procedure, input) => {
       // Callers below supply fixed procedures; renderer input never selects a URL or method.
@@ -108,6 +105,14 @@ export function installCustomizationIpc(options: {
       if (!response.ok) throw requestError(response.status, text);
       return JSON.parse(text).json;
     };
+    return { request, window, target };
+  }
+  async function scoped(event: IpcMainInvokeEvent, spaceId: unknown) {
+    const { request, window, target } = connection(event, spaceId);
+    if (currentWindowId !== window.webContents.id) {
+      stores.clear();
+      currentWindowId = window.webContents.id;
+    }
     const identity = (await request("extensions/context")) as { userId: string; spaceId: string };
     identifier(identity.userId);
     identifier(identity.spaceId);
@@ -235,7 +240,7 @@ export function installCustomizationIpc(options: {
     ["addMarketplace", "plugins/addMarketplace"],
   ] as const)
     register(name, async (event, [spaceId]) => {
-      const { window, request } = await scoped(event, spaceId);
+      const { window, request } = connection(event, spaceId);
       const selected = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
       if (!selected.canceled && selected.filePaths[0])
         await request(procedure, { files: upload(await readBundleFolder(selected.filePaths[0])) });
@@ -250,7 +255,7 @@ export function installCustomizationIpc(options: {
     (await scoped(event, spaceId)).plugins.uninstall(identifier(id)),
   );
   register("applyConfig", async (event, [spaceId, id]) => {
-    await (await scoped(event, spaceId)).request("developer/apply", {
+    await connection(event, spaceId).request("developer/apply", {
       previewId: identifier(id),
       placement: app.isPackaged ? "host" : "worker",
     });
