@@ -1026,6 +1026,7 @@ export async function replaceComputer(
   }
 
   const oldRef = source && existing.providerRef ? toComputerRef(existing) : null;
+  let untouched = true;
   try {
     // Retry the checkpoint even after an earlier update left the row in error.
     if (
@@ -1071,6 +1072,7 @@ export async function replaceComputer(
     if (receiver && (moving || !computerRunsOnHost(existing)))
       await assertWorkspaceFits(deps.home, receiver, existing.homeKey, context);
     await onProgress?.("recreating");
+    untouched = false;
     if (source && oldRef) {
       await source.releaseScreen?.(oldRef, context).catch(() => undefined);
       try {
@@ -1127,6 +1129,13 @@ export async function replaceComputer(
     if (!source) await noteRestoredWorkspace(deps, context, botId).catch(() => undefined);
     return ref;
   } catch (error) {
+    // A copy that is too large says nothing about the computer, which goes on working.
+    const stillWorks =
+      untouched &&
+      error instanceof ComputerWorkspaceSaveError &&
+      error.reason === "too-large" &&
+      previousState !== "booting" &&
+      previousState !== "suspending";
     await deps.prisma.computer
       .updateMany({
         where: {
@@ -1134,7 +1143,7 @@ export async function replaceComputer(
           updatedAt: claimStamp,
           maintenanceId: existing.maintenanceId ?? null,
         },
-        data: { state: "error" },
+        data: { state: stillWorks ? previousState : "error" },
       })
       .catch(() => undefined);
     throw error;

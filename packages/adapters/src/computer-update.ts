@@ -208,6 +208,9 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
             ? "destination-unreachable"
             : undefined;
     await finishUpdate(deps.prisma, updateId, update.computerId, "failed", failureReason);
+    // A computer that was left running still has to go to sleep; the job skips any other state.
+    if (error instanceof ComputerWorkspaceSaveError && error.reason === "too-large")
+      await scheduleComputerSleep(deps, update.computerId);
   } finally {
     clearInterval(heartbeat);
   }
