@@ -153,13 +153,14 @@ request numbers are in brackets.
 - The chat stays at its latest message after a click, when a panel opens, when the window gets
   smaller and when you send something. "Load earlier messages" keeps your place (#532).
 - When a comparison, a learning suggestion or a new goal is refused, the window says why. Before, it
-  only said to try again (#533, #534, #537).
+  only said to try again (#533, #534, #537, #541).
 - On a phone, the "Views" and "+" menus stay on the screen, and Safari no longer zooms into the page
   when you tap a field (#536).
 - The list that opens with "@" no longer pushes the message field off the screen, and the marked
   entry stays marked while the list is refreshed (#536, #544).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
-  "Open computer" button for it, and the chat says when a message waits behind such a request (#529).
+  "Open computer" button for it, and the chat says when a message waits behind such a request (#529,
+  #551).
 - Messages about a bot's model say "model" instead of "pin", and the Devices page says clearly when
   phone pairing is off, and that it needs a server (#525, #530, #545).
 - A chat stays at its latest message also when an answer arrives while you click in it (#544).
@@ -173,6 +174,8 @@ request numbers are in brackets.
   bot could be moved away from it for no reason (#542).
 - In the desktop app, Extensions and Plugins say why they cannot be read, for example because the
   keychain is locked. The list of plugins stays there (#543).
+- "Open screen" says why a bot that works directly on your computer has no screen of its own, and
+  "Take control" is offered only when there is something to control (#550).
 - The first setup says whose key a model needs (#540). A list in Settings no longer says that it is
   empty while it is still loading (#539).
 - Files with long names, for example a long title in Russian or Chinese, are saved on SSH
