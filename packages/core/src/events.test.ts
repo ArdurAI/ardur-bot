@@ -19,6 +19,7 @@ import {
   sanitizeUtf16ForJson,
   trackToolCallStreak,
   trackToolNameStreak,
+  withoutUnfinishedToolSteps,
 } from "./events.js";
 import { redactLearningText } from "./learning-signals.js";
 import {
@@ -1132,6 +1133,28 @@ describe("projectMessages", () => {
     expect(messages).toEqual([]);
   });
 
+  it("shows no work in progress while a bot waits for an answer, and only new work after it", () => {
+    const event = (seq: number, type: string, payload: Record<string, unknown> = {}) => ({
+      id: `e${seq}`,
+      threadId: "t1",
+      seq,
+      type,
+      runId: "r1",
+      payload,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    });
+    const waiting = [
+      event(0, "agent.tool.called", { name: "shell" }),
+      event(1, "run.waiting_input"),
+      event(2, "agent.tool.completed", { name: "shell", outcome: "paused" }),
+    ];
+    expect(projectMessages(waiting)).toEqual([]);
+    const resumed = [...waiting, event(3, "agent.tool.called", { name: "read_file" })];
+    expect(projectMessages(resumed).map((message) => message.blocks)).toEqual([
+      [{ kind: "steps", steps: [{ label: "Read file", count: 1 }] }],
+    ]);
+  });
+
   it("collapses repeated tool calls into one step with a count", () => {
     const messages = projectMessages([
       {
@@ -1628,6 +1651,48 @@ describe("markFailedToolSteps", () => {
   it("leaves the message alone when every tool worked", () => {
     const blocks = [steps({ label: "Shell", count: 1 })];
     expect(markFailedToolSteps(blocks, [{ name: "shell", failed: false }])).toEqual(blocks);
+  });
+});
+
+describe("withoutUnfinishedToolSteps", () => {
+  const text = { kind: "text" as const, text: "I will look." };
+  const steps = (...list: { label: string; count: number; failed?: number }[]): MessageBlock => ({
+    kind: "steps",
+    steps: list,
+  });
+  const call = (name: string, finished = true, failed = false) => ({ name, finished, failed });
+
+  it("removes the only step together with its line", () => {
+    const blocks = [text, steps({ label: "Shell", count: 2 })];
+    const calls = [call("shell", false), call("shell", false)];
+    expect(withoutUnfinishedToolSteps(blocks, calls)).toEqual([text]);
+  });
+
+  it("keeps the finished calls of the same tool and all other tools", () => {
+    expect(
+      withoutUnfinishedToolSteps(
+        [
+          steps({ label: "Shell", count: 1 }),
+          text,
+          steps({ label: "Read file", count: 1 }, { label: "Shell", count: 3 }),
+        ],
+        [
+          call("shell"),
+          call("read_file"),
+          call("shell", true, true),
+          call("shell"),
+          call("shell", false),
+        ],
+      ),
+    ).toEqual([
+      steps({ label: "Shell", count: 1 }),
+      text,
+      steps({ label: "Read file", count: 1 }, { label: "Shell", count: 2, failed: 1 }),
+    ]);
+  });
+
+  it("changes nothing when the tool is not listed", () => {
+    expect(withoutUnfinishedToolSteps([text], [call("shell", false)])).toEqual([text]);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   workRecordStatus,
 } from "@ardurbot/core";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Minus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ThreadCommandBlock } from "../ThreadCommandBlock";
 
@@ -81,7 +81,7 @@ export function CompactWorkRecord({
           )}
           {status === "failed" && <X className="w-3.5 h-3.5 text-destructive shrink-0" />}
           {status === "interrupted" && <X className="w-3.5 h-3.5 text-destructive shrink-0" />}
-          {status === "unknown" && <Check className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+          {status === "unknown" && <Minus className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
           {status === "done" && <Check className="w-3.5 h-3.5 text-success shrink-0" />}
           <div className="truncate">
             {headerTitle ??

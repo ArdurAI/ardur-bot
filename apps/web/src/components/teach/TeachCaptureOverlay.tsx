@@ -1,7 +1,45 @@
 import type { TaughtSkill } from "@ardurbot/contracts";
 import { DEFAULT_COMPUTER_SCREEN, mapTeachPointer, teachCaptureKey } from "@ardurbot/core";
+import type { RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { rpc } from "../../lib/rpc";
+
+/** Longest wait for a single input that is still on its way when a recording is stopped. */
+const STUCK_INPUT_LIMIT_MS = 5_000;
+
+/** Inputs of one recording, sent one after the other. */
+export interface TeachInputQueue {
+  recordingId: string | null;
+  sent: Promise<void>;
+  /** Called each time one more input is through. */
+  onProgress?: () => void;
+}
+
+export function emptyTeachInputQueue(recordingId: string | null = null): TeachInputQueue {
+  return { recordingId, sent: Promise.resolve() };
+}
+
+/**
+ * Waits until every input made so far is recorded, so stopping does not lose the last ones. Only
+ * an input that is stuck ends the wait early. What is left then is dropped, so it cannot hold up
+ * or enter a later recording.
+ */
+export async function settleTeachInput(queueRef: RefObject<TeachInputQueue>): Promise<void> {
+  const queue = queueRef.current;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stuck = new Promise<void>((resolve) => {
+    queue.onProgress = () => {
+      clearTimeout(timer);
+      timer = setTimeout(resolve, STUCK_INPUT_LIMIT_MS);
+    };
+    queue.onProgress();
+  });
+  await Promise.race([queue.sent, stuck]);
+  queue.onProgress = undefined;
+  clearTimeout(timer);
+  // Another recording may have started in the meantime; its inputs stay.
+  if (queueRef.current === queue) queueRef.current = emptyTeachInputQueue(queue.recordingId);
+}
 
 export function TeachCaptureOverlay({
   botId,
@@ -9,26 +47,51 @@ export function TeachCaptureOverlay({
   enabled,
   screenWidth,
   screenHeight,
+  inputQueueRef,
+  label,
+  onLeave,
 }: {
   botId: string;
   skill: TaughtSkill | null;
   enabled: boolean;
   screenWidth?: number;
   screenHeight?: number;
+  /** Kept by the page, because the button that ends the recording waits for it. */
+  inputQueueRef: RefObject<TeachInputQueue>;
+  label?: string;
+  /** Shift+Tab: every other key belongs to the demo, so this is the way out without a mouse. */
+  onLeave?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const inputChainRef = useRef(Promise.resolve());
+  const leaveRef = useRef(onLeave);
+  leaveRef.current = onLeave;
+  // Every refresh of the chat brings a new skill object. Only a new recording may take the focus.
+  const recordingId = enabled && skill?.status === "recording" ? skill.id : null;
   const width = screenWidth ?? DEFAULT_COMPUTER_SCREEN.width;
   const height = screenHeight ?? DEFAULT_COMPUTER_SCREEN.height;
 
   useEffect(() => {
-    if (!enabled || !skill || skill.status !== "recording") return;
+    if (!recordingId) return;
     const overlay = rootRef.current;
     if (!overlay) return;
     const target: HTMLDivElement = overlay;
+    if (inputQueueRef.current.recordingId !== recordingId) {
+      inputQueueRef.current = emptyTeachInputQueue(recordingId);
+    }
+
+    // The focus would otherwise stay on a page control, often one hidden behind this window, and
+    // typed keys would go there. The menu that started the recording gives the focus back while
+    // it closes, so take it again once that is done.
+    const takeFocus = () => target.focus({ preventScroll: true });
+    takeFocus();
+    const refocus = requestAnimationFrame(takeFocus);
 
     function enqueueInput(task: () => Promise<void>) {
-      inputChainRef.current = inputChainRef.current.then(task).catch(() => undefined);
+      const queue = inputQueueRef.current;
+      queue.sent = queue.sent
+        .then(() => (inputQueueRef.current === queue ? task() : undefined))
+        .catch(() => undefined)
+        .then(() => queue.onProgress?.());
     }
 
     function pointerAt(event: PointerEvent) {
@@ -69,6 +132,7 @@ export function TeachCaptureOverlay({
 
     function onPointerDown(event: PointerEvent) {
       event.preventDefault();
+      takeFocus();
       target.setPointerCapture(event.pointerId);
       const { x, y } = pointerAt(event);
       enqueueInput(() => sendPointer("down", x, y, buttonFor(event)));
@@ -78,18 +142,19 @@ export function TeachCaptureOverlay({
     // stream would queue faster than it drains. Keep only the newest position and send it once
     // the previous one has landed.
     let pendingMove: { x: number; y: number; button: "left" | "right" } | null = null;
-    let moveInFlight = false;
+    let movingIn: TeachInputQueue | null = null;
 
     function pumpMove() {
-      if (moveInFlight || !pendingMove) return;
+      // A queue that was replaced never runs its waiting move, so it does not count.
+      if (movingIn === inputQueueRef.current || !pendingMove) return;
       const move = pendingMove;
       pendingMove = null;
-      moveInFlight = true;
+      movingIn = inputQueueRef.current;
       enqueueInput(async () => {
         try {
           await sendPointer("move", move.x, move.y, move.button);
         } finally {
-          moveInFlight = false;
+          movingIn = null;
           pumpMove();
         }
       });
@@ -132,6 +197,12 @@ export function TeachCaptureOverlay({
       ) {
         return;
       }
+      if (event.key === "Tab" && event.shiftKey && leaveRef.current) {
+        event.preventDefault();
+        cancelAnimationFrame(refocus);
+        leaveRef.current();
+        return;
+      }
       const key = teachCaptureKey(event.key, event);
       if (!key) return;
       event.preventDefault();
@@ -150,6 +221,7 @@ export function TeachCaptureOverlay({
     target.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      cancelAnimationFrame(refocus);
       target.removeEventListener("pointerdown", onPointerDown);
       target.removeEventListener("pointermove", onPointerMove);
       target.removeEventListener("pointerup", onPointerUp);
@@ -158,16 +230,20 @@ export function TeachCaptureOverlay({
       target.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [botId, enabled, height, skill, width]);
+  }, [botId, height, inputQueueRef, recordingId, width]);
 
-  if (!enabled || !skill || skill.status !== "recording") return null;
+  if (!recordingId) return null;
 
   return (
     <div
       ref={rootRef}
       data-testid="teach-capture-overlay"
-      role="presentation"
-      className="absolute inset-0 z-10 cursor-crosshair bg-transparent"
+      data-teach-capture
+      role="application"
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: It takes the keys of the demo, and Tab has to lead back to it.
+      tabIndex={0}
+      className="absolute inset-0 z-10 cursor-crosshair bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     />
   );
 }

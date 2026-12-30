@@ -108,11 +108,11 @@ export function PeerMessagesOverlay({
         </div>
 
         {!historyReady ? (
-          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground/80">
+          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground">
             <Trans>Loading…</Trans>
           </div>
         ) : historyFailed ? (
-          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground/80">
+          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground">
             <div className="flex flex-col items-center gap-3">
               <Trans>Could not load this chat.</Trans>
               <Button
@@ -125,7 +125,7 @@ export function PeerMessagesOverlay({
             </div>
           </div>
         ) : conversation.length === 0 ? (
-          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground/80">
+          <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground">
             <Trans>No messages with {peerBotName} yet.</Trans>
           </div>
         ) : (
@@ -145,7 +145,7 @@ export function PeerMessagesOverlay({
                       sent ? "bg-accent" : "bg-muted"
                     }`}
                   >
-                    <div className="mb-1 text-[12px] text-muted-foreground/70" dir="auto">
+                    <div className="mb-1 text-[12px] text-muted-foreground" dir="auto">
                       {peerMessage.authorBotId === botId ? botName : peerBotName}
                     </div>
                     <div className="text-[14.5px] leading-[1.5] text-foreground/90" dir="auto">
@@ -171,7 +171,7 @@ export function PeerMessagesOverlay({
         )}
 
         <div className="flex items-center gap-4 border-t border-sidebar-border px-[18px] py-3.5">
-          <p className="text-[13.5px] text-muted-foreground/80">
+          <p className="text-[13.5px] text-muted-foreground">
             <Trans>This chat is view-only</Trans>
           </p>
         </div>

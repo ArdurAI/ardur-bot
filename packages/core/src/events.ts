@@ -111,6 +111,11 @@ export function projectMessages(
       };
       continue;
     }
+    if (event.type === "run.waiting_input") {
+      // The question is saved together with everything the run did before it.
+      clearLive(event);
+      continue;
+    }
     if (event.type === "thread.cleared") {
       messages.length = 0;
       liveById.clear();
@@ -481,6 +486,31 @@ export function markFailedToolSteps(
         return failed > 0 ? { label, count, failed } : { label, count };
       }),
     };
+  });
+}
+
+/**
+ * The same without the calls that have no result yet: a tool that waits for permission has not
+ * run, so the message must not list it among the finished ones.
+ */
+export function withoutUnfinishedToolSteps(
+  blocks: readonly MessageBlock[],
+  calls: readonly { name: string; failed: boolean; finished: boolean }[],
+): MessageBlock[] {
+  const queues = new Map<string, { failed: boolean; finished: boolean }[]>();
+  for (const call of calls) {
+    const label = humanizeToolName(call.name);
+    queues.set(label, [...(queues.get(label) ?? []), call]);
+  }
+  return blocks.flatMap((block): MessageBlock[] => {
+    if (block.kind !== "steps") return [block];
+    const steps = block.steps.flatMap(({ label, count }) => {
+      const taken = queues.get(label)?.splice(0, count) ?? [];
+      const left = count - taken.filter((call) => !call.finished).length;
+      const failed = taken.filter((call) => call.finished && call.failed).length;
+      return left > 0 ? [{ label, count: left, ...(failed > 0 ? { failed } : {}) }] : [];
+    });
+    return steps.length > 0 ? [{ ...block, steps }] : [];
   });
 }
 

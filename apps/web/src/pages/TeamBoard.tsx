@@ -192,12 +192,15 @@ export function TeamBoardRow({
         className="rounded-lg border border-border bg-card transition-transform duration-[150ms] ease-out motion-reduce:transition-none"
       >
         <details>
-          <summary className="flex h-20 cursor-pointer items-center gap-3 px-4">
+          <summary className="flex min-h-20 cursor-pointer flex-wrap content-center items-center gap-x-3 gap-y-1 px-4 py-3 sm:h-20 sm:flex-nowrap sm:py-0">
             <span className="w-28 shrink-0 truncate font-medium">{row.botName}</span>
             {computerName ? (
-              <span className="truncate text-xs text-muted-foreground">{computerName}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:flex-initial">
+                {computerName}
+              </span>
             ) : null}
-            <span className="min-w-0 flex-1 truncate text-sm">
+            {/* In a phone-size window the task gets its own lines, so people see what they accept. */}
+            <span className="line-clamp-3 min-w-0 basis-full wrap-anywhere text-sm sm:block sm:flex-1 sm:basis-0 sm:truncate">
               <TeamStatus row={row} now={now} />
             </span>
           </summary>

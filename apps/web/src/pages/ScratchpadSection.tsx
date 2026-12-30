@@ -353,7 +353,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
         <Trans>Open work</Trans>
       </div>
       {items.length === 0 ? (
-        <div className="py-1 text-[13.5px] text-muted-foreground/80">
+        <div className="py-1 text-[13.5px] text-muted-foreground">
           <Trans>None yet</Trans>
         </div>
       ) : (
@@ -371,24 +371,24 @@ export function ScratchpadSection({ botId }: { botId: string }) {
             />
             <div className="min-w-0 flex-1">
               <div
-                className={`text-start text-[14.5px] ${item.status === "done" ? "text-muted-foreground/80 line-through" : "text-foreground"}`}
+                className={`text-start text-[14.5px] ${item.status === "done" ? "text-muted-foreground line-through" : "text-foreground"}`}
                 dir="auto"
               >
                 {item.title}
               </div>
               {item.notes ? (
-                <div className="mt-0.5 text-[12.5px] text-muted-foreground/80" dir="auto">
+                <div className="mt-0.5 text-[12.5px] text-muted-foreground" dir="auto">
                   {item.notes}
                 </div>
               ) : null}
             </div>
-            <span className="shrink-0 text-[12px] text-muted-foreground/80">{item.status}</span>
+            <span className="shrink-0 text-[12px] text-muted-foreground">{item.status}</span>
             {item.boardWorkspaceId && item.boardItemId ? (
               <Button
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t`Open in board`}
-                className="shrink-0 text-muted-foreground/70"
+                className="shrink-0 text-muted-foreground"
                 onClick={() =>
                   window.open(`/board/${item.boardWorkspaceId}/${item.boardItemId}`, "_blank")
                 }
@@ -403,7 +403,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 aria-label={t`Park`}
                 disabled={busy}
                 onClick={() => void setStatus(item, "parked")}
-                className="shrink-0 text-muted-foreground/70"
+                className="shrink-0 text-muted-foreground"
               >
                 <Trans>Park</Trans>
               </Button>
@@ -414,7 +414,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 aria-label={t`Reopen`}
                 disabled={busy}
                 onClick={() => void setStatus(item, "open")}
-                className="shrink-0 text-muted-foreground/70"
+                className="shrink-0 text-muted-foreground"
               >
                 <Trans>Open</Trans>
               </Button>
@@ -425,7 +425,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
               aria-label={t`Remove`}
               disabled={busy}
               onClick={() => void removeItem(item)}
-              className="shrink-0 text-muted-foreground/70"
+              className="shrink-0 text-muted-foreground"
             >
               <X className="w-4 h-4" />
             </Button>

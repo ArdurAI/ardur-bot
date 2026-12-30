@@ -207,7 +207,7 @@ export function SlidingPanel({
         data-overlay={overlay ? "true" : "false"}
         data-position={position}
         style={overlay ? undefined : widthStyle}
-        className={`${overlay ? `${expanded ? "fixed" : "absolute"} inset-0 z-50 max-w-none` : stacked ? "absolute inset-x-0 bottom-0 z-20 border-t border-border h-(--pane-height)" : `absolute inset-y-0 ${position === "left" ? "start-0 border-e" : "end-0 border-s"} z-20 border-sidebar-border max-w-[384px] md:max-w-none md:w-(--pane-width)`} flex w-full min-h-0 flex-col overflow-hidden bg-background transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none ${open ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-full opacity-0 rtl:-translate-x-full"}`}
+        className={`${overlay ? `${expanded ? "fixed" : "absolute"} inset-0 z-50 max-w-none` : stacked ? "absolute inset-x-0 bottom-0 z-20 border-t border-border h-(--pane-height)" : `absolute inset-y-0 ${position === "left" ? "start-0 border-e" : "end-0 border-s"} z-30 border-sidebar-border md:z-20 max-w-[384px] md:max-w-none md:w-(--pane-width)`} flex w-full min-h-0 flex-col overflow-hidden bg-background transition-[transform,opacity] duration-[240ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none ${open ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-full opacity-0 rtl:-translate-x-full"}`}
       >
         {docked ? (
           <div

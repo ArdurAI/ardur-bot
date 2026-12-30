@@ -43,7 +43,7 @@ export function UsageSettingsPanel({
           <Plural value={tokens} one="# token" other="# tokens" />
         </p>
       ) : null}
-      <p className={`text-[12.5px] text-muted-foreground/80 ${usage ? "mt-2" : "mt-3"}`}>
+      <p className={`text-[12.5px] text-muted-foreground ${usage ? "mt-2" : "mt-3"}`}>
         <Trans>Model spend uses your provider keys.</Trans>
       </p>
     </div>

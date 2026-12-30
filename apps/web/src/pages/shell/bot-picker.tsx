@@ -2,11 +2,10 @@ import type { Bot } from "@ardurbot/contracts";
 import {
   BotAvatar,
   Command,
-  CommandEmpty,
+  CommandField,
   CommandGroup,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Info, Lock, Plus, Users } from "lucide-react";
@@ -15,6 +14,24 @@ import { useMemo, useState } from "react";
 const preloadDialogs = () => {
   void import("./dialogs");
 };
+
+/** Ready to type or use the arrow keys; on a touch screen this would open the keyboard. */
+function focusWithKeyboard(input: HTMLInputElement | null) {
+  if (input && window.matchMedia?.("(pointer: fine)").matches) input.focus();
+}
+
+function matchingBots(bots: Bot[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return bots;
+  return bots.filter(
+    (bot) => bot.name.toLowerCase().includes(needle) || bot.title.toLowerCase().includes(needle),
+  );
+}
+
+function matchesCreateBot(query: string) {
+  const parts = query.trim().toLowerCase().split(/\s+/);
+  return parts.every((part) => "create new bot".includes(part));
+}
 
 export function BotCreatePicker({
   bots,
@@ -35,48 +52,52 @@ export function BotCreatePicker({
 }) {
   const { t } = useLingui();
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const matched = useMemo(() => {
-    if (!needle) return bots;
-    return bots.filter(
-      (bot) => bot.name.toLowerCase().includes(needle) || bot.title.toLowerCase().includes(needle),
-    );
-  }, [bots, needle]);
-  const showCreate =
-    !needle ||
-    "create new bot".includes(needle) ||
-    needle.split(/\s+/).every((part) => "create new bot".includes(part));
+  const searching = Boolean(query.trim());
+  const matched = useMemo(() => matchingBots(bots, query), [bots, query]);
+  const createBot = matchesCreateBot(query) ? (
+    <CommandItem
+      value="create-new-bot"
+      data-testid="create-new-bot"
+      onSelect={() => onCreateBot()}
+      className="gap-2"
+    >
+      <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+      <Trans>Create new Bot</Trans>
+    </CommandItem>
+  ) : null;
 
   return (
-    <div data-testid="bot-create-picker" className="w-[min(320px,calc(100vw-2rem))]">
-      <label className="flex items-center gap-2 border-b border-border px-3 py-2">
+    // The search field is inside the list component, so the arrow keys and Enter work from it.
+    <Command
+      shouldFilter={false}
+      label={t`Search`}
+      data-testid="bot-create-picker"
+      className="w-[min(320px,calc(100vw-2rem))] rounded-none! border-0 bg-transparent p-0"
+    >
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <span className="shrink-0 text-[13px] text-muted-foreground">
           <Trans>To:</Trans>
         </span>
-        <input
+        <CommandField
+          ref={focusWithKeyboard}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           placeholder={t`Search`}
           aria-label={t`Search`}
           className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
         />
-      </label>
-      <Command shouldFilter={false} className="rounded-none border-0 bg-transparent p-0">
-        <CommandList className="max-h-72 p-1">
-          <CommandEmpty>
-            <Trans>No bots match</Trans>
-          </CommandEmpty>
-          <CommandGroup>
-            {showCreate ? (
-              <CommandItem
-                value="create-new-bot"
-                data-testid="create-new-bot"
-                onSelect={() => onCreateBot()}
-                className="gap-2"
-              >
-                <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
-                <Trans>Create new Bot</Trans>
-              </CommandItem>
+      </div>
+      <CommandList className="max-h-none p-1">
+        <CommandGroup>
+          {/* While searching the matches come first, so Enter opens the first one. */}
+          {searching ? null : createBot}
+          {/* Only the bots scroll, so the entries below them never drop out of sight. The height
+                ends in the middle of a row to show that there is more. */}
+          <div data-testid="picker-bots" className="max-h-[min(14rem,35dvh)] overflow-y-auto">
+            {searching && matched.length === 0 ? (
+              <p role="status" className="px-2 py-1.5 text-[13px] text-muted-foreground">
+                <Trans>No bots match</Trans>
+              </p>
             ) : null}
             {matched.map((bot) => (
               <CommandItem
@@ -96,81 +117,82 @@ export function BotCreatePicker({
                 <span className="min-w-0 flex-1 truncate">{bot.name}</span>
               </CommandItem>
             ))}
-          </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup>
-            <CommandItem
-              value="create-group"
-              data-testid="create-new-group"
-              onSelect={() => onCreateGroup()}
-              className="gap-2"
-            >
-              <Users size={16} strokeWidth={1.8} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
-                <Trans>Create new Group</Trans>
-              </span>
-              <button
-                type="button"
-                data-testid="picker-info-group"
-                aria-label={t`About groups`}
-                title={t`About groups`}
-                onPointerEnter={preloadDialogs}
-                onFocus={preloadDialogs}
-                onPointerDown={(event) => {
-                  preloadDialogs();
-                  event.stopPropagation();
-                }}
-                onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  onShowGroupInfo();
-                }}
-                onKeyDown={(event) => event.stopPropagation()}
-                className="-mr-2 shrink-0 rounded p-1 text-muted-foreground/70 opacity-0 transition-opacity duration-[150ms] ease-out group-focus-within/command-item:opacity-100 group-hover/command-item:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <Info size={14} strokeWidth={1.8} aria-hidden="true" />
-              </button>
-            </CommandItem>
-            <CommandItem
-              value="create-space"
-              data-testid="create-new-space"
-              onSelect={() => onCreateSpace()}
+          </div>
+          {searching ? createBot : null}
+        </CommandGroup>
+        <div aria-hidden="true" className="-mx-1 h-px bg-border" />
+        <CommandGroup>
+          <CommandItem
+            value="create-group"
+            data-testid="create-new-group"
+            onSelect={() => onCreateGroup()}
+            className="gap-2"
+          >
+            <Users size={16} strokeWidth={1.8} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">
+              <Trans>Create new Group</Trans>
+            </span>
+            <button
+              type="button"
+              data-testid="picker-info-group"
+              aria-label={t`About groups`}
+              title={t`About groups`}
               onPointerEnter={preloadDialogs}
               onFocus={preloadDialogs}
-              onPointerDown={preloadDialogs}
-              className="gap-2"
+              onPointerDown={(event) => {
+                preloadDialogs();
+                event.stopPropagation();
+              }}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                onShowGroupInfo();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="-mr-2 shrink-0 rounded p-1 text-muted-foreground/70 opacity-0 transition-opacity duration-[150ms] ease-out group-focus-within/command-item:opacity-100 group-hover/command-item:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <Lock size={14} strokeWidth={1.8} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
-                <Trans>Create new Space</Trans>
-              </span>
-              <button
-                type="button"
-                data-testid="picker-info-space"
-                aria-label={t`About spaces`}
-                title={t`About spaces`}
-                onPointerEnter={preloadDialogs}
-                onFocus={preloadDialogs}
-                onPointerDown={(event) => {
-                  preloadDialogs();
-                  event.stopPropagation();
-                }}
-                onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  onShowSpaceInfo();
-                }}
-                onKeyDown={(event) => event.stopPropagation()}
-                className="-mr-2 shrink-0 rounded p-1 text-muted-foreground/70 opacity-0 transition-opacity duration-[150ms] ease-out group-focus-within/command-item:opacity-100 group-hover/command-item:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <Info size={14} strokeWidth={1.8} aria-hidden="true" />
-              </button>
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
-      </Command>
-    </div>
+              <Info size={14} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </CommandItem>
+          <CommandItem
+            value="create-space"
+            data-testid="create-new-space"
+            onSelect={() => onCreateSpace()}
+            onPointerEnter={preloadDialogs}
+            onFocus={preloadDialogs}
+            onPointerDown={preloadDialogs}
+            className="gap-2"
+          >
+            <Lock size={14} strokeWidth={1.8} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">
+              <Trans>Create new Space</Trans>
+            </span>
+            <button
+              type="button"
+              data-testid="picker-info-space"
+              aria-label={t`About spaces`}
+              title={t`About spaces`}
+              onPointerEnter={preloadDialogs}
+              onFocus={preloadDialogs}
+              onPointerDown={(event) => {
+                preloadDialogs();
+                event.stopPropagation();
+              }}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                onShowSpaceInfo();
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              className="-mr-2 shrink-0 rounded p-1 text-muted-foreground/70 opacity-0 transition-opacity duration-[150ms] ease-out group-focus-within/command-item:opacity-100 group-hover/command-item:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <Info size={14} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </Command>
   );
 }

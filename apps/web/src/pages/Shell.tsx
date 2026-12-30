@@ -173,7 +173,11 @@ import type { FeedbackEdit } from "../components/MessageFeedback";
 import { MessageHoverMetadata } from "../components/MessageHoverMetadata";
 import { PeerMessageReceipt } from "../components/PeerMessageReceipt";
 import { SkillDraftCard } from "../components/teach/SkillDraftCard";
-import { TeachCaptureOverlay } from "../components/teach/TeachCaptureOverlay";
+import {
+  emptyTeachInputQueue,
+  settleTeachInput,
+  TeachCaptureOverlay,
+} from "../components/teach/TeachCaptureOverlay";
 import { TeachComputerOverlayControl } from "../components/teach/TeachComputerOverlay";
 import { TeachRecordingChrome, TeachStopButton } from "../components/teach/TeachRecordingChrome";
 import { readActivityMode, writeActivityMode } from "../lib/activity-mode";
@@ -670,6 +674,7 @@ export function ShellPage({
     }>
   >([]);
   const [teachBusy, setTeachBusy] = useState(false);
+  const teachInputQueue = useRef(emptyTeachInputQueue());
   const [computer, setComputer] = useState<ComputerStatus | null>(null);
   const computerRef = useRef<ComputerStatus | null>(null);
   const threadRefreshEpoch = useRef(0);
@@ -861,6 +866,7 @@ export function ShellPage({
   const [computerOpen, setComputerOpen] = useState(false);
   const [computerBotId, setComputerBotId] = useState<string | undefined>();
   const computerOpenRef = useRef(false);
+  const teachStopRef = useRef<HTMLButtonElement>(null);
   const computerBotIdRef = useRef<string | undefined>(undefined);
   const computerTabRef = useRef<"screen" | "terminal">("screen");
   // Latest panel/tab identity for guards that run before React re-renders.
@@ -2742,13 +2748,18 @@ export function ShellPage({
     if (!recording) return;
     setTeachBusy(true);
     try {
+      setSendError(null);
+      await settleTeachInput(teachInputQueue);
       await rpc.skills.stop({ skillId: recording.id });
-      await refreshThreadRef.current(id);
+      await refreshThreadRef.current(id).catch(() => undefined);
       setComputerOpen(false);
+    } catch (error) {
+      if (activeBotId.current === id)
+        setSendError(actionMessage(error, t`Could not stop teaching. Try again.`));
     } finally {
       setTeachBusy(false);
     }
-  }, [teachBusy, taughtSkills, taughtSkillsBotId]);
+  }, [teachBusy, taughtSkills, taughtSkillsBotId, t]);
   // Transcript and MessageView are memoized; these must stay referentially stable or every
   // Shell state change re-renders the whole transcript.
   const refreshActiveThread = useCallback(async () => {
@@ -3033,7 +3044,11 @@ export function ShellPage({
   useEffect(() => {
     if (!computerOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.target instanceof Element && event.target.closest("[data-terminal-root]")) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-terminal-root], [data-teach-capture]")
+      )
+        return;
       if (event.key === "Escape") setComputerOpen(false);
     }
     window.addEventListener("keydown", onKey);
@@ -3307,7 +3322,7 @@ export function ShellPage({
           type="button"
           aria-label={t`Close navigation`}
           onClick={() => setMobileSidebarOpen(false)}
-          className="absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-30 bg-overlay md:hidden"
+          className="absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-40 bg-overlay md:hidden"
         />
       ) : null}
       {!mobileSidebarOpen && !dashboard ? (
@@ -3355,7 +3370,7 @@ export function ShellPage({
               className={`app-no-drag flex h-7 w-7 items-center justify-center rounded-full ${
                 activityMode
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground/70 hover:text-foreground/75"
+                  : "text-muted-foreground hover:text-foreground/75"
               }`}
             >
               <Bell
@@ -3367,7 +3382,7 @@ export function ShellPage({
             </button>
             <button
               type="button"
-              className="app-no-drag hidden h-7 w-7 items-center justify-center rounded-full text-muted-foreground/70 hover:text-foreground/75 md:inline-flex"
+              className="app-no-drag hidden h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground/75 md:inline-flex"
               aria-label={t`Minimize bots`}
               title={t`Minimize bots`}
               data-testid="minimize-bots-sidebar"
@@ -3378,7 +3393,7 @@ export function ShellPage({
             </button>
             <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
               <PopoverTrigger
-                className="app-no-drag text-[21px] text-muted-foreground/70 hover:text-foreground/75"
+                className="app-no-drag text-[21px] text-muted-foreground hover:text-foreground/75"
                 title={t`Create`}
                 data-testid="create-menu-trigger"
                 onPointerEnter={preloadBotCreatePicker}
@@ -3464,7 +3479,7 @@ export function ShellPage({
               {activityMode ? (
                 <Suspense
                   fallback={
-                    <div className="px-2.5 py-2 text-[13px] text-muted-foreground/80">
+                    <div className="px-2.5 py-2 text-[13px] text-muted-foreground">
                       <Trans>Loading activity…</Trans>
                     </div>
                   }
@@ -3489,7 +3504,7 @@ export function ShellPage({
                       <div className="flex items-center pt-3 pb-0.5">
                         <button
                           type="button"
-                          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground/60 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                           onClick={() => {
                             if (group.emptySpaceId) {
                               openSpaceChat(group.emptySpaceId, "/onboarding");
@@ -3691,7 +3706,7 @@ export function ShellPage({
                                 ) : null}
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
-                                <span className="text-[11.5px] text-muted-foreground/60 tabular-nums">
+                                <span className="text-[11.5px] text-muted-foreground tabular-nums">
                                   {formatRosterTime(item.chat.updatedAt)}
                                 </span>
                                 {item.chat.unread ? (
@@ -3714,7 +3729,7 @@ export function ShellPage({
                               className={`mt-1 line-clamp-2 text-[12.5px] break-words whitespace-normal ${
                                 item.chat.unread
                                   ? "font-medium text-foreground/75"
-                                  : "text-muted-foreground/60"
+                                  : "text-muted-foreground"
                               }`}
                             >
                               {item.kind === "bot"
@@ -5385,7 +5400,7 @@ export function ShellPage({
                   </Button>
                 ) : null}
                 {recordingSkill ? (
-                  <TeachStopButton busy={teachBusy} onStop={stopTeaching} />
+                  <TeachStopButton ref={teachStopRef} busy={teachBusy} onStop={stopTeaching} />
                 ) : hasControl ? (
                   <ComputerReleaseActions
                     takeoverRequested={Boolean(computer?.takeoverRequested)}
@@ -5448,11 +5463,13 @@ export function ShellPage({
                 (computer?.capabilities?.graphical === false ? (
                   <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
                 ) : computer?.runsOnHost === true ? (
-                  <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground/80" />
+                  <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground" />
                 ) : computer?.state === "running" && embeddedScreenUrl ? (
                   <>
                     <iframe
                       title={t`Bot screen`}
+                      // Keys typed inside the screen would not be recorded.
+                      tabIndex={recordingSkill ? -1 : undefined}
                       src={embeddedScreenUrl}
                       sandbox={screenIframeSandbox(embeddedScreenUrl)}
                       className="h-full w-full border-0 bg-black"
@@ -5468,11 +5485,14 @@ export function ShellPage({
                         enabled={Boolean(recordingSkill)}
                         screenWidth={computer?.screenWidth}
                         screenHeight={computer?.screenHeight}
+                        inputQueueRef={teachInputQueue}
+                        label={t`Bot screen`}
+                        onLeave={() => teachStopRef.current?.focus()}
                       />
                     ) : null}
                   </>
                 ) : (
-                  <div className="grid h-full place-items-center text-sm text-muted-foreground/80">
+                  <div className="grid h-full place-items-center text-sm text-muted-foreground">
                     {computer?.state === "suspended"
                       ? t`Computer is asleep`
                       : computer?.imagePulling
@@ -6594,7 +6614,7 @@ export const Composer = memo(function Composer({
                 data-testid="skill-chip"
                 className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[13px] text-foreground"
               >
-                <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />
+                <Box size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
                 <span dir="auto" className="truncate">
                   {selectedSkill.name}
                 </span>
@@ -6846,10 +6866,10 @@ function MentionOptionIcon({ mention }: { mention: ComposerMention }) {
 
 function MentionChipIcon({ mention }: { mention: ComposerMention }) {
   if (mention.kind === "routine") {
-    return <Clock size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />;
+    return <Clock size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "connector" || mention.kind === "mcp" || mention.kind === "folder") {
-    return <Puzzle size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground/70" />;
+    return <Puzzle size={13} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />;
   }
   if (mention.kind === "group" || mention.kind === "everyone") {
     return (

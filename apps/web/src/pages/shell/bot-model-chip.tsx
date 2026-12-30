@@ -250,12 +250,14 @@ export function BotModelChip({
           }
           onClick={onClick}
         >
-          <span className="truncate">{label}</span>
-          {display === "change" && model.isDefault ? (
-            <span className="text-muted-foreground/70">
-              <Trans>default</Trans>
-            </span>
-          ) : null}
+          <span className="truncate">
+            {label}
+            {display === "change" && model.isDefault ? (
+              <span className="ms-1 text-muted-foreground">
+                <Trans>default</Trans>
+              </span>
+            ) : null}
+          </span>
         </Button>
       ) : (
         <span

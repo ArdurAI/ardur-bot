@@ -99,14 +99,15 @@ export function SettingsRow({
       data-settings-row={label}
       className="min-w-0 p-0 border-b border-border last:border-b-0"
     >
-      <div className="flex items-center justify-between gap-4 py-4">
-        <div className="min-w-0">
+      {/* In a narrow window a wide control moves below its label instead of covering it. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
+        <div className="min-w-0 flex-[1_1_9rem]">
           <div id={id} className="text-sm font-medium">
             {label}
           </div>
           {description ? <p className="mt-1 text-xs text-muted-foreground">{description}</p> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{children}</div>
       </div>
       {content ? <div className="pb-4">{content}</div> : null}
     </fieldset>

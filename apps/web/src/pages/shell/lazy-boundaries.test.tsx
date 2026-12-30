@@ -375,5 +375,9 @@ describe("Shell lazy boundaries and preloading", () => {
     // Verify command items exist and are not empty
     expect(document.querySelector('[data-testid="create-new-bot"]')).toBeTruthy();
     expect(document.querySelector('[data-testid="create-new-space"]')).toBeTruthy();
+    // Only the bots scroll; the entries below them stay in sight.
+    const bots = document.querySelector('[data-testid="picker-bots"]')!;
+    expect(bots.querySelector('[data-testid="create-new-group"]')).toBeNull();
+    expect(bots.querySelector('[data-testid="create-new-space"]')).toBeNull();
   });
 });

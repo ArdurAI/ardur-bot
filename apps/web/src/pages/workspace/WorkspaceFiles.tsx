@@ -434,7 +434,7 @@ export function WorkspaceFiles({
         ) : null}
         <div
           hidden={compact && !!current && !treeExpanded}
-          className="h-40 shrink-0 overflow-auto border-b border-border"
+          className={`overflow-auto border-b border-border ${current ? "h-40 shrink-0" : "min-h-0 flex-1"}`}
         >
           <FileTree
             key={`${computerId}:${revision}`}

@@ -207,3 +207,27 @@ test("second bot from plus opens create form before persist", async ({ page }, t
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
   await captureScreenshot(page, testInfo, "second-bot-created");
 });
+
+test("the create menu shows every entry when there are many bots", async ({ page }, testInfo) => {
+  await signup(page, `picker-many-${Date.now()}@example.test`, "password12", "Picker Many");
+  await completeOnboarding(page);
+  await page.waitForURL(/\/app\/(?!bots$)[^/]+$/);
+  for (let n = 1; n <= 9; n++) await rpc(page, "bots/create", { name: `Helper ${n}` });
+  await page.reload();
+
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    if (size.width < 768) await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByTestId("create-menu-trigger").click();
+    const picker = page.getByTestId("bot-create-picker");
+    await expect(picker.getByText("Helper 9", { exact: true })).toBeAttached();
+    for (const entry of ["create-new-bot", "create-new-group", "create-new-space"])
+      await expect(picker.getByTestId(entry)).toBeInViewport({ ratio: 1 });
+    await captureScreenshot(page, testInfo, `picker-many-bots-${size.width}`);
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  }
+});

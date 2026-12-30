@@ -319,7 +319,7 @@ function ModelListPicker({
               setHighlightedIndex(0);
             }}
             onKeyDown={onSearchKeyDown}
-            className="w-full border-b border-border bg-transparent px-3 py-2.5 text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground/80"
+            className="w-full border-b border-border bg-transparent px-3 py-2.5 text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           <span role="status" className="sr-only">
             <Plural value={filteredOptions.length} one="# model" other="# models" />

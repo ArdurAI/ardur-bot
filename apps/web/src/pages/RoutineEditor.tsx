@@ -160,7 +160,7 @@ export function RoutineListRow({
           <span className="block truncate text-[14.5px] font-medium text-foreground" dir="auto">
             {routine.name}
           </span>
-          <span className="block truncate text-[12.5px] text-muted-foreground/80">
+          <span className="block truncate text-[12.5px] text-muted-foreground">
             {routineTriggerSummary(routine)}
           </span>
         </span>
@@ -335,7 +335,7 @@ export function RoutineEditor({
       <div className="mt-5 text-sm text-muted-foreground">
         <div className="flex items-baseline gap-2">
           <Trans>When to run</Trans>
-          <span className="text-xs text-muted-foreground/70">{timezone}</span>
+          <span className="text-xs text-muted-foreground">{timezone}</span>
         </div>
 
         <div className="mt-2 space-y-2">
@@ -481,7 +481,7 @@ export function RoutineEditor({
         </DropdownMenu>
 
         {!hasTriggers ? (
-          <p className="mt-2 text-xs text-muted-foreground/70">
+          <p className="mt-2 text-xs text-muted-foreground">
             <Trans>Add a schedule, webhook, GitHub, or message trigger to run this routine.</Trans>
           </p>
         ) : null}
@@ -535,7 +535,7 @@ function MessageTriggerCard({ provider, onRemove }: { provider: string; onRemove
           <X />
         </Button>
       </div>
-      <p className="mt-2.5 text-[13.5px] text-muted-foreground/70">
+      <p className="mt-2.5 text-[13.5px] text-muted-foreground">
         <Trans>
           Runs when a person with a linked chat account writes to this bot. The answer appears in
           the app, not in the chat account.
@@ -606,17 +606,17 @@ function InboundTriggerCard({
         </Button>
       </div>
       <div className="mt-2.5 space-y-2.5 text-[13.5px]">
-        <div className="block text-muted-foreground/70">
+        <div className="block text-muted-foreground">
           <Trans>POST to</Trans>
           <div className={`mt-1 ${cellClass}`}>{postValue}</div>
         </div>
-        <div className="flex items-center gap-2 text-muted-foreground/70">
+        <div className="flex items-center gap-2 text-muted-foreground">
           <span className="shrink-0">
             <Trans>key</Trans>
           </span>
           <div className={`min-w-0 flex-1 ${cellClass}`}>{keyValue}</div>
         </div>
-        <div className="block text-muted-foreground/70">
+        <div className="block text-muted-foreground">
           <Trans>header</Trans>
           <div className={`mt-1 ${cellClass}`}>{headerValue}</div>
         </div>

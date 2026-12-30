@@ -37,6 +37,11 @@ function formatAnsweredState(
   return t`Answered: ${answer}`;
 }
 
+function isRefusal(answer: string | undefined, actions: AskBlock["actions"]): boolean {
+  if (answer === "deny" || answer === "expired") return true;
+  return actions?.find((action) => action.id === answer)?.outcome === "cancelled";
+}
+
 function approvalActionLabel(
   id: string,
   fallback: string,
@@ -145,7 +150,13 @@ export function AskCard({
         </pre>
       ) : null}
       {block.status === "answered" ? (
-        <div className="mt-3.5 text-[13.5px] font-medium text-success">
+        <div
+          className={`mt-3.5 text-[13.5px] font-medium ${
+            approvalActions && isRefusal(block.answer, approvalActions)
+              ? "text-muted-foreground"
+              : "text-success"
+          }`}
+        >
           {formatAnsweredState(
             block.answer,
             Boolean(approvalActions),

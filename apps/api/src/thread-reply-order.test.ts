@@ -270,16 +270,21 @@ describe("thread reply order", () => {
     });
     expect(run.replySeq).toBe(0);
 
-    const paused = await pauseRunForInput(prisma, {
-      spaceId: "space-1",
-      threadId: "thread-1",
-      botId: "bot-chief",
-      runId: run.id,
-      attemptId: "attempt-1",
-      leaseOwner: "worker-1",
-      leaseFence: 1,
-      blocks: [{ kind: "ask", text: "Allow this?", status: "pending" }],
-    });
+    const publish = vi.fn(async () => undefined);
+    const paused = await pauseRunForInput(
+      prisma,
+      {
+        spaceId: "space-1",
+        threadId: "thread-1",
+        botId: "bot-chief",
+        runId: run.id,
+        attemptId: "attempt-1",
+        leaseOwner: "worker-1",
+        leaseFence: 1,
+        blocks: [{ kind: "ask", text: "Allow this?", status: "pending" }],
+      },
+      { publish, subscribe: vi.fn() },
+    );
     expect(paused).toBe(true);
 
     // The card lands on the coordinator thread and takes that thread's next place,
@@ -290,5 +295,15 @@ describe("thread reply order", () => {
       (message) => message.threadId === "thread-1" && message.role === "bot",
     );
     expect(ownThreadCard).toBeUndefined();
+
+    // Both chats learn that the bot waits, so neither goes on showing its steps as running.
+    const waiting = tx.event.create.mock.calls
+      .map(([{ data }]) => data)
+      .filter((data) => data.type === "run.waiting_input");
+    expect(waiting.map((data) => data.threadId)).toEqual(["thread-coord", "thread-1"]);
+    expect(publish.mock.calls.map(([channel]: unknown[]) => channel)).toEqual([
+      "thread:thread-coord",
+      "thread:thread-1",
+    ]);
   });
 });

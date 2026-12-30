@@ -486,14 +486,7 @@ export async function threadSnapshot(
                 where: {
                   threadId: target.threadId,
                   runId: currentRun.id,
-                  type: {
-                    in: [
-                      "thread.progress",
-                      "thread.subagent",
-                      "agent.tool.called",
-                      "agent.tool.completed",
-                    ],
-                  },
+                  type: { in: [...LIVE_EVENT_TYPES] },
                 },
                 orderBy: { seq: "asc" },
               })
@@ -568,14 +561,7 @@ export async function threadSnapshot(
             where: {
               threadId: target.threadId,
               runId: { in: activeRuns.map((run) => run.id) },
-              type: {
-                in: [
-                  "thread.progress",
-                  "thread.subagent",
-                  "agent.tool.called",
-                  "agent.tool.completed",
-                ],
-              },
+              type: { in: [...LIVE_EVENT_TYPES] },
             },
             orderBy: { seq: "asc" },
           })
@@ -650,6 +636,15 @@ function pickLatestTerminalRun<T extends { id: string; createdAt: Date; complete
     return run.id > best.id ? run : best;
   });
 }
+
+/** What the live message of an active run is made of, and the pause that ends it. */
+const LIVE_EVENT_TYPES = [
+  "thread.progress",
+  "thread.subagent",
+  "agent.tool.called",
+  "agent.tool.completed",
+  "run.waiting_input",
+];
 
 /** Drop reply text the run already saved. Tool activity on that draft stays. */
 function withoutSavedReplyText<T extends { blocks: MessageBlock[] }>(message: T): T | null {
