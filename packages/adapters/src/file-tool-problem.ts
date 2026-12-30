@@ -22,7 +22,11 @@ export async function fileToolProblem(
   const path = storedPath.replace(/\/+$/u, "");
   const cut = path.lastIndexOf("/");
   const name = path.slice(cut + 1).normalize("NFC");
-  if (!name || name === "." || name === "..") return null;
+  // The computer's own folder has nothing above it to look at, and it is always a folder.
+  if (!name || name === ".")
+    return wanted === "file"
+      ? { found: true, message: `${shownPath || "."} is a folder, not a file.` }
+      : null;
   const parent = cut > 0 ? path.slice(0, cut) : cut === 0 ? "/" : "";
   const missing = { found: false, message: `There is no ${wanted} at ${shownPath}.` };
   let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;

@@ -51,3 +51,12 @@ it("asks nothing more after a stop", async () => {
   expect(await fileToolProblem(sandbox, computer, "a.txt", "a.txt", "file", stopped)).toBeNull();
   expect(list).not.toHaveBeenCalled();
 });
+
+it("knows that the bot's own folder is a folder", async () => {
+  const { sandbox, computer } = await computerWith("tea/green.txt");
+  expect(await fileToolProblem(sandbox, computer, "", ".", "file", context)).toEqual({
+    found: true,
+    message: ". is a folder, not a file.",
+  });
+  expect(await fileToolProblem(sandbox, computer, "", "", "folder", context)).toBeNull();
+});
