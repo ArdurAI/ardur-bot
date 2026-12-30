@@ -393,6 +393,14 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   const settings = page.getByTestId("side-panel");
   await expect(settings).toHaveAttribute("data-panel", "group-settings");
   expect((await settings.boundingBox())?.width).toBeLessThanOrEqual(390);
+  // The message box of the chat behind must not cover the settings.
+  await expect
+    .poll(() =>
+      settings.evaluate((panel) =>
+        panel.contains(document.elementFromPoint(200, innerHeight - 40)),
+      ),
+    )
+    .toBe(true);
   await captureScreenshot(page, testInfo, "group-settings-mobile");
 
   await rpc(page, "groups/remove", { groupId: reviewGroup.id });
