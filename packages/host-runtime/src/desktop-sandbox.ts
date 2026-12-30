@@ -177,27 +177,23 @@ export class DesktopSandboxProvider implements SandboxProvider {
 
   async prepare(_computer: ComputerRef, _context: AdapterContext): Promise<void> {}
 
-  private guardState?: Promise<{ paths: string[]; profile: string | null }>;
-
   /**
    * The resolved deny list for host work on this machine. A Seatbelt profile exists only
    * on macOS; elsewhere the list still guards the in-process file tools and commands run
-   * unwrapped (documented in host-guardrails.ts and the host computer docs).
+   * unwrapped (documented in host-guardrails.ts and the host computer docs). Built for every
+   * use, because the owner can choose a memory folder at any time.
    */
-  private guardrail(): Promise<{ paths: string[]; profile: string | null }> {
-    this.guardState ??= (async () => {
-      const guard = this.opts.guard;
-      if (!guard) return { paths: [], profile: null };
-      const paths = await resolveGuardrailPaths(guard.paths);
-      const sockets = await resolveGuardrailPaths(guard.sockets);
-      const profile =
-        (this.opts.platform ?? process.platform) === "darwin" &&
-        (paths.length > 0 || guard.ports.length > 0 || sockets.length > 0)
-          ? seatbeltProfile({ paths, ports: guard.ports, sockets })
-          : null;
-      return { paths, profile };
-    })();
-    return this.guardState;
+  private async guardrail(): Promise<{ paths: string[]; profile: string | null }> {
+    const guard = this.opts.guard;
+    if (!guard) return { paths: [], profile: null };
+    const paths = await resolveGuardrailPaths(guard.paths);
+    const sockets = await resolveGuardrailPaths(guard.sockets);
+    const profile =
+      (this.opts.platform ?? process.platform) === "darwin" &&
+      (paths.length > 0 || guard.ports.length > 0 || sockets.length > 0)
+        ? seatbeltProfile({ paths, ports: guard.ports, sockets })
+        : null;
+    return { paths, profile };
   }
 
   /** The file tools run in-process, so the deny list is applied to the resolved target. */

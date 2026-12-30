@@ -162,7 +162,11 @@ mismatch repair say **Change location on desktop** rather than silently migratin
   token, the encrypted host pairing store, the local-data reset backups under
   `backups/`, and the app-managed state under `DATA_DIR` (everything except the bots'
   own `desktop-computers` homes and the `board` databases that host board commands
-  write). It also denies outbound connections to the loopback ports of the database,
+  write). A folder that the owner chose for memory, such as one in an Obsidian vault, is
+  denied too, and stays denied while it holds Ardur's notes, even after the memory moved
+  elsewhere. Such folders are on the list `memory-folders.json` under `DATA_DIR`, which is
+  read for every new command; a program that was already running when the folder was chosen
+  keeps the access it started with. It also denies outbound connections to the loopback ports of the database,
   the API and the sandbox supervisor, taken from `DATABASE_URL`, `API_PORT`/`API_URL`
   and `SANDBOX_SUPERVISOR_URL`; a database or API on another host is out of scope. A
   paired host gets those database and supervisor ports through pairing (`guardPorts`)

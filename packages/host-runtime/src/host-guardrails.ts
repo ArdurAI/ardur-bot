@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
@@ -40,6 +40,15 @@ export interface HostGuardrailConfig {
 }
 
 /**
+ * The list of folders outside DATA_DIR that hold Ardur's memory, such as one in an Obsidian vault.
+ * It is a protected path itself, and the folders on it are protected with it. Its entries have the
+ * folder as `hostPath`.
+ */
+export const MEMORY_FOLDER_LIST = "memory-folders.json";
+/** The file that marks a folder as Ardur's memory. It is written before the first note. */
+const MEMORY_FOLDER_MARK = ".ardur-memory.json";
+
+/**
  * App-managed state under DATA_DIR. `desktop-computers` holds the bots' own homes and `board`
  * holds the board databases that host board commands must keep writing — both stay open.
  */
@@ -47,6 +56,9 @@ export const GUARDED_DATA_DIR_CHILDREN = [
   "artifacts",
   "home-revisions",
   "homes",
+  MEMORY_FOLDER_LIST,
+  "memory-git",
+  "memory-quarantine",
   "pi-sessions",
   "push-tokens",
 ] as const;
@@ -313,10 +325,48 @@ export function guardrailConfigFromEnv(
  * whole, so its nearest existing ancestor is resolved instead and the missing tail
  * re-appended: the path stays denied in the spelling the kernel will use once it exists,
  * not only as written.
+ *
+ * A list of memory folders contributes its folders. The owner can choose one at any time, so
+ * callers resolve the paths for every command and keep no result for later.
  */
 export async function resolveGuardrailPaths(paths: string[]): Promise<string[]> {
-  const resolved = await Promise.all(paths.map((entry) => resolveGuardrailPath(entry)));
+  const resolved = await Promise.all(
+    withMemoryFolders(paths).map((entry) => resolveGuardrailPath(entry)),
+  );
   return [...new Set(resolved.flat())];
+}
+
+/** The folders on a list, or none when there is no list. A list that cannot be read throws. */
+export function readMemoryFolderList(file: string): string[] {
+  try {
+    const entries: { hostPath: string }[] = JSON.parse(readFileSync(file, "utf8"));
+    const folders = entries.map((entry) => entry.hostPath);
+    if (!folders.every((folder) => typeof folder === "string" && path.isAbsolute(folder)))
+      throw new Error("Not a list of folders.");
+    return folders;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error("The list of protected memory folders cannot be read.", { cause: error });
+  }
+}
+
+/** Whether notes are, or were, kept in this folder. In doubt they are. */
+export function holdsMemory(folder: string): boolean {
+  try {
+    lstatSync(path.join(folder, MEMORY_FOLDER_MARK));
+    return true;
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return code !== "ENOENT" && code !== "ENOTDIR";
+  }
+}
+
+function withMemoryFolders(paths: string[]): string[] {
+  return paths.flatMap((entry) =>
+    path.basename(entry) === MEMORY_FOLDER_LIST
+      ? [entry, ...readMemoryFolderList(entry).filter(holdsMemory)]
+      : [entry],
+  );
 }
 
 async function resolveGuardrailPath(entry: string): Promise<string[]> {
@@ -342,7 +392,7 @@ async function realpathAncestor(entry: string): Promise<string | undefined> {
 
 /** Synchronous twin of resolveGuardrailPaths for spawn sites that cannot await. */
 export function resolveGuardrailPathsSync(paths: string[]): string[] {
-  const resolved = paths.map((entry) => {
+  const resolved = withMemoryFolders(paths).map((entry) => {
     let real: string | undefined;
     try {
       real = realpathSync(entry);

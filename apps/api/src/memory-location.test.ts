@@ -4,6 +4,10 @@ import path from "node:path";
 import { selectDocumentStore } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
+import {
+  guardrailConfigFromEnv,
+  resolveGuardrailPathsSync,
+} from "@ardurbot/host-runtime/host-guardrails";
 import { PostgresDocumentStore } from "@ardurbot/memory";
 import { memoryTestAccess, memoryTestCommit } from "@ardurbot/testkit/memory-conformance";
 import { memoryDatabaseFake } from "@ardurbot/testkit/memory-fakes";
@@ -100,6 +104,9 @@ describe("atomic memory location migration", () => {
     try {
       const input = { location: "obsidian" as const, folder: f.folder, expectedGeneration: 0 };
       const preview = await changeMemoryLocation(f.deps, f.actor, input);
+      const guarded = () =>
+        resolveGuardrailPathsSync(guardrailConfigFromEnv({ DATA_DIR: f.deps.dataDir }).paths);
+      expect(guarded()).not.toContain(f.folder);
       const upsert = f.tx.spaceMemoryConfig.upsert;
       f.tx.spaceMemoryConfig.upsert = async () => {
         throw new Error("Injected configuration failure");
@@ -110,6 +117,8 @@ describe("atomic memory location migration", () => {
       expect(f.config()).toBeNull();
       expect(f.database.documents.get(f.doc.id)?.content).toBe("Second revision");
       expect(await readdir(f.folder)).toContain(".ardur-memory.json");
+      // From the first note on, bots' commands on this computer stay out of the folder.
+      expect(guarded()).toContain(f.folder);
       f.tx.spaceMemoryConfig.upsert = upsert;
       expect(
         await changeMemoryLocation(f.deps, f.actor, { ...input, expectedHash: preview.hash }),

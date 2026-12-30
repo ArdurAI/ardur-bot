@@ -59,6 +59,8 @@ describe("desktop host service", () => {
     expect(paths).toContain(path.join("/fixture/user-data", "stack", ".env"));
     expect(paths).toContain(path.join("/fixture/user-data", "stack", ".desktop-stack-token"));
     expect(paths).toContain(path.join("/fixture/user-data", "host-service", "host-service.enc"));
+    expect(paths).toContain(path.join("/fixture/user-data", "stack", "memory-folders.json"));
+    expect(paths).toContain(path.join("/fixture/user-data", "data", "memory-folders.json"));
     expect(paths).toContain(path.join("/fixture/user-data", "data", "homes"));
     expect(paths).toContain(path.join("/fixture/user-data", "data", "pi-sessions"));
     // The bots' own computer homes stay reachable.

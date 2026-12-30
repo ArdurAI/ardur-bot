@@ -19,6 +19,7 @@ vi.mock("./host-environment.js", async (original) => ({
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
 import { installWin32NativeApi, win32NtRelativeAvailable } from "./desktop-sandbox-win32-path.js";
 import { filterHostEnvironment } from "./host-environment.js";
+import { listMemoryFolder } from "./memory-folder-list.js";
 
 const context = {
   operationId: "operation",
@@ -121,6 +122,25 @@ posixCommandTest(
     expect(args.slice(2)).toEqual([path.join(root, "echo"), "hi"]);
   },
 );
+
+posixCommandTest("denies a memory folder that was chosen after the first command", async () => {
+  const data = await realpath(await mkdtemp(path.join(tmpdir(), "host-guard-data-")));
+  roots.push(data);
+  const vault = path.join(data, "vault");
+  await mkdir(vault);
+  await writeFile(path.join(vault, ".ardur-memory.json"), "{}");
+  const { execute } = await fixture({
+    guard: { paths: [path.join(data, "memory-folders.json")], ports: [], sockets: [] },
+    platform: "darwin",
+  });
+  fake.spawn.mockImplementation(() => processStub());
+  await execute({ argv: ["echo", "hi"] });
+  await listMemoryFolder(data, vault);
+  await execute({ argv: ["echo", "hi"] });
+  const profiles = fake.spawn.mock.calls.map(([, args]) => args[1]);
+  expect(profiles[0]).not.toContain(vault);
+  expect(profiles[1]).toContain(`(subpath "${vault}")`);
+});
 
 posixCommandTest("runs commands unwrapped off macOS without implying protection", async () => {
   const { root, execute } = await fixture({ platform: "linux" });
