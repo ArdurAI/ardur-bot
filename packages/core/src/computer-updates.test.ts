@@ -67,21 +67,25 @@ describe("computer update presentation", () => {
     expect(store.getSnapshot().updates).toEqual([]);
   });
 });
+const recoverable = ComputerWorkspaceSaveFailureReasonSchema.options.filter(
+  (reason) => reason !== "too-large",
+);
 describe("computerUpdateOffersRecover", () => {
-  it.each(ComputerWorkspaceSaveFailureReasonSchema.options)(
-    "keeps Recover available for the typed %s failure",
-    (failureReason) => {
-      expect(computerUpdateOffersRecover({ status: "failed", failureReason })).toBe(true);
-      expect(computerUpdateOffersRecover({ status: "interrupted", failureReason })).toBe(false);
-      expect(computerUpdateOffersRecover({ status: "running", failureReason })).toBe(false);
-      expect(
-        computerUpdateOffersRecover({
-          status: "failed",
-          failureReason: `${failureReason}:source-not-owned`,
-        }),
-      ).toBe(true);
-    },
-  );
+  it.each(recoverable)("keeps Recover available for the typed %s failure", (failureReason) => {
+    expect(computerUpdateOffersRecover({ status: "failed", failureReason })).toBe(true);
+    expect(computerUpdateOffersRecover({ status: "interrupted", failureReason })).toBe(false);
+    expect(computerUpdateOffersRecover({ status: "running", failureReason })).toBe(false);
+    expect(
+      computerUpdateOffersRecover({
+        status: "failed",
+        failureReason: `${failureReason}:source-not-owned`,
+      }),
+    ).toBe(true);
+  });
+  it("does not offer to replace a working computer when its files are too large to copy", () => {
+    for (const failureReason of ["too-large", "too-large:too-large"])
+      expect(computerUpdateOffersRecover({ status: "failed", failureReason })).toBe(false);
+  });
   it("offers Recover for an ordinary failure, never for one with a missing-engine reason", () => {
     expect(computerUpdateOffersRecover({ status: "failed" })).toBe(true);
     expect(
@@ -111,8 +115,10 @@ describe("computerUpdateAttentionMessage", () => {
   it.each(ComputerWorkspaceSaveFailureReasonSchema.options)(
     "translates %s instead of exposing its token",
     (failureReason) => {
+      const alone = failureReason === "too-large" || failureReason === "destination-unreachable";
+      const sentence = copy.workspaceSave[failureReason] + (alone ? "" : " generic-copy");
       expect(computerUpdateAttentionMessage({ status: "failed", failureReason }, copy)).toBe(
-        copy.workspaceSave[failureReason],
+        sentence,
       );
       expect(computerUpdateAttentionMessage({ status: "interrupted", failureReason }, copy)).toBe(
         copy.interrupted,
@@ -123,7 +129,7 @@ describe("computerUpdateAttentionMessage", () => {
             { status: "failed", failureReason: `${failureReason}:${category}` },
             copy,
           ),
-        ).toBe(copy.workspaceSave[failureReason]);
+        ).toBe(sentence);
       }
     },
   );

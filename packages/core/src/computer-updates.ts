@@ -110,15 +110,16 @@ export function computerUpdateNeedsAttention(update: ComputerUpdate): boolean {
 }
 
 /** A missing-engine failure's sentence already carries the fix, so Recover — which would only
- * hit the same missing engine again — is not offered for it. Typed workspace save failures
- * still offer recovery from the last saved workspace. */
+ * hit the same missing engine again — is not offered for it. A workspace that is too large to copy
+ * leaves a working computer behind, which recovery would replace with an older copy. The other
+ * typed workspace save failures still offer recovery from the last saved workspace. */
 export function computerUpdateOffersRecover(
   update: Pick<ComputerUpdate, "status" | "failureReason">,
 ): boolean {
-  return (
-    update.status === "failed" &&
-    (!update.failureReason || computerWorkspaceSaveFailureReason(update.failureReason) !== null)
-  );
+  if (update.status !== "failed") return false;
+  if (!update.failureReason) return true;
+  const reason = computerWorkspaceSaveFailureReason(update.failureReason);
+  return reason !== null && reason !== "too-large";
 }
 
 /** The sentence to show while a failed or interrupted update waits for the user's decision.
@@ -134,10 +135,14 @@ export function computerUpdateAttentionMessage(
 ): string {
   if (update.status === "interrupted") return copy.interrupted;
   const reason = computerWorkspaceSaveFailureReason(update.failureReason);
-  // A move saved the workspace a moment before; a recovery goes back to an older copy.
-  if (reason === "destination-unreachable" && update.action === "recover")
-    return `${copy.workspaceSave[reason]} ${copy.generic}`;
-  if (reason) return copy.workspaceSave[reason];
+  if (reason) {
+    // Say what recovery costs wherever it is offered, except after a move that had saved the
+    // workspace a moment before.
+    const justSaved = reason === "destination-unreachable" && update.action !== "recover";
+    return computerUpdateOffersRecover(update) && !justSaved
+      ? `${copy.workspaceSave[reason]} ${copy.generic}`
+      : copy.workspaceSave[reason];
+  }
   return update.failureReason ?? copy.generic;
 }
 
