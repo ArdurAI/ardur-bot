@@ -469,6 +469,15 @@ export async function requestPasswordReset(email: string, redirectTo: string): P
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  replacingSession = true;
+  try {
+    await replacePassword(currentPassword, newPassword);
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function replacePassword(currentPassword: string, newPassword: string): Promise<void> {
   const { response, body } = await fetchMobileJson<unknown>(
     `${currentApiBase()}/api/auth/change-password`,
     {
@@ -483,6 +492,13 @@ export async function changePassword(currentPassword: string, newPassword: strin
     {},
   );
   if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not change password")));
+  // The server ended every sign-in, this one too, and answers with a new one.
+  const token = tokenFromAuthResponse(response, body);
+  if (!token) return;
+  await saveSessionToken(token);
+  await resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? "").catch(
+    () => undefined,
+  );
 }
 
 async function fetchMobileJson<T>(
@@ -519,6 +535,15 @@ async function fetchMobileJson<T>(
 }
 
 export async function signOut() {
+  replacingSession = true;
+  try {
+    await endSession();
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function endSession() {
   if (await dispatchClient.loadHome()) {
     await dispatchClient.unpair();
     await clearSessionToken();
@@ -565,6 +590,15 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export async function deleteAccount(password: string) {
+  replacingSession = true;
+  try {
+    await removeAccount(password);
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function removeAccount(password: string) {
   await rpc("notifications/unregisterPush").catch(() => undefined);
   const { response, body } = await fetchMobileJson<unknown>(
     `${currentApiBase()}/api/auth/delete-user`,
@@ -588,6 +622,26 @@ export async function deleteAccount(password: string) {
 
 /** The message came from the server's own response body, not a client-side transport failure. */
 export { RpcServerError } from "./rpc-error";
+
+let onSessionEnded: (() => void) | undefined;
+let endedAuthorization: string | undefined;
+/** While somebody signs out or gets a new sign-in, a refusal of the old one is no news. */
+let replacingSession = false;
+/** Tells once when the server no longer accepts this device's sign-in. */
+export function watchSessionEnd(listener: () => void): () => void {
+  onSessionEnded = listener;
+  return () => {
+    if (onSessionEnded === listener) onSessionEnded = undefined;
+  };
+}
+async function reportSessionEnd(authorization: string | undefined) {
+  if (!authorization || replacingSession || endedAuthorization === authorization) return;
+  // A late answer to an earlier sign-in says nothing about the present one.
+  const current = (await authHeaders()).authorization;
+  if (current !== authorization || replacingSession || endedAuthorization === authorization) return;
+  endedAuthorization = authorization;
+  onSessionEnded?.();
+}
 
 export async function rpc<T>(
   proc: string,
@@ -766,6 +820,22 @@ export async function rpc<T>(
         }
         if (!selectedSpaceId()) await clearStaleSpaceSelection();
         throw throwRpcError();
+      }
+      // A refusal of a request for one Space can be about that Space. Without one it is the sign-in.
+      if (res.status === 401) {
+        const { authorization } = requestHeaders;
+        if (!requestSpaceId) void reportSessionEnd(authorization);
+        else if (options.requestContext && authorization && endedAuthorization !== authorization)
+          void rpc(
+            "spaces/list",
+            {},
+            {
+              requestContext: {
+                apiBase: options.requestContext.apiBase,
+                headers: { authorization },
+              },
+            },
+          ).catch(() => undefined);
       }
       throw throwRpcError();
     }

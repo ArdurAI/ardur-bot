@@ -16,6 +16,7 @@ import {
   resumeLiveNotifications,
 } from "../lib/live-notifications";
 import { native, openDocumentationUrl, useResolvedAppearance } from "../lib/native";
+import { useSessionEndAlert } from "../lib/session-end-alert";
 
 configureForegroundNotifications();
 
@@ -23,6 +24,7 @@ export default function Layout() {
   const { t } = useI18n();
   const [ready, setReady] = useState(false);
   useBoardNotifications(ready);
+  useSessionEndAlert();
   const resolved = useResolvedAppearance();
   const navigationTheme = useMemo(() => {
     const tokens = mobileTokens();
