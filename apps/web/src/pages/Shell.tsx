@@ -173,7 +173,11 @@ import type { FeedbackEdit } from "../components/MessageFeedback";
 import { MessageHoverMetadata } from "../components/MessageHoverMetadata";
 import { PeerMessageReceipt } from "../components/PeerMessageReceipt";
 import { SkillDraftCard } from "../components/teach/SkillDraftCard";
-import { TeachCaptureOverlay } from "../components/teach/TeachCaptureOverlay";
+import {
+  emptyTeachInputQueue,
+  settleTeachInput,
+  TeachCaptureOverlay,
+} from "../components/teach/TeachCaptureOverlay";
 import { TeachComputerOverlayControl } from "../components/teach/TeachComputerOverlay";
 import { TeachRecordingChrome, TeachStopButton } from "../components/teach/TeachRecordingChrome";
 import { readActivityMode, writeActivityMode } from "../lib/activity-mode";
@@ -670,6 +674,7 @@ export function ShellPage({
     }>
   >([]);
   const [teachBusy, setTeachBusy] = useState(false);
+  const teachInputQueue = useRef(emptyTeachInputQueue());
   const [computer, setComputer] = useState<ComputerStatus | null>(null);
   const computerRef = useRef<ComputerStatus | null>(null);
   const threadRefreshEpoch = useRef(0);
@@ -861,6 +866,7 @@ export function ShellPage({
   const [computerOpen, setComputerOpen] = useState(false);
   const [computerBotId, setComputerBotId] = useState<string | undefined>();
   const computerOpenRef = useRef(false);
+  const teachStopRef = useRef<HTMLButtonElement>(null);
   const computerBotIdRef = useRef<string | undefined>(undefined);
   const computerTabRef = useRef<"screen" | "terminal">("screen");
   // Latest panel/tab identity for guards that run before React re-renders.
@@ -2742,13 +2748,18 @@ export function ShellPage({
     if (!recording) return;
     setTeachBusy(true);
     try {
+      setSendError(null);
+      await settleTeachInput(teachInputQueue);
       await rpc.skills.stop({ skillId: recording.id });
-      await refreshThreadRef.current(id);
+      await refreshThreadRef.current(id).catch(() => undefined);
       setComputerOpen(false);
+    } catch (error) {
+      if (activeBotId.current === id)
+        setSendError(actionMessage(error, t`Could not stop teaching. Try again.`));
     } finally {
       setTeachBusy(false);
     }
-  }, [teachBusy, taughtSkills, taughtSkillsBotId]);
+  }, [teachBusy, taughtSkills, taughtSkillsBotId, t]);
   // Transcript and MessageView are memoized; these must stay referentially stable or every
   // Shell state change re-renders the whole transcript.
   const refreshActiveThread = useCallback(async () => {
@@ -3033,7 +3044,11 @@ export function ShellPage({
   useEffect(() => {
     if (!computerOpen) return;
     function onKey(event: KeyboardEvent) {
-      if (event.target instanceof Element && event.target.closest("[data-terminal-root]")) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-terminal-root], [data-teach-capture]")
+      )
+        return;
       if (event.key === "Escape") setComputerOpen(false);
     }
     window.addEventListener("keydown", onKey);
@@ -5385,7 +5400,7 @@ export function ShellPage({
                   </Button>
                 ) : null}
                 {recordingSkill ? (
-                  <TeachStopButton busy={teachBusy} onStop={stopTeaching} />
+                  <TeachStopButton ref={teachStopRef} busy={teachBusy} onStop={stopTeaching} />
                 ) : hasControl ? (
                   <ComputerReleaseActions
                     takeoverRequested={Boolean(computer?.takeoverRequested)}
@@ -5453,6 +5468,8 @@ export function ShellPage({
                   <>
                     <iframe
                       title={t`Bot screen`}
+                      // Keys typed inside the screen would not be recorded.
+                      tabIndex={recordingSkill ? -1 : undefined}
                       src={embeddedScreenUrl}
                       sandbox={screenIframeSandbox(embeddedScreenUrl)}
                       className="h-full w-full border-0 bg-black"
@@ -5468,6 +5485,9 @@ export function ShellPage({
                         enabled={Boolean(recordingSkill)}
                         screenWidth={computer?.screenWidth}
                         screenHeight={computer?.screenHeight}
+                        inputQueueRef={teachInputQueue}
+                        label={t`Bot screen`}
+                        onLeave={() => teachStopRef.current?.focus()}
                       />
                     ) : null}
                   </>
