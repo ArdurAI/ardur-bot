@@ -178,7 +178,8 @@ request numbers are in brackets.
   "Take control" is offered only when there is something to control (#550).
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
 - The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
-  a Mac, Command+W closes the window (#553).
+  a Mac, Command+W closes the window, and a window closed in full screen leaves full screen first
+  (#553).
 - The menu of the Mac menu bar icon and the Dock no longer says "Host service: Not running" in an
   app that never uses that service (#554).
 - Settings says "Needs sign-in on this computer" when the command-line tool of GitLab, AWS, Azure or
@@ -287,7 +288,7 @@ request numbers are in brackets.
   `mcp.servers.permissions` must now send `revision` (#498).
 - Bots that work on your own computer can no longer read or change the folder you chose for memory,
   memory kept through Git, or notes that were set aside. On macOS this holds for commands and file
-  tools, on Linux and Windows for file tools (#549).
+  tools, on Linux and Windows for file tools. "Reset local data" keeps this protection (#549).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
