@@ -790,7 +790,7 @@ describe("HermesRuntime M0 ACP seam", () => {
           model: { ...base.model, maxTokens: 1_024, contextWindow: 32_768 },
         }),
       ),
-    ).rejects.toThrow("The recorded Hermes limits are missing or invalid. Change the pin.");
+    ).rejects.toThrow("The recorded Hermes limits are missing or invalid. Change the model.");
     expect(launch).not.toHaveBeenCalled();
   });
   it("passes snapshot limits to the pinned launcher through a synthetic turn", async () => {

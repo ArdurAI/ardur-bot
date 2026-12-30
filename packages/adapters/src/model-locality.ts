@@ -73,7 +73,7 @@ export async function enforceDelegationDestination(
       runtimePinProblem(
         snapshot.pin,
         "locality-denied",
-        "This destination changed or is outside the requester policy; review the pin before delegating again.",
+        "This destination changed or is outside the requester policy; check the model before delegating again.",
       ),
     );
   return Math.max(1, row.reservedTokens - row.usedTokens);

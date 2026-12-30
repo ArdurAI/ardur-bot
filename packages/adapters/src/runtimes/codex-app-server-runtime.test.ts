@@ -724,7 +724,7 @@ describe("Codex app-server protocol", () => {
       problem: {
         code: "runtime-unavailable",
         reason:
-          "Codex already has an ardur-read permission profile configured — remove it or change the pin.",
+          "Codex already has an ardur-read permission profile configured — remove it or change the model.",
       },
     });
     expect(f.messages.some((event) => event.method === "thread/start")).toBe(false);
@@ -743,7 +743,7 @@ describe("Codex app-server protocol", () => {
       await expect(f.collect()).rejects.toMatchObject({
         problem: {
           code: "runtime-unavailable",
-          reason: "Codex cannot enforce the requested sandbox — change the pin.",
+          reason: "Codex cannot enforce the requested sandbox — change the model.",
         },
       });
       expect(f.messages.some((event) => event.method === "turn/start")).toBe(false);
@@ -875,7 +875,7 @@ it("does not start a comparison when the native skill inventory cannot be isolat
   await expect(f.collect()).rejects.toMatchObject({
     problem: {
       code: "runtime-unavailable",
-      reason: "Codex could not isolate saved skills — retry or change the pin.",
+      reason: "Codex could not isolate saved skills — retry or change the model.",
     },
   });
   expect(f.messages.some((message) => message.method === "thread/start")).toBe(false);
@@ -966,7 +966,7 @@ describe("Codex availability", () => {
         problem: {
           code: "runtime-unavailable",
           reason:
-            "Codex uses its own ChatGPT sign-in. Remove the pinned connection or change the runtime.",
+            "Codex uses its own ChatGPT sign-in. Remove the chosen connection or change the runtime.",
         },
       });
       expect(f.spawn).not.toHaveBeenCalled();
@@ -1231,7 +1231,7 @@ describe("instruction file grants", () => {
       problem: {
         code: "runtime-unavailable",
         reason:
-          "Codex could not start a session in this bot's folder — change the bot's computer or the pin.",
+          "Codex could not start a session in this bot's folder — change the bot's computer or the model.",
       },
     });
     expect(closed.spawn).not.toHaveBeenCalled();
@@ -1241,7 +1241,7 @@ describe("instruction file grants", () => {
       problem: {
         code: "runtime-unavailable",
         reason:
-          "Codex could not start a session in this bot's folder \u2014 change the bot's computer or the pin.",
+          "Codex could not start a session in this bot's folder \u2014 change the bot's computer or the model.",
       },
     };
     const planted = async () => {
@@ -1302,7 +1302,7 @@ describe("instruction file grants", () => {
         problem: {
           code: "runtime-unavailable",
           reason:
-            "Codex could not start a session in this bot's folder \u2014 change the bot's computer or the pin.",
+            "Codex could not start a session in this bot's folder \u2014 change the bot's computer or the model.",
         },
       });
       expect(f.spawn).not.toHaveBeenCalled();

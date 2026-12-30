@@ -403,7 +403,7 @@ describe("proposal-only learning review", () => {
       runtimePinProblem(
         pin,
         "pin-credential-missing",
-        "The pinned connection is missing or disconnected.",
+        "The chosen connection is missing or disconnected.",
       ),
     );
     await reviewLearning(f.deps, await f.payload());
@@ -467,7 +467,7 @@ describe("proposal-only learning review", () => {
         runtimePinProblem(
           pin,
           "pin-credential-missing",
-          "The pinned connection is missing or disconnected.",
+          "The chosen connection is missing or disconnected.",
         ),
       );
     await reviewLearning(f.deps, await f.payload());

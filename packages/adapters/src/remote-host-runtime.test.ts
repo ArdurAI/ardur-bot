@@ -551,7 +551,7 @@ describe("worker-owned remote runtime callbacks", () => {
       health: vi.fn(async () => ({ platform: "linux", roots: [], load: 0 })),
     } as unknown as HostClient;
     const remote = new RemoteHostRuntime(client, "hermes", broker);
-    await expect(collect(remote.run(request()))).rejects.toThrow("pinned provider relay");
+    await expect(collect(remote.run(request()))).rejects.toThrow("relay for the chosen provider");
     expect(broker).not.toHaveBeenCalled();
   });
   it.each(["health", "broker"] as const)(

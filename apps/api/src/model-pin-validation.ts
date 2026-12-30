@@ -92,7 +92,7 @@ export async function normalizeModelPinUpdate(
     if (input.modelCredentialId && input.modelCredentialId !== `native:${runtimeKind}`)
       throw new ORPCError("BAD_REQUEST", {
         message:
-          "Native runtimes use their own sign-in. Remove the pinned connection or change the runtime.",
+          "Native runtimes use their own sign-in. Remove the chosen connection or change the runtime.",
       });
     const effort = input.thinkingLevel === undefined ? existing.thinkingLevel : input.thinkingLevel;
     if (provider !== nativeProvider || !modelId || (runtimeKind !== "antigravity" && !effort))
@@ -252,7 +252,7 @@ export async function normalizeModelPinUpdate(
       where: { id: credential.secretId, userId: actor.userId, spaceId: null },
     });
     if (!secret)
-      throw new ORPCError("BAD_REQUEST", { message: "The pinned connection secret is missing." });
+      throw new ORPCError("BAD_REQUEST", { message: "The chosen connection secret is missing." });
     const plaintext = deps.secrets.load(secret.ciphertext, secret.id);
     const signIn =
       (provider === "anthropic" && isSerializedModelCredential(plaintext)) ||

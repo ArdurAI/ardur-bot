@@ -313,7 +313,7 @@ describe("Claude subprocess lifecycle", () => {
   it("still ends the process when persisting a mismatch fails", async () => {
     const f = fixture(0, false, { effort: "high", result: { effort: "low" } });
     f.info.mockImplementation(async (info) => {
-      if (info.effortAttestationReason === "This runtime cannot attest the pinned effort.")
+      if (info.effortAttestationReason === "This runtime cannot confirm the chosen thinking level.")
         throw new Error("private persistence detail");
     });
     await expect(f.run()).rejects.toMatchObject({ problem: { code: "runtime-unavailable" } });

@@ -69,7 +69,7 @@ export class RemoteHostRuntime implements AgentRuntime {
       abort.signal.throwIfAborted();
       if (this.kind === "hermes") {
         if (!this.brokerForTurn || health?.capabilities?.providerRelay !== 1 || !health.generation)
-          throw new Error("This host cannot run the pinned provider relay.");
+          throw new Error("This host cannot run the relay for the chosen provider.");
       }
       const capturedPin = request.model.runtimePin as
         | (NonNullable<AgentRunRequest["model"]["runtimePin"]> & {
