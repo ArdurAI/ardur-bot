@@ -2,10 +2,10 @@ import type { Bot } from "@ardurbot/contracts";
 import {
   BotAvatar,
   Command,
+  CommandField,
   CommandGroup,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Info, Lock, Plus, Users } from "lucide-react";
@@ -52,55 +52,49 @@ export function BotCreatePicker({
 }) {
   const { t } = useLingui();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState("create-new-bot");
+  const searching = Boolean(query.trim());
   const matched = useMemo(() => matchingBots(bots, query), [bots, query]);
-  const showCreate = matchesCreateBot(query);
-  const search = (next: string) => {
-    setQuery(next);
-    // Enter opens the first match.
-    const first = next.trim() ? matchingBots(bots, next)[0]?.id : undefined;
-    setSelected(first ?? "create-new-bot");
-  };
+  const createBot = matchesCreateBot(query) ? (
+    <CommandItem
+      value="create-new-bot"
+      data-testid="create-new-bot"
+      onSelect={() => onCreateBot()}
+      className="gap-2"
+    >
+      <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+      <Trans>Create new Bot</Trans>
+    </CommandItem>
+  ) : null;
 
   return (
     // The search field is inside the list component, so the arrow keys and Enter work from it.
     <Command
       shouldFilter={false}
-      value={selected}
-      onValueChange={setSelected}
+      label={t`Search`}
       data-testid="bot-create-picker"
       className="w-[min(320px,calc(100vw-2rem))] rounded-none! border-0 bg-transparent p-0"
     >
-      <label className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <span className="shrink-0 text-[13px] text-muted-foreground">
           <Trans>To:</Trans>
         </span>
-        <input
+        <CommandField
           ref={focusWithKeyboard}
           value={query}
-          onChange={(event) => search(event.target.value)}
+          onValueChange={setQuery}
           placeholder={t`Search`}
           aria-label={t`Search`}
           className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
         />
-      </label>
+      </div>
       <CommandList className="max-h-none p-1">
         <CommandGroup>
-          {showCreate ? (
-            <CommandItem
-              value="create-new-bot"
-              data-testid="create-new-bot"
-              onSelect={() => onCreateBot()}
-              className="gap-2"
-            >
-              <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
-              <Trans>Create new Bot</Trans>
-            </CommandItem>
-          ) : null}
+          {/* While searching the matches come first, so Enter opens the first one. */}
+          {searching ? null : createBot}
           {/* Only the bots scroll, so the entries below them never drop out of sight. The height
                 ends in the middle of a row to show that there is more. */}
           <div data-testid="picker-bots" className="max-h-[min(14rem,35dvh)] overflow-y-auto">
-            {query.trim() && matched.length === 0 ? (
+            {searching && matched.length === 0 ? (
               <p role="status" className="px-2 py-1.5 text-[13px] text-muted-foreground">
                 <Trans>No bots match</Trans>
               </p>
@@ -124,8 +118,9 @@ export function BotCreatePicker({
               </CommandItem>
             ))}
           </div>
+          {searching ? createBot : null}
         </CommandGroup>
-        <CommandSeparator />
+        <div aria-hidden="true" className="-mx-1 h-px bg-border" />
         <CommandGroup>
           <CommandItem
             value="create-group"

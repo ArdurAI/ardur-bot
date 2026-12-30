@@ -85,6 +85,9 @@ it("starts in the search field, where the arrow keys and Enter choose an entry",
   expect(document.activeElement).toBe(input);
   await press(input, "ArrowDown");
   await press(input, "ArrowDown");
+  // A screen reader follows the active entry through this link.
+  const active = document.getElementById(input.getAttribute("aria-activedescendant") ?? "");
+  expect(active?.textContent).toContain("Bob");
   await press(input, "Enter");
   expect(onOpenBot).toHaveBeenCalledExactlyOnceWith("Bob");
   await press(input, "End");
@@ -96,13 +99,17 @@ it("opens the bot that was searched for, and says when there is none", async () 
   const input = await show();
   await type(input, "bob");
   await press(input, "Enter");
-  expect(onOpenBot).toHaveBeenCalledExactlyOnceWith("Bob");
+  expect(onOpenBot).toHaveBeenLastCalledWith("Bob");
   expect(container.textContent).not.toContain("No bots match");
+  await type(input, "a");
+  await press(input, "Enter");
+  expect(onOpenBot).toHaveBeenLastCalledWith("Ada");
   await type(input, "zzz");
   expect(container.querySelector('[role="status"]')?.textContent).toBe("No bots match");
 });
 
 it("leaves the keyboard of a touch screen closed", async () => {
   finePointer = false;
-  expect(document.activeElement).not.toBe(await show());
+  const input = await show();
+  expect(document.activeElement).not.toBe(input);
 });
