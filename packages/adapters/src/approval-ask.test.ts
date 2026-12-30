@@ -456,6 +456,14 @@ describe("what the card asks", () => {
     expect(text("shell", {}, { requester: long })).toContain(`“${"A".repeat(39)}\u{10400}…”`);
   });
 
+  it("says that a routine from an outside request later runs without asking", () => {
+    const requester = { kind: "event" as const };
+    expect(text("schedule_create", {}, { requester })).toBe(
+      "An event from outside this chat started this. Create this routine? It can run by itself later without asking you again.",
+    );
+    expect(text("schedule_create", {})).toBe("Create this routine?");
+  });
+
   it("hides a known secret in a name from the arguments before it shortens the name", () => {
     const secret = `tea.${"k".repeat(90)}`;
     for (const [tool, args] of [
@@ -482,6 +490,9 @@ describe("what the card asks", () => {
     const space = buildApprovalAskBlock("effect", "create_space", { name: "Support" }, []);
     expect(approvalNotice(space, false)).toBe("Create space “Support”?");
     expect(approvalNotice(space, true)).toBe("Run this command?");
+    expect(approvalNotice(space, true, { kind: "agent", name: "Mia" })).toBe(
+      "Another person's bot, “Mia”, asked for this. Run this command?",
+    );
   });
 });
 

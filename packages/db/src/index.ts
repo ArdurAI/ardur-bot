@@ -31,6 +31,7 @@ export * from "./messaging.js";
 export * from "./messaging-routes.js";
 export * from "./model-credentials.js";
 export * from "./newest-per-bot.js";
+export * from "./outside-source.js";
 export * from "./preferences.js";
 export * from "./protected-locations.js";
 export * from "./quiet-history.js";

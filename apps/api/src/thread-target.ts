@@ -624,6 +624,7 @@ function headlineRun<
     id: string;
     status: string;
     trigger: string;
+    outsideSource: unknown;
     sourceMessage?: { blocks: unknown } | null;
   },
   B extends { id: string; status: string },
@@ -932,6 +933,7 @@ export async function sendThreadMessage(
             taskId: true,
             status: true,
             trigger: true,
+            outsideSource: true,
             sourceMessage: { select: { blocks: true } },
           },
           orderBy: { createdAt: "asc" },
@@ -1298,6 +1300,7 @@ export async function sendThreadMessage(
           botId: true,
           status: true,
           trigger: true,
+          outsideSource: true,
           sourceMessage: { select: { blocks: true } },
           goalId: true,
           delegationRootTaskId: true,

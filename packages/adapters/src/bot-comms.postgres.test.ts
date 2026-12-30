@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { JobPublisher } from "@ardurbot/adapter-kit";
+import type { MessageBlock } from "@ardurbot/contracts";
 import { ALL_DEVICE_SCOPES, TaskCardSchema } from "@ardurbot/contracts";
-import { botMessageReceiptKind, buildBotMessageWakePrompt, peerPairKey } from "@ardurbot/core";
+import {
+  botMessageReceiptKind,
+  buildBotMessageWakePrompt,
+  outsideSource,
+  peerPairKey,
+} from "@ardurbot/core";
 import { peerEffectArgsDigest } from "@ardurbot/core/node/peer-effect-digest";
 import {
   acceptDelegation,
@@ -25,6 +31,7 @@ import {
   finalizeRun,
   getBotCommunicationPolicy,
   goalBotAuthorityFingerprint,
+  inheritedOutsideSource,
   listBotCommunicationDeliveries,
   loadBotPresence,
   lockPeerTrafficPolicy,
@@ -957,6 +964,87 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     expect(JSON.stringify(summary.blocks)).toContain("The kettle is on.");
   });
 
+  it("keeps the source of an outside request when one bot passes it to another", async () => {
+    const f = await fixture();
+    const pin = {
+      runtimeKind: "pi" as const,
+      provider: "scripted",
+      modelId: "scripted",
+      effort: "off",
+      credentialId: "scripted",
+      revision: 0,
+    };
+    const deps = {
+      ...f.deps,
+      resolveDelegationPin: async () =>
+        ({
+          kind: "resolved",
+          pin,
+          provider: "scripted",
+          id: "scripted",
+          thinkingLevel: "off",
+        }) as never,
+    };
+    const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: f.coordinator.id } });
+    const passOn = async (trigger: string, block?: MessageBlock) => {
+      const source = block
+        ? await createThreadMessage(prisma, { threadId: thread.id, role: "user", blocks: [block] })
+        : null;
+      const task = await prisma.task.create({
+        data: {
+          spaceId,
+          userId,
+          botId: f.coordinator.id,
+          threadId: thread.id,
+          prompt: "Pass this on",
+          status: "running",
+        },
+      });
+      const run = await prisma.run.create({
+        data: {
+          spaceId,
+          userId,
+          botId: f.coordinator.id,
+          threadId: thread.id,
+          taskId: task.id,
+          status: "running",
+          trigger,
+          sourceMessageId: source?.id,
+          runtimePin: pin,
+        },
+      });
+      const sent = await messageBot(deps, run, f.coordinator, {
+        bot_id: f.worker.id,
+        message: `Boil the kettle for ${run.id}`,
+        deliveryKey: run.id,
+      });
+      if (!sent.ok || !sent.runId) throw new Error(JSON.stringify(sent));
+      return prisma.run.findUniqueOrThrow({
+        where: { id: sent.runId },
+        include: { sourceMessage: { select: { blocks: true } } },
+      });
+    };
+    const text = "Boil the kettle";
+    const fromMia: MessageBlock = {
+      kind: "bot_message_received",
+      fromBotId: "mia",
+      fromBotName: "Mia",
+      fromAnotherPerson: true,
+      text,
+    };
+
+    const asked = await passOn("bot_message", fromMia);
+    expect(outsideSource(asked)).toEqual({ kind: "agent", name: "Mia" });
+    expect(outsideSource(await passOn("webhook"))).toEqual({ kind: "event" });
+    expect(outsideSource(await passOn("user", { kind: "text", text }))).toBeUndefined();
+
+    // Any later run on the way keeps it too, also when an own request came along.
+    const own = await passOn("user", { kind: "text", text });
+    expect(
+      await prisma.$transaction((tx) => inheritedOutsideSource(tx, [own.id, asked.id])),
+    ).toEqual({ outsideSource: { kind: "agent", name: "Mia" } });
+  });
+
   it("defers a full inbox without rolling back the worker result", async () => {
     const f = await fixture();
     const extraIds = Array.from({ length: 20 }, () => randomUUID());
@@ -1609,6 +1697,31 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     });
     expect(steering).toHaveLength(1);
     expect(steering[0]?.text).toContain("The fixture is complete.");
+  });
+
+  it("does not put a reply to an outside request into a turn that would not ask", async () => {
+    const f = await fixture("compatible");
+    await prisma.run.update({
+      where: { id: f.workerRun.id },
+      data: { outsideSource: { kind: "agent", name: "Mia" } },
+    });
+    const result = await replyToBotDelivery(f.deps, f.workerRun, f.worker, {
+      inReplyToDeliveryId: f.parent.id,
+      message: "The fixture is complete.",
+      intent: "result",
+      deliveryKey: `outside-${f.parent.id}`,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(await prisma.steeringMessage.count({ where: { runId: f.activeRun!.id } })).toBe(0);
+    const wake = await prisma.botMessageWake.findFirstOrThrow({
+      where: { rootTaskId: f.rootTask.id },
+    });
+    expect(wake.runId).toBeNull();
+    await prisma.run.update({ where: { id: f.activeRun!.id }, data: { status: "completed" } });
+    const { runId } = await dispatchBotMessageWake(prisma, wake.id);
+    expect(await prisma.run.findUniqueOrThrow({ where: { id: runId! } })).toMatchObject({
+      outsideSource: { kind: "agent", name: "Mia" },
+    });
   });
 
   it("marks an idle delivery Read only for its owning run and fresh lease", async () => {

@@ -1,5 +1,6 @@
 import type { HostCommandApproval, MessageBlock } from "@ardurbot/contracts";
 import { looksLikeChatSecret } from "@ardurbot/contracts";
+import type { OutsideSource } from "@ardurbot/core";
 import { humanizeToolName, integrationToolKind, redactSecrets } from "@ardurbot/core";
 import { shellQuote } from "@ardurbot/core/node/desktop-runtime";
 
@@ -105,7 +106,10 @@ export function buildApprovalAskBlock(
     preview?.question ??
     (options?.integration
       ? describeIntegrationAction(options.integration, args)
-      : approvalQuestion(toolName, args, hidden));
+      : approvalQuestion(toolName, args, hidden) +
+        (requester && toolName === "schedule_create"
+          ? " It can run by itself later without asking you again."
+          : ""));
   const head = [
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
@@ -640,8 +644,16 @@ const APPROVAL_QUESTIONS: Record<string, string> = {
 };
 
 /** The question of a card, for a place that must not show the command itself. */
-export function approvalNotice(card: Extract<MessageBlock, { kind: "ask" }>, command: boolean) {
-  return command ? approvalQuestion("shell") : card.text;
+export function approvalNotice(
+  card: Extract<MessageBlock, { kind: "ask" }>,
+  command: boolean,
+  requester?: ApprovalRequester,
+  secrets: string[] = [],
+) {
+  // Every other card already names the requester in its text.
+  if (!command) return card.text;
+  const question = approvalQuestion("shell");
+  return requester ? `${requesterLine(requester, secrets)} ${question}` : question;
 }
 
 /**
@@ -684,7 +696,7 @@ export function approvalQuestion(
 }
 
 /** Who started the run, when it was not the owner. */
-export type ApprovalRequester = { kind: "event" } | { kind: "agent"; name: string };
+export type ApprovalRequester = OutsideSource;
 
 function requesterLine(requester: ApprovalRequester, secrets: string[]): string {
   if (requester.kind === "event") return "An event from outside this chat started this.";

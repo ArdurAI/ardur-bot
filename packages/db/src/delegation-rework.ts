@@ -8,6 +8,7 @@ import {
   lockDelegationRoot,
 } from "./delegation.js";
 import { inheritedRemoteOrigin } from "./dispatch.js";
+import { inheritedOutsideSource } from "./outside-source.js";
 import { appendTaskEvent } from "./task-cards.js";
 
 /** Rework keeps identity, authority and the pin; only the reservation and hop advance. */
@@ -82,6 +83,7 @@ export async function rejectDelegation(
     data: {
       ...scope,
       ...(await inheritedRemoteOrigin(tx, old.id)),
+      ...(await inheritedOutsideSource(tx, [old.id])),
       botId: row.actingBotId,
       threadId,
       taskId: task.id,

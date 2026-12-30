@@ -578,7 +578,11 @@ export async function sendUserMessage(
       const joinsBusyRun =
         createRun &&
         !input.allowParallelRun &&
-        !startedOutside({ trigger: input.trigger, sourceMessage: { blocks: input.blocks } });
+        !startedOutside({
+          trigger: input.trigger,
+          outsideSource: null,
+          sourceMessage: { blocks: input.blocks },
+        });
       const busy = joinsBusyRun ? await findRunToJoin(tx, input) : null;
       let task = null;
       let run = null;
@@ -705,6 +709,7 @@ export async function claimSteering(
         id: true,
         spaceId: true,
         trigger: true,
+        outsideSource: true,
         delegationId: true,
         sourceMessage: { select: { blocks: true } },
       },
@@ -2233,6 +2238,7 @@ async function createSteeringContinuation(
       id: true,
       delegationId: true,
       trigger: true,
+      outsideSource: true,
       sourceMessage: { select: { blocks: true } },
     },
   });
@@ -2312,6 +2318,7 @@ export async function findRunToJoin(
       delegationId: true,
       status: true,
       trigger: true,
+      outsideSource: true,
       sourceMessage: { select: { blocks: true } },
     },
     orderBy: { createdAt: "asc" },

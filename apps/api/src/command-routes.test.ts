@@ -156,6 +156,20 @@ describe("command routes", () => {
     expect(f.created[0]).toMatchObject({ commandReplayId: "command-1", trigger: "webhook" });
     expect(f.enqueue).toHaveBeenCalledTimes(2);
   });
+  it("keeps who outside asked for the work when a command runs again", async () => {
+    const f = fixture();
+    f.run.trigger = "follow_up";
+    const reference = { runId: "run-1", commandId: "command-1" };
+    await f.routes.rerun(actor, reference);
+    expect(f.created[0]?.outsideSource).toBeUndefined();
+    Object.assign(f.run, {
+      sourceMessage: {
+        blocks: [{ kind: "bot_message_received", fromAnotherPerson: true, fromBotName: "Mia" }],
+      },
+    });
+    await f.routes.rerun(actor, reference);
+    expect(f.created[1]).toMatchObject({ outsideSource: { kind: "agent", name: "Mia" } });
+  });
   it("shows superseded and expired attempts as incomplete on authenticated links", async () => {
     const f = fixture();
     f.run.status = "running";
