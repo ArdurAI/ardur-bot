@@ -5,6 +5,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DashboardAccountArea } from "./DashboardAccountArea";
+import { useAccountMenu } from "./use-account-menu";
 
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
@@ -23,35 +24,44 @@ vi.mock("@ardurbot/ui-web", () => ({
 }));
 
 const signOut = vi.fn<() => Promise<void>>();
+const showDashboard = vi.fn();
 let node: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let closeMenu: () => void;
+let openOther: () => void;
+let toggleMenu: (open: boolean) => void;
 
-function Area() {
-  const [open, setOpen] = useState(true);
-  closeMenu = () => setOpen(false);
+function Page() {
+  const [dashboard, setDashboard] = useState(true);
+  const menu = useAccountMenu(signOut, () => {
+    showDashboard();
+    setDashboard(true);
+  });
+  openOther = () => setDashboard(false);
+  toggleMenu = menu.onMenuOpenChange;
+  if (!dashboard) return <p>Another page</p>;
   return (
     <DashboardAccountArea
       name="Test Owner"
-      menuOpen={open}
-      onMenuOpenChange={setOpen}
+      {...menu}
       onSettings={vi.fn()}
       onIntegrations={vi.fn()}
       onUsage={vi.fn()}
-      onSignOut={signOut}
     />
   );
 }
+const message = () => node.querySelector('[role="alert"]')?.textContent;
 const button = (label: string) =>
   [...node.querySelectorAll("button")].find((entry) => entry.textContent === label);
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   signOut.mockReset();
+  showDashboard.mockReset();
   node = document.createElement("div");
   document.body.append(node);
   root = createRoot(node);
-  await act(async () => root.render(<Area />));
+  await act(async () => root.render(<Page />));
+  await act(async () => toggleMenu(true));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -59,7 +69,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("shows that logging out is running and says when it failed", async () => {
+function signOutLater() {
   let fail = (_error: Error) => {};
   signOut.mockImplementationOnce(
     () =>
@@ -67,19 +77,38 @@ it("shows that logging out is running and says when it failed", async () => {
         fail = reject;
       }),
   );
+  return () => fail(new Error("offline"));
+}
+const stillSignedIn = "You are still signed in. Check the connection and try again.";
+
+it("shows that logging out is running and says when it failed", async () => {
+  const fail = signOutLater();
   await act(async () => button("Log out")!.click());
   expect(button("Logging out…")!.disabled).toBe(true);
-  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(message()).toBeUndefined();
 
-  await act(async () => closeMenu());
+  await act(async () => toggleMenu(false));
   expect(node.querySelector('[role="menu"]')).toBeNull();
-  await act(async () => fail(new Error("offline")));
-  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
-    "You are still signed in. Check the connection and try again.",
-  );
+  await act(async () => fail());
+  expect(message()).toBe(stillSignedIn);
 
   signOut.mockResolvedValueOnce();
   await act(async () => button("Log out")!.click());
   expect(signOut).toHaveBeenCalledTimes(2);
-  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(message()).toBeUndefined();
+});
+
+it("comes back to say that it failed after another page was opened", async () => {
+  const fail = signOutLater();
+  await act(async () => button("Log out")!.click());
+  await act(async () => openOther());
+  expect(node.textContent).toBe("Another page");
+  await act(async () => fail());
+  expect(showDashboard).toHaveBeenCalledOnce();
+  expect(message()).toBe(stillSignedIn);
+
+  // An old message is not shown again later.
+  await act(async () => toggleMenu(false));
+  await act(async () => toggleMenu(true));
+  expect(message()).toBeUndefined();
 });

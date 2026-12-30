@@ -71,7 +71,8 @@ it("opens Settings from its persistent entry or the platform shortcut and cleans
         onSettings={open}
         onIntegrations={() => undefined}
         onUsage={() => undefined}
-        onSignOut={async () => undefined}
+        logOutState="idle"
+        onLogOut={() => undefined}
       />
     );
   }

@@ -8,6 +8,7 @@ import { Link, useLocation } from "react-router-dom";
 import { DashboardAccountArea } from "./DashboardAccountArea";
 import type { DashboardPanel, PanelActions } from "./panels";
 import { useDashboardPanels } from "./panels";
+import type { LogOutState } from "./use-account-menu";
 
 type Cached = { data: unknown; at: number };
 let cacheScope = "";
@@ -33,7 +34,8 @@ export function DashboardPage({
     menuOpen: boolean;
     onMenuOpenChange: (open: boolean) => void;
     onUsage: () => void;
-    onSignOut: () => Promise<void>;
+    logOutState: LogOutState;
+    onLogOut: () => void;
   };
 } & Pick<PanelActions, "openSettings">) {
   const [learningOpen, setLearningOpen] = useState(false);
@@ -92,7 +94,8 @@ export function DashboardPage({
             onSettings={() => actions.openSettings("general")}
             onIntegrations={() => actions.openSettings("integrations")}
             onUsage={account.onUsage}
-            onSignOut={account.onSignOut}
+            logOutState={account.logOutState}
+            onLogOut={account.onLogOut}
           />
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-2">
             {panels.map((panel) =>
