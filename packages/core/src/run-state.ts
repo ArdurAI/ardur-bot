@@ -1,4 +1,4 @@
-import type { RunStatus } from "@ardurbot/contracts";
+import type { MessageBlock, RunStatus } from "@ardurbot/contracts";
 
 export const ACTIVE_RUN_STATUSES = [
   "queued",
@@ -34,14 +34,32 @@ export function isActive(status: RunStatus): boolean {
   return (ACTIVE_RUN_STATUSES as readonly RunStatus[]).includes(status);
 }
 
-/** The runs a person's message is about: a webhook's run is other work, unless it is the only one. */
-export function ownRuns<T extends { trigger: string }>(runs: readonly T[]): readonly T[] {
-  const own = runs.filter((run) => run.trigger !== "webhook");
-  return own.length ? own : runs;
+type RunSource = { trigger: string; sourceMessage?: { blocks: unknown } | null };
+
+/** Whether a run answers something from outside: a webhook, a group chat or another person's bot. */
+export function startedOutside(run: RunSource): boolean {
+  if (run.trigger === "webhook") return true;
+  const blocks = run.sourceMessage?.blocks;
+  return (
+    Array.isArray(blocks) &&
+    (blocks as MessageBlock[]).some(
+      (block) =>
+        block.kind === "channel_message" ||
+        (block.kind === "bot_message_received" && block.fromAnotherPerson === true),
+    )
+  );
 }
 
-/** The run a person's message joins, from a bot's active runs, oldest first. */
-export function runToJoin<T extends { status: string; trigger: string }>(
+/**
+ * The runs that what the owner writes may join or answer. A run from outside is other work: its
+ * card must not hold up the owner, and the owner's words must not end up in its answer.
+ */
+export function ownRuns<T extends RunSource>(runs: readonly T[]): T[] {
+  return runs.filter((run) => !startedOutside(run));
+}
+
+/** The run the owner's message joins, from a bot's active runs, oldest first. */
+export function runToJoin<T extends RunSource & { status: string }>(
   runs: readonly T[],
 ): T | undefined {
   const own = ownRuns(runs);

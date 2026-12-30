@@ -895,14 +895,20 @@ export async function sendThreadMessage(
             botId: target.botId,
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
-          select: { id: true, taskId: true, status: true, trigger: true },
+          select: {
+            id: true,
+            taskId: true,
+            status: true,
+            trigger: true,
+            sourceMessage: { select: { blocks: true } },
+          },
           orderBy: { createdAt: "asc" },
         });
         if (input.board && activeRuns.length)
           throw new ORPCError("CONFLICT", {
             message: "This bot is already working. Try again when it finishes.",
           });
-        // A typed answer is for the owner's own work, not for the card of a webhook's run.
+        // A typed answer is for the owner's own work, not for the card of a run from outside.
         const steerableRuns = ownRuns(activeRuns);
         const waitingRuns = steerableRuns.filter((run) => run.status === "waiting_input");
         if (waitingRuns.length) {
@@ -1256,6 +1262,7 @@ export async function sendThreadMessage(
           botId: true,
           status: true,
           trigger: true,
+          sourceMessage: { select: { blocks: true } },
           goalId: true,
           delegationRootTaskId: true,
         },
@@ -1299,10 +1306,7 @@ export async function sendThreadMessage(
       });
       const activeByBotId = new Map<string, (typeof activeRuns)[number]>();
       const answeredByBotId = new Map<string, Array<(typeof activeRuns)[number]>>();
-      const steerableRuns = targetBotIds.flatMap((botId) =>
-        ownRuns(routableRuns.filter((run) => run.botId === botId)),
-      );
-      for (const run of steerableRuns) {
+      for (const run of ownRuns(routableRuns)) {
         if (run.status === "waiting_input") {
           const answerText = input.text?.trim();
           if (!answerText) {

@@ -33,6 +33,7 @@ import {
   runToJoin,
   StepDeadlineExceeded,
   sanitizeJsonValue,
+  startedOutside,
 } from "@ardurbot/core";
 import { classifyPeerEffectBinding } from "@ardurbot/core/node/peer-effect-digest";
 import { getLogger } from "@ardurbot/logging";
@@ -570,9 +571,13 @@ export async function sendUserMessage(
         clientNonce: input.clientNonce,
       });
       const createRun = input.createRun !== false;
-      // A webhook never joins a run in progress: what may run without asking depends on what
-      // started a run, and a routine's history shows only runs of its own.
-      const joinsBusyRun = createRun && !input.allowParallelRun && input.trigger !== "webhook";
+      // A webhook or a group chat never joins a run in progress: what may run without asking, and
+      // where the answer goes, depends on what started a run. A routine's history also shows only
+      // runs of its own.
+      const joinsBusyRun =
+        createRun &&
+        !input.allowParallelRun &&
+        !startedOutside({ trigger: input.trigger, sourceMessage: { blocks: input.blocks } });
       const busy = joinsBusyRun ? await findRunToJoin(tx, input) : null;
       let task = null;
       let run = null;
@@ -707,9 +712,9 @@ export async function claimSteering(
       where: {
         botId: input.botId,
         id: input.seenIds.length ? { notIn: input.seenIds } : undefined,
-        // A webhook run answers its event. What the owner wrote too late for the run before it
-        // gets a follow-up of its own.
-        OR: [...(run.trigger === "webhook" ? [] : [{ runId: null }]), { runId: input.runId }],
+        // A run from outside answers what started it. What the owner wrote too late for the run
+        // before it gets a follow-up of its own.
+        OR: [...(startedOutside(run) ? [] : [{ runId: null }]), { runId: input.runId }],
         message: {
           threadId: input.threadId,
           // Private follow-ups remain unclaimed for the existing private continuation.
@@ -2218,11 +2223,17 @@ async function createSteeringContinuation(
       botId: input.botId,
       status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
     },
-    select: { id: true, delegationId: true, trigger: true },
+    select: {
+      id: true,
+      delegationId: true,
+      trigger: true,
+      sourceMessage: { select: { blocks: true } },
+    },
   });
-  // A queued desk peer or webhook cannot consume private steering and must not suppress its reply.
+  // A queued desk peer or a run from outside cannot consume private steering and must not
+  // suppress its reply.
   for (const run of active) {
-    if (run.trigger !== "webhook" && !(await isReadOnlyPeerRun(tx, run))) return null;
+    if (!startedOutside(run) && !(await isReadOnlyPeerRun(tx, run))) return null;
   }
   const pending = await tx.steeringMessage.findMany({
     where: {
@@ -2278,7 +2289,7 @@ async function createSteeringContinuation(
   return run.id;
 }
 
-/** The active run of a bot in a thread that a person's message joins. */
+/** The active run of a bot in a thread that the owner's message joins. */
 export async function findRunToJoin(
   tx: Prisma.TransactionClient,
   input: { threadId: string; botId: string },
@@ -2289,7 +2300,14 @@ export async function findRunToJoin(
       botId: input.botId,
       status: { in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"] },
     },
-    select: { id: true, taskId: true, delegationId: true, status: true, trigger: true },
+    select: {
+      id: true,
+      taskId: true,
+      delegationId: true,
+      status: true,
+      trigger: true,
+      sourceMessage: { select: { blocks: true } },
+    },
     orderBy: { createdAt: "asc" },
   });
   const joinable: typeof active = [];

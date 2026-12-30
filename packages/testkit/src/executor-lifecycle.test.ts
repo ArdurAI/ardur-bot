@@ -919,7 +919,7 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.run.count({ where: { threadId: thread.id } })).toBe(2);
   });
 
-  it("leaves private steering for a private continuation and excludes it from group recovery", async () => {
+  it("gives private messages their own run beside a group run and keeps them out of its history", async () => {
     const seeded = await seedRun("channel-steering", "Group request", {
       status: "running",
       leaseOwner: "channel-worker",
@@ -968,7 +968,9 @@ describeIntegration("run executor lifecycle", () => {
       text: "New private detail",
       clientNonce: `private-channel-${stamp}`,
     });
-    expect(privateSend.runId).toBe(seeded.run.id);
+    // The first private message starts a run of its own, and the second joins that one.
+    expect(privateDm.runId).not.toBe(seeded.run.id);
+    expect(privateSend.runId).toBe(privateDm.runId);
     const privateMessage = await handles.prisma.message.findUniqueOrThrow({
       where: {
         threadId_clientNonce: {
@@ -985,7 +987,12 @@ describeIntegration("run executor lifecycle", () => {
     });
     const fence = { ...scope, runId: seeded.run.id, leaseOwner: "channel-worker", leaseFence: 1 };
     const claimed = await events.claimSteering({ ...fence, seenIds: [] });
-    expect(claimed.map((item) => item.messageId)).toEqual([publicSend.messageId]);
+    // Every group message has a run of its own, since its sender decides what may run unasked.
+    expect(claimed).toEqual([]);
+    expect(publicSend.runId).not.toBe(seeded.run.id);
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: publicSend.runId! } }),
+    ).resolves.toMatchObject({ status: "queued", sourceMessageId: publicSend.messageId });
     const history = await loadRunHistoryMessages(
       handles.prisma,
       seeded.run,
@@ -1005,24 +1012,15 @@ describeIntegration("run executor lifecycle", () => {
       outcome: "completed",
       blocks: [{ kind: "text", text: "Public reply" }],
     });
-    if (result === false || !result.continuationRunId)
-      throw new Error("Missing private continuation");
-    const continuation = await handles.prisma.run.findUniqueOrThrow({
-      where: { id: result.continuationRunId },
-    });
-    expect(continuation).toMatchObject({
-      trigger: "follow_up",
-      sourceMessageId: privateMessage.id,
-    });
-    const steering = await handles.prisma.steeringMessage.findUniqueOrThrow({
-      where: { messageId_botId: { messageId: privateMessage.id, botId: seeded.bot.id } },
-    });
-    expect(steering).toMatchObject({ runId: continuation.id, claimedAt: null });
-    expect(
-      await handles.prisma.steeringMessage.findUniqueOrThrow({
-        where: { messageId_botId: { messageId: privateDm.messageId, botId: seeded.bot.id } },
+    expect(result).toEqual({ continuationRunId: null });
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: privateDm.runId! } }),
+    ).resolves.toMatchObject({ status: "queued", sourceMessageId: privateDm.messageId });
+    await expect(
+      handles.prisma.steeringMessage.findUniqueOrThrow({
+        where: { messageId_botId: { messageId: privateMessage.id, botId: seeded.bot.id } },
       }),
-    ).toMatchObject({ runId: continuation.id, claimedAt: null });
+    ).resolves.toMatchObject({ runId: privateDm.runId, claimedAt: null });
     // A later group run gets channel inputs, without either run's private context or bot answers.
     expect(
       (

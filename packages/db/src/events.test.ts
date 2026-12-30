@@ -2328,7 +2328,21 @@ describe("sendUserMessage", () => {
     });
   });
 
-  it("gives a webhook its own run when the bot is busy", async () => {
+  it.each([
+    { trigger: "webhook" as const, block: { kind: "text" as const, text: "event" } },
+    {
+      trigger: "messaging" as const,
+      block: {
+        kind: "channel_message" as const,
+        provider: "sendblue",
+        channelId: "group-1",
+        fromAddress: "+15550000002",
+        fromLabel: "Mia",
+        text: "event",
+        hop: 0,
+      },
+    },
+  ])("gives a $trigger event its own run when the bot is busy", async ({ trigger, block }) => {
     const tx = {
       $queryRaw: vi.fn(async () => [{ id: "bot-1" }]),
       thread: {
@@ -2362,15 +2376,15 @@ describe("sendUserMessage", () => {
         threadId: "thread-1",
         botId: "bot-1",
         userId: "user-1",
-        blocks: [{ kind: "text", text: "event" }],
+        blocks: [block],
         prompt: "event",
-        trigger: "webhook",
+        trigger,
         routineId: "routine-1",
       }),
     ).resolves.toEqual({ messageId: "message-1", seq: 4, taskId: "task-1", runId: "run-1" });
 
     expect(tx.run.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ trigger: "webhook", routineId: "routine-1" }),
+      data: expect.objectContaining({ trigger, routineId: "routine-1" }),
     });
     expect(tx.steeringMessage.create).not.toHaveBeenCalled();
   });
