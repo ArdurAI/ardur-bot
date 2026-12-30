@@ -774,6 +774,10 @@ msgstr "Add value"
 msgid "Added"
 msgstr "Added"
 
+#: src/pages/shell/message-cards.tsx
+msgid "Added. Review its tools in MCP settings."
+msgstr "Added. Review its tools in MCP settings."
+
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"

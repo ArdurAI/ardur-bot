@@ -1951,8 +1951,12 @@ export function isOpenCodeProvider(provider: string): boolean {
 
 /** All a model library says when nothing answered at the address: no server, no network. */
 const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
-/** All it says when the connection broke in the middle of an answer. */
-const CONNECTION_LOST = /^terminated\.?$/i;
+/**
+ * All it says when an answer stopped half-way: the connection broke, or the service ended it without
+ * finishing. A closed socket that names a reason keeps it, because a retry may not help there.
+ */
+const CONNECTION_LOST =
+  /^(?:terminated|websocket closed(?: 1006)?|websocket stream closed before response\.completed|(?:[\w-]+ ){0,3}stream ended (?:without (?:a )?(?:finish[_ ]reason|stop reason|terminal event)|before (?:message_stop|a terminal response event)))\.?$/i;
 
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 

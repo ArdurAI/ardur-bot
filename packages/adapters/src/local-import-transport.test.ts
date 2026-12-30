@@ -15,6 +15,14 @@ vi.mock("@ardurbot/host-runtime/host-client", () => ({
   },
 }));
 
+vi.mock("@ardurbot/host-runtime/import/scanner", async (original) => ({
+  ...(await original<object>()),
+  createLocalImportScanner: async (folders: string[]) => ({
+    scan: async () => folders,
+    read: async () => folders,
+  }),
+}));
+
 afterEach(() => {
   request.mockReset();
 });
@@ -71,4 +79,16 @@ it("still maps a lost or busy host to LocalImportHostError", async () => {
   await expect(transport().read(owner, scanId, itemId)).rejects.toBeInstanceOf(
     LocalImportHostError,
   );
+});
+
+it("scans the folders of today, and reads an item from the scan it came from", async () => {
+  const paired = { userId: "owner", hostRoots: ["/fixture/tea"] };
+  const local = createImportTransport(
+    { hostRegistration: { findUnique: async () => paired } } as unknown as PrismaClient,
+    { apiUrl: "http://api:3100", encryptionKey: "fixture-encryption-material", packaged: false },
+  );
+  expect(await local.scan(owner, {})).toEqual(["/fixture/tea"]);
+  paired.hostRoots = ["/fixture/tea", "/fixture/cups"];
+  expect(await local.read(owner, scanId, itemId)).toEqual(["/fixture/tea"]);
+  expect(await local.scan(owner, {})).toEqual(["/fixture/tea", "/fixture/cups"]);
 });

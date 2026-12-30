@@ -654,7 +654,35 @@ it("tells the bot what is really at a path a file tool cannot use", async () => 
       { name: "list_files", args: { path: "tea/green.txt" }, executionId: "list-file" },
       { name: "write_file", args: { path: "tea", content: "x" }, executionId: "write-folder" },
       { name: "read_file", args: { path: "tea/green.txt" }, executionId: "read" },
+      {
+        name: "render_plot",
+        args: { spec: { marks: [{ type: "line" }] }, data_path: "tea/cups.csv" },
+        executionId: "plot-missing",
+      },
+      {
+        name: "render_plot",
+        args: {
+          spec: { marks: [{ type: "barY", options: { x: "day", y: "cups" } }] },
+          data: [{ day: "Mon", cups: 3 }],
+          path: "tea",
+        },
+        executionId: "plot-onto-folder",
+      },
+      {
+        name: "render_plot",
+        args: {
+          spec: { marks: [{ type: "barY", options: { x: "day", y: "cups" } }] },
+          data: [{ day: "Mon", cups: 3 }],
+          path: "tea/full.png",
+        },
+        executionId: "plot-disk-full",
+      },
     ]);
+    const write = desktop.writeFile.bind(desktop);
+    vi.spyOn(desktop, "writeFile").mockImplementation(async (ref, file, context) => {
+      if (file.path.endsWith("full.png")) throw new Error("No space left on this computer.");
+      return write(ref, file, context);
+    });
     await f.run();
     expect(f.results).toEqual([
       { error: "tea is a folder, not a file. Use list_files to see what is in it." },
@@ -664,6 +692,10 @@ it("tells the bot what is really at a path a file tool cannot use", async () => 
       { error: "tea/green.txt is a file, not a folder." },
       { error: "tea is a folder, not a file." },
       { path: "tea/green.txt", content: "green" },
+      { error: "There is no file at tea/cups.csv. If it is a link, use the path it leads to." },
+      { error: "tea is a folder, not a file." },
+      // A new picture never exists yet, so its own error is the only true one.
+      { error: "No space left on this computer." },
     ]);
     // Nothing in the answers shows where the bot's folder is on the person's disk.
     expect(JSON.stringify(f.results)).not.toContain(root);
@@ -671,6 +703,22 @@ it("tells the bot what is really at a path a file tool cannot use", async () => 
     await rm(root, { recursive: true, force: true });
     vi.restoreAllMocks();
   }
+});
+
+it("answers a chart whose path a shared computer refuses", async () => {
+  const f = fixture();
+  f.computer.scope = "team";
+  f.setCalls([
+    {
+      name: "render_plot",
+      args: { spec: { marks: [{ type: "line" }] }, data_path: "../cups.csv" },
+      executionId: "plot-outside",
+    },
+  ]);
+  await f.run();
+  expect(f.results).toEqual([
+    expect.objectContaining({ error: "Path escapes the computer workspace" }),
+  ]);
 });
 
 it("does not access evidence storage or count gaps without an injected recorder", async () => {

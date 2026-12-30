@@ -311,6 +311,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     serverId: Id,
     transport: McpTransportSchema,
     endpoint: z.string().nullable(),
+    /** The program with its arguments, for a server that runs as a program. */
+    command: z.string().nullish(),
     needsOAuth: z.boolean(),
   }),
   z.object({

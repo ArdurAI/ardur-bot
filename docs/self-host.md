@@ -367,6 +367,21 @@ so install it where the API and the worker run. See [Board](./board.md).
 A computer keeps the engine it was created on. Moving an existing computer onto this computer is
 not available until verified migration lands; see [Fleet](./fleet.md).
 
+### Tool servers that are local programs
+
+An MCP server can be a web address or a program. In the installed desktop app the owner adds
+programs in **Settings → MCP**. On a server, programs are off, because they would run inside the
+API and worker, next to the server's own secrets. To allow single programs anyway, set both of
+these for the API **and** the worker, then restart them:
+
+- `MCP_STDIO_ENABLED=true`
+- `MCP_STDIO_ALLOWED_COMMANDS`: the exact commands, separated by commas, for example
+  `/usr/local/bin/tea-tools`. A command that can start anything, such as `npx` or `sh`, allows
+  everything.
+
+With the published images and the production Compose file, both services read them from the `.env`
+of the installation.
+
 ## Choosing a computer provider
 
 The Electron desktop app is a client of the same API; [where bots run](#where-bots-run) says what each way of installing starts new computers on. `SANDBOX_PROVIDER=desktop` is a separate, explicit provider that always runs commands on the service host. The installed app's **This computer** path runs its API and worker with that provider and a folder list of its own.
