@@ -63,24 +63,41 @@ export async function hasGitCheckout(root: string): Promise<boolean> {
   }
 }
 
-async function probeSidecar(config: UpdaterProxyConfig, fetchImpl: typeof fetch): Promise<boolean> {
-  if (!isUpdaterConfigured(config) || !config.url || !config.token) return false;
+interface SidecarState {
+  image?: string;
+  imageRef?: string;
+  currentTag?: string;
+  previousTag?: string | null;
+  running?: boolean;
+  lastRun?: unknown;
+  checkout?: SidecarCheckout;
+}
+
+/** The sidecar's state, or null when it does not answer or refuses the token. */
+async function probeSidecar(
+  config: UpdaterProxyConfig,
+  fetchImpl: typeof fetch,
+): Promise<SidecarState | null> {
+  if (!isUpdaterConfigured(config) || !config.url || !config.token) return null;
   try {
     const response = await fetchImpl(new URL("/health", ensureTrailingSlash(config.url)), {
       method: "GET",
       headers: outgoingCorrelationHeaders(),
       signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     // Confirm the bearer works: /health is open, so a wrong token would still look "up".
-    const state = await fetchImpl(new URL("/state", ensureTrailingSlash(config.url)), {
-      method: "GET",
-      headers: { authorization: `Bearer ${config.token}`, ...outgoingCorrelationHeaders() },
-      signal: AbortSignal.timeout(5_000),
-    });
-    return state.ok;
+    // Reading a checkout from a cold disk takes seconds, so this gets the longer limit.
+    return await sidecarJson<SidecarState>(
+      config,
+      fetchImpl,
+      "GET",
+      "/state",
+      undefined,
+      STATE_TIMEOUT_MS,
+    );
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -117,10 +134,10 @@ export async function readServerUpdateStatus(
   const checkoutRoot = config.checkoutRoot ?? process.cwd();
   const hasCheckout = await hasGitCheckout(checkoutRoot);
   const urlConfigured = Boolean(config.url?.trim());
-  const reachable = await probeSidecar(config, fetchImpl);
+  const state = await probeSidecar(config, fetchImpl);
   const install = resolveInstallKind({
     updaterUrlConfigured: urlConfigured,
-    updaterReachable: reachable,
+    updaterReachable: state !== null,
     hasCheckout,
     disabled: config.disabled === true,
   });
@@ -157,66 +174,39 @@ export async function readServerUpdateStatus(
     lastRun: null,
   };
 
-  if (install.kind !== "sidecar" || !config.url || !config.token) return base;
+  if (install.kind !== "sidecar" || !state) return base;
 
-  try {
-    const state = await sidecarJson<{
-      image?: string;
-      imageRef?: string;
-      currentTag?: string;
-      previousTag?: string | null;
-      running?: boolean;
-      lastRun?: unknown;
-      checkout?: SidecarCheckout;
-    }>(config, fetchImpl, "GET", "/state", undefined, STATE_TIMEOUT_MS);
-
-    const source = updateSource(state.checkout);
-    const parsedLastRun = ServerUpdateRunSchema.safeParse(shortenedSteps(state.lastRun));
-    return {
-      ...base,
-      supported: true,
-      unsupportedReason: null,
-      strategy: source.official ? "pull" : "build",
-      strategyNote: source.official
-        ? "Official releases pull the published image."
-        : "This fork builds on the server.",
-      commit: state.checkout?.commit ?? base.commit,
-      branch: state.checkout?.branch ?? null,
-      remoteUrl: state.checkout?.remoteUrl ?? null,
-      dirty: state.checkout?.dirty === true,
-      dirtyPaths: state.checkout?.dirtyPaths ?? [],
-      image: state.image ?? OFFICIAL_SERVER_IMAGE,
-      imageTag: state.currentTag ?? null,
-      previousImageTag: state.previousTag ?? null,
-      canRollback: Boolean(state.previousTag),
-      source,
-      running: state.running === true,
-      lastRun: parsedLastRun.success ? parsedLastRun.data : null,
-    };
-  } catch (error) {
-    return {
-      ...base,
-      supported: false,
-      unsupportedReason:
-        error instanceof Error ? error.message : "The updater sidecar did not respond.",
-      installKind: "compose",
-      mode: "unavailable",
-      manualCommands: [
-        ...manualUpgradeCommands("compose", {
-          imageTag: imageTagHint,
-        }),
-      ],
-    };
-  }
+  const source = updateSource(state.checkout);
+  const parsedLastRun = ServerUpdateRunSchema.safeParse(shortenedSteps(state.lastRun));
+  return {
+    ...base,
+    supported: true,
+    unsupportedReason: null,
+    strategy: source.official ? "pull" : "build",
+    strategyNote: source.official
+      ? "Official releases pull the published image."
+      : "This fork builds on the server.",
+    commit: state.checkout?.commit ?? base.commit,
+    branch: state.checkout?.branch ?? null,
+    remoteUrl: state.checkout?.remoteUrl ?? null,
+    dirty: state.checkout?.dirty === true,
+    dirtyPaths: state.checkout?.dirtyPaths ?? [],
+    image: state.image ?? OFFICIAL_SERVER_IMAGE,
+    imageTag: state.currentTag ?? null,
+    previousImageTag: state.previousTag ?? null,
+    canRollback: Boolean(state.previousTag),
+    source,
+    running: state.running === true,
+    lastRun: parsedLastRun.success ? parsedLastRun.data : null,
+  };
 }
 
 export async function checkServerUpdate(
   config: UpdaterProxyConfig,
   input: ServerUpdateRequest = {},
 ): Promise<ServerUpdateCheck> {
-  await requireSidecar(config);
+  const body = requestBody(await requireSidecar(config), input);
   const fetchImpl = config.fetch ?? fetch;
-  const body = await requestBody(config, fetchImpl, input);
   const plan = await sidecarJson<{
     strategy?: string;
     upToDate?: boolean;
@@ -274,14 +264,14 @@ export async function applyServerUpdate(
   config: UpdaterProxyConfig,
   input: ServerUpdateRequest = {},
 ): Promise<ServerUpdateRun> {
-  await requireSidecar(config);
+  const body = requestBody(await requireSidecar(config), input);
   const fetchImpl = config.fetch ?? fetch;
   const run = await sidecarJson<ServerUpdateRun>(
     config,
     fetchImpl,
     "POST",
     "/apply",
-    await requestBody(config, fetchImpl, input),
+    body,
     APPLY_TIMEOUT_MS,
   );
   return shortenedSteps(run);
@@ -304,7 +294,7 @@ function shortenedSteps<T>(run: T): T {
  * Sidecar `/rollback` remains for ops only and is not exposed on the owner RPC surface.
  * Only the updater sidecar holds the Docker socket and outlives a recreate.
  */
-async function requireSidecar(config: UpdaterProxyConfig): Promise<void> {
+async function requireSidecar(config: UpdaterProxyConfig): Promise<SidecarState> {
   if (config.disabled === true) {
     throw new UpdaterProxyError("Self-update is switched off for this deployment.");
   }
@@ -314,30 +304,23 @@ async function requireSidecar(config: UpdaterProxyConfig): Promise<void> {
     );
   }
   const fetchImpl = config.fetch ?? fetch;
-  if (!(await probeSidecar(config, fetchImpl))) {
+  const state = await probeSidecar(config, fetchImpl);
+  if (!state) {
     throw new UpdaterProxyError(
       "The updater sidecar is not reachable. Start the opt-in updater profile, or upgrade from the host.",
     );
   }
+  return state;
 }
 
 /** The sidecar takes no default, so a request that names no repository gets the one status shows. */
-async function requestBody(
-  config: UpdaterProxyConfig,
-  fetchImpl: typeof fetch,
+function requestBody(
+  state: SidecarState,
   input: ServerUpdateRequest,
-): Promise<{ repoUrl: string; branch: string }> {
+): { repoUrl: string; branch: string } {
   const repoUrl = input.repoUrl?.trim();
   const branch = input.branch?.trim();
   if (repoUrl) return { repoUrl, branch: branch || DEFAULT_UPDATE_BRANCH };
-  const state = await sidecarJson<{ checkout?: SidecarCheckout }>(
-    config,
-    fetchImpl,
-    "GET",
-    "/state",
-    undefined,
-    STATE_TIMEOUT_MS,
-  );
   const source = updateSource(state.checkout);
   return { repoUrl: source.repoUrl, branch: branch || source.branch };
 }

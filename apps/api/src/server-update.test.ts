@@ -191,6 +191,10 @@ describe("server update install kind", () => {
       error: "Recreate the stack failed.",
       steps: [{ output: expect.stringMatching(/the reason$/) }],
     });
+    // Reading a checkout can take seconds, so one look asks for it once.
+    expect(fetchImpl.mock.calls.filter(([input]) => String(input).endsWith("/state"))).toHaveLength(
+      1,
+    );
   });
 });
 
