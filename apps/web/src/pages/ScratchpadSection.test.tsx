@@ -317,10 +317,14 @@ describe("ScratchpadSection", () => {
     await act(async () => dialog.querySelector<HTMLInputElement>("#board-item-item1")!.click());
     await press("Add", dialog);
     expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("Could not add");
-    vi.mocked(rpc.scratchpad.linkBoardItems).mockResolvedValue([]);
+    // Now the items are added, and only the answer is lost.
+    vi.mocked(rpc.scratchpad.list).mockResolvedValue([
+      { id: "s1", title: "Tea", status: "open", boardWorkspaceId: "ws1", boardItemId: "item1" },
+    ] as any);
     await press("Add", dialog);
     expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(alerts()).toEqual([]);
+    expect(container.textContent).toContain("Tea");
 
     vi.mocked(rpc.board.snapshot).mockRejectedValue(new TypeError("Failed to fetch"));
     await press("Add from board");

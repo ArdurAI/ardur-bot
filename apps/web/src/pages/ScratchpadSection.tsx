@@ -177,7 +177,18 @@ function AddFromBoardDialog({
       onOpenChange(false);
       setSelectedIds(new Set());
     } catch (cause) {
-      setError(errorMessage(cause, t`Could not add`));
+      // The items may be in the list although the answer to adding them was lost.
+      const list = await rpc.scratchpad.list({ botId }).catch(() => []);
+      const linked = new Set(
+        list.flatMap((i) =>
+          i.boardWorkspaceId === workspaceId && i.boardItemId ? [i.boardItemId] : [],
+        ),
+      );
+      if ([...selectedIds].every((id) => linked.has(id))) {
+        onAdded();
+        onOpenChange(false);
+        setSelectedIds(new Set());
+      } else setError(errorMessage(cause, t`Could not add`));
     } finally {
       setBusy(false);
     }
@@ -274,6 +285,8 @@ export function ScratchpadSection({ botId }: { botId: string }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A new board item that could not be added here. */
+  const [missing, setMissing] = useState<{ workspaceId: string; itemId: string } | null>(null);
   const listGeneration = useRef(0);
 
   const [workspaces, setWorkspaces] = useState<BoardWorkspace[]>([]);
@@ -310,11 +323,11 @@ export function ScratchpadSection({ botId }: { botId: string }) {
     const gen = ++listGeneration.current;
     const list = await rpc.scratchpad.list({ botId, includeDone: true });
     if (listGeneration.current === gen) setItems(list);
-    return list;
   }
 
   async function added() {
     setError(null);
+    setMissing(null);
     try {
       await refresh();
     } catch {
@@ -325,15 +338,15 @@ export function ScratchpadSection({ botId }: { botId: string }) {
   async function linkFailed(workspaceId: string, itemId: string) {
     setError(null);
     // The item may be in the list although the answer to adding it was lost.
-    const list = await refresh().catch(() => []);
-    if (list.some((i) => i.boardWorkspaceId === workspaceId && i.boardItemId === itemId)) return;
-    setError(t`The item is on the board, but not in this list. Choose "Add from board".`);
+    await refresh().catch(() => undefined);
+    setMissing({ workspaceId, itemId });
   }
 
   async function addItem() {
     if (!draft.trim()) return;
     setBusy(true);
     setError(null);
+    setMissing(null);
     try {
       await rpc.scratchpad.create({ botId, title: draft });
       setDraft("");
@@ -382,6 +395,17 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       setBusy(false);
     }
   }
+
+  const isMissing =
+    missing &&
+    !items?.some(
+      (i) => i.boardWorkspaceId === missing.workspaceId && i.boardItemId === missing.itemId,
+    );
+  const message =
+    error ??
+    (isMissing
+      ? t`The item is on the board, but not in this list. Choose "Add from board".`
+      : null);
 
   return (
     <div className="mt-6" data-testid="bot-scratchpad">
@@ -535,9 +559,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
           />
         </>
       ) : null}
-      {error ? (
+      {message ? (
         <div role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
+          {message}
         </div>
       ) : null}
     </div>
