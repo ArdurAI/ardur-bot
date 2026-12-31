@@ -306,7 +306,11 @@ request numbers are in brackets.
 - The sign-in pages of the web and the phone app say in plain words, and in your language, why a sign-in,
   a sign-up or a new password was refused (#632).
 - On the phone, a chat that cannot load says so in plain words, and a slow server gives "The server took too
-  long to answer. Try again." The app's own messages about a paired home computer are translated (#631, #634).
+  long to answer." The app's own messages about a paired home computer are translated, and the note
+  "Home unreachable" goes away once the home computer answers again (#631, #634).
+- On the phone, the question before your data goes to an AI service, the page about it and the states of
+  connected apps are translated (#636).
+- The limit on quick wrong passwords is on for every server with a public address, not only in production mode (#635).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
   sign-ins do not slow down others. If you copied the example before, copy it again (#633).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
