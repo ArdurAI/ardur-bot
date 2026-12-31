@@ -9957,6 +9957,10 @@ msgstr "Это недействительный адрес электронно�
 msgid "This key goes to the address above and to the server that its document names."
 msgstr "Этот ключ отправляется по указанному выше адресу и на сервер, который указан в его документе."
 
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "Эта ссылка недействительна или срок её действия истёк. Войдите, чтобы получить новую."
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "этот Mac"
