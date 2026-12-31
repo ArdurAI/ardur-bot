@@ -1,6 +1,7 @@
 import type { AiRecipient } from "@ardurbot/contracts";
 import { AI_DATA_DISCLOSURES, AI_PRIVACY_URL } from "@ardurbot/contracts";
 import { Alert, Linking } from "react-native";
+import { t } from "./i18n";
 
 export function promptAiConsent(
   recipient: AiRecipient,
@@ -9,23 +10,23 @@ export function promptAiConsent(
   return new Promise((resolve) => {
     const show = () =>
       Alert.alert(
-        `Share data with ${recipient.name}?`,
+        t("Share data with {name}?", { name: recipient.name }),
         [
           recipient.detail,
-          AI_DATA_DISCLOSURES[recipient.use],
-          "You can withdraw permission for new mobile actions in Account → AI data sharing.",
+          t(AI_DATA_DISCLOSURES[recipient.use]),
+          t("You can withdraw permission for new mobile actions in Account → AI data sharing."),
         ]
           .filter(Boolean)
           .join("\n\n"),
         [
-          { text: "Not now", style: "cancel", onPress: () => resolve(false) },
+          { text: t("Not now"), style: "cancel", onPress: () => resolve(false) },
           {
-            text: "Privacy policy",
+            text: t("Privacy policy"),
             onPress: () => {
               void Linking.openURL(privacyUrl).finally(show);
             },
           },
-          { text: "Allow", onPress: () => resolve(true) },
+          { text: t("Allow"), onPress: () => resolve(true) },
         ],
         { cancelable: true, onDismiss: () => resolve(false) },
       );

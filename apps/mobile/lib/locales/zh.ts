@@ -439,6 +439,25 @@ export const ZH_MESSAGES: Record<string, string> = {
   Stopping: "正在停止",
   Stopped: "已停止",
   Accepted: "已接受",
+  "Share data with {name}?": "与 {name} 共享数据？",
+  "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
+    "您的机器人使用的消息、相关对话历史、机器人指令、记忆、附件、屏幕截图和已连接应用的内容会被发送，用于生成回复和执行任务，包括定时任务。",
+  "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
+    "您录制的音频会被发送以转换为文字。您选择播放的文本（包括机器人的回复）会被发送以生成语音。",
+  "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
+    "对话摘要、已保存的记忆、搜索查询以及机器人和空间的标识符会被发送，用于为您的机器人存储和检索上下文。",
+  "You can withdraw permission for new mobile actions in Account → AI data sharing.":
+    "您可以在“账户”→“AI 数据共享”中撤回对新移动操作的许可。",
+  "AI data sharing": "AI 数据共享",
+  "Privacy policy": "隐私政策",
+  "Provider privacy policy": "提供商的隐私政策",
+  "Could not load permissions.": "无法加载权限。",
+  "Withdraw mobile permission": "撤回移动端许可",
+  "Allow on mobile": "在移动端允许",
+  "No AI services configured.": "未配置 AI 服务。",
+  "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.":
+    "撤回仅适用于新的移动操作。请另行停止现有运行并停用例行任务。",
+  "Withdraw all mobile permissions": "撤回所有移动端许可",
   "Update your server to use AI data sharing in this mobile version.":
     "请更新服务器，以便在此移动版本中使用 AI 数据共享功能。",
   "Release computer": "释放电脑",

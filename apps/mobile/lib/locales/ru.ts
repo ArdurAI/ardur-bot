@@ -456,6 +456,25 @@ export const RU_MESSAGES: Record<string, string> = {
   Stopping: "Остановка",
   Stopped: "Остановлено",
   Accepted: "Принято",
+  "Share data with {name}?": "Передавать данные в {name}?",
+  "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
+    "Сообщения, связанная с ними история переписки, инструкции ботов, воспоминания, вложения, снимки экрана и содержимое подключённых приложений, которые используют ваши боты, отправляются для создания ответов и выполнения задач, в том числе по расписанию.",
+  "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
+    "Записанный вами звук отправляется для расшифровки. Текст, который вы решили прослушать, в том числе ответы ботов, отправляется для озвучивания.",
+  "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
+    "Краткие изложения бесед, сохранённые воспоминания, поисковые запросы, а также идентификаторы ботов и пространств отправляются для хранения и поиска контекста ваших ботов.",
+  "You can withdraw permission for new mobile actions in Account → AI data sharing.":
+    "Отозвать разрешение для новых действий на телефоне можно в разделе «Аккаунт» → «Передача данных ИИ».",
+  "AI data sharing": "Передача данных ИИ",
+  "Privacy policy": "Политика конфиденциальности",
+  "Provider privacy policy": "Политика конфиденциальности поставщика",
+  "Could not load permissions.": "Не удалось загрузить разрешения.",
+  "Withdraw mobile permission": "Отозвать разрешение для телефона",
+  "Allow on mobile": "Разрешить на телефоне",
+  "No AI services configured.": "Сервисы ИИ не настроены.",
+  "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.":
+    "Отзыв действует для новых действий на телефоне. Уже начатые запуски остановите, а регулярные задачи отключите отдельно.",
+  "Withdraw all mobile permissions": "Отозвать все разрешения для телефона",
   "Update your server to use AI data sharing in this mobile version.":
     "Обновите сервер, чтобы использовать обмен данными с ИИ в этой версии мобильного приложения.",
   "Ask the server owner to configure this provider.":
