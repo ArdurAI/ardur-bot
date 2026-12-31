@@ -42,10 +42,13 @@ function refuseExampleFileValue(name: string, value: string): void {
   }
 }
 
-/** Whether one of a server's addresses is more than the computer's own, so others may reach it. */
+/**
+ * Whether one of a server's addresses is more than the computer's own, so others may reach it.
+ * An address that is not set stands for the local default. One that is empty or unreadable does not.
+ */
 export function reachableByOthers(...origins: (string | undefined)[]): boolean {
   return origins.some((origin) => {
-    if (!origin) return false;
+    if (origin === undefined) return false;
     if (!URL.canParse(origin)) return true;
     return !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
   });

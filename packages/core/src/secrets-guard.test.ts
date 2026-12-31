@@ -281,7 +281,6 @@ describe("secrets-guard", () => {
   it("knows a server that other people can reach", () => {
     for (const own of [
       undefined,
-      "",
       "http://localhost:5173",
       "http://127.0.0.1:5173",
       "http://[::1]:5173",
@@ -292,6 +291,7 @@ describe("secrets-guard", () => {
       "http://192.168.1.20:5173",
       "http://0.0.0.0",
       "bot",
+      "",
     ])
       expect(reachableByOthers("http://127.0.0.1:5173", open), open).toBe(true);
   });
