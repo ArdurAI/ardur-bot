@@ -201,6 +201,7 @@ export function MemorySettingsOverlay({
     }
   }
   async function changeScope(value: "isolated" | "shared") {
+    const previous = scope;
     setScope(value);
     if (!config) return;
     setBusy(true);
@@ -208,6 +209,7 @@ export function MemorySettingsOverlay({
     try {
       onConfigChange(await rpc.memory.setDefaultScope({ defaultMemoryScope: value }));
     } catch {
+      setScope(previous);
       setError(t`Could not change the default scope. Retry.`);
     } finally {
       setBusy(false);

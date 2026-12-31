@@ -268,3 +268,39 @@ it("keeps the folder being typed when the config loads late", async () => {
     container.remove();
   }
 });
+
+it("goes back to the saved scope when a new one could not be saved", async () => {
+  api.setDefaultScope.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await mounted(
+    <MemorySettingsOverlay
+      embedded
+      config={
+        {
+          provider: "builtin",
+          documentStore: "builtin",
+          documentSettings: {},
+          defaultMemoryScope: "isolated",
+          generation: 1,
+        } as never
+      }
+      onConfigChange={() => undefined}
+      onClose={() => undefined}
+    />,
+    async (container) => {
+      const scope = [...container.querySelectorAll("select")].find((node) =>
+        node.querySelector('option[value="shared"]'),
+      )!;
+      expect(scope.value).toBe("isolated");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(
+          scope,
+          "shared",
+        );
+        scope.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(api.setDefaultScope).toHaveBeenCalledWith({ defaultMemoryScope: "shared" });
+      expect(container.textContent).toContain("Could not change the default scope. Retry.");
+      expect(scope.value).toBe("isolated");
+    },
+  );
+});
