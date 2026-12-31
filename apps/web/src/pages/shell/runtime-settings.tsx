@@ -5,6 +5,7 @@ import { Button, NativeSelect, NativeSelectOption, Switch } from "@ardurbot/ui-w
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
+import { useServerOwner } from "../../lib/server-owner";
 import { RuntimeCapabilityChecks } from "../settings/RuntimeCapabilityChecks";
 
 /** Give up on a started install when no installing or ready status shows up in time. */
@@ -38,6 +39,7 @@ export function RuntimeSettings({
   onEffort: (value: string) => void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const id = useId();
   const [availability, setAvailability] = useState<RuntimeAvailability | null>(null);
   const [login, setLogin] = useState<ModelOAuthBegin | null>(null);
@@ -195,9 +197,20 @@ export function RuntimeSettings({
   }, [login]);
   const selected = parseModelPinOptionKey(modelKey);
   const model = availability?.models.find((entry) => entry.id === selected?.modelId);
+  const names: Record<RuntimeKind, string> = {
+    pi: t`Ardur (built-in)`,
+    "claude-code": t`Claude Code (your claude sign-in)`,
+    "codex-app-server": t`Codex (your ChatGPT sign-in)`,
+    antigravity: t`Antigravity`,
+    hermes: t`Hermes`,
+  };
+  // The others run on the server's own computer, which only its owner can use.
+  const choices = (Object.keys(names) as RuntimeKind[]).filter(
+    (value) => owner || value === "pi" || value === kind,
+  );
   return (
     <div className="mt-5 space-y-2">
-      {!setupOnly ? (
+      {!setupOnly && choices.length > 1 ? (
         <>
           <label htmlFor={`${id}-runtime`} className="block text-[13.5px] text-muted-foreground">
             <Trans>Runs on</Trans>
@@ -219,11 +232,11 @@ export function RuntimeSettings({
               setLogin(null);
             }}
           >
-            <NativeSelectOption value="pi">{t`Ardur (built-in)`}</NativeSelectOption>
-            <NativeSelectOption value="claude-code">{t`Claude Code (your claude sign-in)`}</NativeSelectOption>
-            <NativeSelectOption value="codex-app-server">{t`Codex (your ChatGPT sign-in)`}</NativeSelectOption>
-            <NativeSelectOption value="antigravity">{t`Antigravity`}</NativeSelectOption>
-            <NativeSelectOption value="hermes">{t`Hermes`}</NativeSelectOption>
+            {choices.map((value) => (
+              <NativeSelectOption key={value} value={value}>
+                {names[value]}
+              </NativeSelectOption>
+            ))}
           </NativeSelect>
         </>
       ) : null}

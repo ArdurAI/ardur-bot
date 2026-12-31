@@ -25,6 +25,7 @@ import { allowFocusPrompt, scheduleFocusPrompt } from "../lib/focus-prompt";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { errorMessage } from "../lib/rpc-error";
+import { useServerOwner } from "../lib/server-owner";
 
 export default function NewBot() {
   const { t } = useI18n();
@@ -50,18 +51,7 @@ export default function NewBot() {
         : null
     : container;
   const [hostAvailable, setHostAvailable] = useState(false);
-  const [owner, setOwner] = useState(true);
-  useEffect(() => {
-    let active = true;
-    void rpc<{ isDeploymentOwner: boolean }>("me")
-      .then((me) => {
-        if (active) setOwner(me.isDeploymentOwner);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  const owner = useServerOwner();
   const [locationReady, setLocationReady] = useState(false);
   const [locationRevision, setLocationRevision] = useState(0);
   useEffect(() => {
