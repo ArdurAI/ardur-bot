@@ -6,6 +6,8 @@ export const DESKTOP_FOLDER_ERRORS = [
   "Set up this computer first.",
   "Remove a folder before adding another.",
   "Unlock this computer's password store, then quit and reopen the app.",
+  // Sent by desktop apps up to 0.1.0-alpha.2.
+  "Unlock secure storage, then try again.",
   "Choose a folder.",
 ];
 
