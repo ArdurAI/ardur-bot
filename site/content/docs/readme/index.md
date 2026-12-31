@@ -100,7 +100,7 @@ Only approve a download you trust from the official release page.
   replace the app manually.
 - **Windows:** run the x64 NSIS `.exe`. SmartScreen may show **“Windows protected your PC”**
   and an unknown publisher.
-- **Linux:** download the matching AppImage, or the `.deb` on Debian/Ubuntu. Linux commonly
+- **Linux:** download the `.deb` on Debian/Ubuntu, or the matching AppImage elsewhere. Linux commonly
   requires the executable permission rather than displaying a SmartScreen-style publisher prompt.
 
 To open the app the first time:
@@ -130,15 +130,15 @@ To open the app the first time:
 
 **Linux**
 
-- Make the AppImage executable, then open it.
-
-  ```sh
-  chmod +x ./ardur-*.AppImage
-  ```
-- On Debian or Ubuntu, you can install the deb instead.
+- On Debian and Ubuntu, install the .deb. It brings everything the app needs.
 
   ```sh
   sudo apt install ./ardur-*.deb
+  ```
+- On other systems, install the fuse3 package if it is missing, make the AppImage executable, then open it.
+
+  ```sh
+  chmod +x ./ardur-*.AppImage
   ```
 - After installing the deb, check that it runs.
 
@@ -150,7 +150,8 @@ To open the app the first time:
 Approving quarantine does not add a developer signature or notarization. Managed Windows
 computers may disallow the SmartScreen override, and no trusted publisher identity is asserted.
 The AppImage needs the `fuse3` package, which most Linux desktops have; without it, start it with
-`--appimage-extract-and-run`. A standalone deb has no distribution-repository trust guarantee.
+`--appimage-extract-and-run`. On systems that restrict user namespaces, such as recent Ubuntu versions,
+the AppImage starts without Chromium's sandbox; the deb keeps it. A standalone deb has no distribution-repository trust guarantee.
 
 **This computer** starts the app's own database and services. Docker is not required for that
 first launch. You can still connect the client to an existing server. See

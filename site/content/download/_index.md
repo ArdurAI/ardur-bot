@@ -32,9 +32,11 @@ PC"** and an unknown publisher. Choose **More info &rarr; Run
 anyway**. Managed computers may not allow this override.
 {{% /platform %}}
 {{% platform "Linux" %}}
-Download the matching AppImage, `chmod +x` it, and run it. It needs the `fuse3`
-package, or the option `--appimage-extract-and-run`. A `.deb` alternative installs with
-`sudo apt install ./ardur-*.deb` on Debian/Ubuntu.
+On Debian and Ubuntu, download the `.deb` and install it with
+`sudo apt install ./ardur-*.deb`. On other systems, download the matching
+AppImage, `chmod +x` it, and run it. It needs the `fuse3` package, or the option
+`--appimage-extract-and-run`. Where user namespaces are restricted, the AppImage
+starts without Chromium's sandbox.
 {{% /platform %}}
 {{< /platform-grid >}}
 

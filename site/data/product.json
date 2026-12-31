@@ -490,12 +490,12 @@
           "os": "Linux",
           "steps": [
             {
-              "text": "Make the AppImage executable, then open it.",
-              "command": "chmod +x ./ardur-*.AppImage"
+              "text": "On Debian and Ubuntu, install the .deb. It brings everything the app needs.",
+              "command": "sudo apt install ./ardur-*.deb"
             },
             {
-              "text": "On Debian or Ubuntu, you can install the deb instead.",
-              "command": "sudo apt install ./ardur-*.deb"
+              "text": "On other systems, install the fuse3 package if it is missing, make the AppImage executable, then open it.",
+              "command": "chmod +x ./ardur-*.AppImage"
             },
             {
               "text": "After installing the deb, check that it runs.",
