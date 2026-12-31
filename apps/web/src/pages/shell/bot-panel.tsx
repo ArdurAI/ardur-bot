@@ -539,6 +539,8 @@ export function BotSettings({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const saveQueueRef = useRef(Promise.resolve());
+  /** The name of a save that is still on its way, which the server has as soon as it is done. */
+  const sentName = useRef<string | undefined>(undefined);
   const executeSaveRef = useRef<(what: "profile" | "all", overrides?: Profile) => Promise<void>>(
     async () => undefined,
   );
@@ -625,10 +627,6 @@ export function BotSettings({
     const nextNotify =
       patchOverrides?.notifyOnFinish !== undefined ? patchOverrides.notifyOnFinish : notifyOnFinish;
 
-    if (nextName) setName(nextName);
-    setTitle(nextTitle);
-    setDescription(nextDescription);
-
     // Only what changed here is sent, so a rename on another device stays.
     const patch = {
       ...(nextName && nextName !== seededBot.name ? { name: nextName } : {}),
@@ -663,6 +661,7 @@ export function BotSettings({
       // "Save" stays enabled meanwhile: pressing it is what leaves the field.
       try {
         setError(null);
+        sentName.current = patch.name;
         const saved = savedBot(await onSave(patch));
         followProfile(saved);
         setSeededBot((prev) => ({
@@ -676,6 +675,8 @@ export function BotSettings({
         }));
       } catch (err) {
         setError(errorMessage(err, t`Could not save`));
+      } finally {
+        sentName.current = undefined;
       }
       return;
     }
@@ -683,6 +684,7 @@ export function BotSettings({
     try {
       setSaving(true);
       setError(null);
+      sentName.current = patch.name;
       const saved = savedBot(
         await onSave({
           ...patch,
@@ -716,10 +718,23 @@ export function BotSettings({
     } catch (err) {
       setError(hermesContextMessage(errorMessage(err, t`Could not save`)));
     } finally {
+      sentName.current = undefined;
       setSaving(false);
     }
   }
   executeSaveRef.current = executeSave;
+
+  /**
+   * Tidies the profile and saves it. Only here: a save that starts later must not touch a field in
+   * which the person is typing by then.
+   */
+  function leaveProfile() {
+    // A bot needs a name, so an empty field shows the saved one again.
+    setName(name.trim() || sentName.current || seededBot.name);
+    setTitle(title.trim());
+    setDescription(description.trim());
+    void enqueueSave("profile");
+  }
 
   function enqueueSave(what: "profile" | "all", patchOverrides?: Profile) {
     // Serialize saves so an older in-flight request cannot
@@ -755,7 +770,7 @@ export function BotSettings({
               value={name}
               maxLength={BOT_NAME_MAX_LENGTH}
               onChange={(e) => setName(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               className="mt-1.5"
             />
           </label>
@@ -766,7 +781,7 @@ export function BotSettings({
               value={title}
               maxLength={BOT_TITLE_MAX_LENGTH}
               onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               placeholder={t`e.g. Support agent, Presales, Timesheets bot`}
               className="mt-1.5"
             />
@@ -781,7 +796,7 @@ export function BotSettings({
               value={description}
               maxLength={BOT_DESCRIPTION_MAX_LENGTH}
               onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               rows={3}
               className="mt-1.5"
             />
