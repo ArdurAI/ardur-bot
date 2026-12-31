@@ -820,7 +820,23 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater up -d --build updater
 ```
 
-It exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
+If the server is already running, restart its API as well, because it reads the credential when it starts:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  up -d --wait --no-build --pull never api
+```
+
+The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. The
+page waits while the server restarts and says how the update ended. When the updater refuses to
+start, the page says why. When an update that started fails, the reason is in the updater's log:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  --profile updater logs updater
+```
+
+The updater also exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
 `ARDURBOT_UPDATER_TOKEN`. Operator CLI upgrades above do not need it; the sidecar is for automated
 apply/rollback over that private HTTP API.
 
@@ -832,11 +848,12 @@ restart it — so the work happens in a separate `updater` container that outliv
   outgoing tag in `ARDURBOT_IMAGE_TAG_PREVIOUS`, explicitly pulls the new image, then runs
   `up -d --wait --pull never`. No build runs on the server.
 - *Fork (Advanced):* a fork has no published images, so the sidecar fast-forwards the checkout in
-  `ARDURBOT_DEPLOY_DIR` and runs `up -d --build`. This builds on the server and takes minutes rather
-  than seconds. Point it only at a fork you control and have reviewed — the sidecar runs that
+  `ARDURBOT_DEPLOY_DIR`, runs `build` and then `up -d`. This builds on the server and takes minutes
+  rather than seconds. Bots keep working during the build and pause only while the services are
+  replaced. Point it only at a fork you control and have reviewed — the sidecar runs that
   Compose file through a root-equivalent Docker socket.
 
-Updates and rollbacks run one at a time. A failed pull leaves running services alone; a failed recreate restores the previous environment
+Updates and rollbacks run one at a time. A failed pull or build leaves running services alone; a failed recreate restores the previous environment
 pin and attempts to redeploy the cached previous image. A failed fork build also restores the
 pre-update branch and commit (including when checkout succeeded but merge did not) so a later
 manual `--build` cannot deploy the rejected or unintended revision. Database migrations are not

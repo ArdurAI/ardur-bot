@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ServerUpdateRun } from "@ardurbot/contracts";
+import { ServerUpdateRunSchema } from "@ardurbot/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createUpdaterApp } from "./index.js";
 import { DEFAULT_COMPOSE_FILE, resolveUpdaterConfig } from "./updater-logic.js";
@@ -20,7 +21,14 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((dir) => rm(dir, { recursive: true })));
 });
 
-type Failure = "checkout" | "merge" | "recreate" | "restore-checkout" | "recover" | "read-head";
+type Failure =
+  | "checkout"
+  | "merge"
+  | "build"
+  | "recreate"
+  | "restore-checkout"
+  | "recover"
+  | "read-head";
 interface Invocation {
   command: string;
   args: string[];
@@ -57,9 +65,12 @@ if (command === "docker") {
   call.envFile = fs.readFileSync(args[args.indexOf("--env-file") + 1], "utf8");
   call.imageTag = process.env.ARDURBOT_IMAGE_TAG;
   log();
-  if (!args.includes("up")) fail("Unexpected Docker command");
-  if (args.includes("--build") && fixture.failures.length > 0) fail("new API unhealthy");
-  if (args.includes("--no-build") && hasFailure("recover")) fail("cached image unavailable");
+  if (args.includes("build")) {
+    if (hasFailure("build")) fail("building\n".repeat(2000) + "does not compile");
+  } else if (!args.includes("up")) fail("Unexpected Docker command");
+  else if (state.commit === fixture.targetCommit) {
+    if (fixture.failures.length > 0) fail("starting\n".repeat(2000) + "new API unhealthy");
+  } else if (hasFailure("recover")) fail("cached image unavailable");
 } else if (command === "git") {
   log();
   const joined = args.join(" ");
@@ -172,14 +183,19 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(fixture.drain.begin).toHaveBeenCalledOnce();
     expect(fixture.drain.clear).toHaveBeenCalledOnce();
     expect(fixture.record).toMatchObject({ ok: false, restart: "not-required" });
+    // The server drops a record it cannot read, and the page then waits for a result forever.
+    expect(ServerUpdateRunSchema.safeParse(fixture.record).success).toBe(true);
+    expect(fixture.record.steps.find((step) => step.id === "recreate")?.output).toContain(
+      "new API unhealthy",
+    );
     const docker = fixture.calls.filter((call) => call.command === "docker");
-    expect(docker).toHaveLength(2);
-    expect(docker[0]).toMatchObject({
+    expect(docker).toHaveLength(3);
+    expect(docker[1]).toMatchObject({
       commit: targetCommit,
       compose: expect.stringContaining("command: new"),
       serviceEnv: "REVISION=new\n",
     });
-    expect(docker[1]).toMatchObject({
+    expect(docker[2]).toMatchObject({
       commit: currentCommit,
       compose: expect.stringContaining("command: old"),
       serviceEnv: "REVISION=old\n",
@@ -191,12 +207,13 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
       "fetch",
       "checkout",
       "merge",
+      "build",
       "recreate",
       "restore-checkout",
       "recover",
       "restore-remote",
     ]);
-    expect(docker[1]?.args).toEqual(
+    expect(docker[2]?.args).toEqual(
       expect.arrayContaining([
         "-p",
         "fixture-stack",
@@ -204,6 +221,7 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
         fixture.composeFile,
         "--pull",
         "never",
+        "--no-deps",
         "--no-build",
       ]),
     );
@@ -220,10 +238,10 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(fixture.record).toMatchObject({
       ok: false,
       restart: "manual",
-      error: "Build the new images and recreate the services failed.",
+      error: "Recreate the services failed.",
     });
     expect(fixture.record.restartAdvice).toMatch(/skipped.*checkout could not be restored/);
-    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(1);
+    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(2);
     expect(fixture.record.steps.filter((step) => step.id === "restore-checkout")).toEqual([
       expect.objectContaining({ ok: false }),
     ]);
@@ -237,10 +255,10 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(fixture.record).toMatchObject({
       ok: false,
       restart: "manual",
-      error: "Build the new images and recreate the services failed.",
+      error: "Recreate the services failed.",
     });
     expect(fixture.record.steps.find((step) => step.id === "recover")).toMatchObject({ ok: false });
-    expect(fixture.calls.filter((call) => call.command === "docker")[1]).toMatchObject({
+    expect(fixture.calls.filter((call) => call.command === "docker")[2]).toMatchObject({
       commit: currentCommit,
       serviceEnv: "REVISION=old\n",
       imageTag: oldTag,
@@ -271,6 +289,24 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     },
   );
 
+  it("neither pauses the bots nor touches the services when the build fails", async () => {
+    const fixture = await deployment({ failures: ["build"] });
+    expect(fixture.record).toMatchObject({
+      ok: false,
+      restart: "not-required",
+      error: "Build the new images failed.",
+    });
+    expect(ServerUpdateRunSchema.safeParse(fixture.record).success).toBe(true);
+    expect(fixture.drain.begin).not.toHaveBeenCalled();
+    expect(fixture.calls.some((call) => call.args.includes("up"))).toBe(false);
+    expect(fixture.state).toEqual({
+      commit: currentCommit,
+      branch: "deploy",
+      remote: originalRemote,
+    });
+    expect(await readFile(fixture.config.envFile, "utf8")).toBe(originalEnv);
+  });
+
   it("refuses a fork update if its original commit cannot be read", async () => {
     const fixture = await deployment({ failures: ["read-head"] });
     expect(fixture.response.status).toBe(400);
@@ -294,7 +330,7 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(
       fixture.record.steps.some((step) => step.id.startsWith("restore") || step.id === "recover"),
     ).toBe(false);
-    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(1);
+    expect(fixture.calls.filter((call) => call.command === "docker")).toHaveLength(2);
     expect(fixture.state).toEqual({ commit: targetCommit, branch: "main", remote: nextRemote });
     expect(await readFile(fixture.config.envFile, "utf8")).toContain(
       `ARDURBOT_IMAGE_TAG=local-${targetCommit}\n`,

@@ -1,7 +1,9 @@
-import type { ServerUpdateCheck, ServerUpdateStatus } from "@ardurbot/contracts";
+import type { ServerUpdateCheck, ServerUpdateRun, ServerUpdateStatus } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
+import { t as message } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { desktopBridge } from "../lib/desktop";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import {
@@ -12,39 +14,60 @@ import {
 import { SuccessPop } from "./ai/primitives";
 
 const RECREATE_POLL_MS = 2_000;
-const RECREATE_POLL_ATTEMPTS = 90;
+const RECREATE_WAIT_MS = 180_000;
+// A request sent while the server is being replaced may never get an answer. The server itself
+// gives its updater 15 seconds.
+const STATUS_ANSWER_TIMEOUT_MS = 20_000;
 
-async function waitForUpdaterStatus(options: { beforeImageTag: string | null }): Promise<{
-  status: ServerUpdateStatus;
-  confirmed: boolean;
-  reason: "waiting" | "running" | "unchanged" | "changed" | "failed";
-}> {
+/** Follows an update until the updater reports its result. Null when the page has gone meanwhile. */
+async function waitForUpdateResult(
+  finishedBefore: string | null,
+  gone: AbortSignal,
+): Promise<{ status: ServerUpdateStatus; reason: "unchanged" | "changed" | "failed" } | null> {
   let sawApi = false;
   let sawSidecar = false;
-  for (let attempt = 0; attempt < RECREATE_POLL_ATTEMPTS; attempt += 1) {
+  let deadline = Date.now() + RECREATE_WAIT_MS;
+  for (let attempt = 0; Date.now() < deadline; attempt += 1) {
     if (attempt > 0) {
       await new Promise((resolve) => setTimeout(resolve, RECREATE_POLL_MS));
     }
+    if (gone.aborted) return null;
     try {
-      const next = await rpc.updater.status();
+      const next = await rpc.updater.status(undefined, {
+        signal: AbortSignal.timeout(STATUS_ANSWER_TIMEOUT_MS),
+      });
       sawApi = true;
-      const verdict = confirmUpdaterRecreate({
-        beforeImageTag: options.beforeImageTag,
-        afterImageTag: next.imageTag,
+      const reason = confirmUpdaterRecreate({
+        finishedBefore,
         running: next.running,
         supported: next.supported,
         installKind: next.installKind,
         lastRun: next.lastRun,
       });
-      if (verdict.reason === "waiting") continue;
+      if (reason === "waiting") continue;
       sawSidecar = true;
-      if (verdict.reason === "running") continue;
-      return { status: next, confirmed: verdict.confirmed, reason: verdict.reason };
+      if (reason === "running") {
+        // A build takes as long as it takes. The updater limits its own steps.
+        deadline = Date.now() + RECREATE_WAIT_MS;
+        continue;
+      }
+      return { status: next, reason };
     } catch {
       // The server is still restarting.
     }
   }
   throw recreateWaitTimeoutError({ sawApi, sawSidecar });
+}
+
+const BOT_WORKING = "Update paused because a bot is still working. Try again.";
+const STILL_PAUSED = "Bot work is still paused after the update. Try again.";
+
+/** What a failed update means for the server. The step that failed is in the updater's log. */
+export function updateFailure(run: Pick<ServerUpdateRun, "error" | "restart"> | null): string {
+  if (!run || run.restart === "manual")
+    return message`The update failed, and the server may need repair. The updater's log says why.`;
+  if (run.error === BOT_WORKING || run.error === STILL_PAUSED) return run.error;
+  return message`The update did not work. The server still runs the version it had. The updater's log says why.`;
 }
 
 /** Presentational body for the sidecar update path (unit-testable without RPC). */
@@ -91,9 +114,9 @@ export function SoftwareUpdatePanel({
       {check ? <CheckSummary check={check} /> : null}
       {error ? (
         <p role="alert" className="text-[12.5px] text-destructive">
-          {error === "Update paused because a bot is still working. Try again."
+          {error === BOT_WORKING
             ? t`Update paused because a bot is still working. Try again.`
-            : error === "Bot work is still paused after the update. Try again."
+            : error === STILL_PAUSED
               ? t`Bot work is still paused after the update. Try again.`
               : error}
         </p>
@@ -111,16 +134,28 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   const [busy, setBusy] = useState<"check" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const pageRef = useRef(new AbortController());
+  const followRef = useRef<typeof follow>(async () => {});
 
   useEffect(() => {
     if (!isDeploymentOwner) return;
     let cancelled = false;
+    const page = new AbortController();
+    pageRef.current = page;
     setLoading(true);
+    setBusy(null);
+    setDone(null);
     setError(null);
     void rpc.updater
       .status()
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        if (cancelled) return;
+        setStatus(next);
+        const run = next.lastRun;
+        if (next.running) void followRef.current(run?.finishedAt ?? null, page.signal);
+        // Somebody may have pressed Update and left. Another version since then ends the matter.
+        else if (run && !run.ok && (next.imageTag === run.fromTag || next.imageTag === run.toTag))
+          setError(updateFailure(run));
       })
       .catch((err) => {
         if (!cancelled) {
@@ -132,13 +167,46 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       });
     return () => {
       cancelled = true;
+      page.abort();
     };
   }, [isDeploymentOwner, t]);
 
+  async function follow(finishedBefore: string | null, gone: AbortSignal) {
+    setBusy("apply");
+    try {
+      const result = await waitForUpdateResult(finishedBefore, gone);
+      if (!result) return;
+      setStatus(result.status);
+      setCheck(null);
+      setDone(result.reason === "changed" ? t`Updated` : null);
+      setError(
+        result.reason === "changed"
+          ? null
+          : result.reason === "failed"
+            ? updateFailure(result.status.lastRun)
+            : t`The server is back, but the update did not finish. Check the server's logs.`,
+      );
+    } catch (waitError) {
+      setDone(null);
+      setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
+    } finally {
+      if (!gone.aborted) setBusy(null);
+    }
+  }
+  followRef.current = follow;
+
   if (!isDeploymentOwner) return null;
 
-  // Wait for status before deciding whether to show the section (compose/source stay hidden).
-  if (loading) return null;
+  if (loading) {
+    // Settings offers this page to a server only when it can update itself, so the section will
+    // follow. In the desktop app it may not, and the app's own updates fill the page meanwhile.
+    if (desktopBridge()?.update) return null;
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        <Trans>Loading…</Trans>
+      </p>
+    );
+  }
   if (!status) {
     if (!error) return null;
     return (
@@ -171,15 +239,20 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   }
 
   async function finishAfterPossibleRecreate(
-    action: () => Promise<{ ok: boolean; error: string | null }>,
+    action: () => Promise<Pick<ServerUpdateRun, "ok" | "error" | "restart">>,
   ) {
-    // Snapshot the live tag right before apply. Panel state can be stale if another tab or
-    // host update moved the image after this section last loaded.
-    let beforeImageTag: string | null = null;
+    // Read right before pressing on: another tab may have run an update since this page loaded.
+    let finishedBefore: string | null = null;
     try {
       const before = await rpc.updater.status();
-      beforeImageTag = before.imageTag ?? null;
+      finishedBefore = before.lastRun?.finishedAt ?? null;
       setStatus(before);
+    } catch (err) {
+      // The updater was not asked for anything yet, so there is no update to wait for.
+      setError(errorMessage(err, t`The update failed. Try again.`));
+      return;
+    }
+    try {
       const run = await action();
       setStatus(await rpc.updater.status());
       setCheck(null);
@@ -188,7 +261,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         setDone(t`Updated`);
       } else {
         setDone(null);
-        setError(run.error ?? t`Update finished with errors`);
+        setError(updateFailure(run));
       }
     } catch (err) {
       if (!isLikelyUpdaterRecreateDisconnect(err)) {
@@ -196,28 +269,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         return;
       }
       setDone(t`Waiting for the server to come back…`);
-      try {
-        const recovered = await waitForUpdaterStatus({ beforeImageTag });
-        setStatus(recovered.status);
-        setCheck(null);
-        if (recovered.confirmed) {
-          setError(null);
-          setDone(t`Updated`);
-        } else if (recovered.reason === "failed") {
-          setDone(null);
-          setError(
-            recovered.status.lastRun?.error ??
-              recovered.status.lastRun?.restartAdvice ??
-              t`Update finished with errors`,
-          );
-        } else {
-          setDone(null);
-          setError(t`The server is back, but the update did not finish. Check the server's logs.`);
-        }
-      } catch (waitError) {
-        setDone(null);
-        setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
-      }
+      await follow(finishedBefore, pageRef.current.signal);
     }
   }
 
@@ -242,7 +294,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       </h3>
       <SoftwareUpdatePanel
         check={check}
-        busy={busy ?? (status.running ? "apply" : null)}
+        busy={busy}
         error={error}
         done={done}
         onCheck={() => void runCheck()}

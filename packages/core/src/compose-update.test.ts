@@ -5,6 +5,8 @@ import {
   chooseUpdateStrategy,
   commitImageTag,
   compareReleaseTags,
+  composeBuildArgv,
+  composeLogsArgv,
   composePsArgv,
   composePullArgv,
   composeUpArgv,
@@ -310,6 +312,9 @@ describe("compose argv construction", () => {
   it("defaults -p to the name pinned in the compose file", () => {
     expect(DEFAULT_COMPOSE_PROJECT_NAME).toBe("ardurbot-prod");
     expect(composePsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
+    const logs = composeLogsArgv(target, "api").args;
+    expect(logs.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
+    expect(logs.at(-1)).toBe("api");
   });
 
   it("refuses a project name that could be parsed as another flag or a second argument", () => {
@@ -317,15 +322,16 @@ describe("compose argv construction", () => {
     expect(() => composePullArgv({ ...target, projectName: "two words" })).toThrow(/project name/);
   });
 
-  it("recreates detached, and only builds when asked to", () => {
+  it("recreates detached, from images that exist already", () => {
     expect(composeUpArgv(target).args).toContain("--detach");
     expect(composeUpArgv(target).args).toContain("--wait");
     expect(composeUpArgv(target).args).toContain("--wait-timeout");
     expect(composeUpArgv(target).args).toContain("never");
     expect(composeUpArgv(target).args).toContain("--no-build");
+    // The database keeps running, whichever Compose version started it.
+    expect(composeUpArgv(target).args).toContain("--no-deps");
     expect(composeUpArgv(target).args).not.toContain("--build");
-    expect(composeUpArgv(target, { build: true }).args).toContain("--build");
-    expect(composeUpArgv(target, { build: true }).args).not.toContain("--no-build");
+    expect(composeBuildArgv(target).args.slice(-4)).toEqual(["build", "api", "worker", "web"]);
   });
 
   it("never recreates the updater, which is the process running the update", () => {
@@ -489,12 +495,14 @@ describe("update plans", () => {
       "fetch",
       "checkout",
       "merge",
+      "build",
       "recreate",
     ]);
     const merge = steps.find((step) => step.id === "merge");
     expect(merge?.args).toEqual(["merge", "--ff-only", "origin/trunk"]);
     expect(steps.find((step) => step.id === "fetch")?.args).not.toContain("--prune");
-    expect(steps.at(-1)?.args).toContain("--build");
+    // The build comes first, so that bots only pause while the services are replaced.
+    expect(steps.at(-1)?.args).toContain("--no-build");
   });
 
   it("leaves the remote alone when the checkout already points at the chosen repository", () => {
@@ -504,7 +512,13 @@ describe("update plans", () => {
       branch: "main",
       repointRemote: false,
     });
-    expect(steps.map((step) => step.id)).toEqual(["fetch", "checkout", "merge", "recreate"]);
+    expect(steps.map((step) => step.id)).toEqual([
+      "fetch",
+      "checkout",
+      "merge",
+      "build",
+      "recreate",
+    ]);
   });
 
   it("keeps the repository URL in argv rather than in any compose input", () => {
