@@ -18,6 +18,7 @@ import {
   boardLabels,
   boardLinkKind,
 } from "@ardurbot/contracts/board";
+import { boardViewAfter } from "@ardurbot/core";
 import {
   Button,
   Dialog,
@@ -136,6 +137,8 @@ export function Board({
   const epoch = useRef(0);
   const selection = useRef({ requestedWorkspace, itemId, spaceId });
   selection.current = { requestedWorkspace, itemId, spaceId };
+  const shown = useRef({ workspaceId, snapshot, selected, followingIds, bots });
+  shown.current = { workspaceId, snapshot, selected, followingIds, bots };
   const catalog = snapshot.allItems ?? snapshot.items;
   const details = (
     [
@@ -187,8 +190,9 @@ export function Board({
         { workspaceId: current.requestedWorkspace, itemId: current.itemId },
         { signal: abort.signal, context: { spaceId: current.spaceId } },
       )
-      .then((result) => {
+      .then((answer) => {
         if (abort.signal.aborted || ticket !== epoch.current) return;
+        const result = boardViewAfter(shown.current, answer, current.itemId);
         setWorkspaces(result.workspaces);
         setWorkspaceId(result.workspaceId ?? "");
         setSnapshot(result.snapshot);

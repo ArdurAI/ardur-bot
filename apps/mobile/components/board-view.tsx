@@ -7,6 +7,7 @@ import {
   boardLabels,
   boardLinkKind,
 } from "@ardurbot/contracts/board";
+import { boardViewAfter } from "@ardurbot/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -138,7 +139,8 @@ export function MobileBoard() {
         )
           .then((response) => {
             if (!abort.signal.aborted && ticket === selection.current) {
-              setData(BoardViewSchema.parse(response));
+              const answer = BoardViewSchema.parse(response);
+              setData((shown) => boardViewAfter(shown, answer, params.item || undefined));
               setError(false);
             }
           })
