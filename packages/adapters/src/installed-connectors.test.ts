@@ -776,6 +776,19 @@ describe("OpenAPI connector import", () => {
     });
   });
 
+  it("leaves out a fixed value that is too large instead of a part of it", () => {
+    const value = Object.fromEntries(Array.from({ length: 2_000 }, (_, index) => [`f${index}`, 1]));
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          post: { operationId: "addPet", requestBody: json({ type: "object", enum: [value] }) },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({ body: { type: "object" } });
+  });
+
   it("checks a rule beside a reference together with the definition's own", () => {
     const { operations } = importOpenApiDocument({
       ...server,

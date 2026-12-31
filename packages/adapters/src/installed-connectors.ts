@@ -556,7 +556,9 @@ function openApiResolver(
     if (!record) return value;
     const reference = record.$ref;
     if (kind !== "schema" || typeof reference !== "string") {
-      return resolveEntries(record, open, kind);
+      const entries = resolveEntries(record, open, kind);
+      // Part of a value would be another value.
+      return kind === "literal" && left < 0 ? undefined : entries;
     }
     // A definition that contains itself accepts anything.
     const named = open.includes(reference)
