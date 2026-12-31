@@ -170,13 +170,38 @@ it("never sends the previous group's coordinator when its request finishes last"
     await act(async () => finish([{ ...initialGroup, coordinatorBotId: "bot-a" }]));
     const save = [...node.querySelectorAll("button")].find((b) => b.textContent === "Save")!;
     await act(async () => save.click());
-    expect(rpc).toHaveBeenCalledWith("groups/update", {
-      groupId: next.id,
-      coordinatorBotId: "bot-b",
-    });
+    // Nothing was changed, so nothing but the group itself is named.
+    expect(rpc).toHaveBeenCalledWith("groups/update", { groupId: next.id });
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+it("names the coordinator only when it was changed here", async () => {
+  const group = { ...initialGroup, coordinatorBotId: "bot-a" };
+  const impl = vi.mocked(rpc).getMockImplementation()!;
+  vi.mocked(rpc).mockImplementation(async (route, input, options) =>
+    route === "groups/list" ? [group] : impl(route, input, options),
+  );
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () => root.render(createElement(GroupSettingsScreen)));
+  const button = (start: string) =>
+    [...node.querySelectorAll("button")].find((entry) => entry.textContent?.startsWith(start))!;
+  for (const [name, expected] of [
+    ["Bot B", { groupId: "group-1", coordinatorBotId: "bot-b" }],
+    ["None", { groupId: "group-1", coordinatorBotId: null }],
+    ["Bot A", { groupId: "group-1" }],
+  ] as const) {
+    await act(async () => button("Coordinator:").click());
+    const { actions } = vi.mocked(presentMessageActionSheet).mock.calls.at(-1)![0] as unknown as {
+      actions: { text: string; onPress: () => void }[];
+    };
+    await act(async () => actions.find((action) => action.text === name)!.onPress());
+    await act(async () => button("Save").click());
+    expect(rpc).toHaveBeenLastCalledWith("groups/update", expected);
+  }
+  await act(async () => root.unmount());
 });
 
 it("adopts refreshed name and concurrent member C when untouched, without sending stale removals on save", async () => {

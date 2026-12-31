@@ -8,6 +8,7 @@ import type {
   ComputerStatus,
   Group,
   ProductEvent,
+  Routine,
   ThreadMessage,
   ThreadSnapshot,
   WorkspaceContext,
@@ -89,6 +90,7 @@ const state = vi.hoisted(
       screenRequestedBots: string[];
       bootstrapBotId?: string;
       bootstrapGate?: Promise<void>;
+      bootstrapRoutines: Routine[];
       bootstrapThread?: ThreadSnapshot;
       chatListError?: unknown;
       listError?: unknown;
@@ -218,7 +220,7 @@ vi.mock("../lib/rpc", () => {
           archivedBots: [],
           archivedGroups: [],
           thread: state.bootstrapThread ?? state.threads[state.bootstrapBotId ?? "bot-1"] ?? null,
-          routines: [],
+          routines: state.bootstrapRoutines,
           spaces: [
             {
               id: "space-1",
@@ -426,6 +428,9 @@ vi.mock("../lib/auth", () => ({
   },
 }));
 vi.mock("../lib/performance", () => ({ markOnce: vi.fn(), markAfterPaint: vi.fn() }));
+vi.mock("../components/FeatureDocsLink", () => ({ FeatureDocsLink: () => null }));
+vi.mock("./RoutineHistory", () => ({ RoutineHistory: () => null }));
+vi.mock("./RoutineSchedule", () => ({ RoutineSchedule: () => null }));
 vi.mock("./ScratchpadSection", () => ({ ScratchpadSection: () => null }));
 vi.mock("./KnowledgeSection", () => ({ KnowledgeSection: () => null }));
 vi.mock("../lib/desktop", async (original) => ({
@@ -587,6 +592,7 @@ beforeEach(() => {
   state.bootstrapBotId = undefined;
   state.bootstrapGate = undefined;
   state.bootstrapThread = undefined;
+  state.bootstrapRoutines = [];
   state.groups = [];
   state.takeoverRejections = 0;
   state.takeoverFailures = 0;
@@ -2397,4 +2403,30 @@ it("says so when earlier messages could not be loaded", async () => {
   } finally {
     earlier.mockRestore();
   }
+});
+
+it("opens the routine of a link when the page loads with it", async () => {
+  state.bootstrapRoutines = [
+    {
+      id: "routine-1",
+      botId: "bot-1",
+      name: "Morning tea",
+      prompt: "Make tea",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  await renderShell("/app/bot-1?routine=routine-1");
+  expect(pane()?.getAttribute("data-panel")).toBe("routine");
+  expect(
+    [...pane()!.querySelectorAll("input")].some((field) => field.value === "Morning tea"),
+  ).toBe(true);
 });

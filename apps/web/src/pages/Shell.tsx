@@ -2228,6 +2228,17 @@ export function ShellPage({
     return "applied";
   }
 
+  // The routine panel copies a routine's data into local draft state at click time
+  // rather than deriving it from `active`, so it goes stale across a bot switch —
+  // without this, Save on bot B could silently update bot A's routine.
+  // It stands before the effects that open a routine: a bot can arrive together with its
+  // routines, and then those must have the last word.
+  useEffect(() => {
+    setEditingRoutine(null);
+    setDeleteRoutineTarget(null);
+    setPanel((current) => (current === "routine" ? null : current));
+  }, [active?.id]);
+
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
@@ -3123,15 +3134,6 @@ export function ShellPage({
       setRoutineError(null);
     }
   }, [panel]);
-
-  // The routine panel copies a routine's data into local draft state at click time
-  // rather than deriving it from `active`, so it goes stale across a bot switch —
-  // without this, Save on bot B could silently update bot A's routine.
-  useEffect(() => {
-    setEditingRoutine(null);
-    setDeleteRoutineTarget(null);
-    setPanel((current) => (current === "routine" ? null : current));
-  }, [active?.id]);
 
   useEffect(() => {
     setAttachmentNotice(null);

@@ -85,11 +85,12 @@ it("adopts two refreshed groups before Save without removing a peer's new member
     .map((button) => button.textContent?.trim())
     .filter((name) => bots.some((bot) => bot.name === name));
   expect(selectedMembers).toEqual(["a", "b", "c", "d"]);
+  expect(node.querySelector("select")?.value).toBe("c");
   await act(async () => saveButton().click());
   expect(onSave).toHaveBeenCalledWith({
     name: undefined,
     botIds: undefined,
-    coordinatorBotId: "c",
+    coordinatorBotId: undefined,
     roomPolicy: undefined,
   });
 });
@@ -125,7 +126,7 @@ it("keeps an edited name while adopting an untouched refreshed member list", asy
   expect(onSave).toHaveBeenCalledWith({
     name: "My edit",
     botIds: undefined,
-    coordinatorBotId: null,
+    coordinatorBotId: undefined,
     roomPolicy: undefined,
   });
 });

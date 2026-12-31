@@ -206,10 +206,10 @@ function GroupSettings({ groupId }: { groupId: string }) {
         botIds?: string[];
         coordinatorBotId?: string | null;
         roomPolicy?: RoomPolicyPatch;
-      } = {
-        groupId,
-        coordinatorBotId: coordinator && selected.includes(coordinator) ? coordinator : null,
-      };
+      } = { groupId };
+      const nextCoordinator = coordinator && selected.includes(coordinator) ? coordinator : null;
+      if (nextCoordinator !== (group.coordinatorBotId ?? null))
+        input.coordinatorBotId = nextCoordinator;
       if (name.trim() !== group.name) input.name = name.trim();
       const memberIds = group.members.map((member) => member.botId).join(",");
       if (selected.join(",") !== memberIds) input.botIds = selected;
