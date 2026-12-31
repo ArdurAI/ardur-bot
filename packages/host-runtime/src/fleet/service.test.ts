@@ -227,12 +227,20 @@ it("finds a key where it was kept before, copies it, and deletes both", async ()
     ).privateKey();
   try {
     await writeFile(file, "fixture-private-material", { mode: 0o600 });
-    await expect(key()).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(key()).rejects.toThrow("credentials-missing");
     await before.importSecret(
       { op: "computer.remote.secret", grantId: "grant", secretId, privateKeyPath: file },
       context,
     );
     await expect(key()).resolves.toBe("fixture-private-material");
+    const otherKey = new FleetService(current, "another-encryption-material");
+    await expect(
+      (
+        otherKey.provider("connection", ssh, "space") as unknown as {
+          privateKey(): Promise<string>;
+        }
+      ).privateKey(),
+    ).rejects.toThrow("credentials-missing");
     const copied = path.join(current, "fleet-secrets", secretId);
     expect((await stat(copied)).mode & 0o777).toBe(0o600);
     await rm(path.join(earlier, "fleet-secrets", secretId));

@@ -71,10 +71,47 @@ current login is used and remains editable. An advertised `sshHostKeys` list sel
 SSH and remote engine processes originate on the owner's machine in packaged installations.
 Development and a [server install](/docs/self-host-guide/) use the worker's system clients. The server image
 has an SSH client but no Docker or Podman program and no SSH agent. There, add another computer as
-an **SSH machine** with a private key; for an engine on another computer, connect the desktop app.
+an **SSH machine** with a private key, [as shown below](#add-an-ssh-machine-to-a-server-in-docker);
+for an engine on another computer, connect the desktop app.
+Keys that you add are encrypted and kept in the data folder, in `fleet/`. They are part of a backup of
+that folder and stay when the server is updated.
+
 No incoming listener or published container port is added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
 Existing Kubernetes connections created before Fleet keep their original transport; add the
 context again to use host transport for a loopback-only kind API.
+
+## Add an SSH machine to a server in Docker
+
+The server's containers see neither your `~/.ssh` folder nor your SSH agent. Hand over the key and the
+machine's host key once. Run these commands in the folder with your Compose file, on a computer from
+which `ssh tea@box.example.com` already works. Add the `-f` option and the `--env-file` option you
+start the server with.
+
+1. Hand over the host key you already trust. For a port other than 22, write the name as
+   `"[box.example.com]:2222"`.
+
+   ```bash
+   ssh-keygen -F box.example.com | docker compose exec -T api \
+     sh -c 'umask 077; mkdir -p /data/fleet; cat >> /data/fleet/known_hosts'
+   ```
+
+2. Put the private key into the API container for a moment. Use a key without a passphrase that is made
+   for this purpose only.
+
+   ```bash
+   docker compose exec -T api sh -c 'umask 077; cat > /tmp/computer-key' < ~/.ssh/ardur-box
+   ```
+
+3. In **Settings → Computers**, choose **Add computer → SSH machine**. Enter the host and login, choose a
+   private key file, and enter `/tmp/computer-key`. Add it and press **Test**.
+4. Delete the copy. Ardur keeps its own encrypted one.
+
+   ```bash
+   docker compose exec -T api rm /tmp/computer-key
+   ```
+
+A machine added with an older version says that its saved key is missing: the key was lost with the old
+container. Do steps 1 and 2, choose **Edit** on the machine, and enter `/tmp/computer-key` again.
 
 ## Placement and recovery
 

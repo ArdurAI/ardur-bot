@@ -120,8 +120,13 @@ export class FleetService {
   ): Promise<{ privateKey?: string; kubeconfig?: string } & Partial<EngineCredentials>> {
     if (!settings.hostSecretId || !/^[a-f0-9-]{36}$/.test(settings.hostSecretId))
       throw new Error("Computer credentials are unavailable.");
-    const ciphertext = await this.stored(settings.hostSecretId);
-    return JSON.parse(this.secrets.load(ciphertext, settings.hostSecretId));
+    try {
+      const ciphertext = await this.stored(settings.hostSecretId);
+      return JSON.parse(this.secrets.load(ciphertext, settings.hostSecretId));
+    } catch (error) {
+      // Gone, or encrypted with another ENCRYPTION_KEY: only entering the file again helps.
+      throw new Error("credentials-missing", { cause: error });
+    }
   }
   private async stored(secretId: string): Promise<string> {
     const file = path.join(this.root, "fleet-secrets", secretId);

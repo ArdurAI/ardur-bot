@@ -61,9 +61,11 @@ function ReachabilityReason({ reason }: { reason: FleetReachabilityReason }) {
     case "sign-in-refused":
       return t`The computer refused the SSH sign-in. Check the user name and the key. An ssh:// engine needs an SSH agent with your key where Ardur runs.`;
     case "host-key-unknown":
-      return t`The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test.`;
+      return t`The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test. For a server in Docker, the Fleet guide shows the steps.`;
     case "host-key-changed":
       return t`The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key.`;
+    case "credentials-missing":
+      return t`The saved key of this computer is missing or cannot be read. Edit the computer, enter the key file again, then press Test.`;
     default:
       return "";
   }
