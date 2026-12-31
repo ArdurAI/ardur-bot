@@ -73,3 +73,17 @@ test("Board route shows dependencies across five columns", async ({ page }, test
   await expect(page.locator('[data-board-column="blocked"]')).toContainText("Build view");
   await captureScreenshot(page, testInfo, "beads-board");
 });
+
+test("a person who does not own the server is offered no board", async ({ page }, testInfo) => {
+  await signup(page, `no-board-${Date.now()}@example.test`, "password12", "Second person");
+  await completeOnboarding(page);
+  for (const address of ["/app/board", "/app?view=dashboard"]) {
+    await page.goto(address);
+    const dashboard = page.getByTestId("dashboard");
+    await expect(dashboard.locator('[data-panel="computers"]')).toBeVisible();
+    await expect(dashboard.locator('[data-panel="work"]')).toHaveCount(0);
+    await expect(dashboard.getByRole("link", { name: "Board", exact: true })).toHaveCount(0);
+    await expect(dashboard.getByText("Could not load")).toHaveCount(0);
+  }
+  await captureScreenshot(page, testInfo, "dashboard-without-board");
+});
