@@ -73,7 +73,10 @@ export function oauthMaterialSecrets(material: OAuthMaterial): string[] {
   for (const [key, value] of Object.entries(material.headers ?? {}))
     if (mcpEntryIsSecret(material.credentialFlags, "headers", key)) add(value);
   for (const [key, value] of Object.entries(material.env ?? {})) {
-    if (mcpEntryIsSecret(material.credentialFlags, "env", key)) add(value);
+    if (!mcpEntryIsSecret(material.credentialFlags, "env", key)) continue;
+    add(value);
+    // The password in a private address, when it stands alone.
+    for (const password of argumentSecrets([value])) add(password);
   }
   return [...new Set(values)];
 }
