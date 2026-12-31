@@ -9,6 +9,7 @@ vi.mock("./RoutineHistory", () => ({ RoutineHistory: () => null }));
 vi.mock("./RoutineSchedule", () => ({ RoutineSchedule: () => null }));
 
 import {
+  draftArmsOneShot,
   draftFromRoutine,
   emptyRoutineDraft,
   RoutineEditor,
@@ -86,4 +87,54 @@ it("saves only what was changed since the routine was opened", () => {
   expect(
     routineChanges(listening, { ...draftFromRoutine(listening), messageProvider: null }),
   ).toMatchObject({ messageProvider: null });
+});
+
+it("leaves a paused one-time routine off until it is switched on or gets a time", async () => {
+  const routine = {
+    id: "routine-1",
+    name: "Tea",
+    prompt: "Make tea",
+    crons: ["@once"],
+    active: false,
+    lastRunAt: null,
+    nextRunAt: null,
+  } as unknown as Routine;
+  let draft = draftFromRoutine(routine);
+  expect(draftArmsOneShot(routine, { ...draft, name: "Coffee" })).toBe(false);
+  expect(draftArmsOneShot(routine, { ...draft, runAtLocal: "2027-06-02T04:17" })).toBe(true);
+  // One that is on but has no time yet still asks for it.
+  expect(draftFromRoutine({ ...routine, active: true }).runAtLocal).not.toBe("");
+  expect(draftArmsOneShot(routine, { ...draft, active: true })).toBe(true);
+
+  const editor = () => (
+    <RoutineEditor
+      draft={draft}
+      onChange={(next) => {
+        draft = next;
+      }}
+      editing={routine}
+      timezone="UTC"
+      webhook={{ path: "/hook", secret: null, configured: true }}
+      githubPath="/git"
+      messageProviders={[]}
+      saving={false}
+      running={false}
+      error={null}
+      onBack={vi.fn()}
+      onClose={vi.fn()}
+      onSave={vi.fn()}
+      onTestRun={vi.fn()}
+      onDelete={vi.fn()}
+      onEnsureWebhook={vi.fn()}
+      onRotateKey={vi.fn()}
+    />
+  );
+  const { container, root } = await renderSettings(editor());
+  const active = () => container.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  await act(async () => active().click());
+  expect(draft.active).toBe(true);
+  expect(draft.runAtLocal).not.toBe("");
+  await act(async () => root.render(editor()));
+  await act(async () => active().click());
+  expect(draft).toMatchObject({ active: false, runAtLocal: "" });
 });

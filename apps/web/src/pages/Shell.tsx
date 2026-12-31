@@ -267,13 +267,13 @@ import { CreateGroupForm, GroupGoalStrip, GroupSettings, memberName } from "./Gr
 import { HostComputerPrompt } from "./HostComputerPrompt";
 import type { RoutineDraftState } from "./RoutineEditor";
 import {
+  draftArmsOneShot,
   draftFromRoutine,
   emptyRoutineDraft,
   RoutineEditor,
   RoutineListHeader,
   RoutineListRow,
   routineChanges,
-  routineNeedsOneShotArm,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
 import { SpaceSearchResults } from "./SpaceSearch";
@@ -4827,7 +4827,7 @@ export function ShellPage({
                       const crons = routineDraft.schedules.map(cronFromPreset);
                       let saved: Routine;
                       if (targetRoutine) {
-                        const armOneShot = routineNeedsOneShotArm(targetRoutine, crons);
+                        const armOneShot = draftArmsOneShot(targetRoutine, routineDraft);
                         let runAt: string | undefined;
                         if (armOneShot) {
                           if (!routineDraft.runAtLocal) {

@@ -45,6 +45,14 @@ export function routineNeedsOneShotArm(
   return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !routine.lastRunAt;
 }
 
+/** Saving sets the time of a one-time routine only when it is on, or a time was entered. */
+export function draftArmsOneShot(routine: Routine, draft: RoutineDraftState) {
+  return (
+    routineNeedsOneShotArm(routine, draft.schedules.map(cronFromPreset)) &&
+    (draft.active || Boolean(draft.runAtLocal))
+  );
+}
+
 const SCHEDULE_PRESETS: CronFreq[] = [
   "Every hour",
   "Every day",
@@ -95,7 +103,11 @@ export function draftFromRoutine(routine: Routine): RoutineDraftState {
     githubEnabled: routine.githubEnabled,
     messageProvider: routine.messageProvider,
     active: routine.active,
-    runAtLocal: routineNeedsOneShotArm(routine, routine.crons) ? defaultArmRunAtLocal() : "",
+    // A paused one gets no time by itself: saving one switches the routine on.
+    runAtLocal:
+      routine.active && routineNeedsOneShotArm(routine, routine.crons)
+        ? defaultArmRunAtLocal()
+        : "",
   };
 }
 
@@ -311,7 +323,15 @@ export function RoutineEditor({
             type="button"
             role="switch"
             aria-checked={draft.active}
-            onClick={() => onChange({ ...draft, active: !draft.active })}
+            onClick={() =>
+              onChange({
+                ...draft,
+                active: !draft.active,
+                ...(needsOneShotArm
+                  ? { runAtLocal: draft.active ? "" : draft.runAtLocal || defaultArmRunAtLocal() }
+                  : {}),
+              })
+            }
             className={`relative h-[22px] w-[40px] rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
               draft.active ? "bg-primary" : "bg-input"
             }`}
