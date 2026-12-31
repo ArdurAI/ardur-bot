@@ -17,6 +17,7 @@ export function ComputerLocationPicker({
   teamLocation,
   runtimeKind = "pi",
   disabled = false,
+  owner = true,
 }: {
   value: NewBotLocation;
   onChange: (location: NewBotLocation) => void;
@@ -26,6 +27,8 @@ export function ComputerLocationPicker({
   teamLocation?: NewBotLocation;
   runtimeKind?: RuntimeKind;
   disabled?: boolean;
+  /** Nobody but the owner of the server can ever choose its own computer. */
+  owner?: boolean;
 }) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -34,6 +37,7 @@ export function ComputerLocationPicker({
   return (
     <View testID="computer-location-picker" style={styles.row}>
       {(["host", "sandbox"] as const).map((location) => {
+        if (location === "host" && !owner && value !== "host") return null;
         const reason =
           teamLocation && location !== teamLocation
             ? "Choose Only this bot to use a different location from the Team computer."

@@ -10,6 +10,7 @@ import { RuntimeSettings } from "../components/runtime-settings";
 import { rpc } from "./api";
 import { presentMessageActionSheet } from "./message-action-sheet";
 
+vi.mock("./server-owner", () => ({ useServerOwner: () => true }));
 vi.mock("./api", () => ({ rpc: vi.fn() }));
 vi.mock("./message-action-sheet", () => ({ presentMessageActionSheet: vi.fn() }));
 vi.mock("./i18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));

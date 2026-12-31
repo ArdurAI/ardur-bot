@@ -14,6 +14,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => vi.fn());
 const releaseInterrupted = vi.hoisted(() => vi.fn(async (_id: string) => {}));
+const person = vi.hoisted(() => ({ owner: true }));
+vi.mock("./server-owner", () => ({ useServerOwner: () => person.owner }));
 vi.mock("./computer-updates", () => ({ computerUpdates: { releaseInterrupted } }));
 vi.mock("./api", () => ({ rpc: request }));
 vi.mock("./i18n", () => ({
@@ -130,6 +132,23 @@ it.each(["container", "hosted", "test", "account"] as const)(
       expect(sandbox.textContent).not.toContain(COMPUTER_BOUNDARY_MESSAGES.container);
   },
 );
+it("the phone create screen offers the server's own computer to its owner only", async () => {
+  person.owner = false;
+  request.mockImplementation(async (procedure) =>
+    procedure === "computer/creationOptions"
+      ? {
+          defaultLocation: "sandbox",
+          hostAvailable: false,
+          sandboxAvailable: true,
+          container: null,
+          team: null,
+        }
+      : [],
+  );
+  await act(async () => root.render(createElement(NewBot)));
+  expect(container.querySelector('[aria-label="Sandbox"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="This computer"]')).toBeNull();
+});
 it.each(["hosted", "test"] as const)(
   "the phone create screen forwards the %s deployment boundary",
   async (sandboxBoundary) => {
@@ -207,6 +226,21 @@ it("points a saved runtime/location mismatch to desktop rather than moving on ph
   expect(Alert.alert).toHaveBeenCalledWith("Move to This computer", "Change location on desktop.");
   expect(request.mock.calls.some((call) => call[0] === "computer/configure")).toBe(false);
 });
+it("does not send others to a change of location that only the owner can make", async () => {
+  person.owner = false;
+  request.mockImplementation(async (procedure) =>
+    procedure === "computer/status" ? { ...status, kind: "docker" } : [],
+  );
+  await act(async () =>
+    root.render(
+      createElement(BotRuntimeSettings, { botId: "bot", mode: "dedicated", runtimeKind: "hermes" }),
+    ),
+  );
+  expect(container.textContent).toContain(
+    "Only the owner of this server can use its own computer. Choose another runtime.",
+  );
+  expect(container.querySelector("button")).toBeNull();
+});
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
@@ -219,6 +253,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(async () => {
+  person.owner = true;
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();

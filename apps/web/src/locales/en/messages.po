@@ -1252,6 +1252,10 @@ msgstr "Ask before sending external email"
 msgid "Ask first"
 msgstr "Ask first"
 
+#: src/pages/shell/bot-panel.tsx
+msgid "Ask the owner of this server to set up a computer for bots."
+msgstr "Ask the owner of this server to set up a computer for bots."
+
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Ask the server owner to configure this provider."
 msgstr "Ask the server owner to configure this provider."
@@ -6918,6 +6922,14 @@ msgstr "Only space owners and admins can edit these instructions."
 #: src/pages/GitMemorySettings.tsx
 msgid "Only space-shared documents go to this repository."
 msgstr "Only space-shared documents go to this repository."
+
+#: src/pages/shell/move-to-host.tsx
+msgid "Only the owner of this server can use its own computer. Choose another runtime."
+msgstr "Only the owner of this server can use its own computer. Choose another runtime."
+
+#: src/components/integrations/card/IntegrationCards.tsx
+msgid "Only the owner of this server can use this."
+msgstr "Only the owner of this server can use this."
 
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx

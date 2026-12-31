@@ -48,6 +48,7 @@ import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native";
 import { registerPushToken } from "../lib/push";
 import { errorMessage } from "../lib/rpc-error";
+import { useServerOwner } from "../lib/server-owner";
 import type { AccountUiLocale } from "../lib/ui-locale";
 import { ACCOUNT_UI_LOCALES, UI_LOCALE_LABELS } from "../lib/ui-locale";
 import type { MobileUsage } from "../lib/usage-summary";
@@ -60,6 +61,7 @@ export default function Account() {
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const [me, setMe] = useState<MobileMe | null>(null);
+  const owner = useServerOwner();
   const [password, setPassword] = useState("");
   const [localeSaving, setLocaleSaving] = useState(false);
   const [localeError, setLocaleError] = useState<string | null>(null);
@@ -234,7 +236,7 @@ export default function Account() {
       <ScrollView contentContainerStyle={styles.content}>
         <NativeAccountSettings />
         <FleetStatus />
-        <HostComputerStatus />
+        {owner ? <HostComputerStatus /> : null}
         <Button
           color={mobileTokens().primary}
           title={t("AI data sharing")}

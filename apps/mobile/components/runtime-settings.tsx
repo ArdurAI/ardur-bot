@@ -7,6 +7,7 @@ import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { presentMessageActionSheet } from "../lib/message-action-sheet";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
+import { useServerOwner } from "../lib/server-owner";
 
 function cancelConnect(loginId: string) {
   void rpc("runtimes/cancelConnect", { loginId }).catch(() => undefined);
@@ -47,6 +48,11 @@ export function RuntimeSettings({
   const [refresh, setRefresh] = useState(0);
   const [experimentalAdjusted, setExperimentalAdjusted] = useState(false);
   const connectRequest = useRef(0);
+  const owner = useServerOwner();
+  // The others run on the server's own computer, which only its owner can use.
+  const choices = (Object.keys(runtimeLabels) as RuntimeKind[]).filter(
+    (value) => owner || value === "pi" || value === kind,
+  );
   useEffect(() => {
     setLogin(null);
     return () => {
@@ -119,7 +125,7 @@ export function RuntimeSettings({
   const button = { borderWidth: 1, borderColor: tokens.border, borderRadius: 11, padding: 12 };
   return (
     <View style={{ gap: 8, marginTop: 16 }}>
-      {!setupOnly ? (
+      {!setupOnly && choices.length > 1 ? (
         <>
           <Text style={{ color: tokens.mutedForeground }}>{t("Runs on")}</Text>
           <Pressable
@@ -130,7 +136,7 @@ export function RuntimeSettings({
               presentMessageActionSheet({
                 ...sheet,
                 title: t("Runs on"),
-                actions: (Object.keys(runtimeLabels) as RuntimeKind[]).map((value) => ({
+                actions: choices.map((value) => ({
                   text: t(runtimeLabels[value]),
                   onPress: () => {
                     onKind(value);

@@ -15,6 +15,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
+import { useServerOwner } from "../../lib/server-owner";
 
 export function MoveToHost({
   botId,
@@ -32,6 +33,7 @@ export function MoveToHost({
   onChanged: () => Promise<void>;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -40,6 +42,14 @@ export function MoveToHost({
     runtimeSupportsLocation(runtimeKind, { kind: "desktop" }) &&
     computerExecutionKind(location) !== "desktop";
   if (!mismatch) return null;
+  if (!owner)
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>
+          Only the owner of this server can use its own computer. Choose another runtime.
+        </Trans>
+      </p>
+    );
   async function move() {
     setPending(true);
     setError("");

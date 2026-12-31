@@ -48,6 +48,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
+import { ServerOwnerContext } from "../../lib/server-owner";
 import { BotRuntimeSettings, RuntimeSummary } from "./runtime-summary";
 
 const status = {
@@ -191,6 +192,26 @@ it("loads the existing pin read-only and ignores a late response for another bot
     await act(async () => root.unmount());
   }
 });
+
+it.each([true, false])(
+  "offers a change of location to the owner only (owner: %s)",
+  async (owner) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    api.status.mockResolvedValue({ ...status, kind: "docker" });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={owner}>
+          <BotRuntimeSettings botId="bot" name="Builder" mode="dedicated" />
+        </ServerOwnerContext>,
+      ),
+    );
+    expect(container.textContent).toContain("Container");
+    expect(container.textContent?.includes("Change location")).toBe(owner);
+    await act(async () => root.unmount());
+  },
+);
 
 it("shows an idle configuration refusal without changing the computer's reported state", async () => {
   const node = document.createElement("div");

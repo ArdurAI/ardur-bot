@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ServerOwnerContext } from "../../../lib/server-owner";
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationCatalog } from "./IntegrationCatalog";
 import { IntegrationManage } from "./IntegrationManage";
@@ -375,6 +376,27 @@ describe("Settings integration catalog", () => {
     await fill("Search integrations", "no match");
     expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
     expect(container.textContent).toContain("No items found.");
+  });
+  it("sends only the owner of the server to the programs on its computer", async () => {
+    await mount();
+    expect(container.textContent).toContain("Open the desktop app to check this computer.");
+    expect(container.textContent).toContain("Open documentation");
+
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={false}>
+          <IntegrationCatalog onOpenMcp={openMcp} />
+        </ServerOwnerContext>,
+      ),
+    );
+    expect(container.querySelector('[data-testid="integration-jenkins"]')?.textContent).toContain(
+      "Only the owner of this server can use this.",
+    );
+    expect(container.textContent).not.toContain("Open documentation");
+    expect(container.textContent).not.toContain("Open the desktop app to check this computer.");
+    expect(container.querySelector('[data-testid="integration-azure"]')?.textContent).not.toContain(
+      "Only the owner of this server can use this.",
+    );
   });
   it("shows eight table rows with remote and host options", async () => {
     await mount();

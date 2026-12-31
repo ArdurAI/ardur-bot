@@ -68,6 +68,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
+import { ServerOwnerContext } from "../lib/server-owner";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 
 afterEach(() => {
@@ -223,6 +224,34 @@ it("renders one Publication mode control without a React key warning when genera
       expect(keyWarnings).toHaveLength(0);
     },
   );
+});
+
+it("offers a folder on the server to its owner only", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const choices = async (owner: boolean) => {
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={owner}>
+          <MemorySettingsOverlay
+            embedded
+            config={null}
+            onConfigChange={() => undefined}
+            onClose={() => undefined}
+          />
+        </ServerOwnerContext>,
+      ),
+    );
+    return [...container.querySelector("select")!.options].map((option) => option.value);
+  };
+  try {
+    expect(await choices(true)).toEqual(["postgres", "obsidian", "git", "service"]);
+    expect(await choices(false)).toEqual(["postgres", "git", "service"]);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });
 
 it("keeps the folder being typed when the config loads late", async () => {
