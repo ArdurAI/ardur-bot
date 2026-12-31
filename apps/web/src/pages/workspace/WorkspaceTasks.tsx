@@ -250,7 +250,9 @@ export function WorkspaceTasks({
                 <span className="text-xs text-muted-foreground">
                   {stopping.has(item.id) || item.status === "cancel-requested"
                     ? t`Stopping`
-                    : statusLabel(item.status === "accepted" ? "completed" : item.status)}
+                    : item.status === "accepted"
+                      ? t`Accepted`
+                      : statusLabel(item.status)}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">{item.actingName}</p>

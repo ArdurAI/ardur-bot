@@ -567,6 +567,7 @@ msgstr "Acceptance criteria"
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/TeamBoard.tsx
+#: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Accepted"
 msgstr "Accepted"
 
