@@ -9,6 +9,7 @@ import {
   SpaceLearningConfigSchema,
 } from "@ardurbot/contracts";
 import { rpc } from "./api";
+import { t } from "./i18n";
 
 export async function loadCapabilitySettings() {
   return CapabilitySettingsSchema.parse(await rpc("capabilities/settings", {}));
@@ -26,7 +27,7 @@ export async function setComputerNetwork(input: {
   return rpc("capabilities/network", ComputerNetworkInputSchema.parse(input));
 }
 export async function setMemoryGeneration(settings: SpaceLearningConfig, enabled: boolean) {
-  if (!settings.canConfigure) throw new Error("Only the space owner can change this setting.");
+  if (!settings.canConfigure) throw new Error(t("Only the space owner can change this setting."));
   return SpaceLearningConfigSchema.parse(
     await rpc("learning/configure", {
       enabled,

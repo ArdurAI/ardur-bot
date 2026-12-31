@@ -451,7 +451,7 @@ export async function passwordResetCapabilities(): Promise<PasswordResetCapabili
     { headers: { origin: "ardurbot://" } },
     { passwordReset: false, resetUrl: null },
   );
-  if (!response.ok) throw new Error("Could not load password recovery settings");
+  if (!response.ok) throw new Error(t("Could not load password recovery settings"));
   return body;
 }
 
@@ -507,7 +507,10 @@ async function fetchMobileJson<T>(
   invalidJsonFallback?: T,
 ): Promise<{ response: Response; body: T }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("Request timed out")), RPC_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(new Error(t("The server took too long to answer."))),
+    RPC_TIMEOUT_MS,
+  );
   try {
     const response = await withAbort(
       fetch(input, { ...init, signal: controller.signal }),
@@ -572,9 +575,11 @@ async function endSession() {
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("Request timed out"));
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error(t("The server took too long to answer.")));
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error("Request timed out"));
+    const onAbort = () =>
+      reject(signal.reason ?? new Error(t("The server took too long to answer.")));
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (value) => {
@@ -680,7 +685,7 @@ export async function rpc<T>(
     options.timeoutMs === null
       ? undefined
       : setTimeout(
-          () => controller.abort(new Error("Request timed out")),
+          () => controller.abort(new Error(t("The server took too long to answer."))),
           options.timeoutMs ?? RPC_TIMEOUT_MS,
         );
   // Any other failure is a technical detail of the connection, never a sentence for people.
