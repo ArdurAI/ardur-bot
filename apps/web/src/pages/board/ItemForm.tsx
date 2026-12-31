@@ -40,8 +40,9 @@ export function ItemForm({
     };
     setBusy(true);
     setError("");
+    let input: Parameters<typeof save>[0] = {};
     try {
-      const input: Parameters<typeof save>[0] = {
+      input = {
         title: value("title"),
         description: value("description"),
         acceptanceCriteria: value("acceptanceCriteria"),
@@ -63,6 +64,8 @@ export function ItemForm({
           if (form.get(key) === opened.current?.get(key)) delete input[key];
       await save(input);
     } catch (error) {
+      // It may have been saved although no answer came, so these count as changed from now on.
+      for (const key of Object.keys(input)) opened.current?.delete(key);
       setError(errorMessage(error, t`Could not update this item.`));
     } finally {
       setBusy(false);
