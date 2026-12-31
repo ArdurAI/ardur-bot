@@ -84,9 +84,9 @@ class ObsidianJournal implements MemoryJournal {
       assertMemorySafe(raw);
     } catch {
       await this.options.quarantine.write(`${contentHash(raw)}.txt`, raw, false);
-      await this.options.files.remove(JOURNAL, raw);
-      // A missing manifest must not turn retained notes into an empty, writable store.
-      await this.options.files.write(JOURNAL, JSON.stringify({ quarantined: true }));
+      // Replaced in one step. A missing manifest would turn retained notes into an empty,
+      // writable store, and would take the folder off the list that keeps commands out of it.
+      await this.options.files.write(JOURNAL, JSON.stringify({ quarantined: true }), true, raw);
       throw new Error(
         "This memory journal was quarantined. Restore a safe backup before continuing.",
       );

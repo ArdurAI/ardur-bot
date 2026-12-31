@@ -92,6 +92,16 @@ describe("optional macOS release signing", () => {
     );
   });
 
+  it("tests the protected folders with the real macOS sandbox before packaging", () => {
+    const check = release.jobs.build.steps.find(
+      (step: { name?: string }) => step.name === "Check the real macOS sandbox",
+    );
+    expect(check.if).toBe("matrix.platform == 'mac'");
+    expect(check.run).toBe(
+      "TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run packages/host-runtime/src/host-guardrails.test.ts",
+    );
+  });
+
   it("confines credentials and temporary keychain operations to the signed macOS steps", () => {
     const steps = release.jobs.build.steps;
     const signing = steps.find(

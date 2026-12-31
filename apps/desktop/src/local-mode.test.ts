@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { MigrationApplyError, MigrationHistoryError } from "@ardurbot/db/migrate";
-import { isGuardedPath } from "@ardurbot/host-runtime/host-guardrails";
+import { isGuardedPath, resolveGuardrailPathsSync } from "@ardurbot/host-runtime/host-guardrails";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
@@ -812,6 +812,63 @@ describe("reset", () => {
     expect(isGuardedPath(denied, path.join(root, "data", "board", "space", "b.db"))).toBe(false);
   });
 
+  it("keeps bots out of a memory folder outside the app data after a reset", async () => {
+    const root = await userData();
+    const vault = path.join(await userData(), "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, ".ardur-memory.json"), "{}");
+    const lists = path.join(root, "data", "memory-folders");
+    await mkdir(lists, { recursive: true });
+    await writeFile(path.join(lists, "a.json"), JSON.stringify([{ hostPath: vault }]));
+    const controller = new LocalModeController(
+      harness(root, {
+        allocatePort: async () => 23456,
+        portAvailable: async () => true,
+        postgresFactory: () => runningPostgres(),
+      }),
+    );
+    const backup = await controller.resetData();
+    expect(await readdir(path.join(backup, "data", "memory-folders"))).toEqual(["a.json"]);
+    expect(await readdir(path.join(root, "data"))).toEqual(["memory-folders"]);
+    const denied = resolveGuardrailPathsSync(hostGuardPaths(root));
+    expect(isGuardedPath(denied, path.join(vault, "note.md"))).toBe(true);
+    // The next start is a fresh one all the same.
+    expect(await controller.start()).toMatchObject({ phase: "ready" });
+    await controller.stop();
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "moves everything back when the list of memory folders cannot be kept",
+    async () => {
+      const root = await userData();
+      const lists = path.join(root, "data", "memory-folders");
+      await mkdir(lists, { recursive: true });
+      await mkdir(path.join(root, "postgres"));
+      await writeFile(path.join(root, "secrets.env"), "POSTGRES_PASSWORD=a\n");
+      await writeFile(path.join(root, "data", "note.txt"), "kept");
+      await writeFile(path.join(lists, "a.json"), "[]");
+      // A pipe cannot be copied, whoever runs the test.
+      execFileSync("mkfifo", [path.join(lists, "b.json")]);
+      const controller = new LocalModeController(
+        harness(root, {
+          allocatePort: async () => 23456,
+          portAvailable: async () => true,
+          postgresFactory: () => runningPostgres(),
+        }),
+      );
+      await expect(controller.resetData()).rejects.toThrow();
+      expect(await readdir(root)).toEqual(
+        expect.arrayContaining(["data", "postgres", "secrets.env"]),
+      );
+      expect((await readdir(path.join(root, "data"))).sort()).toEqual([
+        "memory-folders",
+        "note.txt",
+      ]);
+      expect((await readdir(lists)).sort()).toEqual(["a.json", "b.json"]);
+      expect(await readdir(path.join(root, "backups"))).toEqual([]);
+    },
+  );
+
   const unmovable =
     process.platform === "win32"
       ? "Folder permissions do not stop a move on Windows."
@@ -1120,6 +1177,12 @@ describe("reset failure sentences", () => {
   it("means a program still has the file open on Windows EPERM", () => {
     expect(resetMoveFailure(errorWithCode("EPERM"), "win32")).toBe(
       "A local data file is in use; close whatever is using it and try again.",
+    );
+  });
+
+  it("means there is no room left on ENOSPC", () => {
+    expect(resetMoveFailure(errorWithCode("ENOSPC"), "darwin")).toBe(
+      "The disk is full. Free up some space, then try Reset local data again.",
     );
   });
 

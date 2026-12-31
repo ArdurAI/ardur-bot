@@ -186,18 +186,14 @@ export class BoardRunner {
       platform?: NodeJS.Platform;
     },
   ) {}
-  private guardProfile?: Promise<string | null>;
-  private seatbelt(): Promise<string | null> {
-    this.guardProfile ??= (async () => {
-      const guard = this.options.guard;
-      if (!guard || (this.options.platform ?? process.platform) !== "darwin") return null;
-      return seatbeltProfile({
-        paths: await resolveGuardrailPaths(guard.paths),
-        ports: guard.ports,
-        sockets: await resolveGuardrailPaths(guard.sockets),
-      });
-    })();
-    return this.guardProfile;
+  private async seatbelt(): Promise<string | null> {
+    const guard = this.options.guard;
+    if (!guard || (this.options.platform ?? process.platform) !== "darwin") return null;
+    return seatbeltProfile({
+      paths: await resolveGuardrailPaths(guard.paths),
+      ports: guard.ports,
+      sockets: await resolveGuardrailPaths(guard.sockets),
+    });
   }
   private async folder(request: BoardRun, spaceId: string) {
     if (!/^[a-zA-Z0-9_-]{1,160}$/.test(spaceId))

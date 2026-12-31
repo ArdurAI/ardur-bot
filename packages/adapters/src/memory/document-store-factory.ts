@@ -3,6 +3,7 @@ import { mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { MemoryDocumentStore } from "@ardurbot/adapter-kit";
 import type { Prisma } from "@ardurbot/db";
+import { listMemoryFolder } from "@ardurbot/host-runtime/memory-folder-list";
 import { getLogger } from "@ardurbot/logging";
 import { PostgresDocumentStore } from "@ardurbot/memory";
 import type { EncryptedSecretStore } from "../secrets.js";
@@ -49,6 +50,8 @@ export async function selectDocumentStore(
     throw new Error("Register a memory folder first.");
   const quarantineRoot = path.resolve(dataDir, "memory-quarantine");
   await mkdir(quarantineRoot, { recursive: true, mode: 0o700 });
+  // Bots' commands on this computer stay out of a folder on this list.
+  await listMemoryFolder(dataDir, settings.folder);
   // Canonical app storage may live under a platform alias (e.g. macOS /var); the user folder may not.
   const quarantine = new MarkdownFiles(await realpath(quarantineRoot));
   const vault = new ObsidianDocumentStore({

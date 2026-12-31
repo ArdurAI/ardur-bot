@@ -152,6 +152,9 @@ jobs:
       - name: Check real macOS host terminals
         if: matrix.platform == 'mac'
         run: TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run apps/host-service/src/host-terminal-pty.darwin.test.ts
+      - name: Check the real macOS sandbox
+        if: matrix.platform == 'mac'
+        run: TESTKIT_SKIP_ROOT_ENV=1 ./node_modules/.bin/vitest run packages/host-runtime/src/host-guardrails.test.ts
       - name: Check real Windows and Linux host terminals
         if: matrix.platform != 'mac'
         shell: bash

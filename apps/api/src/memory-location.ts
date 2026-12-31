@@ -76,6 +76,12 @@ export async function changeMemoryLocation(
           throw new ORPCError("BAD_REQUEST", {
             message: "Enter the full path of an empty folder.",
           });
+        // The rule that keeps bots' commands out of the folder cannot be written for such a name.
+        if (/\p{Cc}/u.test(folder))
+          throw new ORPCError("BAD_REQUEST", {
+            message:
+              "This folder name contains a character that cannot be used here. Choose another folder.",
+          });
         const entries = await dedicatedFolderEntries(folder);
         if (entries.length && !entries.includes(".ardur-memory.json"))
           throw new ORPCError("BAD_REQUEST", {

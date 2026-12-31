@@ -27,7 +27,6 @@ type Entry = {
 /** Only the paired host's configuration channel can populate this process allowlist. */
 export class HostMcpServers {
   private readonly entries = new Map<string, Entry>();
-  private profile?: string;
   constructor(
     registrations: readonly HostMcpRegistration[] = [],
     /**
@@ -88,8 +87,8 @@ export class HostMcpServers {
     for (const [id, entry] of next.entries) this.entries.set(id, entry);
   }
   /**
-   * The server launch, wrapped in the host command guardrail on macOS. The profile builds
-   * once, lazily; a build failure refuses the server closed — it never runs unsandboxed.
+   * The server launch, wrapped in the host command guardrail on macOS. The profile is built
+   * for each launch; a build failure refuses the server closed — it never runs unsandboxed.
    */
   private launch(registration: HostMcpRegistration): { command: string; args: string[] } {
     const guard = this.guard;
@@ -101,7 +100,7 @@ export class HostMcpServers {
       return { command: registration.command, args: registration.args };
     let profile: string;
     try {
-      profile = this.profile ??= seatbeltProfile({
+      profile = seatbeltProfile({
         paths: resolveGuardrailPathsSync(guard.paths),
         ports: guard.ports,
         sockets: resolveGuardrailPathsSync(guard.sockets),

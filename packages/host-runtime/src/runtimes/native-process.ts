@@ -49,7 +49,7 @@ export const spawnNative: NativeSpawn = (binary, args, cwd) =>
  * tools already stay behind Ardur's tool gating, but a read-only sandbox profile (Codex)
  * still lets the process read Ardur's env file or database; the Seatbelt wrap removes that.
  * On other platforms the base spawn is returned unchanged — no protection is implied.
- * The profile builds lazily once; a profile that cannot be built fails the launch closed.
+ * The profile is built for each launch; one that cannot be built fails the launch closed.
  */
 export function guardNativeSpawn(
   base: NativeSpawn,
@@ -62,13 +62,12 @@ export function guardNativeSpawn(
     (!guard.paths.length && !guard.ports.length && !guard.sockets.length)
   )
     return base;
-  let built: string | undefined;
   const profile = () =>
-    (built ??= seatbeltProfile({
+    seatbeltProfile({
       paths: resolveGuardrailPathsSync(guard.paths),
       ports: guard.ports,
       sockets: resolveGuardrailPathsSync(guard.sockets),
-    }));
+    });
   return (binary, args, cwd) => {
     const wrapped = seatbeltArgv([binary, ...args], profile());
     return base(wrapped[0]!, wrapped.slice(1), cwd);

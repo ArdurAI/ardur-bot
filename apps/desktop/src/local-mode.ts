@@ -1,10 +1,11 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
+import { access, cp, lstat, mkdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
+import { MEMORY_FOLDER_LISTS } from "./desktop-guardrails.js";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
 import { writeServiceLog } from "./local-logs.js";
@@ -69,6 +70,7 @@ const SETTINGS_MISSING =
 const LOCAL_DATA = ["postgres", "data", "secrets.env"] as const;
 const RESET_FAILED = "Could not reset local data. Try again.";
 const DATA_IN_USE = "A local data file is in use; close whatever is using it and try again.";
+const DISK_FULL = "The disk is full. Free up some space, then try Reset local data again.";
 const DATA_UNWRITABLE =
   "Ardur cannot move its local data. Check the permissions of its data folder, then try Reset local data again.";
 
@@ -435,23 +437,43 @@ export class LocalModeController {
       throw new LocalResetError(RESET_FAILED);
     }
     const moved: string[] = [];
-    for (const name of LOCAL_DATA) {
-      try {
-        await rename(path.join(this.deps.userDataDir, name), path.join(backup, name));
-        moved.push(name);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-        this.log(`Reset local data: ${name} did not move: ${errorSummary(error)}`);
-        for (const back of moved.reverse()) {
-          await rename(path.join(backup, back), path.join(this.deps.userDataDir, back)).catch(
-            (undo: unknown) =>
-              this.log(`Reset local data: ${back} did not move back: ${errorSummary(undo)}`),
-          );
+    // Memory folders lie outside the app data folder, so their notes stay where they are. The
+    // fresh start needs the list that keeps bots' commands out of them.
+    const lists = path.join("data", MEMORY_FOLDER_LISTS);
+    let step = "";
+    try {
+      for (const name of LOCAL_DATA) {
+        step = name;
+        try {
+          await rename(path.join(this.deps.userDataDir, name), path.join(backup, name));
+          moved.push(name);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         }
-        await rmdir(backup).catch(() => undefined);
-        this.restoreFailure(priorFailure);
-        throw new LocalResetError(resetMoveFailure(error, this.deps.platform));
       }
+      step = MEMORY_FOLDER_LISTS;
+      const kept = path.join(backup, lists);
+      const listed = await lstat(kept).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (listed) await cp(kept, path.join(this.deps.userDataDir, lists), { recursive: true });
+    } catch (error) {
+      this.log(`Reset local data: ${step} did not move: ${errorSummary(error)}`);
+      if (moved.includes("data")) {
+        // Only the copied list can be here. It would be in the way of the folder that goes back.
+        await rm(path.join(this.deps.userDataDir, lists), { recursive: true, force: true })
+          .then(() => rmdir(path.join(this.deps.userDataDir, "data")))
+          .catch(() => undefined);
+      }
+      for (const back of moved.reverse()) {
+        await rename(path.join(backup, back), path.join(this.deps.userDataDir, back)).catch(
+          (undo: unknown) =>
+            this.log(`Reset local data: ${back} did not move back: ${errorSummary(undo)}`),
+        );
+      }
+      await rmdir(backup).catch(() => undefined);
+      this.restoreFailure(priorFailure);
+      throw new LocalResetError(resetMoveFailure(error, this.deps.platform));
     }
     return backup;
   }
@@ -1018,6 +1040,7 @@ export function localResetFailure(error: unknown): string {
  */
 export function resetMoveFailure(error: unknown, platform: NodeJS.Platform): string {
   const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOSPC") return DISK_FULL;
   if (code === "EACCES" || (code === "EPERM" && platform !== "win32")) return DATA_UNWRITABLE;
   return DATA_IN_USE;
 }

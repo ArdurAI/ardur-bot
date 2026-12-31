@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
@@ -40,6 +40,17 @@ export interface HostGuardrailConfig {
 }
 
 /**
+ * Lists of folders outside DATA_DIR that hold Ardur's memory, such as one in an Obsidian vault.
+ * Under DATA_DIR it is a directory with one list for each folder, so that the API and the worker
+ * can add folders at the same moment. The desktop app keeps a single list for its containers.
+ * The lists are protected paths themselves, and the folders on them are protected with them.
+ */
+export const MEMORY_FOLDER_LISTS = "memory-folders";
+const DESKTOP_MEMORY_FOLDER_LIST = "memory-folders.json";
+/** The file that marks a folder as Ardur's memory. It is written before the first note. */
+const MEMORY_FOLDER_MARK = ".ardur-memory.json";
+
+/**
  * App-managed state under DATA_DIR. `desktop-computers` holds the bots' own homes and `board`
  * holds the board databases that host board commands must keep writing — both stay open.
  */
@@ -47,6 +58,9 @@ export const GUARDED_DATA_DIR_CHILDREN = [
   "artifacts",
   "home-revisions",
   "homes",
+  MEMORY_FOLDER_LISTS,
+  "memory-git",
+  "memory-quarantine",
   "pi-sessions",
   "push-tokens",
   // `npx` looks here first, so a command must not leave a program for the owner's tool servers.
@@ -315,10 +329,68 @@ export function guardrailConfigFromEnv(
  * whole, so its nearest existing ancestor is resolved instead and the missing tail
  * re-appended: the path stays denied in the spelling the kernel will use once it exists,
  * not only as written.
+ *
+ * A list of memory folders contributes its folders. The owner can choose one at any time, so
+ * callers resolve the paths for every command and keep no result for later.
  */
 export async function resolveGuardrailPaths(paths: string[]): Promise<string[]> {
-  const resolved = await Promise.all(paths.map((entry) => resolveGuardrailPath(entry)));
+  const resolved = await Promise.all(
+    withMemoryFolders(paths).map((entry) => resolveGuardrailPath(entry)),
+  );
   return [...new Set(resolved.flat())];
+}
+
+/** The folders on a list, or none when there is no list. A list that cannot be read throws. */
+function readMemoryFolderList(file: string): string[] {
+  try {
+    const entries: { hostPath: string }[] = JSON.parse(readFileSync(file, "utf8"));
+    const folders = entries.map((entry) => entry.hostPath);
+    if (!folders.every((folder) => typeof folder === "string" && path.isAbsolute(folder)))
+      throw new Error("Not a list of folders.");
+    return folders;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error(`The list of protected memory folders cannot be read: ${file}`, {
+      cause: error,
+    });
+  }
+}
+
+function memoryFolderLists(directory: string): string[] {
+  try {
+    return readdirSync(directory)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => path.join(directory, name));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw new Error(`The list of protected memory folders cannot be read: ${directory}`, {
+      cause: error,
+    });
+  }
+}
+
+/** Whether notes are, or were, kept in this folder. In doubt they are. */
+function holdsMemory(folder: string): boolean {
+  try {
+    lstatSync(path.join(folder, MEMORY_FOLDER_MARK));
+    return true;
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return code !== "ENOENT" && code !== "ENOTDIR";
+  }
+}
+
+function withMemoryFolders(paths: string[]): string[] {
+  return paths.flatMap((entry) => {
+    const name = path.basename(entry);
+    const lists =
+      name === MEMORY_FOLDER_LISTS
+        ? memoryFolderLists(entry)
+        : name === DESKTOP_MEMORY_FOLDER_LIST
+          ? [entry]
+          : [];
+    return [entry, ...lists.flatMap(readMemoryFolderList).filter(holdsMemory)];
+  });
 }
 
 async function resolveGuardrailPath(entry: string): Promise<string[]> {
@@ -342,12 +414,15 @@ async function realpathAncestor(entry: string): Promise<string | undefined> {
   }
 }
 
-/** Synchronous twin of resolveGuardrailPaths for spawn sites that cannot await. */
+/**
+ * Synchronous twin of resolveGuardrailPaths for spawn sites that cannot await. Like the other one
+ * it takes the spelling on disk; plain realpathSync would keep the letter case as it was typed.
+ */
 export function resolveGuardrailPathsSync(paths: string[]): string[] {
-  const resolved = paths.map((entry) => {
+  const resolved = withMemoryFolders(paths).map((entry) => {
     let real: string | undefined;
     try {
-      real = realpathSync(entry);
+      real = realpathSync.native(entry);
     } catch {
       real = undefined;
     }
@@ -365,7 +440,7 @@ export function resolveGuardrailPathsSync(paths: string[]): string[] {
  */
 export function resolveRealPathSync(entry: string): string {
   try {
-    return realpathSync(entry);
+    return realpathSync.native(entry);
   } catch {
     return realpathAncestorSync(entry) ?? entry;
   }
@@ -380,7 +455,7 @@ function realpathAncestorSync(entry: string): string | undefined {
     if (parent === candidate) return undefined;
     let real: string | undefined;
     try {
-      real = realpathSync(parent);
+      real = realpathSync.native(parent);
     } catch {
       real = undefined;
     }
@@ -435,13 +510,25 @@ function quotePort(port: number): string {
 export function seatbeltProfile(config: HostGuardrailConfig): string {
   const rules = ["(version 1)", "(allow default)"];
   const paths = [...config.paths].sort();
-  if (paths.length)
+  if (paths.length) {
+    // Every file operation, so that a second name for a file (a hard link or a clone) is refused too.
     rules.push(
-      `(deny file-read* file-write* ${paths
+      `(deny file* ${paths
         .map(quotePath)
         .map((p) => `(subpath ${p})`)
         .join(" ")})`,
     );
+    // The rules name paths. Renaming a folder above one, or cloning it whole in one system call
+    // (which does not look at what is inside), would give its files another path.
+    const above = foldersAbove(paths);
+    if (above.length)
+      rules.push(
+        `(deny file-clone file-write-unlink ${above
+          .map(quotePath)
+          .map((p) => `(literal ${p})`)
+          .join(" ")})`,
+      );
+  }
   if (config.ports.length)
     rules.push(
       `(deny network-outbound ${[...config.ports]
@@ -458,6 +545,17 @@ export function seatbeltProfile(config: HostGuardrailConfig): string {
         .join(" ")})`,
     );
   return rules.join("\n");
+}
+
+/** Every folder on the way to these paths, without the root and the paths themselves. */
+function foldersAbove(paths: string[]): string[] {
+  const above = new Set<string>();
+  for (const entry of paths)
+    for (let folder = path.dirname(entry); folder !== path.dirname(folder); ) {
+      above.add(folder);
+      folder = path.dirname(folder);
+    }
+  return [...above].sort();
 }
 
 export const SEATBELT_BINARY = "/usr/bin/sandbox-exec";

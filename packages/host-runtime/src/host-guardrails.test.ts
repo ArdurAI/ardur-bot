@@ -41,9 +41,16 @@ describe("seatbeltProfile", () => {
       [
         "(version 1)",
         "(allow default)",
-        '(deny file-read* file-write* (subpath "/srv/data/secrets") (subpath "/srv/stack/.env"))',
+        '(deny file* (subpath "/srv/data/secrets") (subpath "/srv/stack/.env"))',
+        '(deny file-clone file-write-unlink (literal "/srv") (literal "/srv/data") (literal "/srv/stack"))',
         '(deny network-outbound (remote ip "localhost:5433") (remote ip "localhost:7091"))',
       ].join("\n"),
+    );
+  });
+
+  it("writes no empty rule for a path right under the root", () => {
+    expect(seatbeltProfile({ paths: ["/secrets"], ports: [], sockets: [] })).toBe(
+      '(version 1)\n(allow default)\n(deny file* (subpath "/secrets"))',
     );
   });
 
@@ -461,6 +468,76 @@ describe.skipIf(process.platform !== "darwin")("seatbelt profile under real sand
     const allowedRun = await sandboxed(profile, ["/bin/cat", allowed]);
     expect(allowedRun.code).toBe(0);
     expect(allowedRun.stdout).toBe("ordinary work\n");
+  });
+
+  it.each([
+    ["renaming the folder above", 'mv "$1/docs" "$1/moved" && cat "$1/moved/vault/note.md"'],
+    ["a hard link", 'ln "$1/docs/vault/note.md" "$1/link.md" && cat "$1/link.md"'],
+    ["a clone of the file", 'cp -c "$1/docs/vault/note.md" "$1/clone.md" && cat "$1/clone.md"'],
+    ["a clone of the folder above", 'cp -cR "$1/docs" "$1/clone"; cat "$1/clone/vault/note.md"'],
+  ])("does not give out a denied file through %s", async (_way, script) => {
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), "guard-exec-way-")));
+    cleanup.push(root);
+    const vault = path.join(root, "docs", "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, "note.md"), "FAKE=1\n");
+    const profile = seatbeltProfile({
+      paths: await resolveGuardrailPaths([vault]),
+      ports: [],
+      sockets: [],
+    });
+    const argv = ["/bin/sh", "-c", script, "sh", root];
+    const denied = await sandboxed(profile, argv);
+    expect(denied.code).not.toBe(0);
+    expect(denied.stdout).not.toContain("FAKE=1");
+    // Work beside it goes on, and the same command gives the file out without the profile.
+    const beside = 'echo x > "$1/docs/a" && mv "$1/docs/a" "$1/docs/b" && rm "$1/docs/b"';
+    expect((await sandboxed(profile, ["/bin/sh", "-c", beside, "sh", root])).code).toBe(0);
+    // A refused copy can leave an empty folder behind, and the next copy would go inside it.
+    await rm(path.join(root, "clone"), { recursive: true, force: true });
+    expect((await run(argv)).stdout).toContain("FAKE=1");
+  });
+
+  it("does not give out a denied file through one clone call for the folder above", async () => {
+    // cp makes each folder itself. The system call can also take a whole folder at once.
+    const root = await realpath(await mkdtemp(path.join(tmpdir(), "guard-exec-clone-")));
+    cleanup.push(root);
+    const vault = path.join(root, "docs", "vault");
+    await mkdir(vault, { recursive: true });
+    await writeFile(path.join(vault, "note.md"), "FAKE=1\n");
+    const adapters = path.resolve(import.meta.dirname, "../../adapters/package.json");
+    const clone = (from: string, to: string) => [
+      process.execPath,
+      "-e",
+      `const koffi=require("node:module").createRequire(${JSON.stringify(adapters)})("koffi");` +
+        `const clonefile=koffi.load("/usr/lib/libSystem.B.dylib")` +
+        `.func("int clonefile(const char *from, const char *to, int flags)");` +
+        `const code=clonefile(${JSON.stringify(path.join(root, from))},${JSON.stringify(path.join(root, to))},0);` +
+        `console.log("CLONE",code);`,
+    ];
+    const profile = seatbeltProfile({
+      paths: await resolveGuardrailPaths([vault]),
+      ports: [],
+      sockets: [],
+    });
+    // The call itself ran and was refused, and nothing arrived.
+    expect((await sandboxed(profile, clone("docs", "copy"))).stdout).toContain("CLONE -1");
+    const read = ["/bin/cat", path.join(root, "copy", "vault", "note.md")];
+    expect((await run(read)).stdout).not.toContain("FAKE=1");
+    // Two folders up as well.
+    const higher = path.join(tmpdir(), `${path.basename(root)}-higher`);
+    cleanup.push(higher);
+    expect((await sandboxed(profile, clone(".", `../${path.basename(higher)}`))).stdout).toContain(
+      "CLONE -1",
+    );
+    // A folder beside it can still be cloned, and the same call works without the profile.
+    await mkdir(path.join(root, "beside"));
+    expect((await sandboxed(profile, clone("beside", "other"))).stdout).toContain("CLONE 0");
+    expect((await run(clone("docs", "free"))).stdout).toContain("CLONE 0");
+    expect((await run(clone(".", `../${path.basename(higher)}`))).stdout).toContain("CLONE 0");
+    expect((await run(["/bin/cat", path.join(root, "free", "vault", "note.md")])).stdout).toBe(
+      "FAKE=1\n",
+    );
   });
 
   it("fails reading a denied folder whose name has a control character", async () => {

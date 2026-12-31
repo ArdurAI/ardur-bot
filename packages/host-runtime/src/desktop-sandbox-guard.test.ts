@@ -28,6 +28,7 @@ vi.mock("./host-environment.js", async (original) => ({
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
 import { installWin32NativeApi, win32NtRelativeAvailable } from "./desktop-sandbox-win32-path.js";
 import { filterHostEnvironment } from "./host-environment.js";
+import { listMemoryFolder } from "./memory-folder-list.js";
 
 const context = {
   operationId: "operation",
@@ -132,6 +133,25 @@ posixCommandTest(
   },
 );
 
+posixCommandTest("denies a memory folder that was chosen after the first command", async () => {
+  const data = await realpath(await mkdtemp(path.join(tmpdir(), "host-guard-data-")));
+  roots.push(data);
+  const vault = path.join(data, "vault");
+  await mkdir(vault);
+  await writeFile(path.join(vault, ".ardur-memory.json"), "{}");
+  const { execute } = await fixture({
+    guard: { paths: [path.join(data, "memory-folders")], ports: [], sockets: [] },
+    platform: "darwin",
+  });
+  fake.spawn.mockImplementation(() => processStub());
+  await execute({ argv: ["echo", "hi"] });
+  await listMemoryFolder(data, vault);
+  await execute({ argv: ["echo", "hi"] });
+  const profiles = fake.spawn.mock.calls.map(([, args]) => args[1]);
+  expect(profiles[0]).not.toContain(vault);
+  expect(profiles[1]).toContain(`(subpath "${vault}")`);
+});
+
 posixCommandTest("runs commands unwrapped off macOS without implying protection", async () => {
   const { root, execute } = await fixture({ platform: "linux" });
   fake.spawn.mockImplementation(() => processStub());
@@ -189,6 +209,10 @@ it.each(["darwin", "win32", "linux"] as const)(
     expect(await readFile(path.join(root, "control-plane", "secrets.env"), "utf8")).toBe(
       "FAKE=1\n",
     );
+    // The folder above it can be listed, without the protected one.
+    const above = await provider.listFiles(folderComputer, "", context);
+    expect(above.map((entry) => entry.path)).toContain("bash");
+    expect(above.map((entry) => entry.path)).not.toContain("control-plane");
     // A path that merely shares the prefix is not caught.
     await mkdir(path.join(root, "control-plane-notes"));
     expect(await provider.listFiles(folderComputer, "control-plane-notes", context)).toEqual([]);
@@ -212,11 +236,14 @@ it.skipIf(process.platform === "win32")(
     const names = (await provider.listFiles(computer, "venv", context)).map((file) => file.path);
     expect(names.sort()).toEqual(["venv/activate", "venv/inside"]);
 
-    // A link to a protected folder is still refused, not passed over in silence.
+    // A link to a protected folder is left out like the folder itself, and still cannot be opened.
     const folderComputer = { ...computer, id: "folder", botId: "folder", providerRef: root };
     await mkdir(path.join(root, "links"));
     await symlink(path.join(root, "control-plane"), path.join(root, "links", "secrets"));
-    await expect(provider.listFiles(folderComputer, "links", context)).rejects.toThrow(
+    await writeFile(path.join(root, "links", "tea.txt"), "tea");
+    const linked = await provider.listFiles(folderComputer, "links", context);
+    expect(linked.map((file) => file.path)).toEqual(["links/tea.txt"]);
+    await expect(provider.listFiles(folderComputer, "links/secrets", context)).rejects.toThrow(
       "This path is protected by the host guardrail.",
     );
   },
