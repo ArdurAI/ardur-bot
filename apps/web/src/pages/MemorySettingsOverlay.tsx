@@ -301,25 +301,32 @@ export function MemorySettingsOverlay({
               </Trans>
             </p>
           ) : null}
-          <label htmlFor={scopeId}>
-            <Trans>Default scope</Trans>
-            <NativeSelect
-              id={scopeId}
-              value={scope}
-              disabled={busy}
-              onChange={(event) => void changeScope(event.target.value as "isolated" | "shared")}
-            >
-              <NativeSelectOption value="isolated">
-                <Trans>Private to each bot</Trans>
-              </NativeSelectOption>
-              <NativeSelectOption value="shared">
-                <Trans>Shared with team</Trans>
-              </NativeSelectOption>
-            </NativeSelect>
-          </label>
-          <p>
-            <Trans>Existing documents keep their scope.</Trans>
-          </p>
+          {/* Only a service has shared and private memory. The other places do not use this. */}
+          {location === "service" ? (
+            <>
+              <label htmlFor={scopeId}>
+                <Trans>Default scope</Trans>
+                <NativeSelect
+                  id={scopeId}
+                  value={scope}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void changeScope(event.target.value as "isolated" | "shared")
+                  }
+                >
+                  <NativeSelectOption value="isolated">
+                    <Trans>Private to each bot</Trans>
+                  </NativeSelectOption>
+                  <NativeSelectOption value="shared">
+                    <Trans>Shared with team</Trans>
+                  </NativeSelectOption>
+                </NativeSelect>
+              </label>
+              <p>
+                <Trans>Existing documents keep their scope.</Trans>
+              </p>
+            </>
+          ) : null}
           {activeLocation === "service" ? (
             <p>
               <Trans>Credentials are stored encrypted on your server.</Trans>

@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   location: vi.fn(),
   connectProvider: vi.fn(),
+  testProvider: vi.fn(),
   setDefaultScope: vi.fn(),
   gitLocation: vi.fn(),
   syncState: vi.fn(async () => null),
@@ -27,7 +28,14 @@ vi.mock("./memory-providers/registry", () => {
   const entry = {
     id: "fixture",
     name: "Fixture service",
-    SettingsForm: () => <div>Service settings</div>,
+    SettingsForm: ({ onConnect }: { onConnect: (draft: unknown) => void }) => (
+      <div>
+        Service settings
+        <button type="button" onClick={() => onConnect({ settings: {}, credentials: {} })}>
+          Connect
+        </button>
+      </div>
+    ),
   };
   return {
     defaultMemoryProviderSettings: () => entry,
@@ -276,7 +284,7 @@ it("goes back to the saved scope when a new one could not be saved", async () =>
       embedded
       config={
         {
-          provider: "builtin",
+          provider: "mem0",
           documentStore: "builtin",
           documentSettings: {},
           defaultMemoryScope: "isolated",
@@ -301,6 +309,47 @@ it("goes back to the saved scope when a new one could not be saved", async () =>
       expect(api.setDefaultScope).toHaveBeenCalledWith({ defaultMemoryScope: "shared" });
       expect(container.textContent).toContain("Could not change the default scope. Retry.");
       expect(scope.value).toBe("isolated");
+    },
+  );
+});
+
+it("offers the default scope only for a service, and sends it with the first connection", async () => {
+  await mounted(
+    <MemorySettingsOverlay
+      embedded
+      config={null}
+      onConfigChange={() => undefined}
+      onClose={() => undefined}
+    />,
+    async (container) => {
+      expect(container.textContent).not.toContain("Default scope");
+      const location = container.querySelector("select")!;
+      await act(async () => {
+        location.value = "service";
+        location.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(container.textContent).toContain("Default scope");
+
+      // Nothing is stored yet, so the choice goes along with the first connection.
+      const scope = [...container.querySelectorAll("select")].find((node) =>
+        node.querySelector('option[value="shared"]'),
+      )!;
+      await act(async () => {
+        scope.value = "shared";
+        scope.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      api.location.mockResolvedValueOnce({ documents: 0, revisions: 0, conflicts: [], hash: "h" });
+      const press = (label: string) =>
+        act(async () =>
+          [...container.querySelectorAll("button")]
+            .find((button) => button.textContent === label)!
+            .click(),
+        );
+      await press("Connect");
+      await press("Use this location");
+      expect(api.connectProvider).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultMemoryScope: "shared" }),
+      );
     },
   );
 });
