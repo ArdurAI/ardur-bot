@@ -316,6 +316,7 @@ describe("redaction", () => {
     ["email local part", () => "a.".repeat(512 * 1024)],
     ["unterminated quoted value", () => `password="${"token='".repeat(150000)}`],
     ["quoted key", () => `"${"password ".repeat(120000)}"`],
+    ["URL scheme", () => `${"a".repeat(1024 * 1024)}@`],
     ["URL colons", () => `https://fixture:${":".repeat(1024 * 1024)}`],
     ["JWT prefixes", () => "eyJ-".repeat(256 * 1024)],
     ["key prefixes", () => "sk-".repeat(350000)],
@@ -341,6 +342,9 @@ describe("redaction", () => {
     ["token:fixture-value", "token:[Redacted]"],
     ['secret="unterminated token=fixture', 'secret="[Redacted]'],
     ["https://fixture:alpha:beta@gateway.example", "https://[Redacted]@gateway.example"],
+    ["at postgres://app:alpha@db:5432/app", "at postgres://[Redacted]@db:5432/app"],
+    ["redis://:alpha@cache:6379", "redis://[Redacted]@cache:6379"],
+    ["see postgres://db:5432/app", "see postgres://db:5432/app"],
     ["prefix-eyJfixture.payload.signature", "[Redacted]"],
     ["ordinary.version.string", "ordinary.version.string"],
   ])("preserves redaction semantics for %s", (input, expected) => {

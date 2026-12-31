@@ -2,7 +2,7 @@ import type { ServerUpdateCheck, ServerUpdateRun, ServerUpdateStatus } from "@ar
 import { Button } from "@ardurbot/ui-web";
 import { t as message } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../lib/desktop";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
@@ -19,35 +19,39 @@ const RECREATE_WAIT_MS = 180_000;
 // gives its updater 15 seconds.
 const STATUS_ANSWER_TIMEOUT_MS = 20_000;
 
-async function waitForUpdaterStatus(options: { beforeImageTag: string | null }): Promise<{
-  status: ServerUpdateStatus;
-  confirmed: boolean;
-  reason: "waiting" | "running" | "unchanged" | "changed" | "failed";
-}> {
+/** Follows an update until the updater reports its result. Null when the page has gone meanwhile. */
+async function waitForUpdateResult(
+  finishedBefore: string | null,
+  gone: AbortSignal,
+): Promise<{ status: ServerUpdateStatus; reason: "unchanged" | "changed" | "failed" } | null> {
   let sawApi = false;
   let sawSidecar = false;
-  const deadline = Date.now() + RECREATE_WAIT_MS;
+  let deadline = Date.now() + RECREATE_WAIT_MS;
   for (let attempt = 0; Date.now() < deadline; attempt += 1) {
     if (attempt > 0) {
       await new Promise((resolve) => setTimeout(resolve, RECREATE_POLL_MS));
     }
+    if (gone.aborted) return null;
     try {
       const next = await rpc.updater.status(undefined, {
         signal: AbortSignal.timeout(STATUS_ANSWER_TIMEOUT_MS),
       });
       sawApi = true;
-      const verdict = confirmUpdaterRecreate({
-        beforeImageTag: options.beforeImageTag,
-        afterImageTag: next.imageTag,
+      const reason = confirmUpdaterRecreate({
+        finishedBefore,
         running: next.running,
         supported: next.supported,
         installKind: next.installKind,
         lastRun: next.lastRun,
       });
-      if (verdict.reason === "waiting") continue;
+      if (reason === "waiting") continue;
       sawSidecar = true;
-      if (verdict.reason === "running") continue;
-      return { status: next, confirmed: verdict.confirmed, reason: verdict.reason };
+      if (reason === "running") {
+        // A build takes as long as it takes. The updater limits its own steps.
+        deadline = Date.now() + RECREATE_WAIT_MS;
+        continue;
+      }
+      return { status: next, reason };
     } catch {
       // The server is still restarting.
     }
@@ -130,16 +134,28 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   const [busy, setBusy] = useState<"check" | "apply" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const pageRef = useRef(new AbortController());
+  const followRef = useRef<typeof follow>(async () => {});
 
   useEffect(() => {
     if (!isDeploymentOwner) return;
     let cancelled = false;
+    const page = new AbortController();
+    pageRef.current = page;
     setLoading(true);
+    setBusy(null);
+    setDone(null);
     setError(null);
     void rpc.updater
       .status()
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        if (cancelled) return;
+        setStatus(next);
+        const run = next.lastRun;
+        if (next.running) void followRef.current(run?.finishedAt ?? null, page.signal);
+        // Somebody may have pressed Update and left. Another version since then ends the matter.
+        else if (run && !run.ok && (next.imageTag === run.fromTag || next.imageTag === run.toTag))
+          setError(updateFailure(run));
       })
       .catch((err) => {
         if (!cancelled) {
@@ -151,8 +167,33 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       });
     return () => {
       cancelled = true;
+      page.abort();
     };
   }, [isDeploymentOwner, t]);
+
+  async function follow(finishedBefore: string | null, gone: AbortSignal) {
+    setBusy("apply");
+    try {
+      const result = await waitForUpdateResult(finishedBefore, gone);
+      if (!result) return;
+      setStatus(result.status);
+      setCheck(null);
+      setDone(result.reason === "changed" ? t`Updated` : null);
+      setError(
+        result.reason === "changed"
+          ? null
+          : result.reason === "failed"
+            ? updateFailure(result.status.lastRun)
+            : t`The server is back, but the update did not finish. Check the server's logs.`,
+      );
+    } catch (waitError) {
+      setDone(null);
+      setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
+    } finally {
+      if (!gone.aborted) setBusy(null);
+    }
+  }
+  followRef.current = follow;
 
   if (!isDeploymentOwner) return null;
 
@@ -200,12 +241,11 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   async function finishAfterPossibleRecreate(
     action: () => Promise<Pick<ServerUpdateRun, "ok" | "error" | "restart">>,
   ) {
-    // Snapshot the live tag right before apply. Panel state can be stale if another tab or
-    // host update moved the image after this section last loaded.
-    let beforeImageTag: string | null = null;
+    // Read right before pressing on: another tab may have run an update since this page loaded.
+    let finishedBefore: string | null = null;
     try {
       const before = await rpc.updater.status();
-      beforeImageTag = before.imageTag ?? null;
+      finishedBefore = before.lastRun?.finishedAt ?? null;
       setStatus(before);
       const run = await action();
       setStatus(await rpc.updater.status());
@@ -223,24 +263,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         return;
       }
       setDone(t`Waiting for the server to come back…`);
-      try {
-        const recovered = await waitForUpdaterStatus({ beforeImageTag });
-        setStatus(recovered.status);
-        setCheck(null);
-        if (recovered.confirmed) {
-          setError(null);
-          setDone(t`Updated`);
-        } else if (recovered.reason === "failed") {
-          setDone(null);
-          setError(updateFailure(recovered.status.lastRun));
-        } else {
-          setDone(null);
-          setError(t`The server is back, but the update did not finish. Check the server's logs.`);
-        }
-      } catch (waitError) {
-        setDone(null);
-        setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
-      }
+      await follow(finishedBefore, pageRef.current.signal);
     }
   }
 
@@ -265,7 +288,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       </h3>
       <SoftwareUpdatePanel
         check={check}
-        busy={busy ?? (status.running ? "apply" : null)}
+        busy={busy}
         error={error}
         done={done}
         onCheck={() => void runCheck()}

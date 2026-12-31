@@ -311,8 +311,9 @@ describe("compose argv construction", () => {
   it("defaults -p to the name pinned in the compose file", () => {
     expect(DEFAULT_COMPOSE_PROJECT_NAME).toBe("ardurbot-prod");
     expect(composePsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
-    expect(composeLogsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
-    expect(composeLogsArgv(target).args.slice(-3)).toEqual(["api", "worker", "web"]);
+    const logs = composeLogsArgv(target, "api").args;
+    expect(logs.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
+    expect(logs.at(-1)).toBe("api");
   });
 
   it("refuses a project name that could be parsed as another flag or a second argument", () => {

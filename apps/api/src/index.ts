@@ -63,8 +63,9 @@ try {
       // A call this process made can stay open for longer than anybody waits: the updater answers
       // only after it has replaced this very server.
       () => process.exit(0),
-      (error) => {
+      async (error) => {
         logger.error("api did not stop cleanly", error);
+        await logger.flush({ timeoutMs: 2_000 });
         process.exit(1);
       },
     );

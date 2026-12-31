@@ -95,6 +95,96 @@ it("asks again when a question sent during the restart gets no answer", async ()
   }
 });
 
+const opened = {
+  supported: true,
+  installKind: "sidecar",
+  imageTag: "new",
+  running: false,
+  lastRun: null as unknown,
+};
+const earlier = {
+  ok: true,
+  fromTag: "older",
+  toTag: "old",
+  finishedAt: "2026-12-30T10:00:00.000Z",
+  error: null,
+  restart: "completed",
+  restartAdvice: "",
+};
+const failed = {
+  ...earlier,
+  ok: false,
+  fromTag: "old",
+  toTag: "new",
+  finishedAt: "2026-12-31T10:00:00.000Z",
+  error: "Build the new image failed.",
+  restart: "not-required",
+};
+
+async function withSection(check: (host: HTMLElement) => Promise<void>) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<SoftwareUpdateSection isDeploymentOwner />));
+    await check(host);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+}
+
+it.each([
+  ["the result", { ...failed, ok: true, error: null }, "Updated"],
+  ["the failure", failed, "still runs the version it had"],
+])(
+  "follows an update that already runs, however long it takes, to %s",
+  async (_, lastRun, text) => {
+    vi.useFakeTimers();
+    try {
+      updater.status.mockReset().mockResolvedValue({ ...opened, running: true, lastRun: earlier });
+      await withSection(async (host) => {
+        await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+        expect(host.querySelector('[role="status"]')?.textContent).toContain("Updating");
+        expect(host.querySelector('[role="alert"]')).toBeNull();
+        updater.status.mockResolvedValue({ ...opened, lastRun });
+        await act(async () => vi.advanceTimersByTimeAsync(2_000));
+        expect(host.textContent).toContain(text);
+        expect(host.textContent).not.toContain("Updating");
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("stops asking once the page is closed", async () => {
+  vi.useFakeTimers();
+  try {
+    updater.status.mockReset().mockResolvedValue({ ...opened, running: true });
+    await withSection(async () => {});
+    await vi.advanceTimersByTimeAsync(5_000);
+    const asked = updater.status.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(updater.status).toHaveBeenCalledTimes(asked);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("says on opening that the last update failed, until another version runs", async () => {
+  updater.status.mockReset().mockResolvedValue({ ...opened, imageTag: "old", lastRun: failed });
+  await withSection(async (host) => {
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "still runs the version it had",
+    );
+  });
+  updater.status.mockResolvedValue({ ...opened, imageTag: "newer", lastRun: failed });
+  await withSection(async (host) => {
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
 it("says whether the server still works after a failed update", () => {
   expect(
     updateFailure({ error: "Download the new images failed.", restart: "not-required" }),

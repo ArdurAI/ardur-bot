@@ -459,11 +459,11 @@ export function composeUpArgv(
   return { command: "docker", args };
 }
 
-/** The last lines each updated service wrote, such as why a new version did not start. */
-export function composeLogsArgv(target: ComposeTarget): ComposeInvocation {
+/** The last lines a service wrote, such as why its new version did not start. */
+export function composeLogsArgv(target: ComposeTarget, service: string): ComposeInvocation {
   return {
     command: "docker",
-    args: [...composeBase(target), "logs", "--no-color", "--tail", "30", ...targetServices(target)],
+    args: [...composeBase(target), "logs", "--no-color", "--tail", "30", service],
   };
 }
 

@@ -761,15 +761,19 @@ export function createUpdaterApp(
   /** Recovery replaces the containers, and what they wrote goes with them. */
   async function logFailedServices(env: Record<string, string>) {
     if (!options.logger) return;
-    const logs = composeLogsArgv(composeTarget);
-    const result = await run(logs.command, logs.args, {
-      cwd: config.deployDir,
-      timeoutMs: 15_000,
-      env: { COMPOSE_PROJECT_NAME: config.projectName, ...env },
-    });
-    options.logger.error("what the services wrote before the update failed", {
-      "update.output": result.output,
-    });
+    // One call each: together, a talkative service would push out the reason of another.
+    for (const service of config.updateServices) {
+      const logs = composeLogsArgv(composeTarget, service);
+      const result = await run(logs.command, logs.args, {
+        cwd: config.deployDir,
+        timeoutMs: 15_000,
+        env: { COMPOSE_PROJECT_NAME: config.projectName, ...env },
+      });
+      options.logger.error("what a service wrote before the update failed", {
+        "update.service": service,
+        "update.output": result.output,
+      });
+    }
   }
 
   async function runStep(
@@ -794,7 +798,7 @@ export function createUpdaterApp(
       options.logger?.error("update step failed", {
         "update.step": step.id,
         "update.exit_code": result.exitCode,
-        "update.output": result.output.slice(-2_000),
+        "update.output": result.output,
       });
     }
     if (!result.ok && setError) record.error = `${step.label} failed.`;
