@@ -4,10 +4,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@lingui/react/macro", () => ({
-  Trans: ({ children }: { children: ReactNode }) => children,
-  useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
-}));
+vi.mock("@lingui/react/macro", () => {
+  // One function for every render, as in the app: effects depend on it.
+  const t = (strings: TemplateStringsArray) => strings.join("");
+  return {
+    Trans: ({ children }: { children: ReactNode }) => children,
+    useLingui: () => ({ t }),
+  };
+});
 vi.mock("@lingui/core/macro", () => ({ t: (strings: TemplateStringsArray) => strings.join("") }));
 vi.mock("@ardurbot/ui-web", () => ({
   Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
@@ -62,7 +66,7 @@ it("asks again when a question sent during the restart gets no answer", async ()
         }),
     )
     .mockResolvedValue({ ...before, lastRun });
-  updater.check.mockResolvedValue({ upToDate: false });
+  updater.check.mockResolvedValue({ status: "available" });
   updater.apply.mockRejectedValue(new TypeError("Failed to fetch"));
   const host = document.createElement("div");
   document.body.append(host);
