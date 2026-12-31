@@ -45,7 +45,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A confirmation link from an email that no longer works leads here.
+  const [error, setError] = useState<string | null>(() =>
+    mode === "in" && searchParams.has("error")
+      ? t`This link is invalid or expired. Sign in to get a new one.`
+      : null,
+  );
   const [pending, setPending] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   // In the address, so that this survives a reload.

@@ -9957,6 +9957,10 @@ msgstr "Das ist keine gültige E-Mail-Adresse."
 msgid "This key goes to the address above and to the server that its document names."
 msgstr ""
 
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "Dieser Link ist ungültig oder abgelaufen. Melde dich an, um einen neuen zu erhalten."
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "dieser Mac"

@@ -9957,6 +9957,10 @@ msgstr "यह मान्य ईमेल पता नहीं है।"
 msgid "This key goes to the address above and to the server that its document names."
 msgstr ""
 
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "यह लिंक अमान्य है या इसकी समय-सीमा समाप्त हो गई है। नया लिंक पाने के लिए साइन इन करें।"
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "यह Mac"

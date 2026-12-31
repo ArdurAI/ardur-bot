@@ -9957,6 +9957,10 @@ msgstr "这不是有效的邮箱地址。"
 msgid "This key goes to the address above and to the server that its document names."
 msgstr "此密钥会发送到上面的地址，以及其文档中指定的服务器。"
 
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "此链接无效或已过期。请登录以获取新链接。"
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "这台 Mac"
