@@ -274,6 +274,21 @@ describe("quick tries with a wrong password", () => {
     });
   });
 
+  it("stops them when only one of the two addresses is public", async () => {
+    const f = fixture({ baseURL: "https://api.example.test", webOrigin: "http://127.0.0.1:5173" });
+    const wrong = { email: "nobody@example.test", password: "not-this-one" };
+    for (let i = 0; i < 3; i += 1) await f.request("/sign-in/email", wrong);
+    expect((await f.request("/sign-in/email", wrong)).status).toBe(429);
+  });
+
+  it("stops them when the account is to be deleted", async () => {
+    const f = fixture({ delivery: false });
+    const { token } = (await (await f.signup()).json()) as { token: string };
+    const remove = () => f.request("/delete-user", { password: "not-this-one" }, token);
+    for (let i = 0; i < 3; i += 1) expect((await remove()).status).toBe(400);
+    expect((await remove()).status).toBe(429);
+  });
+
   it("does not stop them on a computer's own address outside production mode", async () => {
     expect((await tries("http://127.0.0.1:5173")).statuses).toEqual([401, 401, 401, 401]);
   });

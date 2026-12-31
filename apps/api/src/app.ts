@@ -76,7 +76,7 @@ import {
 } from "@ardurbot/adapters";
 import { blockedAuthPaths, createAuth } from "@ardurbot/auth";
 import { homeSignedText, LOCAL_SETTINGS_TOKEN_HEADER } from "@ardurbot/contracts";
-import { signupPolicyFromEnv } from "@ardurbot/core";
+import { reachableByOthers, signupPolicyFromEnv } from "@ardurbot/core";
 import type { Pool, PrismaClient } from "@ardurbot/db";
 import {
   adoptComputersWithoutProvider,
@@ -376,6 +376,9 @@ export async function createApp(
       : undefined;
   if (localEmailEmulator && !isLoopbackHost(env.apiHost)) {
     throw new Error("EMAIL_EMULATOR requires API_HOST to be a loopback host");
+  }
+  if (localEmailEmulator && reachableByOthers(env.webOrigin, env.authUrl)) {
+    throw new Error("EMAIL_EMULATOR is for local development. Set SMTP_URL for a public address.");
   }
   const email: TransactionalEmailProvider | undefined =
     emailOverride ??

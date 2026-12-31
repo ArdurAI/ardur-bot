@@ -3,6 +3,7 @@ import {
   emailAllowed,
   isMessagingEmail,
   parseAllowlist,
+  reachableByOthers,
   signupPolicyFromEnv,
 } from "@ardurbot/core";
 import { bootstrapUserSpace, type PrismaClient } from "@ardurbot/db";
@@ -48,7 +49,11 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     trustedOrigins: buildTrustedOrigins(env),
     // The library limits quick tries only in production mode. A server other people can reach
     // needs the limit in any mode.
-    rateLimit: { enabled: isLoopbackOrigin(env.webOrigin) ? undefined : true },
+    rateLimit: {
+      enabled: reachableByOthers(env.webOrigin, env.baseURL) || undefined,
+      // It asks for the password too. Sign-in and password changes have the same limit already.
+      customRules: { "/delete-user": { window: 10, max: 3 } },
+    },
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true,
@@ -270,10 +275,6 @@ export function buildTrustedOrigins(env: Pick<AuthEnv, "webOrigin" | "baseURL" |
 
 function isLoopbackHost(host: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
-}
-
-function isLoopbackOrigin(origin: string): boolean {
-  return URL.canParse(origin) && isLoopbackHost(new URL(origin).hostname);
 }
 
 /** Same-scheme/port localhost and 127.0.0.1 variants when `origin` is loopback. */

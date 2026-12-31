@@ -7,6 +7,7 @@ import {
   DEV_SCREEN_PROXY_SECRET_PLACEHOLDER,
   DEV_SUPERVISOR_TOKEN_PLACEHOLDER,
   hasValidBearerToken,
+  reachableByOthers,
   resolveAuthSecret,
   resolveEncryptionKey,
   resolveScreenProxySecret,
@@ -275,6 +276,36 @@ describe("secrets-guard", () => {
         ARDURBOT_UPDATER_TOKEN: "too-short",
       }),
     ).toThrow(/at least 32 characters/);
+  });
+
+  it("knows a server that other people can reach", () => {
+    for (const own of [
+      undefined,
+      "",
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://[::1]:5173",
+    ])
+      expect(reachableByOthers(own), own).toBe(false);
+    for (const open of [
+      "https://bot.example.test",
+      "http://192.168.1.20:5173",
+      "http://0.0.0.0",
+      "bot",
+    ])
+      expect(reachableByOthers("http://127.0.0.1:5173", open), open).toBe(true);
+  });
+
+  it("refuses the development secrets on such a server, in development mode too", () => {
+    const env = { NODE_ENV: "development", WEB_ORIGIN: "https://bot.example.test" };
+    expect(() => resolveAuthSecret(env)).toThrow(/long random strings/);
+    expect(() => resolveEncryptionKey(env)).toThrow(/long random strings/);
+    expect(() => resolveSupervisorToken(env)).toThrow(/dedicated random/);
+    expect(() => resolveScreenProxySecret(env)).toThrow(/dedicated random/);
+    expect(resolveAuthSecret({ ...env, BETTER_AUTH_SECRET: "a".repeat(40) })).toBe("a".repeat(40));
+    expect(resolveAuthSecret({ ...env, ARDURBOT_ALLOW_DEV_SECRETS: "1" })).toBe(
+      DEV_AUTH_SECRET_PLACEHOLDER,
+    );
   });
 
   it("compares raw strings in constant time", () => {
