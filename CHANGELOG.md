@@ -299,6 +299,8 @@ request numbers are in brackets.
 - Bots no longer take a connected computer for an app with tools (#623).
 - The setup waits for a whole API key, and says when the output tokens are above the context limit (#624).
 - An API can be added from an ordinary OpenAPI document, also with a relative server address or shared definitions (#626).
+- Settings → Integrations has a section "Your APIs" on the web and in the desktop app. It adds an API by the address of
+  its OpenAPI document or GraphQL endpoint, and removes it again (#627).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
   allow" rule for such a call has to be set again, because the name now starts with the method (#626).
 - The default memory scope is shown only with an outside memory service, where it has an effect
@@ -395,8 +397,9 @@ request numbers are in brackets.
 
 - After a bot has read your notes, your files or something from a connected app, it shows you each message to other
   people and waits for your yes: to a group chat, another person's bot or a connected app, also in routines and for tools
-  that you always allow. Once a chat holds something private, messages from it to other people keep asking. Web searches,
-  websites, commands and cloud agents are not covered. What a bot read before the update is not known (#625).
+  that you always allow. Once a chat holds something private, messages from it to other people keep asking. The short
+  receipt for something a bot just created does not count as private. Web searches, websites,
+  commands and cloud agents are not covered. What a bot read before the update is not known (#625).
 - The web app starts in English instead of following the browser's language, because the other
   eight languages are only partly translated. Pick one in Settings, General; a language you
   already picked is kept (#402).
