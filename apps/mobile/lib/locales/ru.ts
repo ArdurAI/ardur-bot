@@ -474,7 +474,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Voice failed ({status})": "Ошибка голосового сервиса ({status})",
   "Share data with {name}?": "Передавать данные в {name}?",
   "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
-    "Сообщения, связанная с ними история переписки, инструкции ботов, воспоминания, вложения, снимки экрана и содержимое подключённых приложений, которые используют ваши боты, отправляются для создания ответов и выполнения задач, в том числе по расписанию.",
+    "Сообщения, связанная с ними история переписки, инструкции ботов, воспоминания, вложения, снимки экрана, а также содержимое подключённых приложений, используемое вашими ботами, отправляются для создания ответов и выполнения задач, в том числе по расписанию.",
   "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
     "Записанный вами звук отправляется для расшифровки. Текст, который вы решили прослушать, в том числе ответы ботов, отправляется для озвучивания.",
   "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
@@ -492,7 +492,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "Отзыв действует для новых действий на телефоне. Уже начатые запуски остановите, а регулярные задачи отключите отдельно.",
   "Withdraw all mobile permissions": "Отозвать все разрешения для телефона",
   "Update your server to use AI data sharing in this mobile version.":
-    "Обновите сервер, чтобы использовать обмен данными с ИИ в этой версии мобильного приложения.",
+    "Обновите сервер, чтобы использовать передачу данных ИИ в этой версии мобильного приложения.",
   "Ask the server owner to configure this provider.":
     "Попросите владельца сервера настроить этого провайдера.",
   "Client ID": "ID клиента",
