@@ -11,7 +11,7 @@ function makePrisma(settings: { id: string; ownerUserId: string | null } | null)
         throw new Error("not found");
       }),
     },
-    member: { create: create() },
+    member: { create: create(), findFirst: vi.fn(async (): Promise<unknown> => null) },
     space: { create: create() },
     spaceMember: { create: create() },
     deploymentSettings: {
@@ -95,6 +95,16 @@ describe("bootstrapUserSpace", () => {
     });
   });
 
+  it("does not make a later person the owner when the owner has left", async () => {
+    for (const settings of [{ id: "default", ownerUserId: null }, null]) {
+      const prisma = makePrisma(settings);
+      prisma.member.findFirst.mockResolvedValue({ id: "somebody-earlier" });
+      await bootstrapUserSpace(prisma as unknown as PrismaClient, { id: "user-1" }, env);
+      expect(prisma.deploymentSettings.updateMany).not.toHaveBeenCalled();
+      expect(prisma.deploymentSettings.upsert.mock.calls[0]![0].create.ownerUserId).toBeNull();
+    }
+  });
+
   it("leaves existing owned settings untouched", async () => {
     const prisma = makePrisma({ id: "default", ownerUserId: "user-0" });
     await bootstrapUserSpace(prisma as unknown as PrismaClient, { id: "user-1" }, env);
@@ -158,7 +168,7 @@ describe("bootstrapUserSpace concurrency", () => {
         create: vi.fn(uniqueViolation),
         findUniqueOrThrow: vi.fn(async () => ({ id: "org-winner" })),
       },
-      member: { create: vi.fn(uniqueViolation) },
+      member: { create: vi.fn(uniqueViolation), findFirst: vi.fn(async () => null) },
       space: { create: vi.fn(uniqueViolation) },
       spaceMember: { create: vi.fn(uniqueViolation) },
       deploymentSettings: {

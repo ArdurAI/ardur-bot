@@ -25,7 +25,8 @@ function isUniqueViolation(error: unknown): boolean {
  *
  * `claimDeploymentOwner: false` is for identities that did not sign up
  * through the app (phone provisioning): a first texter must never become
- * the deployment owner.
+ * the deployment owner. Neither does anybody who signs up after others: when an
+ * owner leaves, the person who runs the server chooses the next one.
  */
 export async function bootstrapUserSpace(
   prisma: PrismaClient,
@@ -33,7 +34,7 @@ export async function bootstrapUserSpace(
   env: SignupPolicyEnv,
   options: { claimDeploymentOwner?: boolean } = {},
 ): Promise<{ spaceId: string }> {
-  const claimDeploymentOwner = options.claimDeploymentOwner ?? true;
+  const joinedAt = new Date();
   // Concurrent bootstraps for the same user (e.g. overlapping first phone
   // inbounds) race on every unique key below; each step either wins or
   // joins the winner's state instead of failing.
@@ -54,7 +55,7 @@ export async function bootstrapUserSpace(
         organizationId: orgId,
         userId: user.id,
         role: "owner",
-        createdAt: new Date(),
+        createdAt: joinedAt,
       },
     })
     .catch((error: unknown) => {
@@ -88,6 +89,17 @@ export async function bootstrapUserSpace(
     .catch((error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
     });
+  // Of two people who sign up at the same moment, the one who joined first finds nobody here.
+  const claimDeploymentOwner =
+    options.claimDeploymentOwner !== false &&
+    !(await prisma.member.findFirst({
+      where: {
+        userId: { not: user.id },
+        createdAt: { lt: joinedAt },
+        user: { accounts: { some: {} } },
+      },
+      select: { id: true },
+    }));
   const policy = signupPolicyFromEnv(env);
   await prisma.deploymentSettings.upsert({
     where: { id: "default" },

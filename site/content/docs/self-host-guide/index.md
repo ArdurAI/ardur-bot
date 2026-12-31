@@ -125,7 +125,7 @@ supervisor at startup naming the variable, rather than surfacing later as a fail
 1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` (`openssl rand -hex 16`), plus `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`, and `SANDBOX_SUPERVISOR_TOKEN` to independent long random strings (32+ characters; 64 hex for `ENCRYPTION_KEY`; for example `openssl rand -hex 32` for each). All four are required: a service that still has an example value stops at startup and names the variable in its log (`docker compose logs api`). Keep existing `ENCRYPTION_KEY` values so stored credentials stay decryptable.
 2. Optional: set `OPENROUTER_API_KEY` (and `COMPOSIO_API_KEY` if you want Plugins). You can also add model accounts in the app after signing up.
 3. `docker compose --env-file .env -f infra/compose/docker-compose.yml up --build`. This also builds the computer image, through the `computer` service.
-4. Open the web origin (`http://127.0.0.1:5173` by default). The first registered user becomes the deployment owner.
+4. Open the web origin (`http://127.0.0.1:5173` by default). The first registered user becomes the deployment owner; see [Change the owner](#change-the-owner).
 
 On Windows, if an older clone with `core.autocrlf=true` leaves the computer pane hung on boot (`bash\r` in sandbox logs): from a clean worktree, set `git config core.autocrlf false`, run `git add --renormalize . && git checkout -- .`, then rebuild with `pnpm sandbox:build`.
 
@@ -924,6 +924,25 @@ Enabling the `updater` profile requires `ARDURBOT_UPDATER_TOKEN` to be a dedicat
 least 32 characters in production). It must differ from `BETTER_AUTH_SECRET`,
 `SANDBOX_SUPERVISOR_TOKEN`, and `SCREEN_PROXY_SECRET`. Leave the profile disabled if you would
 rather not grant the capability.
+
+## Change the owner
+
+One person owns a server. Only they can update it, connect computers and use boards. The first person
+to register becomes the owner, and nobody who registers later does, not even when the owner has
+deleted their account. Before an owner leaves, choose the next one by the email address of an existing account.
+In a checkout with the production Compose file:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec -T postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v email="$1"' sh new-owner@example.com <<'SQL'
+UPDATE deployment_settings
+SET "ownerUserId" = (SELECT id FROM "user" WHERE email = :'email')
+WHERE EXISTS (SELECT 1 FROM "user" WHERE email = :'email');
+SQL
+```
+
+`UPDATE 1` means that it worked, and `UPDATE 0` that no account has this address. For another
+installation, use its own Compose file. The new owner reloads the page, pairs their computer and sets up their own board.
 
 ## Other deployment layouts
 
