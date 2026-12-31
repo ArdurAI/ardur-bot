@@ -253,6 +253,7 @@ describe.each([
         state: "installed",
         createdAt: "2026-01-01",
         categories: [],
+        servers: [],
         source: "space",
         kind: "file",
         enabled: true,

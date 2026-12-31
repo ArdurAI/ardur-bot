@@ -10,6 +10,9 @@ const calls = vi.hoisted(() => ({
   catalog: vi.fn(),
   addMarketplace: vi.fn(),
   importSkills: vi.fn(),
+  preview: vi.fn(),
+  install: vi.fn(),
+  servers: vi.fn(),
   bridge: undefined as unknown,
 }));
 vi.mock("@lingui/react/macro", () => ({
@@ -23,7 +26,14 @@ vi.mock("../../lib/desktop", () => ({ desktopBridge: () => calls.bridge }));
 vi.mock("../LearningInbox", () => ({ LearningInbox: () => null }));
 vi.mock("../../lib/rpc", () => ({
   rpc: {
-    plugins: { list: calls.list, addMarketplace: calls.addMarketplace },
+    plugins: {
+      list: calls.list,
+      addMarketplace: calls.addMarketplace,
+      preview: calls.preview,
+      install: calls.install,
+    },
+    mcp: { servers: { list: calls.servers } },
+    bots: { list: async () => [] },
     customizationSkills: {
       list: async () => [],
       catalog: calls.catalog,
@@ -32,10 +42,26 @@ vi.mock("../../lib/rpc", () => ({
   },
   selectedSpaceId: () => "space",
 }));
+vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
+  McpToolReview: ({ server, onClose }: { server: { name: string }; onClose(): void }) => (
+    <button type="button" onClick={onClose}>
+      Reviewing {server.name}
+    </button>
+  ),
+}));
 vi.mock("./CustomizeControls", async (original) => ({
   ...(await original<typeof import("./CustomizeControls")>()),
-  CustomizeToolbar: ({ add }: { add: { label: string; action(): void }[] }) => (
+  CustomizeToolbar: ({
+    add,
+    onTab,
+  }: {
+    add: { label: string; action(): void }[];
+    onTab(tab: string): void;
+  }) => (
     <div>
+      <button type="button" onClick={() => onTab("catalog")}>
+        Catalog
+      </button>
       {add.map((entry) => (
         <button key={entry.label} type="button" onClick={entry.action}>
           {entry.label}
@@ -148,6 +174,7 @@ it("names the marketplace a plugin came from", async () => {
       {
         ...plugin,
         id: "install",
+        servers: [],
         source: "marketplace",
         marketplaceId: "market",
         state: "installed",
@@ -202,3 +229,45 @@ it.each([
     expect(element.textContent).not.toContain("Loading…");
   },
 );
+
+it("shows the tools of every tool server of a new plugin, one after the other", async () => {
+  const plugin = (id: string, servers: string[]) => ({
+    id,
+    name: id,
+    description: "",
+    author: null,
+    version: null,
+    skills: [],
+    commands: [],
+    instructions: [],
+    servers,
+    state: "installed",
+    source: "catalog",
+    marketplaceId: null,
+    createdAt: "2026-12-31T12:00:00.000Z",
+    categories: [],
+  });
+  const entry = { id: "tea", name: "tea", description: "", author: null, categories: [] };
+  calls.catalog.mockResolvedValue({ skills: [], plugins: [entry] });
+  calls.list.mockResolvedValue({ installs: [plugin("old", [])], marketplaces: [] });
+  calls.preview.mockResolvedValue({ id: "p", summary: plugin("tea", ["one", "two"]) });
+  calls.install.mockImplementation(async () => {
+    const installs = [plugin("old", []), plugin("new", ["one", "two"])];
+    calls.list.mockResolvedValue({ installs, marketplaces: [] });
+  });
+  const server = (managedId: string) => ({ id: managedId, name: managedId, managedBy: "plugin" });
+  calls.servers.mockResolvedValue(
+    ["new:one", "new:two", "newer:three"].map((id) => ({ ...server(id), managedId: id })),
+  );
+  await act(async () => root.render(<PluginsPage />));
+  await press("Catalog");
+  await press("Install");
+  await act(async () =>
+    [...element.querySelectorAll<HTMLButtonElement>("[role=dialog] button")]
+      .find((button) => button.textContent === "Install")!
+      .click(),
+  );
+  await press("Reviewing new:one");
+  await press("Reviewing new:two");
+  expect(element.textContent).not.toContain("Reviewing");
+});

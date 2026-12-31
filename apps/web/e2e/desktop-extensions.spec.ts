@@ -98,6 +98,7 @@ test("an installed extension shows its tools before a bot uses them", async ({
   const review = page.getByRole("dialog", { name: "Review tools" });
   await expect(review.getByLabel("Permission for get_steep_time")).toBeVisible();
   await expect(review.getByText(bots[0]!.name).first()).toBeVisible();
+  await expect(review.getByText("tea-timer")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Install tea-timer" })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "desktop-extensions-review-tools");
   await page.keyboard.press("Escape");

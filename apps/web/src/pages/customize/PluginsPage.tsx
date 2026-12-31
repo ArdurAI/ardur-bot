@@ -29,6 +29,7 @@ import {
   readableDate,
 } from "./CustomizeControls";
 import { customizationReason, ensureCustomizationHost } from "./native";
+import { useToolReview } from "./useToolReview";
 
 export function PluginInstallReview({
   summary,
@@ -157,6 +158,7 @@ export default function PluginsPage({
       setBusy(false);
     }
   }
+  const { reviewTools, toolReview } = useToolReview(refresh);
   function openAdd() {
     setFailed(null);
     setAdding(true);
@@ -169,12 +171,21 @@ export default function PluginsPage({
   }
   async function install() {
     if (!preview) return;
+    const known = new Set(data.installs.map((row) => row.id));
+    let installed = false;
     await action(async () => {
       if (native) {
         if (preview.summary.servers.length) await ensureCustomizationHost();
         await native.installPlugin(selectedSpaceId(), preview.id);
       } else await rpc.plugins.install({ previewId: preview.id });
+      installed = true;
       setPreview(null);
+    });
+    if (!installed || !preview.summary.servers.length) return;
+    // Not part of the install: when it fails, the plugin is there and the menu has it.
+    await action(async () => {
+      const added = (await rpc.plugins.list()).installs.find((row) => !known.has(row.id));
+      if (added) await reviewTools("plugin", added.id);
     });
   }
   const rows = filterAndSort(data.installs, query, sort).filter(
@@ -288,6 +299,14 @@ export default function PluginsPage({
                       name={row.name}
                       disabled={busy}
                       actions={[
+                        ...(row.servers.length && row.state === "installed"
+                          ? [
+                              {
+                                label: t`Review tools`,
+                                action: () => void action(() => reviewTools("plugin", row.id)),
+                              },
+                            ]
+                          : []),
                         {
                           label: t`Uninstall`,
                           action: () =>
@@ -461,6 +480,7 @@ export default function PluginsPage({
           onInstall={() => void install()}
         />
       ) : null}
+      {toolReview}
     </section>
   );
 }

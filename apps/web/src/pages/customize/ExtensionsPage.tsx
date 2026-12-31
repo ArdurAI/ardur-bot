@@ -1,9 +1,7 @@
 import type {
-  Bot,
   DesktopExtension,
   ExtensionPreview,
   IntegrationDescriptor,
-  McpServer,
 } from "@ardurbot/contracts";
 import {
   AlertDialog,
@@ -26,13 +24,13 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { Blocks, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { McpToolReview } from "../../components/integrations/catalog/McpToolReview";
 import { desktopBridge } from "../../lib/desktop";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import { ConfigureExtension } from "./ConfigureExtension";
 import { EmptyList, ListSection, LoadingList, PageError, RowMenu } from "./CustomizeControls";
 import { customizationReason, ensureCustomizationHost, settingsUnreadable } from "./native";
+import { useToolReview } from "./useToolReview";
 
 export default function ExtensionsPage({
   navigate,
@@ -49,7 +47,6 @@ export default function ExtensionsPage({
   const [catalogBusy, setCatalogBusy] = useState(false);
   const [failed, setFailed] = useState<{ message: string; unreadable?: boolean } | null>(null);
   const [startingOver, setStartingOver] = useState(false);
-  const [reviewing, setReviewing] = useState<{ server: McpServer; bots: Bot[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
@@ -90,12 +87,7 @@ export default function ExtensionsPage({
       setBusy(false);
     }
   }
-  /** Bots get the tools of an extension once they were read here for the first time. */
-  async function reviewTools(id: string) {
-    const [servers, bots] = await Promise.all([rpc.mcp.servers.list(), rpc.bots.list()]);
-    const server = servers.find((row) => row.managedBy === "extension" && row.managedId === id);
-    if (server) setReviewing({ server, bots });
-  }
+  const { reviewTools, toolReview } = useToolReview(refresh);
   const openAdd = useCallback(() => {
     if (!bridge) return;
     void action(async () => setPreview(await bridge.prepare(selectedSpaceId())));
@@ -191,7 +183,7 @@ export default function ExtensionsPage({
                     {
                       label: t`Review tools`,
                       disabled: item.state !== "installed",
-                      action: () => void action(() => reviewTools(item.id)),
+                      action: () => void action(() => reviewTools("extension", item.id)),
                     },
                     {
                       label: t`Uninstall`,
@@ -247,7 +239,7 @@ export default function ExtensionsPage({
             await ensureCustomizationHost();
             const installed = await bridge.install(selectedSpaceId(), preview.id, values);
             // Not part of the install: when it fails, the extension is there and the menu has it.
-            void action(() => reviewTools(installed.id));
+            void action(() => reviewTools("extension", installed.id));
           }}
           pickPath={(field) =>
             bridge.selectPaths(
@@ -257,15 +249,7 @@ export default function ExtensionsPage({
           }
         />
       ) : null}
-      {reviewing ? (
-        <McpToolReview
-          server={reviewing.server}
-          bots={reviewing.bots}
-          assignments={{}}
-          onClose={() => setReviewing(null)}
-          onSaved={() => refresh()}
-        />
-      ) : null}
+      {toolReview}
       {configuring ? (
         <ConfigureExtension
           name={configuring.name}
