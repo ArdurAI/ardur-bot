@@ -5987,6 +5987,11 @@ msgstr ""
 msgid "Maximum output tokens"
 msgstr ""
 
+#: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/Onboarding.tsx
+msgid "Maximum output tokens cannot exceed the context limit."
+msgstr "Максимум выходных токенов не может превышать лимит контекста."
+
 #: src/components/CatalogModelPicker.tsx
 msgid "May not be available on your plan"
 msgstr "Может быть недоступно на вашем тарифе"

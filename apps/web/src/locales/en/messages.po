@@ -5987,6 +5987,11 @@ msgstr "Maximum images per request"
 msgid "Maximum output tokens"
 msgstr "Maximum output tokens"
 
+#: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/Onboarding.tsx
+msgid "Maximum output tokens cannot exceed the context limit."
+msgstr "Maximum output tokens cannot exceed the context limit."
+
 #: src/components/CatalogModelPicker.tsx
 msgid "May not be available on your plan"
 msgstr "May not be available on your plan"

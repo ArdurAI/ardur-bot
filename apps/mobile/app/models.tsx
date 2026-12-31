@@ -377,6 +377,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       );
       return;
     }
+    if (contextWindowEdited && parsedMaxTokens > parsedContextWindow) {
+      setError(t("Maximum output tokens cannot exceed the context limit."));
+      return;
+    }
     setError(null);
     setNotice(null);
     setPending("connect");
