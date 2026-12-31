@@ -194,6 +194,9 @@ it("says whether the server still works after a failed update", () => {
   );
   const paused = "Update paused because a bot is still working. Try again.";
   expect(updateFailure({ error: paused, restart: "not-required" })).toBe(paused);
+  // Pausing is the smaller problem when the old version could not be put back.
+  const stillPaused = "Bot work is still paused after the update. Try again.";
+  expect(updateFailure({ error: stillPaused, restart: "manual" })).toContain("may need repair");
 });
 
 it("shows the continuation sentence only while applying an update", async () => {

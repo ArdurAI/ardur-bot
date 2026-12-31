@@ -64,9 +64,9 @@ const STILL_PAUSED = "Bot work is still paused after the update. Try again.";
 
 /** What a failed update means for the server. The step that failed is in the updater's log. */
 export function updateFailure(run: Pick<ServerUpdateRun, "error" | "restart"> | null): string {
-  if (run?.error === BOT_WORKING || run?.error === STILL_PAUSED) return run.error;
   if (!run || run.restart === "manual")
     return message`The update failed, and the server may need repair. The updater's log says why.`;
+  if (run.error === BOT_WORKING || run.error === STILL_PAUSED) return run.error;
   return message`The update did not work. The server still runs the version it had. The updater's log says why.`;
 }
 

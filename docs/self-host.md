@@ -814,9 +814,16 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater up -d --build updater
 ```
 
+If the server is already running, restart its API as well, because it reads the credential when it starts:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  up -d --wait --no-build --pull never api
+```
+
 The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. The
-page waits while the server restarts and says how the update ended. When an update fails, the reason
-is in the updater's log:
+page waits while the server restarts and says how the update ended. When the updater refuses to
+start, the page says why. When an update that started fails, the reason is in the updater's log:
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
