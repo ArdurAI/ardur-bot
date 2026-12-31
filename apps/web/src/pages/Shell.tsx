@@ -4770,6 +4770,18 @@ export function ShellPage({
                   onEnsureWebhook={async () => {
                     await ensureWebhookSecret(active.id);
                   }}
+                  onRotateKey={async () => {
+                    const targetBotId = active.id;
+                    setRoutineError(null);
+                    try {
+                      await ensureWebhookSecret(targetBotId);
+                    } catch (error) {
+                      if (activeBotId.current === targetBotId)
+                        setRoutineError(
+                          errorMessage(error, t`Could not change this setting; try again.`),
+                        );
+                    }
+                  }}
                   onSave={async () => {
                     if (routineSavePending.current) return;
                     const targetBotId = active.id;

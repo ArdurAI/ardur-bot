@@ -124,6 +124,7 @@ export function Board({
   const pending = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mutation = useRef(false);
+  const itemTitle = useRef<HTMLHeadingElement>(null);
   const loadFailed = useRef(false);
   useEffect(() => {
     try {
@@ -671,10 +672,21 @@ export function Board({
           if (!open) clearSelection();
         }}
       >
-        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 content-start overflow-auto rounded-none sm:max-w-xl">
-          <DialogTitle className="min-w-0 break-words pe-8">{selected?.title}</DialogTitle>
+        {/* Not a grid: there a message could not stay in view outside its own row. A long item
+            starts at its title, not at its first button. */}
+        <DialogContent
+          initialFocus={itemTitle}
+          className="inset-y-0 left-auto right-0 top-0 flex h-full max-w-full translate-x-0 translate-y-0 flex-col overflow-auto rounded-none *:shrink-0 sm:max-w-xl"
+        >
+          <DialogTitle
+            ref={itemTitle}
+            tabIndex={-1}
+            className="min-w-0 break-words pe-8 outline-none"
+          >
+            {selected?.title}
+          </DialogTitle>
           {error ? (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="sticky -top-4 z-10 bg-popover py-3 text-destructive">
               {error}
             </p>
           ) : null}
