@@ -22,7 +22,13 @@ function fixture() {
       }),
       findUnique: vi.fn(async () => registration),
       deleteMany: vi.fn(async ({ where }) => {
-        if (registration?.userId === where.userId) registration = null;
+        const former = typeof where.userId === "object";
+        if (
+          !registration ||
+          (registration.userId === (where.userId.not ?? where.userId)) === former
+        )
+          return { count: 0 };
+        registration = null;
         return { count: 1 };
       }),
     },
@@ -224,6 +230,21 @@ describe("host pairing and grants", () => {
     await bridge.hub.request({ ...request, id: "revoked" }, worker);
     expect(host.send).toHaveBeenCalledTimes(1);
     bridge.hub.detach();
+  });
+  it("replaces the computer of a former owner, and only then lets its connection go", async () => {
+    const { bridge, prisma } = fixture();
+    const wire = () => ({ send: vi.fn(async (_frame: HostFrame) => {}), close: vi.fn() });
+    const former = wire();
+    await bridge.pair("owner");
+    bridge.hub.attach(former, "owner", "first");
+    await bridge.disconnect("member");
+    expect(former.close).not.toHaveBeenCalled();
+
+    prisma.deploymentSettings.findUnique.mockResolvedValue({ ownerUserId: "next" });
+    const { token } = await bridge.pair("next");
+    expect(former.close).toHaveBeenCalledTimes(1);
+    expect(await bridge.registrationFor(`Bearer ${token}`)).toMatchObject({ userId: "next" });
+    await expect(bridge.pair("next")).rejects.toThrow("Already paired");
   });
   it("mints once for the owner, stores only a digest, and revokes", async () => {
     const { bridge, prisma } = fixture();

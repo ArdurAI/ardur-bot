@@ -2650,6 +2650,11 @@ describeJourneys("required product journeys", () => {
         where: { id: "default" },
         data: { ownerUserId: owner.userId },
       });
+      const paired = await prisma.hostRegistration.findFirst();
+      if (!paired)
+        await prisma.hostRegistration.create({
+          data: { userId: owner.userId, tokenHash: `leaving-${stamp}`, generation: "leaving" },
+        });
       const deleted = await app.request("/api/auth/delete-user", {
         method: "POST",
         headers: {
@@ -2661,6 +2666,9 @@ describeJourneys("required product journeys", () => {
       });
       expect(deleted.status).toBe(200);
       expect((await seat()).ownerUserId).toBeNull();
+      expect(
+        await prisma.hostRegistration.findFirst({ where: { userId: owner.userId } }),
+      ).toBeNull();
 
       const next = await signup(app, `owner-next-j-${stamp}@example.test`, "Next Person");
       expect((await rpc<Me>(app, next, "me")).isDeploymentOwner).toBe(false);

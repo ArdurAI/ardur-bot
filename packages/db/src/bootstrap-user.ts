@@ -34,7 +34,6 @@ export async function bootstrapUserSpace(
   env: SignupPolicyEnv,
   options: { claimDeploymentOwner?: boolean } = {},
 ): Promise<{ spaceId: string }> {
-  const joinedAt = new Date();
   // Concurrent bootstraps for the same user (e.g. overlapping first phone
   // inbounds) race on every unique key below; each step either wins or
   // joins the winner's state instead of failing.
@@ -55,41 +54,18 @@ export async function bootstrapUserSpace(
         organizationId: orgId,
         userId: user.id,
         role: "owner",
-        createdAt: joinedAt,
-      },
-    })
-    .catch((error: unknown) => {
-      if (!isUniqueViolation(error)) throw error;
-    });
-  await prisma.space
-    .create({
-      data: {
-        id: orgId,
-        organizationId: orgId,
-        name: "Personal",
-        isDefault: true,
-        createdByUserId: user.id,
         createdAt: new Date(),
       },
     })
     .catch((error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
     });
-  await prisma.spaceMember
-    .create({
-      data: {
-        id: newId(),
-        spaceId: orgId,
-        organizationId: orgId,
-        userId: user.id,
-        role: "owner",
-        createdAt: new Date(),
-      },
-    })
-    .catch((error: unknown) => {
-      if (!isUniqueViolation(error)) throw error;
-    });
-  // Of two people who sign up at the same moment, the one who joined first finds nobody here.
+  // Claim before the space: an interrupted sign-up is repeated only while that is missing. The
+  // stored time counts, so the first person stays the first when they come back later.
+  const { createdAt: joinedAt } = await prisma.member.findUniqueOrThrow({
+    where: { organizationId_userId: { organizationId: orgId, userId: user.id } },
+    select: { createdAt: true },
+  });
   const claimDeploymentOwner =
     options.claimDeploymentOwner !== false &&
     !(await prisma.member.findFirst({
@@ -119,6 +95,34 @@ export async function bootstrapUserSpace(
       data: { ownerUserId: user.id },
     });
   }
+  await prisma.space
+    .create({
+      data: {
+        id: orgId,
+        organizationId: orgId,
+        name: "Personal",
+        isDefault: true,
+        createdByUserId: user.id,
+        createdAt: new Date(),
+      },
+    })
+    .catch((error: unknown) => {
+      if (!isUniqueViolation(error)) throw error;
+    });
+  await prisma.spaceMember
+    .create({
+      data: {
+        id: newId(),
+        spaceId: orgId,
+        organizationId: orgId,
+        userId: user.id,
+        role: "owner",
+        createdAt: new Date(),
+      },
+    })
+    .catch((error: unknown) => {
+      if (!isUniqueViolation(error)) throw error;
+    });
   const hasMemory = await prisma.memoryDocument.findFirst({
     where: { spaceId: orgId, userId: user.id, scope: "user", path: "MEMORY.md" },
   });

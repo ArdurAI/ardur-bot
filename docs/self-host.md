@@ -930,13 +930,14 @@ In a checkout with the production Compose file:
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec -T postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v email="$1"' sh new-owner@example.com <<'SQL'
 UPDATE deployment_settings
-SET "ownerUserId" = (SELECT id FROM "user" WHERE email = :'email')
-WHERE EXISTS (SELECT 1 FROM "user" WHERE email = :'email');
+SET "ownerUserId" = (SELECT id FROM "user" WHERE email = lower(:'email'))
+WHERE EXISTS (SELECT 1 FROM "user" WHERE email = lower(:'email'));
 SQL
 ```
 
 `UPDATE 1` means that it worked, and `UPDATE 0` that no account has this address. For another
-installation, use its own Compose file. The new owner reloads the page, pairs their computer and sets up their own board.
+installation, use its own Compose file. The new owner reloads the page or opens the phone app again,
+pairs their computer and sets up their own board.
 
 ## Other deployment layouts
 

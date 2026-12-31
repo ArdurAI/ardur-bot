@@ -182,7 +182,7 @@ export default function Account() {
         t(
           "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.",
         ),
-        ...(owner
+        ...(me?.isDeploymentOwner
           ? [
               t(
                 "You own this server. If other people use it, choose a new owner first. The self-host guide says how.",

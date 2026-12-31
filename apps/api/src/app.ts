@@ -435,6 +435,7 @@ export async function createApp(
       "http://127.0.0.1:19006",
     ],
     beforeDeleteUser: async (userId) => {
+      await hostBridge.disconnect(userId);
       const bots = await prisma.bot.findMany({
         where: { userId },
         select: { id: true, userId: true, spaceId: true, name: true, archivedAt: true },

@@ -61,7 +61,11 @@ export class HostBridge {
     // configuration — the same sources guardrailConfigFromEnv uses in-process — never
     // hardcoded; a remote database or supervisor contributes nothing.
     const guardPorts = knownLoopbackGuardPorts(process.env);
-    await this.prisma.$transaction(async (tx) => {
+    const former = await this.prisma.$transaction(async (tx) => {
+      // Only the owner reaches this, so another person's computer is one of a former owner.
+      const removed = await tx.hostRegistration.deleteMany({
+        where: { id: "default", userId: { not: userId } },
+      });
       // Creation is deliberately not an upsert: a second desktop cannot silently replace the first.
       await tx.hostRegistration.create({
         data: { id: "default", userId, tokenHash: hostTokenHash(token), generation: randomUUID() },
@@ -73,11 +77,13 @@ export class HostBridge {
           where: { id: "default", computerHost: null },
           data: { computerHost: "this-mac" },
         });
+      return removed.count > 0;
     });
+    if (former) this.hub.detach();
     return { token, guardPorts };
   }
   async disconnect(userId: string) {
-    await this.prisma.$transaction(async (tx) => {
+    const removed = await this.prisma.$transaction(async (tx) => {
       const deleted = await tx.hostRegistration.deleteMany({ where: { id: "default", userId } });
       // On the desktop app's own stack only Set up chooses the host, so Disconnect undoes it —
       // but only its own registration's Disconnect, never a caller who owned no registration.
@@ -86,8 +92,9 @@ export class HostBridge {
           where: { id: "default", computerHost: "this-mac" },
           data: { computerHost: null },
         });
+      return deleted.count > 0;
     });
-    this.hub.detach();
+    if (removed) this.hub.detach();
     return { ok: true as const };
   }
   async registrationFor(authorization: string | undefined) {

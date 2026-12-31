@@ -54,9 +54,11 @@ function deployment(sandboxProvider: string, computerHost: string | null) {
         registration = data;
         return data;
       }),
-      deleteMany: vi.fn(async ({ where }: { where: { userId: string } }) => {
-        if (!registration || (registration as { userId: string }).userId !== where.userId)
-          return { count: 0 };
+      deleteMany: vi.fn(async ({ where }: { where: { userId: string | { not: string } } }) => {
+        const userId = (registration as { userId: string } | null)?.userId;
+        const matches =
+          typeof where.userId === "string" ? userId === where.userId : userId !== where.userId.not;
+        if (!registration || !matches) return { count: 0 };
         registration = null;
         return { count: 1 };
       }),
