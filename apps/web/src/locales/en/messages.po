@@ -686,6 +686,10 @@ msgstr "Add a server name."
 msgid "Add a stdio command."
 msgstr "Add a stdio command."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Add an API by its address. All your bots in this space can use it."
+msgstr "Add an API by its address. All your bots in this space can use it."
+
 #: src/lib/hermes-refusal.ts
 msgid "Add an API key connection to use this provider with Hermes."
 msgstr "Add an API key connection to use this provider with Hermes."
@@ -724,10 +728,12 @@ msgstr "Add folder"
 msgid "Add from board"
 msgstr "Add from board"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL"
 msgstr "Add GraphQL"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL endpoint"
 msgstr "Add GraphQL endpoint"
@@ -746,6 +752,7 @@ msgstr "Add marketplace"
 msgid "Add MCP server"
 msgstr "Add MCP server"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add OpenAPI"
 msgstr "Add OpenAPI"
@@ -1066,6 +1073,7 @@ msgstr "API attempts"
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/lib/localized-provider-hint.ts
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
@@ -1078,6 +1086,7 @@ msgstr "API key"
 msgid "API key (optional)"
 msgstr "API key (optional)"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "API key header"
 msgstr "API key header"
@@ -1313,6 +1322,7 @@ msgstr "at least {size}"
 msgid "Attachment"
 msgstr "Attachment"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
@@ -1446,6 +1456,7 @@ msgstr "Based on {runs} runs in the last {days} days."
 msgid "Beads"
 msgstr "Beads"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
@@ -1709,6 +1720,7 @@ msgstr "Can't reach the server."
 #: src/components/ComputerMaintenanceActions.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/components/ReleaseInterruptedComputer.tsx
 #: src/components/RunEvidence.tsx
@@ -2430,6 +2442,7 @@ msgstr "Confirm"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2438,7 +2451,9 @@ msgstr "Confirm delete"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: row.displayName
+#. placeholder {0}: source.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
 msgstr "Confirm delete {0}"
@@ -3026,6 +3041,7 @@ msgstr "Could not export memory. Retry."
 msgid "Could not import these documents. Check scopes and conflicts, then preview again."
 msgstr "Could not import these documents. Check scopes and conflicts, then preview again."
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not install connector"
 msgstr "Could not install connector"
@@ -3109,6 +3125,7 @@ msgstr "Could not load history. Retry."
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Could not load integrations"
@@ -3310,6 +3327,7 @@ msgstr "Could not refresh tasks"
 msgid "Could not remove"
 msgstr "Could not remove"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
 msgstr "Could not remove connector"
@@ -3747,6 +3765,7 @@ msgstr "Credential fields"
 msgid "credential saved"
 msgstr "credential saved"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "Credentials are encrypted and never sent to the model."
@@ -3891,6 +3910,7 @@ msgstr "Delegated"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3905,6 +3925,7 @@ msgstr "Delete"
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4147,6 +4168,7 @@ msgstr "Dispatch"
 msgid "Dispatch messages"
 msgstr "Dispatch messages"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Display name"
 msgstr "Display name"
@@ -5024,6 +5046,7 @@ msgstr "header"
 msgid "Header"
 msgstr "Header"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5207,6 +5230,7 @@ msgstr "Import memory bundle"
 msgid "Import memory from other AI providers"
 msgstr "Import memory from other AI providers"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Import OpenAPI JSON"
 msgstr "Import OpenAPI JSON"
@@ -6583,6 +6607,7 @@ msgstr "No apps match your search."
 msgid "no auth"
 msgstr "no auth"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No authentication"
 msgstr "No authentication"
@@ -8902,6 +8927,7 @@ msgstr "Server name"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/pages/customize/DeveloperPage.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -10282,6 +10308,10 @@ msgstr "Tools"
 msgid "Tools:"
 msgstr "Tools:"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Tools: {count}"
+msgstr "Tools: {count}"
+
 #: src/pages/memory/MemoryDocuments.tsx
 msgid "Topics"
 msgstr "Topics"
@@ -10688,6 +10718,7 @@ msgstr "Verdict"
 msgid "Verified"
 msgstr "Verified"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verify and add"
 msgstr "Verify and add"
@@ -10696,6 +10727,7 @@ msgstr "Verify and add"
 msgid "Verify each new device before it can connect to your computer remotely"
 msgstr "Verify each new device before it can connect to your computer remotely"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verifying…"
 msgstr "Verifying…"
@@ -11032,6 +11064,10 @@ msgstr "You have control"
 #: src/pages/LearningInsights.tsx
 msgid "You sent {bot} the same request {count} times in {days} days."
 msgstr "You sent {bot} the same request {count} times in {days} days."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Your APIs"
+msgstr "Your APIs"
 
 #. placeholder {0}: state.storage.path
 #: src/pages/system/SystemPage.tsx

@@ -39,7 +39,7 @@ vi.mock("../../../lib/rpc", () => ({
     integrations: api,
     bots: { list: api.bots },
     computer: { list: api.computers },
-    capabilities: { catalogSearch: api.catalogSearch },
+    capabilities: { catalogSearch: api.catalogSearch, list: async () => [] },
     connections: { list: async () => [] },
     mcp: {
       servers: {

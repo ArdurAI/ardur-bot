@@ -22,6 +22,7 @@ import { connectRemoteMcp, matchesCatalogEndpoint } from "../connect-remote-mcp"
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationDetails } from "../manage/IntegrationDetails";
 import { OtherIntegrations } from "../manage/OtherIntegrations";
+import { OwnApis } from "../manage/OwnApis";
 
 export function IntegrationCards({
   reconnectId,
@@ -650,6 +651,7 @@ export function IntegrationCards({
           );
         }}
       />
+      <OwnApis />
     </div>
   );
 }

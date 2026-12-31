@@ -686,6 +686,10 @@ msgstr "서버 이름을 입력하세요."
 msgid "Add a stdio command."
 msgstr "stdio 명령을 입력하세요."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Add an API by its address. All your bots in this space can use it."
+msgstr ""
+
 #: src/lib/hermes-refusal.ts
 msgid "Add an API key connection to use this provider with Hermes."
 msgstr "Hermes에서 이 제공업체를 사용하려면 API 키 연결을 추가하세요."
@@ -724,10 +728,12 @@ msgstr ""
 msgid "Add from board"
 msgstr "보드에서 추가"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL"
 msgstr "GraphQL 추가"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL endpoint"
 msgstr "GraphQL 엔드포인트 추가"
@@ -746,6 +752,7 @@ msgstr ""
 msgid "Add MCP server"
 msgstr "MCP 서버 추가"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add OpenAPI"
 msgstr "OpenAPI 추가"
@@ -1066,6 +1073,7 @@ msgstr "API 시도"
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/lib/localized-provider-hint.ts
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
@@ -1078,6 +1086,7 @@ msgstr "API 키"
 msgid "API key (optional)"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "API key header"
 msgstr "API 키 헤더"
@@ -1313,6 +1322,7 @@ msgstr ""
 msgid "Attachment"
 msgstr "첨부 파일"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
@@ -1446,6 +1456,7 @@ msgstr ""
 msgid "Beads"
 msgstr "Beads"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
@@ -1709,6 +1720,7 @@ msgstr "서버에 연결할 수 없습니다."
 #: src/components/ComputerMaintenanceActions.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/components/ReleaseInterruptedComputer.tsx
 #: src/components/RunEvidence.tsx
@@ -2430,6 +2442,7 @@ msgstr "확인"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2438,7 +2451,9 @@ msgstr "삭제 확인"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: row.displayName
+#. placeholder {0}: source.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
 msgstr ""
@@ -3026,6 +3041,7 @@ msgstr ""
 msgid "Could not import these documents. Check scopes and conflicts, then preview again."
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not install connector"
 msgstr "도구 연결을 추가하지 못했습니다."
@@ -3109,6 +3125,7 @@ msgstr ""
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "연동 목록을 불러오지 못했습니다."
@@ -3310,6 +3327,7 @@ msgstr ""
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
 msgstr "도구 연결을 삭제하지 못했습니다."
@@ -3747,6 +3765,7 @@ msgstr "인증 정보 필드"
 msgid "credential saved"
 msgstr "인증 정보 저장됨"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "인증 정보는 암호화되며 모델에 전송되지 않습니다."
@@ -3891,6 +3910,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3905,6 +3925,7 @@ msgstr "삭제"
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4147,6 +4168,7 @@ msgstr ""
 msgid "Dispatch messages"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Display name"
 msgstr "표시 이름"
@@ -5024,6 +5046,7 @@ msgstr "header"
 msgid "Header"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5207,6 +5230,7 @@ msgstr ""
 msgid "Import memory from other AI providers"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Import OpenAPI JSON"
 msgstr "OpenAPI JSON 가져오기"
@@ -6583,6 +6607,7 @@ msgstr "검색 결과가 없습니다."
 msgid "no auth"
 msgstr "인증 없음"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No authentication"
 msgstr "인증 없음"
@@ -8902,6 +8927,7 @@ msgstr "서버 이름"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/pages/customize/DeveloperPage.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -10282,6 +10308,10 @@ msgstr ""
 msgid "Tools:"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Tools: {count}"
+msgstr ""
+
 #: src/pages/memory/MemoryDocuments.tsx
 msgid "Topics"
 msgstr ""
@@ -10688,6 +10718,7 @@ msgstr "판정"
 msgid "Verified"
 msgstr "검증됨"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verify and add"
 msgstr "확인 후 추가"
@@ -10696,6 +10727,7 @@ msgstr "확인 후 추가"
 msgid "Verify each new device before it can connect to your computer remotely"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verifying…"
 msgstr "확인 중…"
@@ -11031,6 +11063,10 @@ msgstr "직접 조작 중"
 
 #: src/pages/LearningInsights.tsx
 msgid "You sent {bot} the same request {count} times in {days} days."
+msgstr ""
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Your APIs"
 msgstr ""
 
 #. placeholder {0}: state.storage.path
