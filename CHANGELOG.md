@@ -322,6 +322,7 @@ request numbers are in brackets.
   Before, they gave an error until the next message to the bot (#642).
 - The server starts without an internet connection. Before, it downloaded a tool at every new start (#643).
 - On its first start, a server waits until its database is really ready (#644).
+- People who share a server are only offered computers, runtimes and settings they can use. What needs the owner's computer is no longer shown to them (#645).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
   sign-ins do not slow down others. If you copied the example before, copy it again (#633).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
