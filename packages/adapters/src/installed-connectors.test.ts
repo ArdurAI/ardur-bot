@@ -830,6 +830,31 @@ describe("OpenAPI connector import", () => {
     expect(weather.operations.map(({ id }) => id)).toEqual(["now", "later"]);
   });
 
+  it("takes a server with and without a slash at its end for the same one", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test/v1" }],
+      paths: {
+        "/pets": {
+          get: { operationId: "pets", servers: [{ url: "https://api.example.test/v1/" }] },
+        },
+      },
+    });
+    expect(operations).toHaveLength(1);
+  });
+
+  it("reads a document with very many paths", () => {
+    const paths = Object.fromEntries(
+      Array.from({ length: 40_000 }, (_, index) => [
+        `/${index}`,
+        { get: { operationId: `p${index}` } },
+      ]),
+    );
+    expect(importOpenApiDocument({ paths }, "https://api.example.test/").operations).toHaveLength(
+      100,
+    );
+    expect(importOpenApiDocument({ ...server, paths }).operations).toHaveLength(100);
+  });
+
   it("gives calls with the same id their own", () => {
     const { operations } = importOpenApiDocument({
       ...server,
@@ -942,6 +967,8 @@ describe("OpenAPI connector import", () => {
           operation("clearPets", "DELETE"),
           operation("list_pets", "GET"),
           operation("list_pets", "DELETE"),
+          operation("post_list_clear", "POST"),
+          operation("post_list_clear_2", "POST"),
         ],
       },
     };
@@ -952,9 +979,11 @@ describe("OpenAPI connector import", () => {
     const tools = await provider.discoverTools({ spaceId: "space", userId: "user" } as never);
     expect(tools.map(({ name, readOnly }) => [name, readOnly])).toEqual([
       ["delete_get_rid_of_pets", false],
-      ["post_list_clear", false],
+      ["post_list_clear_3", false],
       ["clearPets", false],
       ["list_pets", true],
+      ["post_list_clear", false],
+      ["post_list_clear_2", false],
     ]);
     for (const { name, readOnly } of tools)
       expect(connectorToolRequiresApproval(name)).toBe(!readOnly);

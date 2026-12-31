@@ -98,10 +98,28 @@ export type RemoteConnectorDependencies = RemoteTransportDependencies;
 
 /**
  * Approvals go by a tool's name, and the author of an API chooses that name. A call that changes
- * something but sounds like a lookup gets the word for its change in front, so it asks.
+ * something but sounds like a lookup gets the word for its change in front, so it asks. No two
+ * names of one API become the same.
  */
-function changeShowsInName(name: string, change: string | undefined): string {
-  return change && !connectorToolRequiresApproval(name) ? `${change}_${name}` : name;
+function toolNames<T extends { id: string; name?: string }>(
+  operations: T[],
+  change: (operation: T) => string | undefined,
+): Map<T, string> {
+  const own = (operation: T) => operation.name ?? operation.id;
+  const word = (operation: T) =>
+    connectorToolRequiresApproval(own(operation)) ? undefined : change(operation);
+  const taken = new Set(operations.filter((operation) => !word(operation)).map(own));
+  const names = new Map<T, string>();
+  for (const operation of operations) {
+    const first = word(operation);
+    let name = first ? `${first}_${own(operation)}` : own(operation);
+    if (first) {
+      for (let copy = 2; taken.has(name); copy += 1) name = `${first}_${own(operation)}_${copy}`;
+      taken.add(name);
+    }
+    names.set(operation, name);
+  }
+  return names;
 }
 
 /** A call is found by its id, so a second one with the same id could never run. */
@@ -193,11 +211,12 @@ export class InstalledConnectorProvider implements ConnectorProvider {
       }
       if (install.kind === "api") {
         const config = ApiConfigSchema.parse(install.config);
-        return firstOfEachId(config.operations).map((operation) => ({
-          name: changeShowsInName(
-            operation.name ?? operation.id,
-            operation.method === "GET" ? undefined : operation.method.toLowerCase(),
-          ),
+        const operations = firstOfEachId(config.operations);
+        const names = toolNames(operations, ({ method }) =>
+          method === "GET" ? undefined : method.toLowerCase(),
+        );
+        return operations.map((operation) => ({
+          name: names.get(operation)!,
           description: operation.description ?? `${operation.method} ${operation.path}`,
           inputSchema: operation.inputSchema,
           readOnly: operation.readOnly && operation.method === "GET",
@@ -211,11 +230,12 @@ export class InstalledConnectorProvider implements ConnectorProvider {
       }
       if (install.kind === "graphql") {
         const config = GraphqlConfigSchema.parse(install.config);
-        return firstOfEachId(config.operations).map((operation) => ({
-          name: changeShowsInName(
-            operation.name ?? operation.id,
-            operation.operationType === "query" ? undefined : "execute",
-          ),
+        const operations = firstOfEachId(config.operations);
+        const names = toolNames(operations, ({ operationType }) =>
+          operationType === "query" ? undefined : "execute",
+        );
+        return operations.map((operation) => ({
+          name: names.get(operation)!,
           description: operation.description ?? `${operation.operationType} ${operation.fieldName}`,
           inputSchema: operation.inputSchema,
           readOnly: operation.readOnly && operation.operationType === "query",
@@ -605,21 +625,22 @@ export function importOpenApiDocument(
   }
   const paths = asRecord(document.paths);
   if (!paths) throw new Error("OpenAPI document has no paths");
-  const baseUrl = openApiServerUrl(
-    openApiServers(
-      document.servers,
-      ...Object.values(paths).flatMap((path) => {
-        const item = asRecord(path);
-        return [...API_METHODS.map((method) => asRecord(item?.[method])?.servers), item?.servers];
-      }),
-    ),
-    documentUrl,
-  );
+  let servers = openApiServers(document.servers);
+  for (const path of servers ? [] : Object.values(paths)) {
+    const item = asRecord(path);
+    for (const method of API_METHODS) {
+      servers ??= openApiServers(asRecord(item?.[method])?.servers, item?.servers);
+    }
+    if (servers) break;
+  }
+  const baseUrl = openApiServerUrl(servers, documentUrl);
   if (!baseUrl) throw new Error("The OpenAPI document does not say where its API is");
   assertNoSensitiveQuery(baseUrl);
   // A key is meant for one server, so calls to another one are left out.
+  const withoutSlash = (url: string | undefined) => url?.replace(/\/$/, "");
   const isHere = (...levels: unknown[]) =>
-    openApiServerUrl(openApiServers(...levels, document.servers), documentUrl) === baseUrl;
+    withoutSlash(openApiServerUrl(openApiServers(...levels, document.servers), documentUrl)) ===
+    withoutSlash(baseUrl);
   const schemes = asRecord(asRecord(document.components)?.securitySchemes) ?? {};
   const keyNames = new Set(
     [keyName, ...Object.values(schemes).map((scheme) => asRecord(scheme)?.name)].flatMap((name) =>
