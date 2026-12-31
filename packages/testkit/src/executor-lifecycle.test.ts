@@ -1413,7 +1413,9 @@ describeIntegration("run executor lifecycle", () => {
         const { ask } = await heldCard(run.id);
         if (knows)
           expect(ask).toMatchObject({
-            detail: expect.stringContaining("This bot has read your notes or files"),
+            detail: expect.stringContaining(
+              "This bot has read your notes, files or other private details",
+            ),
           });
         else expect(ask).toBeUndefined();
       },

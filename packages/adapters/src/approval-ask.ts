@@ -9,7 +9,7 @@ const MAX_REVIEW_REASON_LENGTH = 1_000;
 const MAX_ARGUMENT_LENGTH = 2_000;
 const MAX_ARGUMENTS_LENGTH = 20_000;
 const KNOWS_PRIVATE =
-  "This bot has read your notes or files, so it asks before other people get this.";
+  "This bot has read your notes, files or other private details, so it asks before other people get this.";
 /** Listed first, because they say most about an action. */
 const DETAIL_KEYS = ["collection", "title", "to", "subject", "amount", "body"];
 const DESTINATION_KEY =

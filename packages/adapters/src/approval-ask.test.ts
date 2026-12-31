@@ -963,7 +963,7 @@ describe("text for other people", () => {
       knowsPrivate: true,
     });
     expect(card.detail).toContain("the end");
-    expect(card.detail).toContain("This bot has read your notes or files");
+    expect(card.detail).toContain("This bot has read your notes, files or other private details");
     const answer = buildAnswerAskBlock("effect-1", "", "a".repeat(40_000), []);
     expect(answer.text).toBe("Send this answer to the group chat?");
     expect(answer.detail).toContain("a".repeat(40_000));
