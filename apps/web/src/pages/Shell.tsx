@@ -272,6 +272,7 @@ import {
   RoutineEditor,
   RoutineListHeader,
   RoutineListRow,
+  routineChanges,
   routineNeedsOneShotArm,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
@@ -4844,15 +4845,9 @@ export function ShellPage({
                           runAt = parsed.toISOString();
                         }
                         saved = await rpc.routines.update({
+                          ...routineChanges(targetRoutine, routineDraft),
                           routineId: targetRoutine.id,
-                          name: routineDraft.name || t`Routine`,
-                          prompt: routineDraft.prompt || t`Check in.`,
-                          crons,
-                          active: armOneShot ? true : routineDraft.active,
-                          webhookEnabled: routineDraft.webhookEnabled,
-                          githubEnabled: routineDraft.githubEnabled,
-                          messageProvider: routineDraft.messageProvider,
-                          ...(runAt ? { runAt } : {}),
+                          ...(armOneShot ? { active: true, runAt } : {}),
                         });
                       } else {
                         saved = await rpc.routines.create({

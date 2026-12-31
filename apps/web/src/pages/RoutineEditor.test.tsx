@@ -8,7 +8,12 @@ vi.mock("../components/FeatureDocsLink", () => ({ FeatureDocsLink: () => null })
 vi.mock("./RoutineHistory", () => ({ RoutineHistory: () => null }));
 vi.mock("./RoutineSchedule", () => ({ RoutineSchedule: () => null }));
 
-import { emptyRoutineDraft, RoutineEditor } from "./RoutineEditor";
+import {
+  draftFromRoutine,
+  emptyRoutineDraft,
+  RoutineEditor,
+  routineChanges,
+} from "./RoutineEditor";
 
 it("asks for a new key and keeps what went wrong in view", async () => {
   const onRotateKey = vi.fn();
@@ -44,4 +49,41 @@ it("asks for a new key and keeps what went wrong in view", async () => {
   const alert = container.querySelector('[role="alert"]');
   expect(alert?.textContent).toBe("Could not run routine");
   expect(alert?.classList.contains("sticky")).toBe(true);
+});
+
+it("saves only what was changed since the routine was opened", () => {
+  const routine: Routine = {
+    id: "routine-1",
+    botId: "bot-1",
+    name: "Tea",
+    prompt: "Make tea",
+    crons: ["0 9 * * 1,2,3,4,5", "17 4 2 6 *", "0  7 * * *"],
+    timezone: "UTC",
+    active: true,
+    notify: true,
+    webhookEnabled: false,
+    githubEnabled: false,
+    messageProvider: null,
+    lastRunAt: null,
+    nextRunAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+  const opened = draftFromRoutine(routine);
+  const sent = (draft: Partial<typeof opened>) =>
+    JSON.parse(JSON.stringify(routineChanges(routine, { ...opened, ...draft })));
+
+  expect(sent({})).toEqual({});
+  expect(sent({ name: "Coffee" })).toEqual({ name: "Coffee" });
+  expect(sent({ name: "", prompt: "" })).toEqual({ name: "Routine", prompt: "Check in." });
+  expect(sent({ active: false, webhookEnabled: true })).toEqual({
+    active: false,
+    webhookEnabled: true,
+  });
+  expect(sent({ messageProvider: "slack" })).toEqual({ messageProvider: "slack" });
+  expect(sent({ schedules: opened.schedules.slice(1, 2) })).toEqual({ crons: ["17 4 2 6 *"] });
+  expect(sent({ schedules: [] })).toEqual({ crons: [] });
+  const listening = { ...routine, messageProvider: "slack" };
+  expect(
+    routineChanges(listening, { ...draftFromRoutine(listening), messageProvider: null }),
+  ).toMatchObject({ messageProvider: null });
 });
