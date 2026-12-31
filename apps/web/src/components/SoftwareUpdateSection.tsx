@@ -15,8 +15,9 @@ import { SuccessPop } from "./ai/primitives";
 
 const RECREATE_POLL_MS = 2_000;
 const RECREATE_WAIT_MS = 180_000;
-// A request sent while the server is being replaced may never get an answer.
-const STATUS_ANSWER_TIMEOUT_MS = 10_000;
+// A request sent while the server is being replaced may never get an answer. The server itself
+// gives its updater 15 seconds.
+const STATUS_ANSWER_TIMEOUT_MS = 20_000;
 
 async function waitForUpdaterStatus(options: { beforeImageTag: string | null }): Promise<{
   status: ServerUpdateStatus;
