@@ -69,17 +69,14 @@ and need their own backup.
 **Restore, or move to another computer.** The new computer needs the same system, the same processor
 type, and the same or a newer version of the app.
 
-If the old computer still works, uninstall your extensions and plugins in the app there before you make the
-archive. The password store of that computer protects their settings, so they cannot move along. Without
-this step their old entries stay in the list of tool servers and cannot be removed there.
-
 1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
 2. Unpack the archive so that the folder is in the place shown above, under the same name.
-3. On another computer, or under another user account: delete the folder `extensions` in it, if there is
-   one. Only the old computer can open its content.
-4. Start the app. Your bots, chats and files are there. Install your extensions again, and if this computer
-   was connected to a server, connect it again. If an added computer says that its saved key is missing,
-   edit it and enter its key and certificate files again.
+3. Start the app. Your bots, chats and files are there.
+4. If you had extensions, open **Settings > Extensions**, press **Start over** and install them again. The
+   password store of the old computer protects their settings, so these cannot move along. Under another
+   user name, install your plugins again too.
+5. If this computer was connected to a server, connect it again. If an added computer says that its saved
+   key is missing, edit it and enter its key and certificate files again.
 
 Do not run the old and the new copy at the same time: both would run the same routines and answer the same
 messages.
