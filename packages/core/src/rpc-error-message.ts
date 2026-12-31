@@ -37,5 +37,7 @@ export async function deletedOrGone(deletion: Promise<unknown>): Promise<void> {
     await deletion;
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "NOT_FOUND")) throw error;
+    // The 404 page of a proxy gets the same code, and only then the answer itself is in `data`.
+    if ("data" in error && error.data !== undefined) throw error;
   }
 }

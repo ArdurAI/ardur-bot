@@ -23,6 +23,8 @@ it("counts something that is already gone as deleted, and nothing else", async (
   await expect(deletedOrGone(Promise.resolve({ ok: true }))).resolves.toBeUndefined();
   await expect(deletedOrGone(failure("NOT_FOUND"))).resolves.toBeUndefined();
   await expect(deletedOrGone(failure("CONFLICT"))).rejects.toThrow("CONFLICT");
+  const page = Object.assign(new Error("Not Found"), { code: "NOT_FOUND", data: "<html></html>" });
+  await expect(deletedOrGone(Promise.reject(page))).rejects.toThrow("Not Found");
   await expect(deletedOrGone(Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow(
     "Failed to fetch",
   );

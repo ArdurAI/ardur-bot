@@ -5085,7 +5085,13 @@ export function ShellPage({
               bot={deleteTarget}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={async (deleteMemories) => {
-                await deletedOrGone(rpc.bots.remove({ botId: deleteTarget.id, deleteMemories }));
+                // Another tab may have switched the space: there, "not found" would say nothing.
+                await deletedOrGone(
+                  rpc.bots.remove(
+                    { botId: deleteTarget.id, deleteMemories },
+                    { context: { spaceId: deleteTarget.spaceId } },
+                  ),
+                );
                 setDeleteTarget(null);
                 setPanel(null);
                 await refreshBots(true);
@@ -5101,7 +5107,12 @@ export function ShellPage({
               noun="group"
               onCancel={() => setDeleteGroupTarget(null)}
               onConfirm={async () => {
-                await deletedOrGone(rpc.groups.remove({ groupId: deleteGroupTarget.id }));
+                await deletedOrGone(
+                  rpc.groups.remove(
+                    { groupId: deleteGroupTarget.id },
+                    { context: { spaceId: deleteGroupTarget.spaceId } },
+                  ),
+                );
                 const remainingGroups = groups.filter((group) => group.id !== deleteGroupTarget.id);
                 setGroups(remainingGroups);
                 setDeleteGroupTarget(null);
@@ -5326,7 +5337,10 @@ export function ShellPage({
               onCancel={() => setDeleteRoutineTarget(null)}
               onConfirm={async () => {
                 const target = deleteRoutineTarget;
-                await deletedOrGone(rpc.routines.remove({ routineId: target.id }));
+                const spaceId = bots.find((bot) => bot.id === target.botId)?.spaceId;
+                await deletedOrGone(
+                  rpc.routines.remove({ routineId: target.id }, { context: { spaceId } }),
+                );
                 setDeleteRoutineTarget(null);
                 setEditingRoutine((current) => (current?.id === target.id ? null : current));
                 if (activeBotId.current !== target.botId) return;

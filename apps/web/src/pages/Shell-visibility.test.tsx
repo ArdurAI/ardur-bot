@@ -1921,6 +1921,11 @@ it("finishes a deletion whose answer was lost when it is tried again", async () 
     click(button(dialog(), "Delete"));
     await until(() => dialog() === null && !groupRow());
     expect(remove).toHaveBeenCalledTimes(2);
+    // Another tab may have switched the space meanwhile.
+    expect(remove).toHaveBeenLastCalledWith(
+      { groupId: "group-1" },
+      { context: { spaceId: "space-1" } },
+    );
     expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
   } finally {
     remove.mockRestore();
