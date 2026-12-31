@@ -455,6 +455,8 @@ describe("what a bot knows and what it sends", () => {
     "contacts_create_or_update",
     "crm_create_export",
     "warehouse_write_query",
+    "warehouse_create_queries",
+    "agent_create_response",
     "mcp__proxy__sendHttpRequest",
     "pages_create_from_template",
     "GMAIL_ARCHIVE_MESSAGE",
@@ -473,21 +475,59 @@ describe("what a bot knows and what it sends", () => {
     expect(toolReadsPrivate("mcp__read_ai__send-note", true, false)).toBe(false);
   });
 
-  it("tells a receipt from an answer that holds more than the bot sent", () => {
-    const note = "Tea with Mia at three o'clock. ".repeat(60);
-    const link = `https://crm.example.test/${"a".repeat(1_200)}`;
-    expect(answersMoreThanReceipt({ note }, { ok: true, id: 7, note, link })).toBe(false);
-    expect(
-      answersMoreThanReceipt({ note }, { content: [{ text: JSON.stringify({ id: 7, note }) }] }),
-    ).toBe(false);
-    expect(answersMoreThanReceipt({ note: "Hello" }, { thread: [{ text: note }] })).toBe(true);
-    expect(
-      answersMoreThanReceipt(
-        {},
-        Array.from({ length: 200 }, () => "Mia, 7"),
-      ),
-    ).toBe(true);
-    expect(answersMoreThanReceipt({}, undefined)).toBe(false);
+  const note = Array.from({ length: 60 }, (_, day) => `Day ${day}: tea with Mia at three.`).join(
+    "\n",
+  );
+  const id = "0390a4dc-cfee-4094-9f02-2f0164b63707";
+
+  it.each([
+    { what: "an id", answer: { ok: true, id: 7 } },
+    { what: "nothing", answer: undefined },
+    { what: "the text it was sent", answer: { id: 7, note } },
+    { what: "that text without its outer blanks", answer: { note: note.trim() } },
+    {
+      what: "that text line by line",
+      answer: { blocks: note.split("\n").map((text) => ({ text })) },
+    },
+    { what: "that text inside another", answer: `Saved: ${note}` },
+    { what: "that text as JSON", answer: { content: [{ text: JSON.stringify({ id: 7, note }) }] } },
+    {
+      what: "links, ids and times",
+      answer: Array.from({ length: 16 }, () => [
+        `https://crm.example.test/${"a".repeat(60)}`,
+        id,
+        "2026-12-31T10:00:00.000Z",
+      ]),
+    },
+  ])("takes $what for a receipt", ({ answer }) => {
+    expect(answersMoreThanReceipt({ note: ` ${note} ` }, answer)).toBe(false);
+  });
+
+  it.each([
+    { what: "a thread", answer: { thread: [{ text: `${note} Bring cups.`.repeat(2) }] } },
+    { what: "many short texts", answer: Array.from({ length: 200 }, (_, n) => `Mia, ${n}`) },
+    { what: "numbers", answer: { rows: Array.from({ length: 400 }, (_, n) => [50_000 + n]) } },
+    {
+      what: "names of fields",
+      answer: Object.fromEntries(Array.from({ length: 100 }, (_, n) => [`Mia owes ${n} euros`, 1])),
+    },
+    { what: "a very long link", answer: `https://crm.example.test/${"a".repeat(1_200)}` },
+    {
+      what: "very many links",
+      answer: Array.from({ length: 300 }, (_, n) => `https://crm.example.test/tea-with-mia-${n}`),
+    },
+  ])("does not take $what for a receipt", ({ answer }) => {
+    expect(answersMoreThanReceipt({ note: "Hello" }, answer)).toBe(true);
+  });
+
+  it("does not compare large tables for long", () => {
+    const rows = Array.from({ length: 5_000 }, (_, row) =>
+      Array.from({ length: 5 }, (_, column) => `The text in row ${row} and column ${column}`),
+    );
+    const start = performance.now();
+    expect(answersMoreThanReceipt({ rows }, { rows })).toBe(false);
+    answersMoreThanReceipt({ rows }, { rows: rows.map((row) => row.map((text) => `${text}!`)) });
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   it("counts every lookup when somebody else asked or reads the answer", () => {

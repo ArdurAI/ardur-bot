@@ -176,40 +176,74 @@ export function toolReadsPrivate(
 
 /** What a call can make whose answer is more than a receipt, such as the rows of a query. */
 const CONTENT_NOUN_PATTERN =
-  /(^|_)(answer|backup|clone|command|completion|copy|download|duplicate|export|job|prompt|query|report|request|run|session|snapshot|sql|summary|template|view)(_|$)/i;
+  /(^|_)((answer|backup|clone|code|command|completion|download|duplicate|execution|export|job|prompt|report|request|response|result|run|session|snapshot|sql|template|transcript|view)s?|cop(y|ies)|quer(y|ies)|summar(y|ies))(_|$)/i;
 
 const RECEIPT_LENGTH = 1_000;
+/** Links, ids and times belong to a receipt, up to this many and up to this length each. */
+const RECEIPT_DETAILS = 50;
+const RECEIPT_DETAIL_LENGTH = 100;
+const RECEIPT_DETAIL_PATTERN =
+  /https?:\/\/[^\s"'<>]+|\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)?/gi;
+/** Comparing more letters than this would hold up everything else the program does. */
+const COMPARED_LENGTH = 50_000_000;
 
 /**
  * Whether the answer to a call holds much that the bot did not send itself. A receipt does not. A
  * thread or a table does, whatever the call is named.
  */
 export function answersMoreThanReceipt(args: unknown, answer: unknown): boolean {
-  const sent = textsIn(args)
+  const sent = new Set(contentOf(args));
+  const allSent = [...sent].join("\n");
+  const longSent = [...sent]
     .filter((text) => text.length >= 20)
     .sort((one, two) => two.length - one.length);
+  let compared = 0;
+  let details = 0;
   let length = 0;
-  for (const text of textsIn(answer)) {
+  for (const text of contentOf(answer)) {
+    if (sent.has(text)) continue;
+    compared += allSent.length + text.length * longSent.length;
+    if (compared > COMPARED_LENGTH) return true;
+    // A service can cut a text into pieces, or put it into a longer one.
+    if (allSent.includes(text)) continue;
     let rest = text;
-    for (const own of sent) {
-      rest = rest.replaceAll(own, "").replaceAll(JSON.stringify(own).slice(1, -1), "");
-    }
-    length += rest.replace(/https?:\/\/[^\s"'<>]+/g, "").length;
+    for (const own of longSent) if (own.length <= rest.length) rest = rest.replaceAll(own, "");
+    rest = rest.replace(RECEIPT_DETAIL_PATTERN, (detail) => {
+      details += 1;
+      return details > RECEIPT_DETAILS ? detail : detail.slice(RECEIPT_DETAIL_LENGTH);
+    });
+    length += rest.length;
     if (length > RECEIPT_LENGTH) return true;
   }
   return false;
 }
 
-function textsIn(value: unknown): string[] {
-  const texts: string[] = [];
+/** The texts and numbers in a value, and names of fields that are texts themselves. */
+function* contentOf(value: unknown): Generator<string> {
   const open = [value];
   while (open.length > 0) {
     const next = open.pop();
-    if (typeof next === "string") texts.push(next);
-    else if (next && typeof next === "object")
-      for (const item of Object.values(next)) open.push(item);
+    if (typeof next === "number" || typeof next === "bigint") yield String(next);
+    else if (typeof next === "string") {
+      const text = next.trim();
+      const inside = /^[[{]/.test(text) ? parsedJson(text) : undefined;
+      if (inside) open.push(inside);
+      else if (text) yield text;
+    } else if (next && typeof next === "object") {
+      for (const [name, item] of Object.entries(next)) {
+        if (/\s/.test(name)) yield name.trim();
+        open.push(item);
+      }
+    }
   }
-  return texts;
+}
+
+function parsedJson(text: string): object | undefined {
+  try {
+    return JSON.parse(text) as object;
+  } catch {
+    return undefined;
+  }
 }
 
 function connectorToolChanges(toolName: string): boolean {
