@@ -2644,6 +2644,7 @@ describeJourneys("required product journeys", () => {
     const seat = () => prisma.deploymentSettings.findUniqueOrThrow({ where: { id: "default" } });
     const before = (await seat()).ownerUserId;
     try {
+      await signup(app, `owner-stays-j-${stamp}@example.test`, "Somebody Else");
       const cookie = await signup(app, `owner-leaves-j-${stamp}@example.test`, "Leaving Owner");
       const owner = await rpc<Me>(app, cookie, "me");
       await prisma.deploymentSettings.update({

@@ -37,7 +37,11 @@ function freshInstall() {
   return {
     user: { findMany: async ({ take }: { take?: number }) => users.slice(0, take) },
     organization: { create: created },
-    member: { create: created },
+    member: {
+      create: created,
+      findFirst: async () => null,
+      findUniqueOrThrow: async () => ({ createdAt: new Date() }),
+    },
     space: { create: created },
     spaceMember: {
       create: async ({ data }: { data: { userId: string; spaceId: string } }) => {
