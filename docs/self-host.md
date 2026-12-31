@@ -471,8 +471,8 @@ The backup:
   docker compose --env-file .env -f docker-compose.images.yml exec -T postgres sh -c \
     'pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
     > "$out/ardurbot.dump"
-  busybox="$(sed -n 's/^BUSYBOX_IMAGE=//p' .env)"
-  docker run --rm -v ardurbot_appdata:/data:ro "${busybox:-busybox:1}" tar -czf - -C /data . > "$out/appdata.tgz"
+  docker compose --env-file .env -f docker-compose.images.yml run --rm -T --no-deps data-init \
+    tar -czf - -C /data . > "$out/appdata.tgz"
   echo "Backup written to $out"
 )
 ```
@@ -485,7 +485,7 @@ Ardur last saved them, not later changes.
 
 - Your account needs `sudo` for Docker: write `sudo docker` in place of every `docker`, here and below.
 - You started the stack with another project name: add `-p <name>` after every `docker compose`, and use
-  `<name>_appdata` as the volume and `<name>` in the label.
+  `<name>_appdata` where the bots' computers are stopped.
 
 ### Source checkout
 
@@ -620,9 +620,7 @@ version or a newer one. Put `docker-compose.images.yml` in a folder and the save
   ardur exec -T postgres sh -c \
     'pg_restore --single-transaction --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     < "$from/ardurbot.dump"
-  busybox="$(sed -n 's/^BUSYBOX_IMAGE=//p' .env)"
-  docker run --rm -i -v ardurbot_appdata:/data "${busybox:-busybox:1}" tar -xzf - -C /data \
-    < "$from/appdata.tgz"
+  ardur run --rm -T --no-deps data-init tar -xzf - -C /data < "$from/appdata.tgz"
   ardur up -d --wait
 )
 ```
@@ -639,8 +637,13 @@ installation**, so check first that it is the new one.
 
 Snapshots of `backup-prod.sh` have the same two files; the script does not copy `.env`. They are in a
 folder only root can read, so work in a root shell (`sudo -i`). Use the commands
-above in the checkout, with `-f infra/compose/docker-compose.prod.yml` and the volume
-`ardurbot-prod_appdata`, and start with `up -d --wait --pull never` when you build the images yourself.
+above in the checkout, with `-f infra/compose/docker-compose.prod.yml`, and start with
+`up -d --wait --pull never` when you build the images yourself. That file has no `data-init`, so bring
+the files back with this line instead:
+
+```bash
+docker run --rm -i -v ardurbot-prod_appdata:/data busybox:1 tar -xzf - -C /data < "$from/appdata.tgz"
+```
 
 ### Source checkout
 
