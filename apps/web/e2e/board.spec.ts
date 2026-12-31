@@ -84,6 +84,7 @@ test("a person who does not own the server is offered no board", async ({ page }
     await expect(dashboard.locator('[data-panel="work"]')).toHaveCount(0);
     await expect(dashboard.getByRole("link", { name: "Board", exact: true })).toHaveCount(0);
     await expect(dashboard.getByText("Could not load")).toHaveCount(0);
+    await expect(page).toHaveTitle("Dashboard — Ardur");
   }
   await captureScreenshot(page, testInfo, "dashboard-without-board");
 });

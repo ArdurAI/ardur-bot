@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import type { ErrorInfo, ReactNode } from "react";
 import { Component, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { lazy } from "../../lib/preload-recovery";
 import { DashboardAccountArea } from "./DashboardAccountArea";
 import type { DashboardPanel, PanelActions } from "./panels";
@@ -45,16 +45,17 @@ export function DashboardPage({
   const [learningOpen, setLearningOpen] = useState(false);
   const panels = useDashboardPanels().filter((panel) => hasBoard || panel.id !== "work");
   const location = useLocation();
-  const board =
-    hasBoard &&
-    (location.pathname === "/app/board" ||
-      new URLSearchParams(location.search).get("view") === "board");
+  const boardAddress =
+    location.pathname === "/app/board" ||
+    new URLSearchParams(location.search).get("view") === "board";
+  const board = hasBoard && boardAddress;
   if (cacheScope !== scope) {
     cache.clear();
     cacheScope = scope;
   }
   return (
     <section className="min-h-0 flex-1 overflow-auto p-4 md:p-6" data-testid="dashboard">
+      {boardAddress && !hasBoard ? <Navigate to="/app?view=dashboard" replace /> : null}
       <h1 id="dashboard-heading" className="mb-3 text-lg font-medium">
         <Trans>Dashboard</Trans>
       </h1>
