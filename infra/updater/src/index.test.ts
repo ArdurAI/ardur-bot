@@ -2,6 +2,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "
 import os from "node:os";
 import path from "node:path";
 import type { ServerUpdateRun } from "@ardurbot/contracts";
+import { createLogger } from "@ardurbot/logging";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   commandEnvironment,
@@ -239,13 +240,20 @@ describe("updater orchestration", () => {
       upCalls += 1;
       return upCalls === 1 ? failed("api did not become healthy") : ok("restored");
     };
-    const subject = createUpdaterApp(fixture.config, { run });
+    const logged: unknown[] = [];
+    const logger = createLogger({
+      service: "ardurbot-updater",
+      sinks: [{ write: (entry) => void logged.push(entry), flush: async () => {} }],
+    });
+    const subject = createUpdaterApp(fixture.config, { run, logger });
     const response = await request(subject, "/apply", {
       repoUrl: "https://github.com/ardurai/ardur-bot",
       branch: "main",
     });
     const record = (await response.json()) as ServerUpdateRun;
     expect(record).toMatchObject({ ok: false, restart: "not-required" });
+    // Settings sends the owner to this log, so the reason has to be in it.
+    expect(JSON.stringify(logged)).toContain("api did not become healthy");
     expect(record.steps.map((step) => step.id)).toEqual(["pull", "recreate", "recover"]);
     expect(record.restartAdvice).toMatch(/restored the previously running v1\.0\.0 image/);
     const composeUp = calls.filter(({ args }) => args.includes("up"));

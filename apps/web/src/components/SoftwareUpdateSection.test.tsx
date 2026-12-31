@@ -16,7 +16,18 @@ vi.mock("@ardurbot/ui-web", () => ({
 }));
 vi.mock("../lib/rpc", () => ({ rpc: {} }));
 
-import { SoftwareUpdatePanel } from "./SoftwareUpdateSection";
+import { SoftwareUpdatePanel, updateFailure } from "./SoftwareUpdateSection";
+
+it("says whether the server still works after a failed update", () => {
+  expect(
+    updateFailure({ error: "Download the new images failed.", restart: "not-required" }),
+  ).toContain("still runs the version it had");
+  expect(updateFailure({ error: "Recreate the services failed.", restart: "manual" })).toContain(
+    "may need repair",
+  );
+  const paused = "Update paused because a bot is still working. Try again.";
+  expect(updateFailure({ error: paused, restart: "not-required" })).toBe(paused);
+});
 
 it("shows the continuation sentence only while applying an update", async () => {
   const host = document.createElement("div");

@@ -571,6 +571,12 @@ export function createUpdaterApp(
   }
 
   function rememberRun(record: ServerUpdateRun): ServerUpdateRun {
+    if (!record.ok) {
+      options.logger?.error("update failed", {
+        "update.error": record.error,
+        "update.advice": record.restartAdvice,
+      });
+    }
     lastRun = record;
     return record;
   }
@@ -763,6 +769,13 @@ export function createUpdaterApp(
       exitCode: result.exitCode,
       output: result.output,
     });
+    if (!result.ok) {
+      options.logger?.error("update step failed", {
+        "update.step": step.id,
+        "update.exit_code": result.exitCode,
+        "update.output": result.output.slice(-2_000),
+      });
+    }
     if (!result.ok && setError) record.error = `${step.label} failed.`;
     return result.ok;
   }

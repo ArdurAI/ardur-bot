@@ -1,5 +1,6 @@
-import type { ServerUpdateCheck, ServerUpdateStatus } from "@ardurbot/contracts";
+import type { ServerUpdateCheck, ServerUpdateRun, ServerUpdateStatus } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
+import { t as message } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { errorMessage } from "../lib/orpc-action-message";
@@ -47,6 +48,17 @@ async function waitForUpdaterStatus(options: { beforeImageTag: string | null }):
   throw recreateWaitTimeoutError({ sawApi, sawSidecar });
 }
 
+const BOT_WORKING = "Update paused because a bot is still working. Try again.";
+const STILL_PAUSED = "Bot work is still paused after the update. Try again.";
+
+/** What a failed update means for the server. The step that failed is in the updater's log. */
+export function updateFailure(run: Pick<ServerUpdateRun, "error" | "restart"> | null): string {
+  if (run?.error === BOT_WORKING || run?.error === STILL_PAUSED) return run.error;
+  if (!run || run.restart === "manual")
+    return message`The update failed, and the server may need repair. The updater's log says why.`;
+  return message`The update did not work. The server still runs the version it had. The updater's log says why.`;
+}
+
 /** Presentational body for the sidecar update path (unit-testable without RPC). */
 export function SoftwareUpdatePanel({
   check,
@@ -91,9 +103,9 @@ export function SoftwareUpdatePanel({
       {check ? <CheckSummary check={check} /> : null}
       {error ? (
         <p role="alert" className="text-[12.5px] text-destructive">
-          {error === "Update paused because a bot is still working. Try again."
+          {error === BOT_WORKING
             ? t`Update paused because a bot is still working. Try again.`
-            : error === "Bot work is still paused after the update. Try again."
+            : error === STILL_PAUSED
               ? t`Bot work is still paused after the update. Try again.`
               : error}
         </p>
@@ -171,7 +183,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   }
 
   async function finishAfterPossibleRecreate(
-    action: () => Promise<{ ok: boolean; error: string | null }>,
+    action: () => Promise<Pick<ServerUpdateRun, "ok" | "error" | "restart">>,
   ) {
     // Snapshot the live tag right before apply. Panel state can be stale if another tab or
     // host update moved the image after this section last loaded.
@@ -188,7 +200,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         setDone(t`Updated`);
       } else {
         setDone(null);
-        setError(run.error ?? t`Update finished with errors`);
+        setError(updateFailure(run));
       }
     } catch (err) {
       if (!isLikelyUpdaterRecreateDisconnect(err)) {
@@ -205,11 +217,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
           setDone(t`Updated`);
         } else if (recovered.reason === "failed") {
           setDone(null);
-          setError(
-            recovered.status.lastRun?.error ??
-              recovered.status.lastRun?.restartAdvice ??
-              t`Update finished with errors`,
-          );
+          setError(updateFailure(recovered.status.lastRun));
         } else {
           setDone(null);
           setError(t`The server is back, but the update did not finish. Check the server's logs.`);
