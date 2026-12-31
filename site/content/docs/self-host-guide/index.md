@@ -461,8 +461,7 @@ app and the bots' computers first, and start the app again afterwards with
 
 ```bash
 docker compose --env-file .env -f docker-compose.images.yml stop api worker
-docker ps -q --filter label=com.docker.compose.project=ardurbot \
-  --filter label=com.docker.compose.service=computer | xargs -r docker stop
+docker ps -q --filter label=ardurbot.managed=true --filter volume=ardurbot_appdata | xargs -r docker stop
 ```
 
 The backup:
