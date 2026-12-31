@@ -84,9 +84,10 @@ export default function Integrations() {
   const [otherOpen, setOtherOpen] = useState(false);
   const [catalog, setCatalog] = useState<ConnectionCatalogItem[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [connectionsReady, setConnectionsReady] = useState(false);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(CONNECTION_CATALOG_PAGE_SIZE);
-  const [sources, setSources] = useState<CapabilityInstall[]>([]);
+  const [sources, setSources] = useState<CapabilityInstall[]>();
   const [sourceKind, setSourceKind] = useState<SourceKind | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [name, setName] = useState("");
@@ -100,7 +101,7 @@ export default function Integrations() {
   const [catalogReady, setCatalogReady] = useState(false);
   const [labelDrafts, setLabelDrafts] = useState<Record<string, string>>({});
   const [detailKey, setDetailKey] = useState<{ connectorId: string; slug: string } | null>(null);
-  const [tools, setTools] = useState<ConnectionTool[]>([]);
+  const [tools, setTools] = useState<ConnectionTool[] | undefined>([]);
   const [toolsLoading, setToolsLoading] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(true);
   const [toolsTick, setToolsTick] = useState(0);
@@ -131,6 +132,7 @@ export default function Integrations() {
       const rows = await rpc<Connection[]>("connections/list");
       if (revision !== refreshRevision.current) return;
       setConnections(rows);
+      setConnectionsReady(true);
       setLabelDrafts((current) => {
         const next: Record<string, string> = {};
         for (const row of rows) {
@@ -142,8 +144,9 @@ export default function Integrations() {
       });
     } catch {
       if (revision !== refreshRevision.current) return;
-      setConnections([]);
-      setLabelDrafts({});
+      // What is shown stays; an account that is missing here may still be connected.
+      setConnectionsReady(false);
+      setCatalogError(t("Could not load integrations"));
     }
     try {
       const installs = await rpc<CapabilityInstall[]>("capabilities/list");
@@ -155,12 +158,17 @@ export default function Integrations() {
       );
     } catch {
       // Tool sources are optional; keep featured/catalog usable if this fails.
+      if (revision !== refreshRevision.current) return;
+      setCatalogError(t("Could not load integrations"));
     }
   }
 
   useEffect(() => {
     if (!otherOpen) return;
     setConnections([]);
+    setConnectionsReady(false);
+    setLabelDrafts({});
+    setSources(undefined);
     setCatalog([]);
     setCatalogReady(false);
     setCatalogError(null);
@@ -197,7 +205,7 @@ export default function Integrations() {
         if (!cancelled) setTools(list);
       })
       .catch(() => {
-        if (!cancelled) setTools([]);
+        if (!cancelled) setTools(undefined);
       })
       .finally(() => {
         if (!cancelled) setToolsLoading(false);
@@ -302,12 +310,18 @@ export default function Integrations() {
     }
   }
 
+  /** The account is gone by now, so a list that cannot be read is not a failed removal. */
+  async function refreshAfterRemoval() {
+    await refresh().catch(() => setCatalogError(t("Could not load integrations")));
+  }
+
   async function revokeAccount(row: Connection) {
     setPending(row.id);
     setCatalogError(null);
     try {
       await rpc("connections/revoke", { connectionId: row.id });
-      await refresh();
+      setConnections((current) => current.filter((entry) => entry.id !== row.id));
+      await refreshAfterRemoval();
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
@@ -342,17 +356,24 @@ export default function Integrations() {
   async function uninstall(item: ConnectionCatalogItem) {
     const matches = accountsFor(item);
     const key = itemKey(item);
-    if (matches.length === 0) {
+    if (matches.length === 0 && connectionsReady) {
       closeDetail();
       return;
     }
     setPending(`uninstall:${key}`);
     setCatalogError(null);
     try {
+      if (!connectionsReady) {
+        // Nothing can be removed before the accounts are known. Once shown, the person decides.
+        await refresh();
+        setToolsTick((tick) => tick + 1);
+        return;
+      }
       for (const row of matches) {
         await rpc("connections/revoke", { connectionId: row.id });
+        setConnections((current) => current.filter((entry) => entry.id !== row.id));
       }
-      await refresh();
+      await refreshAfterRemoval();
       closeDetail();
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
@@ -416,7 +437,7 @@ export default function Integrations() {
     setSourceError(null);
     try {
       await rpc("capabilities/remove", { id: source.id });
-      setSources((current) => current.filter((item) => item.id !== source.id));
+      setSources((current) => current?.filter((item) => item.id !== source.id));
     } catch (reason) {
       setSourceError(errorMessage(reason, t("Could not remove source")));
     } finally {
@@ -490,7 +511,7 @@ export default function Integrations() {
     const key = itemKey(item);
     const connecting = pending === key;
     const uninstalling = pending === `uninstall:${key}`;
-    const toolCount = tools.length;
+    const toolCount = tools?.length;
 
     return (
       <View style={styles.detail}>
@@ -561,7 +582,7 @@ export default function Integrations() {
             style={styles.toolsToggle}
           >
             <Text style={styles.title}>
-              {toolsLoading
+              {toolsLoading || toolCount === undefined
                 ? t("Tools")
                 : toolCount === 1
                   ? t("1 tool")
@@ -573,6 +594,8 @@ export default function Integrations() {
             <View style={styles.toolsBody}>
               {toolsLoading ? (
                 <Text style={styles.secondary}>{t("Loading tools…")}</Text>
+              ) : !tools ? (
+                <Text style={styles.error}>{t("Could not load this list.")}</Text>
               ) : tools.length === 0 ? (
                 <Text style={styles.secondary}>{t("No tools available.")}</Text>
               ) : (
@@ -818,10 +841,10 @@ export default function Integrations() {
                     ) : null}
 
                     <Text style={styles.section}>{t("Tool sources")}</Text>
-                    {sources.length === 0 ? (
+                    {sources?.length === 0 ? (
                       <Text style={styles.secondary}>{t("No custom sources installed.")}</Text>
                     ) : null}
-                    {sources.map((source) => (
+                    {sources?.map((source) => (
                       <View key={source.id} style={styles.row}>
                         <View style={styles.grow}>
                           <Text style={styles.title}>{source.name}</Text>
