@@ -100,6 +100,14 @@ function quotedEnd(text: string, start: number): number {
   return Math.min(end, text.length);
 }
 
+/** The end of a value in JSON that is itself a string: the same escaped quote closes it. */
+function escapedQuotedEnd(text: string, start: number, quote: string): number {
+  let end = text.indexOf(quote, start + quote.length);
+  // More backslashes than the opening quote has belong to a quote inside the value.
+  while (end > 0 && text[end - 1] === "\\") end = text.indexOf(quote, end + quote.length);
+  return end < 0 ? text.length : end;
+}
+
 function containerEnd(text: string, start: number): number {
   const closing = [text[start] === "{" ? "}" : "]"];
   let quote = "";
@@ -229,6 +237,7 @@ function redactAssignments(text: string, credentialsOnly = false, commandOutput 
     if (!isSensitiveKey(credentialKey) && !privacyKey) continue;
     const start = keys.lastIndex;
     const quote = text[start];
+    const escapedQuote = quote === "\\" && /^\\+["']/.exec(text.slice(start, start + 16))?.[0];
     if (commandOutput && match[2] === undefined && isCodeValue(text, start)) continue;
     let end = start;
     let replacement = REDACTED;
@@ -240,6 +249,14 @@ function redactAssignments(text: string, credentialsOnly = false, commandOutput 
       keys.lastIndex = end;
       if (closed && PLACEHOLDER.test(value)) continue;
       replacement = `${quote}${REDACTED}${closed ? quote : ""}`;
+    } else if (escapedQuote) {
+      end = escapedQuotedEnd(text, start, escapedQuote);
+      const closed = end < text.length;
+      const value = text.slice(start + escapedQuote.length, end);
+      if (closed) end += escapedQuote.length;
+      keys.lastIndex = end;
+      if (closed && PLACEHOLDER.test(value)) continue;
+      replacement = `${escapedQuote}${REDACTED}${closed ? escapedQuote : ""}`;
     } else {
       end = unquotedValueEnd(text, start);
       keys.lastIndex = end;

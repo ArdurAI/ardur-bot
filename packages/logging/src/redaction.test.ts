@@ -341,6 +341,14 @@ describe("redaction", () => {
     ["token:fixture-value", "token:[Redacted]"],
     ['secret="unterminated token=fixture', 'secret="[Redacted]'],
     ["https://fixture:alpha:beta@gateway.example", "https://[Redacted]@gateway.example"],
+    [
+      String.raw`{\"password\":\"alpha beta\",\"n\":1}`,
+      String.raw`{\"password\":\"[Redacted]\",\"n\":1}`,
+    ],
+    [String.raw`{\"password\":\"al\\\"pha\"}`, String.raw`{\"password\":\"[Redacted]\"}`],
+    [String.raw`{\\\"token\\\":\\\"alpha\\\"}`, String.raw`{\\\"token\\\":\\\"[Redacted]\\\"}`],
+    [String.raw`-d "{\"password\":\"alpha"`, String.raw`-d "{\"password\":\"[Redacted]`],
+    [String.raw`{\"password\":\"\"}`, String.raw`{\"password\":\"\"}`],
     ["prefix-eyJfixture.payload.signature", "[Redacted]"],
     ["ordinary.version.string", "ordinary.version.string"],
   ])("preserves redaction semantics for %s", (input, expected) => {
