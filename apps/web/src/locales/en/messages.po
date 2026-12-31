@@ -1701,6 +1701,7 @@ msgstr "Can't reach the server."
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/customize/ConfigureExtension.tsx
+#: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/customize/PluginsPage.tsx
@@ -5282,6 +5283,10 @@ msgstr "Install Beads"
 #: src/pages/shell/runtime-settings.tsx
 msgid "Install Hermes"
 msgstr "Install Hermes"
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
+msgstr "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
 
 #: src/pages/customize/PluginsPage.tsx
 msgid "Installed"
@@ -9276,6 +9281,14 @@ msgstr "Start import"
 #: src/pages/system/SystemPage.tsx
 msgid "Start or stop dictation in the chat you are typing in."
 msgstr "Start or stop dictation in the chat you are typing in."
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over"
+msgstr "Start over"
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over with extensions?"
+msgstr "Start over with extensions?"
 
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"

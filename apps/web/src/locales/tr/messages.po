@@ -1701,6 +1701,7 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/customize/ConfigureExtension.tsx
+#: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/customize/PluginsPage.tsx
@@ -5282,6 +5283,10 @@ msgstr ""
 #: src/pages/shell/runtime-settings.tsx
 msgid "Install Hermes"
 msgstr "Hermes'i yükle"
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
+msgstr ""
 
 #: src/pages/customize/PluginsPage.tsx
 msgid "Installed"
@@ -9275,6 +9280,14 @@ msgstr ""
 
 #: src/pages/system/SystemPage.tsx
 msgid "Start or stop dictation in the chat you are typing in."
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over"
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over with extensions?"
 msgstr ""
 
 #: src/components/teach/TeachComputerOverlay.tsx

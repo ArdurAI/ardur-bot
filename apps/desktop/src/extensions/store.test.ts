@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: Bundle fixtures contain literal protocol placeholders.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -138,5 +138,69 @@ describe("encrypted extension install lifecycle", () => {
     await expect(store.install(next.id, {})).rejects.toThrow("review");
     expect(() => store.prepare(files().slice(0, 1))).toThrow("entry point");
     expect(registry.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("settings another password store wrote", () => {
+  const moved = (f: Awaited<ReturnType<typeof setup>>) =>
+    new ExtensionStore(f.root, storageFixture(), f.registry, {}, "linux", () => 1);
+
+  it("starts empty when there are no extensions", async () => {
+    const f = await setup();
+    await f.store.recover();
+    const store = moved(f);
+    await store.recover();
+    expect(await store.list()).toEqual([]);
+    expect((await readdir(f.root)).sort()).toEqual(["extensions.enc", "set-aside-1"]);
+    expect(await readdir(path.join(f.root, "set-aside-1"))).toEqual(["extensions.enc"]);
+  });
+
+  it("starts over only when asked, and sets the old files aside", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    const before = await readFile(path.join(f.root, "extensions.enc"), "utf8");
+    const store = moved(f);
+    await expect(store.recover()).rejects.toMatchObject({ name: "SettingsUnreadable" });
+    expect(f.registry.remove).not.toHaveBeenCalled();
+    expect(await readFile(path.join(f.root, "extensions.enc"), "utf8")).toBe(before);
+
+    f.registry.remove.mockRejectedValueOnce(new Error("Disconnected"));
+    await expect(store.startOver()).rejects.toThrow("Disconnected");
+    expect((await readdir(f.root)).sort()).toEqual([id, "extensions.enc"].sort());
+
+    await store.startOver();
+    expect(f.registry.remove).toHaveBeenLastCalledWith(id);
+    expect(await store.list()).toEqual([]);
+    const aside = path.join(f.root, "set-aside-1");
+    expect((await readdir(aside)).sort()).toEqual([id, "extensions.enc"].sort());
+    expect(await readFile(path.join(aside, "extensions.enc"), "utf8")).toBe(before);
+    const again = await store.install(store.prepare(files()).id, { token: "fixture" });
+    expect(await store.list()).toMatchObject([{ id: again.id, state: "installed" }]);
+  });
+
+  it("asks when the settings open but hold an extension it does not know, even without its files", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    const file = path.join(f.root, "extensions.enc");
+    const open = (text: string) => f.storage.decryptString(Buffer.from(text, "base64"));
+    const records = JSON.parse(open(await readFile(file, "utf8")));
+    records[0].state = "from-a-newer-version";
+    await writeFile(file, f.storage.encryptString(JSON.stringify(records)).toString("base64"));
+    await rm(path.join(f.root, id), { recursive: true });
+    const before = await readFile(file, "utf8");
+    await expect(f.store.recover()).rejects.toMatchObject({ name: "SettingsUnreadable" });
+    expect(await readFile(file, "utf8")).toBe(before);
+    f.registry.remove.mockClear();
+    await f.store.startOver();
+    expect(f.registry.remove).toHaveBeenCalledWith(id);
+    expect(await f.store.list()).toEqual([]);
+  });
+
+  it("leaves readable settings alone", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    await f.store.startOver();
+    expect(await f.store.list()).toMatchObject([{ id }]);
+    expect(f.registry.remove).not.toHaveBeenCalled();
   });
 });

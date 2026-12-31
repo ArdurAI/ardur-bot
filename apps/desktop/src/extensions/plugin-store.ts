@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, rm } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { HostSecretStorage } from "../host-service.js";
 import { hostStorageAvailable } from "../host-service.js";
@@ -47,7 +47,11 @@ export class NativePluginStore {
     try {
       rows = JSON.parse(this.storage.decryptString(Buffer.from(text, "base64")));
     } catch {
-      throw new Error("Plugin settings could not be read.");
+      // The password store has another key, such as after a move to another computer. The list
+      // only says which folders belong to an install, so recover() settles it with the server.
+      return (await readdir(this.directory))
+        .filter((name) => /^[a-f0-9-]{36}$/.test(name))
+        .map((id) => ({ id, createdAt: this.now(), state: "installing" }));
     }
     if (
       !Array.isArray(rows) ||
