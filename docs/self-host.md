@@ -557,7 +557,7 @@ then run `systemctl daemon-reload`.
 
 ## Restore
 
-For backups created by `scripts/backup.sh`, use an empty `ardurbot` database in the development
+For backups created by `scripts/backup.sh`, use an empty database in the development
 Compose stack, with application services stopped. The SQL import runs in one transaction and
 stops on the first error, including conflicts with existing tables. Files are restored and
 application services started only after the import succeeds. This script does not consume the
