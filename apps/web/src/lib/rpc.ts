@@ -5,7 +5,7 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { desktopBridge } from "./desktop";
 import type {} from "./scoreboard-trace";
-import { serverReach } from "./server-reach";
+import { noteServer } from "./server-reach";
 
 const SPACE_STORAGE_KEY = "ardurbot:space-id";
 
@@ -95,11 +95,11 @@ const link = new RPCLink<RpcClientContext>({
         headers: withSpaceHeaders(request.headers, spaceId),
         credentials: "include",
       });
-      serverReach.lost = response.status >= 502;
+      noteServer(response.status < 502);
       if (response.status === 401) for (const listener of unauthorizedListeners) listener();
       return response;
     } catch (error) {
-      if (!request.signal.aborted) serverReach.lost = true;
+      if (!request.signal.aborted) noteServer(false);
       throw error;
     }
   },

@@ -1,5 +1,5 @@
 import { lazy as reactLazy } from "react";
-import { serverReach } from "./server-reach";
+import { announce, noteServer, serverLost } from "./server-reach";
 import { sessionRetryDelayMs } from "./session-gate";
 
 const PRELOAD_RECOVERY_KEY = "rk:preload-recovery";
@@ -26,15 +26,15 @@ async function serverAnswers(): Promise<boolean> {
       redirect: "manual",
       signal: AbortSignal.timeout(SERVER_ANSWER_TIMEOUT_MS),
     });
-    serverReach.lost = answer.status >= 500;
+    noteServer(answer.status < 500);
   } catch {
-    serverReach.lost = true;
+    noteServer(false);
   }
-  return !serverReach.lost;
+  return !serverLost();
 }
 
-/** Text that a reload would lose. The part of the app that holds it says whether there is any. */
-export const unsentText = { any: () => false };
+/** What a reload would lose. The part of the app that holds it says whether there is any. */
+export const unsent = { any: () => false };
 
 let reloading = false;
 let reloadRefused = false;
@@ -46,7 +46,7 @@ function reloadOnce(target: PreloadRecoveryWindow): boolean {
   if (
     reloadRefused ||
     stillMissing ||
-    unsentText.any() ||
+    unsent.any() ||
     target.sessionStorage.getItem(PRELOAD_RECOVERY_KEY)
   )
     return false;
@@ -57,20 +57,18 @@ function reloadOnce(target: PreloadRecoveryWindow): boolean {
 }
 
 let serverReturn: Promise<void> | undefined;
-const listeners = new Set<() => void>();
-const announce = () => {
-  for (const listener of listeners) listener();
-};
-export const watchServerReturn = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
+
+/** For a button. Without a server the browser's own error page would replace the app. */
+export async function reload() {
+  if (await serverAnswers()) window.location.reload();
+}
+
 /**
  * What a part of the app waits for before it can open: the server, or a file that the server does
  * not have. An update removes the old files, and only a reload brings the new ones.
  */
 export const waitsFor = (): "server" | "file" | null => {
-  if (stillMissing && !serverReach.lost) return "file";
+  if (stillMissing && !serverLost()) return "file";
   return serverReturn ? "server" : null;
 };
 
@@ -99,9 +97,11 @@ async function untilServerAnswers(attempt: number) {
 async function refreshFailedFiles() {
   const limit = new AbortController();
   const outOfTime = new Promise<void>((resolve) => {
-    limit.signal.addEventListener("abort", () => resolve());
+    setTimeout(() => {
+      limit.abort();
+      resolve();
+    }, REFRESH_TIMEOUT_MS);
   });
-  const timer = setTimeout(() => limit.abort(), REFRESH_TIMEOUT_MS);
   // A stylesheet that failed is not asked for again with its page.
   const styles = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
     .filter((link) => !link.sheet)
@@ -115,16 +115,11 @@ async function refreshFailedFiles() {
     );
   // WebKit keeps the failed answer for a file and would use it again, also after a reload.
   const files = [...failedFiles].map(async (file) => {
+    const response = await fetch(file, { cache: "reload", signal: limit.signal });
+    await response.arrayBuffer();
     failedFiles.delete(file);
-    try {
-      const response = await fetch(file, { cache: "reload", signal: limit.signal });
-      await response.arrayBuffer();
-    } catch {
-      failedFiles.add(file);
-    }
   });
-  await Promise.race([Promise.all([...styles, ...files]), outOfTime]);
-  clearTimeout(timer);
+  await Promise.race([Promise.allSettled([...styles, ...files]), outOfTime]);
 }
 
 function serverReturns(attempt = 0): Promise<void> {
@@ -147,7 +142,7 @@ export const lazy: typeof reactLazy = (load) =>
   reactLazy(async () => {
     // Chromium before 156 never asks again for a file that failed, so do not even try without a
     // connection. A server on this computer answers without one.
-    if ((serverReach.lost || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
+    if ((serverLost() || !navigator.onLine) && !(await serverAnswers())) await serverReturns();
     let missing = false;
     for (let attempt = 1; ; attempt++) {
       try {

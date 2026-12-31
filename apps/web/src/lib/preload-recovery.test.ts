@@ -72,9 +72,12 @@ it.each([
 });
 
 it("opens a page by itself when the server is back", async () => {
-  const { lazy, waitsFor, watchServerReturn } = await import("./preload-recovery");
-  const heard = vi.fn();
-  watchServerReturn(heard);
+  const { lazy, waitsFor } = await import("./preload-recovery");
+  const { watchServer } = await import("./server-reach");
+  const shown: (string | null)[] = [];
+  watchServer(() => {
+    if (waitsFor() !== shown.at(-1)) shown.push(waitsFor());
+  });
   const gone = () => Promise.reject(new TypeError("Failed to fetch"));
   answer.mockImplementation(gone);
   const load = vi.fn<() => Promise<{ default: () => string }>>(gone);
@@ -94,7 +97,8 @@ it("opens a page by itself when the server is back", async () => {
   await act(async () => void window.dispatchEvent(new Event("online")));
   expect(node.textContent).toBe("tea");
   expect(waitsFor()).toBeNull();
-  expect(heard).toHaveBeenCalledTimes(2);
+  expect(shown.filter(Boolean)).toEqual(["server"]);
+  expect(shown.at(-1)).toBeNull();
   expect(reload).not.toHaveBeenCalled();
   await act(async () => root.unmount());
 });
@@ -126,10 +130,10 @@ it("does not ask for a page without a connection, unless the server is on this c
 
 it("asks the server first when the last request did not reach it", async () => {
   const { lazy } = await import("./preload-recovery");
-  const { serverReach } = await import("./server-reach");
+  const { noteServer } = await import("./server-reach");
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const load = vi.fn(async () => ({ default: () => "tea" }));
-  serverReach.lost = true;
+  noteServer(false);
   answer.mockResolvedValue(new Response(null, { status: 502 }));
   await act(async () =>
     root.render(createElement(Suspense, { fallback: "wait" }, createElement(lazy(load)))),
@@ -240,11 +244,17 @@ it("does not wait for ever for a file that stalls after the server is back", asy
   link.remove();
 });
 
-it("does not reload by itself while there is unsent text", async () => {
+it("does not reload by itself while something is unsent", async () => {
   vi.stubGlobal("location", { ...window.location, reload });
-  const { installPreloadRecovery, lazy, unsentText, waitsFor } = await import("./preload-recovery");
+  const recovery = await import("./preload-recovery");
+  const { installPreloadRecovery, lazy, unsent, waitsFor } = recovery;
+  const { watchServer } = await import("./server-reach");
   const uninstall = installPreloadRecovery();
-  unsentText.any = () => true;
+  unsent.any = () => true;
+  let shown = waitsFor();
+  const stop = watchServer(() => {
+    shown = waitsFor();
+  });
   const load = vi.fn<() => Promise<{ default: () => string }>>(() => Promise.reject(new Error()));
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
@@ -254,13 +264,21 @@ it("does not reload by itself while there is unsent text", async () => {
   // The connection is lost as well: that is what the person has to know first.
   answer.mockRejectedValue(new TypeError("Failed to fetch"));
   await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
-  expect(waitsFor()).toBe("server");
+  // What is drawn has to change too, not only the answer to this question.
+  expect(shown).toBe("server");
+  await recovery.reload();
+  expect(reload).not.toHaveBeenCalled();
   answer.mockResolvedValue(new Response());
+  await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+  expect(shown).toBe("file");
   load.mockResolvedValue({ default: () => "tea" });
   await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
-  expect(waitsFor()).toBeNull();
+  expect(shown).toBeNull();
   expect(document.body.textContent).toBe("tea");
   expect(reload).not.toHaveBeenCalled();
+  await recovery.reload();
+  expect(reload).toHaveBeenCalledOnce();
+  stop();
   await act(async () => root.unmount());
   uninstall();
 });
