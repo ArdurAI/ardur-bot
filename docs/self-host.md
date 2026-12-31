@@ -814,7 +814,16 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater up -d --build updater
 ```
 
-It exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
+The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. The
+page waits while the server restarts and says how the update ended. When an update fails, the reason
+is in the updater's log:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  --profile updater logs updater
+```
+
+The updater also exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
 `ARDURBOT_UPDATER_TOKEN`. Operator CLI upgrades above do not need it; the sidecar is for automated
 apply/rollback over that private HTTP API.
 

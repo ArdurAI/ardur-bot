@@ -423,7 +423,7 @@ export function createUpdaterApp(
     const release = selectLatestRelease(parseLsRemoteReleases(listed.output));
     if (release === null) {
       throw new UpdateRefused(
-        `${repoUrl} has no published release tags, so there is no image to pull.`,
+        `${repoUrl} has no stable release yet. The updater does not offer pre-releases.`,
       );
     }
     return {
