@@ -5,6 +5,7 @@ import {
   type SpaceBot,
   type SpaceGroup,
 } from "@ardurbot/contracts";
+import { chatListTime } from "@ardurbot/core";
 import { botColors } from "@ardurbot/ui-tokens";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -940,7 +941,8 @@ function BotRow({
 }) {
   const { t } = useI18n();
   const preview = previewSnippet(bot.preview, 40) || bot.title || t("No messages yet");
-  const time = bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
+  const lastAt = chatListTime(bot);
+  const time = lastAt ? formatThreadTime(lastAt) : "";
   const tag = botTag(bot.title, bot.name);
   // Spelled out because an explicit label replaces the one built from the row's children.
   const label = [
@@ -991,7 +993,8 @@ function GroupRow({
   const { t } = useI18n();
   const preview =
     previewSnippet(group.preview, 40) || group.members.map((member) => member.name).join(", ");
-  const time = group.updatedAt ? formatThreadTime(group.updatedAt) : "";
+  const lastAt = chatListTime(group);
+  const time = lastAt ? formatThreadTime(lastAt) : "";
   return (
     <ConversationRow
       title={group.name}

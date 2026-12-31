@@ -42,9 +42,22 @@ function refuseExampleFileValue(name: string, value: string): void {
   }
 }
 
+/**
+ * Whether one of a server's addresses is more than the computer's own, so others may reach it.
+ * An address that is not set stands for the local default. One that is empty or unreadable does not.
+ */
+export function reachableByOthers(...origins: (string | undefined)[]): boolean {
+  return origins.some((origin) => {
+    if (origin === undefined) return false;
+    if (!URL.canParse(origin)) return true;
+    return !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
+  });
+}
+
 export function isDevSecretAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.ARDURBOT_ALLOW_DEV_SECRETS === "1") return true;
   if (env.VITEST === "true" || env.VITEST === "1") return true;
+  if (reachableByOthers(env.WEB_ORIGIN, env.BETTER_AUTH_URL)) return false;
   const nodeEnv = env.NODE_ENV;
   return nodeEnv === "development" || nodeEnv === "test";
 }

@@ -142,6 +142,8 @@ export interface SandboxProvider {
     request: CommandRequest,
     context: AdapterContext,
   ): AsyncIterable<ProcessEvent>;
+  /** Whether the existing computer runs, without starting it; null when that is not known. */
+  isRunning?(computer: ComputerRef, context: AdapterContext): Promise<boolean | null>;
   inspectBackgroundWork?(
     computer: ComputerRef,
     markerId: string,
@@ -204,6 +206,8 @@ export interface SandboxProvider {
    */
   ensureWorkspaceReady?(computer: ComputerRef, context: AdapterContext): Promise<void>;
   exportWorkspace(computer: ComputerRef, context: AdapterContext): AsyncIterable<PortableFile>;
+  /** The largest single file `importWorkspace` accepts. Absent means that it is not known. */
+  readonly importFileBytes?: number;
   importWorkspace(
     computer: ComputerRef,
     files: AsyncIterable<PortableFile>,

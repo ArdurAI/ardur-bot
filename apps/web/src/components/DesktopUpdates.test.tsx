@@ -59,3 +59,30 @@ it("offers an unsigned download in the prompt and settings without claiming inst
   expect(bridge.download).toHaveBeenCalledOnce();
   expect(bridge.install).not.toHaveBeenCalled();
 });
+it.each([
+  ["turned off for this install", null, true],
+  ["without a release yet", "2026-12-30T12:00:00Z", false],
+])("offers a check only where one can help: %s", async (_case, checkedAt, off) => {
+  bridge.state.mockResolvedValue({
+    phase: "unsupported",
+    currentVersion: "0.1.0",
+    availableVersion: null,
+    percent: null,
+    checkedAt,
+    message: "The reason.",
+  } satisfies DesktopUpdateState);
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () =>
+    root.render(
+      <DesktopUpdatesProvider>
+        <DesktopUpdateSection />
+      </DesktopUpdatesProvider>,
+    ),
+  );
+  const check = [...host.querySelectorAll("button")].find(
+    (button) => button.textContent === "Check for updates",
+  )!;
+  expect(check.disabled).toBe(off);
+  expect(host.textContent).toContain("The reason.");
+});

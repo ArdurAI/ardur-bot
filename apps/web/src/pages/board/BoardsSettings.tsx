@@ -20,6 +20,7 @@ import {
   DialogTitle,
   Input,
   NativeSelect,
+  Skeleton,
   Switch,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -233,9 +234,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
     );
   return (
     <div className="space-y-4">
-      {!loaded && !error ? (
-        <div aria-busy="true" className="h-20 animate-pulse rounded-lg bg-muted" />
-      ) : null}
+      {!loaded && !error ? <Skeleton aria-busy="true" className="h-20 rounded-lg" /> : null}
       {error ? (
         <p role="alert">
           <Trans>Could not load</Trans>{" "}
@@ -573,25 +572,11 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
             label={t`Name`}
             content={
               <div className="space-y-2 py-2">
-                <form
-                  className="flex gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
-                    if (name) void configure({ name }, "name");
-                  }}
-                >
-                  <Input
-                    name="name"
-                    aria-label={t`Name`}
-                    defaultValue={board.name}
-                    maxLength={100}
-                    required
-                  />
-                  <Button disabled={busy} type="submit">
-                    <Trans>Save</Trans>
-                  </Button>
-                </form>
+                <BoardNameForm
+                  name={board.name}
+                  busy={busy}
+                  onSave={(name) => void configure({ name }, "name")}
+                />
                 {actionError?.target === "name" ? <p role="alert">{actionError.message}</p> : null}
               </div>
             }
@@ -692,7 +677,12 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
             </NativeSelect>
           </SettingsRow>
           {board.enabled ? (
-            <Button variant="outline" disabled={busy} onClick={() => setConfirm("archive")}>
+            <Button
+              className="mt-4"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirm("archive")}
+            >
               <Trans>Archive board</Trans>
             </Button>
           ) : null}
@@ -741,5 +731,40 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function BoardNameForm({
+  name,
+  busy,
+  onSave,
+}: {
+  name: string;
+  busy: boolean;
+  onSave: (name: string) => void;
+}) {
+  const { t } = useLingui();
+  const [draft, setDraft] = useState(name);
+  // The board may have been renamed elsewhere; saving must not put the old name back.
+  useEffect(() => setDraft(name), [name]);
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (draft.trim()) onSave(draft.trim());
+      }}
+    >
+      <Input
+        name="name"
+        aria-label={t`Name`}
+        value={draft}
+        maxLength={100}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <Button disabled={busy || !draft.trim()} type="submit">
+        <Trans>Save</Trans>
+      </Button>
+    </form>
   );
 }

@@ -6,8 +6,8 @@ import {
   RunSchema,
   ThreadSnapshotSchema,
 } from "@ardurbot/contracts";
-import { comparisonMergeInput, readComparison } from "@ardurbot/db";
-import { describe, expect, it } from "vitest";
+import { comparisonMergeInput, IsolationError, readComparison } from "@ardurbot/db";
+import { describe, expect, it, vi } from "vitest";
 import { mergeComparison, startComparison } from "./comparison.js";
 import { comparisonFixture, comparisonInput, comparisonScope } from "./comparison-test-fixture.js";
 
@@ -48,6 +48,16 @@ describe("comparison orchestration through P2 admission", () => {
         }).success,
       ).toBe(true);
     }
+  });
+  it("says that a bot is gone when somebody archived it after the preview", async () => {
+    const f = comparisonFixture();
+    f.prisma.bot.findFirstOrThrow = vi.fn(async () => {
+      throw new IsolationError();
+    }) as never;
+    await expect(startComparison(f.deps, comparisonScope, comparisonInput)).rejects.toThrow(
+      "A bot you chose is no longer there. Choose the bots again.",
+    );
+    expect(f.enqueue).not.toHaveBeenCalled();
   });
   it("keeps effort evidence in comparison results and exported JSON", async () => {
     const f = comparisonFixture();
@@ -113,6 +123,35 @@ describe("comparison orchestration through P2 admission", () => {
       result.results.map((row) => row.runId),
     );
     expect(exported.comparison).not.toHaveProperty("ranking");
+  });
+  it("passes on that a file is part of the input, also to the merge", async () => {
+    const f = comparisonFixture();
+    f.tx.artifact.findFirstOrThrow = vi.fn(async () => ({
+      id: "artifact",
+      name: "notes.txt",
+      mimeType: "text/plain",
+      hash: "a".repeat(64),
+    })) as never;
+    const read = await startComparison(f.deps, comparisonScope, {
+      ...comparisonInput,
+      artifactIds: ["artifact"],
+    });
+    const runs = () => f.state().runs.filter((row) => row.trigger === "comparison");
+    expect(runs().map((row) => row.readPrivate)).toEqual([true, true]);
+    await f.complete(read.results[0]!.runId, "One");
+    await f.complete(read.results[1]!.runId, "Two");
+    await mergeComparison(f.deps, comparisonScope, {
+      id: read.id,
+      botId: "worker",
+      selectedRunIds: read.results.map((result) => result.runId),
+      reserveBudget: true,
+    });
+    expect(runs().at(-1)).toMatchObject({ readPrivate: true });
+  });
+  it("does not ask because of a comparison of plain text", async () => {
+    const f = comparisonFixture();
+    await startComparison(f.deps, comparisonScope, comparisonInput);
+    expect(f.state().runs.some((row) => row.readPrivate)).toBe(false);
   });
   it.each([{ tokenLimit: 20000 }, { maxConcurrent: 1 }, { maxDescendants: 1 }, { maxDepth: 0 }])(
     "rolls back the entire fan-out at a root cap: %j",

@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react/macro";
 import { FileText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
-import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import { LearningInbox } from "../LearningInbox";
 import type { SettingsPageProps } from "../settings-types";
@@ -14,10 +13,12 @@ import {
   EmptyList,
   filterAndSort,
   ListSection,
+  LoadingList,
   PageError,
   RowMenu,
   readableDate,
 } from "./CustomizeControls";
+import { customizationReason } from "./native";
 
 export default function SkillsPage({
   onBusyChange,
@@ -66,7 +67,7 @@ export default function SkillsPage({
       await run();
       await refresh();
     } catch (error) {
-      setFailed({ message: actionMessage(error, "") });
+      setFailed({ message: customizationReason(error) });
     } finally {
       setBusy(false);
     }
@@ -139,7 +140,11 @@ export default function SkillsPage({
           retry={() => void refresh().catch(() => setFailed({}))}
         />
       ) : null}
-      {tab === "yours" ? (
+      {!catalog ? (
+        failed ? null : (
+          <LoadingList />
+        )
+      ) : tab === "yours" ? (
         groups.map((group) => {
           const entries = rows.filter((row) => row.kind === group.kind);
           return (

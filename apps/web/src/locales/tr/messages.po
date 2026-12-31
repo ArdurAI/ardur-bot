@@ -160,7 +160,7 @@ msgstr ""
 
 #. placeholder {0}: preview.runs
 #: src/pages/CompareStart.tsx
-msgid "{0} runs at these pins; hosted providers may bill per run"
+msgid "{0} runs with these models; hosted providers may bill per run"
 msgstr ""
 
 #. placeholder {0}: bot.name
@@ -270,6 +270,10 @@ msgstr "{days} g önce"
 #: src/pages/LearningInsights.tsx
 msgid "{documents} personal memories, {kb} KB, and memory search is not set up."
 msgstr ""
+
+#: src/pages/board/Board.tsx
+msgid "{done} of {total} done"
+msgstr "{total} öğeden {done} tamamlandı"
 
 #: src/pages/MemoryDeliveryProgress.tsx
 msgid "{failed} failed"
@@ -381,8 +385,8 @@ msgid "{runs, plural, one {# run} other {# runs}}"
 msgstr "{runs, plural, one {# çalıştırma} other {# çalıştırma}}"
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime} could not finish this run. Check the runtime or change the pin."
-msgstr "{runtime} bu çalıştırmayı tamamlayamadı. Çalışma zamanını kontrol edin veya sabitlemeyi değiştirin."
+msgid "{runtime} could not finish this run. Check the runtime or change the model."
+msgstr "{runtime} bu çalıştırmayı tamamlayamadı. Çalışma zamanını kontrol edin veya modeli değiştirin."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime} could not finish this turn. Retry the run."
@@ -421,8 +425,12 @@ msgid "{runtime}'s configuration is invalid. Check this bot's settings."
 msgstr "{runtime} yapılandırması geçersiz. Bu botun ayarlarını kontrol edin."
 
 #: src/lib/failure-category-copy.ts
-msgid "{runtime}'s model connection is missing. Connect it or change the pin."
-msgstr "{runtime} model bağlantısı eksik. Bağlayın veya sabitlemeyi değiştirin."
+msgid "{runtime}'s model connection is missing. Connect it or change the model."
+msgstr "{runtime} model bağlantısı eksik. Bağlayın veya modeli değiştirin."
+
+#: src/lib/failure-category-copy.ts
+msgid "{runtime}'s model is unavailable. Change the model and try again."
+msgstr "{runtime} modeli kullanılamıyor. Modeli değiştirin ve yeniden deneyin."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model provider rejected the connection key. Check it in Settings, under Models."
@@ -443,10 +451,6 @@ msgstr "{runtime} model isteği çok büyüktü. Görevin kapsamını daraltıp 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s model response was too large. Narrow the task and try again."
 msgstr "{runtime} model yanıtı çok büyüktü. Görevin kapsamını daraltıp yeniden deneyin."
-
-#: src/lib/failure-category-copy.ts
-msgid "{runtime}'s pinned model is unavailable. Change the pin and try again."
-msgstr "{runtime} için sabitlenmiş model kullanılamıyor. Sabitlemeyi değiştirin ve yeniden deneyin."
 
 #: src/lib/failure-category-copy.ts
 msgid "{runtime}'s runtime stopped. Retry the run."
@@ -485,10 +489,6 @@ msgstr "{title}, {label}"
 msgid "{tokens, plural, one {# token} other {# tokens}}"
 msgstr "{tokens, plural, one {# token} other {# token}}"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "{toolCount, plural, one {# tool} other {# tools}}"
-msgstr ""
-
 #: src/lib/working-indicator.ts
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
@@ -503,7 +503,7 @@ msgid "1 person"
 msgstr ""
 
 #: src/pages/ComparePanel.tsx
-msgid "1 run at this pin; hosted providers may bill per run"
+msgid "1 run with this model; hosted providers may bill per run"
 msgstr ""
 
 #: src/components/Context.tsx
@@ -529,6 +529,10 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 msgid "A supporting record is missing or changed; review again."
 msgstr "Destekleyici kayıt eksik veya değişmiş; lütfen yeniden inceleyin."
+
+#: src/lib/orpc-action-message.ts
+msgid "A text is too long. The limit is {limit} characters."
+msgstr ""
 
 #: src/pages/dashboard/GovernancePanel.tsx
 msgid "About evidence"
@@ -593,12 +597,8 @@ msgstr "Hesap varsayılanı"
 msgid "Account details are unavailable."
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Account label"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Accounts"
 msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx
@@ -652,17 +652,12 @@ msgstr "Etkinlik"
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/PluginsPage.tsx
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Add"
 msgstr "Ekle"
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
-msgstr ""
-
-#: src/pages/Shell.tsx
-msgid "Add a run time for this one-shot."
 msgstr ""
 
 #: src/pages/Shell.tsx
@@ -681,6 +676,10 @@ msgstr "Bir sunucu adı gir."
 msgid "Add a stdio command."
 msgstr "Bir stdio komutu gir."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Add an API by its address. All your bots in this space can use it."
+msgstr ""
+
 #: src/lib/hermes-refusal.ts
 msgid "Add an API key connection to use this provider with Hermes."
 msgstr "Bu sağlayıcıyı Hermes ile kullanmak için bir API anahtarı bağlantısı ekleyin."
@@ -689,10 +688,6 @@ msgstr "Bu sağlayıcıyı Hermes ile kullanmak için bir API anahtarı bağlant
 msgid "Add an HTTPS server URL."
 msgstr "Bir HTTPS sunucu URL'si gir."
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Add another"
-msgstr ""
-
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Add as SSH computer"
 msgstr ""
@@ -700,10 +695,6 @@ msgstr ""
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Add computer"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Add Executor"
-msgstr "Executor ekle"
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/composer/ComposerTools.tsx
@@ -719,11 +710,11 @@ msgstr ""
 msgid "Add from board"
 msgstr "Panodan ekle"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Add GraphQL"
 msgstr "GraphQL ekle"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Add GraphQL endpoint"
 msgstr "GraphQL uç noktası ekle"
 
@@ -737,17 +728,12 @@ msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Add MCP server"
 msgstr "MCP sunucusu ekle"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Add OpenAPI"
 msgstr "OpenAPI ekle"
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Add remote MCP server"
-msgstr "Uzak MCP sunucusu ekle"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Add server"
@@ -761,10 +747,6 @@ msgstr ""
 msgid "Add to routine"
 msgstr "Rutine ekle"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Add Treg"
-msgstr "Treg ekle"
-
 #: src/pages/RoutineEditor.tsx
 msgid "Add trigger"
 msgstr ""
@@ -774,12 +756,14 @@ msgid "Add value"
 msgstr ""
 
 #: src/pages/account/AccountTables.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Added"
 msgstr ""
 
+#: src/pages/shell/message-cards.tsx
+msgid "Added. Review its tools in MCP settings."
+msgstr ""
+
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
 msgstr "Ekleniyor…"
 
@@ -789,7 +773,6 @@ msgstr "Ekleniyor…"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineSchedule.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/shell/bot-panel.tsx
@@ -965,6 +948,14 @@ msgstr "Bu araca her zaman izin ver"
 msgid "Always allowed"
 msgstr "Her zaman izinli"
 
+#: src/lib/sign-in-message.ts
+msgid "An account with this email already exists."
+msgstr "Bu e-posta ile bir hesap zaten var."
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Another person's agent"
+msgstr "Başka birinin ajanı"
+
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "Another service"
 msgstr ""
@@ -1053,7 +1044,7 @@ msgstr "API denemeleri"
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/lib/localized-provider-hint.ts
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
@@ -1065,9 +1056,13 @@ msgstr "API anahtarı"
 msgid "API key (optional)"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "API key header"
 msgstr "API anahtarı üstbilgisi"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr ""
 
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
@@ -1257,6 +1252,10 @@ msgstr "Dışarıya e-posta göndermeden önce sor"
 msgid "Ask first"
 msgstr ""
 
+#: src/pages/shell/bot-panel.tsx
+msgid "Ask the owner of this server to set up a computer for bots."
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Ask the server owner to configure this provider."
 msgstr ""
@@ -1300,8 +1299,8 @@ msgstr ""
 msgid "Attachment"
 msgstr "Ek"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -1372,7 +1371,6 @@ msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Back"
@@ -1433,8 +1431,8 @@ msgstr ""
 msgid "Beads"
 msgstr "Beads"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
 msgstr "Bearer token"
 
@@ -1646,10 +1644,6 @@ msgstr "Özet"
 msgid "Browse extensions"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Browse MCP servers"
-msgstr ""
-
 #: src/pages/system/SystemPage.tsx
 msgid "Browser use"
 msgstr ""
@@ -1696,6 +1690,7 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/components/ComputerMaintenanceActions.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/components/ReleaseInterruptedComputer.tsx
 #: src/components/RunEvidence.tsx
@@ -1716,7 +1711,6 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/memory/MemoryImport.tsx
 #: src/pages/MemoryImportExport.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/shell/dialogs.tsx
@@ -1814,22 +1808,18 @@ msgstr ""
 msgid "Change password"
 msgstr "Parolayı değiştir"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "Change pin"
-msgstr ""
-
 #. placeholder {0}: new Intl.ListFormat(i18n.locale, { style: "short", type: "unit" }).format( blockedNames, )
 #: src/pages/ModelDestinations.tsx
 msgid "Change these bots' models first: {0}"
 msgstr "Önce bu botların modellerini değiştirin: {0}"
 
+#: src/components/composer/command-description.ts
+msgid "Change this bot’s model"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Change this bot's model first."
 msgstr "Önce bu botun modelini değiştirin."
-
-#: src/components/composer/command-description.ts
-msgid "Change this bot’s pin"
-msgstr ""
 
 #: src/pages/ide/changes.tsx
 #: src/pages/ide/IdePage.tsx
@@ -1878,6 +1868,7 @@ msgid "ChatGPT sign-ins only work inside Codex; add an OpenAI API key to use GPT
 msgstr "ChatGPT oturumları yalnızca Codex içinde çalışır; GPT modellerini Hermes ile kullanmak için bir OpenAI API anahtarı ekleyin."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Check"
 msgstr ""
 
@@ -1896,6 +1887,7 @@ msgstr "Kontrol başarısız"
 msgid "Check for updates"
 msgstr ""
 
+#: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Check in."
 msgstr "Durum bildir."
@@ -2036,6 +2028,10 @@ msgstr "Takım bilgisayarından farklı bir konum kullanmak için Yalnızca bu b
 msgid "Choose Trim older context or Stop the run."
 msgstr "«Eski bağlamı kırp» veya «Çalışmayı durdur» seçeneğini belirleyin."
 
+#: src/pages/Shell.tsx
+msgid "Choose when this one-time routine runs."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Choose which connected model Ardur uses."
 msgstr "Ardur'nun hangi bağlı modeli kullanacağını seç."
@@ -2062,6 +2058,7 @@ msgstr ""
 msgid "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes."
 msgstr "Claude abonelikleri yalnızca Anthropic'in kendi uygulamalarında çalışır; Claude'u Hermes ile kullanmak için bir Anthropic API anahtarı ekleyin."
 
+#: src/pages/board/Board.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Clear"
 msgstr "Temizle"
@@ -2135,10 +2132,6 @@ msgstr "Bilgisayarı kapat"
 #: src/pages/shell/message-cards.tsx
 msgid "Close image preview"
 msgstr "Görsel önizlemesini kapat"
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Close integrations"
-msgstr "Entegrasyonları kapat"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Close MCP servers"
@@ -2292,6 +2285,7 @@ msgstr "Tamamlandı"
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Completed"
 msgstr "Tamamlandı"
@@ -2412,6 +2406,8 @@ msgid "Confirm"
 msgstr "Onayla"
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2419,6 +2415,10 @@ msgid "Confirm delete"
 msgstr "Silmeyi onayla"
 
 #. placeholder {0}: file.name
+#. placeholder {0}: row.displayName
+#. placeholder {0}: source.name
+#: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
 msgstr ""
@@ -2479,10 +2479,6 @@ msgstr "Model bağla"
 msgid "Connect API key"
 msgstr "API anahtarıyla bağlan"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Executor"
-msgstr "Executor'a bağlan"
-
 #: src/components/ai/CoordinationLine.tsx
 #: src/pages/TeamBoard.tsx
 msgid "Connect GitHub or grant a team member permission to read and write."
@@ -2518,10 +2514,6 @@ msgstr "Bu bilgisayar'ı seçmek için ana bilgisayar hizmetini bağlayın."
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Connect this provider to use it as your personal model."
 msgstr "Kişisel modelin olarak kullanmak için bu sağlayıcıyı bağla."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Treg"
-msgstr "Treg'i bağla"
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/Context.tsx
@@ -2599,11 +2591,6 @@ msgstr "Bağlantı kaydedildi ancak test başarısız oldu:"
 msgid "Connection settings"
 msgstr "Bağlantı ayarları"
 
-#. placeholder {0}: item.name
-#: src/pages/PluginsOverlay.tsx
-msgid "Connection to {0} is still pending. You can close this and check again."
-msgstr "{0} bağlantısı hâlâ beklemede. Bunu kapatıp daha sonra tekrar kontrol edebilirsin."
-
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Connection type"
 msgstr ""
@@ -2627,6 +2614,10 @@ msgstr ""
 #: src/pages/shell/runtime-summary.tsx
 msgid "Container"
 msgstr "Konteyner"
+
+#: src/pages/board/Board.tsx
+msgid "Contains"
+msgstr ""
 
 #: src/components/Context.tsx
 #: src/pages/fleet/FleetSettings.tsx
@@ -2816,6 +2807,7 @@ msgstr ""
 msgid "Could not change this document. Reload and try again."
 msgstr ""
 
+#: src/pages/Shell.tsx
 #: src/pages/system/SystemPage.tsx
 msgid "Could not change this setting; try again."
 msgstr ""
@@ -2880,7 +2872,7 @@ msgid "Could not complete this action."
 msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Could not connect"
 msgstr "Bağlanılamadı"
 
@@ -2988,6 +2980,7 @@ msgid "Could not download {name}. Try again."
 msgstr "{name} indirilemedi. Tekrar dene."
 
 #: src/pages/settings/PrivacySettings.tsx
+#: src/pages/shell/bot-panel.tsx
 msgid "Could not export data. Try again."
 msgstr ""
 
@@ -2999,7 +2992,7 @@ msgstr ""
 msgid "Could not import these documents. Check scopes and conflicts, then preview again."
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Could not install connector"
 msgstr "Bağlayıcı kurulamadı"
 
@@ -3007,11 +3000,14 @@ msgstr "Bağlayıcı kurulamadı"
 msgid "Could not link that board item."
 msgstr "Bu pano öğesi bağlanamadı."
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/Shell.tsx
 msgid "Could not load"
 msgstr "Yüklenemedi"
 
@@ -3064,6 +3060,10 @@ msgstr ""
 msgid "Could not load devices."
 msgstr ""
 
+#: src/pages/Shell.tsx
+msgid "Could not load earlier messages"
+msgstr ""
+
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "Could not load files. Try again."
 msgstr ""
@@ -3074,7 +3074,8 @@ msgstr ""
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Could not load integrations"
 msgstr "Entegrasyonlar yüklenemedi"
 
@@ -3232,6 +3233,10 @@ msgstr "Yapılandırma önizlenemedi. Tekrar deneyin."
 msgid "Could not reach the local server. Start it and try again."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry."
+msgstr ""
+
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Could not reach the server"
@@ -3266,17 +3271,14 @@ msgstr ""
 msgid "Could not refresh tasks"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Kaldırılamadı"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Could not remove connector"
 msgstr "Bağlayıcı kaldırılamadı"
-
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "Grup kaldırılamadı"
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
@@ -3286,7 +3288,7 @@ msgstr "Kural kaldırılamadı"
 msgid "Could not remove this computer. Try again."
 msgstr "Bu bilgisayar kaldırılamadı. Tekrar deneyin."
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Could not rename connection"
 msgstr ""
 
@@ -3313,10 +3315,6 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 msgid "Could not review result. Try again."
 msgstr "Sonuç incelenemedi. Tekrar deneyin."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Could not revoke connection"
-msgstr "Bağlantı iptal edilemedi"
 
 #: src/pages/Shell.tsx
 msgid "Could not run routine"
@@ -3422,10 +3420,6 @@ msgstr ""
 msgid "Could not save. Try again."
 msgstr "Kaydedilemedi. Tekrar deneyin."
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Could not search catalog"
-msgstr ""
-
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
 msgstr ""
@@ -3466,7 +3460,7 @@ msgid "Could not start comparison; retry."
 msgstr "Karşılaştırma başlatılamadı; yeniden deneyin."
 
 #: src/pages/CompareStart.tsx
-msgid "Could not start comparison; review the pins and retry."
+msgid "Could not start comparison; review the models and retry."
 msgstr ""
 
 #: src/pages/system/SystemDictation.tsx
@@ -3697,7 +3691,6 @@ msgid "Creating…"
 msgstr "Oluşturuluyor…"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Credential"
 msgstr "Kimlik bilgisi"
 
@@ -3706,11 +3699,10 @@ msgid "Credential fields"
 msgstr "Kimlik bilgisi alanları"
 
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "credential saved"
 msgstr "kimlik bilgisi kaydedildi"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "Kimlik bilgileri şifrelenir ve modele asla gönderilmez."
 
@@ -3838,6 +3830,7 @@ msgstr "Varsayılan kapsam"
 msgid "Default servers"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Defer until"
 msgstr ""
@@ -3852,6 +3845,8 @@ msgid "Delegated"
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3865,6 +3860,8 @@ msgstr "Sil"
 #. placeholder {0}: bot.name
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
+#: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -3897,7 +3894,6 @@ msgstr "silindi"
 msgid "Deleted"
 msgstr "Silindi"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "Siliniyor…"
@@ -4108,7 +4104,7 @@ msgstr ""
 msgid "Dispatch messages"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Display name"
 msgstr "Görünen ad"
 
@@ -4199,7 +4195,7 @@ msgstr "Tamamlanma koşulları (her satıra bir tane)"
 msgid "Done: {title}"
 msgstr "Bitti: {title}"
 
-#. placeholder {0}: exportName(exportPath)
+#. placeholder {0}: exportName(exported.name)
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx
 #: src/pages/board/Board.tsx
@@ -4246,6 +4242,7 @@ msgstr ""
 msgid "Drag, drop, or paste an image"
 msgstr "Görüntüyü sürükleyip bırakın veya yapıştırın"
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 msgid "Due"
 msgstr ""
@@ -4320,10 +4317,6 @@ msgstr "E-posta"
 #: src/pages/McpServersOverlay.tsx
 msgid "Enable"
 msgstr ""
-
-#: src/pages/DevicesSettings.tsx
-msgid "Enable ARDURBOT_DEVICE_LISTENER_ENABLED on the server to pair a device."
-msgstr "Bir cihazı eşleştirmek için sunucuda ARDURBOT_DEVICE_LISTENER_ENABLED ayarını etkinleştirin."
 
 #: src/lib/mcp-sign-in.ts
 msgid "Enable this server first, then sign in."
@@ -4425,6 +4418,14 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
+#: src/components/EventLine.tsx
+msgid "Event from another program"
+msgstr "Başka bir programdan gelen olay"
+
+#: src/components/EventLine.tsx
+msgid "Event from another program: {name}"
+msgstr "Başka bir programdan gelen olay: {name}"
+
 #: src/pages/ExternalConversationSettings.tsx
 #: src/pages/RoutineSchedule.tsx
 msgid "Every"
@@ -4487,10 +4488,6 @@ msgstr ""
 #: src/pages/TeamBoard.tsx
 msgid "Executing"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Executor token"
-msgstr "Executor belirteci"
 
 #: src/pages/GroupPanel.tsx
 msgid "Exhausted"
@@ -4597,6 +4594,7 @@ msgstr "başarısız"
 #: src/lib/team-delivery-text.ts
 #: src/pages/dashboard/RoutinesPanel.tsx
 #: src/pages/DelegationLines.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Failed"
 msgstr "Başarısız"
@@ -4693,6 +4691,7 @@ msgid "Finish signing in at <0>{0}</0>. The final page may not load; paste its U
 msgstr "<0>{0}</0> adresinde oturum açmayı tamamla. Son sayfa yüklenmeyebilir; URL'sini veya kodu buraya yapıştır."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Finish signing in in your browser."
 msgstr ""
 
@@ -4867,6 +4866,10 @@ msgstr ""
 msgid "Git URL"
 msgstr ""
 
+#: src/components/EventLine.tsx
+msgid "GitHub event: {name}"
+msgstr "GitHub olayı: {name}"
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "GitLab host"
 msgstr ""
@@ -4974,9 +4977,9 @@ msgstr ""
 msgid "Header"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Header name"
 msgstr "Üstbilgi adı"
 
@@ -5157,7 +5160,7 @@ msgstr ""
 msgid "Import memory from other AI providers"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Import OpenAPI JSON"
 msgstr "OpenAPI JSON içe aktar"
 
@@ -5336,10 +5339,6 @@ msgstr ""
 msgid "Integration"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Integration domain"
-msgstr ""
-
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Integration options"
 msgstr ""
@@ -5348,7 +5347,6 @@ msgstr ""
 #: src/components/Context.tsx
 #: src/components/integrations/manage/IntegrationDetails.tsx
 #: src/pages/dashboard/DashboardAccountArea.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/settings-sections.ts
 msgid "Integrations"
 msgstr "Entegrasyonlar"
@@ -5420,6 +5418,10 @@ msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 msgid "Jira project keys"
+msgstr ""
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Join"
 msgstr ""
 
 #: src/pages/fleet/FleetSettings.tsx
@@ -5521,6 +5523,7 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/board/ItemForm.tsx
 #: src/pages/LearningInbox.tsx
 msgid "Labels"
@@ -5685,6 +5688,10 @@ msgstr ""
 msgid "Link a chat app"
 msgstr ""
 
+#: src/pages/board/Board.tsx
+msgid "Linked items"
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -5744,10 +5751,6 @@ msgstr ""
 msgid "Loading activity…"
 msgstr "Etkinlik yükleniyor…"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Loading integrations…"
-msgstr "Entegrasyonlar yükleniyor…"
-
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Loading model catalog…"
 msgstr "Model kataloğu yükleniyor…"
@@ -5776,10 +5779,6 @@ msgstr "Görevler yükleniyor…"
 msgid "Loading the extension catalogue…"
 msgstr "Uzantı kataloğu yükleniyor…"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Loading tools…"
-msgstr ""
-
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Loading voice providers…"
 msgstr "Ses sağlayıcıları yükleniyor…"
@@ -5792,6 +5791,7 @@ msgstr ""
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
 #: src/pages/board/Board.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
@@ -5850,6 +5850,10 @@ msgstr "Çıkış yap"
 msgid "Log out of all devices"
 msgstr ""
 
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "Logging out…"
+msgstr ""
+
 #: src/pages/import/LocalImportPage.tsx
 msgid "Looks like it contains a credential. Remove it from the file, then re-scan."
 msgstr ""
@@ -5885,7 +5889,6 @@ msgid "Manage devices from the home owner account."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Manage MCP servers"
 msgstr "MCP sunucularını yönet"
 
@@ -5898,12 +5901,7 @@ msgid "Manage…"
 msgstr ""
 
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Manual"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Manual setup required"
 msgstr ""
 
 #: src/pages/BotContextMenu.tsx
@@ -5935,6 +5933,11 @@ msgstr "İstek başına maksimum görüntü sayısı"
 #: src/pages/Onboarding.tsx
 msgid "Maximum output tokens"
 msgstr "Maksimum çıktı token sayısı"
+
+#: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/Onboarding.tsx
+msgid "Maximum output tokens cannot exceed the context limit."
+msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
 msgid "May not be available on your plan"
@@ -6104,9 +6107,14 @@ msgstr ""
 msgid "Message event"
 msgstr ""
 
+#: src/components/EventLine.tsx
 #: src/components/PeerMessageReceipt.tsx
 msgid "Message from {peer}"
 msgstr "{peer} kaynağından mesaj"
+
+#: src/components/PeerMessageReceipt.tsx
+msgid "Message from another person's bot: {peer}"
+msgstr "Başka birinin botundan mesaj: {peer}"
 
 #: src/pages/system/SystemPage.tsx
 msgid "Message from anywhere on your desktop."
@@ -6149,6 +6157,10 @@ msgstr "dakika"
 #: src/pages/RoutineSchedule.tsx
 msgid "minutes"
 msgstr "dakika"
+
+#: src/pages/LearningObservation.tsx
+msgid "model"
+msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
 #: src/pages/board/BoardsSettings.tsx
@@ -6397,6 +6409,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/dashboard/ConnectionsPanel.tsx
 msgid "Needs sign-in"
 msgstr ""
@@ -6496,15 +6509,7 @@ msgstr "Sonraki deneme: {time}"
 msgid "No agent connections yet."
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "No apps match your search."
-msgstr "Aramanla eşleşen uygulama yok."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "no auth"
-msgstr "kimlik doğrulamasız"
-
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "No authentication"
 msgstr "Kimlik doğrulaması yok"
 
@@ -6524,7 +6529,7 @@ msgstr ""
 msgid "No bots match"
 msgstr ""
 
-#: src/pages/workspace/WorkspaceChanges.tsx
+#: src/pages/ide/changes.tsx
 #: src/pages/workspace/WorkspaceGitChanges.tsx
 msgid "No changes to show"
 msgstr "Gösterilecek değişiklik yok"
@@ -6597,10 +6602,6 @@ msgstr ""
 msgid "No longer active"
 msgstr "Artık etkin değil"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "No managed app catalog is configured on this deployment."
-msgstr ""
-
 #: src/components/CatalogModelPicker.tsx
 msgid "No matching models"
 msgstr "Eşleşen model yok"
@@ -6608,10 +6609,6 @@ msgstr "Eşleşen model yok"
 #: src/components/ThreadCommandBlock.tsx
 msgid "No matching output."
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "No MCP or API tool sources installed yet."
-msgstr "Henüz MCP veya API araç kaynağı kurulmadı."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "No MCP servers yet."
@@ -6647,8 +6644,8 @@ msgstr "Hazır iş yok"
 msgid "No remote MCP servers found"
 msgstr ""
 
+#: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
 msgid "No results"
 msgstr "Sonuç yok"
@@ -6683,10 +6680,6 @@ msgstr "Henüz beceri yok"
 
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "No team conversations yet."
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "No tools available."
 msgstr ""
 
 #: src/pages/memory/MemoryDocuments.tsx
@@ -6770,13 +6763,13 @@ msgstr ""
 msgid "Not granted"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Not in the plugin catalog"
-msgstr ""
-
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "Başlatılmadı"
+
+#: src/pages/MessagingSettingsOverlay.tsx
+msgid "Not joined"
+msgstr ""
 
 #: src/pages/settings/RuntimeReliability.tsx
 msgid "Not measured"
@@ -6824,10 +6817,6 @@ msgstr "Test edilmedi"
 
 #: src/components/integrations/manage/IntegrationDetails.tsx
 msgid "Not used"
-msgstr ""
-
-#: src/pages/settings/PluginsSection.tsx
-msgid "Nothing installed yet"
 msgstr ""
 
 #: src/components/ReleaseInterruptedComputer.tsx
@@ -6932,6 +6921,14 @@ msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
 msgid "Only space-shared documents go to this repository."
+msgstr ""
+
+#: src/pages/shell/move-to-host.tsx
+msgid "Only the owner of this server can use its own computer. Choose another runtime."
+msgstr ""
+
+#: src/components/integrations/card/IntegrationCards.tsx
+msgid "Only the owner of this server can use this."
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
@@ -7063,6 +7060,10 @@ msgstr ""
 msgid "Open the desktop app to manage extensions."
 msgstr ""
 
+#: src/lib/sign-in-message.ts
+msgid "Open the link we emailed you to confirm your address."
+msgstr "Adresinizi onaylamak için size e-postayla gönderdiğimiz bağlantıyı açın."
+
 #: src/pages/settings-sections.ts
 #: src/pages/shell/OpenToSetting.tsx
 msgid "Open to"
@@ -7144,6 +7145,10 @@ msgstr ""
 msgid "Other files"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
+msgid "Other integrations"
+msgstr ""
+
 #: src/pages/shell/computer-location-picker.tsx
 msgid "Other locations are unavailable for {runtime}. Choose This computer."
 msgstr "Diğer konumlar {runtime} için kullanılamaz. Bu bilgisayar'ı seçin."
@@ -7181,6 +7186,18 @@ msgstr ""
 msgid "Pairing code"
 msgstr ""
 
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone."
+msgstr ""
+
+#: src/pages/DevicesSettings.tsx
+msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgstr "Bu sunucuda telefon eşleştirme kapalı. Açmak için ARDURBOT_DEVICE_LISTENER_ENABLED=true olarak ayarlayın ve sunucuyu yeniden başlatın."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr ""
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -7192,6 +7209,10 @@ msgstr ""
 #: src/pages/ScratchpadSection.tsx
 msgid "Park"
 msgstr "Beklet"
+
+#: src/pages/board/Board.tsx
+msgid "Part of"
+msgstr ""
 
 #: src/pages/dashboard/UsagePanel.tsx
 msgid "Partial cost"
@@ -7279,10 +7300,6 @@ msgstr ""
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Personal credential"
 msgstr "Kişisel kimlik bilgisi"
-
-#: src/pages/LearningObservation.tsx
-msgid "pin"
-msgstr ""
 
 #: src/pages/BotContextMenu.tsx
 msgid "Pin"
@@ -7784,6 +7801,7 @@ msgstr "Bilgisayarı serbest bırak"
 msgid "Release interrupted computer?"
 msgstr "Kesintiye uğrayan bilgisayar serbest bırakılsın mı?"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""
@@ -7810,7 +7828,6 @@ msgstr ""
 #: src/pages/customize/SkillsPage.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/HostComputerSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Remove"
 msgstr "Kaldır"
@@ -7896,10 +7913,6 @@ msgstr "Kaldırıldı ama liste yenilenemedi"
 #: src/pages/customize/PluginsPage.tsx
 msgid "Removing"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Removing…"
-msgstr "Kaldırılıyor…"
 
 #: src/pages/DevicesSettings.tsx
 msgid "Rename"
@@ -8160,6 +8173,7 @@ msgstr "Ekip mesajlarını sürdür"
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
 #: src/pages/system/SystemPage.tsx
@@ -8374,6 +8388,7 @@ msgstr "çalışıyor"
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/DelegationLines.tsx
 #: src/pages/fleet/FleetSettings.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Running"
 msgstr "Çalışıyor"
@@ -8618,7 +8633,6 @@ msgstr ""
 #: src/components/integrations/catalog/ResourcePicker.tsx
 #: src/components/ThreadCommandBlock.tsx
 #: src/pages/board/Board.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/bot-picker.tsx
@@ -8627,16 +8641,11 @@ msgid "Search"
 msgstr "Ara"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "Uygulama ara"
 
 #: src/pages/shell/command-palette.tsx
 msgid "Search bots and switch conversations"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Search by domain"
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
@@ -8664,7 +8673,6 @@ msgstr ""
 msgid "Search skills and plugins"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
 msgid "Searching…"
 msgstr "Aranıyor…"
@@ -8803,12 +8811,12 @@ msgstr "Sunucu adı"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/pages/customize/DeveloperPage.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
@@ -8939,10 +8947,6 @@ msgstr ""
 msgid "Show insights"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Show more"
-msgstr "Daha fazla göster"
-
 #: src/pages/Auth.tsx
 msgid "Show password"
 msgstr ""
@@ -8960,7 +8964,6 @@ msgid "Showing {start}–{end} of {total}"
 msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
-#: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -9098,10 +9101,6 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Skip"
 msgstr "Atla"
-
-#: src/lib/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "Atla veya dağıtım anahtarı kullan"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -9641,9 +9640,17 @@ msgstr ""
 msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "The connection to the model was lost before the answer was complete. Retry the run."
+msgstr ""
+
 #: src/components/integrations/card/IntegrationCards.tsx
 msgid "The connection was cancelled."
 msgstr ""
+
+#: src/lib/sign-in-message.ts
+msgid "The current password is wrong."
+msgstr "Mevcut parola yanlış."
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
@@ -9652,6 +9659,10 @@ msgstr ""
 #: src/components/ai/ChiefResultBubble.tsx
 msgid "The draft is ready."
 msgstr "Taslak hazır."
+
+#: src/lib/sign-in-message.ts
+msgid "The email or password is wrong."
+msgstr "E-posta veya parola yanlış."
 
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "The file changed. Open it again before saving."
@@ -9669,6 +9680,10 @@ msgstr "Grubun model seçimi yeniden yüklendi. Tekrar seçin."
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "Bu bilgisayardaki Hermes kurulumu güvenlik denetimini geçemedi."
 
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
+
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."
 msgstr "Anahtar değişti. Yeniden yükleyip tekrar deneyin."
@@ -9680,6 +9695,10 @@ msgstr "Son güncelleme kesintiye uğradı."
 #: src/pages/memory/MemoryProposals.tsx
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
+
+#: src/lib/sign-in-message.ts
+msgid "The password needs 8 to 128 characters."
+msgstr "Parola 8 ile 128 karakter arasında olmalıdır."
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "The previous action may have finished. I’ll check before retrying."
@@ -9731,8 +9750,8 @@ msgid "The workspace could not be saved."
 msgstr "Çalışma alanı kaydedilemedi."
 
 #: src/components/ComputerUpdateProgress.tsx
-msgid "The workspace is too large to save."
-msgstr "Çalışma alanı kaydedilemeyecek kadar büyük."
+msgid "The workspace or one of its files is too large to copy. The computer was left as it is."
+msgstr "Çalışma alanı veya içindeki bir dosya kopyalanamayacak kadar büyük. Bilgisayar olduğu gibi bırakıldı."
 
 #: src/pages/customize/SkillsPage.tsx
 msgid "The ZIP is too large."
@@ -9808,18 +9827,18 @@ msgstr ""
 msgid "This bot"
 msgstr "Bu bot"
 
-#: src/pages/shell/provider-error-message.tsx
-msgid "This bot is pinned to {provider} · {model} · {effort}; connect it or change the pin."
-msgstr ""
-
 #: src/pages/memory/MemoryComposer.tsx
 #: src/pages/shell/provider-error-message.tsx
-msgid "This bot may only run locally — change the pin or the space policy"
+msgid "This bot may only use local models. Change its model or the space policy."
+msgstr ""
+
+#: src/pages/shell/provider-error-message.tsx
+msgid "This bot uses {provider} · {model} · {effort}; connect it or change the model."
 msgstr ""
 
 #: src/pages/Shell.tsx
-msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
-msgstr "Bu bot bir Linux masaüstünde değil, bu bilgisayarda çalışır. Kabuk ve dosyalar senin kullanıcı klasörünü kullanır."
+msgid "This bot works directly on the computer where Ardur runs, so it has no screen of its own to show. Its work is under Files."
+msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
@@ -9930,6 +9949,10 @@ msgstr ""
 msgid "This folder is not available."
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "This group already has a goal. Stop it, or accept its result when it is done."
+msgstr ""
+
 #: src/pages/Shell.tsx
 msgid "This group's model is blocked by the bot or space settings. Change the destination policy or choose another group model."
 msgstr "Grup modeli bot veya alan ayarları tarafından engelleniyor. Hedef ilkesini değiştirin veya başka bir grup modeli seçin."
@@ -9937,6 +9960,18 @@ msgstr "Grup modeli bot veya alan ayarları tarafından engelleniyor. Hedef ilke
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This is a binary file. You cannot edit it here."
 msgstr "Bu bir ikili dosya. Burada düzenleyemezsiniz."
+
+#: src/lib/sign-in-message.ts
+msgid "This is not a valid email address."
+msgstr "Bu geçerli bir e-posta adresi değil."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr ""
+
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "Bu bağlantı geçersiz veya süresi dolmuş. Yenisini almak için oturum açın."
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
@@ -9964,6 +9999,18 @@ msgstr ""
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr ""
 
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program did not answer in time."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program stopped. Its logs may say why."
+msgstr ""
+
+#: src/pages/customize/McpDiagnostics.tsx
+msgid "This program was not found."
+msgstr ""
+
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This rebuilds the computer. Files in its home folder stay; everything outside it is removed. Continue?"
@@ -9973,6 +10020,7 @@ msgstr "Bilgisayar yeniden oluşturulur. Kullanıcı klasöründeki dosyalar kal
 msgid "This replaces the computer's files. Continue?"
 msgstr "Bu işlem bilgisayarın dosyalarını değiştirir. Devam edilsin mi?"
 
+#: src/lib/sign-in-message.ts
 #: src/pages/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş"
@@ -10130,6 +10178,10 @@ msgstr ""
 msgid "Told {name} to stand down"
 msgstr "{name} için durma talimatı verildi"
 
+#: src/lib/sign-in-message.ts
+msgid "Too many tries. Wait a moment and try again."
+msgstr "Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin."
+
 #: src/components/GoalConditionSupport.tsx
 msgid "Tool"
 msgstr "Araç"
@@ -10146,17 +10198,16 @@ msgstr "Araç yetkilendirmesi"
 msgid "Tool record"
 msgstr "Araç kaydı"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Tool sources"
-msgstr "Araç kaynakları"
-
 #: src/components/integrations/manage/IntegrationDetails.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Tools"
 msgstr ""
 
 #: src/pages/HostComputerSettings.tsx
 msgid "Tools:"
+msgstr ""
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Tools: {count}"
 msgstr ""
 
 #: src/pages/memory/MemoryDocuments.tsx
@@ -10170,10 +10221,6 @@ msgstr ""
 #: src/pages/ExternalConversationSettings.tsx
 msgid "Treat like a person"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Treg token"
-msgstr "Treg token'ı"
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "Trim older context"
@@ -10260,7 +10307,6 @@ msgstr "Takibi bırak"
 
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/PluginsPage.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Uninstall"
 msgstr ""
 
@@ -10565,7 +10611,7 @@ msgstr "Karar"
 msgid "Verified"
 msgstr "Doğrulandı"
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Verify and add"
 msgstr "Doğrula ve ekle"
 
@@ -10573,7 +10619,7 @@ msgstr "Doğrula ve ekle"
 msgid "Verify each new device before it can connect to your computer remotely"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 msgid "Verifying…"
 msgstr "Doğrulanıyor…"
 
@@ -10674,6 +10720,10 @@ msgstr ""
 #: src/pages/dashboard/NowPanel.tsx
 msgid "Waiting for your approval"
 msgstr ""
+
+#: src/lib/working-indicator.ts
+msgid "Waiting until you answer the screen request above"
+msgstr "Yukarıdaki ekran isteğini yanıtlamanız bekleniyor"
 
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting…"
@@ -10878,6 +10928,10 @@ msgstr ""
 msgid "You are already signed in. To sign in again, sign out first."
 msgstr ""
 
+#: src/pages/dashboard/DashboardAccountArea.tsx
+msgid "You are still signed in. Check the connection and try again."
+msgstr ""
+
 #: src/pages/McpOAuthCallback.tsx
 msgid "You can close this tab if it does not redirect automatically."
 msgstr "Otomatik yönlendirilmezsen bu sekmeyi kapatabilirsin."
@@ -10900,6 +10954,10 @@ msgstr "Kontrol sende"
 
 #: src/pages/LearningInsights.tsx
 msgid "You sent {bot} the same request {count} times in {days} days."
+msgstr ""
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Your APIs"
 msgstr ""
 
 #. placeholder {0}: state.storage.path

@@ -156,3 +156,66 @@ it("keeps a connected integration visible when its tools need review", async () 
   expect(node.textContent).not.toContain("None available");
   await act(async () => root.unmount());
 });
+
+it("saves only a changed number of runs, and says so when that fails", async () => {
+  vi.mocked(rpc.bots.update).mockReset();
+  vi.mocked(rpc.briefs.list).mockResolvedValue([]);
+  vi.mocked(rpc.metrics.context).mockResolvedValue({ today: [], sevenDays: [] });
+  vi.mocked(rpc.context.settings)
+    .mockRejectedValueOnce(new Error("Failed to fetch"))
+    .mockResolvedValue({ concurrentRuns: 8 } as never);
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  await act(async () => root.render(<BotContext botId="chief" />));
+  await act(async () => {
+    const details = node.querySelector("details")!;
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+  });
+  // Without the saved number there is nothing to show, and nothing to save by accident.
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.querySelector("input")).toBeNull();
+  await act(async () => node.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
+  const input = node.querySelector("input")!;
+  expect(input.value).toBe("8");
+  const leave = async (value?: string) => {
+    await act(async () => {
+      if (value) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+          input,
+          value,
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    await act(async () => void input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  };
+  await leave();
+  await leave("40");
+  expect(input.value).toBe("8");
+  expect(rpc.bots.update).not.toHaveBeenCalled();
+  vi.mocked(rpc.bots.update).mockRejectedValueOnce(new Error("Failed to fetch"));
+  await leave("4");
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not save changes");
+  await leave();
+  expect(rpc.bots.update).toHaveBeenCalledTimes(2);
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 4 });
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // A second choice before the first one is stored is sent after it, also when it is the old one.
+  let stored!: () => void;
+  vi.mocked(rpc.bots.update).mockReturnValueOnce(
+    new Promise((resolve) => {
+      stored = () => resolve({} as never);
+    }),
+  );
+  await leave("6");
+  await leave("4");
+  expect(rpc.bots.update).toHaveBeenCalledTimes(3);
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 6 });
+  await act(async () => stored());
+  expect(rpc.bots.update).toHaveBeenCalledTimes(4);
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 4 });
+  await act(async () => root.unmount());
+  node.remove();
+});

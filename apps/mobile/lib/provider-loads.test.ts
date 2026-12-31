@@ -269,3 +269,125 @@ it("notifies the current bot after reopening integrations during a slow preferen
     connectorId: "demo",
   });
 });
+
+it("goes back to the saved voice when a new one could not be saved", async () => {
+  voices.mockResolvedValue([
+    { id: "old", label: "Old voice" },
+    { id: "new", label: "New voice" },
+  ]);
+  const answer = request.getMockImplementation()!;
+  let saving = async (): Promise<unknown> => Promise.reject(new Error("The server is away"));
+  let voiceId = "old";
+  request.mockImplementation(async (path, input) => {
+    if (path === "voice/setVoice") return saving();
+    if (path === "voice/credentials") return [{ provider: "first", voiceId }];
+    return answer(path, input);
+  });
+  await act(async () => root.render(createElement(VoiceSettings)));
+  expect(button("Old voice")?.textContent).toContain("✓");
+  await act(async () => button("New voice")?.click());
+  expect(node.textContent).toContain("The server is away");
+  expect(button("Old voice")?.textContent).toContain("✓");
+  expect(button("New voice")?.textContent).not.toContain("✓");
+
+  saving = async () => {
+    voiceId = "new";
+  };
+  await act(async () => button("New voice")?.click());
+  expect(button("New voice")?.textContent).toContain("✓");
+  expect(node.textContent).not.toContain("The server is away");
+});
+
+it("says so when the accounts cannot be read, and removes nothing blindly", async () => {
+  const account = {
+    id: "tea",
+    connectorId: "demo",
+    provider: "demo",
+    status: "connected",
+    displayName: "Tea account",
+  };
+  let away = true;
+  let connected = true;
+  request.mockImplementation(async (path) => {
+    if (path === "connections/catalog") return [{ ...connector, connected }];
+    if (path === "connections/revoke") {
+      connected = false;
+      return {};
+    }
+    if (away) throw new Error("The server is away");
+    if (path === "connections/list") return connected ? [account] : [];
+    return [];
+  });
+  await act(async () => root.render(createElement(Integrations)));
+  await act(async () => button("Other integrations")!.click());
+  expect(node.textContent).toContain("Could not load integrations");
+  expect(node.textContent).not.toContain("No custom sources installed.");
+
+  await act(async () => button("Added")!.click());
+  expect(node.textContent).toContain("Could not load this list.");
+  expect(node.textContent).not.toContain("No tools available.");
+  // The page stays and says why. Before, it closed as if the app had been removed.
+  await act(async () => button("Uninstall")!.click());
+  expect(button("Uninstall")).toBeDefined();
+  expect(node.textContent).toContain("Could not load integrations");
+
+  // Now the accounts can be read: they are shown first, and the next press removes them.
+  away = false;
+  await act(async () => button("Uninstall")!.click());
+  expect(node.textContent).not.toContain("Could not load integrations");
+  expect(button("Remove")).toBeDefined();
+  expect(request).not.toHaveBeenCalledWith("connections/revoke", expect.anything());
+  await act(async () => button("Uninstall")!.click());
+  expect(request).toHaveBeenCalledWith("connections/revoke", { connectionId: "tea" });
+  expect(button("Uninstall")).toBeUndefined();
+});
+
+it("knows after a failed reading that an account may be missing", async () => {
+  let accounts = 0;
+  let catalogAway = false;
+  const account = {
+    id: "tea",
+    connectorId: "demo",
+    provider: "demo",
+    status: "connected",
+    displayName: "Tea account",
+  };
+  let connected = false;
+  request.mockImplementation(async (path) => {
+    if (path === "connections/catalog") {
+      if (catalogAway) throw new Error("The server is away");
+      return [{ ...connector, connected }];
+    }
+    if (path === "connections/begin") {
+      connected = true;
+      return { connectionId: "tea", authorizationUrl: null };
+    }
+    if (path === "connections/complete") return account;
+    if (path === "connections/revoke") {
+      catalogAway = true;
+      return {};
+    }
+    if (path === "connections/list") {
+      accounts += 1;
+      if (accounts === 2) throw new Error("The server is away");
+      return connected ? [account] : [];
+    }
+    return [];
+  });
+  await act(async () => root.render(createElement(Integrations)));
+  await act(async () => button("Other integrations")!.click());
+  // The app is connected, and only reading the accounts afterwards fails.
+  await act(async () => button("Add")!.click());
+  expect(node.textContent).toContain("Could not load integrations");
+  await act(async () => button("Added")!.click());
+  await act(async () => button("Uninstall")!.click());
+  expect(button("Remove")).toBeDefined();
+  expect(request).not.toHaveBeenCalledWith("connections/revoke", expect.anything());
+
+  // Removed, but the list cannot be read afterwards: that is not a failed removal.
+  await act(async () => button("Uninstall")!.click());
+  expect(request).toHaveBeenCalledWith("connections/revoke", { connectionId: "tea" });
+  expect(button("Uninstall")).toBeUndefined();
+  expect(node.textContent).toContain("Could not load integrations");
+  expect(node.textContent).not.toContain("The server is away");
+});

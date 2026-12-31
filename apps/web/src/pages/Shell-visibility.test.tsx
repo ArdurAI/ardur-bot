@@ -8,6 +8,7 @@ import type {
   ComputerStatus,
   Group,
   ProductEvent,
+  Routine,
   ThreadMessage,
   ThreadSnapshot,
   WorkspaceContext,
@@ -89,8 +90,10 @@ const state = vi.hoisted(
       screenRequestedBots: string[];
       bootstrapBotId?: string;
       bootstrapGate?: Promise<void>;
+      bootstrapRoutines: Routine[];
       bootstrapThread?: ThreadSnapshot;
-      duplicateError?: unknown;
+      chatListError?: unknown;
+      listError?: unknown;
       takeoverRejections: number;
       takeoverFailures: number;
       terminalAvailable: boolean;
@@ -166,6 +169,31 @@ vi.mock("../lib/rpc", () => {
     };
     return () => Promise.resolve(call());
   };
+  const navigation = () => ({
+    current: {
+      id: "space-1",
+      name: "Space",
+      bots: state.bots,
+      groups: state.groups,
+      externalConversations: [],
+      botSections: [],
+    },
+    spaces: [
+      {
+        id: "space-1",
+        name: "Space",
+        isDefault: true,
+        hasContent: true,
+        bots: state.bots,
+        groups: state.groups,
+        botSections: [],
+      },
+    ],
+  });
+  const chatListCall = async (name: string) => {
+    state.calls.push(name);
+    if (state.chatListError) throw state.chatListError;
+  };
   return {
     rpc: {
       bootstrap: async () => {
@@ -192,7 +220,7 @@ vi.mock("../lib/rpc", () => {
           archivedBots: [],
           archivedGroups: [],
           thread: state.bootstrapThread ?? state.threads[state.bootstrapBotId ?? "bot-1"] ?? null,
-          routines: [],
+          routines: state.bootstrapRoutines,
           spaces: [
             {
               id: "space-1",
@@ -206,34 +234,27 @@ vi.mock("../lib/rpc", () => {
           ],
         };
       },
-      bots: {
-        duplicate: async () => {
-          state.calls.push("bots.duplicate");
-          throw state.duplicateError;
+      groups: {
+        remove: async (input: { groupId: string }) => {
+          state.calls.push("groups.remove");
+          state.groups = state.groups.filter((group) => group.id !== input.groupId);
         },
       },
+      bots: {
+        reorder: async () => chatListCall("bots.reorder"),
+        duplicate: async () => {
+          await chatListCall("bots.duplicate");
+          return { id: "bot-copy" };
+        },
+        update: async () => chatListCall("bots.update"),
+        archive: async () => chatListCall("bots.archive"),
+      },
       spaces: {
-        list: async () => ({
-          current: {
-            id: "space-1",
-            name: "Space",
-            bots: state.bots,
-            groups: state.groups,
-            externalConversations: [],
-            botSections: [],
-          },
-          spaces: [
-            {
-              id: "space-1",
-              name: "Space",
-              isDefault: true,
-              hasContent: true,
-              bots: state.bots,
-              groups: state.groups,
-              botSections: [],
-            },
-          ],
-        }),
+        list: async () => {
+          state.calls.push("spaces.list");
+          if (state.listError) throw state.listError;
+          return navigation();
+        },
       },
       threads: {
         get: async (input: { botId?: string; groupId?: string }) => {
@@ -247,7 +268,7 @@ vi.mock("../lib/rpc", () => {
         },
         messages: record("threads.messages"),
         markRead: record("threads.markRead"),
-        markUnread: record("threads.markUnread"),
+        markUnread: async () => chatListCall("threads.markUnread"),
         send: record("threads.send"),
         stop: record("threads.stop"),
         answer: record("threads.answer"),
@@ -378,7 +399,10 @@ vi.mock("../lib/rpc", () => {
       onboarding: { promptFocus: record("onboarding.promptFocus") },
       agentSkills: { list: async () => [] },
       connections: {
-        list: async () => [],
+        list: async () => {
+          state.calls.push("connections.list");
+          return [];
+        },
         catalog: async () => [],
       },
       usage: { summary: record("usage.summary") },
@@ -407,6 +431,9 @@ vi.mock("../lib/auth", () => ({
   },
 }));
 vi.mock("../lib/performance", () => ({ markOnce: vi.fn(), markAfterPaint: vi.fn() }));
+vi.mock("../components/FeatureDocsLink", () => ({ FeatureDocsLink: () => null }));
+vi.mock("./RoutineHistory", () => ({ RoutineHistory: () => null }));
+vi.mock("./RoutineSchedule", () => ({ RoutineSchedule: () => null }));
 vi.mock("./ScratchpadSection", () => ({ ScratchpadSection: () => null }));
 vi.mock("./KnowledgeSection", () => ({ KnowledgeSection: () => null }));
 vi.mock("../lib/desktop", async (original) => ({
@@ -496,6 +523,7 @@ vi.mock("../components/PreferencesProvider", () => ({
   }),
 }));
 
+import { ORPCError } from "@orpc/client";
 import { rpc } from "../lib/rpc";
 import { ShellPage } from "./Shell";
 import * as workspaceFileSessions from "./workspace/file-sessions";
@@ -512,7 +540,8 @@ let savedLayouts: Map<string, string>;
 let narrowWindow = false;
 
 beforeEach(() => {
-  state.duplicateError = undefined;
+  state.chatListError = undefined;
+  state.listError = undefined;
   savedLayouts = new Map();
   narrowWindow = false;
   Object.defineProperty(window, "localStorage", {
@@ -566,6 +595,7 @@ beforeEach(() => {
   state.bootstrapBotId = undefined;
   state.bootstrapGate = undefined;
   state.bootstrapThread = undefined;
+  state.bootstrapRoutines = [];
   state.groups = [];
   state.takeoverRejections = 0;
   state.takeoverFailures = 0;
@@ -705,6 +735,21 @@ const overlayTab = (label: string) =>
 const click = (element: Element | undefined | null) => {
   if (element) (element as HTMLElement).click();
 };
+
+const chatListError = () =>
+  host.querySelector('[data-testid="chat-list-error"]')?.textContent ?? undefined;
+async function chooseInChatMenu(label: string) {
+  const item = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+  await until(() => item() === undefined);
+  host
+    .querySelector('[data-roster-bot-id="bot-2"]')!
+    .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  await until(() => item() !== undefined);
+  click(item());
+}
 
 /** The 60-second keep-alive interval, if the shell currently holds one. */
 const heartbeatInterval = () =>
@@ -1689,6 +1734,56 @@ describe("opening a message link", () => {
     expect(link().textContent).toBe("?keep=1");
   });
 
+  it("keeps the reply on a page around an old message, and forgets one that is gone", async () => {
+    const button = (name: string) =>
+      [...host.querySelectorAll("button")].find(
+        (item) => (item.getAttribute("aria-label") ?? item.textContent) === name,
+      );
+    const type = (text: string) =>
+      act(async () => {
+        const field = host.querySelector<HTMLTextAreaElement>('[role="combobox"]')!;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+          field,
+          text,
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const enter = () =>
+      act(async () => {
+        host
+          .querySelector('[role="combobox"]')!
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+          );
+      });
+    const send = vi
+      .spyOn(rpc.threads, "send")
+      .mockResolvedValue({ taskId: "task", runId: "run", seq: 1 });
+    const pages = await openLink("/app/bot-2");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    await act(async () => click(button("Reply")!));
+    expect(button("Cancel reply")).toBeDefined();
+    await act(async () => pages[0]!("Old message"));
+    expect(message("dm-reply")).toBeNull();
+    expect(button("Cancel reply")).toBeDefined();
+
+    const whole = state.threads["bot-2"]!;
+    state.threads["bot-2"] = { ...whole, cursor: bus.nextSeq(), messages: [] };
+    await act(async () => bus.push("bot-2", "thread.cleared"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    expect(button("Cancel reply")).toBeUndefined();
+    await type("tea");
+    await enter();
+    expect(send.mock.calls[0]![0]).toMatchObject({ text: "tea" });
+    expect(send.mock.calls[0]![0].replyToMessageId).toBeUndefined();
+    // Nothing is left that a later message could still answer.
+    state.threads["bot-2"] = { ...whole, cursor: bus.nextSeq() };
+    await act(async () => bus.push("bot-2", "run.completed"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    expect(message("dm-reply")).not.toBeNull();
+    expect(button("Cancel reply")).toBeUndefined();
+  });
+
   it("leaves a newer reply jump in control when the URL page arrives last", async () => {
     state.threads["bot-2"]!.messages[0]!.replyToMessageId = "parent";
     const pages = await openLink("/app/bot-2");
@@ -1785,6 +1880,65 @@ it("retargets group settings when selecting a bot", async () => {
   await until(() => pane()?.getAttribute("data-panel") === "group-settings");
   expect(pane()?.textContent).toContain("Group settings");
   expect(pane()?.querySelector('input[value="Review group"]')).not.toBeNull();
+});
+
+it("asks before it deletes a group from its settings", async () => {
+  addGroupConversation();
+  await renderShell("/app/g/group-1");
+  click(host.querySelector('[data-testid="bot-settings-trigger"]'));
+  await until(() => pane()?.getAttribute("data-panel") === "group-settings");
+  const button = (root: ParentNode | null | undefined, label: string) =>
+    [...(root?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label) ??
+    null;
+  const dialog = () => document.querySelector('[role="alertdialog"]');
+  click(button(pane(), "Delete group"));
+  await until(() => dialog() !== null);
+  expect(dialog()?.textContent).toContain("Review group");
+  click(button(dialog(), "Cancel"));
+  await until(() => dialog() === null);
+  expect(state.calls).not.toContain("groups.remove");
+
+  click(button(pane(), "Delete group"));
+  await until(() => dialog() !== null);
+  click(button(dialog(), "Delete"));
+  await until(() => state.calls.includes("groups.remove"));
+  await until(() => dialog() === null && !groupRow());
+  expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
+});
+
+it("finishes a deletion whose answer was lost when it is tried again", async () => {
+  addGroupConversation();
+  const remove = vi
+    .spyOn(rpc.groups, "remove")
+    .mockImplementationOnce(async () => {
+      state.groups = [];
+      throw new TypeError("Failed to fetch");
+    })
+    .mockRejectedValueOnce(new ORPCError("NOT_FOUND"));
+  try {
+    await renderShell("/app/g/group-1");
+    click(host.querySelector('[data-testid="bot-settings-trigger"]'));
+    await until(() => pane()?.getAttribute("data-panel") === "group-settings");
+    const button = (root: ParentNode | null | undefined, label: string) =>
+      [...(root?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label) ??
+      null;
+    const dialog = () => document.querySelector('[role="alertdialog"]');
+    click(button(pane(), "Delete group"));
+    await until(() => dialog() !== null);
+    click(button(dialog(), "Delete"));
+    await until(() => dialog()?.textContent?.includes("Could not delete group") === true);
+    click(button(dialog(), "Delete"));
+    await until(() => dialog() === null && !groupRow());
+    expect(remove).toHaveBeenCalledTimes(2);
+    // Another tab may have switched the space meanwhile.
+    expect(remove).toHaveBeenLastCalledWith(
+      { groupId: "group-1" },
+      { context: { spaceId: "space-1" } },
+    );
+    expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
+  } finally {
+    remove.mockRestore();
+  }
 });
 
 it("keeps the full bot name while the long model label truncates first", async () => {
@@ -2104,6 +2258,32 @@ it("does not request a screen for a background bot while the full-window view is
   expect(state.screenRequestedBots).not.toContain("bot-2");
 }, 30_000);
 
+it("offers a screen request only while its run waits for the screen", async () => {
+  const run = { ...snapshotFor("bot-1", false).run, id: "run-now", botId: "bot-1" };
+  const card = (id: string, runId: string) =>
+    ({
+      id,
+      runId,
+      role: "bot",
+      botId: "bot-1",
+      createdAt: "2026-09-28T00:00:00Z",
+      blocks: [{ kind: "computer", state: "Needs you", text: `Sign in for ${runId}` }],
+    }) as unknown as ThreadMessage;
+  state.threads["bot-1"] = {
+    ...snapshotFor("bot-1", false),
+    run: { ...run, status: "waiting_takeover" } as ThreadSnapshot["run"],
+    messages: [card("msg-old", "run-stopped"), card("msg-now", "run-now")],
+  };
+  await renderShell("/app/bot-1");
+  await until(() => host.querySelectorAll('[data-testid="computer-card"]').length === 2);
+  const [old, now] = [...host.querySelectorAll('[data-testid="computer-card"]')];
+  expect(old?.textContent).toContain("Sign in for run-stopped");
+  expect(old?.textContent).not.toContain("Needs you");
+  expect(old?.querySelector("button")).toBeNull();
+  expect(now?.textContent).toContain("Needs you");
+  expect(now?.querySelector('[data-testid="computer-card-open"]')).not.toBeNull();
+}, 30_000);
+
 it("does not request a screen when the full-window view is on the Terminal tab", async () => {
   await renderShell("/app/bot-1");
   await openWorkspacePane();
@@ -2147,23 +2327,153 @@ it.each([
     message: "private diagnostic",
     expected: "Could not save. Try again.",
   },
-])("shows a refused Duplicate instead of dropping its rejection: $code", async (error) => {
-  state.duplicateError = error;
+])("says in the chat list why Duplicate failed: $code", async ({ code, message, expected }) => {
+  state.chatListError = new ORPCError(code, { message });
   await renderShell("/app/bot-1");
-  const target = host.querySelector('[data-roster-bot-id="bot-1"]')!;
-  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-  await until(() => document.querySelector('[role="menuitem"]') !== null);
-  const duplicate = [...document.querySelectorAll('[role="menuitem"]')].find(
-    (item) => item.textContent?.trim() === "Duplicate",
-  );
-  expect(duplicate).toBeDefined();
-  click(duplicate);
-  await until(
-    () =>
-      host
-        .querySelector('[data-testid="composer-error"]')
-        ?.textContent?.includes(error.expected) === true,
-  );
+  await chooseInChatMenu("Duplicate");
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe(expected);
   expect(state.calls.filter((name) => name === "bots.duplicate")).toHaveLength(1);
   expect(host.textContent).not.toContain("private diagnostic");
+});
+
+it.each([
+  ["Pin", "bots.update"],
+  ["Mark as Unread", "threads.markUnread"],
+  ["Archive", "bots.archive"],
+])("says in the chat list when %s could not be saved", async (label, call) => {
+  state.chatListError = new TypeError("Failed to fetch");
+  await renderShell("/app/bot-1");
+  await chooseInChatMenu(label);
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe("Could not save. Try again.");
+  expect(state.calls).toContain(call);
+
+  // The next change that works takes the message away.
+  state.chatListError = undefined;
+  await chooseInChatMenu(label);
+  await until(() => chatListError() === undefined);
+});
+
+it("stays in the open chat when the copy is not in the list yet", async () => {
+  await renderShell("/app/bot-2");
+  const field = () => host.querySelector<HTMLTextAreaElement>('[name="chat-message"]')?.placeholder;
+  await until(() => field() === "Message Plain");
+  state.listError = new TypeError("Failed to fetch");
+  const before = count("spaces.list");
+  await chooseInChatMenu("Duplicate");
+  await until(() => count("spaces.list") > before);
+  await tick(100);
+  expect(field()).toBe("Message Plain");
+  expect(chatListError()).toBeUndefined();
+});
+
+it("goes back to the old order when a new one could not be saved", async () => {
+  await renderShell("/app/bot-1");
+  const order = () =>
+    [...host.querySelectorAll("[data-roster-bot-id]")].map((row) =>
+      row.getAttribute("data-roster-bot-id"),
+    );
+  await until(() => order().length > 1);
+  const before = order();
+  const moveUp = () =>
+    act(async () => {
+      host
+        .querySelector(`[data-roster-bot-id="${before[1]}"]`)
+        ?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true }),
+        );
+    });
+  // The server is away: neither the new order nor the list gets through.
+  state.chatListError = new TypeError("Failed to fetch");
+  state.listError = state.chatListError;
+  await moveUp();
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe("Could not save. Try again.");
+  expect(order()).toEqual(before);
+
+  state.chatListError = undefined;
+  await moveUp();
+  await until(() => chatListError() === undefined);
+  expect(order()).toEqual([before[1], before[0], ...before.slice(2)]);
+});
+
+it("says so when earlier messages could not be loaded", async () => {
+  addGroupConversation();
+  state.threads["bot-2"]!.olderCursor = 5;
+  const earlier = vi
+    .spyOn(rpc.threads, "messages")
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  try {
+    await renderShell("/app/bot-2");
+    const button = () =>
+      [...host.querySelectorAll("button")].find(
+        (item) => item.textContent === "Load earlier messages",
+      );
+    const said = () => host.textContent?.includes("Could not load earlier messages");
+    await until(() => button() !== undefined);
+    expect(said()).toBe(false);
+    await act(async () => button()!.click());
+    await until(() => said() === true);
+    // Above the button it would be out of view, because the browser keeps the text in place.
+    expect(button()!.nextElementSibling?.getAttribute("role")).toBe("alert");
+
+    // The button is the way to try again, and a good answer takes the message away.
+    earlier.mockResolvedValueOnce({
+      threadId: "thread-bot-2",
+      messages: [
+        {
+          id: "earlier",
+          threadId: "thread-bot-2",
+          role: "bot",
+          botId: "bot-2",
+          seq: -1,
+          createdAt: "2026-09-27T00:00:00Z",
+          blocks: [{ kind: "text", text: "Earlier reply" }],
+        },
+      ],
+      olderCursor: null,
+    } as never);
+    await act(async () => button()!.click());
+    await until(() => host.textContent?.includes("Earlier reply") === true);
+    expect(said()).toBe(false);
+    expect(button()).toBeUndefined();
+  } finally {
+    earlier.mockRestore();
+  }
+});
+
+it("opens the routine of a link when the page loads with it", async () => {
+  state.bootstrapRoutines = [
+    {
+      id: "routine-1",
+      botId: "bot-1",
+      name: "Morning tea",
+      prompt: "Make tea",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  await renderShell("/app/bot-1?routine=routine-1");
+  expect(pane()?.getAttribute("data-panel")).toBe("routine");
+  expect(
+    [...pane()!.querySelectorAll("input")].some((field) => field.value === "Morning tea"),
+  ).toBe(true);
+});
+
+it("reads the apps for the @ list again after one was renamed or deleted", async () => {
+  await renderShell("/app/bot-1");
+  const reads = () => state.calls.filter((call) => call === "connections.list").length;
+  await until(() => reads() > 0);
+  const before = reads();
+  await act(async () => void window.dispatchEvent(new Event("connections:changed")));
+  await until(() => reads() === before + 1);
 });

@@ -283,6 +283,56 @@ describePostgres("cloud agent lifecycle and recovery (PostgreSQL + Cursor emulat
     expect(h.wire.requests).toHaveLength(requests);
   });
 
+  it("wakes with what the run knew that started the agent", async () => {
+    const h = await setup();
+    await h.deps.prisma.run.update({
+      where: { id: h.run.id },
+      data: { readPrivate: true, outsideSource: { kind: "event" } },
+    });
+    const id = await h.launch();
+    await h.poll(id);
+    await h.finish(id);
+    expect(await h.wakes()).toMatchObject([
+      { readPrivate: true, outsideSource: { kind: "event" } },
+    ]);
+  });
+
+  it("wakes with what every run knew that sent the agent a reply", async () => {
+    const h = await setup();
+    const id = await h.launch();
+    await h.poll(id);
+    await h.finish(id);
+    const reply = async (known: { readPrivate?: true; outsideSource?: { kind: "event" } }) => {
+      const { spaceId, userId, botId, threadId, taskId } = h.run;
+      const later = await h.deps.prisma.run.create({
+        data: {
+          ...{ spaceId, userId, botId, threadId, taskId },
+          ...known,
+          status: "completed",
+          trigger: "user",
+        },
+      });
+      await executeCloudAgentTool(h.deps, h.context, later, "cloud_agent_reply", {
+        id,
+        prompt: "Add tests",
+      });
+      await h.poll(id);
+      await h.finish(id);
+    };
+    await reply({ readPrivate: true });
+    await reply({ outsideSource: { kind: "event" } });
+    const wakes = await h.wakes();
+    expect(
+      wakes
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((run) => [run.readPrivate, run.outsideSource]),
+    ).toEqual([
+      [false, null],
+      [true, null],
+      [true, { kind: "event" }],
+    ]);
+  });
+
   it("pins a follow-up to its returned run even when agent metadata is stale", async () => {
     const h = await setup();
     const id = await h.launch();

@@ -129,17 +129,19 @@ async function main() {
     secrets,
   });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets);
+  const mcpStdioEnabled = env.MCP_STDIO_ENABLED === "true";
+  const mcpAllowedCommands = (env.MCP_STDIO_ALLOWED_COMMANDS ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
   const mcp = new McpConnector(
     prisma,
     secrets,
     {
       sandbox,
       hostMcp: createHostClient(),
-      stdioEnabled: env.MCP_STDIO_ENABLED === "true",
-      allowedCommands: (env.MCP_STDIO_ALLOWED_COMMANDS ?? "")
-        .split(",")
-        .map((v) => v.trim())
-        .filter(Boolean),
+      stdioEnabled: mcpStdioEnabled,
+      allowedCommands: mcpAllowedCommands,
       events,
     },
     mcpOAuth,
@@ -173,13 +175,14 @@ async function main() {
       pipedream,
     },
   );
-  const stack = createConnectorStack(false, undefined, [
-    new InstalledConnectorProvider(prisma, secrets),
-    ...integrationSettings.providers(),
-    mcp,
-  ]);
+  const stack = createConnectorStack(
+    false,
+    undefined,
+    [new InstalledConnectorProvider(prisma, secrets), ...integrationSettings.providers(), mcp],
+    { testDestination: env.AGENT_RUNTIME === "scripted" },
+  );
   const connector = stack.destination;
-  await connector.start();
+  await connector?.start();
   integrationSettings.warmDirectories();
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const home = new LocalAgentHomeStore(dataDir);
@@ -245,6 +248,7 @@ async function main() {
         signal,
       ),
     secretStore: secrets,
+    mcpProgramsForBots: mcpStdioEnabled ? mcpAllowedCommands : [],
     deploymentModelKey,
     dataDir,
     notifications: new ExpoPushProvider(dataDir),
@@ -359,7 +363,7 @@ async function main() {
       ]);
       await jobs.close();
       await realtime.close();
-      await connector.stop();
+      await connector?.stop();
       await mcp.close();
       await prisma.$disconnect().catch(() => undefined);
       if (finished) {

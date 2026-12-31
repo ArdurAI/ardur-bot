@@ -2,7 +2,8 @@ import { Button, DropdownMenu, DropdownMenuTrigger } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { Plus } from "lucide-react";
 import type { RefObject } from "react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import type { ComposerMenuProps } from "./ComposerMenu";
 import "./composer.css";
 

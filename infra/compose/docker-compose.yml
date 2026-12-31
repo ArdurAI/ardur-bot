@@ -11,7 +11,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ardurbot} -d ${POSTGRES_DB:-ardurbot}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-ardurbot} -d ${POSTGRES_DB:-ardurbot}"]
       interval: 3s
       timeout: 5s
       retries: 20
@@ -157,6 +157,7 @@ services:
       API_PROXY_TARGET: http://api:3100
       SCREEN_PROXY_SECRET: ${SCREEN_PROXY_SECRET:?Set SCREEN_PROXY_SECRET in .env}
       ARDURBOT_HOST: ${ARDURBOT_HOST:-localhost}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

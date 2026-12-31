@@ -19,6 +19,10 @@ export function TakeControlButton({
   const { t } = useLingui();
   // The server refuses takeover while the computer's bot is working, so its run has to stop first.
   if (computerTakeoverBlocked(computer, runs, botId)) return null;
+  // Without a screen and a terminal there is nothing to control, unless the bot asks for a person.
+  const { graphical, interactiveTerminal } = computer?.capabilities ?? {};
+  if (graphical === false && interactiveTerminal === false && !computer?.takeoverRequested)
+    return null;
   return (
     <Button
       type="button"

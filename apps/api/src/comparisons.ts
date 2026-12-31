@@ -1,9 +1,27 @@
 import type { ComparisonDeps } from "@ardurbot/adapters";
-import { comparisonParticipants, mergeComparison, startComparison } from "@ardurbot/adapters";
+import {
+  ComparisonError,
+  comparisonParticipants,
+  mergeComparison,
+  startComparison,
+} from "@ardurbot/adapters";
 import type { Actor, ComparisonMerge, ComparisonStart } from "@ardurbot/contracts";
-import { ComparisonExportSchema, DELEGATION_LIMITS } from "@ardurbot/contracts";
-import { listComparisons, readComparison } from "@ardurbot/db";
+import { ComparisonExportSchema, DELEGATION_LIMITS, RuntimePinError } from "@ardurbot/contracts";
+import { DelegationAdmissionError, listComparisons, readComparison } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
+
+/** Lets the reasons written for people through; anything else stays a general error. */
+async function withReason<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof ComparisonError || error instanceof DelegationAdmissionError)
+      throw new ORPCError("CONFLICT", { message: error.message });
+    if (error instanceof RuntimePinError)
+      throw new ORPCError("PRECONDITION_FAILED", { message: error.message });
+    throw error;
+  }
+}
 
 export function createComparisons(deps: ComparisonDeps) {
   const authorize = async (actor: Actor) => {
@@ -17,11 +35,13 @@ export function createComparisons(deps: ComparisonDeps) {
     async previewMerge(actor: Actor, input: { id: string; botId: string }) {
       const scope = await authorize(actor);
       await readComparison(deps.prisma, scope, input.id);
-      return (await comparisonParticipants(deps, scope, [input.botId]))[0]!.participant;
+      return (await withReason(comparisonParticipants(deps, scope, [input.botId])))[0]!.participant;
     },
     async preview(actor: Actor, input: ComparisonStart) {
       const scope = await authorize(actor);
-      const participants = await comparisonParticipants(deps, scope, input.participantBotIds);
+      const participants = await withReason(
+        comparisonParticipants(deps, scope, input.participantBotIds),
+      );
       const runs = participants.length + Number(input.reserveMerge);
       return {
         participants: participants.map((entry) => entry.participant),
@@ -30,10 +50,10 @@ export function createComparisons(deps: ComparisonDeps) {
       };
     },
     async create(actor: Actor, input: ComparisonStart) {
-      return startComparison(deps, await authorize(actor), input);
+      return withReason(startComparison(deps, await authorize(actor), input));
     },
     async merge(actor: Actor, input: ComparisonMerge) {
-      return mergeComparison(deps, await authorize(actor), input);
+      return withReason(mergeComparison(deps, await authorize(actor), input));
     },
     async get(actor: Actor, id: string) {
       return readComparison(deps.prisma, await authorize(actor), id);

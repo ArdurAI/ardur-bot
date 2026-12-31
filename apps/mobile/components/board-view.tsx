@@ -1,5 +1,13 @@
 import type { BoardPatch, BoardView, WorkItem } from "@ardurbot/contracts/board";
-import { BoardPatchSchema, BoardViewSchema, boardColumn } from "@ardurbot/contracts/board";
+import {
+  BoardPatchSchema,
+  BoardViewSchema,
+  boardColumn,
+  boardDay,
+  boardLabels,
+  boardLinkKind,
+} from "@ardurbot/contracts/board";
+import { boardViewAfter } from "@ardurbot/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -19,7 +27,7 @@ import {
 import { rpc, selectedSpaceId } from "../lib/api";
 import { hasPairedDevice } from "../lib/dispatch";
 import { filingDestination } from "../lib/filing-destination";
-import { useI18n } from "../lib/i18n";
+import { dateLocaleForUi, useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 
 const columns = [
@@ -29,7 +37,19 @@ const columns = [
   { id: "deferred", status: "deferred", label: "Deferred" },
   { id: "done", status: "closed", label: "Done" },
 ] as const;
+const linkHeadings = [
+  ["parent", "Part of"],
+  ["children", "Contains"],
+  ["blocks", "Blocks"],
+  ["blockers", "Blocked by"],
+  ["other", "Linked items"],
+] as const;
 const emptyFilters = { text: "", label: "", assignee: "", bot: "" };
+
+function localTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(dateLocaleForUi());
+}
 
 export function MobileBoard() {
   const { t } = useI18n();
@@ -62,9 +82,14 @@ export function MobileBoard() {
     setUndo(null);
   }, [key, params.workspace]);
   useLayoutEffect(() => {
-    setData((current) =>
-      current ? { ...current, selected: null, selectionProblem: null } : current,
-    );
+    // A board can need seconds to answer. The list holds everything of an item but its comments.
+    setData((current) => {
+      if (!current) return current;
+      const { items, allItems = items } = current.snapshot;
+      const here = !params.workspace || params.workspace === current.workspaceId;
+      const listed = here ? allItems.find((item) => item.id === params.item) : undefined;
+      return { ...current, selected: listed ?? null, selectionProblem: null };
+    });
     setComment("");
     setError(false);
   }, [key, params.workspace, params.item]);
@@ -119,7 +144,8 @@ export function MobileBoard() {
         )
           .then((response) => {
             if (!abort.signal.aborted && ticket === selection.current) {
-              setData(BoardViewSchema.parse(response));
+              const answer = BoardViewSchema.parse(response);
+              setData((shown) => boardViewAfter(shown, answer, params.item || undefined));
               setError(false);
             }
           })
@@ -229,18 +255,18 @@ export function MobileBoard() {
     readyIds: new Set(data?.snapshot.readyIds),
     blockedIds: new Set(data?.snapshot.blockedIds),
   };
-  const items =
-    data?.snapshot.items.filter(
-      (item) =>
-        boardColumn(item, membership) === column &&
-        (!filters.text ||
-          `${item.title} ${item.description} ${item.id}`
-            .toLowerCase()
-            .includes(filters.text.toLowerCase())) &&
-        (!filters.label || item.labels.includes(filters.label)) &&
-        (!filters.assignee || item.assignee === filters.assignee) &&
-        (!filters.bot || item.assignee === `bot:${filters.bot}`),
-    ) ?? [];
+  const inColumn =
+    data?.snapshot.items.filter((item) => boardColumn(item, membership) === column) ?? [];
+  const items = inColumn.filter(
+    (item) =>
+      (!filters.text ||
+        `${item.title} ${item.description} ${item.id}`
+          .toLowerCase()
+          .includes(filters.text.toLowerCase())) &&
+      (!filters.label || item.labels.includes(filters.label)) &&
+      (!filters.assignee || item.assignee === filters.assignee) &&
+      (!filters.bot || item.assignee === `bot:${filters.bot}`),
+  );
   const foreground = { color: tokens.foreground };
   const failure =
     error || data?.problem || data?.selectionProblem ? (
@@ -348,6 +374,14 @@ export function MobileBoard() {
           ) : null}
           <FlatList
             data={items}
+            ListEmptyComponent={
+              inColumn.length ? (
+                <View style={styles.row}>
+                  <Text style={{ color: tokens.mutedForeground }}>{t("No results")}</Text>
+                  <Button title={t("Clear")} onPress={() => setFilters(emptyFilters)} />
+                </View>
+              ) : null
+            }
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <View
@@ -421,7 +455,24 @@ export function MobileBoard() {
                   </Text>
                 </Pressable>
               ) : null}
-              <Text style={foreground}>{selected.description}</Text>
+              {(
+                [
+                  ["Assignee", selected.assignee],
+                  ["Due", selected.dueAt && boardDay(selected.dueAt, dateLocaleForUi())],
+                  [
+                    "Defer until",
+                    selected.deferUntil && boardDay(selected.deferUntil, dateLocaleForUi()),
+                  ],
+                  ["Labels", boardLabels(selected).join(", ")],
+                ] as const
+              ).map(([name, value]) =>
+                value ? (
+                  <Text key={name} style={foreground}>
+                    <Text style={{ color: tokens.mutedForeground }}>{t(name)}</Text> {value}
+                  </Text>
+                ) : null,
+              )}
+              {selected.description ? <Text style={foreground}>{selected.description}</Text> : null}
               {selected.acceptanceCriteria ? (
                 <>
                   <Text style={[styles.title, foreground]}>{t("Acceptance criteria")}</Text>
@@ -480,29 +531,36 @@ export function MobileBoard() {
                   ))}
                 </>
               ) : null}
-              {(["incoming", "outgoing"] as const).map((direction) => (
-                <View key={direction}>
-                  <Text style={[styles.title, foreground]}>
-                    {t(direction === "incoming" ? "Blocks" : "Blocked by")}
-                  </Text>
-                  {selected.dependencies
-                    .filter((edge) => edge.direction === direction)
-                    .map((edge) => (
+              {linkHeadings.map(([kind, heading]) => {
+                const edges = selected.dependencies.filter((edge) => boardLinkKind(edge) === kind);
+                if (!edges.length) return null;
+                return (
+                  <View key={kind}>
+                    <Text style={[styles.title, foreground]}>{t(heading)}</Text>
+                    {edges.map((edge) => (
                       <Button
-                        key={`${edge.id}:${edge.type}`}
-                        title={edge.id}
+                        key={`${edge.id}:${edge.type}:${edge.direction}`}
+                        title={
+                          (data?.snapshot.allItems ?? data?.snapshot.items)?.find(
+                            (entry) => entry.id === edge.id,
+                          )?.title ?? edge.id
+                        }
                         onPress={() => selectItem(edge.id)}
                       />
                     ))}
-                </View>
-              ))}
+                  </View>
+                );
+              })}
               <Text style={[styles.title, foreground]}>{t("History")}</Text>
               {selected.history.map((entry) => (
                 <Text key={entry.id} style={foreground}>
-                  {entry.message} · {entry.createdAt}
+                  {entry.message} · {localTime(entry.createdAt)}
                 </Text>
               ))}
               <Text style={[styles.title, foreground]}>{t("Comments")}</Text>
+              {selected.comments.length < selected.commentCount && !error ? (
+                <ActivityIndicator accessibilityLabel={t("Loading…")} />
+              ) : null}
               {selected.comments.map((entry) => (
                 <View key={entry.id} style={styles.card}>
                   <Text style={{ color: tokens.mutedForeground }}>{entry.author}</Text>

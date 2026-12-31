@@ -4,8 +4,10 @@ import { Button, NativeSelect, NativeSelectOption, Splitter } from "@ardurbot/ui
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import type { CSSProperties } from "react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { forgetDeletedSpace } from "../../lib/deleted-space";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { WindowChrome } from "../WindowChrome";
 import { AskBot, QuickOpen } from "../workspace/dialogs";
@@ -73,7 +75,9 @@ export default function IdePage() {
         setBots(bots);
       })
       .catch((error) => {
-        if (!abort.signal.aborted) onError(error);
+        if (abort.signal.aborted) return;
+        onError(error);
+        void forgetDeletedSpace("/app/ide");
       });
     return () => abort.abort();
   }, [onError]);
@@ -322,7 +326,7 @@ export default function IdePage() {
             {tabs.map((current) => (
               <div
                 key={current.id}
-                className={`flex shrink-0 items-center border-r border-border ${current.id === active && !diff ? "bg-muted" : ""}`}
+                className={`flex shrink-0 items-center border-r border-border ${current.id === active && !diff ? "bg-secondary" : ""}`}
               >
                 <button
                   type="button"
@@ -445,6 +449,7 @@ export default function IdePage() {
               <Changes
                 items={changes.items}
                 more={changes.more}
+                loaded={changes.loaded}
                 onOpen={setDiff}
                 onError={onError}
               />

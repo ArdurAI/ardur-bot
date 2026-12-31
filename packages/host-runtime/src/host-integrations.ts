@@ -58,6 +58,14 @@ export function parseHostIdentity(
   return { identity: null, workspace: null };
 }
 
+/** What the command-line tools say without a valid sign-in. Most of them exit with an error then. */
+const SIGNED_OUT: Partial<Record<HostIntegrationId, RegExp>> = {
+  gitlab: /No token found|invalid_grant|\b401\b/i,
+  aws: /Unable to locate credentials|ExpiredToken|InvalidClientTokenId|aws sso login|Error loading SSO Token|Token has expired/i,
+  azure: /az login/i,
+  kubernetes: /current-context is not set/i,
+};
+
 let cached: { at: number; result: Promise<HostIntegration[]> } | undefined;
 export function inspectHostIntegrations(force = false): Promise<HostIntegration[]> {
   if (!force && cached && Date.now() - cached.at < 30_000) return cached.result;
@@ -101,9 +109,11 @@ export async function detectHostIntegrations(
         ...identity,
         state: identity.identity
           ? "signed-in"
-          : probe.failure || probe.code !== 0
-            ? "unavailable"
-            : "needs-sign-in",
+          : !probe.failure &&
+              (probe.code === 0 ||
+                SIGNED_OUT[base.id]?.test(`${probe.output}\n${probe.errorOutput ?? ""}`))
+            ? "needs-sign-in"
+            : "unavailable",
       };
     }),
   );

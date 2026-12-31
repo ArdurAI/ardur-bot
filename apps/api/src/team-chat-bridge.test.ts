@@ -1702,7 +1702,11 @@ describe("team chat bridge", () => {
           );
         }),
       },
-      run: { findMany: vi.fn(async () => []) },
+      externalEffect: { findUnique: vi.fn(async () => null) },
+      run: {
+        findMany: vi.fn(async () => []),
+        findUnique: vi.fn(async () => ({ readPrivate: false })),
+      },
       delegation: { findMany: vi.fn(async () => []) },
       message: {
         findUnique: vi.fn(async () => null),
@@ -1970,12 +1974,14 @@ describe("team chat bridge", () => {
     const origin = (status = "delivered", kind = "mention") => ({
       status,
       kind,
+      senderId: "U-1",
       replyThreadId: "100.1",
-      externalConversation: { conversationId: "C-1" },
+      externalConversation: { conversationId: "C-1", provider: "slack", userId: "owner-1" },
     });
     const origins: Record<string, ReturnType<typeof origin>> = {
       "parent-done": origin(),
       "parent-long": origin(),
+      "parent-private": origin(),
       "parent-failed": origin(),
       "parent-early": origin("running"),
       "parent-ambient": origin("delivered", "ambient"),
@@ -1983,6 +1989,7 @@ describe("team chat bridge", () => {
     const summaries: Record<string, unknown[]> = {
       "summary-done": answer("Oolong."),
       "summary-long": answer("A long story", true),
+      "summary-private": answer("The code is 4711."),
       "summary-early": answer("Too soon."),
       "summary-ambient": answer("Nobody asked."),
       "summary-app": answer("Only for the app."),
@@ -1991,6 +1998,7 @@ describe("team chat bridge", () => {
     const findDelegations = vi.fn(async (_query: { where: { completedAt: { gte: Date } } }) => [
       asked("done"),
       asked("long"),
+      asked("private"),
       asked("failed", "failed"),
       asked("early"),
       asked("ambient"),
@@ -2011,13 +2019,19 @@ describe("team chat bridge", () => {
         findMany: vi.fn(async ({ where }: { where: { id?: { in: string[] } } }) =>
           (where.id?.in ?? []).filter((id) => !mirrored.has(id)).map((id) => ({ id })),
         ),
-        findUnique: vi.fn(async () => ({ sourceMessageId: null })),
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
+          sourceMessageId: null,
+          // This bot read its owner's notes.
+          readPrivate: where.id === "answer-private",
+        })),
         updateMany: vi.fn(async ({ where }: { where: { id: string } }) => {
           if (mirrored.has(where.id)) return { count: 0 };
           mirrored.add(where.id);
           return { count: 1 };
         }),
       },
+      externalEffect: { findUnique: vi.fn(async () => null) },
+      messagingIdentity: { findUnique: vi.fn(async () => null) },
       message: {
         findUnique: vi.fn(async ({ where }: { where: { id: string } }) => ({
           blocks: summaries[where.id] ?? [],
@@ -2042,6 +2056,7 @@ describe("team chat bridge", () => {
     expect(contents()).toEqual([
       "Mia: Oolong.",
       "Mia: A long story\n\nOpen Ardur for the full answer.",
+      "Mia has an answer. Open Ardur to read it.",
       "Mia could not answer. Open Ardur for details.",
     ]);
     expect(send.mock.calls[0]![0]).toMatchObject({ conversationId: "C-1", replyThreadId: "100.1" });
@@ -2050,7 +2065,7 @@ describe("team chat bridge", () => {
     await bridge.reconcileOnce();
     await bridge.reconcileOnce();
     await bridge.stop();
-    expect(contents().slice(3)).toEqual(["Mia: Too soon."]);
+    expect(contents().slice(4)).toEqual(["Mia: Too soon."]);
     const { gte } = findDelegations.mock.calls[0]![0].where.completedAt;
     expect(Date.now() - gte.getTime()).toBeLessThan(2 * 60 * 60_000);
   });

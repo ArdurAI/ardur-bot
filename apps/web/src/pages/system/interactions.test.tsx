@@ -17,7 +17,10 @@ const fake = vi.hoisted(() => ({
   close: vi.fn(async () => undefined),
   send: vi.fn(async (_input: unknown, _options: unknown) => ({ runId: "run" })),
   voice: vi.fn(async () => ({ transcribe: true })),
+  me: vi.fn(async () => ({ userId: "user", spaceId: "space" })),
+  forgetDeletedSpace: vi.fn(),
 }));
+vi.mock("../../lib/deleted-space", () => ({ forgetDeletedSpace: fake.forgetDeletedSpace }));
 vi.mock("./bridge", () => ({ systemBridge: () => bridge }));
 const bridge = {
   quickBot: fake.quickBot,
@@ -30,7 +33,7 @@ const bridge = {
 vi.mock("../../lib/rpc", () => ({
   selectedSpaceId: () => "space",
   rpc: {
-    me: async () => ({ userId: "user", spaceId: "space" }),
+    me: fake.me,
     bots: { list: async () => [{ id: "bot", name: "Coordinator" }] },
     threads: { send: fake.send },
     voice: { status: fake.voice },
@@ -123,6 +126,14 @@ it("sends quick access to the chosen bot's normal thread, retaining its nonce af
   expect(fake.send.mock.calls[1]![0]).toEqual(nonce);
   expect(fake.quickBot).toHaveBeenCalledWith({ userId: "user", spaceId: "space" }, "bot");
   expect(fake.close).toHaveBeenCalledOnce();
+});
+it("looks for a deleted space only when quick access could not load", async () => {
+  await render(<QuickComposer signedIn />);
+  expect(fake.forgetDeletedSpace).not.toHaveBeenCalled();
+  fake.me.mockRejectedValueOnce(new Error("Unauthorized"));
+  const c = await render(<QuickComposer signedIn />);
+  expect(c.textContent).toContain("Could not load your bots");
+  expect(fake.forgetDeletedSpace).toHaveBeenCalledWith("/desktop/quick-access");
 });
 function Draft() {
   const [draft, setDraft] = useState("Existing");

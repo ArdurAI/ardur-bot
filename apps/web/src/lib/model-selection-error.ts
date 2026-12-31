@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
+import { errorMessage } from "./orpc-action-message";
 
-/** Translate only known selection refusals; preserve other server diagnostics. */
+/** Translate the known selection refusals; any other error reads as everywhere else. */
 export function modelSelectionErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof Error)) return fallback;
   switch (error.message) {
@@ -15,6 +16,6 @@ export function modelSelectionErrorMessage(error: unknown, fallback: string): st
     case "Unknown model for that provider":
       return t`Unknown model for that provider`;
     default:
-      return error.message;
+      return errorMessage(error, fallback);
   }
 }

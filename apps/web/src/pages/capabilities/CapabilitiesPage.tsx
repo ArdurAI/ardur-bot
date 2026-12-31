@@ -16,7 +16,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
-import { SettingsRow } from "../../components/SettingsRow";
+import { SettingsAlert, SettingsRow } from "../../components/SettingsRow";
 
 export type { CapabilityPreferences, ComputerNetworkSetting } from "@ardurbot/contracts";
 
@@ -198,11 +198,7 @@ export function CapabilitiesPage({
           <Trans>Skills have moved to Customize</Trans>
         </Button>
       </SettingsRow>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <SettingsAlert>{error}</SettingsAlert> : null}
       <AlertDialog
         open={!!networkChange}
         onOpenChange={(open) => {

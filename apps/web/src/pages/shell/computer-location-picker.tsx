@@ -2,6 +2,7 @@ import type { NewBotLocation, RuntimeKind, SandboxBoundary } from "@ardurbot/con
 import { runtimeNames, runtimeSupportsLocation } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
+import { useServerOwner } from "../../lib/server-owner";
 
 export function ComputerLocationPicker({
   value,
@@ -23,6 +24,7 @@ export function ComputerLocationPicker({
   disabled?: boolean;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const runtime = runtimeNames[runtimeKind];
   const supportsSandbox = runtimeSupportsLocation(runtimeKind, { kind: "docker" });
   const sandboxConsequences = {
@@ -34,6 +36,8 @@ export function ComputerLocationPicker({
   return (
     <div data-testid="computer-location-picker" className="grid grid-cols-2 gap-2">
       {(["host", "sandbox"] as const).map((location) => {
+        // Nobody but the owner of the server can ever choose its own computer.
+        if (location === "host" && !owner && value !== "host") return null;
         const reason =
           teamLocation && location !== teamLocation
             ? t`Choose Only this bot to use a different location from the Team computer.`

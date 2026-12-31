@@ -455,7 +455,7 @@ export class DockerSandboxProvider implements SandboxProvider {
       }
       // A container that stopped under a "running" row (host reboot, docker stop) has no
       // screen to show; report it gone so the caller offers a boot instead of a blank error.
-      if ((await this.containerRunning(computer, context)) === false) {
+      if ((await this.isRunning(computer, context)) === false) {
         throw sandboxGoneError(computer);
       }
       return { url: null, mimeType: "text/html", close: async () => undefined };
@@ -482,7 +482,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     });
     if (!res.ok) {
       const detail = await safeBody(res, context.signal);
-      if ((await this.containerRunning(computer, context)) === false) {
+      if ((await this.isRunning(computer, context)) === false) {
         // The screen died with its container: a revoke has nothing left to release, while
         // an interactive grant needs the computer booted first.
         if (!interactive) return;
@@ -497,10 +497,7 @@ export class DockerSandboxProvider implements SandboxProvider {
    * inspection counts: the supervisor answers 404 for any lookup failure, so that and transport
    * errors leave the caller on its previous behaviour rather than starting a recovery.
    */
-  private async containerRunning(
-    computer: ComputerRef,
-    context: AdapterContext,
-  ): Promise<boolean | null> {
+  async isRunning(computer: ComputerRef, context: AdapterContext): Promise<boolean | null> {
     try {
       const res = await fetch(this.url(`/computers/${computer.id}`), {
         method: "GET",
@@ -614,7 +611,11 @@ export class DockerSandboxProvider implements SandboxProvider {
       this.url(`/computers/${computer.id}/files?path=${encodeURIComponent(path)}&mode=list`),
       { headers: this.headers(context, computer.botId), signal: context.signal },
     );
-    if (!res.ok) throw new Error(`sandbox file listing failed: ${res.status}`);
+    if (!res.ok) {
+      cancelResponseBody(res);
+      if ((await this.isRunning(computer, context)) === false) throw sandboxGoneError(computer);
+      throw new Error(`sandbox file listing failed: ${res.status}`);
+    }
     return readSandboxJson<ComputerFileEntry[]>(res, context.signal);
   }
 
@@ -634,6 +635,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     );
     if (!res.ok) {
       const detail = await safeBody(res, context.signal);
+      if ((await this.isRunning(computer, context)) === false) throw sandboxGoneError(computer);
       throw new Error(`sandbox file read failed: ${res.status} ${detail}`.trim());
     }
     const body = await readSandboxJson<{ content: string }>(
@@ -742,7 +744,11 @@ export class DockerSandboxProvider implements SandboxProvider {
       }),
       signal: context.signal,
     });
-    if (!res.ok) throw new Error(`sandbox file write failed: ${res.status}`);
+    if (!res.ok) {
+      cancelResponseBody(res);
+      if ((await this.isRunning(computer, context)) === false) throw sandboxGoneError(computer);
+      throw new Error(`sandbox file write failed: ${res.status}`);
+    }
   }
 
   async *exportWorkspace(computer: ComputerRef, context: AdapterContext) {

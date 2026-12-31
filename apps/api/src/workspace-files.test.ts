@@ -17,7 +17,7 @@ const actor: Actor = {
   email: "owner@example.test",
   isDeploymentOwner: true,
 };
-function fixture() {
+function fixture(savedHome?: LocalAgentHomeStore) {
   const computer = {
     id: "computer",
     screenGeneration: 2,
@@ -57,9 +57,11 @@ function fixture() {
     readFile: vi.fn(async () => "saved"),
     writeFile: vi.fn(async () => undefined),
   };
-  const files = createWorkspaceFiles({ sandbox, home, prisma: db } as unknown as Parameters<
-    typeof createWorkspaceFiles
-  >[0]);
+  const files = createWorkspaceFiles({
+    sandbox,
+    home: savedHome ?? home,
+    prisma: db,
+  } as unknown as Parameters<typeof createWorkspaceFiles>[0]);
   const input = { botId: "bot", computerId: "computer", generation: 2, path: "" };
   return { computer, db, sandbox, home, files, input };
 }
@@ -77,6 +79,68 @@ describe("bot workspace files", () => {
     expect(f.sandbox.listFiles).not.toHaveBeenCalled();
     expect(f.sandbox.readFile).not.toHaveBeenCalled();
     expect(f.sandbox.writeFile).not.toHaveBeenCalled();
+  });
+  it("asks for a refresh when the computer was stopped from outside, then shows the saved files", async () => {
+    const f = fixture();
+    f.sandbox.listFiles.mockRejectedValue(
+      Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+    );
+    f.db.computer.updateMany.mockImplementation(async () => {
+      // The database starts a new generation when a computer stops.
+      Object.assign(f.computer, { state: "stopped", providerRef: null, screenGeneration: 3 });
+      return { count: 1 };
+    });
+
+    await expect(f.files.list(actor, f.input)).rejects.toThrow("Computer changed. Refresh files.");
+    const listed = await f.files.list(actor, { ...f.input, generation: 3 });
+
+    expect(listed.context.files).toBe("saved");
+    expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
+    expect(f.db.computer.updateMany).toHaveBeenCalledOnce();
+  });
+  it("marks a gone computer as stopped even when its home cannot be written", async () => {
+    const home = new LocalAgentHomeStore("/unused");
+    vi.spyOn(home, "revise").mockRejectedValue(new Error("EACCES: permission denied"));
+    const f = fixture(home);
+    f.sandbox.listFiles.mockRejectedValue(
+      Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+    );
+    f.db.computer.updateMany.mockImplementation((async ({ data }: { data: object }) => {
+      Object.assign(f.computer, data, { homeRevision: "saved", screenGeneration: 3 });
+      return { count: 1 };
+    }) as never);
+
+    await expect(f.files.list(actor, f.input)).rejects.toThrow("Refresh files.");
+
+    expect(f.computer.state).toBe("stopped");
+    expect(f.db.computer.updateMany.mock.calls).toMatchObject([
+      [{ data: { homeRevision: undefined } }],
+    ]);
+  });
+  it("finds the files of a computer that was stopped before its first sleep", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "ardurbot-stopped-"));
+    try {
+      await mkdir(path.join(root, "homes/home/bots/bot"), { recursive: true });
+      await writeFile(path.join(root, "homes/home/bots/bot/notes.md"), "hello");
+      const f = fixture(new LocalAgentHomeStore(root));
+      f.computer.homeRevision = "empty";
+      f.sandbox.listFiles.mockRejectedValue(
+        Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+      );
+      f.db.computer.updateMany.mockImplementation((async ({ data }: { data: object }) => {
+        Object.assign(f.computer, data, { screenGeneration: 3 });
+        return { count: 1 };
+      }) as never);
+
+      await expect(f.files.list(actor, f.input)).rejects.toThrow("Refresh files.");
+      const listed = await f.files.list(actor, { ...f.input, generation: 3 });
+
+      expect(f.computer.homeRevision).not.toBe("empty");
+      expect(listed.context.files).toBe("saved");
+      expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
   it.each(["docker", "podman"] as const)(
     "uses live and saved workspace files for legacy desktop rows on %s",

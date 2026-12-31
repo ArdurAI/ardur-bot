@@ -116,6 +116,7 @@ vi.mock("@ardurbot/ui-web", () => ({
   ),
 }));
 
+import { ServerOwnerContext } from "../../lib/server-owner";
 import { useModelSettings } from "../../lib/use-model-settings";
 import { BotModelChip, effectiveBotModel } from "./bot-model-chip";
 import { BotSettings, CreateBotForm } from "./bot-panel";
@@ -210,7 +211,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const onSave = vi.fn(async (): Promise<{ modelPinRevision?: number } | undefined> => undefined);
+const onSave = vi.fn(
+  async (): Promise<{ modelPinRevision?: number } | Bot | undefined> => undefined,
+);
 function settings(
   overrides: Partial<Bot> = {},
   modelFocusRequest = 0,
@@ -1085,10 +1088,10 @@ it("renders a typed pin failure with labels and both repair actions", async () =
     ),
   );
   expect(container.querySelector("span")?.textContent).toBe(
-    "This bot is pinned to OpenAI Codex · GPT-6 Astra · high; connect it or change the pin.",
+    "This bot uses OpenAI Codex · GPT-6 Astra · high; connect it or change the model.",
   );
   const buttons = [...container.querySelectorAll("button")];
-  expect(buttons.map((button) => button.textContent)).toEqual(["Connect", "Change pin"]);
+  expect(buttons.map((button) => button.textContent)).toEqual(["Connect", "Change model"]);
   await act(async () => {
     buttons[0]!.click();
     buttons[1]!.click();
@@ -1541,6 +1544,34 @@ it("shows a fresh native probe's version, sign-in and models after Check again",
   ).toBe(false);
 });
 
+it.each([
+  // The only choice is no choice.
+  ["pi", null],
+  ["hermes", ["pi", "hermes"]],
+] as const)(
+  "offers others no runtime of the owner's computer while on %s",
+  async (kind, offered) => {
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={false}>
+          <RuntimeSettings
+            kind={kind}
+            onKind={vi.fn()}
+            modelKey=""
+            onModel={vi.fn()}
+            effort="off"
+            onEffort={vi.fn()}
+            experimental={false}
+            onExperimental={vi.fn()}
+          />
+        </ServerOwnerContext>,
+      ),
+    );
+    const runtime = container.querySelector<HTMLSelectElement>('select[id$="-runtime"]');
+    expect(runtime && [...runtime.options].map((option) => option.value)).toEqual(offered);
+  },
+);
+
 it("shows Hermes beside other runtimes while keeping the shared connection on Pi switching", async () => {
   api.availability.mockResolvedValue({ runtimeKind: "pi", available: true, models: [] });
   const onKind = vi.fn();
@@ -1806,7 +1837,7 @@ it.each([
     [...container.querySelectorAll("button")].some((button) => button.textContent === "Connect"),
   ).toBe(false);
 });
-it("keeps a native pin failure's real reason and offers only Change pin", async () => {
+it("keeps a native pin failure's real reason and offers only Change model", async () => {
   await act(async () =>
     root.render(
       <ProviderErrorMessage
@@ -1832,7 +1863,7 @@ it("keeps a native pin failure's real reason and offers only Change pin", async 
   expect(container.textContent).toContain("The pinned model is unavailable in Codex.");
   expect(container.textContent).not.toContain("connect it");
   expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
-    "Change pin",
+    "Change model",
   ]);
 });
 
@@ -2235,4 +2266,223 @@ it("new-bot Create uses the inherited Ollama choice checked by the creation endp
   await act(async () => button.click());
   expect(create).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+describe("what is not saved yet", () => {
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  /** The part of the panel that stays in view, if there is one. */
+  const inView = () => container.querySelector(".sticky")?.textContent ?? null;
+  const speak = () => container.querySelector<HTMLInputElement>('input[id$="-auto-speak"]')!;
+  const rename = async (value: string) => {
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, value);
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  };
+
+  it("keeps Save in view while a choice waits for it", async () => {
+    await act(async () => root.render(settings()));
+    expect(inView()).toBeNull();
+    await act(async () => speak().click());
+    expect(inView()).toBe("Save");
+    await act(async () => speak().click());
+    expect(inView()).toBeNull();
+    await act(async () => speak().click());
+    onSave.mockResolvedValueOnce({ ...bot, autoSpeak: true, modelPinRevision: 0 });
+    await save();
+    expect(speak().checked).toBe(true);
+    expect(inView()).toBeNull();
+    // The list still has the bot from before that save, and the old choice needs saving again.
+    await act(async () => speak().click());
+    expect(inView()).toBe("Save");
+  });
+
+  it("keeps the reason in view when a name could not be saved", async () => {
+    await act(async () => root.render(settings()));
+    onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await rename("Tea");
+    expect(inView()).toBe("Could not saveSave");
+    await save();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Tea" }));
+    expect(inView()).toBeNull();
+  });
+
+  it.each(["leaving the field", "Save"])(
+    "keeps a rename from another device when the description changes by %s",
+    async (how) => {
+      await act(async () => root.render(settings()));
+      const field = (label: string) =>
+        [...container.querySelectorAll("label")]
+          .find((item) => item.textContent?.startsWith(label))!
+          .querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+      const write = async (label: string, value: string) => {
+        const item = field(label);
+        const proto = item instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(item, value);
+          item.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      };
+      const leave = (label: string) =>
+        act(async () => field(label).dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+      const elsewhere = {
+        ...bot,
+        name: "Elsewhere",
+        title: "Boss",
+        description: "Makes tea",
+        instructions: "Makes tea",
+        modelPinRevision: 0,
+      };
+      onSave.mockResolvedValue(elsewhere);
+      if (how === "Save") await act(async () => speak().click());
+      await write("Description", "Makes tea");
+      if (how === "Save") await save();
+      else await leave("Description");
+      const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
+      expect(patch).toMatchObject({ description: "Makes tea", instructions: "Makes tea" });
+      expect(patch).not.toHaveProperty("name");
+      expect(patch).not.toHaveProperty("title");
+      expect(patch).not.toHaveProperty("notifyOnFinish");
+      // The form shows the new name, so passing through the field does not bring the old one back.
+      expect(field("Name").value).toBe("Elsewhere");
+      expect(field("Title").value).toBe("Boss");
+      onSave.mockClear();
+      await leave("Name");
+      expect(onSave).not.toHaveBeenCalled();
+    },
+  );
+
+  it("saves a changed name alone, also while the model is being checked", async () => {
+    api.validatePin.mockReturnValue(new Promise(() => undefined));
+    onSave.mockResolvedValue({ ...bot, name: "Tea", modelPinRevision: 0 });
+    await act(async () => root.render(settings()));
+    await act(async () => speak().click());
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+    const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
+    // Without the description, which would replace the instructions of a bot made by another bot.
+    expect(Object.keys(patch).sort()).toEqual(["name"]);
+    expect(patch.name).toBe("Tea");
+    // The other choice still waits for Save.
+    expect(inView()).toContain("Save");
+    // Passing through the field again has nothing to save.
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("shows the instructions of a bot made by another bot and keeps them", async () => {
+    await act(async () =>
+      root.render(settings({ description: "", instructions: "  Always answer about tea.\n" })),
+    );
+    const text = container.querySelector<HTMLTextAreaElement>('textarea[id$="-description"]')!;
+    expect(text.value).toBe("Always answer about tea.");
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalledWith(expect.objectContaining({ description: "" }));
+    expect(onSave).not.toHaveBeenCalledWith(
+      expect.objectContaining({ instructions: expect.anything() }),
+    );
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        text,
+        "Coffee",
+      );
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void text.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ description: "Coffee", instructions: "Coffee" }),
+    );
+  });
+
+  it("leaves a field alone in which the person types while a save runs", async () => {
+    const answers: Array<() => void> = [];
+    onSave.mockImplementation((async (patch: Partial<Bot>) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return { ...bot, ...patch, modelPinRevision: 0 };
+    }) as never);
+    await act(async () => root.render(settings()));
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    const title = container.querySelector<HTMLInputElement>('input[id$="-title"]')!;
+    const type = (field: HTMLInputElement, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          field,
+          value,
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const leave = (field: HTMLInputElement) =>
+      act(async () => void field.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    // The second save waits for the first, and starts while the title is being typed again.
+    await rename(" Tea ");
+    expect(name.value).toBe("Tea");
+    await type(title, "One");
+    await leave(title);
+    await type(title, "One and ");
+    await act(async () => answers.shift()!());
+    expect(title.value).toBe("One and ");
+    await type(title, "One and only");
+    await leave(title);
+    while (answers.length > 0) await act(async () => answers.shift()!());
+    expect(title.value).toBe("One and only");
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ title: "One and only" }));
+  });
+
+  it("shows the saved name again when the field is left empty", async () => {
+    await act(async () => root.render(settings()));
+    await rename("  ");
+    expect(container.querySelector<HTMLInputElement>('input[id$="-name"]')!.value).toBe(bot.name);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("shows the new name again when the field is emptied while the rename is on its way", async () => {
+    let answer!: () => void;
+    onSave.mockImplementation((async (patch: Partial<Bot>) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return { ...bot, name: "Tea", ...patch, modelPinRevision: 0 };
+    }) as never);
+    await act(async () => root.render(settings()));
+    await rename("Tea");
+    await rename("");
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    expect(name.value).toBe("Tea");
+    await act(async () => answer());
+    await act(async () => answer());
+    expect(name.value).toBe("Tea");
+    for (const [patch] of onSave.mock.calls as unknown as Array<[Partial<Bot>]>)
+      expect(patch.name).toBe("Tea");
+  });
+
+  it("takes the message away when the name is changed back", async () => {
+    await act(async () => root.render(settings()));
+    onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await rename("Tea");
+    expect(inView()).toContain("Could not save");
+    await rename(bot.name);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(inView()).toBeNull();
+  });
+
+  it("says so when an export fails", async () => {
+    await act(async () =>
+      root.render(
+        <BotSettings
+          bot={bot}
+          memoryProviderConfigured={false}
+          onSkillsChange={() => undefined}
+          onSave={onSave}
+          onExport={() => Promise.reject(new TypeError("Failed to fetch"))}
+          onClear={() => undefined}
+        />,
+      ),
+    );
+    await act(async () => button("Export").click());
+    expect(inView()).toContain("Could not export data. Try again.");
+  });
 });

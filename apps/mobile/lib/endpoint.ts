@@ -28,7 +28,7 @@ export function normalizeApiBase(input: string): EndpointResult {
   }
   if (!parsed.hostname) return { ok: false, error: t("That URL is missing a host") };
   if (parsed.protocol === "http:" && !isLanOrLocalHost(parsed.hostname)) {
-    return { ok: false, error: "Public servers need https://" };
+    return { ok: false, error: t("Public servers need https://") };
   }
   const url = `${parsed.protocol}//${parsed.host}`;
   return { ok: true, url };
@@ -112,9 +112,11 @@ function cancelResponseBody(response: Response): void {
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("Request timed out"));
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error(t("The server took too long to answer.")));
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error("Request timed out"));
+    const onAbort = () =>
+      reject(signal.reason ?? new Error(t("The server took too long to answer.")));
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (value) => {

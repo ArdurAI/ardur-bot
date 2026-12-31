@@ -130,6 +130,11 @@ export function isLazyCatalogControlRoute(route: ConnectorRoute | undefined): bo
   );
 }
 
+/** A search in the names of connected tools. It reads nothing from the apps themselves. */
+export function isCatalogLookupRoute(route: ConnectorRoute | undefined): boolean {
+  return isLazyCatalogControlRoute(route) && route?.toolName !== CATALOG_EXECUTE;
+}
+
 export function catalogEntries(tools: ConnectorTool[]): CatalogEntry[] {
   return tools
     .map((tool) => ({ id: catalogEntryId(tool), tool, group: catalogGroupOf(tool) }))

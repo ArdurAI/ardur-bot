@@ -122,7 +122,7 @@ async function renderUtterance(
     );
     if (!res.ok) {
       const body = await readVoiceError(res, deadline.signal);
-      throw new Error(body.error ?? `Voice failed (${res.status})`);
+      throw new Error(body.error ?? t("Voice failed ({status})", { status: res.status }));
     }
     return await readResponseBytes(res, MAX_VOICE_AUDIO_BYTES, deadline.signal);
   } finally {
@@ -244,7 +244,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 function requestDeadline(timeoutMs: number) {
   const controller = new AbortController();
   const timer = setTimeout(
-    () => controller.abort(new Error("Voice request timed out.")),
+    () => controller.abort(new Error(t("The server took too long to answer."))),
     timeoutMs,
   );
   return {
@@ -276,11 +276,11 @@ async function readResponseBytes(
   const declared = Number(response.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > maxBytes) {
     cancelResponse(response);
-    throw new Error("Voice response is too large.");
+    throw new Error(t("Voice response is too large."));
   }
   return readBoundedResponseBytes(response, {
     maxBytes,
-    tooLargeMessage: "Voice response is too large.",
+    tooLargeMessage: t("Voice response is too large."),
     read: (operation) => withAbort(operation(), signal),
   });
 }

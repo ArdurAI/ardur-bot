@@ -338,6 +338,25 @@ it.each(["api-key", "oauth"] as const)(
   },
 );
 
+it("says whose key a model needs when its name points to somebody else", async () => {
+  const billing = "Uses your OpenRouter API key. Ardur does not pay for model usage.";
+  api.me.mockResolvedValue({ needsModel: true });
+  api.list.mockResolvedValue([
+    {
+      provider: "openrouter",
+      id: "openai/model",
+      label: "OpenAI: Model",
+      billing,
+      auth: "api-key",
+    },
+  ]);
+  api.credentials.mockResolvedValue([]);
+  await act(async () => root.render(<OnboardingPage />));
+  await chooseModel("OpenAI: Model");
+  expect(container.querySelector('input[type="password"]')).not.toBeNull();
+  expect(container.textContent).toContain(billing);
+});
+
 it("waits for an explicit connection choice when two providers serve the model", async () => {
   api.me.mockResolvedValue({ needsModel: true });
   api.list.mockResolvedValue([
@@ -438,4 +457,25 @@ it("keeps Continue visible and disabled when the loaded catalog is empty", async
   expect(button?.disabled).toBe(true);
   expect(api.connect).not.toHaveBeenCalled();
   expect(api.create).not.toHaveBeenCalled();
+});
+
+it("waits for a whole API key, as the settings do", async () => {
+  api.me.mockResolvedValue({ needsModel: true });
+  api.list.mockResolvedValue([
+    { provider: "fixture", id: "model", label: "Model", billing: "", auth: "api-key" },
+  ]);
+  await act(async () => root.render(<OnboardingPage />));
+  await chooseModel("Model");
+  const input = container.querySelector<HTMLInputElement>('input[type="password"]')!;
+  const type = (value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const proceed = () =>
+    [...container.querySelectorAll("button")].find((entry) => entry.textContent === "Continue")!;
+  await type("short");
+  expect(proceed().disabled).toBe(true);
+  await type("long-enough");
+  expect(proceed().disabled).toBe(false);
 });

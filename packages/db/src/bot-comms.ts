@@ -17,6 +17,7 @@ import type { Prisma, PrismaClient } from "./client.js";
 import { finishDelegation } from "./delegation.js";
 import { appendEventInTransaction } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import { inheritedRunSource } from "./outside-source.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
 const RETRY_DELAYS_MS = [30_000, 120_000, 300_000] as const;
@@ -782,7 +783,7 @@ async function bindBotMessageWakeInTransaction(
   const incoming = active
     ? await tx.botMessageDelivery.findMany({
         where: { id: { in: wake.deliveryIds } },
-        select: { inReplyToDeliveryId: true },
+        select: { inReplyToDeliveryId: true, sourceRunId: true },
       })
     : [];
   const parents =
@@ -797,7 +798,7 @@ async function bindBotMessageWakeInTransaction(
       parents.length === incoming.length &&
       parents.every((parent) => parent.sourceRunId === active.id),
   );
-  const compatible =
+  const joinable =
     active?.status === "running" &&
     active.goalId === goal.id &&
     active.delegationRootTaskId === root.rootTaskId &&
@@ -809,6 +810,15 @@ async function bindBotMessageWakeInTransaction(
     active.trigger !== "user" &&
     sameCard &&
     active.peerAuthorityFingerprint === wake.authorityFingerprint;
+  const incomingSource = await inheritedRunSource(
+    tx,
+    incoming.map((row) => row.sourceRunId),
+  );
+  // A run that never came from outside would not ask before it acts on an outside request.
+  const compatible =
+    joinable &&
+    (!incomingSource.outsideSource ||
+      Boolean((await inheritedRunSource(tx, [active.id])).outsideSource));
   if (active && !compatible) return { runId: null, updatedThreads };
   if (
     compatible &&
@@ -819,6 +829,9 @@ async function bindBotMessageWakeInTransaction(
   )
     return { runId: null, updatedThreads };
   if (compatible) {
+    // The run knows from now on what the sender may have read in the owner's notes or files.
+    if (incomingSource.readPrivate)
+      await tx.run.update({ where: { id: active.id }, data: { readPrivate: true } });
     let steeringMessageId: string | null = null;
     for (const deliveryId of wake.deliveryIds) {
       const delivery = await tx.botMessageDelivery.findUniqueOrThrow({
@@ -915,8 +928,16 @@ async function createWakeRunInTransaction(
       status: "queued",
     },
   });
+  const sources = await tx.botMessageDelivery.findMany({
+    where: { id: { in: liveIds } },
+    select: { sourceRunId: true },
+  });
   const run = await tx.run.create({
     data: {
+      ...(await inheritedRunSource(
+        tx,
+        sources.map((delivery) => delivery.sourceRunId),
+      )),
       spaceId: wake.spaceId,
       userId: wake.userId,
       botId: wake.recipientBotId,

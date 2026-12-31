@@ -184,6 +184,30 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     ).resolves.toContainEqual(expect.objectContaining({ slug: "GMAIL", connected: false }));
   });
 
+  it("keeps computers out of the app connections", async () => {
+    const cookie = await signup(app, `computer-row-${stamp}@example.test`, "Computer Row");
+    const actor = await rpc<Actor>(app, cookie, "me");
+    const computer = await handles.prisma.connection.create({
+      data: {
+        id: `computer-row-${stamp}`,
+        spaceId: actor.spaceId,
+        userId: actor.userId,
+        connectorId: "computer",
+        provider: "docker",
+        displayName: "Second engine",
+        status: "connected",
+      },
+    });
+    await expect(rpc(app, cookie, "connections/list")).resolves.toEqual([]);
+    await expect(
+      rpc(app, cookie, "connections/rename", { connectionId: computer.id, displayName: "Tea" }),
+    ).rejects.toThrow();
+    await rpc(app, cookie, "connections/revoke", { connectionId: computer.id });
+    await expect(
+      handles.prisma.connection.findUniqueOrThrow({ where: { id: computer.id } }),
+    ).resolves.toMatchObject({ displayName: "Second engine", status: "connected" });
+  });
+
   it("returns the remote catalog when local reconciliation fails", async () => {
     const cookie = await signup(app, `db-failure-connections-${stamp}@example.test`, "DB Failure");
     const actor = await rpc<Actor>(app, cookie, "me");

@@ -3,6 +3,7 @@ import {
   emailAllowed,
   isMessagingEmail,
   parseAllowlist,
+  reachableByOthers,
   signupPolicyFromEnv,
 } from "@ardurbot/core";
 import { bootstrapUserSpace, type PrismaClient } from "@ardurbot/db";
@@ -41,11 +42,24 @@ export async function resolveSignupPolicy(
 }
 
 export function createAuth(prisma: PrismaClient, env: AuthEnv) {
+  // Nobody waits for the mail server: it can take minutes to fail, and the time an answer takes
+  // must not tell whether an account exists. Production providers track and retry the promise,
+  // while the composition root drains accepted delivery during graceful shutdown.
+  const sendInBackground = (message: TransactionalEmail) => {
+    void env.email?.send(message).catch((error) => env.onEmailError?.(error));
+  };
   return betterAuth({
     appName: "Ardur",
     secret: env.secret,
     baseURL: env.baseURL,
     trustedOrigins: buildTrustedOrigins(env),
+    // The library limits quick tries only in production mode. A server other people can reach
+    // needs the limit in any mode.
+    rateLimit: {
+      enabled: reachableByOthers(env.webOrigin, env.baseURL) || undefined,
+      // It asks for the password too. Sign-in and password changes have the same limit already.
+      customRules: { "/delete-user": { window: 10, max: 3 } },
+    },
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true,
@@ -56,11 +70,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: env.email
         ? async ({ user, url }) => {
-            // Keep the response timing generic. Production providers track and retry the promise,
-            // while the composition root drains accepted delivery during graceful shutdown.
-            void env.email
-              ?.send(passwordResetEmail(user, url))
-              .catch((error) => env.onEmailError?.(error));
+            sendInBackground(passwordResetEmail(user, url));
           }
         : undefined,
     },
@@ -74,7 +84,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
               "callbackURL",
               new URL("/sign-in", env.webOrigin).href,
             );
-            await env.email!.send(verificationEmail(user.email, verificationUrl.href));
+            sendInBackground(verificationEmail(user.email, verificationUrl.href));
           }
         : undefined,
     },

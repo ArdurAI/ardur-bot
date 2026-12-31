@@ -161,15 +161,15 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请在这台电脑上登录 {runtime}，然后重试。",
   "{runtime} reached this run's turn limit. Narrow the task and try again.":
     "{runtime} 已达到此次运行的轮次上限。请缩小任务范围后重试。",
-  "{runtime}'s pinned model is unavailable. Change the pin and try again.":
-    "{runtime} 固定的模型不可用。请更改固定模型后重试。",
+  "{runtime}'s model is unavailable. Change the model and try again.":
+    "{runtime} 的模型不可用。请更改模型后重试。",
   "{runtime}'s configuration is invalid. Check this bot's settings.":
     "{runtime} 的配置无效。请检查 Bot 设置。",
-  "{runtime}'s model connection is missing. Connect it or change the pin.":
-    "{runtime} 的模型连接缺失。请连接或更改固定模型。",
+  "{runtime}'s model connection is missing. Connect it or change the model.":
+    "{runtime} 的模型连接缺失。请连接或更改模型。",
   "{runtime} stopped before finishing this run.": "{runtime} 在完成此次运行前已停止。",
-  "{runtime} could not finish this run. Check the runtime or change the pin.":
-    "{runtime} 无法完成此次运行。请检查运行时或更改固定模型。",
+  "{runtime} could not finish this run. Check the runtime or change the model.":
+    "{runtime} 无法完成此次运行。请检查运行时或更改模型。",
   "{runtime} is experimental. Turn on Experimental for {bot} to use it.":
     "{runtime} 是实验性运行时。为 {bot} 启用「实验性」后才能使用。",
   "{runtime} runs on the host computer, not in a sandbox. Change {bot}'s computer to use it.":
@@ -307,6 +307,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Waiting for a turn": "等待轮次",
   "Waiting for a free place": "正在等待空位",
   "Waiting for the model": "正在等待模型",
+  "Waiting until you answer the screen request above": "正在等待你处理上面的屏幕请求",
   Expired: "已过期",
   "Could not update learning. Try again.": "无法更新学习设置。请重试。",
   "Could not update this task; try again.": "无法更新此任务，请重试。",
@@ -438,6 +439,41 @@ export const ZH_MESSAGES: Record<string, string> = {
   Stopping: "正在停止",
   Stopped: "已停止",
   Accepted: "已接受",
+  "Removed import from {tool}": "已移除来自 {tool} 的导入",
+  "Imported from {tool}": "从 {tool} 导入",
+  "Open documentation": "打开文档",
+  "Manage on web": "在网页端管理",
+  "Connect on web": "在网页端连接",
+  "Review tools before your bots can use this account.":
+    "请先检查工具，然后您的机器人才能使用此账户。",
+  "Your account is connected.": "您的账户已连接。",
+  "Finish signing in in your browser.": "请在浏览器中完成登录。",
+  "Could not load this account’s tools.": "无法加载此账户的工具。",
+  "The connection was cancelled.": "连接已取消。",
+  "This service needs client registration before you can connect.":
+    "此服务需要先注册客户端才能连接。",
+  "Connect your account.": "请连接您的账户。",
+  "Public servers need https://": "公共服务器需要使用 https://",
+  "Voice failed ({status})": "语音服务出错（{status}）",
+  "Share data with {name}?": "与 {name} 共享数据？",
+  "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
+    "消息、相关对话历史、机器人指令、记忆、附件、屏幕截图，以及您的机器人使用的已连接应用内容会被发送，用于生成回复和执行任务，包括定时任务。",
+  "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
+    "您录制的音频会被发送以转换为文字。您选择播放的文本（包括机器人的回复）会被发送以生成语音。",
+  "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
+    "对话摘要、已保存的记忆、搜索查询以及机器人和空间的标识符会被发送，用于为您的机器人存储和检索上下文。",
+  "You can withdraw permission for new mobile actions in Account → AI data sharing.":
+    "您可以在“账户”→“AI 数据共享”中撤回对手机端新操作的许可。",
+  "AI data sharing": "AI 数据共享",
+  "Privacy policy": "隐私政策",
+  "Provider privacy policy": "提供商的隐私政策",
+  "Could not load permissions.": "无法加载权限。",
+  "Withdraw mobile permission": "撤回移动端许可",
+  "Allow on mobile": "在移动端允许",
+  "No AI services configured.": "未配置 AI 服务。",
+  "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.":
+    "撤回仅适用于手机端的新操作。请另行停止现有运行并停用例行任务。",
+  "Withdraw all mobile permissions": "撤回所有移动端许可",
   "Update your server to use AI data sharing in this mobile version.":
     "请更新服务器，以便在此移动版本中使用 AI 数据共享功能。",
   "Release computer": "释放电脑",
@@ -456,7 +492,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "无法连接电脑的引擎来保存其工作区。",
   "The computer's engine could not be reached. When it is back, recover the last saved workspace.":
     "无法连接电脑的引擎。引擎恢复后，请恢复上次保存的工作区。",
-  "The workspace is too large to save.": "工作区过大，无法保存。",
+  "The workspace or one of its files is too large to copy. The computer was left as it is.":
+    "工作区或其中的某个文件过大，无法复制。计算机保持不变。",
   "The workspace could not be saved.": "无法保存工作区。",
   Reconnecting: "正在重新连接",
   "Recovering Team Computer": "正在恢复团队电脑",
@@ -608,6 +645,35 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "无法清除上一个空间",
   "Could not connect": "无法连接",
   "Could not connect this provider": "无法连接此提供商",
+  "The email or password is wrong.": "邮箱或密码错误。",
+  "This is not a valid email address.": "这不是有效的邮箱地址。",
+  "An account with this email already exists.": "此邮箱已有账号。",
+  "The password needs 8 to 128 characters.": "密码需要 8 到 128 个字符。",
+  "The current password is wrong.": "当前密码错误。",
+  "This reset link is invalid or expired": "此重置链接无效或已过期",
+  "Open the link we emailed you to confirm your address.":
+    "请打开我们发送到您邮箱的链接以确认地址。",
+  "Too many tries. Wait a moment and try again.": "尝试次数过多。请稍候再试。",
+  "The server took too long to answer.": "服务器响应时间过长。",
+  "Could not load password recovery settings": "无法加载密码恢复设置",
+  "Only the space owner can change this setting.": "只有空间所有者可以更改此设置。",
+  "Pair your phone with your home first.": "请先将手机与主机配对。",
+  "Choose an HTTPS home.": "请选择使用 HTTPS 的主机。",
+  "Pairing could not finish; try again at home.": "配对未能完成。请在主机上重试。",
+  "Home unreachable — check that Ardur is running": "无法连接主机。请检查 Ardur 是否正在运行。",
+  "This home's identity changed; pair your phone again.": "此主机的身份已更改。请重新配对手机。",
+  "This request could not finish; try again.": "无法完成此请求。请重试。",
+  "Pair your phone first.": "请先配对手机。",
+  "A task is waiting for home; retry or discard it first.":
+    "有一个任务正在等待发送。请先重试或放弃它。",
+  "This unsent task expired; discard it before sending again.":
+    "这个未发送的任务已过期。请先放弃它再重新发送。",
+  "Install a development build to pair this phone.": "请安装开发版本以配对此手机。",
+  "Resume team messages at home.": "请在主机上恢复团队消息。",
+  "Send files and group tasks from home.": "请从主机发送文件和群组任务。",
+  "Change approval rules at home.": "请在主机上更改批准规则。",
+  "This older approval must be answered at home.": "这个较早的批准请求必须在主机上回复。",
+  "Voice response is too large.": "语音回复过大。",
   "Could not continue": "无法继续",
   "Could not disconnect": "无法断开连接",
   "Could not create bot": "无法创建 Bot",
@@ -864,6 +930,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   Show: "显示",
   "Show more": "显示更多",
   "Show {label}": "显示 {label}",
+  "You are signed out": "您已退出登录",
+  "Sign in again to go on.": "请重新登录以继续。",
+  "Not now": "暂不",
   "Sign in": "登录",
   "Sign in to Ardur": "登录 Ardur",
   "Sign out": "退出登录",
@@ -879,7 +948,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Space actions for {name}": "{name} 的空间操作",
   "This removes the empty space for everyone.": "这将为所有人删除此空空间。",
   "Space created": "空间已创建",
-  "Change pin": "更改固定模型",
   "Space default": "空间默认",
   "Speak + transcribe": "朗读并转写",
   "Speak message": "朗读消息",
@@ -947,6 +1015,7 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请输入 1 到 {max} 之间的整数作为最大输出 token 数。",
   "Enter a whole number from 1 to {max} for the context limit.":
     "请输入 1 到 {max} 之间的整数作为上下文限制。",
+  "Maximum output tokens cannot exceed the context limit.": "最大输出 token 数不能超过上下文限制。",
   "Supports images": "支持图像",
   "Maximum images per request": "每次请求的最大图像数",
   "Enter a whole number from 1 to 1000 for the image limit.":
@@ -978,6 +1047,10 @@ export const ZH_MESSAGES: Record<string, string> = {
   Image: "图片",
   "Markdown file": "Markdown 文件",
   "Message from {peer}": "来自 {peer} 的消息",
+  "Event from another program": "来自其他程序的事件",
+  "Event from another program: {name}": "来自其他程序的事件：{name}",
+  "GitHub event: {name}": "GitHub 事件：{name}",
+  "Message from another person's bot: {peer}": "来自他人机器人的消息：{peer}",
   "Show reply": "查看回复",
   "Hide reply": "收起回复",
   "Reply shortened — open the conversation with {peer} for the full text":
@@ -1150,8 +1223,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Owner edited recently": "所有者最近已编辑",
   "Could not load data": "无法加载数据",
   "7 days": "7 天",
-  "This bot may only run locally — change the pin or the space policy":
-    "此 Bot 只能在本地运行 — 请更改固定模型或空间策略",
+  "This bot may only use local models. Change its model or the space policy.":
+    "此 Bot 只能使用本地模型。请更改其模型或空间策略。",
   Overview: "概览",
   Connections: "连接",
   "Could not load": "无法加载",
@@ -1234,6 +1307,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   Ready: "可开始",
   Blocks: "阻塞",
   "Blocked by": "被以下事项阻塞",
+  "Part of": "属于",
+  Contains: "包含",
+  "Linked items": "关联事项",
+  Due: "截止日期",
+  "Defer until": "推迟到",
   "Acceptance criteria": "验收标准",
   "Could not load Board; retry.": "无法加载看板，请重试。",
   "Beads is not installed on this computer": "此电脑未安装 Beads",
@@ -1496,6 +1574,10 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not start": "无法启动",
   Sharing: "共享方式",
   "Change location on desktop.": "请在桌面端更改位置。",
+  "Only the owner of this server can use its own computer. Choose another runtime.":
+    "只有此服务器的所有者才能使用服务器自己的电脑。请选择其他运行时。",
+  "Ask the owner of this server to set up a computer for bots.":
+    "请让此服务器的所有者为机器人设置电脑。",
   "Set up a container on desktop, then try again.": "请在桌面端设置容器，然后重试。",
   Sleeping: "休眠中",
   "Evidence off": "证据记录已关闭",
@@ -1534,6 +1616,10 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请使用此机器人的文件夹或已注册文件夹内的路径。",
   "Experimental turned on for this runtime": "已为此运行时开启实验性功能",
   "The bot stopped responding. Retry the run.": "机器人停止响应。请重试此次运行。",
+  "The connection to the model was lost before the answer was complete. Retry the run.":
+    "与模型的连接在回答完成前中断。请重试此次运行。",
+  "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
+    "无法连接到模型。请检查网络连接；如果模型在您自己的电脑上运行，请先启动它，然后重试。",
   "Continue the interrupted run from its saved results. Check any uncertain action before repeating it.":
     "从已保存的结果继续中断的运行。重复任何结果不确定的操作前，请先核实。",
   "{runtime}'s runtime stopped. Retry the run.": "{runtime} 的运行时已停止。请重试运行。",
@@ -1606,4 +1692,18 @@ export const ZH_MESSAGES: Record<string, string> = {
   Reopen: "重新打开",
   "Mark done": "标记完成",
   "Could not update the plan. Try again.": "无法更新计划，请重试。",
+  "What do you want me on first?": "你想让我先做什么？",
+  "Day-to-day work": "日常工作",
+  "Inbox & email": "收件箱和邮件",
+  "Research & writing": "调研和写作",
+  "A bit of everything": "什么都做一点",
+  "Could not save this choice": "无法保存此选择",
+  "Could not dismiss": "无法关闭",
+  "You can answer this in the chat on your computer.": "你可以在电脑上的聊天中回答。",
+  "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.":
+    "机器人提议添加工具服务器“{name}”。你可以在电脑上的此聊天中查看。",
+  "The skill “{name}” is saved.": "技能“{name}”已保存。",
+  "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
+    "技能“{name}”可以检查了。你可以在电脑上的此聊天中查看。",
+  "A text is too long. The limit is {limit} characters.": "文本过长。最多 {limit} 个字符。",
 };

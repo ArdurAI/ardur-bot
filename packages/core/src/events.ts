@@ -72,6 +72,7 @@ export function projectMessages(
         blocks,
         botId: event.botId ?? undefined,
         runId: event.runId ?? undefined,
+        ...(payload.fromEvent === true ? { fromEvent: true as const } : {}),
         createdAt,
       });
       continue;

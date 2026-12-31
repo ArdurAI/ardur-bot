@@ -194,7 +194,10 @@ describe("Hermes availability", () => {
     isDeploymentOwner: true,
   } satisfies Actor;
 
-  async function availability(host: { connected: boolean; health: unknown } | null) {
+  async function availability(
+    host: { connected: boolean; health: unknown } | null,
+    asking: Actor = actor,
+  ) {
     const prisma = {
       user: { findMany: vi.fn(async () => [{ id: actor.userId }]) },
       hostRegistration: {
@@ -214,7 +217,7 @@ describe("Hermes availability", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ json: { runtimeKind: "hermes" } }),
       }),
-      { prefix: "/rpc", context: { actor } },
+      { prefix: "/rpc", context: { actor: asking } },
     );
     expect(response.status).toBe(200);
     return response.json();
@@ -235,6 +238,15 @@ describe("Hermes availability", () => {
         runtimeKind: "hermes",
         available: false,
         reason: "Host service is not running — open the desktop app.",
+      }),
+    });
+  });
+
+  it("does not tell somebody else to start the owner's computer", async () => {
+    await expect(availability(null, { ...actor, isDeploymentOwner: false })).resolves.toEqual({
+      json: expect.objectContaining({
+        available: false,
+        reason: "Only the owner of this server can use this runtime. Choose another runtime.",
       }),
     });
   });
@@ -1130,7 +1142,12 @@ describe("computer screen url", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ json: { url: null } });
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: "computer-1", providerRef: "sandbox-ref-1" },
+      where: {
+        id: "computer-1",
+        providerRef: "sandbox-ref-1",
+        state: "running",
+        screenGeneration: 3,
+      },
       data: { state: "stopped", providerRef: null },
     });
   });

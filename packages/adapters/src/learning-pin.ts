@@ -64,7 +64,7 @@ export async function resolveReviewerPin(
           runtimePinProblem(
             requested,
             "pin-credential-missing",
-            "The pinned connection secret is missing.",
+            "The chosen connection secret is missing.",
           ),
         );
       }

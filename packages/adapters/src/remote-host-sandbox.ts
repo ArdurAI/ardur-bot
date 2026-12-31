@@ -30,6 +30,7 @@ export function createHostClient(env: NodeJS.ProcessEnv = secretEnvironment()) {
 }
 /** Only forwarding lives here. DesktopSandboxProvider inside the host owns execution. */
 export class RemoteHostSandboxProvider extends DesktopSandboxProvider {
+  readonly importFileBytes = HOST_FILE_BYTES;
   readonly terminal;
   constructor(private readonly client: Pick<HostClient, "request" | "result" | "health">) {
     super();

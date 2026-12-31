@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
+import { chatListTime, groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -58,4 +58,13 @@ describe("reorderBotTo", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
   });
+});
+
+it("shows the time of the newest message, not of the last change to the chat", () => {
+  const updatedAt = "2026-12-30T13:33:56.040Z";
+  const lastMessageAt = "2026-12-30T09:41:31.401Z";
+  expect(chatListTime({ lastMessageAt, updatedAt })).toBe(lastMessageAt);
+  expect(chatListTime({ lastMessageAt: null, updatedAt })).toBeNull();
+  // An older server does not send the message time.
+  expect(chatListTime({ updatedAt })).toBe(updatedAt);
 });

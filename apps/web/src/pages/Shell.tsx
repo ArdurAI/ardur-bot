@@ -37,18 +37,20 @@ import {
   MESSAGE_REACTIONS,
   normalizeCreateBotProfile,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerMention, ComposerSkill, SendAttempt } from "@ardurbot/core";
+import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
   applyChiefReceipt,
   attachmentsForThread,
   buildComposerMentionOptions,
   canAddComposerFolder,
-  clampMentionHighlightIndex,
+  canReplyTo,
+  chatListTime,
+  composerDrafts,
   composerSkills,
   coordinationBlock,
   cronFromPreset,
-  forgetChangedSend,
+  deletedOrGone,
   groupBotsForSidebar,
   inferAttachmentMimeType,
   isActive,
@@ -58,18 +60,19 @@ import {
   isRunTerminalEvent,
   isToolActivityBlock,
   mentionChipKey,
+  messageInboundEvent,
   newClientNonce,
   projectMessageReactions,
   reorderBotTo,
   resolveComposerSendPlan,
   resolveMentionPickerKey,
-  rpcErrorMessage,
   runThreadSubscription,
   searchHitThreadTarget,
   sendAttempt,
   serializeComposerPrompt,
   speechFromBlocks,
   userVisibleMessages,
+  waitsForScreenRequest,
   workRecordEntries,
 } from "@ardurbot/core";
 import type { GroupRecipientContext } from "@ardurbot/core/group-message-recipients";
@@ -91,6 +94,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Skeleton,
   SlidingPanel,
 } from "@ardurbot/ui-web";
 import { copyText } from "@ardurbot/ui-web/lib/copy-text";
@@ -127,7 +131,6 @@ import {
 } from "lucide-react";
 import type { ClipboardEvent, DragEvent, MutableRefObject, RefObject } from "react";
 import {
-  lazy,
   memo,
   Suspense,
   useCallback,
@@ -139,7 +142,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArtifactFileCard } from "../components/ArtifactFileCard";
 import { AskCard } from "../components/AskCard";
@@ -169,6 +172,7 @@ import {
   splitComposerDrop,
 } from "../components/composer/folders";
 import { useComposerCommands } from "../components/composer/use-composer-commands";
+import { EventLine } from "../components/EventLine";
 import type { FeedbackEdit } from "../components/MessageFeedback";
 import { MessageHoverMetadata } from "../components/MessageHoverMetadata";
 import { PeerMessageReceipt } from "../components/PeerMessageReceipt";
@@ -200,6 +204,7 @@ import { desktopBridge } from "../lib/desktop";
 import { countOwnerWaiting, openDockSnapshot, publishDockWaitingCount } from "../lib/dock-badge";
 import { scheduleFocusPrompt } from "../lib/focus-prompt";
 import { translatedGoalText } from "../lib/goal-display-text";
+import { useHasBoard } from "../lib/has-board";
 import { INSIGHT_ACTION_EVENT, openInsightAction } from "../lib/insight-actions";
 import { localTimezone } from "../lib/local-timezone";
 import {
@@ -217,12 +222,15 @@ import {
   revokePendingAttachmentPreviews,
 } from "../lib/pending-attachments";
 import { markAfterPaint, markOnce } from "../lib/performance";
+import { lazy, unsent } from "../lib/preload-recovery";
 import { quoteDraftForSelection } from "../lib/quote-selection";
 import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-storage";
 import type {} from "../lib/scoreboard-trace";
+import { ServerOwnerContext } from "../lib/server-owner";
 import { sharedInflight } from "../lib/shared-inflight";
 import {
+  activeMemberRun,
   activeThreadRuns,
   applyThreadSendReceipt,
   clearActiveThreadRuns,
@@ -241,28 +249,34 @@ import {
 } from "../lib/thread-events";
 import {
   transcriptCanSnapAfterFrame,
+  transcriptFollowsAfterPress,
   transcriptIsNearEnd,
   transcriptMovedDown,
+  transcriptPress,
+  transcriptSize,
   useTranscriptFollowSnap,
 } from "../lib/transcript-scroll";
 import { whenSpeakerReady, withSpeaker } from "../lib/tts-lazy";
 import { runSettingsMessage } from "../lib/use-can-run";
 import { useModelSettings } from "../lib/use-model-settings";
 import { useNotifications } from "../lib/use-notifications";
-import { workingIndicatorLabel } from "../lib/working-indicator";
+import type { WorkingIndicatorBot } from "../lib/working-indicator";
+import { waitingIndicatorLabel, workingIndicatorLabel } from "../lib/working-indicator";
 import type { ContextMenuPosition } from "./BotContextMenu";
 import { ConnectorSuggestion } from "./capabilities/ConnectorSuggestion";
 import { DashboardPage } from "./dashboard/DashboardPage";
+import { useAccountMenu } from "./dashboard/use-account-menu";
 import { CreateGroupForm, GroupGoalStrip, GroupSettings, memberName } from "./GroupPanel";
 import { HostComputerPrompt } from "./HostComputerPrompt";
 import type { RoutineDraftState } from "./RoutineEditor";
 import {
+  draftArmsOneShot,
   draftFromRoutine,
   emptyRoutineDraft,
   RoutineEditor,
   RoutineListHeader,
   RoutineListRow,
-  routineNeedsOneShotArm,
+  routineChanges,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
 import { SpaceSearchResults } from "./SpaceSearch";
@@ -447,6 +461,11 @@ function voiceStatusRefreshTimeout(): Promise<never> {
   });
 }
 
+/** Another person who signs in on this page must not find somebody's unsent words. */
+function composerDraftKey(userId: string | undefined, threadKey: string | null | undefined) {
+  return `${userId}:${threadKey}`;
+}
+
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
   if (!userId) return null;
   return `ardurbot:collapsed-sidebar-sections:${userId}`;
@@ -498,6 +517,8 @@ export function ShellPage({
   botsRef.current = bots;
   const botOrderEpochRef = useRef(0);
   const pendingBotOrderRef = useRef<string[] | null>(null);
+  // The order the server has, to go back to when a new one could not be saved.
+  const savedBotOrderRef = useRef<string[]>([]);
   const savingBotOrderRef = useRef(false);
   const [botSections, setBotSections] = useState<BotSection[]>([]);
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -545,11 +566,24 @@ export function ShellPage({
   const snapshotRef = useRef<ThreadSnapshot | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const pendingAttachmentsRef = useRef(pendingAttachments);
-  pendingAttachmentsRef.current = pendingAttachments;
-  const [replyTarget, setReplyTarget] = useState<ThreadMessage | null>(null);
-  const [replyQuote, setReplyQuote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(sending);
+  pendingAttachmentsRef.current = pendingAttachments;
+  sendingRef.current = sending;
+  useEffect(() => {
+    unsent.any = () =>
+      composerDrafts.any() || pendingAttachmentsRef.current.length > 0 || sendingRef.current;
+    // The files go away with this page, the words do not.
+    return () => {
+      unsent.any = composerDrafts.any;
+    };
+  }, []);
+  /** The message that the unsent text of each chat answers. */
+  const [replies, setReplies] = useState<
+    Record<string, { message: ThreadMessage; quote: string | null }>
+  >({});
   const [sendError, setSendError] = useState<string | null>(null);
+  const [chatListError, setChatListError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [panel, setPanelUnchecked] = useState<Panel>(null);
@@ -853,8 +887,12 @@ export function ShellPage({
   const [booting, setBooting] = useState(false);
   const { takingControl, takeControl } = useTakeControl(bootComputer);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  /** The place in a chat whose earlier messages could not be loaded. */
+  const [olderFailed, setOlderFailed] = useState<{ threadId: string; before: number } | null>(null);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
+  const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
+  const hasBoard = useHasBoard(userId, bootstrapMe?.isDeploymentOwner);
   const modelSettings = useModelSettings(bootstrapMe?.spaceId, settingsOpen, Boolean(bootstrapMe));
   const [routineDraft, setRoutineDraft] = useState<RoutineDraftState>(emptyRoutineDraft());
   const [routineWebhookSecret, setRoutineWebhookSecret] = useState<string | null>(null);
@@ -901,7 +939,7 @@ export function ShellPage({
     };
   }, [computerOpen]);
   useEffect(() => {
-    if (!session.data?.user) return;
+    if (!userId) return;
     let cancelled = false;
     void rpc.messaging
       .status()
@@ -915,7 +953,7 @@ export function ShellPage({
     return () => {
       cancelled = true;
     };
-  }, [session.data?.user]);
+  }, [userId]);
   const [usage, setUsage] = useState<{
     inputTokens: number;
     outputTokens: number;
@@ -923,7 +961,20 @@ export function ShellPage({
     records?: number;
     runCount?: number;
   } | null>(null);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenu = useAccountMenu(
+    async () => {
+      const { error } = await authClient.signOut();
+      if (error) throw error;
+      clearSpaceSelection();
+      navigate("/");
+    },
+    () => {
+      // "/app" alone can open the bots, and the Board has the same path.
+      const { pathname, search } = window.location;
+      const dashboard = "/app?view=dashboard";
+      if (!["/app", dashboard].includes(pathname + search)) navigate(dashboard);
+    },
+  );
   const routineSavePending = useRef(false);
   const webhookSecretProvisionRef = useRef(new Map<string, Promise<string>>());
   const ensureWebhookSecret = (botId: string) =>
@@ -953,6 +1004,7 @@ export function ShellPage({
   );
   const initiallyScrolledThread = useRef<string | null>(null);
   const messageScroll = useRef<HTMLDivElement>(null);
+  const [transcriptSends, setTranscriptSends] = useState(0);
   const pinnedAroundRef = useRef<{
     botId?: string;
     groupId?: string;
@@ -1484,11 +1536,10 @@ export function ShellPage({
     )
       return;
     pinnedAroundRef.current = null;
-    const scrollElement = messageScroll.current;
-    const previousHeight = scrollElement?.scrollHeight ?? 0;
     const epoch = historyEpoch.current;
-    const before = snapshot.olderCursor;
+    const { olderCursor: before, threadId } = snapshot;
     setLoadingOlder(true);
+    setOlderFailed(null);
     try {
       const page = await rpc.threads.messages({
         ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
@@ -1501,11 +1552,17 @@ export function ShellPage({
       )
         return;
       expandedHistoryThread.current = page.threadId;
-      updateSnapshot((prev) => prependThreadMessagePage(prev, page));
-      window.requestAnimationFrame(() => {
-        const element = messageScroll.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-      });
+      const scrollElement = messageScroll.current;
+      const fromEnd = scrollElement ? scrollElement.scrollHeight - scrollElement.scrollTop : 0;
+      // Drawn at once, so that the place is set after the older messages are there, on every
+      // computer, and nobody sees the text jump.
+      flushSync(() => updateSnapshot((prev) => prependThreadMessagePage(prev, page)));
+      const element = messageScroll.current;
+      // Some browsers already moved the text themselves, so set the place instead of adding.
+      if (element) element.scrollTop = element.scrollHeight - fromEnd;
+    } catch (error) {
+      setOlderFailed({ threadId, before });
+      throw error;
     } finally {
       setLoadingOlder(false);
     }
@@ -1594,7 +1651,7 @@ export function ShellPage({
       .catch(() => {
         if (cancelled) return;
         setBootstrapMe(null);
-        void refreshBots(true);
+        refreshBots(true).catch(() => setFirstLoadFailed(true));
       });
     let refreshTimer: number | undefined;
     const refreshVisibleBots = () => {
@@ -1975,6 +2032,21 @@ export function ShellPage({
     },
     [bootstrapMe?.spaceId, navigate],
   );
+  const chatListFailed = useCallback(
+    (error: unknown) =>
+      setChatListError(runSettingsMessage(actionMessage(error, t`Could not save. Try again.`))),
+    [t],
+  );
+  const changeChatList = (
+    request: Promise<unknown>,
+    changed: () => unknown = () => refreshBots(),
+  ) => {
+    setChatListError(null);
+    // Only the change itself is reported. A list that could not be read again did not undo it.
+    void request.then(async () => {
+      await Promise.resolve(changed()).catch(() => undefined);
+    }, chatListFailed);
+  };
   const flushBotOrder = useCallback(async () => {
     if (savingBotOrderRef.current) return;
     savingBotOrderRef.current = true;
@@ -1984,10 +2056,20 @@ export function ShellPage({
         pendingBotOrderRef.current = null;
         try {
           await rpc.bots.reorder({ botIds });
-        } catch {
+          savedBotOrderRef.current = botIds;
+          setChatListError(null);
+        } catch (error) {
           // Keep a newer order queued during this failed save; only roll back
           // when nothing else is pending.
           if (pendingBotOrderRef.current === null) {
+            chatListFailed(error);
+            // Without a server the list cannot be read again, so go back first.
+            const place = new Map(savedBotOrderRef.current.map((id, index) => [id, index]));
+            setBots((list) =>
+              [...list].sort(
+                (a, b) => (place.get(a.id) ?? place.size) - (place.get(b.id) ?? place.size),
+              ),
+            );
             await refreshBots(false, true).catch(() => undefined);
           }
         }
@@ -1999,7 +2081,7 @@ export function ShellPage({
         void flushBotOrder();
       }
     }
-  }, [refreshBots]);
+  }, [chatListFailed, refreshBots]);
   const reorderRosterBot = useCallback(
     (sourceId: string, targetId: string, groupBotIds: string[]) => {
       if (!groupBotIds.includes(sourceId) || !groupBotIds.includes(targetId)) return;
@@ -2007,6 +2089,7 @@ export function ShellPage({
       const reordered = reorderBotTo(current, sourceId, targetId);
       if (reordered === current) return;
       const next = [...reordered];
+      if (!savingBotOrderRef.current) savedBotOrderRef.current = current.map((bot) => bot.id);
       botOrderEpochRef.current += 1;
       botsRef.current = next;
       setBots(next);
@@ -2149,6 +2232,17 @@ export function ShellPage({
     return "applied";
   }
 
+  // The routine panel copies a routine's data into local draft state at click time
+  // rather than deriving it from `active`, so it goes stale across a bot switch —
+  // without this, Save on bot B could silently update bot A's routine.
+  // It stands before the effects that open a routine: a bot can arrive together with its
+  // routines, and then those must have the last word.
+  useEffect(() => {
+    setEditingRoutine(null);
+    setDeleteRoutineTarget(null);
+    setPanel((current) => (current === "routine" ? null : current));
+  }, [active?.id]);
+
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
@@ -2230,14 +2324,25 @@ export function ShellPage({
     if (!initialBotsLoaded) return;
     publishDockWaitingCount(dockWaitingCount);
   }, [dockWaitingCount, initialBotsLoaded]);
-  const activeReplyTarget =
-    replyTarget && activeSnapshot?.messages.some((message) => message.id === replyTarget.id)
-      ? replyTarget
-      : null;
-  const activeReplyQuote = activeReplyTarget ? replyQuote : null;
-  const clearReply = useCallback(() => {
-    setReplyTarget(null);
-    setReplyQuote(null);
+  const activeDraftKey = composerDraftKey(userId, inGroup ? groupId : active?.id);
+  const keptReply = replies[activeDraftKey];
+  // A page around an old message lacks the newest messages, so it cannot say that one is gone.
+  const wholeSnapshot =
+    pinnedAroundRef.current?.threadId === activeSnapshot?.threadId ? null : activeSnapshot;
+  const activeReply = keptReply && canReplyTo(keptReply.message, wholeSnapshot) ? keptReply : null;
+  const storedReply = keptReply?.message ?? null;
+  const activeReplyTarget = activeReply?.message ?? null;
+  const activeReplyQuote = activeReply?.quote ?? null;
+  const replyTo = (message: ThreadMessage, quote: string | null) =>
+    setReplies((current) => ({ ...current, [activeDraftKey]: { message, quote } }));
+  const clearReply = useCallback((draftKey: string, sent?: ThreadMessage | null) => {
+    setReplies((current) => {
+      // Another reply may have been chosen while the message was sent.
+      if (!current[draftKey] || (sent !== undefined && current[draftKey].message.id !== sent?.id))
+        return current;
+      const { [draftKey]: _, ...others } = current;
+      return others;
+    });
   }, []);
   const currentRuns = activeThreadRuns(activeSnapshot);
   const answerableAskIds = useMemo(() => answerableAskMessageIds(activeSnapshot), [activeSnapshot]);
@@ -2269,7 +2374,10 @@ export function ShellPage({
     },
     [bots, transcriptMembers],
   );
-  const workingBots: GroupAvatarMember[] = workingRuns.map((run) => {
+  // A bot can have a second run waiting; it is still one bot.
+  const workingBotIds = [...new Set(workingRuns.map((run) => run.botId))];
+  const workingBots: (GroupAvatarMember & WorkingIndicatorBot)[] = workingBotIds.map((botId) => {
+    const run = activeMemberRun(workingRuns, botId)!;
     const bot = resolveTranscriptBot(run.botId);
     return {
       botId: run.botId,
@@ -2277,6 +2385,7 @@ export function ShellPage({
       name: bot?.name,
       status: run.status,
       retrying: run.providerRetryAt != null,
+      waitsForScreen: waitsForScreenRequest(run, currentRuns),
     };
   });
   const resolveTranscriptMemberName = useCallback(
@@ -2330,6 +2439,12 @@ export function ShellPage({
   );
   const botsForMentionsRef = useRef(bots);
   botsForMentionsRef.current = bots;
+  const [connectionChanges, setConnectionChanges] = useState(0);
+  useEffect(() => {
+    const changed = () => setConnectionChanges((count) => count + 1);
+    window.addEventListener("connections:changed", changed);
+    return () => window.removeEventListener("connections:changed", changed);
+  }, []);
 
   useEffect(() => {
     const bots = botsForMentionsRef.current;
@@ -2394,7 +2509,7 @@ export function ShellPage({
     return () => {
       cancelled = true;
     };
-  }, [initialBotsLoaded, mentionBotsKey]);
+  }, [initialBotsLoaded, mentionBotsKey, connectionChanges]);
 
   useLayoutEffect(() => {
     if (initialBotsLoaded) {
@@ -2516,12 +2631,6 @@ export function ShellPage({
     revokePendingAttachmentPreviews([attachment]);
     setPendingAttachments((current) => current.filter((item) => item.id !== attachment.id));
   }, []);
-  // Kept after a failed send, so sending the restored message again cannot store it twice or
-  // start its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<SendAttempt | null>(null);
-  const forgetFailedSend = useCallback((mentions: ComposerMention[]) => {
-    failedSend.current = forgetChangedSend(failedSend.current, mentions);
-  }, []);
   /** Resolves to false when the message was not sent, so the composer can put it back. */
   const sendMessage = useCallback(
     async (text: string, mentions: ComposerMention[] = []): Promise<boolean> => {
@@ -2550,11 +2659,11 @@ export function ShellPage({
         activeReplyTarget?.id,
         activeReplyQuote,
       ]);
-      const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+      const draftKey = composerDraftKey(userId, originThreadKey);
+      const failedBefore = composerDrafts.failedSend(draftKey);
+      const attempt = sendAttempt(failedBefore, sendKey, plan.routineIds);
       const { nonce: clientNonce, routineNonces } = attempt;
-      const keepFailedSend = () => {
-        failedSend.current = attempt;
-      };
+      const keepFailedSend = () => composerDrafts.setFailedSend(draftKey, attempt);
       setSending(true);
       setSendError(null);
       const dropDelayedSetup = () => {
@@ -2575,12 +2684,12 @@ export function ShellPage({
           );
         }
         if (!plan.shouldSend) {
-          failedSend.current = null;
+          composerDrafts.sent(draftKey, attempt, failedBefore);
           dropDelayedSetup();
-          clearReply();
+          clearReply(draftKey, storedReply);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
-            current.filter((attachment) => attachment.threadKey !== originThreadKey),
+            current.filter((attachment) => !attachments.includes(attachment)),
           );
           setAttachmentNotice(null);
           if (reroutedToGroup && groupTarget) {
@@ -2610,6 +2719,9 @@ export function ShellPage({
           );
           artifactIds.push(artifact.id);
         }
+        // An upload can end after the person has opened another chat, which must stay where it is.
+        if (groupTarget ? activeGroupId.current === groupTarget : activeBotId.current === botTarget)
+          setTranscriptSends((count) => count + 1);
         if (groupTarget) {
           const sent = await rpc.threads.send({
             groupId: groupTarget,
@@ -2647,12 +2759,12 @@ export function ShellPage({
             );
           }
         }
-        failedSend.current = null;
+        composerDrafts.sent(draftKey, attempt, failedBefore);
         dropDelayedSetup();
-        clearReply();
+        clearReply(draftKey, storedReply);
         revokePendingAttachmentPreviews(attachments);
         setPendingAttachments((current) =>
-          current.filter((attachment) => attachment.threadKey !== originThreadKey),
+          current.filter((attachment) => !attachments.includes(attachment)),
         );
         // Refresh sidebar status even when a bot→group reroute navigates away below.
         void refreshBots().catch(() => undefined);
@@ -2682,7 +2794,17 @@ export function ShellPage({
         setSending(false);
       }
     },
-    [activeReplyTarget?.id, activeReplyQuote, clearReply, navigate, pendingAttachments, sending, t],
+    [
+      activeReplyTarget?.id,
+      activeReplyQuote,
+      storedReply,
+      clearReply,
+      navigate,
+      pendingAttachments,
+      sending,
+      t,
+      userId,
+    ],
   );
   const followUpMessage = useCallback(async (text: string) => {
     const id = activeBotId.current;
@@ -3023,26 +3145,11 @@ export function ShellPage({
     }
   }, [panel]);
 
-  // The routine panel copies a routine's data into local draft state at click time
-  // rather than deriving it from `active`, so it goes stale across a bot switch —
-  // without this, Save on bot B could silently update bot A's routine.
   useEffect(() => {
-    setEditingRoutine(null);
-    setDeleteRoutineTarget(null);
-    setPanel((current) => (current === "routine" ? null : current));
-  }, [active?.id]);
-
-  useEffect(() => {
-    const threadKey = inGroup ? groupId : active?.id;
-    setPendingAttachments((current) => {
-      const stale = current.filter((attachment) => attachment.threadKey !== threadKey);
-      revokePendingAttachmentPreviews(stale);
-      return attachmentsForThread(current, threadKey);
-    });
-    clearReply();
     setAttachmentNotice(null);
     setSendError(null);
-  }, [active?.id, clearReply, groupId, inGroup]);
+    setChatListError(null);
+  }, [active?.id, groupId, inGroup]);
 
   useEffect(() => {
     if (!computerOpen) return;
@@ -3406,11 +3513,13 @@ export function ShellPage({
               >
                 +
               </PopoverTrigger>
-              {/* Unmount with the state change so the panel it opens never coexists with the menu. */}
+              {/* Unmount with the state change so the panel it opens never coexists with the menu.
+                  The width is set here because the picker loads later: a frame that grows after it
+                  was placed can reach past the edge of a phone. */}
               {createMenuOpen ? (
                 <PopoverContent
                   align="end"
-                  className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
+                  className="app-no-drag w-[min(320px,calc(100vw-2rem))] gap-0 overflow-hidden p-0 data-closed:animate-none"
                 >
                   <Suspense fallback={null}>
                     <BotCreatePicker
@@ -3470,6 +3579,15 @@ export function ShellPage({
             aria-keyshortcuts={shortcutAria("find")}
           />
         </InputGroup>
+        {chatListError ? (
+          <div
+            role="alert"
+            data-testid="chat-list-error"
+            className="px-5 pb-2 text-[13px] text-destructive"
+          >
+            {chatListError}
+          </div>
+        ) : null}
         <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
           {showSpaceSearch ? (
             <SpaceSearchResults
@@ -3710,7 +3828,7 @@ export function ShellPage({
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <span className="text-[11.5px] text-muted-foreground tabular-nums">
-                                  {formatRosterTime(item.chat.updatedAt)}
+                                  {formatRosterTime(chatListTime(item.chat))}
                                 </span>
                                 {item.chat.unread ? (
                                   <span
@@ -3783,7 +3901,9 @@ export function ShellPage({
                         variant="ghost"
                         size="xs"
                         onClick={() =>
-                          void rpc.bots.restore({ botId: bot.id }).then(() => refreshBots(true))
+                          changeChatList(rpc.bots.restore({ botId: bot.id }), () =>
+                            refreshBots(true),
+                          )
                         }
                       >
                         <Trans>Restore</Trans>
@@ -3815,9 +3935,9 @@ export function ShellPage({
                         variant="ghost"
                         size="xs"
                         onClick={() =>
-                          void rpc.groups
-                            .restore({ groupId: group.id })
-                            .then(() => refreshBots(true))
+                          changeChatList(rpc.groups.restore({ groupId: group.id }), () =>
+                            refreshBots(true),
+                          )
                         }
                       >
                         <Trans>Restore</Trans>
@@ -3843,48 +3963,50 @@ export function ShellPage({
         </div>
       </aside>
 
-      <button
-        type="button"
-        data-testid="bots-sidebar-edge"
-        aria-label={botsSidebarCollapsed ? t`Show bots` : t`Hide bots`}
-        aria-pressed={!botsSidebarCollapsed}
-        className={`absolute inset-y-0 z-50 hidden w-2 cursor-ew-resize touch-none border-0 bg-transparent p-0 md:block ${
-          botsSidebarCollapsed ? "start-0" : "start-[308px]"
-        }`}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          botsSidebarEdgeDragRef.current = {
-            startX: event.clientX,
-            mode: botsSidebarCollapsed ? "expand" : "collapse",
-          };
-        }}
-        onPointerMove={(event) => {
-          const drag = botsSidebarEdgeDragRef.current;
-          if (!drag) return;
-          const rtl =
-            typeof document !== "undefined" &&
-            document.documentElement.getAttribute("dir") === "rtl";
-          const delta = rtl ? drag.startX - event.clientX : event.clientX - drag.startX;
-          if (drag.mode === "expand" && delta >= BOTS_SIDEBAR_EDGE_DRAG_PX) {
+      {dashboard ? null : (
+        <button
+          type="button"
+          data-testid="bots-sidebar-edge"
+          aria-label={botsSidebarCollapsed ? t`Show bots` : t`Hide bots`}
+          aria-pressed={!botsSidebarCollapsed}
+          className={`absolute inset-y-0 z-50 hidden w-2 cursor-ew-resize touch-none border-0 bg-transparent p-0 md:block ${
+            botsSidebarCollapsed ? "start-0" : "start-[308px]"
+          }`}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            botsSidebarEdgeDragRef.current = {
+              startX: event.clientX,
+              mode: botsSidebarCollapsed ? "expand" : "collapse",
+            };
+          }}
+          onPointerMove={(event) => {
+            const drag = botsSidebarEdgeDragRef.current;
+            if (!drag) return;
+            const rtl =
+              typeof document !== "undefined" &&
+              document.documentElement.getAttribute("dir") === "rtl";
+            const delta = rtl ? drag.startX - event.clientX : event.clientX - drag.startX;
+            if (drag.mode === "expand" && delta >= BOTS_SIDEBAR_EDGE_DRAG_PX) {
+              botsSidebarEdgeDragRef.current = null;
+              setBotsSidebarCollapsedPref(false);
+            } else if (drag.mode === "collapse" && delta <= -BOTS_SIDEBAR_EDGE_DRAG_PX) {
+              botsSidebarEdgeDragRef.current = null;
+              setBotsSidebarCollapsedPref(true);
+            }
+          }}
+          onPointerUp={(event) => {
+            const drag = botsSidebarEdgeDragRef.current;
             botsSidebarEdgeDragRef.current = null;
-            setBotsSidebarCollapsedPref(false);
-          } else if (drag.mode === "collapse" && delta <= -BOTS_SIDEBAR_EDGE_DRAG_PX) {
+            if (!drag) return;
+            if (Math.abs(event.clientX - drag.startX) < BOTS_SIDEBAR_EDGE_DRAG_PX) {
+              setBotsSidebarCollapsedPref(!botsSidebarCollapsed);
+            }
+          }}
+          onPointerCancel={() => {
             botsSidebarEdgeDragRef.current = null;
-            setBotsSidebarCollapsedPref(true);
-          }
-        }}
-        onPointerUp={(event) => {
-          const drag = botsSidebarEdgeDragRef.current;
-          botsSidebarEdgeDragRef.current = null;
-          if (!drag) return;
-          if (Math.abs(event.clientX - drag.startX) < BOTS_SIDEBAR_EDGE_DRAG_PX) {
-            setBotsSidebarCollapsedPref(!botsSidebarCollapsed);
-          }
-        }}
-        onPointerCancel={() => {
-          botsSidebarEdgeDragRef.current = null;
-        }}
-      />
+          }}
+        />
+      )}
 
       <div
         className={`relative flex min-h-0 min-w-0 flex-1 ${workspaceShown && workspaceLayout.position === "bottom" && !workspaceOverlay ? "flex-col" : ""}`}
@@ -3895,22 +4017,16 @@ export function ShellPage({
             <DashboardPage
               scope={bootstrapMe ? `${userId}:${bootstrapMe.spaceId}` : ""}
               spaceId={bootstrapMe?.spaceId}
+              hasBoard={hasBoard}
               account={{
                 name: userName,
-                menuOpen: accountMenuOpen,
-                onMenuOpenChange: setAccountMenuOpen,
+                ...accountMenu,
                 onUsage: () => {
                   void rpc.usage
                     .summary()
                     .then(setUsage)
                     .catch(() => undefined);
                   openSettings("usage");
-                },
-                onSignOut: () => {
-                  void authClient.signOut().then(() => {
-                    clearSpaceSelection();
-                    navigate("/");
-                  });
                 },
               }}
               openSettings={(section) =>
@@ -3925,11 +4041,7 @@ export function ShellPage({
             inert={mobileSidebarOpen}
             className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
           >
-            <Suspense
-              fallback={
-                <div className="m-4 h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-              }
-            >
+            <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
                 key={bootstrapMe?.spaceId}
                 navigation={
@@ -4010,7 +4122,7 @@ export function ShellPage({
                   >
                     {inGroup
                       ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-                      : (active?.name ?? t`Select a bot`)}
+                      : (active?.name ?? (initialBotsLoaded ? t`Select a bot` : null))}
                   </span>
                 </span>
               </button>
@@ -4107,7 +4219,20 @@ export function ShellPage({
                 ) : null,
               )
             : null}
-          {!active && !activeGroup && initialBotsLoaded ? (
+          {firstLoadFailed && !initialBotsLoaded ? (
+            <div
+              role="alert"
+              className="grid flex-1 place-content-center justify-items-center gap-2"
+            >
+              <Trans>Could not load</Trans>
+              <Button
+                variant="secondary"
+                onClick={() => void refreshBots(true).catch(() => undefined)}
+              >
+                <Trans>Retry</Trans>
+              </Button>
+            </div>
+          ) : !active && !activeGroup && initialBotsLoaded ? (
             <div className="grid flex-1 place-items-center">
               <Button onClick={() => setPanel("create")}>
                 <Plus size={16} aria-hidden="true" />
@@ -4118,10 +4243,16 @@ export function ShellPage({
             <Transcript
               key={activeSnapshot?.threadId}
               scrollRef={messageScroll}
+              sends={transcriptSends}
               artifactTarget={transcriptArtifactTarget}
               messages={transcriptMessages}
               olderCursor={activeSnapshot?.olderCursor ?? null}
               loadingOlder={loadingOlder}
+              olderFailed={
+                olderFailed !== null &&
+                olderFailed.threadId === snapshot?.threadId &&
+                olderFailed.before === snapshot.olderCursor
+              }
               answerableAskIds={answerableAskIds}
               running={transcriptRunning}
               workingBots={workingBots}
@@ -4130,14 +4261,8 @@ export function ShellPage({
               onLoadOlder={loadOlder}
               onOpenBot={openBot}
               onAnswer={answerMessage}
-              onReply={(message) => {
-                setReplyTarget(message);
-                setReplyQuote(null);
-              }}
-              onQuote={(message, quote) => {
-                setReplyTarget(message);
-                setReplyQuote(quote);
-              }}
+              onReply={(message) => replyTo(message, null)}
+              onQuote={replyTo}
               onReact={reactToMessage}
               onJumpToMessage={jumpToReplyMessage}
               onOpenPeerMessages={(peer) => {
@@ -4163,7 +4288,8 @@ export function ShellPage({
           ) : null}
           {active || activeGroup ? (
             <Composer
-              key={inGroup ? `group:${groupId}` : `bot:${active?.id}`}
+              key={activeDraftKey}
+              draftKey={activeDraftKey}
               comparisonBotId={!inGroup && bots.length >= 2 ? active?.id : undefined}
               groupRecipients={
                 inGroup
@@ -4244,7 +4370,6 @@ export function ShellPage({
               onAttachmentPick={onAttachmentPick}
               onRemoveAttachment={removeAttachment}
               onSend={sendMessage}
-              onDraftChange={forgetFailedSend}
               onStop={stopRun}
               onVoice={
                 !inGroup && active
@@ -4260,7 +4385,7 @@ export function ShellPage({
               replyTarget={activeReplyTarget}
               replyQuote={activeReplyQuote}
               replyTargetName={replyTargetName}
-              onClearReply={clearReply}
+              onClearReply={() => clearReply(activeDraftKey)}
               mentionTargets={composerMentionTargets}
               skills={composerSkills(agentSkills, activeTaughtSkills, active?.id)}
               routines={activeRoutines}
@@ -4318,7 +4443,7 @@ export function ShellPage({
               className={
                 panel === "computer"
                   ? "flex h-full min-h-0 w-full flex-col overflow-hidden px-3 py-3"
-                  : "rk-scroll h-full min-w-0 w-full overflow-y-auto px-5 py-[17px]"
+                  : "rk-scroll h-full min-w-0 w-full overflow-y-auto px-5 py-[17px] has-[[data-save-bar]]:scroll-pb-24"
               }
             >
               {hasSharedPanelHeader(panel) && panel !== "computer" ? (
@@ -4561,14 +4686,7 @@ export function ShellPage({
                       () => undefined,
                     );
                   }}
-                  onRemove={async () => {
-                    await rpc.groups.remove({ groupId: activeGroup.id });
-                    const remainingGroups = groups.filter((group) => group.id !== activeGroup.id);
-                    setGroups(remainingGroups);
-                    setPanel(null);
-                    navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
-                    await refreshBots().catch(() => undefined);
-                  }}
+                  onRemove={() => setDeleteGroupTarget(activeGroup)}
                 />
               ) : null}
               {panel === "create" ? (
@@ -4595,17 +4713,23 @@ export function ShellPage({
                       navigate(`/app/g/${id}`);
                       setPanel("group-settings");
                     }}
-                    memoryProviderConfigured={memoryProviderConfig != null}
+                    memoryProviderConfigured={
+                      memoryProviderConfig != null && memoryProviderConfig.provider !== "builtin"
+                    }
                     onSkillsChange={setAgentSkills}
                     onSave={async ({ computerMode, ...patch }) => {
-                      if (computerMode !== active.computerMode) {
+                      if (computerMode && computerMode !== active.computerMode) {
                         await rpc.bots.setComputer({
                           botId: active.id,
                           mode: computerMode,
                         });
                       }
                       const updated = await rpc.bots.update({ botId: active.id, ...patch });
-                      await refreshBots();
+                      setBots((current) =>
+                        current.map((bot) => (bot.id === updated.id ? updated : bot)),
+                      );
+                      // It is saved, also when the list cannot be read again.
+                      await refreshBots().catch(() => undefined);
                       return updated;
                     }}
                     onExport={async () => {
@@ -4675,6 +4799,18 @@ export function ShellPage({
                   onEnsureWebhook={async () => {
                     await ensureWebhookSecret(active.id);
                   }}
+                  onRotateKey={async () => {
+                    const targetBotId = active.id;
+                    setRoutineError(null);
+                    try {
+                      await ensureWebhookSecret(targetBotId);
+                    } catch (error) {
+                      if (activeBotId.current === targetBotId)
+                        setRoutineError(
+                          errorMessage(error, t`Could not change this setting; try again.`),
+                        );
+                    }
+                  }}
                   onSave={async () => {
                     if (routineSavePending.current) return;
                     const targetBotId = active.id;
@@ -4704,11 +4840,11 @@ export function ShellPage({
                       const crons = routineDraft.schedules.map(cronFromPreset);
                       let saved: Routine;
                       if (targetRoutine) {
-                        const armOneShot = routineNeedsOneShotArm(targetRoutine, crons);
+                        const armOneShot = draftArmsOneShot(targetRoutine, routineDraft);
                         let runAt: string | undefined;
                         if (armOneShot) {
                           if (!routineDraft.runAtLocal) {
-                            setRoutineError(t`Add a run time for this one-shot.`);
+                            setRoutineError(t`Choose when this one-time routine runs.`);
                             return;
                           }
                           const parsed = new Date(routineDraft.runAtLocal);
@@ -4722,15 +4858,9 @@ export function ShellPage({
                           runAt = parsed.toISOString();
                         }
                         saved = await rpc.routines.update({
+                          ...routineChanges(targetRoutine, routineDraft),
                           routineId: targetRoutine.id,
-                          name: routineDraft.name || t`Routine`,
-                          prompt: routineDraft.prompt || t`Check in.`,
-                          crons,
-                          active: armOneShot ? true : routineDraft.active,
-                          webhookEnabled: routineDraft.webhookEnabled,
-                          githubEnabled: routineDraft.githubEnabled,
-                          messageProvider: routineDraft.messageProvider,
-                          ...(runAt ? { runAt } : {}),
+                          ...(armOneShot ? { active: true, runAt } : {}),
                         });
                       } else {
                         saved = await rpc.routines.create({
@@ -4824,27 +4954,27 @@ export function ShellPage({
                     groupId: contextGroup!.id,
                     pinned: !contextGroup!.pinned,
                   });
-              void request.then(() => refreshBots());
+              changeChatList(request);
             }}
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
               if (contextBot) {
-                const request = unread ? markBotUnread(contextBot.id) : markBotRead(contextBot.id);
-                void request.catch(() => undefined);
+                changeChatList(
+                  unread ? markBotUnread(contextBot.id) : markBotRead(contextBot.id),
+                  () => undefined,
+                );
               } else {
                 const request = unread
                   ? rpc.threads.markUnread({ groupId: contextGroup!.id })
                   : rpc.threads.markRead({ groupId: contextGroup!.id });
-                void request
-                  .then(() =>
-                    setGroups((current) =>
-                      current.map((group) =>
-                        group.id === contextGroup!.id ? { ...group, unread } : group,
-                      ),
+                changeChatList(request, () =>
+                  setGroups((current) =>
+                    current.map((group) =>
+                      group.id === contextGroup!.id ? { ...group, unread } : group,
                     ),
-                  )
-                  .catch(() => undefined);
+                  ),
+                );
               }
             }}
             onMoveToSection={(sectionId) => {
@@ -4853,7 +4983,7 @@ export function ShellPage({
               const request = contextBot
                 ? rpc.bots.update({ botId: contextBot.id, sectionId })
                 : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
+              changeChatList(request);
             }}
             onCreateSection={() => {
               setNewSectionTarget(
@@ -4887,31 +5017,19 @@ export function ShellPage({
             }
             onDuplicate={() => {
               setBotMenu(null);
+              let path = "";
               const request = contextBot
-                ? rpc.bots.duplicate({ botId: contextBot.id })
-                : rpc.groups.duplicate({ groupId: contextGroup!.id });
-              void request
-                .then(async (chat) => {
-                  await refreshBots();
-                  navigate(contextBot ? `/app/${chat.id}` : `/app/g/${chat.id}`);
-                })
-                .catch((error: unknown) => {
-                  const fallback = t`Could not save. Try again.`;
-                  const safe =
-                    error &&
-                    typeof error === "object" &&
-                    "message" in error &&
-                    typeof error.message === "string"
-                      ? {
-                          message: error.message,
-                          code:
-                            "code" in error && typeof error.code === "string"
-                              ? error.code
-                              : undefined,
-                        }
-                      : { message: fallback };
-                  setSendError(runSettingsMessage(rpcErrorMessage(safe, fallback)));
-                });
+                ? rpc.bots.duplicate({ botId: contextBot.id }).then(({ id }) => {
+                    path = `/app/${id}`;
+                  })
+                : rpc.groups.duplicate({ groupId: contextGroup!.id }).then(({ id }) => {
+                    path = `/app/g/${id}`;
+                  });
+              changeChatList(request, async () => {
+                // A copy that is not in the list yet would open another chat.
+                await refreshBots();
+                navigate(path);
+              });
             }}
             onClear={() => {
               setClearTarget(
@@ -4926,7 +5044,7 @@ export function ShellPage({
               const request = contextBot
                 ? rpc.bots.archive({ botId: contextBot.id })
                 : rpc.groups.archive({ groupId: contextGroup!.id });
-              void request.then(() => refreshBots(true));
+              changeChatList(request, () => refreshBots(true));
             }}
             onDelete={() => {
               if (contextBot) setDeleteTarget(contextBot);
@@ -4985,7 +5103,13 @@ export function ShellPage({
               bot={deleteTarget}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={async (deleteMemories) => {
-                await rpc.bots.remove({ botId: deleteTarget.id, deleteMemories });
+                // Another tab may have switched the space: there, "not found" would say nothing.
+                await deletedOrGone(
+                  rpc.bots.remove(
+                    { botId: deleteTarget.id, deleteMemories },
+                    { context: { spaceId: deleteTarget.spaceId } },
+                  ),
+                );
                 setDeleteTarget(null);
                 setPanel(null);
                 await refreshBots(true);
@@ -5001,10 +5125,19 @@ export function ShellPage({
               noun="group"
               onCancel={() => setDeleteGroupTarget(null)}
               onConfirm={async () => {
-                await rpc.groups.remove({ groupId: deleteGroupTarget.id });
+                await deletedOrGone(
+                  rpc.groups.remove(
+                    { groupId: deleteGroupTarget.id },
+                    { context: { spaceId: deleteGroupTarget.spaceId } },
+                  ),
+                );
+                const remainingGroups = groups.filter((group) => group.id !== deleteGroupTarget.id);
+                setGroups(remainingGroups);
                 setDeleteGroupTarget(null);
                 setPanel(null);
-                await refreshBots(true);
+                if (activeGroup?.id === deleteGroupTarget.id)
+                  navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
+                await refreshBots(true).catch(() => undefined);
               }}
             />
           </Suspense>
@@ -5222,7 +5355,10 @@ export function ShellPage({
               onCancel={() => setDeleteRoutineTarget(null)}
               onConfirm={async () => {
                 const target = deleteRoutineTarget;
-                await rpc.routines.remove({ routineId: target.id });
+                const spaceId = bots.find((bot) => bot.id === target.botId)?.spaceId;
+                await deletedOrGone(
+                  rpc.routines.remove({ routineId: target.id }, { context: { spaceId } }),
+                );
                 setDeleteRoutineTarget(null);
                 setEditingRoutine((current) => (current?.id === target.id ? null : current));
                 if (activeBotId.current !== target.botId) return;
@@ -5316,7 +5452,7 @@ export function ShellPage({
             transcribe={Boolean(voiceStatus?.transcribe)}
             snapshot={activeSnapshot}
             onSend={async (text) => {
-              failedSend.current = null;
+              composerDrafts.setFailedSend(composerDraftKey(userId, active.id), null);
               if (!(await sendMessage(text))) throw new Error(t`Could not send that`);
             }}
             onFollowUp={followUpMessage}
@@ -5463,10 +5599,10 @@ export function ShellPage({
             {terminalSurface.tabs}
             <div className="relative min-h-0 flex-1 bg-background">
               {terminalSurface.content ??
-                (computer?.capabilities?.graphical === false ? (
-                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
-                ) : computer?.runsOnHost === true ? (
+                (computer?.runsOnHost === true ? (
                   <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-sm text-muted-foreground" />
+                ) : computer?.capabilities?.graphical === false ? (
+                  <p className="p-4 text-muted-foreground">{t`Not available on this computer`}</p>
                 ) : computer?.state === "running" && embeddedScreenUrl ? (
                   <>
                     <iframe
@@ -5517,43 +5653,47 @@ export function ShellPage({
   );
 
   return (
-    <AvatarStyleProvider value={bootstrapMe?.avatarStyle ?? "robot"}>
-      <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-        <header className="app-drag relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
-          <WindowChrome navigation />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="app-no-drag"
-            aria-label={t`Search`}
-            aria-keyshortcuts={shortcutAria("find")}
-            onClick={() => setCommandPaletteState(true)}
-          >
-            <Search size={17} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="app-no-drag ms-auto shrink-0"
-            aria-label={t`Settings`}
-            aria-keyshortcuts={shortcutAria("settings")}
-            onClick={() => openSettings("general")}
-          >
-            <Settings size={17} />
-          </Button>
-        </header>
-        {shell}
-      </div>
-    </AvatarStyleProvider>
+    <ServerOwnerContext value={bootstrapMe?.isDeploymentOwner !== false}>
+      <AvatarStyleProvider value={bootstrapMe?.avatarStyle ?? "robot"}>
+        <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+          <header className="app-drag relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
+            <WindowChrome navigation />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="app-no-drag"
+              aria-label={t`Search`}
+              aria-keyshortcuts={shortcutAria("find")}
+              onClick={() => setCommandPaletteState(true)}
+            >
+              <Search size={17} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="app-no-drag ms-auto shrink-0"
+              aria-label={t`Settings`}
+              aria-keyshortcuts={shortcutAria("settings")}
+              onClick={() => openSettings("general")}
+            >
+              <Settings size={17} />
+            </Button>
+          </header>
+          {shell}
+        </div>
+      </AvatarStyleProvider>
+    </ServerOwnerContext>
   );
 }
 
 const Transcript = memo(function Transcript({
   scrollRef,
+  sends,
   artifactTarget,
   messages,
   olderCursor,
   loadingOlder,
+  olderFailed,
   answerableAskIds,
   running,
   workingBots,
@@ -5580,13 +5720,15 @@ const Transcript = memo(function Transcript({
   onOpenMcp,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
+  sends: number;
   artifactTarget: ArtifactTarget;
   messages: ThreadMessage[];
   olderCursor: number | null;
   loadingOlder: boolean;
+  olderFailed: boolean;
   answerableAskIds: ReadonlySet<string>;
   running: boolean;
-  workingBots: GroupAvatarMember[];
+  workingBots: (GroupAvatarMember & WorkingIndicatorBot)[];
   restarting: boolean;
   room: boolean;
   onLoadOlder: () => void | Promise<void>;
@@ -5616,8 +5758,10 @@ const Transcript = memo(function Transcript({
   const { t } = useLingui();
   const [atEnd, setAtEnd] = useState(true);
   const following = useRef(true);
+  const press = useRef<ReturnType<typeof transcriptPress> | null>(null);
   const autoScrolling = useRef(false);
   const lastScrollTop = useRef<number | null>(null);
+  const lastSize = useRef<string | null>(null);
   const autoScrollTimer = useRef<number | undefined>(undefined);
   const jumpButtonRef = useRef<HTMLButtonElement>(null);
   const messageById = useMemo(
@@ -5625,7 +5769,10 @@ const Transcript = memo(function Transcript({
     [messages],
   );
   const reactionView = useMemo(() => projectMessageReactions(messages), [messages]);
-  const indicatorBots = workingBotsWithoutVisibleActivity(workingBots, messages);
+  // The activity on screen belongs to the run that asks for the screen, not to the one behind it.
+  const indicatorBots = workingBots.every((bot) => bot.waitsForScreen)
+    ? workingBots
+    : workingBotsWithoutVisibleActivity(workingBots, messages);
   const workingLabel = workingIndicatorLabel(indicatorBots, { room });
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
@@ -5722,6 +5869,10 @@ const Transcript = memo(function Transcript({
     quoteOpen: quoteDraft !== null,
     following,
     snapToEnd,
+    scrollRef,
+    size: lastSize,
+    sends,
+    press,
   });
 
   useLayoutEffect(() => {
@@ -5732,19 +5883,21 @@ const Transcript = memo(function Transcript({
   }, [atEnd]);
 
   const loadOlder = useCallback(() => {
-    const wasFollowing = following.current;
-    // Prepend must not race the messages-driven snap-to-end follow path.
+    // The press on the button has already paused following.
+    const wasFollowing = following.current || press.current?.following === true;
+    // Prepend must not race the messages-driven snap-to-end follow path, nor may the end of this
+    // press start it again.
+    press.current = null;
     following.current = false;
     autoScrolling.current = false;
     const pending = onLoadOlder();
     if (!pending) return;
-    return Promise.resolve(pending).catch((error) => {
+    return Promise.resolve(pending).catch(() => {
       const element = scrollRef.current;
       if (wasFollowing && element && transcriptIsNearEnd(element)) {
         following.current = true;
         setAtEnd(true);
       }
-      throw error;
     });
   }, [onLoadOlder, scrollRef]);
 
@@ -5762,9 +5915,24 @@ const Transcript = memo(function Transcript({
         data-testid="transcript"
         data-chat-transcript
         onPointerDown={(event) => {
+          press.current = transcriptPress(event.currentTarget, following.current);
           lastScrollTop.current = event.currentTarget.scrollTop;
           autoScrolling.current = false;
           following.current = false;
+        }}
+        onPointerUp={() => {
+          const released = press.current;
+          if (released) released.released = true;
+          // After the click, so that whatever it opened is already there.
+          window.requestAnimationFrame(() => {
+            const element = scrollRef.current;
+            if (!element || !released || released !== press.current) return;
+            const selectedText = window.getSelection()?.isCollapsed === false;
+            if (!transcriptFollowsAfterPress(released, element, selectedText)) return;
+            following.current = true;
+            // The answer that arrived during the press is still below the edge.
+            if (released.grewMeanwhile) snapToEnd();
+          });
         }}
         onTouchStart={(event) => {
           lastScrollTop.current = event.currentTarget.scrollTop;
@@ -5773,6 +5941,8 @@ const Transcript = memo(function Transcript({
         }}
         onWheel={(event) => {
           if (event.deltaY < 0) {
+            // Moving up during a press is the reader's own wish, so its end follows nothing.
+            press.current = null;
             lastScrollTop.current = event.currentTarget.scrollTop;
             autoScrolling.current = false;
             following.current = false;
@@ -5784,6 +5954,9 @@ const Transcript = memo(function Transcript({
             event.currentTarget.scrollTop,
           );
           lastScrollTop.current = event.currentTarget.scrollTop;
+          const size = transcriptSize(event.currentTarget);
+          const resized = lastSize.current !== null && lastSize.current !== size;
+          lastSize.current = size;
           const nearEnd = transcriptIsNearEnd(event.currentTarget);
           setAtEnd(nearEnd);
           if (nearEnd) {
@@ -5792,7 +5965,10 @@ const Transcript = memo(function Transcript({
               autoScrolling.current = false;
               window.clearTimeout(autoScrollTimer.current);
             }
-          } else if (!autoScrolling.current) {
+          } else if (!autoScrolling.current && !scrolledDown && !resized) {
+            // Only a reader who moves up leaves the end. A panel that opens or a smaller window
+            // moves the text too, and the follow hook goes back to the end after that.
+            press.current = null;
             following.current = false;
           }
         }}
@@ -5803,10 +5979,16 @@ const Transcript = memo(function Transcript({
             type="button"
             disabled={loadingOlder}
             onClick={() => void loadOlder()}
-            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground/75 disabled:opacity-50"
+            className="self-center rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground/75 disabled:opacity-50"
           >
             {loadingOlder ? t`Loading…` : t`Load earlier messages`}
           </button>
+        ) : null}
+        {/* Below the button: the browser keeps the text in place, so a line above it is not seen. */}
+        {olderFailed ? (
+          <p role="alert" className="self-center text-[13px] text-destructive">
+            <Trans>Could not load earlier messages</Trans>
+          </p>
         ) : null}
         {reactionView.visibleMessages.map((message) => {
           // Tool-only and reasoning-only messages still show their compact work record.
@@ -5817,6 +5999,7 @@ const Transcript = memo(function Transcript({
             return null;
           const peerReceipt = isPeerReceiptBlocks(message.blocks);
           const coordination = coordinationBlock(message.blocks);
+          const inboundEvent = messageInboundEvent(message);
           const messageReactions = reactionView.reactions.get(message.id);
           return (
             <div
@@ -5824,12 +6007,12 @@ const Transcript = memo(function Transcript({
               data-message-id={message.id}
               data-message-bot-id={message.botId}
               className={cn(
-                peerReceipt || coordination
+                peerReceipt || coordination || inboundEvent
                   ? "relative py-0.5"
                   : "group/message relative hover:z-20",
               )}
             >
-              {!peerReceipt && !message.id.startsWith("progress:") ? (
+              {!peerReceipt && !inboundEvent && !message.id.startsWith("progress:") ? (
                 <time
                   dateTime={message.createdAt}
                   data-testid="message-hover-time"
@@ -5849,6 +6032,8 @@ const Transcript = memo(function Transcript({
                   block={coordination}
                   onOpenMemberSettings={onOpenMemberModelSettings}
                 />
+              ) : inboundEvent ? (
+                <EventLine event={inboundEvent} createdAt={message.createdAt} />
               ) : (
                 <div
                   className={
@@ -5955,7 +6140,11 @@ const Transcript = memo(function Transcript({
             <Trans>Updating — your bots will continue after the update</Trans>
           </p>
         ) : running && indicatorBots.length > 0 ? (
-          <ActiveBotGlyph bots={indicatorBots} label={workingLabel} />
+          <ActiveBotGlyph
+            bots={indicatorBots}
+            label={workingLabel}
+            waiting={waitingIndicatorLabel(indicatorBots, { room })}
+          />
         ) : null}
       </div>
       {quoteDraft ? (
@@ -6048,7 +6237,7 @@ const QuoteSelectionButton = memo(function QuoteSelectionButton({
       onClick={onQuote}
       style={placement ? { top: placement.top, left: placement.left } : { visibility: "hidden" }}
       className={cn(
-        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-muted",
+        "fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-md hover:bg-accent",
         placement?.above === false ? "translate-y-0" : "-translate-y-full",
       )}
     >
@@ -6087,7 +6276,7 @@ export const Composer = memo(function Composer({
   onAttachmentPick,
   onRemoveAttachment,
   onSend,
-  onDraftChange,
+  draftKey,
   onStop,
   onVoice,
   replyTarget,
@@ -6134,8 +6323,8 @@ export const Composer = memo(function Composer({
   onRemoveAttachment: (attachment: PendingAttachment) => void;
   /** Resolves to false when the message was not sent. */
   onSend: (text: string, mentions?: ComposerMention[]) => Promise<boolean>;
-  /** The person changed the message. Not called when an unsent one is put back. */
-  onDraftChange?: (mentions: ComposerMention[]) => void;
+  /** Where the unsent message of this chat is kept while another chat is open. */
+  draftKey: string;
   onStop: () => Promise<void>;
   onVoice?: () => void;
   replyTarget?: ThreadMessage | null;
@@ -6157,11 +6346,14 @@ export const Composer = memo(function Composer({
   ) => void | boolean | Promise<void> | Promise<boolean>;
 }) {
   const { t } = useLingui();
-  const [draft, setDraft] = useState("");
+  const [kept] = useState(() => composerDrafts.read(draftKey));
+  const [draft, setDraft] = useState(kept.text);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-  const [mentionHighlightIndex, setMentionHighlightIndex] = useState(0);
-  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(null);
-  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
+  // The entry itself and not its place, because the list is loaded again while it is open.
+  const [markedMention, setMarkedMention] = useState<string | null>(null);
+  const mentionPointer = useRef<{ x: number; y: number } | null>(null);
+  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(kept.skill);
+  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(kept.mentions);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const runErrorRef = useRef<HTMLDivElement>(null);
   const presentedRunErrorIdRef = useRef<string | null>(null);
@@ -6253,7 +6445,7 @@ export const Composer = memo(function Composer({
   function insertMention(mention: ComposerMention) {
     setDraft((current) => current.replace(/@([\w-]*)$/, ""));
     setMentionQuery(null);
-    setMentionHighlightIndex(0);
+    setMarkedMention(null);
     setSelectedMentions((current) =>
       current.some((selected) => mentionChipKey(selected) === mentionChipKey(mention))
         ? current
@@ -6308,46 +6500,50 @@ export const Composer = memo(function Composer({
   }, [mentionQuery, mentionTargets]);
 
   useEffect(() => {
-    setMentionHighlightIndex(0);
-  }, [mentionQuery, mentionOptions]);
+    setMarkedMention(null);
+    mentionPointer.current = null;
+    // The mark is on the first entry again, so the list must show it.
+    const list = document.getElementById(mentionListboxId);
+    if (list) list.scrollTop = 0;
+  }, [mentionQuery, mentionListboxId]);
 
-  const activeMentionIndex = clampMentionHighlightIndex(
-    mentionHighlightIndex,
-    mentionOptions.length,
+  const activeMentionIndex = Math.max(
+    0,
+    mentionOptions.findIndex((mention) => mentionChipKey(mention) === markedMention),
   );
   const mentionPickerOpen = mentionOptions.length > 0;
   const activeMentionOptionId = mentionPickerOpen
     ? `${mentionListboxId}-option-${activeMentionIndex}`
     : undefined;
 
-  const restoredDraft = useRef(false);
   useEffect(() => {
-    if (restoredDraft.current) restoredDraft.current = false;
-    else onDraftChange?.(selectedMentions);
-  }, [draft, selectedSkill, selectedMentions, onDraftChange]);
+    composerDrafts.save(draftKey, {
+      text: draft,
+      skill: selectedSkill,
+      mentions: selectedMentions,
+    });
+  }, [draft, selectedSkill, selectedMentions, draftKey]);
+  useEffect(
+    () =>
+      composerDrafts.follow(draftKey, (changed) => {
+        setDraft(changed.text);
+        setSelectedSkill(changed.skill);
+        setSelectedMentions(changed.mentions);
+      }),
+    [draftKey],
+  );
 
   async function send() {
     if (!canSend || sending || disabled) return;
     if (commands.submitCommand()) return;
     const text = serializeComposerPrompt(draft, selectedSkill, selectedMentions);
-    setDraft("");
-    setMentionQuery(null);
-    setMentionHighlightIndex(0);
-    commands.close();
-    setSelectedSkill(null);
     const mentions = selectedMentions;
-    setSelectedMentions([]);
-    if ((await onSend(text, mentions)) !== false) return;
-    // Put the unsent message back, ahead of anything typed since.
-    restoredDraft.current = true;
-    setDraft((current) => (current && draft ? `${draft}\n${current}` : draft || current));
-    setSelectedSkill((current) => current ?? selectedSkill);
-    setSelectedMentions((current) => [
-      ...mentions,
-      ...current.filter(
-        (mention) => !mentions.some((sent) => mentionChipKey(sent) === mentionChipKey(mention)),
-      ),
-    ]);
+    const putBack = composerDrafts.take(draftKey, { text: draft, skill: selectedSkill, mentions });
+    setMentionQuery(null);
+    setMarkedMention(null);
+    commands.close();
+    // The person may have opened another chat since; the message returns to its own.
+    if ((await onSend(text, mentions)) === false) putBack();
   }
 
   function handleDragEnter(event: DragEvent<HTMLFieldSetElement>) {
@@ -6541,7 +6737,7 @@ export const Composer = memo(function Composer({
           role="listbox"
           aria-label={t`Mentions`}
           data-testid="mention-picker"
-          className="mb-2 overflow-hidden rounded-[14px] border border-border bg-muted"
+          className="mb-2 max-h-[min(18rem,max(4rem,calc(100dvh-17rem)))] overflow-y-auto overscroll-contain rounded-[14px] border border-border bg-muted"
         >
           {mentionOptions.map((mention, index) => {
             const optionId = `${mentionListboxId}-option-${index}`;
@@ -6558,8 +6754,15 @@ export const Composer = memo(function Composer({
                 onClick={() => insertMention(mention)}
                 // Only a pointer that actually moves may take the keyboard highlight: a
                 // layout shift can open the picker under a parked cursor, and mouseenter
-                // would otherwise steal the highlight and complete the wrong mention.
-                onMouseMove={() => setMentionHighlightIndex(index)}
+                // would otherwise steal the highlight and complete the wrong mention. Safari
+                // also reports a move when the list scrolls under a resting pointer.
+                onMouseMove={(event) => {
+                  const last = mentionPointer.current;
+                  mentionPointer.current = { x: event.screenX, y: event.screenY };
+                  if (last && (last.x !== event.screenX || last.y !== event.screenY)) {
+                    setMarkedMention(mentionChipKey(mention));
+                  }
+                }}
                 className={`flex w-full items-start gap-3 px-4 py-2.5 text-start hover:bg-accent ${
                   highlighted ? "bg-accent" : ""
                 }`}
@@ -6740,13 +6943,17 @@ export const Composer = memo(function Composer({
               }
               if (action.type === "move") {
                 event.preventDefault();
-                setMentionHighlightIndex(action.index);
+                const mention = mentionOptions[action.index];
+                if (mention) setMarkedMention(mentionChipKey(mention));
+                document
+                  .getElementById(`${mentionListboxId}-option-${action.index}`)
+                  ?.scrollIntoView({ block: "nearest" });
                 return;
               }
               if (action.type === "dismiss") {
                 event.preventDefault();
                 setMentionQuery(null);
-                setMentionHighlightIndex(0);
+                setMarkedMention(null);
                 return;
               }
               if (action.type === "send") {
@@ -7433,6 +7640,7 @@ const MessageView = memo(function MessageView({
                 serverId={block.serverId}
                 transport={block.transport}
                 endpoint={block.endpoint}
+                command={block.command}
                 needsOAuth={block.needsOAuth}
                 onOpenMcp={onOpenMcp}
               />
@@ -7525,12 +7733,17 @@ const MessageView = memo(function MessageView({
           return (
             <div key={i} className="flex justify-start">
               <div className="flex flex-col gap-2 rounded-[20px] bg-muted px-5 py-4">
-                {block.lines.map((line) => (
-                  <div key={line.k} className="flex items-baseline gap-2.5 text-[15px]">
+                {block.lines.map((line, index) => (
+                  <div key={index} className="flex items-baseline gap-2.5 text-[15px]">
                     <span className="text-success">✓</span>
-                    <span className="font-semibold text-white">{line.k}</span>
-                    <span className="text-muted-foreground">→</span>
-                    <span>{line.v}</span>
+                    {/* The folders and connections picked for a message have no label. */}
+                    {line.k ? (
+                      <>
+                        <span className="font-semibold">{line.k}</span>
+                        <span className="text-muted-foreground">→</span>
+                      </>
+                    ) : null}
+                    <span className="min-w-0 break-words">{line.v}</span>
                   </div>
                 ))}
               </div>
@@ -7556,6 +7769,9 @@ const MessageView = memo(function MessageView({
           );
         }
         if (block.kind === "computer") {
+          // The stored state is the request itself. Whether it is still open is the run's to say.
+          const needsYou = block.state === "Needs you";
+          const closed = needsYou && !canAnswer;
           return (
             <div
               key={i}
@@ -7566,27 +7782,32 @@ const MessageView = memo(function MessageView({
                 <span className="text-[15px] font-medium text-foreground">
                   <Trans>Computer</Trans>
                 </span>
-                <span
-                  className={
-                    block.state === "Needs you"
-                      ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
-                      : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
-                  }
-                >
-                  {block.state}
-                </span>
+                {closed ? null : (
+                  <span
+                    className={
+                      needsYou
+                        ? "rounded-full bg-warning/15 px-[11px] py-1 text-[13px] text-warning"
+                        : "rounded-full bg-success/15 px-[11px] py-1 text-[13px] text-success"
+                    }
+                  >
+                    {needsYou ? t`Needs you` : block.state}
+                  </span>
+                )}
               </div>
-              <div className="my-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
+              <div className="mt-2.5 text-[14.5px] leading-[1.5] text-foreground/75">
                 <ChatMarkdown>{block.text}</ChatMarkdown>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                data-testid="computer-card-open"
-                onClick={() => onOpenComputer(message.botId)}
-              >
-                <Trans>Open</Trans>
-              </Button>
+              {closed ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-2.5"
+                  data-testid="computer-card-open"
+                  onClick={() => onOpenComputer(message.botId)}
+                >
+                  <Trans>Open</Trans>
+                </Button>
+              )}
             </div>
           );
         }
@@ -7600,7 +7821,8 @@ function DesktopKindEmptyState({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Trans>
-        This bot runs on this computer, not a Linux desktop. Shell and files use your home folder.
+        This bot works directly on the computer where Ardur runs, so it has no screen of its own to
+        show. Its work is under Files.
       </Trans>
     </div>
   );

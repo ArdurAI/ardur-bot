@@ -1,15 +1,26 @@
-import { HERMES_CONTEXT_LIMIT_MESSAGE } from "@ardurbot/contracts";
-import { rpcErrorMessage } from "@ardurbot/core";
-import { i18n } from "@lingui/core";
+import { refusedInput, rpcErrorMessage } from "@ardurbot/core";
+import { t } from "@lingui/core/macro";
 import { ORPCError } from "@orpc/client";
+import { hermesContextMessage } from "./hermes-refusal";
 
 /**
  * The server's own sentence when a request failed for a reason worth saying, or the given
  * fallback. Its code decides: an error the server did not map never shows its text.
  */
 export function actionMessage(error: unknown, fallback: string): string {
-  const message = error instanceof ORPCError ? rpcErrorMessage(error, fallback) : fallback;
-  return message === HERMES_CONTEXT_LIMIT_MESSAGE ? i18n._(HERMES_CONTEXT_LIMIT_MESSAGE) : message;
+  const limit = refusedInput(error)?.textLimit;
+  if (limit !== undefined) return t`A text is too long. The limit is ${limit} characters.`;
+  return error instanceof ORPCError
+    ? hermesContextMessage(rpcErrorMessage(error, fallback))
+    : fallback;
+}
+
+/** The server looked at the request and said no, so sending the same one again cannot help. */
+export function wasRefused(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    (error.code === "CONFLICT" || error.code === "PRECONDITION_FAILED")
+  );
 }
 
 /**
@@ -22,6 +33,8 @@ export function errorMessage(error: unknown, fallback: string): string {
     error instanceof ORPCError ||
     error instanceof TypeError ||
     !(error instanceof Error) ||
+    // A check of the input in the app itself, whose text is a list for programs.
+    refusedInput(error) ||
     // The client's own text when the connection drops in the middle of an answer.
     error.message.startsWith("Cannot parse response body")
   )

@@ -176,13 +176,23 @@ export default function VoiceSettings() {
   }
 
   async function chooseVoice(nextVoiceId: string) {
+    const previous = voiceId;
     setVoiceId(nextVoiceId);
     setPending("voice");
+    setError(null);
+    let saved = false;
     try {
       await rpc("voice/setVoice", { voiceId: nextVoiceId, provider: selected?.id });
+      saved = true;
       await load(selected?.id);
     } catch (err) {
-      setError(errorMessage(err, t("Could not save that voice")));
+      if (!saved) setVoiceId(previous);
+      setError(
+        errorMessage(
+          err,
+          saved ? t("Could not load voice settings") : t("Could not save that voice"),
+        ),
+      );
     } finally {
       setPending(null);
     }

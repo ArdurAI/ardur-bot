@@ -139,14 +139,14 @@ export async function resolveRunModelPin(input: {
       return runtimePinProblem(
         pin,
         "runtime-unavailable",
-        "The pinned runtime is unavailable — change the pin.",
+        "The chosen runtime is unavailable — change the model.",
       );
     const provider = nativeRuntimeProviders[pin.runtimeKind as keyof typeof nativeRuntimeProviders];
     if (pin.credentialId && pin.credentialId !== `native:${pin.runtimeKind}`)
       return runtimePinProblem(
         pin,
         "runtime-unavailable",
-        "Native runtimes use their own sign-in. Remove the pinned connection or change the runtime.",
+        "Native runtimes use their own sign-in. Remove the chosen connection or change the runtime.",
       );
     if (
       pin.provider !== provider ||
@@ -171,7 +171,7 @@ export async function resolveRunModelPin(input: {
       return runtimePinProblem(
         pin,
         "pin-effort-unsupported",
-        "The pinned effort is unavailable in this runtime.",
+        "The chosen thinking level is unavailable in this runtime.",
       );
     const space = await input.prisma.space.findUnique({ where: { id: input.scope.spaceId } });
     const problem = canBotRun({
@@ -218,7 +218,7 @@ export async function resolveRunModelPin(input: {
     return runtimePinProblem(
       pin,
       "pin-model-unknown",
-      "The pinned model is not available in this runtime.",
+      "The chosen model is not available in this runtime.",
     );
   const selected = selectConfiguredModel({ pin, credential });
   if (selected.kind === "problem") return selected;

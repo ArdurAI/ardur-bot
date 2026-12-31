@@ -23,7 +23,7 @@ import {
   HERMES_CONTEXT_LIMIT_MESSAGE,
   RuntimeProblemSchema,
 } from "@ardurbot/contracts";
-import type { ThreadHistory } from "@ardurbot/core";
+import type { SignInProblem, ThreadHistory } from "@ardurbot/core";
 import {
   aiConsentTarget,
   aiDataUsesForProcedure,
@@ -45,6 +45,7 @@ import {
   reduceRunContext,
   runFailureError,
   showsReplyText,
+  signInProblem,
   signupRequiresEmailVerification,
   takeLiveMessage,
   updateCloudAgentMessages,
@@ -87,7 +88,20 @@ function bumpSpaceSelectionGeneration(): void {
   spaceSelectionGeneration += 1;
 }
 
-function responseErrorMessage(body: unknown, fallback: string): string {
+const SIGN_IN_SENTENCES: Record<SignInProblem, string> = {
+  credentials: "The email or password is wrong.",
+  email: "This is not a valid email address.",
+  taken: "An account with this email already exists.",
+  "password-length": "The password needs 8 to 128 characters.",
+  password: "The current password is wrong.",
+  "reset-link": "This reset link is invalid or expired",
+  unconfirmed: "Open the link we emailed you to confirm your address.",
+  wait: "Too many tries. Wait a moment and try again.",
+};
+
+function authErrorMessage(response: Response, body: unknown, fallback: string): string {
+  const problem = signInProblem(response.status, body);
+  if (problem) return t(SIGN_IN_SENTENCES[problem]);
   return typeof body === "object" && body && "message" in body
     ? String((body as { message?: string }).message ?? fallback)
     : fallback;
@@ -417,7 +431,7 @@ async function authenticateWithEmail(
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, `Could not ${action.replace("-", " ")}`));
+    throw new Error(authErrorMessage(response, body, t("Could not continue")));
   }
   const token = tokenFromAuthResponse(response, body);
   if (action === "sign-up" && signupRequiresEmailVerification(body))
@@ -451,7 +465,7 @@ export async function passwordResetCapabilities(): Promise<PasswordResetCapabili
     { headers: { origin: "ardurbot://" } },
     { passwordReset: false, resetUrl: null },
   );
-  if (!response.ok) throw new Error("Could not load password recovery settings");
+  if (!response.ok) throw new Error(t("Could not load password recovery settings"));
   return body;
 }
 
@@ -465,10 +479,20 @@ export async function requestPasswordReset(email: string, redirectTo: string): P
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not send reset email")));
+  if (!response.ok)
+    throw new Error(authErrorMessage(response, body, t("Could not send reset email")));
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  replacingSession = true;
+  try {
+    await replacePassword(currentPassword, newPassword);
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function replacePassword(currentPassword: string, newPassword: string): Promise<void> {
   const { response, body } = await fetchMobileJson<unknown>(
     `${currentApiBase()}/api/auth/change-password`,
     {
@@ -482,7 +506,15 @@ export async function changePassword(currentPassword: string, newPassword: strin
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not change password")));
+  if (!response.ok)
+    throw new Error(authErrorMessage(response, body, t("Could not change password")));
+  // The server ended every sign-in, this one too, and answers with a new one.
+  const token = tokenFromAuthResponse(response, body);
+  if (!token) return;
+  await saveSessionToken(token);
+  await resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? "").catch(
+    () => undefined,
+  );
 }
 
 async function fetchMobileJson<T>(
@@ -491,7 +523,10 @@ async function fetchMobileJson<T>(
   invalidJsonFallback?: T,
 ): Promise<{ response: Response; body: T }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("Request timed out")), RPC_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(new Error(t("The server took too long to answer."))),
+    RPC_TIMEOUT_MS,
+  );
   try {
     const response = await withAbort(
       fetch(input, { ...init, signal: controller.signal }),
@@ -519,6 +554,15 @@ async function fetchMobileJson<T>(
 }
 
 export async function signOut() {
+  replacingSession = true;
+  try {
+    await endSession();
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function endSession() {
   if (await dispatchClient.loadHome()) {
     await dispatchClient.unpair();
     await clearSessionToken();
@@ -547,9 +591,11 @@ export async function signOut() {
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("Request timed out"));
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new Error(t("The server took too long to answer.")));
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error("Request timed out"));
+    const onAbort = () =>
+      reject(signal.reason ?? new Error(t("The server took too long to answer.")));
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (value) => {
@@ -565,6 +611,15 @@ function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export async function deleteAccount(password: string) {
+  replacingSession = true;
+  try {
+    await removeAccount(password);
+  } finally {
+    replacingSession = false;
+  }
+}
+
+async function removeAccount(password: string) {
   await rpc("notifications/unregisterPush").catch(() => undefined);
   const { response, body } = await fetchMobileJson<unknown>(
     `${currentApiBase()}/api/auth/delete-user`,
@@ -580,7 +635,7 @@ export async function deleteAccount(password: string) {
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, t("Could not delete account")));
+    throw new Error(authErrorMessage(response, body, t("Could not delete account")));
   }
   await clearSessionToken();
   await clearSpace();
@@ -588,6 +643,26 @@ export async function deleteAccount(password: string) {
 
 /** The message came from the server's own response body, not a client-side transport failure. */
 export { RpcServerError } from "./rpc-error";
+
+let onSessionEnded: (() => void) | undefined;
+let endedAuthorization: string | undefined;
+/** While somebody signs out or gets a new sign-in, a refusal of the old one is no news. */
+let replacingSession = false;
+/** Tells once when the server no longer accepts this device's sign-in. */
+export function watchSessionEnd(listener: () => void): () => void {
+  onSessionEnded = listener;
+  return () => {
+    if (onSessionEnded === listener) onSessionEnded = undefined;
+  };
+}
+async function reportSessionEnd(authorization: string | undefined) {
+  if (!authorization || replacingSession || endedAuthorization === authorization) return;
+  // A late answer to an earlier sign-in says nothing about the present one.
+  const current = (await authHeaders()).authorization;
+  if (current !== authorization || replacingSession || endedAuthorization === authorization) return;
+  endedAuthorization = authorization;
+  onSessionEnded?.();
+}
 
 export async function rpc<T>(
   proc: string,
@@ -626,7 +701,7 @@ export async function rpc<T>(
     options.timeoutMs === null
       ? undefined
       : setTimeout(
-          () => controller.abort(new Error("Request timed out")),
+          () => controller.abort(new Error(t("The server took too long to answer."))),
           options.timeoutMs ?? RPC_TIMEOUT_MS,
         );
   // Any other failure is a technical detail of the connection, never a sentence for people.
@@ -767,6 +842,22 @@ export async function rpc<T>(
         if (!selectedSpaceId()) await clearStaleSpaceSelection();
         throw throwRpcError();
       }
+      // A refusal of a request for one Space can be about that Space. Without one it is the sign-in.
+      if (res.status === 401) {
+        const { authorization } = requestHeaders;
+        if (!requestSpaceId) void reportSessionEnd(authorization);
+        else if (options.requestContext && authorization && endedAuthorization !== authorization)
+          void rpc(
+            "spaces/list",
+            {},
+            {
+              requestContext: {
+                apiBase: options.requestContext.apiBase,
+                headers: { authorization },
+              },
+            },
+          ).catch(() => undefined);
+      }
       throw throwRpcError();
     }
     return parsed.json as T;
@@ -831,6 +922,7 @@ export type MobileMessage = {
   botId?: string;
   replyToMessageId?: string;
   replyQuote?: string;
+  fromEvent?: true;
   createdAt?: string;
   blocks: MessageBlock[];
 };
@@ -1000,6 +1092,9 @@ export function blockText(
       if (block.kind === "child_bot") {
         return `${block.status === "archived" ? "Archived" : block.status === "deleted" ? "Deleted" : "Bot"} ${block.name ?? ""}`;
       }
+      // The folders and connections picked for a message have no label.
+      if (block.kind === "card")
+        return block.lines.map((line) => (line.k ? `${line.k}: ${line.v}` : line.v)).join("\n");
       if (block.kind === "chart") return `[chart: ${block.name ?? "chart"}]`;
       if (block.kind === "image") return `[image: ${block.name ?? "attachment"}]`;
       if (block.kind === "file") {
@@ -1010,6 +1105,19 @@ export function blockText(
           .map((step) => `${step.label}${step.count > 1 ? ` ×${step.count}` : ""}`)
           .join(" · ");
       }
+      // These need the web or desktop app. Say so: an empty message would hide that the bot waits.
+      if (block.kind === "mcp_approval")
+        return t(
+          "The bot proposed the tool server “{name}”. You can review it in this chat on your computer.",
+          { name: block.name },
+        );
+      if (block.kind === "skill_draft")
+        return block.status === "saved"
+          ? t("The skill “{name}” is saved.", { name: block.name })
+          : t(
+              "The skill “{name}” is ready to check. You can review it in this chat on your computer.",
+              { name: block.name },
+            );
       const text = ("text" in block ? block.text : "state" in block ? block.state : "") ?? "";
       return typeof text === "string"
         ? goalDisplayText(text, t("The goal reached owner review before this work started."))
@@ -1358,6 +1466,7 @@ export function applyMobileThreadEvent(
         ? String(event.payload.replyToMessageId)
         : undefined,
       replyQuote: event.payload?.replyQuote ? String(event.payload.replyQuote) : undefined,
+      ...(event.payload?.fromEvent === true ? { fromEvent: true as const } : {}),
     };
     const without = prev.messages.filter(
       (message) =>

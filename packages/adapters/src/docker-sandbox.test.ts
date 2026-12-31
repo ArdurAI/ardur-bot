@@ -512,7 +512,7 @@ describe("Docker sandbox stopped containers", () => {
   function supervisorWith(status: Response | (() => Response)) {
     const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith("/screen-mode")) {
+      if (url.endsWith("/screen-mode") || url.includes("/computers/computer/files")) {
         return Response.json(
           { error: "(HTTP code 409) container stopped/paused - container computer is not running" },
           { status: 400 },
@@ -583,6 +583,29 @@ describe("Docker sandbox stopped containers", () => {
     await expect(
       provider.connectScreen(computer, { view: "stream", interactive: false }, context),
     ).resolves.toMatchObject({ url: null });
+  });
+
+  it.each([
+    ["listing", (p: DockerSandboxProvider) => p.listFiles(computer, "", context)],
+    ["read", (p: DockerSandboxProvider) => p.readFile(computer, "a.md", context)],
+    [
+      "write",
+      (p: DockerSandboxProvider) =>
+        p.writeFile(computer, { path: "a.md", content: new Uint8Array() }, context),
+    ],
+  ])("reports a stopped container gone at a file %s, and only then", async (name, use) => {
+    const outcome = (running: boolean) => {
+      supervisorWith(() => Response.json({ id: "computer", running }));
+      return use(new DockerSandboxProvider("http://supervisor.test", "test-token")).then(
+        () => null,
+        (error: unknown) => error as Error,
+      );
+    };
+
+    expect(isSandboxGoneError(await outcome(false))).toBe(true);
+    const other = await outcome(true);
+    expect(isSandboxGoneError(other)).toBe(false);
+    expect(other?.message).toContain(`sandbox file ${name} failed: 400`);
   });
 
   it("propagates cancellation raised while checking the container", async () => {

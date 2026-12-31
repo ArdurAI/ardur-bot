@@ -8,17 +8,18 @@ import {
   runContinueJob,
   type SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import { computerSleepWorkspacePolicy } from "@ardurbot/contracts";
+import { computerRunsOnHost, computerSleepWorkspacePolicy } from "@ardurbot/contracts";
 import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import { expireComputerControl, hasActiveComputerControl } from "./computer-control.js";
 import { toComputerRef } from "./computer-lifecycle.js";
-import { checkpointComputerWorkspace } from "./computer-workspace.js";
+import { checkpointComputerWorkspace, worksInSavedHome } from "./computer-workspace.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
 
 export const DEFAULT_SANDBOX_IDLE_MS = 10 * 60 * 1000;
+const CLEANUP_LIMIT_MS = 20_000;
 const SLEEP_PUBLISH_RETRY_MS = [250, 1_000] as const;
 const BACKGROUND_WORK_IDLE_SENTINEL = "ardurbot-background-idle";
 // The launcher, cancel, and idle probe must share one directory. TMPDIR is not that
@@ -63,60 +64,65 @@ export function backgroundShellArgv(
   ];
 }
 
+/** End marked shell work. "$1" is the computer; with `oneRun`, "$2" limits it to that run. */
+const cancelMarkedWork = (oneRun: boolean) =>
+  [
+    'computerId="$1"',
+    ...(oneRun ? ['runId="$2"'] : []),
+    `[ -n "$computerId" ]${oneRun ? ' && [ -n "$runId" ]' : ""} || exit 0`,
+    ...backgroundMarkerDirectory,
+    `prefix="$marker_dir/ardurbot-background-$computerId-${oneRun ? "$runId-" : ""}"`,
+    // Match the timeout wrapper cmdline (still contains the launch tag after exec into the user command).
+    `pkill -TERM -f "ardurbot-background-launch $computerId ${oneRun ? "$runId " : ""}" 2>/dev/null || true`,
+    "if [ -d /proc ]; then",
+    "  for fd in /proc/[0-9]*/fd/*; do",
+    '    target="$(readlink "$fd" 2>/dev/null)" || continue',
+    '    case "$target" in',
+    '      "$prefix"*)',
+    '        pid="${fd#/proc/}"; pid="${pid%%/*}"',
+    '        if [ -n "$pid" ] && [ "$pid" -eq "$pid" ] 2>/dev/null; then',
+    // Never kill -PID (process group): sandbox work often shares the caller's PGID.
+    '          kill -TERM "$pid" 2>/dev/null || true',
+    "        fi",
+    "        ;;",
+    "    esac",
+    "  done",
+    'elif [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v lsof >/dev/null 2>&1; then',
+    '  for marker in "$prefix"*; do',
+    '    [ -e "$marker" ] || continue',
+    '    for pid in $(lsof -t -- "$marker" 2>/dev/null); do',
+    '      kill -TERM "$pid" 2>/dev/null || true',
+    "    done",
+    "  done",
+    "fi",
+    "sleep 0.2",
+    `pkill -KILL -f "ardurbot-background-launch $computerId ${oneRun ? "$runId " : ""}" 2>/dev/null || true`,
+    "if [ -d /proc ]; then",
+    "  for fd in /proc/[0-9]*/fd/*; do",
+    '    target="$(readlink "$fd" 2>/dev/null)" || continue',
+    '    case "$target" in',
+    '      "$prefix"*)',
+    '        pid="${fd#/proc/}"; pid="${pid%%/*}"',
+    '        if [ -n "$pid" ] && [ "$pid" -eq "$pid" ] 2>/dev/null; then',
+    '          kill -KILL "$pid" 2>/dev/null || true',
+    "        fi",
+    "        ;;",
+    "    esac",
+    "  done",
+    'elif [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v lsof >/dev/null 2>&1; then',
+    '  for marker in "$prefix"*; do',
+    '    [ -e "$marker" ] || continue',
+    '    for pid in $(lsof -t -- "$marker" 2>/dev/null); do',
+    '      kill -KILL "$pid" 2>/dev/null || true',
+    "    done",
+    "  done",
+    "fi",
+    'rm -f -- "$prefix"* 2>/dev/null || true',
+  ].join("\n");
+
 /** Terminate background shell wrappers for one cancelled run. Browser teardown stays screen-scoped. */
-export const CANCEL_COMPUTER_RUN_WORK = [
-  'computerId="$1"',
-  'runId="$2"',
-  '[ -n "$computerId" ] && [ -n "$runId" ] || exit 0',
-  ...backgroundMarkerDirectory,
-  'prefix="$marker_dir/ardurbot-background-$computerId-$runId-"',
-  // Match the timeout wrapper cmdline (still contains the launch tag after exec into the user command).
-  `pkill -TERM -f "ardurbot-background-launch $computerId $runId " 2>/dev/null || true`,
-  "if [ -d /proc ]; then",
-  "  for fd in /proc/[0-9]*/fd/*; do",
-  '    target="$(readlink "$fd" 2>/dev/null)" || continue',
-  '    case "$target" in',
-  '      "$prefix"*)',
-  '        pid="${fd#/proc/}"; pid="${pid%%/*}"',
-  '        if [ -n "$pid" ] && [ "$pid" -eq "$pid" ] 2>/dev/null; then',
-  // Never kill -PID (process group): sandbox work often shares the caller's PGID.
-  '          kill -TERM "$pid" 2>/dev/null || true',
-  "        fi",
-  "        ;;",
-  "    esac",
-  "  done",
-  'elif [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v lsof >/dev/null 2>&1; then',
-  '  for marker in "$prefix"*; do',
-  '    [ -e "$marker" ] || continue',
-  '    for pid in $(lsof -t -- "$marker" 2>/dev/null); do',
-  '      kill -TERM "$pid" 2>/dev/null || true',
-  "    done",
-  "  done",
-  "fi",
-  "sleep 0.2",
-  `pkill -KILL -f "ardurbot-background-launch $computerId $runId " 2>/dev/null || true`,
-  "if [ -d /proc ]; then",
-  "  for fd in /proc/[0-9]*/fd/*; do",
-  '    target="$(readlink "$fd" 2>/dev/null)" || continue',
-  '    case "$target" in',
-  '      "$prefix"*)',
-  '        pid="${fd#/proc/}"; pid="${pid%%/*}"',
-  '        if [ -n "$pid" ] && [ "$pid" -eq "$pid" ] 2>/dev/null; then',
-  '          kill -KILL "$pid" 2>/dev/null || true',
-  "        fi",
-  "        ;;",
-  "    esac",
-  "  done",
-  'elif [ "$(uname -s 2>/dev/null)" = "Darwin" ] && command -v lsof >/dev/null 2>&1; then',
-  '  for marker in "$prefix"*; do',
-  '    [ -e "$marker" ] || continue',
-  '    for pid in $(lsof -t -- "$marker" 2>/dev/null); do',
-  '      kill -KILL "$pid" 2>/dev/null || true',
-  "    done",
-  "  done",
-  "fi",
-  'rm -f -- "$prefix"* 2>/dev/null || true',
-].join("\n");
+export const CANCEL_COMPUTER_RUN_WORK = cancelMarkedWork(true);
+export const CANCEL_COMPUTER_WORK = cancelMarkedWork(false);
 
 /**
  * Kill the primary browser session without matching chromium-screen-* profiles.
@@ -158,6 +164,25 @@ export function cancelComputerRunWorkArgv(computerId: string, runId: string): st
   return ["bash", "-c", CANCEL_COMPUTER_RUN_WORK, "ardurbot-cancel-run-work", computerId, runId];
 }
 
+/**
+ * End every program that commands left running on a person's own computer. There, stopping the bot's
+ * computer ends no machine, and the process that stops it may not be the one that ran the command.
+ */
+export async function endHostComputerWork(
+  sandbox: Pick<SandboxProvider, "execute">,
+  computer: ComputerRef,
+  computerId: string,
+  context: AdapterContext,
+): Promise<void> {
+  if (!computerId || !computerRunsOnHost(computer)) return;
+  await runCleanup(
+    sandbox,
+    computer,
+    ["bash", "-c", CANCEL_COMPUTER_WORK, "ardurbot-cancel-computer-work", computerId],
+    context,
+  );
+}
+
 export async function cancelComputerRunWork(
   sandbox: Pick<SandboxProvider, "execute">,
   computer: ComputerRef,
@@ -166,17 +191,40 @@ export async function cancelComputerRunWork(
   context: AdapterContext,
 ): Promise<void> {
   if (!computerId || !runId) return;
-  try {
+  await runCleanup(sandbox, computer, cancelComputerRunWorkArgv(computerId, runId), context);
+}
+
+async function runCleanup(
+  sandbox: Pick<SandboxProvider, "execute">,
+  computer: ComputerRef,
+  argv: string[],
+  context: AdapterContext,
+): Promise<void> {
+  // The limit below is only a request to the computer. One that never answers must not hold up the
+  // person's Stop, so the wait ends here as well.
+  const limit = new AbortController();
+  const work = (async () => {
     for await (const _event of sandbox.execute(
       computer,
-      { argv: cancelComputerRunWorkArgv(computerId, runId), timeoutMs: 15_000 },
-      context,
+      { argv, timeoutMs: 15_000 },
+      { ...context, signal: AbortSignal.any([context.signal, limit.signal]) },
     )) {
       // Drain so providers can finish the exec session.
     }
-  } catch {
-    // Best effort after the run is already cancelled.
-  }
+  })();
+  // Best effort after the run is already cancelled.
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      limit.abort();
+      resolve();
+    }, CLEANUP_LIMIT_MS);
+    void work
+      .catch(() => undefined)
+      .then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+  });
 }
 
 export const BACKGROUND_WORK_PROBE = [
@@ -336,7 +384,8 @@ async function performIdleSleep(
     botId: computer.controlBotId ?? undefined,
     signal: abort.signal,
   };
-  if (await hasActiveBackgroundWork(deps.sandbox, ref, ctx, computerId)) {
+  const work = await backgroundWork(deps.sandbox, ref, ctx, computerId);
+  if (work === "active") {
     await keepComputerAlive(deps.sandbox, ref, ctx);
     await scheduleComputerSleep(deps, computerId);
     return;
@@ -367,7 +416,11 @@ async function performIdleSleep(
   };
 
   try {
-    if (computerSleepWorkspacePolicy(computer) === "checkpoint") {
+    // Nothing can be copied out of a stopped computer; its files wait in it for the next start.
+    if (
+      computerSleepWorkspacePolicy(computer) === "checkpoint" &&
+      (work !== "stopped" || worksInSavedHome(deps.home, ref))
+    ) {
       try {
         // Long saves must not look abandoned to a new run after the lifecycle TTL.
         // Renew only our stamp, then settle renewal before writing the revision.
@@ -407,7 +460,12 @@ async function performIdleSleep(
             computer.homeKey,
             ref,
             ctx,
-          );
+          ).catch((error: unknown) => {
+            // Its files are in the home already. A full disk must not keep it "running".
+            if (work !== "stopped") throw error;
+            getLogger().error(`computer ${computerId} home was not marked as saved`, error);
+            return computer.homeRevision;
+          });
         } finally {
           clearInterval(heartbeat);
           await renewal;
@@ -436,14 +494,15 @@ async function performIdleSleep(
       }
     }
 
-    const [current, activeAfterCheckpoint, backgroundAfterCheckpoint] = await Promise.all([
+    const [current, activeAfterCheckpoint, workAfterCheckpoint] = await Promise.all([
       deps.prisma.computer.findUnique({
         where: { id: computerId },
         select: { state: true, providerRef: true, updatedAt: true },
       }),
       findActiveRun(deps.prisma, computerId, activeStatuses),
-      hasActiveBackgroundWork(deps.sandbox, ref, ctx, computerId),
+      backgroundWork(deps.sandbox, ref, ctx, computerId),
     ]);
+    const backgroundAfterCheckpoint = workAfterCheckpoint === "active";
     if (activeAfterCheckpoint || backgroundAfterCheckpoint) {
       const resumed = await deps.prisma.computer.updateMany({
         where: suspensionClaim,
@@ -537,6 +596,7 @@ function loadComputer(prisma: PrismaClient, computerId: string) {
     select: {
       id: true,
       homeKey: true,
+      homeRevision: true,
       providerRef: true,
       kind: true,
       connectionId: true,
@@ -565,23 +625,31 @@ function findActiveRun(prisma: PrismaClient, computerId: string, statuses: reado
   });
 }
 
-async function hasActiveBackgroundWork(
+async function backgroundWork(
+  sandbox: SandboxProvider,
+  computer: ReturnType<typeof toComputerRef>,
+  context: AdapterContext,
+  computerId: string,
+): Promise<"active" | "idle" | "stopped"> {
+  if (await probedIdle(sandbox, computer, context, computerId)) return "idle";
+  // A computer that was stopped from outside cannot answer the probe, and nothing works in it.
+  // Without this it would count as running until the next message.
+  const owner = await owningSandbox(sandbox, computer, context);
+  return (await owner.isRunning?.(computer, context)) === false ? "stopped" : "active";
+}
+
+/** Only an explicit idle answer permits suspension; unsupported or failed probes retry. */
+async function probedIdle(
   sandbox: SandboxProvider,
   computer: ReturnType<typeof toComputerRef>,
   context: AdapterContext,
   computerId: string,
 ): Promise<boolean> {
-  if (sandbox.inspectBackgroundWork) {
-    try {
-      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) !== "idle";
-    } catch (error) {
-      if (error instanceof MissingComputerProviderError) throw error;
-      return true;
-    }
-  }
   let exitCode: number | undefined;
   let stdout = "";
   try {
+    if (sandbox.inspectBackgroundWork)
+      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) === "idle";
     for await (const event of sandbox.execute(
       computer,
       {
@@ -595,8 +663,7 @@ async function hasActiveBackgroundWork(
     }
   } catch (error) {
     if (error instanceof MissingComputerProviderError) throw error;
-    return true;
+    return false;
   }
-  // Only the probe's explicit idle result permits suspension; unsupported or failed probes retry.
-  return exitCode !== 1 || stdout.trim() !== BACKGROUND_WORK_IDLE_SENTINEL;
+  return exitCode === 1 && stdout.trim() === BACKGROUND_WORK_IDLE_SENTINEL;
 }

@@ -575,8 +575,11 @@ export interface AgentRunRequest {
   restartState?: unknown;
   /** Calls already spent by this run, including an interrupted intent. */
   priorToolCalls?: number;
-  /** Await durable progress at a model/tool boundary; true asks the runtime to stop. */
-  saveCheckpoint?: (state: unknown, usage?: AgentUsage[]) => Promise<boolean>;
+  /**
+   * Await durable progress at a model/tool boundary; true asks the runtime to stop.
+   * `answered` says that the model asked for no tool, so its answer needs no later step.
+   */
+  saveCheckpoint?: (state: unknown, usage?: AgentUsage[], answered?: boolean) => Promise<boolean>;
   script?: ScriptedTurn[];
   /**
    * FYI bot-message wakes and scheduled routines may finish with no text.

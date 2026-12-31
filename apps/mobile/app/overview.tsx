@@ -5,7 +5,7 @@ import type { OverviewNow } from "@ardurbot/core";
 import { activeDelegations, TEAM_REFRESH_MS } from "@ardurbot/core";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import { rpc } from "../lib/api";
 import { filingDestination } from "../lib/filing-destination";
+import { hasBoard } from "../lib/has-board";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { loadOverviewConnections, loadOverviewNow, loadOverviewUsage } from "../lib/overview";
@@ -46,22 +47,34 @@ export default function OverviewScreen() {
   const tokens = useMobileTokens();
   const params = useLocalSearchParams<{ view?: string }>();
   const router = useRouter();
-  const board = params.view === "board";
+  const [boards, setBoards] = useState<boolean>();
+  useEffect(() => {
+    let active = true;
+    void hasBoard().then((value) => {
+      if (active) setBoards(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const board = params.view === "board" && boards !== false;
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background }}>
       <Stack.Screen options={{ title: board ? t("Board") : t("Dashboard") }} />
-      <View style={{ flexDirection: "row", paddingHorizontal: 16 }}>
-        <Button
-          title={t("Overview")}
-          disabled={!board}
-          onPress={() => router.setParams({ view: "overview", item: "" })}
-        />
-        <Button
-          title={t("Board")}
-          disabled={board}
-          onPress={() => router.setParams({ view: "board" })}
-        />
-      </View>
+      {boards ? (
+        <View style={{ flexDirection: "row", paddingHorizontal: 16 }}>
+          <Button
+            title={t("Overview")}
+            disabled={!board}
+            onPress={() => router.setParams({ view: "overview", item: "" })}
+          />
+          <Button
+            title={t("Board")}
+            disabled={board}
+            onPress={() => router.setParams({ view: "board" })}
+          />
+        </View>
+      ) : null}
       {board ? (
         <Suspense fallback={<ActivityIndicator />}>
           <MobileBoard />
@@ -71,56 +84,58 @@ export default function OverviewScreen() {
           <OverviewPanel title={t("Now")} load={loadOverviewNow}>
             {(data) => <Now data={data} />}
           </OverviewPanel>
-          <OverviewPanel title={t("Work")} load={loadWork}>
-            {(data) => (
-              <View style={styles.lines}>
-                <Line>
-                  {t("Ready")}: {data.ready} · {t("In progress")}: {data.inProgress} ·{" "}
-                  {t("Blocked")}: {data.blocked}
-                </Line>
-                {data.items.map((item) => (
-                  <View key={item.id}>
-                    <Button
-                      title={item.title}
-                      onPress={() =>
-                        router.setParams({
-                          view: "board",
-                          workspace: data.workspace?.id,
-                          item: item.id,
-                        })
-                      }
-                    />
-                    {item.filedBy ? (
-                      <Pressable
-                        accessibilityRole="link"
-                        onPress={() => {
-                          if (item.filedBy) router.push(filingDestination(item.filedBy));
-                        }}
-                      >
-                        <Text style={{ color: tokens.foreground }}>
-                          {t("Filed by {name}", { name: item.filedBy.botName })}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                ))}
-                {data.filingOutcomes.map((row) => (
-                  <Line key={row.botId}>
-                    {t(
-                      "{name} filed {filed}: {done} done, {open} open, {closed} closed, {other} closed without being completed.",
-                      row,
-                    )}
+          {boards ? (
+            <OverviewPanel title={t("Work")} load={loadWork}>
+              {(data) => (
+                <View style={styles.lines}>
+                  <Line>
+                    {t("Ready")}: {data.ready} · {t("In progress")}: {data.inProgress} ·{" "}
+                    {t("Blocked")}: {data.blocked}
                   </Line>
-                ))}
-                {!data.workspace ? (
-                  <Button
-                    title={t("Set up a board")}
-                    onPress={() => router.push("/boards-settings")}
-                  />
-                ) : null}
-              </View>
-            )}
-          </OverviewPanel>
+                  {data.items.map((item) => (
+                    <View key={item.id}>
+                      <Button
+                        title={item.title}
+                        onPress={() =>
+                          router.setParams({
+                            view: "board",
+                            workspace: data.workspace?.id,
+                            item: item.id,
+                          })
+                        }
+                      />
+                      {item.filedBy ? (
+                        <Pressable
+                          accessibilityRole="link"
+                          onPress={() => {
+                            if (item.filedBy) router.push(filingDestination(item.filedBy));
+                          }}
+                        >
+                          <Text style={{ color: tokens.foreground }}>
+                            {t("Filed by {name}", { name: item.filedBy.botName })}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ))}
+                  {data.filingOutcomes.map((row) => (
+                    <Line key={row.botId}>
+                      {t(
+                        "{name} filed {filed}: {done} done, {open} open, {closed} closed, {other} closed without being completed.",
+                        row,
+                      )}
+                    </Line>
+                  ))}
+                  {!data.workspace ? (
+                    <Button
+                      title={t("Set up a board")}
+                      onPress={() => router.push("/boards-settings")}
+                    />
+                  ) : null}
+                </View>
+              )}
+            </OverviewPanel>
+          ) : null}
           <Button title={t("Team")} onPress={() => router.push("/team")} />
           <OverviewPanel title={t("Connections")} load={loadOverviewConnections}>
             {(data) => <Connections data={data} />}

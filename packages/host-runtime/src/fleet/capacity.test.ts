@@ -1,6 +1,12 @@
 import { unknownCapacity } from "@ardurbot/contracts/fleet";
 import { expect, it, vi } from "vitest";
-import { cachedCapacity, dockerCapacity, hostCapacity, parseLinuxCapacity } from "./capacity.js";
+import {
+  cachedCapacity,
+  dockerCapacity,
+  hostCapacity,
+  parseLinuxCapacity,
+  parseMacMemory,
+} from "./capacity.js";
 
 it("parses Linux measurements and leaves missing MemAvailable unknown", () => {
   const output =
@@ -20,6 +26,19 @@ it("parses Linux measurements and leaves missing MemAvailable unknown", () => {
     memoryFree: null,
     source: "docker",
   });
+});
+it("counts the memory a Mac takes back when a program needs it", () => {
+  const output = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                    15150.
+Pages active:                                 840296.
+Pages inactive:                               846314.
+Pages speculative:                               318.
+Pages wired down:                             273152.
+Pages purgeable:                               29053.
+`;
+  expect(parseMacMemory(output)).toBe((15150 + 846314 + 318) * 16384);
+  expect(parseMacMemory(output.replace("Pages inactive", "Pages idle"))).toBeNull();
+  expect(parseMacMemory("")).toBeNull();
 });
 it("coalesces probes for 30 seconds and bounds failures", async () => {
   let time = 0;

@@ -285,7 +285,14 @@ export function createBoard(deps: RouterDeps) {
         await provider.update(item.id, { assignee: `bot:${bot.name}`, status: "in_progress" });
         try {
           const result = await sendThreadMessage(deps, actor, target, {
-            text: `${item.title}\n\n${item.description}\n\nAcceptance criteria:\n${item.acceptanceCriteria}\n\nBoard item: ${item.id}`,
+            text: [
+              item.title,
+              item.description,
+              item.acceptanceCriteria.trim() && `Acceptance criteria:\n${item.acceptanceCriteria}`,
+              `Board item: ${item.id}`,
+            ]
+              .filter((part) => part.trim())
+              .join("\n\n"),
             clientNonce: nonce,
             board: {
               workspaceId: input.workspaceId,

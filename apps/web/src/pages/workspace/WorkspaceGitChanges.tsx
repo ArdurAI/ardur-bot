@@ -1,7 +1,8 @@
 import type { GitStatusEntry, WorkspaceContext } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 
 const Diff = lazy(() => import("../ide/diff"));
@@ -165,7 +166,7 @@ export function WorkspaceGitChanges({
                   <button
                     key={`${label}:${entry.path}`}
                     type="button"
-                    className="block w-full truncate px-2 py-1 text-left font-mono text-xs hover:bg-muted"
+                    className="block w-full truncate px-2 py-1 text-left font-mono text-xs hover:bg-accent"
                     onClick={() => void open(entry.path)}
                   >
                     {entry.path}

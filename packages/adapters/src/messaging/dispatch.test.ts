@@ -102,7 +102,14 @@ function fixture() {
       ]),
       update: vi.fn(),
     },
-    externalEffect: { findUnique: vi.fn(async () => ({ id: "effect", request: {} })) },
+    externalEffect: {
+      findUnique: vi.fn(
+        async (): Promise<{ id: string; status?: string; request: object } | null> => ({
+          id: "effect",
+          request: {},
+        }),
+      ),
+    },
     run: {
       findMany: vi.fn(async (): Promise<{ id: string }[]> => []),
       findUnique: vi.fn(async () => ({
@@ -110,6 +117,8 @@ function fixture() {
         status: "waiting_input",
         spaceId: "space",
         threadId: "thread",
+        readPrivate: false,
+        thread: { externalConversationId: null as string | null },
       })),
     },
     message: {
@@ -120,7 +129,7 @@ function fixture() {
       findFirst: vi.fn(async () => ({ id: "grant", scopes: ["approve", "ordinary"] })),
     },
     dispatchSummary: {
-      findUnique: vi.fn(async () => null as { state: string; messageId: string } | null),
+      findUnique: vi.fn(async () => null as { state: string; messageId: string | null } | null),
     },
     deviceAuditEvent: { create: vi.fn() },
   };
@@ -251,6 +260,8 @@ describe("chat Dispatch actions", () => {
       status: "running",
       spaceId: "space",
       threadId: "thread",
+      readPrivate: false,
+      thread: { externalConversationId: null },
     });
     await f.dispatch.notifications(installation);
     await f.dispatch.notifications(installation);
@@ -296,3 +307,30 @@ describe("space Dispatch switch", () => {
     );
   });
 });
+
+it.each([
+  { state: "done", status: "approved", posted: "Tea at five." },
+  { state: "done", status: "denied", posted: "The answer is in Ardur." },
+  { state: "failed", status: "denied", posted: "This task could not finish. Review it at home." },
+])(
+  "posts what the owner decided about an answer without a final message: $state, $status",
+  async (row) => {
+    const f = fixture();
+    f.tx.dispatchSummary.findUnique.mockResolvedValue({ state: row.state, messageId: null });
+    f.tx.run.findUnique.mockResolvedValue({
+      id: "run",
+      status: "completed",
+      spaceId: "space",
+      threadId: "thread",
+      readPrivate: true,
+      thread: { externalConversationId: "conversation" },
+    });
+    f.tx.externalEffect.findUnique.mockResolvedValue({
+      id: "effect",
+      status: row.status,
+      request: { message: "Tea at five." },
+    });
+    await f.dispatch.notifications(installation);
+    expect(calls.enqueue.mock.calls[0]?.[1].card.text).toBe(row.posted);
+  },
+);

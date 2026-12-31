@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { FiledBy } from "./FiledBy";
 
-const ROW_HEIGHT = 104;
+/** Room for two lines of title, the code and who filed it. */
+const ROW_HEIGHT = 120;
 export function BoardColumns({
   snapshot,
   onOpen,
@@ -114,7 +115,7 @@ function Column({
             className="absolute inset-x-0"
             style={{ top: (start + offset) * ROW_HEIGHT, height: ROW_HEIGHT }}
           >
-            <div className="flex h-24 flex-col overflow-hidden rounded-lg border border-border bg-card p-3 text-start shadow-sm">
+            <div className="flex h-28 flex-col overflow-hidden rounded-lg border border-border bg-card p-3 text-start shadow-sm">
               <button
                 type="button"
                 data-index={start + offset}
@@ -125,7 +126,7 @@ function Column({
                   event.dataTransfer.effectAllowed = "move";
                 }}
                 onClick={() => onOpen(item.id)}
-                className="min-h-0 flex-1 text-start focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex min-h-0 flex-1 flex-col items-stretch justify-start text-start focus-visible:outline-2 focus-visible:outline-ring"
                 onKeyDown={(event) => {
                   const index = start + offset;
                   const next =
@@ -152,8 +153,8 @@ function Column({
                   setScrollTop(next * ROW_HEIGHT);
                 }}
               >
-                <span className="line-clamp-2 font-medium">{item.title}</span>
-                <span className="mt-1 block truncate text-xs text-muted-foreground">
+                <span className="line-clamp-2 shrink-0 font-medium">{item.title}</span>
+                <span className="mt-1 block shrink-0 truncate text-xs text-muted-foreground">
                   {item.id} · P{item.priority}
                   {item.assignee ? ` · ${item.assignee}` : ""}
                 </span>

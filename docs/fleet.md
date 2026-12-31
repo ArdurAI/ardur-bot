@@ -22,7 +22,8 @@ flowchart LR
 ```
 
 `SandboxProvider.capacity` returns `CapacitySnapshot`. Missing measurements are `null`, never
-zero. `choosePlacement` considers connected targets with measurements no older than 30 seconds.
+zero. Free memory on a Mac includes inactive memory, which macOS can use again, so on a busy
+Mac the number can be on the high side. `choosePlacement` considers connected targets with measurements no older than 30 seconds.
 Probes are cached for 30 seconds, have time and output limits, and run four at a time.
 
 | Target | Connection | Work | Capacity | Limits |
@@ -141,15 +142,21 @@ non-root pod/PVC specifications, running a published computer image,
 and embedded HTTPS kubeconfig credentials.
 
 Moving a computer leaves out browser caches and browser components that Chromium downloads again;
-cookies and sign-ins move along. A file over 16 MiB stops the move with "The workspace is too large
-to save." and changes nothing.
+cookies and sign-ins move along.
 
-Direct SSH/container transfers allow 16 MiB per file and a 64 MiB checkpoint. Host bridge transfers
-retain the existing 128 KiB file-operation limit and 8 MiB total response limit. Checkpoints
-exceeding an export limit fail before source teardown. A destination write-limit failure retains
-the checkpoint for recovery. Kubernetes host writes retain the 128 KiB input limit. Break large
-artifacts into smaller files or keep their computer binding until a larger streaming protocol is
-implemented. SSH commands are bounded by the existing command timeout (maximum five minutes).
+How large one file can be depends on how the server reaches the new computer:
+
+| How the server reaches the new computer | One file |
+| --- | --- |
+| Directly: Docker, SSH, a container engine or Kubernetes | Up to 16 MiB |
+| Through the host service, such as a paired computer | Up to 128 KiB |
+
+The old computer has a limit too. A file over 16 MiB cannot leave it. A bot that leaves a computer
+reached through the host service can take about 6 MiB of files in total.
+
+The app checks these limits before it removes the old computer. If a file or the workspace is too
+large, the move stops with "The workspace or one of its files is too large to copy. The computer was
+left as it is." Split or remove large files, or leave the bot where it is. SSH commands are bounded by the existing command timeout (maximum five minutes).
 Interactive terminal sessions expire with their control lease, at most 30 minutes, and are bounded
 across connections.
 

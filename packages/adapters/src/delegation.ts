@@ -25,6 +25,7 @@ import {
   delegationModelBinding,
   finishDelegation,
   inheritedRemoteOrigin,
+  inheritedRunSource,
   withTransactionRetry,
 } from "@ardurbot/db";
 import { selectRunPinSource } from "./group-model-pin.js";
@@ -250,6 +251,7 @@ export async function prepareDelegation(
     record,
     runData: {
       ...(await inheritedRemoteOrigin(tx, parent.id)),
+      ...(await inheritedRunSource(tx, [parent.id])),
       comparisonId: record.comparisonId,
       delegationId: record.id,
       delegationRootTaskId: record.rootTaskId,

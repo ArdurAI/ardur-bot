@@ -1,9 +1,10 @@
 import type { RunActivityRow } from "@ardurbot/contracts";
 import { activeDelegations, presenceFreshness } from "@ardurbot/core";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { AskCard } from "../../components/AskCard";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import type { PanelActions, PanelContext } from "./panels";
 

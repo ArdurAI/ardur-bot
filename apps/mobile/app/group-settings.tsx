@@ -9,6 +9,7 @@ import {
   runtimeNames,
   runtimeSupportsTools,
 } from "@ardurbot/contracts";
+import { deletedOrGone } from "@ardurbot/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -206,10 +207,10 @@ function GroupSettings({ groupId }: { groupId: string }) {
         botIds?: string[];
         coordinatorBotId?: string | null;
         roomPolicy?: RoomPolicyPatch;
-      } = {
-        groupId,
-        coordinatorBotId: coordinator && selected.includes(coordinator) ? coordinator : null,
-      };
+      } = { groupId };
+      const nextCoordinator = coordinator && selected.includes(coordinator) ? coordinator : null;
+      if (nextCoordinator !== (group.coordinatorBotId ?? null))
+        input.coordinatorBotId = nextCoordinator;
       if (name.trim() !== group.name) input.name = name.trim();
       const memberIds = group.members.map((member) => member.botId).join(",");
       if (selected.join(",") !== memberIds) input.botIds = selected;
@@ -233,7 +234,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
         text: t("Delete"),
         style: "destructive",
         onPress: () =>
-          void rpc("groups/remove", { groupId })
+          void deletedOrGone(rpc("groups/remove", { groupId }))
             .then(() => router.replace("/"))
             .catch((err) =>
               Alert.alert(t("Could not delete group"), errorMessage(err, t("Try again."))),

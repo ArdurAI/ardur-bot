@@ -6,10 +6,10 @@ import {
   TEAM_REFRESH_MS,
   teamTaskGoal,
 } from "@ardurbot/core";
-import { Button } from "@ardurbot/ui-web";
+import { Button, Skeleton } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { decodeArtifactBase64, downloadArtifactBytes } from "../lib/artifact-open";
 import {
@@ -18,6 +18,7 @@ import {
   unknownRuntimeName,
 } from "../lib/failure-category-copy";
 import { translatedGoalText } from "../lib/goal-display-text";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import { localizedTeamDeliveryText } from "../lib/team-delivery-text";
 import { ComparisonList } from "./ComparePanel";
@@ -113,9 +114,7 @@ export function TeamBoard({ navigation }: { navigation?: ReactNode }) {
           <Trans>Could not load Team; retry.</Trans>
         </Button>
       ) : null}
-      {!loaded && !error ? (
-        <div className="h-20 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-      ) : null}
+      {!loaded && !error ? <Skeleton className="h-20 rounded-lg" /> : null}
       <ComparisonList />
       <div ref={list} className="space-y-2">
         {rows.map((row) => (

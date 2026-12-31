@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ServerOwnerContext } from "../../../lib/server-owner";
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationCatalog } from "./IntegrationCatalog";
 import { IntegrationManage } from "./IntegrationManage";
@@ -28,6 +29,7 @@ const api = vi.hoisted(() => ({
   consent: vi.fn(),
   oauth: vi.fn(),
   catalogSearch: vi.fn(),
+  install: vi.fn(),
   discover: vi.fn(),
   resourceTools: vi.fn(),
   searchResources: vi.fn(),
@@ -39,7 +41,12 @@ vi.mock("../../../lib/rpc", () => ({
     integrations: api,
     bots: { list: api.bots },
     computer: { list: api.computers },
-    capabilities: { catalogSearch: api.catalogSearch },
+    capabilities: {
+      catalogSearch: api.catalogSearch,
+      install: api.install,
+      list: async () => [],
+    },
+    connections: { list: async () => [] },
     mcp: {
       servers: {
         list: api.servers,
@@ -370,6 +377,27 @@ describe("Settings integration catalog", () => {
     expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
     expect(container.textContent).toContain("No items found.");
   });
+  it("sends only the owner of the server to the programs on its computer", async () => {
+    await mount();
+    expect(container.textContent).toContain("Open the desktop app to check this computer.");
+    expect(container.textContent).toContain("Open documentation");
+
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={false}>
+          <IntegrationCatalog onOpenMcp={openMcp} />
+        </ServerOwnerContext>,
+      ),
+    );
+    expect(container.querySelector('[data-testid="integration-jenkins"]')?.textContent).toContain(
+      "Only the owner of this server can use this.",
+    );
+    expect(container.textContent).not.toContain("Open documentation");
+    expect(container.textContent).not.toContain("Open the desktop app to check this computer.");
+    expect(container.querySelector('[data-testid="integration-azure"]')?.textContent).not.toContain(
+      "Only the owner of this server can use this.",
+    );
+  });
   it("shows eight table rows with remote and host options", async () => {
     await mount();
     expect(container.querySelectorAll('[data-testid^="integration-"]')).toHaveLength(9);
@@ -625,6 +653,38 @@ describe("Settings integration catalog", () => {
     });
     expect(control().getAttribute("aria-checked")).toBe("false");
   });
+  it("does not open an account while an API is being added", async () => {
+    connections = [connected];
+    let refuse: (reason: Error) => void = () => {};
+    api.install.mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    await act(async () => root.render(<IntegrationCatalog />));
+    await click(button("Add OpenAPI"));
+    const address = container.querySelector<HTMLInputElement>('[aria-label="Server URL"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        address,
+        "https://shop.example.test/openapi.json",
+      );
+      address.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      address
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(api.install).toHaveBeenCalledOnce();
+    expect(button("Manage").disabled).toBe(true);
+    await act(async () => refuse(new ORPCError("BAD_REQUEST", { message: "No schema here" })));
+    expect(button("Manage").disabled).toBe(false);
+    expect(address.isConnected).toBe(true);
+    expect(address.value).toBe("https://shop.example.test/openapi.json");
+    expect(container.textContent).toContain("No schema here");
+  });
+
   it("leaves bots alone that nobody changed in Manage", async () => {
     connections = [{ ...connected }];
     api.bots.mockResolvedValue([

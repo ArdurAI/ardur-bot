@@ -16,6 +16,7 @@ import {
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
   computerModeFacts,
+  editableBotDescription,
   errorDataCode,
   ISOLATED_COMPUTER_UNAVAILABLE_CODE,
   NEW_BOT_HOST_UNAVAILABLE_CODE,
@@ -42,7 +43,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { BotContext } from "../../components/ContextEntry";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
 import { SettingsGroup } from "../../components/SettingsRow";
@@ -51,7 +52,9 @@ import { hermesContextMessage, hermesRefusalMessage } from "../../lib/hermes-ref
 import { modelUnavailable, spaceDefaultUnavailable } from "../../lib/model-availability";
 import { unavailableSubscriptionModel } from "../../lib/model-options";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
+import { useServerOwner } from "../../lib/server-owner";
 import { useCanRun } from "../../lib/use-can-run";
 import type { ModelSettings } from "../../lib/use-model-settings";
 import { useModelSettings } from "../../lib/use-model-settings";
@@ -124,6 +127,7 @@ export function CreateBotForm({
   onSetupComputer?: () => void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const ids = useId();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -311,9 +315,15 @@ export function CreateBotForm({
         ) : null}
         {computerLocation === "sandbox" && locationReady && !sandboxAvailable ? (
           <div className="mt-2 text-sm">
-            <Button variant="outline" onClick={onSetupComputer}>
-              <Trans>Set up computer</Trans>
-            </Button>
+            {owner ? (
+              <Button variant="outline" onClick={onSetupComputer}>
+                <Trans>Set up computer</Trans>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground">
+                <Trans>Ask the owner of this server to set up a computer for bots.</Trans>
+              </p>
+            )}
           </div>
         ) : null}
       </div>
@@ -337,6 +347,14 @@ export function CreateBotForm({
     </div>
   );
 }
+
+type Profile = {
+  name?: string;
+  title?: string;
+  description?: string;
+  color?: string;
+  notifyOnFinish?: boolean;
+};
 
 export function BotSettings({
   bot,
@@ -368,7 +386,7 @@ export function BotSettings({
     instructions?: string;
     color?: string;
     notifyOnFinish?: boolean;
-    computerMode: ComputerMode;
+    computerMode?: ComputerMode;
     memoryScope?: "isolated" | "shared" | null;
     autoSpeak?: boolean;
     voiceId?: string | null;
@@ -437,7 +455,7 @@ export function BotSettings({
   const ids = useId();
   const [name, setName] = useState(bot.name);
   const [title, setTitle] = useState(bot.title);
-  const [description, setDescription] = useState(bot.description);
+  const [description, setDescription] = useState(editableBotDescription(bot));
   const [color, setColor] = useState(bot.color);
   const [notifyOnFinish, setNotifyOnFinish] = useState(bot.notifyOnFinish ?? true);
   const [computerMode, setComputerMode] = useState(bot.computerMode);
@@ -460,37 +478,30 @@ export function BotSettings({
   const [seededBot, setSeededBot] = useState(bot);
   const [draftPinRevision, setDraftPinRevision] = useState(bot.modelPinRevision ?? 0);
 
+  const runtimeMatches = (saved: Bot) =>
+    runtimeKind === (saved.runtimeKind ?? "pi") &&
+    JSON.stringify(runtimeConfig) === JSON.stringify(saved.runtimeConfig ?? null) &&
+    runtimeExperimental === (saved.runtimeExperimental ?? false) &&
+    modelKey ===
+      (saved.modelProvider && saved.modelId
+        ? modelOptionKey(saved.modelProvider, saved.modelId, saved.modelCredentialId)
+        : "") &&
+    thinkingLevel === (saved.thinkingLevel ?? "");
+  const draftMatches = (saved: Bot) =>
+    runtimeMatches(saved) && title === (saved.title ?? "") && name === (saved.name ?? "");
+  /** Choices that wait for Save. The other fields save themselves. */
+  const unsaved = !(
+    runtimeMatches(seededBot) &&
+    computerMode === seededBot.computerMode &&
+    (memoryScope ?? null) === (seededBot.memoryScope ?? null) &&
+    autoSpeak === seededBot.autoSpeak &&
+    voiceId === (seededBot.voiceId ?? "")
+  );
+
   useEffect(() => {
     const currentRev = bot.modelPinRevision ?? 0;
     if (currentRev > draftPinRevision) {
-      const isClean =
-        runtimeKind === (seededBot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(seededBot.runtimeConfig ?? null) &&
-        runtimeExperimental === (seededBot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (seededBot.modelProvider && seededBot.modelId
-            ? modelOptionKey(
-                seededBot.modelProvider,
-                seededBot.modelId,
-                seededBot.modelCredentialId,
-              )
-            : "") &&
-        thinkingLevel === (seededBot.thinkingLevel ?? "") &&
-        title === (seededBot.title ?? "") &&
-        name === (seededBot.name ?? "");
-      const draftMatchesIncoming =
-        runtimeKind === (bot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(bot.runtimeConfig ?? null) &&
-        runtimeExperimental === (bot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (bot.modelProvider && bot.modelId
-            ? modelOptionKey(bot.modelProvider, bot.modelId, bot.modelCredentialId)
-            : "") &&
-        thinkingLevel === (bot.thinkingLevel ?? "") &&
-        title === (bot.title ?? "") &&
-        name === (bot.name ?? "");
-
-      if (isClean || draftMatchesIncoming) {
+      if (draftMatches(seededBot) || draftMatches(bot)) {
         setRuntimeKind(bot.runtimeKind ?? "pi");
         setRuntimeConfig(bot.runtimeConfig ?? null);
         setRuntimeExperimental(bot.runtimeExperimental ?? false);
@@ -501,7 +512,18 @@ export function BotSettings({
         );
         setThinkingLevel(bot.thinkingLevel ?? "");
         setDraftPinRevision(currentRev);
-        setSeededBot(bot);
+        // Only the fields above follow the newer bot.
+        setSeededBot((prev) => ({
+          ...prev,
+          runtimeKind: bot.runtimeKind,
+          runtimeConfig: bot.runtimeConfig,
+          runtimeExperimental: bot.runtimeExperimental,
+          modelProvider: bot.modelProvider,
+          modelId: bot.modelId,
+          modelCredentialId: bot.modelCredentialId,
+          thinkingLevel: bot.thinkingLevel,
+          modelPinRevision: currentRev,
+        }));
       }
     }
   }, [
@@ -525,15 +547,11 @@ export function BotSettings({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const saveQueueRef = useRef(Promise.resolve());
-  const executeSaveRef = useRef<
-    (patchOverrides?: {
-      name?: string;
-      title?: string;
-      description?: string;
-      color?: string;
-      notifyOnFinish?: boolean;
-    }) => Promise<void>
-  >(async () => undefined);
+  /** The name of a save that is still on its way, which the server has as soon as it is done. */
+  const sentName = useRef<string | undefined>(undefined);
+  const executeSaveRef = useRef<(what: "profile" | "all", overrides?: Profile) => Promise<void>>(
+    async () => undefined,
+  );
   useEffect(() => {
     let cancelled = false;
     void rpc.voice
@@ -601,14 +619,12 @@ export function BotSettings({
       ? hermesConnectionRefusal(selectedModel?.provider, effectiveCredential)
       : undefined;
 
-  async function executeSave(patchOverrides?: {
-    name?: string;
-    title?: string;
-    description?: string;
-    color?: string;
-    notifyOnFinish?: boolean;
-  }) {
-    if (activeValidationError || canRun.pending) return;
+  /**
+   * The profile saves itself, and only itself: the other choices wait for Save, which also needs a
+   * model that can run.
+   */
+  async function executeSave(what: "profile" | "all", patchOverrides?: Profile) {
+    if (what === "all" && (activeValidationError || canRun.pending)) return;
     const selected = modelKey ? parseModelOptionKey(modelKey) : null;
     const nextName = (patchOverrides?.name !== undefined ? patchOverrides.name : name).trim();
     const nextTitle = (patchOverrides?.title !== undefined ? patchOverrides.title : title).trim();
@@ -619,76 +635,122 @@ export function BotSettings({
     const nextNotify =
       patchOverrides?.notifyOnFinish !== undefined ? patchOverrides.notifyOnFinish : notifyOnFinish;
 
-    if (nextName) setName(nextName);
-    setTitle(nextTitle);
-    setDescription(nextDescription);
+    // Only what changed here is sent, so a rename on another device stays.
+    const patch = {
+      ...(nextName && nextName !== seededBot.name ? { name: nextName } : {}),
+      ...(nextTitle !== (seededBot.title ?? "") ? { title: nextTitle } : {}),
+      ...(nextNotify !== (seededBot.notifyOnFinish ?? true) ? { notifyOnFinish: nextNotify } : {}),
+      // Only a new description replaces the instructions, which another bot may have written.
+      ...(nextDescription !== editableBotDescription(seededBot)
+        ? { description: nextDescription, instructions: nextDescription }
+        : {}),
+      // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
+      ...(nextColor !== seededBot.color ? { color: nextColor } : {}),
+    };
+    /** Shows what the server has now, except in a field that was changed again meanwhile. */
+    const followProfile = (saved: Partial<Bot>) => {
+      if (saved.name !== undefined) setName((now) => (now === nextName ? saved.name! : now));
+      if (saved.title !== undefined) setTitle((now) => (now === nextTitle ? saved.title! : now));
+      if (saved.notifyOnFinish !== undefined)
+        setNotifyOnFinish((now) => (now === nextNotify ? saved.notifyOnFinish! : now));
+      if (saved.description !== undefined && saved.instructions !== undefined) {
+        const shown = editableBotDescription({
+          description: saved.description,
+          instructions: saved.instructions,
+        });
+        setDescription((now) => (now === nextDescription ? shown : now));
+      }
+    };
+    if (what === "profile") {
+      if (Object.keys(patch).length === 0) {
+        if (!unsaved) setError(null);
+        return;
+      }
+      // "Save" stays enabled meanwhile: pressing it is what leaves the field.
+      try {
+        setError(null);
+        sentName.current = patch.name;
+        const saved = savedBot(await onSave(patch));
+        followProfile(saved);
+        setSeededBot((prev) => ({
+          ...prev,
+          ...patch,
+          ...(saved.name === undefined ? {} : { name: saved.name }),
+          ...(saved.title === undefined ? {} : { title: saved.title }),
+          ...(saved.description === undefined ? {} : { description: saved.description }),
+          ...(saved.instructions === undefined ? {} : { instructions: saved.instructions }),
+          ...(saved.notifyOnFinish === undefined ? {} : { notifyOnFinish: saved.notifyOnFinish }),
+        }));
+      } catch (err) {
+        setError(errorMessage(err, t`Could not save`));
+      } finally {
+        sentName.current = undefined;
+      }
+      return;
+    }
 
     try {
       setSaving(true);
       setError(null);
-      const saved = await onSave({
-        name: nextName || bot.name,
-        title: nextTitle,
-        description: nextDescription,
-        instructions: nextDescription,
-        // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
-        ...(nextColor !== bot.color ? { color: nextColor } : {}),
-        notifyOnFinish: nextNotify,
-        computerMode,
-        memoryScope,
-        autoSpeak,
-        voiceId: voiceId || null,
-        runtimeKind,
-        expectedModelPinRevision: draftPinRevision,
-        ...(runtimeKind === "hermes" && runtimeConfig?.version === 2 ? { runtimeConfig } : {}),
-        runtimeExperimental,
-        modelProvider: selected?.provider ?? null,
-        modelId: selected?.modelId ?? null,
-        modelCredentialId: selected
-          ? (selected.credentialId ?? bot.modelCredentialId ?? null)
-          : null,
-        ...(runtimeKind !== "pi" || modelMetaReady
-          ? {
-              thinkingLevel: (isOllama && effectiveEntry?.reasoning === false
-                ? null
-                : thinkingLevel || null) as ThinkingLevel | null,
-            }
-          : {}),
-      });
-      if (
-        saved &&
-        typeof saved === "object" &&
-        "modelPinRevision" in saved &&
-        typeof saved.modelPinRevision === "number"
-      ) {
+      sentName.current = patch.name;
+      const saved = savedBot(
+        await onSave({
+          ...patch,
+          computerMode,
+          memoryScope,
+          autoSpeak,
+          voiceId: voiceId || null,
+          runtimeKind,
+          expectedModelPinRevision: draftPinRevision,
+          ...(runtimeKind === "hermes" && runtimeConfig?.version === 2 ? { runtimeConfig } : {}),
+          runtimeExperimental,
+          modelProvider: selected?.provider ?? null,
+          modelId: selected?.modelId ?? null,
+          modelCredentialId: selected
+            ? (selected.credentialId ?? bot.modelCredentialId ?? null)
+            : null,
+          ...(runtimeKind !== "pi" || modelMetaReady
+            ? {
+                thinkingLevel: (isOllama && effectiveEntry?.reasoning === false
+                  ? null
+                  : thinkingLevel || null) as ThinkingLevel | null,
+              }
+            : {}),
+        }),
+      );
+      if (typeof saved.modelPinRevision === "number") {
+        followProfile(saved);
         setDraftPinRevision(saved.modelPinRevision);
-        setSeededBot((prev) => ({
-          ...prev,
-          ...(saved as Partial<Bot>),
-          modelPinRevision: saved.modelPinRevision,
-        }));
+        setSeededBot((prev) => ({ ...prev, ...saved }));
       }
     } catch (err) {
       setError(hermesContextMessage(errorMessage(err, t`Could not save`)));
     } finally {
+      sentName.current = undefined;
       setSaving(false);
     }
   }
   executeSaveRef.current = executeSave;
 
-  function enqueueSave(patchOverrides?: {
-    name?: string;
-    title?: string;
-    description?: string;
-    color?: string;
-    notifyOnFinish?: boolean;
-  }) {
-    // Serialize full-object auto-saves so an older in-flight request cannot
+  /**
+   * Tidies the profile and saves it. Only here: a save that starts later must not touch a field in
+   * which the person is typing by then.
+   */
+  function leaveProfile() {
+    // A bot needs a name, so an empty field shows the saved one again.
+    setName(name.trim() || sentName.current || seededBot.name);
+    setTitle(title.trim());
+    setDescription(description.trim());
+    void enqueueSave("profile");
+  }
+
+  function enqueueSave(what: "profile" | "all", patchOverrides?: Profile) {
+    // Serialize saves so an older in-flight request cannot
     // finish after a newer one and clobber fields. Always call through a ref so
     // queued work reads the latest field values, not a stale render closure.
     saveQueueRef.current = saveQueueRef.current
       .catch(() => undefined)
-      .then(() => executeSaveRef.current(patchOverrides));
+      .then(() => executeSaveRef.current(what, patchOverrides));
     return saveQueueRef.current;
   }
 
@@ -703,7 +765,7 @@ export function BotSettings({
           size={76}
           onChange={(newColor) => {
             setColor(newColor);
-            void enqueueSave({ color: newColor });
+            void enqueueSave("profile", { color: newColor });
           }}
         />
       </div>
@@ -716,7 +778,7 @@ export function BotSettings({
               value={name}
               maxLength={BOT_NAME_MAX_LENGTH}
               onChange={(e) => setName(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={leaveProfile}
               className="mt-1.5"
             />
           </label>
@@ -727,7 +789,7 @@ export function BotSettings({
               value={title}
               maxLength={BOT_TITLE_MAX_LENGTH}
               onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={leaveProfile}
               placeholder={t`e.g. Support agent, Presales, Timesheets bot`}
               className="mt-1.5"
             />
@@ -742,7 +804,7 @@ export function BotSettings({
               value={description}
               maxLength={BOT_DESCRIPTION_MAX_LENGTH}
               onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={leaveProfile}
               rows={3}
               className="mt-1.5"
             />
@@ -920,7 +982,7 @@ export function BotSettings({
             aria-labelledby={`${ids}-notify-finish-label`}
             onCheckedChange={(checked) => {
               setNotifyOnFinish(checked);
-              void enqueueSave({ notifyOnFinish: checked });
+              void enqueueSave("profile", { notifyOnFinish: checked });
             }}
           />
         </div>
@@ -1019,31 +1081,39 @@ export function BotSettings({
           </SettingsGroup>
         </div>
       </details>
-      {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {needsConnection ? (
-        <p className="mt-2 text-[12px] text-muted-foreground">
-          <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
-        </p>
-      ) : null}
-      <div className="mt-5 flex flex-col items-start gap-3">
-        {canRun.error ? (
-          <Button variant="ghost" size="sm" onClick={canRun.recheck}>
-            <Trans>Check again</Trans>
-          </Button>
+      {/* The panel is long: what is not saved yet, and why, stays in view. */}
+      <div
+        data-save-bar={unsaved || error ? "" : undefined}
+        className={`flex flex-col items-start gap-3 ${
+          unsaved || error
+            ? "sticky -bottom-[17px] z-10 -mx-5 border-t border-border bg-background px-5 py-3"
+            : "mt-5"
+        }`}
+      >
+        {error ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {needsConnection ? (
+          <p className="text-[12px] text-muted-foreground">
+            <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
+          </p>
         ) : null}
         {activeValidationError ? (
           <p role="alert" className="text-sm text-destructive">
             {activeValidationError}
           </p>
         ) : null}
+        {canRun.error ? (
+          <Button variant="ghost" size="sm" className="-ms-2.5" onClick={canRun.recheck}>
+            <Trans>Check again</Trans>
+          </Button>
+        ) : null}
         <Button
           disabled={saving || canRun.pending || Boolean(activeValidationError)}
           onClick={() => {
-            void enqueueSave({
+            void enqueueSave("all", {
               name,
               title,
               description,
@@ -1054,7 +1124,17 @@ export function BotSettings({
         >
           <Trans>Save</Trans>
         </Button>
-        <Button variant="ghost" size="sm" className="-ms-2.5" onClick={() => void onExport()}>
+      </div>
+      <div className="mt-3 flex flex-col items-start gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2.5"
+          onClick={() => {
+            setError(null);
+            onExport().catch(() => setError(t`Could not export data. Try again.`));
+          }}
+        >
           <Trans>Export</Trans>
         </Button>
         <Button
@@ -1071,6 +1151,11 @@ export function BotSettings({
       </div>
     </div>
   );
+}
+
+/** The bot as the server has it after a save, or nothing when the answer has no bot. */
+function savedBot(answer: unknown): Partial<Bot> {
+  return answer && typeof answer === "object" ? (answer as Partial<Bot>) : {};
 }
 
 function catalogLabel(

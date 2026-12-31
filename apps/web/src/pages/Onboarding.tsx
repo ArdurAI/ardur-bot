@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FeatureDocsLink } from "../components/FeatureDocsLink";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
@@ -39,6 +39,7 @@ import type { ModelCatalogEntry, ModelCredential } from "../lib/model-auth";
 import { modelContextLabel } from "../lib/model-context-label";
 import { modelSelectionErrorMessage } from "../lib/model-selection-error";
 import { errorMessage } from "../lib/orpc-action-message";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import { thinkingLevelOptions } from "../lib/thinking-level-options";
 import { useFirstBotSetup } from "../lib/use-first-bot-setup";
@@ -204,7 +205,7 @@ export function OnboardingPage() {
       modelId.trim() &&
       !oauthPending &&
       (connectionReady ||
-        (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim())),
+        (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim().length >= 8)),
   );
   const otherModelLabel = t`Other model…`;
   const probeModelItems = useMemo(
@@ -323,6 +324,10 @@ export function OnboardingPage() {
           setError(
             t`Enter a whole number from 1 to ${MAX_MODEL_CONTEXT_WINDOW} for the context limit.`,
           );
+          return;
+        }
+        if (contextWindowEdited && parsedMaxTokens > parsedContextWindow) {
+          setError(t`Maximum output tokens cannot exceed the context limit.`);
           return;
         }
         await rpc.models.connect({
@@ -607,6 +612,9 @@ export function OnboardingPage() {
                     </>
                   ) : null}
                 </div>
+                {!isOpenAiCompatible && selected.billing ? (
+                  <p className="mt-4 text-sm text-muted-foreground">{selected.billing}</p>
+                ) : null}
                 {subscriptionSignIn ? (
                   <div className="mt-4">
                     {oauth ? (

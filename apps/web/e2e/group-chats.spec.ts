@@ -257,7 +257,9 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await sidebar.getByRole("button", { name: /^Review team/ }).click();
   await expect(page.getByRole("combobox", { name: "Message Review team" })).toHaveValue("");
   await sidebar.getByRole("button", { name: /^Draft team/ }).click();
-  await expect(page.getByRole("combobox", { name: "Message Draft team" })).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Message Draft team" })).toHaveValue(
+    "@Researcher unfinished draft",
+  );
 
   const composer = page.getByRole("combobox", { name: "Message Draft team" });
   await composer.fill("@Res");
@@ -330,8 +332,16 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   const replyButton = firstMessage.getByRole("button", { name: "Reply" });
   await expect(replyButton).toBeVisible();
   await replyButton.click();
-  await expect(page.getByTestId("reply-chip")).toContainText(/Replying to/);
+  const replyChip = page.getByTestId("reply-chip");
+  await expect(replyChip).toContainText(/Replying to/);
+  // The reply belongs to this chat and waits there.
+  await sidebar.getByRole("button", { name: /^Review team/ }).click();
+  await expect(page.getByRole("combobox", { name: "Message Review team" })).toBeVisible();
+  await expect(replyChip).toHaveCount(0);
+  await sidebar.getByRole("button", { name: /^Draft team/ }).click();
+  await expect(replyChip).toContainText(/Replying to/);
   await page.getByRole("button", { name: "Cancel reply" }).click();
+  await expect(replyChip).toHaveCount(0);
 
   let releaseReviewSnapshot!: () => void;
   let sawReviewSnapshot!: () => void;

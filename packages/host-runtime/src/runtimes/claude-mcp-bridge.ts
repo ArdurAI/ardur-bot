@@ -39,12 +39,12 @@ export function createArdurToolBridge(
       let attempted = false;
       try {
         if (stopped) throw new Error("This run is waiting for approval.");
-        if (!ready()) throw new Error("The pinned runtime is not ready.");
+        if (!ready()) throw new Error("The chosen runtime is not ready.");
         const tool = tools.find((entry) => entry.name === name && name !== "run_subagent");
         if (!tool || !request.executeTool) throw new Error("This tool is unavailable in this run.");
         attempted = true;
         const authorization = await request.authorizeTool?.(name);
-        if (!ready()) throw new Error("The pinned runtime is not ready.");
+        if (!ready()) throw new Error("The chosen runtime is not ready.");
         if (!authorization && (name === "ask_user" || name === "request_takeover")) {
           if (name === "ask_user") {
             const options = Array.isArray(args.options) ? args.options.map(String) : [];

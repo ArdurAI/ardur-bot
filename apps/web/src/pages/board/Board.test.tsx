@@ -3,7 +3,7 @@ import type { BoardSnapshot, WorkItem } from "@ardurbot/contracts/board";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Board, BoardColumns } from "./Board";
 import { DependencyGraph, graphPositions } from "./Graph";
@@ -12,7 +12,7 @@ import { ItemForm } from "./ItemForm";
 const translate = (parts: TemplateStringsArray) => parts.join("");
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
-  useLingui: () => ({ t: translate }),
+  useLingui: () => ({ t: translate, i18n: { locale: "en" } }),
 }));
 vi.mock("../../components/ai/primitives", () => ({ LoadingState: () => <span>Loading…</span> }));
 vi.mock("@ardurbot/ui-web", () => ({
@@ -125,13 +125,7 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(save).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      title: "Updated title",
-      dueAt: existing.dueAt,
-      deferUntil: existing.deferUntil,
-    }),
-  );
+  expect(save).toHaveBeenLastCalledWith({ title: "Updated title" });
   node.querySelector<HTMLInputElement>('[name="dueAt"]')!.value = "";
   node.querySelector<HTMLInputElement>('[name="deferUntil"]')!.value = "2026-10-09";
   await act(async () => {
@@ -145,6 +139,60 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       deferUntil: "2026-10-09T00:00:00.000Z",
     }),
   );
+});
+it("saves only what was changed in an item", async () => {
+  const save = vi.fn(async () => undefined);
+  const existing = {
+    ...item("board-a"),
+    description: "Say tea\n",
+    labels: ["tea", "cup"],
+    assignee: "bot:Tea",
+    // Not among the items the form can offer.
+    parent: "board-gone",
+  };
+  const node = await render(<ItemForm item={existing} items={[]} bots={[]} save={save} />);
+  const submit = () =>
+    act(async () => {
+      node
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({});
+  node.querySelector<HTMLInputElement>('[name="labels"]')!.value = "tea";
+  node.querySelector<HTMLInputElement>('[name="assignee"]')!.value = "";
+  node.querySelector<HTMLSelectElement>('[name="priority"]')!.value = "0";
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({ labels: ["tea"], assignee: "", priority: 0 });
+  // No answer, but it may have been saved: putting a label back must be sent too.
+  save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await submit();
+  node.querySelector<HTMLInputElement>('[name="labels"]')!.value = "tea, cup";
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({ labels: ["tea", "cup"], assignee: "", priority: 0 });
+});
+it("keeps an open form and its text while another program holds the board", async () => {
+  calls.view.mockResolvedValue({ ...view(), selected: item("ready") });
+  const node = await render(<Board />, "/?item=ready");
+  const press = [...node.querySelectorAll("button")].find((b) => b.textContent === "Edit")!;
+  await act(async () => press.click());
+  const title = () => node.querySelector<HTMLInputElement>('[role="dialog"] [name="title"]');
+  title()!.value = "Half typed";
+  const again = () => act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  const empty = { ...view(), snapshot: { items: [], readyIds: [], blockedIds: [] }, bots: [] };
+  calls.view.mockResolvedValueOnce({ ...empty, problem: { code: "busy", message: "Busy." } });
+  await again();
+  expect(node.textContent).toContain("Busy.");
+  expect(title()?.value).toBe("Half typed");
+  await again();
+  expect(node.textContent).not.toContain("Busy.");
+  expect(title()?.value).toBe("Half typed");
+  calls.view.mockResolvedValueOnce({
+    ...empty,
+    problem: { code: "access_lost", message: "Gone." },
+  });
+  await again();
+  expect(title()).toBeNull();
 });
 it("renders each column, hides old closures, and opens the selected item", async () => {
   const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };
@@ -533,6 +581,114 @@ it("does not restore an edited item after switching boards while the save is pen
   );
   expect(node.querySelector('[data-board-item="folder-item"]')).not.toBeNull();
 });
+it("opens an item at once and keeps the board while a slow board answers", async () => {
+  const listed = { ...item("ready"), description: "Two boxes", commentCount: 1 };
+  calls.view.mockResolvedValueOnce(view([listed]));
+  let resolve!: (result: unknown) => void;
+  calls.view.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const node = await render(<Board />);
+  await act(async () =>
+    node
+      .querySelector<HTMLElement>('[data-board-item="ready"] button, [data-board-item="ready"]')!
+      .click(),
+  );
+  const dialog = () => node.querySelector('[role="dialog"]');
+  expect(node.querySelector('[data-board-item="ready"]')).not.toBeNull();
+  expect(dialog()?.textContent).toContain("Two boxes");
+  expect(dialog()?.textContent).toContain("Loading");
+  const comments = [{ id: "c1", author: "Mia", text: "Lemon, please", createdAt: "" }];
+  await act(async () => resolve({ ...view([listed]), selected: { ...listed, comments } }));
+  expect(dialog()?.textContent).toContain("Lemon, please");
+  expect(node.textContent).not.toContain("Loading");
+});
+it("does not show an item of the board just left under the next board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockResolvedValueOnce({ ...view([item("ready")]), workspaces });
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  const node = await render(
+    <>
+      <Board />
+      <Link to="/app/board?workspace=folder&item=ready">other</Link>
+    </>,
+  );
+  await act(async () => node.querySelector<HTMLElement>("a")!.click());
+  expect(node.querySelector('[role="dialog"]')).toBeNull();
+  expect(node.textContent).toContain("Loading");
+});
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button id="back" type="button" onClick={() => void navigate(-1)}>
+      back
+    </button>
+  );
+}
+it("goes back without losing the board, and drops what was typed for the other item", async () => {
+  const listed = [item("one"), item("two")];
+  calls.view.mockImplementation(async ({ itemId }) => ({
+    ...view(listed),
+    selected: listed.find((row) => row.id === itemId) ?? null,
+  }));
+  const node = await render(
+    <>
+      <Board />
+      <Back />
+    </>,
+  );
+  const press = (selector: string) =>
+    act(async () => node.querySelector<HTMLElement>(selector)!.click());
+  await press('[data-board-item="one"]');
+  await press('[data-board-item="two"]');
+  const dialog = () => node.querySelector('[role="dialog"]');
+  const edit = () =>
+    [...dialog()!.querySelectorAll("button")].find((entry) => entry.textContent === "Edit");
+  await act(async () => edit()!.click());
+  expect(edit()).toBeUndefined();
+  await press("#back");
+  expect(dialog()?.textContent).toContain("one");
+  expect(edit()).toBeDefined();
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await press("#back");
+  expect(dialog()).toBeNull();
+  expect(node.querySelector('[data-board-item="one"]')).not.toBeNull();
+});
+it("goes back to the default board without showing an item of the other board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockImplementation(async ({ workspaceId }) => ({
+    ...view([item("ready")]),
+    workspaces,
+    workspaceId: workspaceId ?? workspace.id,
+  }));
+  const node = await render(
+    <>
+      <Board />
+      <Back />
+      <Link to="/?workspace=folder">other</Link>
+    </>,
+    "/?item=ready",
+  );
+  await act(async () => node.querySelector<HTMLElement>("a")!.click());
+  expect(node.querySelector('[data-board-item="ready"]')).not.toBeNull();
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await act(async () => node.querySelector<HTMLElement>("#back")!.click());
+  expect(node.querySelector('[role="dialog"]')).toBeNull();
+  expect(node.textContent).toContain("Loading");
+});
+it("does not blame the next item for an item that could not be loaded", async () => {
+  const selectionProblem = { code: "item_not_found" as const, message: "Gone." };
+  calls.view.mockResolvedValueOnce({ ...view([item("ready")]), selectionProblem });
+  const node = await render(<Board />, "/?item=missing");
+  expect(node.textContent).toContain("Could not load");
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await act(async () => node.querySelector<HTMLElement>('[data-board-item="ready"]')!.click());
+  expect(node.querySelector('[role="dialog"]')?.textContent).toContain("ready");
+  expect(node.textContent).not.toContain("Could not load");
+});
 it("opens the requested graph item without reloading the prior selection", async () => {
   calls.view.mockImplementation(async ({ itemId }) => ({
     ...view(),
@@ -606,6 +762,49 @@ it("quick-adds in the column and persists filters without another summary reques
     search: "missing",
   });
   expect(calls.view).toHaveBeenCalledTimes(before);
+});
+it("does not blame the filters for a board without items", async () => {
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "tea" }));
+  calls.view.mockResolvedValue(view([]));
+  const node = await render(<Board scope="owner:space" />);
+  expect(node.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(node.textContent).not.toContain("No results");
+});
+it("blames the filters only for what this view would show", async () => {
+  const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };
+  localStorage.setItem("ardurbot:board-filters:owner:space", JSON.stringify({ search: "old" }));
+  calls.view.mockResolvedValue(view([item("ready"), old]));
+  const node = await render(<Board scope="owner:space" />);
+  // The columns leave out old closures; the dependency view draws them.
+  expect(node.textContent).toContain("No results");
+  const select = node.querySelector<HTMLSelectElement>('select[aria-label="View"]')!;
+  await act(async () => {
+    select.value = "graph";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(node.textContent).not.toContain("No results");
+  calls.view.mockResolvedValue(view([old]));
+  const onlyOld = await render(<Board scope="owner:space" />);
+  expect(onlyOld.querySelectorAll("[data-board-column]")).toHaveLength(5);
+  expect(onlyOld.textContent).not.toContain("No results");
+});
+it("says when remembered filters leave nothing to see, and clears them", async () => {
+  localStorage.setItem(
+    "ardurbot:board-filters:owner:space",
+    JSON.stringify({ search: "missing", filter: { label: "tea" } }),
+  );
+  const node = await render(<Board scope="owner:space" />);
+  const clear = [...node.querySelectorAll("button")].find((row) => row.textContent === "Clear")!;
+  expect(node.textContent).toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]")).toHaveLength(0);
+  await act(async () => clear.click());
+  expect(node.textContent).not.toContain("No results");
+  expect(node.querySelectorAll("[data-board-item]").length).toBeGreaterThan(0);
+  expect(JSON.parse(localStorage.getItem("ardurbot:board-filters:owner:space")!)).toEqual({
+    filter: {},
+    search: "",
+    botId: "",
+  });
 });
 it.each([
   ["edit", "resolves"],
@@ -722,6 +921,38 @@ it("shows the selected item from the summary and toggles the per-user follow", a
     id: "ready",
     patch: { status: "blocked", deferUntil: null },
   });
+});
+it("names linked items, and leaves out a heading with nothing under it", async () => {
+  const other = { ...item("other"), title: "Boil water" };
+  const selected: WorkItem = {
+    ...item("ready"),
+    dependencies: [
+      { id: "other", type: "blocks", direction: "outgoing" },
+      { id: "gone", type: "related", direction: "outgoing" },
+      { id: "party", type: "parent-child", direction: "outgoing" },
+      { id: "cup", type: "parent-child", direction: "incoming" },
+    ],
+  };
+  calls.view.mockResolvedValue({
+    ...view(),
+    snapshot: { items: [selected, other], readyIds: ["ready", "other"], blockedIds: [] },
+    selected,
+  });
+  const text = (await render(<Board />)).querySelector('[role="dialog"]')!.textContent;
+  expect(text).toContain("Part ofpartyContainscupBlocked byBoil waterLinked itemsgone · related");
+  expect(text).not.toContain("Blocks");
+});
+it("shows who an item is for, its days and its labels only when they are set", async () => {
+  const selected: WorkItem = {
+    ...item("ready"),
+    assignee: "Mia",
+    dueAt: "2027-01-02T00:00:00Z",
+    deferUntil: null,
+    labels: ["party", "tea"],
+  };
+  calls.view.mockResolvedValue({ ...view([selected]), selected });
+  const list = (await render(<Board />)).querySelector('[role="dialog"] dl');
+  expect(list?.textContent).toBe("AssigneeMiaDueJan 2, 2027Labelsparty, tea");
 });
 it("lays prerequisites before dependents and makes graph nodes keyboard accessible", async () => {
   const graph = { items: [item("a"), item("b")], edges: [{ from: "b", to: "a", type: "blocks" }] };
@@ -899,9 +1130,63 @@ it("offers a download when the home sends the export's text, and only the path w
   expect(output.textContent).toContain(file);
   // The test's translate stand-in keeps only the fixed words of a sentence.
   expect(output.querySelector("button")?.textContent).toContain("Download");
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await act(async () => output.querySelector("button")!.click());
+  // The file on the computer has a random name; the saved one is named after the board.
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 
   calls.export.mockResolvedValueOnce({ path: file });
   await pressExport(node);
   expect(node.querySelector("output")!.textContent).toContain(file);
   expect(node.querySelector("output button")).toBeNull();
+});
+it("names a late export after its own board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockImplementation(async (input: { workspaceId?: string }) => ({
+    ...view(),
+    workspaces,
+    workspaceId: input.workspaceId ?? workspace.id,
+  }));
+  let finish = (_: { path: string; content: string }) => {};
+  calls.export.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const node = await render(<Board />);
+  const press = (name: string) =>
+    act(async () =>
+      [...node.querySelectorAll("button")]
+        .find((button) => button.textContent?.startsWith(name))!
+        .click(),
+    );
+  await press("Export");
+  const boards = node.querySelector<HTMLSelectElement>('select[aria-label="Board"]')!;
+  await act(async () => {
+    boards.value = "folder";
+    boards.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(boards.value).toBe("folder");
+  await act(async () => finish({ path: "/data/export.jsonl", content: "{}" }));
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => "blob:board",
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  await press("Download");
+  expect((link.mock.contexts[0] as HTMLAnchorElement).download).toBe("Work.jsonl");
+  link.mockRestore();
+  vi.unstubAllGlobals();
 });

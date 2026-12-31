@@ -146,6 +146,8 @@ test("a group shows captured runtime settings and refreshes them from the bot", 
     const response = await route.fetch();
     const body = (await response.json()) as { json: AppBootstrap };
     body.json.bots = patchBot(body.json.bots);
+    // Hermes is offered to the server's owner only.
+    body.json.me.isDeploymentOwner = true;
     body.json.groups = body.json.groups.map(patchGroup);
     await route.fulfill({ response, json: body });
   });

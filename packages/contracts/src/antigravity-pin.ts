@@ -38,7 +38,7 @@ export function validateAntigravityPin(
     return runtimePinProblem(
       pin,
       "pin-effort-unsupported",
-      "This effort does not match the pinned model.",
+      "This thinking level does not match the chosen model.",
       "effort-unsupported",
     );
   return undefined;

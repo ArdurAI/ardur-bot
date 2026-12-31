@@ -30,8 +30,10 @@ import {
   RESTART_SESSION_MESSAGE,
   redactTaskValue,
   resolveAskChoice,
+  runToJoin,
   StepDeadlineExceeded,
   sanitizeJsonValue,
+  startedOutside,
 } from "@ardurbot/core";
 import { classifyPeerEffectBinding } from "@ardurbot/core/node/peer-effect-digest";
 import { getLogger } from "@ardurbot/logging";
@@ -62,6 +64,7 @@ import { recordGroupAskOutcomeInTransaction } from "./group-asks.js";
 import {
   assertRunCanWriteHistory,
   createThreadMessageInTransaction,
+  isEventMessage,
   RunHistoryWriteError,
 } from "./messages.js";
 import { appendTaskEvent } from "./task-cards.js";
@@ -241,6 +244,8 @@ export interface PauseRunForInput {
    * (not in message blocks) so clients still see redacted labels.
    */
   offeredActions?: Array<{ id: string; label: string }>;
+  /** Names the question, so a second try waits for the answer to the first one. */
+  clientNonce?: string;
 }
 
 const CHOICE_ASK_CHECKPOINT_KIND = "choice_ask_v1";
@@ -569,44 +574,18 @@ export async function sendUserMessage(
         clientNonce: input.clientNonce,
       });
       const createRun = input.createRun !== false;
-      const firstBusy =
-        createRun && !input.allowParallelRun
-          ? await tx.run.findFirst({
-              where: {
-                threadId: input.threadId,
-                botId: input.botId,
-                status: {
-                  in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-                },
-              },
-              select: {
-                id: true,
-                taskId: true,
-                delegationId: true,
-              },
-            })
-          : null;
-      let busy = firstBusy;
-      if (firstBusy && (await isReadOnlyPeerRun(tx, firstBusy))) {
-        busy = null;
-        const candidates = await tx.run.findMany({
-          where: {
-            threadId: input.threadId,
-            botId: input.botId,
-            status: {
-              in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"],
-            },
-          },
-          select: { id: true, taskId: true, delegationId: true },
-          orderBy: { createdAt: "asc" },
+      // A webhook or a group chat never joins a run in progress: what may run without asking, and
+      // where the answer goes, depends on what started a run. A routine's history also shows only
+      // runs of its own.
+      const joinsBusyRun =
+        createRun &&
+        !input.allowParallelRun &&
+        !startedOutside({
+          trigger: input.trigger,
+          outsideSource: null,
+          sourceMessage: { blocks: input.blocks },
         });
-        for (const candidate of candidates) {
-          if (!(await isReadOnlyPeerRun(tx, candidate))) {
-            busy = candidate;
-            break;
-          }
-        }
-      }
+      const busy = joinsBusyRun ? await findRunToJoin(tx, input) : null;
       let task = null;
       let run = null;
       if (createRun && !busy) {
@@ -654,7 +633,12 @@ export async function sendUserMessage(
         botId: input.botId,
         type: "thread.message.created",
         runId: run?.id ?? busy?.id,
-        payload: { messageId: message.id, role: "user", blocks: input.blocks },
+        payload: {
+          messageId: message.id,
+          role: "user",
+          blocks: input.blocks,
+          ...(isEventMessage(message) ? { fromEvent: true } : {}),
+        },
       });
       return { message, task, run, busy, event };
     });
@@ -727,6 +711,7 @@ export async function claimSteering(
         id: true,
         spaceId: true,
         trigger: true,
+        outsideSource: true,
         delegationId: true,
         sourceMessage: { select: { blocks: true } },
       },
@@ -740,7 +725,9 @@ export async function claimSteering(
       where: {
         botId: input.botId,
         id: input.seenIds.length ? { notIn: input.seenIds } : undefined,
-        OR: [{ runId: null }, { runId: input.runId }],
+        // A run from outside answers what started it. What the owner wrote too late for the run
+        // before it gets a follow-up of its own.
+        OR: [...(startedOutside(run) ? [] : [{ runId: null }]), { runId: input.runId }],
         message: {
           threadId: input.threadId,
           // Private follow-ups remain unclaimed for the existing private continuation.
@@ -1313,17 +1300,16 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
     });
     if (attempt.count !== 1) throw new Error("Active run attempt was not available to pause");
 
-    const existing = target.clientNonce
+    const clientNonce = target.clientNonce ?? input.clientNonce;
+    const existing = clientNonce
       ? await tx.message.findUnique({
-          where: {
-            threadId_clientNonce: { threadId: target.threadId, clientNonce: target.clientNonce },
-          },
+          where: { threadId_clientNonce: { threadId: target.threadId, clientNonce } },
         })
       : null;
     const message =
       existing ??
       (await createThreadMessageInTransaction(tx, {
-        clientNonce: target.clientNonce,
+        clientNonce,
         threadId: target.threadId,
         role: "bot",
         blocks: target.blocks,
@@ -2249,11 +2235,18 @@ async function createSteeringContinuation(
       botId: input.botId,
       status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
     },
-    select: { id: true, delegationId: true },
+    select: {
+      id: true,
+      delegationId: true,
+      trigger: true,
+      outsideSource: true,
+      sourceMessage: { select: { blocks: true } },
+    },
   });
-  // A queued desk peer cannot consume private steering and must not suppress its reply.
+  // A queued desk peer or a run from outside cannot consume private steering and must not
+  // suppress its reply.
   for (const run of active) {
-    if (!(await isReadOnlyPeerRun(tx, run))) return null;
+    if (!startedOutside(run) && !(await isReadOnlyPeerRun(tx, run))) return null;
   }
   const pending = await tx.steeringMessage.findMany({
     where: {
@@ -2271,7 +2264,7 @@ async function createSteeringContinuation(
   // same recipient fence, and admission derives the same peer authority.
   const source = await tx.run.findUniqueOrThrow({
     where: { id: input.runId },
-    select: { goalId: true, delegationRootTaskId: true },
+    select: { goalId: true, delegationRootTaskId: true, readPrivate: true },
   });
   const task = await tx.task.create({
     data: {
@@ -2288,7 +2281,7 @@ async function createSteeringContinuation(
       ...(await inheritedRemoteOrigin(tx, input.runId)),
       ...(source.goalId ? { goalId: source.goalId } : {}),
       ...(source.delegationRootTaskId ? { delegationRootTaskId: source.delegationRootTaskId } : {}),
-
+      readPrivate: source.readPrivate,
       spaceId: input.spaceId,
       botId: input.botId,
       threadId: input.threadId,
@@ -2307,6 +2300,35 @@ async function createSteeringContinuation(
     data: { runId: run.id, claimedAt: null, adopted: false },
   });
   return run.id;
+}
+
+/** The active run of a bot in a thread that the owner's message joins. */
+export async function findRunToJoin(
+  tx: Prisma.TransactionClient,
+  input: { threadId: string; botId: string },
+) {
+  const active = await tx.run.findMany({
+    where: {
+      threadId: input.threadId,
+      botId: input.botId,
+      status: { in: ["running", "queued", "leased", "waiting_input", "waiting_takeover"] },
+    },
+    select: {
+      id: true,
+      taskId: true,
+      delegationId: true,
+      status: true,
+      trigger: true,
+      outsideSource: true,
+      sourceMessage: { select: { blocks: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  const joinable: typeof active = [];
+  for (const run of active) {
+    if (!(await isReadOnlyPeerRun(tx, run))) joinable.push(run);
+  }
+  return runToJoin(joinable) ?? null;
 }
 
 async function isReadOnlyPeerRun(

@@ -70,7 +70,7 @@ export function MemoryComposer({
               document directly.
             </Trans>
           ) : error === "locality" ? (
-            <Trans>This bot may only run locally — change the pin or the space policy</Trans>
+            <Trans>This bot may only use local models. Change its model or the space policy.</Trans>
           ) : (
             <Trans>Could not request memory changes. Try again.</Trans>
           )}

@@ -23,19 +23,11 @@ import { BotAvatar, Button, Input, NativeSelect, NativeSelectOption } from "@ard
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import { Check, X } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotContext } from "../components/ContextEntry";
 import { GoalConditionSupportChips, goalSupportLinkKey } from "../components/GoalConditionSupport";
 import { errorMessage } from "../lib/orpc-action-message";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import type { ModelSettings } from "../lib/use-model-settings";
 import { GroupModelControl } from "./group-model-control";
@@ -93,7 +85,7 @@ function MemberPicker({
             aria-pressed={checked}
             onClick={() => toggle(bot.id)}
             className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-start ${
-              checked ? "bg-muted" : "hover:bg-accent"
+              checked ? "bg-secondary" : "hover:bg-accent"
             }`}
           >
             <BotAvatar
@@ -158,11 +150,6 @@ export function CreateGroupForm({
           <X />
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="mb-3 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
       <label htmlFor={nameId} className="block text-sm text-muted-foreground">
         <Trans>Name</Trans>
         <Input
@@ -184,6 +171,11 @@ export function CreateGroupForm({
         onChange={setSelected}
         maxHeight="max-h-[308px]"
       />
+      {error ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
         className="mt-5 w-full"
         disabled={submitting || !validSelection(name, selected)}
@@ -231,7 +223,8 @@ export function GroupSettings({
   ) => Promise<void>;
   onReloadMember?: (member: GroupMember) => Promise<GroupMember | undefined>;
   modelSettings: ModelSettings | null;
-  onRemove: () => Promise<void>;
+  /** Asks first, as it does in the chat list. */
+  onRemove: () => void;
 }) {
   const { t } = useLingui();
   const nameId = useId();
@@ -244,11 +237,12 @@ export function GroupSettings({
     parseRoomPolicy(group.roomPolicy).maxConcurrentRuns,
   );
   const baseline = useRef(group);
-  const [pending, setPending] = useState<"save" | "remove" | null>(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [spaceTraffic, setSpaceTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [groupTraffic, setGroupTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [trafficBusy, setTrafficBusy] = useState(false);
+  const [trafficError, setTrafficError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canManageGoal) return;
@@ -261,7 +255,7 @@ export function GroupSettings({
         }
       })
       .catch(() => {
-        if (active) setError(t`Could not load team message controls`);
+        if (active) setTrafficError(t`Could not load team message controls`);
       });
     return () => {
       active = false;
@@ -271,7 +265,7 @@ export function GroupSettings({
   async function setTrafficPaused(policy: BotCommunicationPolicy, paused: boolean) {
     if (trafficBusy) return;
     setTrafficBusy(true);
-    setError(null);
+    setTrafficError(null);
     try {
       await rpc.botComms.setPaused({
         scope: policy.scope,
@@ -280,7 +274,7 @@ export function GroupSettings({
         expectedRevision: policy.revision,
       });
     } catch {
-      setError(t`Could not update team messages`);
+      setTrafficError(t`Could not update team messages`);
     }
     // Read it back after a refusal too: another window may have changed it, and the
     // buttons would otherwise keep sending the old revision.
@@ -292,7 +286,8 @@ export function GroupSettings({
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      setError(t`Could not load team message controls`);
+      // What the person tried comes first.
+      setTrafficError((current) => current ?? t`Could not load team message controls`);
     } finally {
       setTrafficBusy(false);
     }
@@ -328,35 +323,31 @@ export function GroupSettings({
     );
   }, [group]);
 
-  async function mutate(kind: "save" | "remove", action: () => Promise<void>) {
+  async function save() {
     if (pending) return;
-    setPending(kind);
+    setPending(true);
     setError(null);
-    try {
-      await action();
-    } catch (cause) {
-      setError(
-        errorMessage(cause, kind === "save" ? t`Could not save group` : t`Could not remove group`),
-      );
-    } finally {
-      setPending(null);
-    }
-  }
-
-  function save() {
     const stored = parseRoomPolicy(group.roomPolicy);
-    return onSave({
-      coordinatorBotId: selected.includes(coordinator) ? coordinator : null,
-      name: name.trim() !== group.name ? name.trim() : undefined,
-      botIds: sameMembers(
-        selected,
-        group.members.map((member) => member.botId),
-      )
-        ? undefined
-        : selected,
-      roomPolicy:
-        maxConcurrentRuns !== stored.maxConcurrentRuns ? { maxConcurrentRuns } : undefined,
-    });
+    const nextCoordinator = selected.includes(coordinator) ? coordinator : null;
+    try {
+      await onSave({
+        coordinatorBotId:
+          nextCoordinator !== (group.coordinatorBotId ?? null) ? nextCoordinator : undefined,
+        name: name.trim() !== group.name ? name.trim() : undefined,
+        botIds: sameMembers(
+          selected,
+          group.members.map((member) => member.botId),
+        )
+          ? undefined
+          : selected,
+        roomPolicy:
+          maxConcurrentRuns !== stored.maxConcurrentRuns ? { maxConcurrentRuns } : undefined,
+      });
+    } catch (cause) {
+      setError(errorMessage(cause, t`Could not save group`));
+    } finally {
+      setPending(false);
+    }
   }
 
   const coordinatorRuntime =
@@ -369,11 +360,6 @@ export function GroupSettings({
 
   return (
     <div>
-      {error ? (
-        <p role="alert" className="mb-3 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
       <label htmlFor={nameId} className="block text-sm text-muted-foreground">
         <Trans>Name</Trans>
         <Input
@@ -456,12 +442,17 @@ export function GroupSettings({
           ))}
         </NativeSelect>
       </label>
+      {error ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
         className="mt-5 w-full"
-        disabled={pending !== null || !validSelection(name, selected)}
-        onClick={() => void mutate("save", save)}
+        disabled={pending || !validSelection(name, selected)}
+        onClick={() => void save()}
       >
-        {pending === "save" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        {pending ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
       </Button>
       {canManageGoal &&
       group.coordinatorBotId &&
@@ -469,6 +460,11 @@ export function GroupSettings({
         <Suspense fallback={null}>
           <StartGoalForm groupId={group.id} onStart={onStartGoal} />
         </Suspense>
+      ) : null}
+      {trafficError ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {trafficError}
+        </p>
       ) : null}
       {canManageGoal && spaceTraffic && groupTraffic ? (
         <div className="mt-5 space-y-2" data-testid="peer-traffic-controls">
@@ -510,13 +506,8 @@ export function GroupSettings({
           showSettings={false}
         />
       ))}
-      <Button
-        variant="destructive"
-        className="mt-4 w-full"
-        disabled={pending !== null}
-        onClick={() => void mutate("remove", onRemove)}
-      >
-        {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete group</Trans>}
+      <Button variant="destructive" className="mt-4 w-full" disabled={pending} onClick={onRemove}>
+        <Trans>Delete group</Trans>
       </Button>
     </div>
   );

@@ -1,8 +1,9 @@
 import type { ComputerStatus, IdeRoot } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { useTerminalController } from "../workspace/terminal-controller";
 

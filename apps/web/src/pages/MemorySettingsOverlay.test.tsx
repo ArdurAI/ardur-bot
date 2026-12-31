@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   location: vi.fn(),
   connectProvider: vi.fn(),
+  testProvider: vi.fn(),
   setDefaultScope: vi.fn(),
   gitLocation: vi.fn(),
   syncState: vi.fn(async () => null),
@@ -27,7 +28,14 @@ vi.mock("./memory-providers/registry", () => {
   const entry = {
     id: "fixture",
     name: "Fixture service",
-    SettingsForm: () => <div>Service settings</div>,
+    SettingsForm: ({ onConnect }: { onConnect: (draft: unknown) => void }) => (
+      <div>
+        Service settings
+        <button type="button" onClick={() => onConnect({ settings: {}, credentials: {} })}>
+          Connect
+        </button>
+      </div>
+    ),
   };
   return {
     defaultMemoryProviderSettings: () => entry,
@@ -60,6 +68,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
+import { ServerOwnerContext } from "../lib/server-owner";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 
 afterEach(() => {
@@ -217,6 +226,34 @@ it("renders one Publication mode control without a React key warning when genera
   );
 });
 
+it("offers a folder on the server to its owner only", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const choices = async (owner: boolean) => {
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={owner}>
+          <MemorySettingsOverlay
+            embedded
+            config={null}
+            onConfigChange={() => undefined}
+            onClose={() => undefined}
+          />
+        </ServerOwnerContext>,
+      ),
+    );
+    return [...container.querySelector("select")!.options].map((option) => option.value);
+  };
+  try {
+    expect(await choices(true)).toEqual(["postgres", "obsidian", "git", "service"]);
+    expect(await choices(false)).toEqual(["postgres", "git", "service"]);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps the folder being typed when the config loads late", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
@@ -267,4 +304,81 @@ it("keeps the folder being typed when the config loads late", async () => {
     await act(async () => root.unmount());
     container.remove();
   }
+});
+
+it("goes back to the saved scope when a new one could not be saved", async () => {
+  api.setDefaultScope.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await mounted(
+    <MemorySettingsOverlay
+      embedded
+      config={
+        {
+          provider: "mem0",
+          documentStore: "builtin",
+          documentSettings: {},
+          defaultMemoryScope: "isolated",
+          generation: 1,
+        } as never
+      }
+      onConfigChange={() => undefined}
+      onClose={() => undefined}
+    />,
+    async (container) => {
+      const scope = [...container.querySelectorAll("select")].find((node) =>
+        node.querySelector('option[value="shared"]'),
+      )!;
+      expect(scope.value).toBe("isolated");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(
+          scope,
+          "shared",
+        );
+        scope.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(api.setDefaultScope).toHaveBeenCalledWith({ defaultMemoryScope: "shared" });
+      expect(container.textContent).toContain("Could not change the default scope. Retry.");
+      expect(scope.value).toBe("isolated");
+    },
+  );
+});
+
+it("offers the default scope only for a service, and sends it with the first connection", async () => {
+  await mounted(
+    <MemorySettingsOverlay
+      embedded
+      config={null}
+      onConfigChange={() => undefined}
+      onClose={() => undefined}
+    />,
+    async (container) => {
+      expect(container.textContent).not.toContain("Default scope");
+      const location = container.querySelector("select")!;
+      await act(async () => {
+        location.value = "service";
+        location.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(container.textContent).toContain("Default scope");
+
+      // Nothing is stored yet, so the choice goes along with the first connection.
+      const scope = [...container.querySelectorAll("select")].find((node) =>
+        node.querySelector('option[value="shared"]'),
+      )!;
+      await act(async () => {
+        scope.value = "shared";
+        scope.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      api.location.mockResolvedValueOnce({ documents: 0, revisions: 0, conflicts: [], hash: "h" });
+      const press = (label: string) =>
+        act(async () =>
+          [...container.querySelectorAll("button")]
+            .find((button) => button.textContent === label)!
+            .click(),
+        );
+      await press("Connect");
+      await press("Use this location");
+      expect(api.connectProvider).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultMemoryScope: "shared" }),
+      );
+    },
+  );
 });

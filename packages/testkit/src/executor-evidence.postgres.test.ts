@@ -178,10 +178,10 @@ describeIntegration("governance-on executor evidence (PostgreSQL)", () => {
 
     await handles.executor.continueRun(run.id, "evidence-worker");
     expect(await recordCount()).toBe(2);
-    expect(handles.connector.records).toEqual([]);
+    expect(handles.connector!.records).toEqual([]);
     await answer("deny");
     await expect.poll(recordCount, { timeout: 15_000, interval: 100 }).toBe(4);
-    expect(handles.connector.records).toEqual([]);
+    expect(handles.connector!.records).toEqual([]);
     await answer("allow");
     await expect.poll(runStatus, { timeout: 15_000, interval: 100 }).toBe("completed");
     expect(model).toHaveBeenCalledTimes(3);
@@ -192,7 +192,7 @@ describeIntegration("governance-on executor evidence (PostgreSQL)", () => {
           new TextDecoder().decode(file.content) === fileArgs.content,
       ),
     ).toHaveLength(1);
-    expect(handles.connector.records).toEqual([expect.objectContaining(approvedArgs)]);
+    expect(handles.connector!.records).toEqual([expect.objectContaining(approvedArgs)]);
 
     // Exercise the real background handler, including idempotent terminal-job delivery.
     await handles.jobs.enqueue({

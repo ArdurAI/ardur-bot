@@ -1,4 +1,5 @@
-import { rpcErrorMessage } from "@ardurbot/core";
+import { refusedInput, rpcErrorMessage } from "@ardurbot/core";
+import { t } from "./i18n";
 
 /** An RPC failure that carries the server's error code, so callers can name a specific fix.
  * `code` is the ORPC status (e.g. "BAD_REQUEST", or a custom top-level code some routes use);
@@ -19,6 +20,9 @@ export class RpcError extends Error {
 export class RpcServerError extends RpcError {}
 
 export function actionMessage(error: unknown, fallback: string): string {
+  const limit = refusedInput(error)?.textLimit;
+  if (limit !== undefined)
+    return t("A text is too long. The limit is {limit} characters.", { limit });
   return error instanceof RpcServerError ? rpcErrorMessage(error, fallback) : fallback;
 }
 
@@ -31,7 +35,9 @@ export function errorMessage(error: unknown, fallback: string): string {
     error instanceof RpcError ||
     error instanceof TypeError ||
     error instanceof SyntaxError ||
-    !(error instanceof Error)
+    !(error instanceof Error) ||
+    // A check of the input in the app itself, whose text is a list for programs.
+    refusedInput(error)
   )
     return actionMessage(error, fallback);
   return error.message || fallback;

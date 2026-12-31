@@ -27,7 +27,8 @@ On this computer, commands start in the bot's own folder or a folder you add, an
 **This computer** keeps everything in the app's data folder:
 
 - `postgres/`: the database cluster, listening on 127.0.0.1 only, on the port in `postgres.port`.
-- `data/`: files bots create. `logs/`: `postgres.log`, `api.log`, `worker.log`, and
+- `data/`: files bots create, and `tool-programs/`, the folder where your local MCP programs start.
+  `logs/`: `postgres.log`, `api.log`, `worker.log`, and
   `local-mode.log`, which holds the details a setup message leaves out.
 - `secrets.env` (readable only by you): `POSTGRES_PASSWORD` for the cluster's superuser,
   `APP_DATABASE_PASSWORD` for the application role, and the services' keys.
@@ -85,8 +86,8 @@ that HTTPS URL.
 
 Images Compose binds web to loopback (`127.0.0.1:5173`). Terminate TLS on the host and proxy
 there. Vite preview same-origin-proxies `/api` and `/rpc`, so do not expose `:3100`. Set
-`BETTER_AUTH_URL`, `WEB_ORIGIN`, and `API_URL` to that same HTTPS origin, and set
-`ARDURBOT_HOST` to its hostname (for example, `app.example.com`).
+`BETTER_AUTH_URL`, `WEB_ORIGIN`, and `API_URL` to that same HTTPS origin. The web app answers to the
+host name of `WEB_ORIGIN`; set `ARDURBOT_HOST` only for one more name.
 
 ```Caddyfile
 app.example.com {
@@ -159,6 +160,14 @@ WEB_ORIGIN=https://app.example.com
 API_URL=https://app.example.com
 ```
 
+A few quick wrong passwords from one address are refused for some seconds. Your proxy must therefore set
+`X-Forwarded-For` to the address the connection comes from, and not pass on what a visitor sent. Caddy does
+this by itself. Without the header, all visitors share one count. Behind Cloudflare, use the
+[example for it](#public-single-vm-deployment) and leave "Remove visitor IP headers" off.
+
+A server with a public address does not start without secrets of its own, whatever `NODE_ENV` says. If it
+used the built-in development `ENCRYPTION_KEY` before, saved keys and sign-ins have to be entered again.
+
 Cookies and CORS follow those origins. `SIGNUPS_ENABLED` / `SIGNUP_ALLOWLIST` seed the signup
 policy when the API starts for the first time. They are not reapplied on restart, so configure them
 before that first start.
@@ -194,8 +203,8 @@ contacting a provider:
 EMAIL_EMULATOR=true
 ```
 
-The emulator is forcibly disabled when `NODE_ENV=production` and requires the API to bind to a
-loopback host. In `NODE_ENV=development`, captured messages are available from
+The emulator is forcibly disabled when `NODE_ENV=production`, requires the API to bind to a
+loopback host, and does not start on a server with a public address. In `NODE_ENV=development`, captured messages are available from
 `http://127.0.0.1:3100/api/dev/emails` with cache disabled; the API logs only delivery
 metadata, never reset tokens. The inbox route is not registered in test, staging, or production.
 
@@ -286,7 +295,7 @@ Models without the `thinking` capability store null effort and display **Effort:
 The credential store contains the URL and no API key. Its historical `hasKey` flag means the
 connection is configured; the inference adapter supplies the same non-secret `local` placeholder as
 other keyless transports so Pi does not hide the provider. Each run rechecks its installed model
-and capabilities. A missing model stops with **Change pin** and cannot select a hosted model.
+and capabilities. A missing model stops with **Change model** and cannot select a hosted model.
 
 ### OpenAI-compatible server
 
@@ -372,6 +381,35 @@ so install it where the API and the worker run. See [Board](/docs/board/).
 A computer keeps the engine it was created on. Moving an existing computer onto this computer is
 not available until verified migration lands; see [Fleet](/docs/fleet/).
 
+### Tool servers that are local programs
+
+An MCP server can be a web address or a program. In the installed desktop app the owner adds
+programs in **Settings → MCP → Edit config**. Copy the entry from the README of the tool server
+next to the ones that are there, press **Review changes**, then **Apply**:
+
+```json
+{
+  "mcpServers": {
+    "tea": { "command": "/usr/local/bin/tea-tools", "args": ["--list", "green"] }
+  }
+}
+```
+
+A server that is not in the list any more is removed. Then press **Review tools** on its card to
+start the program and choose what the bots may use.
+
+On a server installation, programs are off, because they would run inside the
+API and worker, next to the server's own secrets. To allow single programs anyway, set both of
+these for the API **and** the worker, then restart them:
+
+- `MCP_STDIO_ENABLED=true`
+- `MCP_STDIO_ALLOWED_COMMANDS`: the exact commands, separated by commas, for example
+  `/usr/local/bin/tea-tools`. A command that can start anything, such as `npx` or `sh`, allows
+  everything.
+
+With the published images and the production Compose file, both services read them from the `.env`
+of the installation.
+
 ## Choosing a computer provider
 
 The Electron desktop app is a client of the same API; [where bots run](#where-bots-run) says what each way of installing starts new computers on. `SANDBOX_PROVIDER=desktop` is a separate, explicit provider that always runs commands on the service host. The installed app's **This computer** path runs its API and worker with that provider and a folder list of its own.
@@ -411,6 +449,52 @@ For provider configuration and health checks, see the [provider setup guide](/do
 
 ## Backup
 
+Keep a copy of `.env` with every backup, in a safe place. Saved model keys and sign-ins are encrypted
+with its `ENCRYPTION_KEY`. Without that key they cannot be read again.
+
+### Published images
+
+Run this in the folder with `.env` and `docker-compose.images.yml`. The app can keep running, but a file
+that a bot is writing at that moment can end up half written in the backup. For an exact copy, stop the
+app and the bots' computers first, and start the app again afterwards with
+`docker compose --env-file .env -f docker-compose.images.yml up -d`:
+
+```bash
+docker compose --env-file .env -f docker-compose.images.yml stop api worker
+docker ps -q --filter label=ardurbot.managed=true --filter volume=ardurbot_appdata | xargs -r docker stop
+```
+
+The backup:
+
+```bash
+(
+  set -e
+  umask 077
+  out="backups/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$out"
+  cp .env "$out/env"
+  cp docker-compose.images.yml "$out/"
+  docker compose --env-file .env -f docker-compose.images.yml exec -T postgres sh -c \
+    'pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+    > "$out/ardurbot.dump"
+  docker compose --env-file .env -f docker-compose.images.yml run --rm -T --no-deps data-init \
+    tar -czf - -C /data . > "$out/appdata.tgz"
+  echo "Backup written to $out"
+)
+```
+
+`ardurbot.dump` holds chats, settings and accounts. `appdata.tgz` holds the bots' files, uploads, boards
+and shared memory. The copy of `.env` opens the saved keys in them, so store the folder where only you can
+read it, and not only on this machine. If a command fails, delete that folder and run it again; if it keeps
+failing, stop the app first. For a remote computer (E2B, Daytona or Box) the backup holds the bot's files as
+Ardur last saved them, not later changes.
+
+- Your account needs `sudo` for Docker: write `sudo docker` in place of every `docker`, here and below.
+- You started the stack with another project name: add `-p <name>` after every `docker compose`, and use
+  `<name>_appdata` where the bots' computers are stopped.
+
+### Source checkout
+
 ```bash
 ./scripts/backup.sh
 ```
@@ -443,7 +527,8 @@ container logs, default no-new-privileges, and the kernel NAT path instead of Do
    `Caddyfile.cloudflare.example` to an operator-controlled path outside the public checkout. Set
    `CADDYFILE_PATH` to that absolute path. The example drops application requests that do not come
    from Cloudflare's [published IP ranges](https://www.cloudflare.com/ips/); reconcile those ranges
-   whenever Cloudflare publishes a change. A Cloudflare Tunnel can replace the public web listeners.
+   whenever Cloudflare publishes a change. It also passes on each visitor's address, so that one
+   person's failed sign-ins do not slow down others. A Cloudflare Tunnel can replace the public web listeners.
 2. Clone the repository on the VM and create a root `.env` with production-only values. At minimum set
    `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`,
    `OPENROUTER_API_KEY`, the API key for your selected sandbox provider,
@@ -524,11 +609,58 @@ then run `systemctl daemon-reload`.
 
 ## Restore
 
-For backups created by `scripts/backup.sh`, use an empty `ardurbot` database in the development
+### Published images
+
+Restore into an empty installation: on another machine, or on this one after the old installation is
+removed. A new folder on the same machine is not enough, because it uses the same volumes. Use the same
+version or a newer one. Put `docker-compose.images.yml` in a folder and the saved `env` next to it as
+`.env`, then set `from` to the folder with the backup:
+
+```bash
+(
+  set -e
+  from="backups/<stamp>"
+  ardur() { docker compose --env-file .env -f docker-compose.images.yml "$@"; }
+  ardur create
+  ardur up -d --wait postgres
+  ardur exec -T postgres sh -c \
+    'pg_restore --single-transaction --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < "$from/ardurbot.dump"
+  ardur run --rm -T --no-deps data-init tar -xzf - -C /data < "$from/appdata.tgz"
+  ardur up -d --wait
+)
+```
+
+If the database is not empty, the import stops at the first conflict and changes nothing. Bots get a new
+computer with their files on the next message.
+
+If a step after the import fails, running it all again stops at the data that is already there. In a new
+installation that holds nothing else, start over with
+`docker compose --env-file .env -f docker-compose.images.yml down -v`. **This deletes everything in that
+installation**, so check first that it is the new one.
+
+### Production snapshots
+
+Snapshots of `backup-prod.sh` have the same two files; the script does not copy `.env`. They are in a
+folder only root can read, so work in a root shell (`sudo -i`). Use the commands
+above in the checkout, with `-f infra/compose/docker-compose.prod.yml`, and start with
+`up -d --wait --pull never` when you build the images yourself. That file has no `data-init`, so bring
+the files back with this line instead:
+
+```bash
+docker run --rm -i -v ardurbot-prod_appdata:/data busybox:1 tar -xzf - -C /data < "$from/appdata.tgz"
+```
+
+With another project name, use `<name>_appdata` there. Otherwise the files go into a new, unused volume
+without an error.
+
+### Source checkout
+
+For backups created by `scripts/backup.sh`, use an empty database in the development
 Compose stack, with application services stopped. The SQL import runs in one transaction and
 stops on the first error, including conflicts with existing tables. Files are restored and
-application services started only after the import succeeds. This script does not consume the
-production snapshot's custom-format `ardurbot.dump` or `appdata.tgz`.
+application services started only after the import succeeds. This script does not read `ardurbot.dump`
+or `appdata.tgz`.
 
 ```bash
 ./scripts/restore.sh backups/<stamp>

@@ -13,7 +13,12 @@ import {
   BoardCreateSchema,
   BoardFilterSchema,
   BoardPatchSchema,
+  boardColumn,
+  boardDay,
+  boardLabels,
+  boardLinkKind,
 } from "@ardurbot/contracts/board";
+import { boardViewAfter } from "@ardurbot/core";
 import {
   Button,
   Dialog,
@@ -26,7 +31,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LoadingState } from "../../components/ai/primitives";
 import { errorMessage } from "../../lib/orpc-action-message";
@@ -40,13 +45,14 @@ export { BoardColumns } from "./BoardColumns";
 
 const empty: BoardSnapshot = { items: [], readyIds: [], blockedIds: [] };
 
-const exportName = (file: string) => file.split(/[\\/]/).pop() ?? "board.jsonl";
+const exportName = (board: string) =>
+  `${board.replace(/[\\/:*?"<>|]/g, "-").trim() || "board"}.jsonl`;
 /** A server install's export path is on the server; this saves the same text in the browser. */
-function saveExport(file: string, content: string) {
+function saveExport(board: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = exportName(file);
+  anchor.download = exportName(board);
   anchor.click();
   // Some browsers read the address only after the click has returned.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -71,7 +77,7 @@ export function Board({
   spaceId?: string;
   bots?: (Pick<Bot, "id" | "name"> & { canReachBoard?: boolean })[];
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requestedWorkspace = params.get("workspace") ?? params.get("workspaceId") ?? undefined;
@@ -107,8 +113,8 @@ export function Board({
   const [comment, setComment] = useState("");
   const [botId, setBotId] = useState(bots[0]?.id ?? "");
   const [view, setView] = useState("board");
-  const [exportPath, setExportPath] = useState("");
-  const [exportContent, setExportContent] = useState<string | undefined>();
+  // The board can be changed while an export runs, so it keeps its own board's name.
+  const [exported, setExported] = useState<{ name: string; path: string; content?: string }>();
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [optimistic, setOptimistic] = useState<WorkItem | null>(null);
   const [undo, setUndo] = useState<{
@@ -119,6 +125,7 @@ export function Board({
   const pending = useRef<Promise<void> | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mutation = useRef(false);
+  const itemTitle = useRef<HTMLHeadingElement>(null);
   const loadFailed = useRef(false);
   useEffect(() => {
     try {
@@ -130,7 +137,24 @@ export function Board({
   const epoch = useRef(0);
   const selection = useRef({ requestedWorkspace, itemId, spaceId });
   selection.current = { requestedWorkspace, itemId, spaceId };
+  const shown = useRef({ workspaceId, snapshot, selected, followingIds, bots });
+  shown.current = { workspaceId, snapshot, selected, followingIds, bots };
+  // An address without a board means the default board, which only the server knows.
+  const defaultBoard = useRef({ spaceId, workspaceId: "" });
+  const boardIsShown = () => {
+    const known = defaultBoard.current.spaceId === spaceId ? defaultBoard.current.workspaceId : "";
+    const asked = requestedWorkspace ?? known;
+    return asked !== "" && asked === shown.current.workspaceId;
+  };
   const catalog = snapshot.allItems ?? snapshot.items;
+  const details = (
+    [
+      [t`Assignee`, selected?.assignee],
+      [t`Due`, selected?.dueAt && boardDay(selected.dueAt, i18n.locale)],
+      [t`Defer until`, selected?.deferUntil && boardDay(selected.deferUntil, i18n.locale)],
+      [t`Labels`, selected && boardLabels(selected).join(", ")],
+    ] as const
+  ).filter(([, value]) => value);
   const workspace = workspaces.find((row) => row.id === workspaceId);
   useEffect(() => {
     if (!selected || !workspaceId) {
@@ -151,18 +175,25 @@ export function Board({
     };
   }, [selected, workspaceId]);
   useEffect(() => {
+    // Opening an item only adds the name of the board that is already here to the address.
+    if (boardIsShown()) return;
     setWorkspaceId("");
     setLoaded(false);
     setSnapshot(empty);
-    setSelected(null);
     setNewItem(false);
-    setEditing(false);
-    setExportPath("");
-    setExportContent(undefined);
+    setExported(undefined);
     setProblem(null);
-    setSelectionProblem(null);
     setError("");
   }, [requestedWorkspace]);
+  useEffect(() => {
+    // A board can need seconds to answer. The list holds everything of an item but its comments.
+    const { items, allItems = items } = shown.current.snapshot;
+    setSelected((boardIsShown() && allItems.find((item) => item.id === itemId)) || null);
+    // The Back button changes the item too. What was typed belongs to the item just left.
+    setEditing(false);
+    setComment("");
+    setSelectionProblem(null);
+  }, [requestedWorkspace, itemId]);
   const refresh = useCallback(async () => {
     if (pending.current) return pending.current;
     const abort = controller.current;
@@ -174,10 +205,16 @@ export function Board({
         { workspaceId: current.requestedWorkspace, itemId: current.itemId },
         { signal: abort.signal, context: { spaceId: current.spaceId } },
       )
-      .then((result) => {
+      .then((answer) => {
         if (abort.signal.aborted || ticket !== epoch.current) return;
+        const result = boardViewAfter(shown.current, answer, current.itemId);
         setWorkspaces(result.workspaces);
         setWorkspaceId(result.workspaceId ?? "");
+        if (!current.requestedWorkspace)
+          defaultBoard.current = {
+            spaceId: current.spaceId,
+            workspaceId: result.workspaceId ?? "",
+          };
         setSnapshot(result.snapshot);
         setSelected(result.selected);
         setSelectionProblem(result.selectionProblem ?? null);
@@ -359,6 +396,14 @@ export function Board({
         ]
       : snapshot.blockedIds,
   };
+  // Filters are remembered, so a board can open with everything filtered out. Say so only
+  // when they hide something this view would show; the columns leave out old closures.
+  const nothingFound =
+    Boolean(search || botFilter || Object.values(filter).some(Boolean)) &&
+    (view === "graph"
+      ? snapshot.items.length > 0 && visible.items.length === 0
+      : snapshot.items.some((item) => boardColumn(item, snapshot) !== null) &&
+        visible.items.every((item) => boardColumn(item, visible) === null));
   const currentGraph = {
     items: visible.items,
     edges: visible.items.flatMap((item) =>
@@ -401,9 +446,8 @@ export function Board({
               disabled={busy}
               onClick={() =>
                 void act(async () => {
-                  const exported = await rpc.board.export({ workspaceId });
-                  setExportPath(exported.path);
-                  setExportContent(exported.content);
+                  const file = await rpc.board.export({ workspaceId });
+                  setExported({ ...file, name: workspace.name });
                 })
               }
             >
@@ -454,17 +498,17 @@ export function Board({
           </Button>
         </div>
       ) : null}
-      {exportPath ? (
+      {exported ? (
         <output className="my-2 block break-all text-sm">
-          {exportPath}
-          {exportContent !== undefined ? (
+          {exported.path}
+          {exported.content !== undefined ? (
             <>
               {" "}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => saveExport(exportPath, exportContent)}
-              >{t`Download ${exportName(exportPath)}`}</Button>
+                onClick={() => saveExport(exported.name, exported.content!)}
+              >{t`Download ${exportName(exported.name)}`}</Button>
             </>
           ) : null}
         </output>
@@ -551,6 +595,24 @@ export function Board({
               <option value="epics">{t`Epics`}</option>
             </NativeSelect>
           </div>
+          {nothingFound && view !== "epics" ? (
+            <div className="mb-4 flex items-center gap-2">
+              <p role="status" className="text-sm text-muted-foreground">
+                <Trans>No results</Trans>
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setBotFilter("");
+                  setFilter({});
+                }}
+              >
+                <Trans>Clear</Trans>
+              </Button>
+            </div>
+          ) : null}
           {view === "graph" ? (
             <DependencyGraph graph={currentGraph} onOpen={open} />
           ) : view === "epics" ? (
@@ -565,18 +627,19 @@ export function Board({
                 .map((epic) => {
                   const children = catalog.filter((item) => item.parent === epic.id);
                   const done = children.filter((item) => item.status === "closed").length;
+                  const total = children.length;
                   return (
                     <article key={epic.id} className="rounded-lg border border-border bg-card p-4">
                       <Button variant="ghost" onClick={() => open(epic.id)}>
                         {epic.title}
                       </Button>
                       <span className="ms-2 text-muted-foreground">
-                        {done}/{children.length}
+                        {t`${done} of ${total} done`}
                       </span>
                       <progress
-                        className="block w-full"
+                        className="my-2"
                         value={done}
-                        max={children.length || 1}
+                        max={total || 1}
                         aria-label={epic.title}
                       />
                       {children.map((child) => (
@@ -633,10 +696,21 @@ export function Board({
           if (!open) clearSelection();
         }}
       >
-        <DialogContent className="inset-y-0 left-auto right-0 top-0 h-full max-w-full translate-x-0 translate-y-0 overflow-auto rounded-none sm:max-w-xl">
-          <DialogTitle>{selected?.title}</DialogTitle>
+        {/* Not a grid: there a message could not stay in view outside its own row. A long item
+            starts at its title, not at its first button. */}
+        <DialogContent
+          initialFocus={itemTitle}
+          className="inset-y-0 left-auto right-0 top-0 flex h-full max-w-full translate-x-0 translate-y-0 flex-col overflow-auto rounded-none *:shrink-0 sm:max-w-xl"
+        >
+          <DialogTitle
+            ref={itemTitle}
+            tabIndex={-1}
+            className="min-w-0 break-words pe-8 outline-none"
+          >
+            {selected?.title}
+          </DialogTitle>
           {error ? (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="sticky -top-4 z-10 bg-popover py-3 text-destructive">
               {error}
             </p>
           ) : null}
@@ -660,6 +734,16 @@ export function Board({
                     {selected.id} · P{selected.priority} · {selected.type}
                   </p>
                   {selected.filedBy ? <FiledBy filing={selected.filedBy} /> : null}
+                  {details.length ? (
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                      {details.map(([name, value]) => (
+                        <Fragment key={name}>
+                          <dt className="text-muted-foreground">{name}</dt>
+                          <dd className="break-words">{value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  ) : null}
                   {goalResult?.summary ? (
                     <p>
                       <a href={goalResult.path}>
@@ -678,7 +762,9 @@ export function Board({
                       <span className="mt-1 block whitespace-pre-wrap">{goalResult.summary}</span>
                     </p>
                   ) : null}
-                  <p className="whitespace-pre-wrap">{selected.description}</p>
+                  {selected.description ? (
+                    <p className="whitespace-pre-wrap">{selected.description}</p>
+                  ) : null}
                   {selected.acceptanceCriteria ? (
                     <div>
                       <h2 className="font-medium">
@@ -818,25 +904,36 @@ export function Board({
                   <Trans>Close when the bot reports done</Trans>
                 </span>
               </label>
-              {(["incoming", "outgoing"] as const).map((direction) => (
-                <div key={direction}>
-                  <h2 className="font-medium">
-                    {direction === "incoming" ? <Trans>Blocks</Trans> : <Trans>Blocked by</Trans>}
-                  </h2>
-                  {selected.dependencies
-                    .filter((edge) => edge.direction === direction)
-                    .map((edge) => (
+              {(
+                [
+                  ["parent", t`Part of`],
+                  ["children", t`Contains`],
+                  ["blocks", t`Blocks`],
+                  ["blockers", t`Blocked by`],
+                  ["other", t`Linked items`],
+                ] as const
+              ).map(([kind, heading]) => {
+                const edges = selected.dependencies.filter((edge) => boardLinkKind(edge) === kind);
+                if (!edges.length) return null;
+                return (
+                  <div key={kind}>
+                    <h2 className="font-medium">{heading}</h2>
+                    {edges.map((edge) => (
                       <Button
-                        key={`${edge.id}:${edge.type}`}
+                        key={`${edge.id}:${edge.type}:${edge.direction}`}
                         variant="ghost"
+                        className="h-auto max-w-full whitespace-normal wrap-anywhere text-start"
                         onClick={() => open(edge.id)}
                       >
-                        {edge.id}
-                        {edge.type !== "blocks" ? ` · ${edge.type}` : ""}
+                        <span className="min-w-0">
+                          {catalog.find((entry) => entry.id === edge.id)?.title ?? edge.id}
+                          {kind === "other" ? ` · ${edge.type}` : ""}
+                        </span>
                       </Button>
                     ))}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
               <details>
                 <summary className="cursor-pointer">
                   <Trans>History</Trans>
@@ -848,6 +945,9 @@ export function Board({
                 ))}
               </details>
               <div className="space-y-2">
+                {selected.comments.length < selected.commentCount && !error ? (
+                  <LoadingState label={t`Loading…`} />
+                ) : null}
                 {selected.comments.map((entry) => (
                   <article key={entry.id} className="rounded-lg border border-border p-2">
                     <p className="text-sm text-muted-foreground">

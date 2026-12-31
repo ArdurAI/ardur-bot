@@ -115,19 +115,21 @@ it.each([
   ["source-not-running", "The computer stopped before its workspace could be saved."],
   ["source-missing", "The computer or its workspace could not be found."],
   ["engine-unreachable", "The computer's engine could not be reached to save its workspace."],
-  ["too-large", "The workspace is too large to save."],
   ["save-failed", "The workspace could not be saved."],
   [
     "destination-unreachable",
     "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
   ],
-])("shows one cause sentence and offers recovery for %s", async (failureReason, sentence) => {
+])("names the cause and what recovery costs for %s", async (failureReason, sentence) => {
   await mounted({ ...base, stage: "saving", failureReason }, async (container) => {
     expect(
       [...container.querySelectorAll('[role="alert"]')].map((node) => node.textContent),
-    ).toEqual([sentence]);
+    ).toEqual([
+      failureReason === "destination-unreachable"
+        ? sentence
+        : `${sentence} Recovery restores the last saved workspace. Unsaved work may be lost.`,
+    ]);
     expect(container.textContent).not.toContain(failureReason);
-    expect(container.textContent).not.toContain("Unsaved work may be lost.");
     const recover = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Recover computer",
     )!;
@@ -135,6 +137,17 @@ it.each([
     client.start.mockResolvedValue({ ...base, action: "recover", status: "running" });
     await act(async () => recover.click());
     expect(client.start).toHaveBeenCalledExactlyOnceWith(base.botId, "recover");
+  });
+});
+
+it("keeps a working computer when its files are too large to copy", async () => {
+  await mounted({ ...base, stage: "saving", failureReason: "too-large" }, async (container) => {
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "The workspace or one of its files is too large to copy. The computer was left as it is.",
+    );
+    expect(
+      [...container.querySelectorAll("button")].some((b) => b.textContent === "Recover computer"),
+    ).toBe(false);
   });
 });
 

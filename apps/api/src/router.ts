@@ -58,6 +58,7 @@ import {
   deploymentHostLabel,
   destroyBot,
   displayBotWorkspacePath,
+  endHostComputerWork,
   enqueueLearningInsights,
   enqueueLearningReview,
   enqueueTakeoverContinuation,
@@ -69,6 +70,7 @@ import {
   isSandboxGoneError,
   isScratchpadStatus,
   kubernetesContexts,
+  LearningRefusedError,
   LocalImportInvalidFolderError,
   LocalImportService,
   listPiCatalog,
@@ -106,7 +108,6 @@ import {
   resolveBotWorkspacePath,
   revokeScreenControl,
   runtimeComputerLocation,
-  SkillNameTakenError,
   sanitizeComposioError,
   savePushToken,
   scheduleComputerControlExpiry,
@@ -171,6 +172,7 @@ import {
 import { decodeHistoricalHermesRuntimeConfig } from "@ardurbot/core/runtime-config";
 import type { Pool, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import {
+  ActiveGoalError,
   acceptGoal,
   appendEventInTransaction,
   BotCommunicationPolicyConflict,
@@ -191,6 +193,7 @@ import {
   findDefaultModelCredential,
   findDefaultVoiceCredential,
   findModelCredential,
+  findRunToJoin,
   findSpaceMemoryConfig,
   findUserModelCredentials,
   formatMessagingLinkCode,
@@ -322,6 +325,7 @@ import {
   testFleetTarget,
 } from "./fleet.js";
 import { authorizeGoalBoardLink, goalBoardService } from "./goal-board.js";
+import { forgetGoneComputer, onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import { guidedSetupStatus } from "./guided-setup.js";
 import { hermesAvailabilityConnectionSupported } from "./hermes-availability.js";
@@ -668,6 +672,13 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
+/** Only the owner of the server can start its host service; nobody else should be told to. */
+function hostServiceMissing(actor: { isDeploymentOwner?: boolean }) {
+  return actor.isDeploymentOwner
+    ? "Host service is not running — open the desktop app."
+    : "Only the owner of this server can use this runtime. Choose another runtime.";
+}
+
 /** The settings button is only for the owner of this computer, and only when nothing is installed. */
 function hermesLocalInstallOffer(
   owner: boolean,
@@ -700,6 +711,16 @@ async function enqueueGoalPlanWake(
     await deps.jobs.enqueue(runContinueJob(wake.id)).catch((error) => {
       getLogger().error("goal plan wake enqueue", error);
     });
+}
+
+async function learningCall<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await boardCall(action);
+  } catch (error) {
+    if (error instanceof LearningRefusedError)
+      throw new ORPCError("CONFLICT", { message: error.message });
+    throw error;
+  }
 }
 
 async function goalReviewCall<T>(action: () => Promise<T>): Promise<T> {
@@ -756,6 +777,9 @@ const deviceErrorCodes = new Map([
   [404, "NOT_FOUND"],
   [409, "CONFLICT"],
 ]);
+
+/** Computers are kept in the same table. They have their own settings page and calls. */
+const APP_CONNECTIONS = { not: "computer" };
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const board = createBoard(deps);
@@ -1143,13 +1167,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             // remote service. From this point, only successful deletion may
             // unblock content creation; a stale recovery must finish it.
             claimReleasable = false;
+            const ref = toComputerRef(computer);
+            const teardownContext = { ...adapterContext, botId: computer.homeKey };
+            await endHostComputerWork(deps.sandbox, ref, computer.id, teardownContext);
             let teardownTimer: ReturnType<typeof setTimeout> | undefined;
             try {
               await Promise.race([
-                deps.sandbox.destroy(toComputerRef(computer), {
-                  ...adapterContext,
-                  botId: computer.homeKey,
-                }),
+                deps.sandbox.destroy(ref, teardownContext),
                 new Promise<never>((_, reject) => {
                   teardownTimer = setTimeout(() => {
                     // Stop renewal so the claim goes stale and a later
@@ -1403,7 +1427,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             );
             healthReason =
               !host?.connected || !health
-                ? "Host service is not running — open the desktop app."
+                ? hostServiceMissing(context.actor)
                 : health.capabilities?.providerRelay !== 1
                   ? "Update Ardur on the connected computer for the provider relay."
                   : (health?.hermes?.reason ?? "Hermes is not installed on this computer.");
@@ -1431,7 +1455,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ...(!available
               ? {
                   reason: !owner
-                    ? NATIVE_HOST_OWNER_MESSAGE
+                    ? isBridgeMode
+                      ? hostServiceMissing(context.actor)
+                      : NATIVE_HOST_OWNER_MESSAGE
                     : !desktop
                       ? "Choose a host computer for Hermes."
                       : healthReason,
@@ -1463,7 +1489,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               reason:
                 health && input.runtimeKind === "antigravity"
                   ? "Update Ardur on the connected computer to use Antigravity."
-                  : "Host service is not running — open the desktop app.",
+                  : hostServiceMissing(context.actor),
             }
           );
         }
@@ -2161,6 +2187,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const ref = toComputerRef(bot.computer);
             if (bot.computer.state === "running") {
               await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+              await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
               await deps.sandbox.stop(ref, ctx);
             }
             await deps.prisma.computerExecutionLease.deleteMany({
@@ -2615,14 +2642,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             role: "user",
             blocks,
           });
-          const active = await tx.run.findFirst({
-            where: {
-              threadId: target.threadId,
-              botId,
-              status: { in: [...ACTIVE_RUN_STATUSES] },
-            },
-            select: { id: true },
-          });
+          const active = await findRunToJoin(tx, { threadId: target.threadId, botId });
           let run: { id: string } | null = null;
           if (!active) {
             const task = await tx.task.create({
@@ -2703,7 +2723,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (!answered) {
           throw new ORPCError("CONFLICT", {
-            message: "This prompt is no longer awaiting an answer",
+            message: "This question no longer needs an answer.",
           });
         }
         await deps.jobs.enqueue(runContinueJob(input.runId)).catch((error) => {
@@ -2979,6 +2999,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const ctx = computerContext(context.actor, bot.id, "stop");
             const ref = toComputerRef(bot.computer);
             await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+            await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
             await deps.sandbox.stop(ref, ctx);
           }
           await deps.prisma.computer.update({
@@ -3112,7 +3133,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         guardComputerTakeover(deps.prisma, async ({ context, input }) => {
           let bot = await repos.getBot(context.actor, input.botId);
           if (!bot.computer?.providerRef || bot.computer.state !== "running") {
-            throw new ORPCError("BAD_REQUEST", { message: "computer must be running" });
+            throw new ORPCError("BAD_REQUEST", { message: "Start the computer first." });
           }
           if (hasActiveComputerControl(bot.computer) && bot.computer.controlBotId === bot.id) {
             await bindWaitingTakeoverToControl(deps, {
@@ -3362,60 +3383,69 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await scheduleComputerSleep(deps, computer.id);
         return { ok: true as const };
       }),
-      files: authed.computer.files.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId);
-        if (!bot.computer) throw new IsolationError();
-        const computer = bot.computer;
-        const computerMode = parseComputerMode(computer.scope);
-        const ctx = computerContext(context.actor, bot.id, "files");
-        const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
-        let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
-        if (computer.state === "running" && computer.providerRef) {
-          await deps.prisma.computer.updateMany({
-            where: { id: computer.id, state: "running" },
-            data: { updatedAt: new Date() },
-          });
-          await scheduleComputerSleep(deps, computer.id);
-          entries = await deps.sandbox.listFiles(toComputerRef(computer), storedPath, ctx);
-        } else {
-          entries = await deps.home.list(computer.homeKey, storedPath, ctx);
-        }
-        return entries.map((entry) => ({
-          ...entry,
-          path: displayBotWorkspacePath(computerMode, bot.id, input.path, entry.path),
-        }));
-      }),
-      readFile: authed.computer.readFile.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId);
-        if (!bot.computer) throw new IsolationError();
-        const computerMode = parseComputerMode(bot.computer.scope);
-        const ctx = computerContext(context.actor, bot.id, "read");
-        const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
-        let content: string;
-        if (bot.computer.state === "running" && bot.computer.providerRef) {
-          await deps.prisma.computer.updateMany({
-            where: { id: bot.computer.id, state: "running" },
-            data: { updatedAt: new Date() },
-          });
-          await scheduleComputerSleep(deps, bot.computer.id);
-          const bytes = await deps.sandbox.readFile(toComputerRef(bot.computer), storedPath, ctx, {
-            maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
-          });
-          content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        } else {
-          try {
-            content = await deps.home.readFile(bot.computer.homeKey, storedPath, ctx, {
-              maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+      files: authed.computer.files.handler(({ context, input }) =>
+        rereadWhenGone(async () => {
+          const bot = await repos.getBot(context.actor, input.botId);
+          if (!bot.computer) throw new IsolationError();
+          const computer = bot.computer;
+          const computerMode = parseComputerMode(computer.scope);
+          const ctx = computerContext(context.actor, bot.id, "files");
+          const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
+          let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
+          if (computer.state === "running" && computer.providerRef) {
+            await deps.prisma.computer.updateMany({
+              where: { id: computer.id, state: "running" },
+              data: { updatedAt: new Date() },
             });
-          } catch (error) {
-            if (error instanceof Error && error.message.startsWith("agent home file exceeds ")) {
-              throw new ORPCError("BAD_REQUEST", { message: "file is too large to preview" });
-            }
-            throw error;
+            await scheduleComputerSleep(deps, computer.id);
+            entries = await onRunningComputer(deps, computer, () =>
+              deps.sandbox.listFiles(toComputerRef(computer), storedPath, ctx),
+            );
+          } else {
+            entries = await deps.home.list(computer.homeKey, storedPath, ctx);
           }
-        }
-        return { path: input.path, content };
-      }),
+          return entries.map((entry) => ({
+            ...entry,
+            path: displayBotWorkspacePath(computerMode, bot.id, input.path, entry.path),
+          }));
+        }),
+      ),
+      readFile: authed.computer.readFile.handler(({ context, input }) =>
+        rereadWhenGone(async () => {
+          const bot = await repos.getBot(context.actor, input.botId);
+          if (!bot.computer) throw new IsolationError();
+          const computerMode = parseComputerMode(bot.computer.scope);
+          const ctx = computerContext(context.actor, bot.id, "read");
+          const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
+          let content: string;
+          if (bot.computer.state === "running" && bot.computer.providerRef) {
+            await deps.prisma.computer.updateMany({
+              where: { id: bot.computer.id, state: "running" },
+              data: { updatedAt: new Date() },
+            });
+            await scheduleComputerSleep(deps, bot.computer.id);
+            const computer = bot.computer;
+            const bytes = await onRunningComputer(deps, computer, () =>
+              deps.sandbox.readFile(toComputerRef(computer), storedPath, ctx, {
+                maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+              }),
+            );
+            content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          } else {
+            try {
+              content = await deps.home.readFile(bot.computer.homeKey, storedPath, ctx, {
+                maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+              });
+            } catch (error) {
+              if (error instanceof Error && error.message.startsWith("agent home file exceeds ")) {
+                throw new ORPCError("BAD_REQUEST", { message: "file is too large to preview" });
+              }
+              throw error;
+            }
+          }
+          return { path: input.path, content };
+        }),
+      ),
       screenUrl: authed.computer.screenUrl.handler(async ({ context, input }) => {
         let bot = await repos.getBot(context.actor, input.botId);
         if (await expireStaleComputerControl(deps, bot.computer)) {
@@ -3447,18 +3477,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               throw new ORPCError("CONFLICT", { message: error.message });
             }
             if (!isSandboxGoneError(error)) throw error;
-            // The provider killed this sandbox (idle timeout) while the row still says
-            // running. Clear the dead ref so the UI offers a boot instead of 500ing.
-            // Leave any active control lease alone — expireComputerControl owns that
-            // release (provider screen-control, events, takeover continuation).
-            getLogger().error(
-              `computer ${computer.id} sandbox ${computer.providerRef} is gone`,
-              error,
-            );
-            await deps.prisma.computer.updateMany({
-              where: { id: computer.id, providerRef: computer.providerRef },
-              data: { state: "stopped", providerRef: null },
-            });
+            // Cleared, the UI offers a boot instead of 500ing.
+            await forgetGoneComputer(deps, computer, error);
             return null;
           });
         if (!session?.url) return { url: null };
@@ -3683,7 +3703,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (input.active && isOneShotRoutineCrons(input.crons)) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "One-shot schedules must be created from chat.",
+            message: "Ask the bot in its chat to set up something that runs only once.",
           });
         }
         const bot = await repos.getBot(context.actor, input.botId);
@@ -3753,12 +3773,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (active && isOneShotRoutineCrons(crons)) {
           if (!isOneShotRoutineCrons(existing.crons)) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "One-shot schedules must be created from chat.",
+              message: "Ask the bot in its chat to set up something that runs only once.",
             });
           }
           if (!existing.nextRunAt && existing.lastRunAt) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "This one-shot already ran.",
+              message: "This one-time routine already ran.",
             });
           }
         }
@@ -3777,7 +3797,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (active && isOneShotRoutineCrons(crons) && !existing.nextRunAt && !existing.lastRunAt) {
           if (!input.runAt) {
             throw new ORPCError("BAD_REQUEST", {
-              message: "Add a run time for this one-shot.",
+              message: "Choose when this one-time routine runs.",
             });
           }
           const parsed = new Date(input.runAt);
@@ -3789,7 +3809,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           armedOneShotAt = parsed;
         } else if (input.runAt !== undefined) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "A run time is only for one-shots that have not run yet.",
+            message: "Only a one-time routine that has not run yet can have a run time.",
           });
         }
         const nextRunAt = !active
@@ -3839,7 +3859,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       remove: authed.routines.remove.handler(async ({ context, input }) => {
         const existing = await deps.prisma.routine.findFirst({
-          where: { id: input.routineId, spaceId: context.actor.spaceId },
+          where: {
+            id: input.routineId,
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+          },
         });
         if (!existing) throw new IsolationError();
         await deps.prisma.routine.delete({ where: { id: existing.id } });
@@ -4181,12 +4205,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       approve: authed.learning.approve.handler(async ({ context, input }) => {
         try {
-          return await boardCall(() =>
+          return await learningCall(() =>
             learning.approve(input.proposalId, context.actor, input.edits),
           );
         } catch (error) {
-          if (error instanceof SkillNameTakenError)
-            throw new ORPCError("CONFLICT", { message: error.message });
           if (error instanceof MemoryRedactionError && error.proposalId && error.lineNumber)
             throw new ORPCError("BAD_REQUEST", {
               message: "Edit or reject this line.",
@@ -4201,20 +4223,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       reject: authed.learning.reject.handler(({ context, input }) =>
-        boardCall(() => learning.reject(input.proposalId, context.actor, input.reason)),
+        learningCall(() => learning.reject(input.proposalId, context.actor, input.reason)),
       ),
       edit: authed.learning.edit.handler(({ context, input }) =>
-        learning.edit(input.proposalId, context.actor, input.edits),
+        learningCall(() => learning.edit(input.proposalId, context.actor, input.edits)),
       ),
-      revert: authed.learning.revert.handler(async ({ context, input }) => {
-        try {
-          return await boardCall(() => learning.revert(input.proposalId, context.actor));
-        } catch (error) {
-          if (error instanceof SkillNameTakenError)
-            throw new ORPCError("CONFLICT", { message: error.message });
-          throw error;
-        }
-      }),
+      revert: authed.learning.revert.handler(({ context, input }) =>
+        learningCall(() => learning.revert(input.proposalId, context.actor)),
+      ),
       evidence: authed.learning.evidence.handler(({ context, input }) =>
         learning.evidence(context.actor, input.proposalId, input.evidenceId),
       ),
@@ -4919,6 +4935,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             }
             return updated;
           });
+          deps.hostBridge?.toolServersChanged(context.actor.userId);
           return mcpServerDto(row, await mcpOAuth.statusFor(row, context.actor));
         }),
         remove: authed.mcp.servers.remove.handler(async ({ context, input }) => {
@@ -4950,6 +4967,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 ]
               : []),
           ]);
+          deps.hostBridge?.toolServersChanged(context.actor.userId);
           return { ok: true as const };
         }),
       },
@@ -5209,7 +5227,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       list: authed.connections.list.handler(async ({ context }) => {
         const rows = await deps.prisma.connection.findMany({
-          where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+          where: {
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            connectorId: APP_CONNECTIONS,
+          },
         });
         return rows.map((row) => ({
           id: row.id,
@@ -5724,6 +5746,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.connectionId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            connectorId: APP_CONNECTIONS,
           },
         });
         if (!existing) throw new IsolationError();
@@ -5754,6 +5777,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 id: input.connectionId,
                 spaceId: context.actor.spaceId,
                 userId: context.actor.userId,
+                connectorId: APP_CONNECTIONS,
               },
             });
             if (!row) {
@@ -6058,11 +6082,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 include: { channel: { include: { members: ACTIVE_CHANNEL_MEMBERS } } },
               })
             : null;
-          if (membership?.status !== "invited") {
+          // Somebody who said no, or left with their agent, is still in the group and can join later.
+          const canAnswer =
+            membership?.status === "invited" || (input.accept && membership?.status === "declined");
+          if (!membership || !canAnswer) {
             throw new ORPCError("NOT_FOUND");
           }
           const { count } = await deps.prisma.messagingChannelMember.updateMany({
-            where: { id: membership.id, status: "invited" },
+            where: { id: membership.id, status: membership.status },
             data: { status: input.accept ? "approved" : "declined" },
           });
           if (count === 0) {
@@ -6087,9 +6114,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               })
             : null;
           if (!membership) throw new ORPCError("NOT_FOUND");
-          await deps.prisma.messagingChannelMember.update({
-            where: { id: membership.id },
-            data: { status: "left" },
+          // "left" means no longer in the group. The person is still there; only the agent goes.
+          await deps.prisma.messagingChannelMember.updateMany({
+            where: { id: membership.id, status: { in: ["invited", "approved"] } },
+            data: { status: "declined" },
           });
           return { ok: true as const };
         }),
@@ -6177,6 +6205,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? await deps.prisma.agentConnection.findFirst({
                 where: {
                   id: input.connectionId,
+                  // An answered "no" stays as it is, or ending it would end its pause too.
+                  status: { in: ["approved", "pending"] },
                   OR: [{ requesterBotId: { in: botIds } }, { targetBotId: { in: botIds } }],
                 },
               })
@@ -6189,11 +6219,34 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           // a post-commit deleteMany would then wipe while leaving the row
           // pending with no approval prompt.
           await deps.prisma.$transaction(async (tx) => {
+            // Both owners can end the two rows of a pair at once, each starting with another row.
+            await tx.$queryRaw`
+              SELECT id FROM agent_connections
+              WHERE ("requesterBotId" = ${connection.requesterBotId} AND "targetBotId" = ${connection.targetBotId})
+                 OR ("requesterBotId" = ${connection.targetBotId} AND "targetBotId" = ${connection.requesterBotId})
+              ORDER BY id FOR UPDATE
+            `;
             const { count } = await tx.agentConnection.updateMany({
               where: { id: connection.id, status: connection.status },
-              data: { status: "revoked" },
+              // A request that is taken back starts the same pause as a "no", so that asking and
+              // taking back cannot send one invitation after another.
+              data: { status: connection.status === "pending" ? "declined" : "revoked" },
             });
             if (count === 0) throw new ORPCError("NOT_FOUND");
+            // Two bots can each have asked the other. Ending the connection ends both, or they
+            // could still write to each other over the second one.
+            for (const [status, ended] of [
+              ["approved", "revoked"],
+              ["pending", "declined"],
+            ] as const)
+              await tx.agentConnection.updateMany({
+                where: {
+                  requesterBotId: connection.targetBotId,
+                  targetBotId: connection.requesterBotId,
+                  status,
+                },
+                data: { status: ended },
+              });
             // Cancel undelivered invites, including rows the drain already
             // claimed (status sent, no providerHandle yet). Connect-invite
             // delivery holds this connection row FOR UPDATE through
@@ -6201,7 +6254,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             // deletes the claim before send starts.
             await tx.messagingOutbound.deleteMany({
               where: {
-                idempotencyKey: `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                idempotencyKey: {
+                  in: [
+                    `connect:${connection.requesterBotId}:${connection.targetBotId}`,
+                    `connect:${connection.targetBotId}:${connection.requesterBotId}`,
+                  ],
+                },
                 OR: [{ status: "pending" }, { status: "sent", providerHandle: null }],
               },
             });
@@ -6486,6 +6544,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               name: server.name,
               enabled: server.enabled,
               needsReview: server.needsReview,
+              connectionState: server.connectionState,
               spaceAllowedTools: Array.isArray(server.spaceAllowedTools)
                 ? server.spaceAllowedTools.filter((id): id is string => typeof id === "string")
                 : [],
@@ -6736,7 +6795,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           deps.prisma,
           context.actor,
           link ? { ...input, boardWorkspaceId: link.workspaceId, boardItemId: link.itemId } : input,
-        );
+        ).catch((error: unknown) => {
+          if (error instanceof ActiveGoalError)
+            throw new ORPCError("CONFLICT", { data: { reason: "active-goal" } });
+          throw error;
+        });
         const first = await deps.prisma.run.findUnique({
           where: {
             spaceId_clientNonce: {
@@ -7057,6 +7120,7 @@ async function spaceNavigationDto(
           sectionId: bot.sectionId,
           unread: bot.unread,
           preview: bot.preview,
+          lastMessageAt: bot.lastMessageAt,
           status: bot.status,
           updatedAt: bot.updatedAt,
         })),
@@ -7068,6 +7132,7 @@ async function spaceNavigationDto(
           sectionId: group.sectionId,
           members: group.members,
           preview: group.preview,
+          lastMessageAt: group.lastMessageAt,
           unread: group.unread,
           updatedAt: group.updatedAt,
         })),

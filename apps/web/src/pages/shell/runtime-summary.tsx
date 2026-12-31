@@ -14,10 +14,12 @@ import {
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ReleaseInterruptedComputer } from "../../components/ReleaseInterruptedComputer";
 import { useComputerStateLabels } from "../../lib/computer-state-labels";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
+import { useServerOwner } from "../../lib/server-owner";
 import { MoveToHost } from "./move-to-host";
 
 const ComputerProfile = lazy(() =>
@@ -112,6 +114,7 @@ export function BotRuntimeSettings({
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const [changing, setChanging] = useState(false);
+  const owner = useServerOwner();
   useEffect(() => {
     const reload = () => setRevision((value) => value + 1);
     window.addEventListener("fleet:changed", reload);
@@ -210,7 +213,7 @@ export function BotRuntimeSettings({
           </Button>
         </div>
       ) : null}
-      {data ? (
+      {data && owner ? (
         <details className="mt-3" onToggle={(event) => setChanging(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm">
             <Trans>Change location</Trans>

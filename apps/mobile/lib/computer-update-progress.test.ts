@@ -80,30 +80,35 @@ it.each([
   ["source-not-running", "The computer stopped before its workspace could be saved."],
   ["source-missing", "The computer or its workspace could not be found."],
   ["engine-unreachable", "The computer's engine could not be reached to save its workspace."],
-  ["too-large", "The workspace is too large to save."],
   ["save-failed", "The workspace could not be saved."],
   [
     "destination-unreachable",
     "The computer's engine could not be reached. When it is back, recover the last saved workspace.",
   ],
-])(
-  "shows one cause sentence and keeps recovery on phone for %s",
-  async (failureReason, sentence) => {
-    await mounted({ ...base, failureReason }, async (sheet) => {
-      expect([...sheet.querySelectorAll('[role="alert"]')].map((node) => node.textContent)).toEqual(
-        [sentence],
-      );
-      expect(sheet.textContent).not.toContain(failureReason);
-      expect(sheet.textContent).not.toContain("Unsaved work may be lost.");
-      const recover = [...sheet.querySelectorAll("button")].find(
-        (button) => button.textContent === "Recover computer",
-      )!;
-      expect(recover.disabled).toBe(false);
-      await act(async () => recover.click());
-      expect(store.start).toHaveBeenCalledExactlyOnceWith(base.botId, "recover");
-    });
-  },
-);
+])("names the cause and what recovery costs on phone for %s", async (failureReason, sentence) => {
+  await mounted({ ...base, failureReason }, async (sheet) => {
+    expect([...sheet.querySelectorAll('[role="alert"]')].map((node) => node.textContent)).toEqual([
+      failureReason === "destination-unreachable"
+        ? sentence
+        : `${sentence} Recovery restores the last saved workspace. Unsaved work may be lost.`,
+    ]);
+    expect(sheet.textContent).not.toContain(failureReason);
+    const recover = [...sheet.querySelectorAll("button")].find(
+      (button) => button.textContent === "Recover computer",
+    )!;
+    expect(recover.disabled).toBe(false);
+    await act(async () => recover.click());
+    expect(store.start).toHaveBeenCalledExactlyOnceWith(base.botId, "recover");
+  });
+});
+
+it("keeps a working computer on phone when its files are too large to copy", async () => {
+  await mounted({ ...base, failureReason: "too-large" }, async (sheet) => {
+    expect([...sheet.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Dismiss",
+    ]);
+  });
+});
 
 it("preserves missing-engine guidance and hides recovery on phone", async () => {
   const sentence = "This computer's engine is not configured. Reset it in Settings, Computers.";

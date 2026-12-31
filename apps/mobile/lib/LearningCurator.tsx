@@ -1,9 +1,11 @@
 import type { CuratorReport, SpaceLearningConfig } from "@ardurbot/contracts";
 import { CuratorReportSchema } from "@ardurbot/contracts";
+import type { RequestedLearningCheck } from "@ardurbot/core";
+import { learningCheckEndsSoon } from "@ardurbot/core";
 import { useEffect, useState } from "react";
 import { Button, Switch, Text, View } from "react-native";
 import { rpc } from "./api";
-import { useI18n } from "./i18n";
+import { dateLocaleForUi, useI18n } from "./i18n";
 import { native } from "./native";
 
 export function LearningCurator({
@@ -19,11 +21,13 @@ export function LearningCurator({
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState<CuratorReport | null>(null);
   const [error, setError] = useState(false);
+  const [requested, setRequested] = useState<RequestedLearningCheck | null>(null);
   useEffect(() => {
     if (!open) return;
     let active = true;
     let issued = 0;
     let received = 0;
+    let soon: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
       const request = ++issued;
       void rpc("learning/curator", {})
@@ -33,7 +37,12 @@ export function LearningCurator({
           if (!active || request < received) return;
           received = request;
           setError(!reports);
-          if (reports) setLast(reports[0] ?? null);
+          if (!reports) return;
+          setLast(reports[0] ?? null);
+          if (learningCheckEndsSoon(reports[0], requested)) {
+            clearTimeout(soon);
+            soon = setTimeout(load, 2000);
+          }
         });
     };
     load();
@@ -41,8 +50,10 @@ export function LearningCurator({
     return () => {
       active = false;
       clearInterval(timer);
+      clearTimeout(soon);
     };
-  }, [open]);
+  }, [open, requested]);
+  const status = { running: t("Running"), completed: t("Completed"), failed: t("Failed") };
   return (
     <View>
       <Button title={t("Curator")} onPress={() => setOpen(!open)} />
@@ -51,7 +62,13 @@ export function LearningCurator({
           <Button
             title={t("Run now")}
             disabled={busy}
-            onPress={() => void change(() => rpc("learning/curate", {}))}
+            onPress={() =>
+              void change(async () => {
+                const check = { at: Date.now(), after: last?.id };
+                await rpc("learning/curate", {});
+                setRequested(check);
+              })
+            }
           />
           <Text style={{ color: native.label }}>{t("Propose consolidation")}</Text>
           <Switch
@@ -84,7 +101,7 @@ export function LearningCurator({
           ) : last ? (
             <View>
               <Text style={{ color: native.label }}>
-                {last.startedAt} · {last.status}
+                {new Date(last.startedAt).toLocaleString(dateLocaleForUi())} · {status[last.status]}
               </Text>
               <Text style={{ color: native.label }}>
                 {t("Checked")}: {last.checked}; {t("Stale")}: {last.staleIds.length}; {t("Flags")}:{" "}
@@ -92,9 +109,6 @@ export function LearningCurator({
               </Text>
               <Text style={{ color: native.label }}>
                 {last.durationMs} ms · {last.tokens ?? t("Unknown")} {t("tokens")}
-              </Text>
-              <Text selectable style={{ color: native.secondaryLabel }}>
-                {[...last.staleIds, ...last.flaggedIds, ...last.proposalIds].join(", ")}
               </Text>
             </View>
           ) : (

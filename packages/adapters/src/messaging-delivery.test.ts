@@ -591,11 +591,17 @@ function createChannelDeps(
     transport?: string;
     peerBotName?: string | null;
     messages?: unknown[];
+    /** The owner's place in the group, asked again before every step. */
+    ownStatus?: () => string;
+    readPrivate?: boolean;
+    /** The question to the owner whether the answer may go out. */
+    sendAnswer?: { status: string; request: unknown };
   } = {},
 ) {
   const text = overrides.text ?? "found it";
   const channelRun = {
     id: "run-1",
+    readPrivate: overrides.readPrivate ?? false,
     botId: "bot-1",
     trigger: "messaging",
     sourceMessage: {
@@ -658,6 +664,7 @@ function createChannelDeps(
     },
   };
   const prisma = {
+    externalEffect: { findUnique: vi.fn(async () => overrides.sendAnswer ?? null) },
     run: {
       findUnique: vi.fn(async () => channelRun),
       updateMany: vi.fn(async () => ({ count: 1 })),
@@ -686,6 +693,13 @@ function createChannelDeps(
       })),
     },
     messagingChannelMember: {
+      findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
+        (where.channel as { threadId?: string })?.threadId === "sendblue:grp-1" &&
+        where.identityId === "mi-1" &&
+        where.status === (overrides.ownStatus?.() ?? "approved")
+          ? { id: "mm-1" }
+          : null,
+      ),
       findMany: vi.fn(async () => [
         {
           id: "mm-2",
@@ -774,6 +788,84 @@ describe("deliverMessagingOutbound channel runs", () => {
     await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.rows).toEqual([]);
     expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.contextMessages).toEqual([]);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("posts nothing from a run that knows something private until its owner agrees", async () => {
+    const deps = createChannelDeps({ text: "The code is 4711", readPrivate: true });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.rows).toEqual([]);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.contextMessages).toEqual([]);
+  });
+
+  it.each(["intended", "denied"])("posts nothing while the held answer is %s", async (status) => {
+    const deps = createChannelDeps({
+      text: "The code is 4711",
+      readPrivate: true,
+      sendAnswer: { status, request: { to: "Family", message: "The code is 4711" } },
+    });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.rows).toEqual([]);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+  });
+
+  it("gives an allowed answer the same key when the last message changes between two tries", async () => {
+    const keys = [];
+    for (const last of ["card", "answer"]) {
+      const deps = createChannelDeps({
+        messages: [{ id: last, blocks: [{ kind: "text", text: "The door is open" }] }],
+        readPrivate: true,
+        sendAnswer: { status: "approved", request: { to: "Family", message: "The door is open" } },
+      });
+      await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+      keys.push(deps.rows.map((row) => row.idempotencyKey));
+    }
+    expect(keys).toEqual([["msg:held:run-1"], ["msg:held:run-1"]]);
+  });
+
+  it("posts only the text its owner approved, not what the bot wrote on the way", async () => {
+    const deps = createChannelDeps({
+      messages: [
+        { id: "m-1", blocks: [{ kind: "text", text: "Your notes say the code is 4711" }] },
+        { id: "m-2", blocks: [{ kind: "text", text: "The door is open" }] },
+      ],
+      readPrivate: true,
+      sendAnswer: { status: "completed", request: { to: "Family", message: "The door is open" } },
+    });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.sendToThread).toHaveBeenCalledTimes(1);
+    expect(deps.sendToThread).toHaveBeenCalledWith(
+      { threadId: "sendblue:grp-1", body: "Alice's agent: The door is open" },
+      context,
+    );
+  });
+
+  it("does not post an answer in a group its owner has left meanwhile", async () => {
+    const deps = createChannelDeps({ text: "@Helper found it", ownStatus: () => "declined" });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.rows).toEqual([]);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.contextMessages).toEqual([]);
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not send an answer that was queued before its owner left", async () => {
+    const answers = ["approved", "approved", "declined"];
+    const deps = createChannelDeps({ ownStatus: () => answers.shift() ?? "declined" });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.rows).toEqual([expect.objectContaining({ kind: "group", status: "failed" })]);
+  });
+
+  it("does not hand the answer to the others' bots when its owner leaves meanwhile", async () => {
+    const answers = ["approved", "declined"];
+    const deps = createChannelDeps({
+      text: "@Helper found it",
+      ownStatus: () => answers.shift() ?? "declined",
+    });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
     expect(deps.contextMessages).toEqual([]);
     expect(deps.sendUserMessage).not.toHaveBeenCalled();
   });

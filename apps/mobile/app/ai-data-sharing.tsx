@@ -5,15 +5,17 @@ import { Alert, Button, Linking, ScrollView, StyleSheet, Text, View } from "reac
 import { promptAiConsent } from "../lib/ai-consent";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { useI18n } from "../lib/i18n";
 import { errorMessage } from "../lib/rpc-error";
 
 export default function AiDataSharing() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<AiConsentStatus | null>(null);
   const [pending, setPending] = useState(false);
   const initialLoad = useRef<AbortController | null>(null);
   const tokens = mobileTokens();
   const error = (cause: unknown) =>
-    Alert.alert("AI data sharing", errorMessage(cause, "Could not load permissions."));
+    Alert.alert(t("AI data sharing"), errorMessage(cause, t("Could not load permissions.")));
   useEffect(() => {
     const controller = new AbortController();
     initialLoad.current = controller;
@@ -35,17 +37,17 @@ export default function AiDataSharing() {
           {recipient.detail ? (
             <Text style={{ color: tokens.mutedForeground }}>{recipient.detail}</Text>
           ) : null}
-          <Text style={{ color: tokens.foreground }}>{AI_DATA_DISCLOSURES[recipient.use]}</Text>
+          <Text style={{ color: tokens.foreground }}>{t(AI_DATA_DISCLOSURES[recipient.use])}</Text>
           {recipient.privacyUrl ? (
             <Button
               color={tokens.primary}
-              title="Provider privacy policy"
+              title={t("Provider privacy policy")}
               onPress={() => void Linking.openURL(recipient.privacyUrl!)}
             />
           ) : null}
           <Button
             color={tokens.primary}
-            title={recipient.allowed ? "Withdraw mobile permission" : "Allow on mobile"}
+            title={t(recipient.allowed ? "Withdraw mobile permission" : "Allow on mobile")}
             disabled={pending}
             onPress={() => {
               setPending(true);
@@ -68,15 +70,16 @@ export default function AiDataSharing() {
         </View>
       ))}
       {status?.recipients.length === 0 ? (
-        <Text style={{ color: tokens.foreground }}>No AI services configured.</Text>
+        <Text style={{ color: tokens.foreground }}>{t("No AI services configured.")}</Text>
       ) : null}
       <Text style={{ color: tokens.mutedForeground }}>
-        Withdrawal applies to new mobile actions. Stop existing runs and disable routines
-        separately.
+        {t(
+          "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.",
+        )}
       </Text>
       <Button
         color={tokens.primary}
-        title="Withdraw all mobile permissions"
+        title={t("Withdraw all mobile permissions")}
         disabled={pending}
         onPress={() => {
           setPending(true);
@@ -91,7 +94,7 @@ export default function AiDataSharing() {
       />
       <Button
         color={tokens.primary}
-        title="Privacy policy"
+        title={t("Privacy policy")}
         onPress={() => void Linking.openURL(status?.privacyUrl ?? AI_PRIVACY_URL)}
       />
     </ScrollView>

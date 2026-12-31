@@ -1,0 +1,73 @@
+import type { BrowserWindow } from "electron";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const fake = vi.hoisted(() => ({
+  handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
+  open: vi.fn(),
+}));
+vi.mock("electron", () => ({
+  app: { isPackaged: true, getPath: () => "/fixture" },
+  dialog: { showOpenDialog: fake.open },
+  ipcMain: {
+    handle: (name: string, handler: (event: unknown, ...args: unknown[]) => Promise<unknown>) =>
+      fake.handlers.set(name, handler),
+  },
+  safeStorage: {},
+}));
+const locked = "Unlock secure storage, then try again.";
+vi.mock("./store.js", () => ({
+  ExtensionStore: class {
+    async recover() {
+      throw new Error(locked);
+    }
+  },
+}));
+
+import { installCustomizationIpc } from "./ipc.js";
+
+const target = "http://127.0.0.1:4000";
+function fixture() {
+  const fetch = vi.fn(async (_url: string, _init: { headers: object; body: string }) =>
+    Response.json({ json: { userId: "user", spaceId: "space" } }),
+  );
+  const mainFrame = { url: `${target}/app` };
+  const webContents = { id: 1, mainFrame, session: { fetch } };
+  installCustomizationIpc({
+    window: () => ({ webContents }) as unknown as BrowserWindow,
+    target: () => target,
+  });
+  const call = (name: string, ...args: unknown[]) =>
+    fake.handlers.get(`desktop.customization.${name}`)!(
+      { sender: webContents, senderFrame: mainFrame },
+      ...args,
+    );
+  return { call, fetch, webContents };
+}
+beforeEach(() => {
+  fake.handlers.clear();
+  fake.open.mockReset();
+});
+
+it("applies tool server settings while the system's secure storage is locked", async () => {
+  const f = fixture();
+  await f.call("applyConfig", "space", "preview");
+  expect(f.fetch).toHaveBeenCalledOnce();
+  const [url, init] = f.fetch.mock.calls[0]!;
+  expect(url).toBe(`${target}/rpc/developer/apply`);
+  expect(init.headers).toMatchObject({ "x-ardurbot-space-id": "space" });
+  expect(JSON.parse(init.body)).toEqual({ json: { previewId: "preview", placement: "host" } });
+  // Extensions keep their settings in that storage, so they still wait for it.
+  await expect(f.call("list", "space")).rejects.toThrow(locked);
+});
+
+it("refuses a page that is not the app's own", async () => {
+  const f = fixture();
+  await expect(
+    fake.handlers.get("desktop.customization.applyConfig")!(
+      { sender: f.webContents, senderFrame: { url: "https://else.example.test/" } },
+      "space",
+      "preview",
+    ),
+  ).rejects.toThrow("Customization is unavailable here.");
+  expect(f.fetch).not.toHaveBeenCalled();
+});

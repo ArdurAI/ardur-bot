@@ -40,7 +40,7 @@ import { COMPARISON_MERGE_POSITION } from "./comparison.js";
 import { deviceDigest } from "./device-grants.js";
 import { loadRemoteAuthority } from "./dispatch.js";
 import { appendEventInTransaction } from "./events.js";
-import { createThreadMessageInTransaction } from "./messages.js";
+import { createThreadMessageInTransaction, runKnowsPrivate } from "./messages.js";
 import { scopedLookup } from "./scope.js";
 import { appendTaskEvent, validateTaskReferences } from "./task-cards.js";
 import { withTransactionRetry } from "./transaction-retry.js";
@@ -904,12 +904,16 @@ export async function finishDelegation(
           },
         ];
   const message = row.summaryMessageId
-    ? await tx.message.update({ where: { id: row.summaryMessageId }, data: { blocks } })
+    ? await tx.message.update({
+        where: { id: row.summaryMessageId },
+        data: { blocks, readPrivate: await runKnowsPrivate(tx, row.runId) },
+      })
     : await createThreadMessageInTransaction(tx, {
         threadId: root.coordinatorThreadId,
         botId: root.coordinatorBotId,
         role: "bot",
         blocks,
+        textFromRunId: row.runId,
         clientNonce: `delegation-summary:${id}`,
         markUnread: false,
       });

@@ -1,10 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_FLEET_ARCHIVE, readFleetArchive } from "./archive.js";
-import { LINUX_ARCHIVE_SCRIPT } from "./linux-scripts.js";
+import { MAX_FLEET_ARCHIVE, readFleetArchive, writeFleetArchive } from "./archive.js";
+import { LINUX_ARCHIVE_SCRIPT, LINUX_RESTORE_SCRIPT } from "./linux-scripts.js";
 
 const python = spawnSync("python3", ["--version"]).status === 0;
 const roots: string[] = [];
@@ -85,5 +85,30 @@ describe.skipIf(!python)("exporting a workspace larger than one archive", () => 
     expect(exportAll(root)).toEqual([]);
     writeFileSync(path.join(root, "only.txt"), "x");
     expect([...readFleetArchive(batch(root))].map((file) => file.path)).toEqual(["only.txt"]);
+  });
+});
+
+describe.skipIf(!python)("files with long names", () => {
+  it("leave one computer and arrive on the next", async () => {
+    const root = workspace();
+    const names = [
+      `${"Протокол встречи ".repeat(7)}.txt`,
+      `${"a folder with a long name/".repeat(12)}notes.txt`,
+      "short.txt",
+    ];
+    for (const name of names) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      writeFileSync(path.join(root, name), name);
+    }
+    const files = [...readFleetArchive(batch(root, 0))];
+    expect(files.map((file) => file.path).sort()).toEqual([...names].sort());
+    const archive = await writeFleetArchive(
+      (async function* () {
+        yield* files;
+      })(),
+    );
+    const target = workspace();
+    execFileSync("python3", ["-c", LINUX_RESTORE_SCRIPT, target], { input: archive });
+    for (const name of names) expect(readFileSync(path.join(target, name), "utf8")).toBe(name);
   });
 });

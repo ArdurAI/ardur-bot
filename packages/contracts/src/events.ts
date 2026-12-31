@@ -311,6 +311,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     serverId: Id,
     transport: McpTransportSchema,
     endpoint: z.string().nullable(),
+    /** The program with its arguments, for a server that runs as a program. */
+    command: z.string().nullish(),
     needsOAuth: z.boolean(),
   }),
   z.object({
@@ -345,6 +347,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     fromAddress: z.string(),
     fromLabel: z.string(),
     text: z.string(),
+    /** Set when the bot's own owner wrote it. Everything else in a group comes from somebody else. */
+    fromOwner: z.literal(true).optional(),
     hop: z.number().int().nonnegative().optional(),
   }),
   z.object({
@@ -512,6 +516,11 @@ export const ThreadMessageSchema = z.object({
   replyToMessageId: Id.optional(),
   replyQuote: z.string().optional(),
   runId: Id.optional(),
+  /**
+   * Another program's event wrote this message. Only the server can say so: a person can write
+   * the same text, and their words must stay readable.
+   */
+  fromEvent: z.literal(true).optional(),
   createdAt: z.string(),
 });
 export type ThreadMessage = z.infer<typeof ThreadMessageSchema>;

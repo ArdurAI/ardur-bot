@@ -123,7 +123,7 @@ export function ExternalConversationSettings({
         <legend className="text-[13.5px] text-muted-foreground">
           <Trans>Listening</Trans>
         </legend>
-        <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-muted/40 p-1">
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-secondary p-1">
           {(
             [
               { value: "inherit" as const, label: t`${bot.name} default` },
@@ -163,7 +163,7 @@ export function ExternalConversationSettings({
                 setRules(null);
                 setSaved(false);
               }}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <RotateCcw size={14} strokeWidth={1.8} />
             </button>

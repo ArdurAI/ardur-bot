@@ -9,7 +9,7 @@ import type {
   RemoteComputerCall,
 } from "@ardurbot/contracts";
 import { ComputerWorkspaceSaveError } from "@ardurbot/contracts";
-import { HOST_FILE_BYTES } from "@ardurbot/contracts/host-bridge";
+import { HOST_FILE_BYTES, HOST_TOTAL_BYTES } from "@ardurbot/contracts/host-bridge";
 import type { EngineCredentials } from "./docker-sandbox.js";
 import { FleetDockerSandboxProvider } from "./docker-sandbox.js";
 import { HostKubernetesConnection } from "./kubernetes.js";
@@ -267,14 +267,18 @@ export class FleetService {
         }
       case "export":
         try {
+          let sent = 0;
           for await (const file of provider.exportWorkspace(computer, context)) {
-            if (file.content.length > HOST_FILE_BYTES)
-              throw new Error("Host checkpoint file exceeds limit.");
-            await send("file", {
+            const data = {
               path: file.path,
               content: Buffer.from(file.content).toString("base64"),
               executable: file.executable,
-            });
+            };
+            sent += Buffer.byteLength(JSON.stringify(data));
+            // Leave room for the answer itself; the connection ends at HOST_TOTAL_BYTES.
+            if (file.content.length > HOST_FILE_BYTES || sent > HOST_TOTAL_BYTES - 1024)
+              throw new ComputerWorkspaceSaveError("too-large", "too-large");
+            await send("file", data);
           }
         } catch (error) {
           if (!(error instanceof ComputerWorkspaceSaveError)) throw error;

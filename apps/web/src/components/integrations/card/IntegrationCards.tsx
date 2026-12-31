@@ -14,6 +14,7 @@ import type { McpOauthWait } from "../../../lib/mcp-connect";
 import { MCP_OAUTH_CHANNEL } from "../../../lib/mcp-oauth-channel";
 import { mcpFailureSentence, mcpOutcomeSentence, mcpSignIn } from "../../../lib/mcp-sign-in";
 import { rpc } from "../../../lib/rpc";
+import { useServerOwner } from "../../../lib/server-owner";
 import type { CatalogTab } from "../../../pages/customize/CustomizeControls";
 import { CustomizeToolbar } from "../../../pages/customize/CustomizeControls";
 import { connectorRows } from "../../../pages/customize/connector-rows";
@@ -21,6 +22,8 @@ import { IntegrationTable } from "../../../pages/customize/IntegrationTable";
 import { connectRemoteMcp, matchesCatalogEndpoint } from "../connect-remote-mcp";
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationDetails } from "../manage/IntegrationDetails";
+import { OtherIntegrations } from "../manage/OtherIntegrations";
+import { OwnApis } from "../manage/OwnApis";
 
 export function IntegrationCards({
   reconnectId,
@@ -32,13 +35,16 @@ export function IntegrationCards({
   onOpenMcp?(serverId: string): void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const [tab, setTab] = useState<CatalogTab>("catalog");
   const [query, setQuery] = useState("");
   const [finding, setFinding] = useState(false);
   const [data, setData] = useState<IntegrationCatalogList>({ catalog: [], connections: [] });
+  const [loaded, setLoaded] = useState(false);
   const [remoteServers, setRemoteServers] = useState<McpServer[]>([]);
   const [selected, setSelected] = useState<string | null>(reconnectId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [changingApis, setChangingApis] = useState(false);
   const [error, setError] = useState<"load" | "token" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [oauthWait, setOauthWait] = useState<McpOauthWait | null>(null);
@@ -60,9 +66,9 @@ export function IntegrationCards({
   const popup = useRef<Window | null>(null);
   const requests = useRef<PageRequests>({ generation: 0, inFlight: 0 });
   useEffect(() => {
-    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting);
+    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting || changingApis);
     return () => onBusyChange?.(false);
-  }, [busy, oauthWait, findWaiting, onBusyChange]);
+  }, [busy, oauthWait, findWaiting, changingApis, onBusyChange]);
   // Leaving the page stops its polling. The sign-in finishes through its callback.
   useEffect(
     () => () => {
@@ -77,6 +83,7 @@ export function IntegrationCards({
     const value = await readLatestIntegrationPage(requests.current);
     if (!value) return;
     setData(value.catalog);
+    setLoaded(true);
     setRemoteServers(value.servers);
     setError(null);
   };
@@ -87,6 +94,7 @@ export function IntegrationCards({
         .then((value) => {
           if (!active || !value) return;
           setData(value.catalog);
+          setLoaded(true);
           setRemoteServers(value.servers);
           setError(null);
         })
@@ -251,7 +259,8 @@ export function IntegrationCards({
       row.state !== "cancelled",
   );
   const descriptor = data.catalog.find((entry) => entry.id === active?.catalogId);
-  if (active && descriptor)
+  // Leaving the page now would lose what was typed for an API that is being added.
+  if (active && descriptor && !changingApis)
     return (
       <IntegrationDetails
         descriptor={descriptor}
@@ -352,6 +361,7 @@ export function IntegrationCards({
           onWaitingChange={setFindWaiting}
         />
       ) : null}
+      <OtherIntegrations />
       <CustomizeToolbar
         tab={tab}
         onTab={setTab}
@@ -392,6 +402,7 @@ export function IntegrationCards({
       ) : null}
       <IntegrationTable
         rows={rows}
+        waiting={loaded ? undefined : error ? "failed" : "loading"}
         busy={busy}
         onConnect={(row) => {
           const entry = data.catalog.find((item) => item.id === row.catalogId);
@@ -469,11 +480,23 @@ export function IntegrationCards({
           const hostIdentity = data.hostSignIns?.find((row) => row.id === entry.id);
           const identity = hostIdentity?.identity;
           const manage = (row: IntegrationConnection) => (
-            <Button variant="outline" onClick={() => setSelected(row.id)}>{t`Manage`}</Button>
+            <Button
+              variant="outline"
+              disabled={changingApis}
+              onClick={() => setSelected(row.id)}
+            >{t`Manage`}</Button>
           );
+          // Its program runs on the server's own computer, which only the owner's bots can use.
+          const onlyForOwner = !owner && !local && Boolean(entry.hostCli);
+          const hasRemote = Boolean(entry.endpoint || remote || entry.id === "azure");
           return (
             <div className="mt-2 space-y-3">
-              {entry.hostCli ? (
+              {onlyForOwner && !hasRemote ? (
+                <p className="text-sm text-muted-foreground">
+                  {t`Only the owner of this server can use this.`}
+                </p>
+              ) : null}
+              {entry.hostCli && !onlyForOwner ? (
                 <div className="space-y-2">
                   <p className="text-sm text-muted-foreground">
                     {identity && hostIdentity?.state === "signed-in"
@@ -503,7 +526,7 @@ export function IntegrationCards({
                   )}
                 </div>
               ) : null}
-              {entry.endpoint || remote || entry.id === "azure" ? (
+              {hasRemote ? (
                 <div className="space-y-2">
                   {status(remote) ? (
                     <p className="text-sm text-muted-foreground">{status(remote)}</p>
@@ -644,6 +667,7 @@ export function IntegrationCards({
           );
         }}
       />
+      <OwnApis onBusyChange={setChangingApis} />
     </div>
   );
 }

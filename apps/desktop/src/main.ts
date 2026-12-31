@@ -61,6 +61,7 @@ import {
 import { LocalFolders, localFoldersFile } from "./local-folders.js";
 import { LocalModeController, localResetFailure, migrationsDir } from "./local-mode.js";
 import {
+  countEnabledRoutines,
   legacyStackEnvExists,
   loadEmbeddedPostgres,
   loopbackPortAvailable,
@@ -76,7 +77,7 @@ import {
   stackDir,
   stackResourceDir,
 } from "./local-stack.js";
-import { showMainWindowWhenPainted } from "./main-window-show.js";
+import { hideWindow, showMainWindowWhenPainted } from "./main-window-show.js";
 import {
   memoryFolderBridgeAllowed,
   nativeMemoryFolderDependencies,
@@ -502,7 +503,7 @@ function createWindow(url: string, partition: string | null) {
       process.env.ARDURBOT_DISABLE_WARM_WINDOW !== "1"
     ) {
       event.preventDefault();
-      win.hide();
+      hideWindow(win, process.platform);
       clearTimeout(warmWindowTimer);
       warmWindowTimer = setTimeout(() => {
         // The hidden renderer continues the authenticated notification feed while work continues.
@@ -826,7 +827,7 @@ function showSetupWindow(error: string | null = null, options: { resume?: boolea
   } else {
     win = createSetupWindow(options);
   }
-  if (mainWindow !== null && !mainWindow.isDestroyed()) mainWindow.hide();
+  if (mainWindow !== null && !mainWindow.isDestroyed()) hideWindow(mainWindow, process.platform);
   win.show();
   win.focus();
   return win;
@@ -1014,7 +1015,7 @@ function syncAppShortcutMenu(win: BrowserWindow) {
 
 function installApplicationMenu() {
   if (process.platform === "darwin") app.setAboutPanelOptions({ applicationName: "Ardur" });
-  const localSettings: Electron.MenuItemConstructorOptions = {
+  const dockerSettings: Electron.MenuItemConstructorOptions = {
     id: "local-server-settings",
     label: "Local Server Settings…",
     click: () => {
@@ -1027,19 +1028,20 @@ function installApplicationMenu() {
     accelerator: "CmdOrCtrl+Shift+K",
     click: () => showSetupWindow(),
   };
-  const stopStack: Electron.MenuItemConstructorOptions = {
+  const stopDocker: Electron.MenuItemConstructorOptions = {
     id: "stop-local-stack",
     label: "Stop Local Stack",
     // The stack keeps running after quit (bots are always on); this is the explicit off switch.
     click: () => {
-      if (currentSetup?.mode !== "new") return;
-      if (legacyCompose) void localStack.stop();
-      else void localMode.stop();
+      if (currentSetup?.mode === "new") void localStack.stop();
     },
   };
   const template = applicationMenuTemplate(
     process.platform,
-    { localSettings, changeServer, stopStack },
+    {
+      changeServer,
+      ...(legacyCompose ? { docker: { settings: dockerSettings, stop: stopDocker } } : {}),
+    },
     (id) => runAppShortcut(mainWindow, id, BrowserWindow.getFocusedWindow()),
   );
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -1529,6 +1531,7 @@ const startup = app.whenReady().then(async () => {
           appPath: app.getAppPath(),
         }),
       }),
+    countEnabledRoutines,
     migrate: async ({ databaseUrl, signal }) => {
       await applySqlMigrationsToDatabase({
         connectionString: databaseUrl,
@@ -2036,6 +2039,8 @@ const startup = app.whenReady().then(async () => {
     preload: path.join(import.meta.dirname, "preload.cjs"),
     menuBar: setMenuBar,
     routines: async () => {
+      if (currentTargetUrl !== null && localModeOwns(currentTargetUrl))
+        return localMode.enabledRoutines();
       if (
         currentSetup?.mode !== "new" ||
         !currentTargetUrl ||

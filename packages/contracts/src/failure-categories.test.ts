@@ -130,6 +130,21 @@ describe("failure categories table", () => {
       "other",
       { runtime: "Claude Code" },
     ],
+    [
+      "Claude Code could not finish this run. Check the runtime or change the pin.",
+      "other",
+      { runtime: "Claude Code" },
+    ],
+    [
+      "Codex's pinned model is unavailable. Change the pin and try again.",
+      "model-unavailable",
+      { runtime: "Codex" },
+    ],
+    [
+      "Hermes's model connection is missing. Connect it or change the pin.",
+      "connection-missing",
+      { runtime: "Hermes" },
+    ],
   ] as const)("maps the stored sentence %j back to %s", (text, id, params) => {
     expect(failureCategoryFromText(text)).toEqual({ id, params });
   });
@@ -215,6 +230,11 @@ describe("failure categories table", () => {
     expect(
       failureCategoryFromText("This bot may only run locally — change the pin or the space policy"),
     ).toBeUndefined();
+    expect(
+      failureCategoryFromText(
+        "This bot may only use local models. Change its model or the space policy.",
+      ),
+    ).toBeUndefined();
   });
 
   it("recognises a handoff line only for the member it was written for", () => {
@@ -242,7 +262,7 @@ describe("failure categories table", () => {
     const writtenToday = runtimePinProblem(
       pin,
       "locality-denied",
-      "This bot may only run locally — change the pin or the space policy",
+      "This bot may only use local models. Change its model or the space policy.",
     );
     expect(RuntimeProblemSchema.parse(writtenToday)).toEqual({
       ...writtenToday,

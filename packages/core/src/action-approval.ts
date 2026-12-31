@@ -35,16 +35,22 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
 ]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set(["create_space"]);
 
+/** Progress and questions stay in the bot's own chat, where its answer arrives without asking too. */
 const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
+  "ask_user",
   "board_ready",
   "board_show",
   "browser_snapshot",
   "cloud_agent_status",
   "computer_observe",
+  "delegation_status",
+  "list_bots",
   "list_files",
   "list_secrets",
+  "message_user",
   "read_file",
   "recall_memory",
+  "report_progress",
   "request_takeover",
   "run_subagent",
   "schedule_list",
@@ -79,10 +85,20 @@ export function connectorKindFromToolName(toolName: string, connectorKinds: stri
   return (segment ?? toolName).toLowerCase();
 }
 
+/** The name a server gave its tool, in words: `mcp__read_ai__send-note` becomes `send_note`. */
+function ownToolName(toolName: string): string {
+  const own = /^mcp__.+?__(.+)$/.exec(toolName)?.[1] ?? toolName;
+  return own.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_");
+}
+
 export function connectorToolRequiresApproval(toolName: string): boolean {
-  if (MUTATING_CONNECTOR_PATTERN.test(toolName)) return true;
-  if (COMPOUND_CONNECTOR_ACTION_PATTERN.test(toolName)) return true;
-  return !READ_ONLY_CONNECTOR_PATTERN.test(toolName);
+  // The words of a server's name say nothing about what its tool does.
+  return [toolName, ownToolName(toolName)].some(
+    (name) =>
+      MUTATING_CONNECTOR_PATTERN.test(name) ||
+      COMPOUND_CONNECTOR_ACTION_PATTERN.test(name) ||
+      !READ_ONLY_CONNECTOR_PATTERN.test(name),
+  );
 }
 
 export function toolRequiresApproval(toolName: string, viaConnector: boolean): boolean {
@@ -98,16 +114,160 @@ export function toolRequiresExplicitApproval(toolName: string): boolean {
   return EXPLICIT_APPROVAL_BUILTIN_TOOLS.has(toolName);
 }
 
-/** External webhook runs may inspect state unattended, but side effects always need the owner. */
+/** Stands in for the trigger of a run that another person's bot started with a message. */
+export const CONNECTED_AGENT_TRIGGER = "agent_connection";
+
+/**
+ * Runs that somebody else can start, through a webhook or a connected bot, may inspect state
+ * unattended, but side effects always need the owner.
+ */
 export function unattendedTriggerToolRequiresApproval(
   trigger: string,
   toolName: string,
   viaConnector: boolean,
 ): boolean {
-  if (trigger !== "webhook") return false;
+  if (trigger !== "webhook" && trigger !== CONNECTED_AGENT_TRIGGER) return false;
   return viaConnector
     ? connectorToolRequiresApproval(toolName)
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);
+}
+
+/** In the owner's own chats, only these tools of Ardur count: most work looks something up. */
+const PRIVATE_READ_TOOLS = new Set([
+  "open_path",
+  "read_file",
+  "recall_memory",
+  "secret_request",
+  "shell",
+]);
+
+/** What tells a bot nothing about its owner. Everything else counts when somebody else asked. */
+const NOTHING_PRIVATE_TOOLS = new Set([
+  "connect_agent",
+  "message_agent",
+  "message_user",
+  "remember",
+  "report_progress",
+  "respond_agent_connection",
+  "run_subagent",
+  "save_memory",
+  "skill_read",
+  "web_fetch",
+  "web_search",
+  "write_file",
+]);
+
+/**
+ * Whether the result of a tool may hold something from the owner's notes or files. `forOthers`:
+ * somebody else started the work or reads the answer, so whatever the bot looks up counts.
+ */
+export function toolReadsPrivate(
+  toolName: string,
+  viaConnector: boolean,
+  forOthers: boolean,
+): boolean {
+  if (forOthers) return viaConnector || !NOTHING_PRIVATE_TOOLS.has(toolName);
+  if (!viaConnector) return PRIVATE_READ_TOOLS.has(toolName);
+  // Names do not tell whose notes an app holds, so all it answers counts. Only a call that makes
+  // something new answers with what the bot itself wrote.
+  const name = ownToolName(toolName);
+  const rest = name.replace(/(^|_)(create|send|write)(?=_|$)/gi, "$1");
+  return (
+    rest === name ||
+    CONTENT_NOUN_PATTERN.test(rest) ||
+    READ_ONLY_CONNECTOR_PATTERN.test(rest) ||
+    connectorToolChanges(rest)
+  );
+}
+
+/** What a call can make whose answer is more than a receipt, such as the rows of a query. */
+const CONTENT_NOUN_PATTERN =
+  /(^|_)((answer|backup|clone|code|command|completion|download|duplicate|execution|export|job|prompt|report|request|response|result|run|session|snapshot|sql|template|transcript|view)s?|cop(y|ies)|quer(y|ies)|summar(y|ies))(_|$)/i;
+
+const RECEIPT_LENGTH = 1_000;
+/** Links, ids and times belong to a receipt, up to this many and up to this length each. */
+const RECEIPT_DETAILS = 50;
+const RECEIPT_DETAIL_LENGTH = 100;
+const RECEIPT_DETAIL_PATTERN =
+  /https?:\/\/[^\s"'<>]+|\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)?/gi;
+/** Comparing more letters than this would hold up everything else the program does. */
+const COMPARED_LENGTH = 50_000_000;
+
+/**
+ * Whether the answer to a call holds much that the bot did not send itself. A receipt does not. A
+ * thread or a table does, whatever the call is named.
+ */
+export function answersMoreThanReceipt(args: unknown, answer: unknown): boolean {
+  const sent = new Set(contentOf(args));
+  const allSent = [...sent].join("\n");
+  const longSent = [...sent]
+    .filter((text) => text.length >= 20)
+    .sort((one, two) => two.length - one.length);
+  let compared = 0;
+  let details = 0;
+  let length = 0;
+  for (const text of contentOf(answer)) {
+    if (sent.has(text)) continue;
+    compared += allSent.length + text.length * longSent.length;
+    if (compared > COMPARED_LENGTH) return true;
+    // A service can cut a text into pieces, or put it into a longer one.
+    if (allSent.includes(text)) continue;
+    let rest = text;
+    for (const own of longSent) if (own.length <= rest.length) rest = rest.replaceAll(own, "");
+    rest = rest.replace(RECEIPT_DETAIL_PATTERN, (detail) => {
+      details += 1;
+      return details > RECEIPT_DETAILS ? detail : detail.slice(RECEIPT_DETAIL_LENGTH);
+    });
+    length += rest.length;
+    if (length > RECEIPT_LENGTH) return true;
+  }
+  return false;
+}
+
+/** The texts and numbers in a value, and names of fields that are texts themselves. */
+function* contentOf(value: unknown): Generator<string> {
+  const open = [value];
+  while (open.length > 0) {
+    const next = open.pop();
+    if (typeof next === "number" || typeof next === "bigint") yield String(next);
+    else if (typeof next === "string") {
+      const text = next.trim();
+      const inside = /^[[{]/.test(text) ? parsedJson(text) : undefined;
+      if (inside) open.push(inside);
+      else if (text) yield text;
+    } else if (next && typeof next === "object") {
+      for (const [name, item] of Object.entries(next)) {
+        if (/\s/.test(name)) yield name.trim();
+        open.push(item);
+      }
+    }
+  }
+}
+
+function parsedJson(text: string): object | undefined {
+  try {
+    return JSON.parse(text) as object;
+  } catch {
+    return undefined;
+  }
+}
+
+function connectorToolChanges(toolName: string): boolean {
+  return (
+    MUTATING_CONNECTOR_PATTERN.test(toolName) || COMPOUND_CONNECTOR_ACTION_PATTERN.test(toolName)
+  );
+}
+
+/** Whether a tool can bring text to other people. After a private read each such call asks. */
+export function toolSendsToOthers(
+  toolName: string,
+  viaConnector: boolean,
+  args: Record<string, unknown> = {},
+): boolean {
+  if (toolName === "message_agent" || toolName === "destination.write") return true;
+  if (toolName === "secret_request")
+    return !["GET", "HEAD"].includes(String(args.method ?? "GET").toUpperCase());
+  return viaConnector && connectorToolRequiresApproval(toolName);
 }
 
 function categoryMatches(category: string, toolName: string, connectorKind: string): boolean {

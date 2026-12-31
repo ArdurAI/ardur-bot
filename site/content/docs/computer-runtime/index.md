@@ -71,6 +71,9 @@ non-host deployment provider, including hosted sandboxes, or a saved container e
 Sharing (**Shared with team** or
 **Only this bot**) is a separate choice, not the execution boundary.
 
+People who share the server without owning it see only what works for them: no
+**This computer**, no **Change location**, and no runtimes that need the owner's computer.
+
 Codex, Claude Code, Antigravity and Hermes require the host. Sandbox stays visible
 but disabled with the runtime's reason; This computer stays visible but disabled
 when the owner's host service is unavailable. Existing bots never move because a

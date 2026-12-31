@@ -1,5 +1,6 @@
 import type { AppBootstrap } from "@ardurbot/contracts";
 import { initialBootstrapTarget } from "./bootstrap-target";
+import { forgetDeletedSpace } from "./deleted-space";
 import { markOnce } from "./performance";
 import { rpc } from "./rpc";
 
@@ -27,8 +28,14 @@ export function takeInitialBootstrap(botId?: string) {
 
 function requestBootstrap(botId?: string) {
   markOnce("rk:renderer:bootstrap-request-start");
-  return rpc.bootstrap(botId ? { botId } : {}).then((bootstrap) => {
-    markOnce("rk:renderer:bootstrap-response");
-    return bootstrap;
-  });
+  return rpc.bootstrap(botId ? { botId } : {}).then(
+    (bootstrap) => {
+      markOnce("rk:renderer:bootstrap-response");
+      return bootstrap;
+    },
+    async (error) => {
+      await forgetDeletedSpace();
+      throw error;
+    },
+  );
 }

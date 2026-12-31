@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rpcErrorMessage } from "./rpc-error-message.js";
+import { deletedOrGone, refusedInput, rpcErrorMessage } from "./rpc-error-message.js";
 
 const fallback = "Could not update learning. Try again.";
 
@@ -16,4 +16,29 @@ it("shows a sentence the server wrote for people, and falls back for a bare code
   expect(rpcErrorMessage({ code: "FORBIDDEN", message: "Forbidden" }, fallback)).toBe(fallback);
   expect(rpcErrorMessage({ code: "NOT_FOUND", message: "Not Found" }, fallback)).toBe(fallback);
   expect(rpcErrorMessage({ code: "CONFLICT", message: "" }, fallback)).toBe(fallback);
+});
+
+it("counts something that is already gone as deleted, and nothing else", async () => {
+  const failure = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  await expect(deletedOrGone(Promise.resolve({ ok: true }))).resolves.toBeUndefined();
+  await expect(deletedOrGone(failure("NOT_FOUND"))).resolves.toBeUndefined();
+  await expect(deletedOrGone(failure("CONFLICT"))).rejects.toThrow("CONFLICT");
+  const page = Object.assign(new Error("Not Found"), { code: "NOT_FOUND", data: "<html></html>" });
+  await expect(deletedOrGone(Promise.reject(page))).rejects.toThrow("Not Found");
+  await expect(deletedOrGone(Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow(
+    "Failed to fetch",
+  );
+});
+
+it("never shows the library's text for a refused input, and knows the limit of a text", () => {
+  const message = "Input validation failed";
+  expect(rpcErrorMessage({ code: "BAD_REQUEST", message }, fallback)).toBe(fallback);
+  const long = { code: "too_big", origin: "string", maximum: 80, path: ["name"] };
+  const other = { code: "invalid_type", path: ["title"] };
+  expect(refusedInput({ data: { issues: [other, long] } })).toEqual({ textLimit: 80 });
+  expect(refusedInput({ issues: [long] })).toEqual({ textLimit: 80 });
+  // A list with too many entries has a limit too, but not one of a text.
+  expect(refusedInput({ issues: [{ ...long, origin: "array" }] })).toEqual({});
+  for (const error of [undefined, null, "text", new Error("No"), { data: "<html></html>" }])
+    expect(refusedInput(error)).toBeUndefined();
 });

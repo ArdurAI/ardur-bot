@@ -16,6 +16,7 @@ import { XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
+import { useServerOwner } from "../lib/server-owner";
 import { GitMemorySettings, GitMemoryStatus } from "./GitMemorySettings";
 import { SpaceMemorySection } from "./KnowledgeSection";
 import { MemoryDeliveryProgress } from "./MemoryDeliveryProgress";
@@ -50,6 +51,7 @@ export function MemorySettingsOverlay({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const locationId = useId();
   const scopeId = useId();
   const [location, setLocation] = useState<Location>(() => configuredLocation(config));
@@ -201,6 +203,7 @@ export function MemorySettingsOverlay({
     }
   }
   async function changeScope(value: "isolated" | "shared") {
+    const previous = scope;
     setScope(value);
     if (!config) return;
     setBusy(true);
@@ -208,6 +211,7 @@ export function MemorySettingsOverlay({
     try {
       onConfigChange(await rpc.memory.setDefaultScope({ defaultMemoryScope: value }));
     } catch {
+      setScope(previous);
       setError(t`Could not change the default scope. Retry.`);
     } finally {
       setBusy(false);
@@ -265,9 +269,12 @@ export function MemorySettingsOverlay({
           <NativeSelectOption value="postgres">
             <Trans>Built-in</Trans>
           </NativeSelectOption>
-          <NativeSelectOption value="obsidian">
-            <Trans>Obsidian vault</Trans>
-          </NativeSelectOption>
+          {/* A folder on the server: only its owner can choose one. */}
+          {owner || location === "obsidian" ? (
+            <NativeSelectOption value="obsidian">
+              <Trans>Obsidian vault</Trans>
+            </NativeSelectOption>
+          ) : null}
           <NativeSelectOption value="git">
             <Trans>Git repository</Trans>
           </NativeSelectOption>
@@ -299,25 +306,32 @@ export function MemorySettingsOverlay({
               </Trans>
             </p>
           ) : null}
-          <label htmlFor={scopeId}>
-            <Trans>Default scope</Trans>
-            <NativeSelect
-              id={scopeId}
-              value={scope}
-              disabled={busy}
-              onChange={(event) => void changeScope(event.target.value as "isolated" | "shared")}
-            >
-              <NativeSelectOption value="isolated">
-                <Trans>Private to each bot</Trans>
-              </NativeSelectOption>
-              <NativeSelectOption value="shared">
-                <Trans>Shared with team</Trans>
-              </NativeSelectOption>
-            </NativeSelect>
-          </label>
-          <p>
-            <Trans>Existing documents keep their scope.</Trans>
-          </p>
+          {/* Only a service has shared and private memory. The other places do not use this. */}
+          {location === "service" ? (
+            <>
+              <label htmlFor={scopeId}>
+                <Trans>Default scope</Trans>
+                <NativeSelect
+                  id={scopeId}
+                  value={scope}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void changeScope(event.target.value as "isolated" | "shared")
+                  }
+                >
+                  <NativeSelectOption value="isolated">
+                    <Trans>Private to each bot</Trans>
+                  </NativeSelectOption>
+                  <NativeSelectOption value="shared">
+                    <Trans>Shared with team</Trans>
+                  </NativeSelectOption>
+                </NativeSelect>
+              </label>
+              <p>
+                <Trans>Existing documents keep their scope.</Trans>
+              </p>
+            </>
+          ) : null}
           {activeLocation === "service" ? (
             <p>
               <Trans>Credentials are stored encrypted on your server.</Trans>

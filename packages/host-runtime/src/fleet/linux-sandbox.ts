@@ -33,6 +33,8 @@ export function fleetComputerKey(spaceId: string, homeKey: string) {
   return createHash("sha256").update(`${spaceId}\0${homeKey}`).digest("hex");
 }
 export abstract class LinuxFleetSandbox implements SandboxProvider {
+  /** The limit in LINUX_RESTORE_SCRIPT. */
+  readonly importFileBytes = 16 * 1024 * 1024;
   abstract capacity(context: AdapterContext): Promise<CapacitySnapshot>;
   readonly terminal = new FleetTerminal(
     (computer, argv, context) => this.start(computer, argv, context),

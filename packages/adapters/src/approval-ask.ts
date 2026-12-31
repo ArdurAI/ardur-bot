@@ -1,12 +1,17 @@
 import type { HostCommandApproval, MessageBlock } from "@ardurbot/contracts";
 import { looksLikeChatSecret } from "@ardurbot/contracts";
-import { integrationToolKind, redactSecrets } from "@ardurbot/core";
+import type { OutsideSource } from "@ardurbot/core";
+import { humanizeToolName, integrationToolKind, redactSecrets } from "@ardurbot/core";
 import { shellQuote } from "@ardurbot/core/node/desktop-runtime";
 
 const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 const MAX_REVIEW_REASON_LENGTH = 1_000;
 const MAX_ARGUMENT_LENGTH = 2_000;
 const MAX_ARGUMENTS_LENGTH = 20_000;
+/** A longer message is refused, because a card with private details never leaves anything out. */
+const MAX_PRIVATE_ARGUMENTS_LENGTH = 100_000;
+const KNOWS_PRIVATE =
+  "This bot has read your notes, files or other private details, so it asks before other people get this.";
 /** Listed first, because they say most about an action. */
 const DETAIL_KEYS = ["collection", "title", "to", "subject", "amount", "body"];
 const DESTINATION_KEY =
@@ -22,6 +27,18 @@ export type IntegrationApprovalAction = {
   hostCommandRequired?: boolean;
 };
 
+/** Why a message with private details cannot be put to the owner, in words for the bot. */
+export function privateMessageTooLong(args: Record<string, unknown>): string | undefined {
+  return JSON.stringify(args).length > MAX_PRIVATE_ARGUMENTS_LENGTH
+    ? "This is too long for the owner to check before it is sent. Send a shorter text."
+    : undefined;
+}
+
+/** The same for a finished answer. It is not sent, but the owner can still read it in the app. */
+export function answerTooLong(answer: string): boolean {
+  return answer.length > MAX_PRIVATE_ARGUMENTS_LENGTH;
+}
+
 export function buildApprovalAskBlock(
   effectId: string,
   toolName: string,
@@ -31,6 +48,9 @@ export function buildApprovalAskBlock(
     reviewReason?: string;
     allowAlways?: boolean;
     integration?: IntegrationApprovalAction;
+    requester?: ApprovalRequester;
+    /** The bot has read the owner's notes or files, and this would go to other people. */
+    knowsPrivate?: boolean;
   },
 ): Extract<MessageBlock, { kind: "ask" }> {
   const found: string[] = [];
@@ -53,6 +73,7 @@ export function buildApprovalAskBlock(
   // A command keeps text from its own arguments: a bot could repeat words there to blank them out.
   const inField: FieldRules = (key) =>
     COMMAND_KEY.test(plainName(key)) ? { secrets, command: true } : { secrets: hidden };
+  const requester = options?.requester ? requesterLine(options.requester, hidden) : undefined;
   const hostCommand = options?.integration?.hostCommand;
   if (options?.integration?.hostCommandRequired && !hostCommand)
     throw new Error("The command preview is unavailable. Request approval again.");
@@ -70,6 +91,7 @@ export function buildApprovalAskBlock(
       ),
       detail: visible(
         [
+          requester,
           `Identity: ${redactApprovalText(hostCommand.identity, { secrets: hidden })}`,
           hostCommand.workspace === null
             ? undefined
@@ -102,8 +124,12 @@ export function buildApprovalAskBlock(
     preview?.question ??
     (options?.integration
       ? describeIntegrationAction(options.integration, args)
-      : describeApprovalAction(toolName, args));
+      : approvalQuestion(toolName, args, hidden) +
+        (requester && toolName === "schedule_create"
+          ? " It can run by itself later without asking you again."
+          : ""));
   const head = [
+    options?.knowsPrivate ? KNOWS_PRIVATE : undefined,
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
       : undefined,
@@ -120,7 +146,13 @@ export function buildApprovalAskBlock(
     head ? redactSecrets(head, hidden) : undefined,
     arrayDetail
       ? redactSecrets(arrayDetail, secrets)
-      : listArguments(args, inField, preview?.shown),
+      : listArguments(
+          args,
+          inField,
+          preview?.shown,
+          // One yes covers one message, so the person has to see all of it.
+          options?.knowsPrivate,
+        ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -129,14 +161,7 @@ export function buildApprovalAskBlock(
     approvalEffectId: effectId,
     text: truncate(
       redactSecrets(
-        redactText(
-          options?.integration
-            ? summary
-            : toolName === "create_space"
-              ? `${summary}?`
-              : `Review before ${summary}`,
-          { secrets: hidden },
-        ),
+        redactText([requester, summary].filter(Boolean).join(" "), { secrets: hidden }),
         hidden,
       ),
       MAX_APPROVAL_SUMMARY_LENGTH,
@@ -164,17 +189,43 @@ export function buildApprovalAskBlock(
   };
 }
 
+/** Asks whether a finished answer may go to the people who can read it. It shows all of the text. */
+export function buildAnswerAskBlock(
+  effectId: string,
+  audience: string,
+  answer: string,
+  secrets: string[],
+): Extract<MessageBlock, { kind: "ask" }> {
+  const place = shownName(audience, secrets);
+  return {
+    kind: "ask",
+    approvalEffectId: effectId,
+    text: `Send this answer to ${place ? `“${place}”` : "the group chat"}?`,
+    detail: `${KNOWS_PRIVATE}\n\n${visible(answer)}`,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Cancel", outcome: "cancelled" },
+    ],
+  };
+}
+
 type Rules = { secrets: string[]; command?: boolean };
 type FieldRules = (key: string) => Rules;
 const COMMAND_KEY =
   /(?:^|_)(?:commands?|cmd|script|code|sql|query|args|argv|arguments|run|exec|shell|program|entrypoint)$/i;
 
-/** Marks that cannot be seen or reverse the reading direction can make a name look like another. */
+/** Joiners are part of some emoji and of words in some scripts. */
+const JOINER =
+  /\u200d(?=\p{Extended_Pictographic})|(?<=(?!\p{Script=Latin})[\p{L}\p{M}])[\u200c\u200d](?=(?!\p{Script=Latin})\p{L})/u;
+const UNSEEN = new RegExp(`(?!${JOINER.source})[\\p{Cf}\\u034f]`, "gu");
+
+/** Marks that cannot be seen or reverse the reading direction can hide text or change its look. */
 function visible(text: string): string {
-  return text.replace(
-    /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
-    (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  return text.replace(UNSEEN, (mark) => {
+    const code = mark.codePointAt(0)!.toString(16);
+    return code.length > 4 ? `\\u{${code}}` : `\\u${code.padStart(4, "0")}`;
+  });
 }
 
 const SECRET_ARGUMENT =
@@ -397,6 +448,7 @@ function listArguments(
   args: Record<string, unknown>,
   rules: FieldRules,
   shown: ReadonlySet<string> = new Set(),
+  complete = false,
 ): string | undefined {
   const lines: string[] = [];
   let length = 0;
@@ -404,13 +456,13 @@ function listArguments(
   function add(path: string[], text: string) {
     // A line break in a value must not look like the next argument.
     const clean = visible(text).replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n");
-    const cut = clean.length - MAX_ARGUMENT_LENGTH;
+    const cut = complete ? 0 : clean.length - MAX_ARGUMENT_LENGTH;
     const value =
       cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
     const fullName = redactSecrets(path.join("."), rules("").secrets).replace(/\s+/g, " ");
-    const name = fullName.length > 200 ? `${fullName.slice(0, 200)}…` : fullName;
+    const name = fullName.length > 200 && !complete ? `${fullName.slice(0, 200)}…` : fullName;
     const line = `${name}: ${value.replaceAll("\n", "\n  ")}`;
-    if (length + line.length > MAX_ARGUMENTS_LENGTH) {
+    if (!complete && length + line.length > MAX_ARGUMENTS_LENGTH) {
       left++;
       return;
     }
@@ -598,22 +650,114 @@ function describeIntegrationAction(
   return `${integration.vendorName} · ${action}${target ? ` on ${target}` : ""}`;
 }
 
-function describeApprovalAction(toolName: string, args: Record<string, unknown>): string {
+const APPROVAL_QUESTIONS: Record<string, string> = {
+  add_mcp_server: "Add this tool server and let this bot use its tools?",
+  archive_bot: "Archive this bot?",
+  ask_members: "Ask the other bots in this chat?",
+  attach_artifact: "Attach this to the chat?",
+  attach_file: "Send this file in the chat?",
+  browser_act: "Click or type in the browser?",
+  browser_navigate: "Open this page in the browser?",
+  cloud_agent_cancel: "Stop this cloud agent?",
+  cloud_agent_launch: "Start a cloud agent?",
+  cloud_agent_reply: "Send this to the cloud agent?",
+  computer_act: "Click or type on the computer?",
+  complete_task: "Mark this task as done?",
+  connect_agent: "Ask this person to connect their bot with yours?",
+  delete_bot: "Delete this bot?",
+  forget_memory: "Remove this from memory?",
+  forget_secret: "Delete this saved credential?",
+  handoff_to_bot: "Hand this work to another of your bots?",
+  launch_app: "Start this app?",
+  message_agent: "Send this message to another person's bot?",
+  message_bot: "Send this message to another of your bots?",
+  open_path: "Open this on the computer?",
+  remember: "Save this to memory?",
+  render_plot: "Draw this chart?",
+  request_secret: "Ask you to enter a credential?",
+  respond_agent_connection: "Answer this connection request?",
+  save_memory: "Save this to memory?",
+  schedule_cancel: "Cancel this routine?",
+  schedule_create: "Create this routine?",
+  scratchpad_add: "Add this to the scratchpad?",
+  scratchpad_complete: "Mark this as done on the scratchpad?",
+  scratchpad_remove: "Remove this from the scratchpad?",
+  scratchpad_update: "Change this on the scratchpad?",
+  search_connectors: "Search the apps you can connect?",
+  secret_request: "Use a saved credential for this request?",
+  shell: "Run this command?",
+  skill_create: "Create this skill?",
+  skill_delete: "Delete this skill?",
+  skill_update: "Change this skill?",
+  spawn_bot: "Create this bot?",
+  stop_delegation: "Stop the work another bot does for this one?",
+  update_bot: "Change this bot?",
+  write_file: "Write this file?",
+};
+
+/** The question of a card, for a place that must not show the command itself. */
+export function approvalNotice(
+  card: Extract<MessageBlock, { kind: "ask" }>,
+  command: boolean,
+  requester?: ApprovalRequester,
+  secrets: string[] = [],
+) {
+  // Every other card already names the requester in its text.
+  if (!command) return card.text;
+  const question = approvalQuestion("shell");
+  return requester ? `${requesterLine(requester, secrets)} ${question}` : question;
+}
+
+/**
+ * A name inside a sentence of the card. It can come from a bot or from another person, so it must
+ * not become a link, a heading or a second sentence, and must not cover the lines around it.
+ */
+function shownName(value: unknown, secrets: string[], maxLength = 80): string {
+  const letters = [
+    // Secrets go first: a cleaned or shortened one would no longer be recognized.
+    ...redactSecrets(redactText(String(value ?? ""), { secrets }), secrets)
+      .replace(/\p{Default_Ignorable_Code_Point}+/gu, "")
+      .replace(/(\p{M}{3})\p{M}+/gu, "$1")
+      .replace(/[^\p{L}\p{M}\p{N}'’.,&+()!-]+|\.(?=[\p{L}\p{N}])/gu, " ")
+      .trim(),
+  ];
+  return letters.length > maxLength ? `${letters.slice(0, maxLength).join("")}…` : letters.join("");
+}
+
+/** What the person decides, in words that do not need the name of a tool. */
+export function approvalQuestion(
+  toolName: string,
+  args: Record<string, unknown> = {},
+  secrets: string[] = [],
+): string {
   if (toolName === "destination.write") {
-    const collection = args.collection ? String(args.collection) : "records";
-    const title = args.title ? ` "${String(args.title)}"` : "";
-    return `writing${title} to ${collection}`;
+    const collection = shownName(args.collection, secrets) || "records";
+    const title = shownName(args.title, secrets);
+    return `Write ${title ? `"${title}"` : "this"} to ${collection}?`;
   }
   if (toolName === "delete_bot" || toolName === "archive_bot") {
-    const name = args.confirm_name ?? args.confirmName;
-    return name ? `${toolName.replace("_", " ")} (${String(name)})` : toolName.replace("_", " ");
+    const name = shownName(args.confirm_name ?? args.confirmName, secrets);
+    if (name) return `${toolName === "delete_bot" ? "Delete" : "Archive"} the bot “${name}”?`;
   }
   if (toolName === "create_space") {
-    const name = args.name ? String(args.name) : "Untitled";
-    return `Create space “${name}”`;
+    return `Create space “${shownName(args.name, secrets) || "Untitled"}”?`;
   }
-  const target = pickScopeLabel(args);
-  return target ? `${toolName} → ${target}` : toolName;
+  return Object.hasOwn(APPROVAL_QUESTIONS, toolName)
+    ? APPROVAL_QUESTIONS[toolName]!
+    : `Use “${humanizeToolName(toolName)}”?`;
+}
+
+/** Who started the run, when it was not the owner. */
+export type ApprovalRequester = OutsideSource;
+
+function requesterLine(requester: ApprovalRequester, secrets: string[]): string {
+  if (requester.kind === "event") return "An event from outside this chat started this.";
+  // Somebody else chose this name, so it also gets no punctuation that could end the sentence.
+  const name = shownName(requester.name, secrets, 40)
+    .replace(/[.,&+()!\s]+/g, " ")
+    .trim();
+  const who = requester.kind === "agent" ? "Another person's bot" : "Somebody else in a group chat";
+  return `${who}${name ? `, “${name}”,` : ""} asked for this.`;
 }
 
 function approvalNotes(toolName: string, reviewReason?: string): string | undefined {

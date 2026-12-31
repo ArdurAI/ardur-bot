@@ -16,6 +16,12 @@ if (log) fs.appendFileSync(log, JSON.stringify({ event: "start", argv: args }) +
 setTimeout(() => {
   if (log) fs.appendFileSync(log, JSON.stringify({ event: "end", argv: args }) + "\n");
   if (process.env.BOARD_FIXTURE_BUSY) { process.stderr.write("database is locked by another process"); process.exitCode = 1; return; }
+  if (process.env.BOARD_FIXTURE_ERROR && key !== "init" && key !== "config") {
+    process.stderr.write("warning: beads.role not configured (GH#2950).\n  Fix: git config beads.role maintainer\n  Or:  git config beads.role contributor\n");
+    process.stdout.write(JSON.stringify({ error: process.env.BOARD_FIXTURE_ERROR, schema_version: 1 }, null, 2));
+    process.exitCode = 1;
+    return;
+  }
   if (key === "init") {
     if (process.env.BOARD_FIXTURE_INIT_STDERR) {
       process.stderr.write(process.env.BOARD_FIXTURE_INIT_STDERR);
@@ -35,6 +41,12 @@ setTimeout(() => {
       }
     }
     fs.mkdirSync(beads, { recursive: true });
+    if (args.includes("--stealth") && process.env.BOARD_FIXTURE_USER_CONFIG) {
+      const own = path.join(beads, "config.yaml");
+      const config = fs.existsSync(own) ? own : process.env.BOARD_FIXTURE_USER_CONFIG;
+      const text = fs.readFileSync(config, "utf8");
+      fs.writeFileSync(config, text.includes("no-git-ops:") ? text : text + "no-git-ops: true\n");
+    }
     if (!process.env.BOARD_FIXTURE_INIT_EMPTY)
       fs.writeFileSync(path.join(beads, "metadata.json"), "{}");
     process.stdout.write("Initialized");

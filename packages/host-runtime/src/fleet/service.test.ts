@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AdapterContext, SandboxProvider } from "@ardurbot/adapter-kit";
 import type { RemoteComputerCall } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
+import { HOST_FILE_BYTES } from "@ardurbot/contracts/host-bridge";
 import { expect, it, vi } from "vitest";
 import { EncryptedSecretStore } from "./secret-store.js";
 import { FleetService } from "./service.js";
@@ -49,6 +50,38 @@ it("preserves provision network policy and file preview options at the host boun
   expect(readFile).toHaveBeenCalledWith(expect.any(Object), "notes.txt", context, {
     maxBytes: 2,
     preview: true,
+  });
+});
+
+it.each([
+  ["one large file", [HOST_FILE_BYTES + 1], 0],
+  ["many files", Array<number>(60).fill(HOST_FILE_BYTES), 47],
+])("says that a workspace is too large for a paired computer: %s", async (_name, sizes, sent) => {
+  const service = new FleetService("/unused", "fixture-encryption-material");
+  vi.spyOn(service, "provider").mockReturnValue({
+    describe: () => ({ id: "remote-docker" }),
+    async *exportWorkspace() {
+      for (const [index, bytes] of sizes.entries())
+        yield { path: `file-${index}`, content: new Uint8Array(bytes) };
+    },
+  } as unknown as SandboxProvider);
+  const send = vi.fn(async (_channel: string, _data: unknown) => undefined);
+  await service.call(
+    {
+      op: "computer.remote.call",
+      connectionId: "connection",
+      homeKey: "home",
+      settings: ComputerConnectionSettingsSchema.parse({ engine: "docker" }),
+      action: { type: "export" },
+    },
+    context,
+    send,
+  );
+  expect(send.mock.calls.filter(([channel]) => channel === "file")).toHaveLength(sent);
+  expect(send).toHaveBeenLastCalledWith("result", {
+    ok: false,
+    reason: "too-large",
+    engineFailureCategory: "too-large",
   });
 });
 

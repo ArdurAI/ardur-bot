@@ -127,6 +127,7 @@ function messagingDeps(
         findMembership(where),
       ),
     },
+    $queryRaw: vi.fn(async () => []),
     agentConnection: {
       findMany: vi.fn(async () => overrides.connections ?? (connection ? [connection] : [])),
       findFirst: vi.fn(
@@ -136,7 +137,7 @@ function messagingDeps(
           where?: {
             id?: string;
             targetBotId?: string | { in: string[] };
-            status?: string;
+            status?: string | { in: string[] };
             OR?: Array<Record<string, string | { in: string[] }>>;
           };
         }) => {
@@ -148,7 +149,7 @@ function messagingDeps(
           if (!connection) return null;
           if (where?.id && connection.id !== where.id) return null;
           if (!matches(where?.targetBotId, connection.targetBotId)) return null;
-          if (where?.status && connection.status !== where.status) return null;
+          if (!matches(where?.status, connection.status)) return null;
           if (where?.OR) {
             const involved = where.OR.some(
               (cond) =>
@@ -216,15 +217,19 @@ function messagingDeps(
         where,
       }: {
         where: {
-          idempotencyKey?: string;
+          idempotencyKey?: string | { in: string[] };
           status?: string;
           OR?: Array<{ status?: string; providerHandle?: null }>;
         };
       }) => {
+        const keys =
+          typeof where.idempotencyKey === "string"
+            ? [where.idempotencyKey]
+            : where.idempotencyKey?.in;
         let count = 0;
         for (let i = outboundRows.length - 1; i >= 0; i -= 1) {
           const row = outboundRows[i]!;
-          if (where.idempotencyKey && row.idempotencyKey !== where.idempotencyKey) continue;
+          if (keys && !keys.includes(String(row.idempotencyKey))) continue;
           if (where.status && row.status !== where.status) continue;
           if (where.OR) {
             const matches = where.OR.some((clause) => {
@@ -489,10 +494,33 @@ describe("messaging.channels", () => {
     const response = await call(handler, actor, "messaging/channels/leave", {
       membershipId: "cm-1",
     });
-    expect(prisma.messagingChannelMember.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: "left" } }),
-    );
+    expect(prisma.messagingChannelMember.updateMany).toHaveBeenCalledWith({
+      where: { id: "cm-1", status: { in: ["invited", "approved"] } },
+      data: { status: "declined" },
+    });
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
+  });
+
+  it.each([
+    { status: "declined", joins: true },
+    // No longer in the group, so there is nothing to join.
+    { status: "left", joins: false },
+  ])("lets the owner join later when the membership is $status: $joins", async (test) => {
+    const { handler, actor, prisma } = messagingDeps({
+      membership: {
+        id: "cm-1",
+        channelId: "ch-1",
+        identityId: "mi-1",
+        status: test.status,
+        channel: { id: "ch-1", provider: "sendblue", name: "Family", members: [] },
+      },
+    });
+    const response = await call(handler, actor, "messaging/channels/respond", {
+      membershipId: "cm-1",
+      accept: true,
+    });
+    expect(response.status === 200).toBe(test.joins);
+    expect(prisma.messagingChannelMember.updateMany).toHaveBeenCalledTimes(test.joins ? 1 : 0);
   });
 
   it("answers the named membership when one user has two chat apps in a group", async () => {
@@ -608,7 +636,40 @@ describe("messaging.connections", () => {
         data: { status: "revoked" },
       }),
     );
+    // A second connection in the other direction ends with it; a request there counts as a no.
+    for (const [status, ended] of [
+      ["approved", "revoked"],
+      ["pending", "declined"],
+    ])
+      expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
+        where: { requesterBotId: "bot-9", targetBotId: "bot-1", status },
+        data: { status: ended },
+      });
+    const [locks] = prisma.$queryRaw.mock.calls as unknown as [[string[]]];
+    expect(locks[0].join("?")).toMatch(/ORDER BY id FOR UPDATE/);
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
+  });
+
+  it.each(["declined", "revoked"])("leaves a %s request as it is", async (status) => {
+    const { handler, actor, prisma } = messagingDeps({
+      connection: { id: "ac-no", requesterBotId: "bot-1", targetBotId: "bot-9", status },
+    });
+    const response = await call(handler, actor, "messaging/connections/revoke", {
+      connectionId: "ac-no",
+    });
+    expect(response.status).toBe(404);
+    expect(prisma.agentConnection.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("starts the pause of a no when a waiting request is taken back", async () => {
+    const { handler, actor, prisma } = messagingDeps({
+      connection: { id: "ac-w", requesterBotId: "bot-1", targetBotId: "bot-9", status: "pending" },
+    });
+    await call(handler, actor, "messaging/connections/revoke", { connectionId: "ac-w" });
+    expect(prisma.agentConnection.updateMany).toHaveBeenCalledWith({
+      where: { id: "ac-w", status: "pending" },
+      data: { status: "declined" },
+    });
   });
 
   it("cancels a pending connect invite when revoking a re-requested connection", async () => {
@@ -634,7 +695,7 @@ describe("messaging.connections", () => {
 
     expect(prisma.messagingOutbound.deleteMany).toHaveBeenCalledWith({
       where: {
-        idempotencyKey: "connect:bot-1:bot-9",
+        idempotencyKey: { in: ["connect:bot-1:bot-9", "connect:bot-9:bot-1"] },
         OR: [{ status: "pending" }, { status: "sent", providerHandle: null }],
       },
     });
@@ -702,6 +763,7 @@ describe("messaging.connections", () => {
       async (fn: (tx: unknown) => Promise<unknown>) => {
         order.push("tx-start");
         const result = await fn({
+          $queryRaw: async () => order.push("lock"),
           agentConnection: {
             updateMany: async (args: unknown) => {
               order.push("update");
@@ -724,7 +786,7 @@ describe("messaging.connections", () => {
       connectionId: "ac-5",
     });
 
-    expect(order).toEqual(["tx-start", "update", "delete", "tx-end"]);
+    expect(order).toEqual(["tx-start", "lock", "update", "update", "update", "delete", "tx-end"]);
     expect(outboundRows).toEqual([]);
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
   });
@@ -747,6 +809,7 @@ describe("messaging.connections", () => {
     (prisma as unknown as Record<string, unknown>).$transaction = vi.fn(
       async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          $queryRaw: async () => [],
           agentConnection: {
             updateMany: async (args: unknown) => baseUpdateMany(args),
           },

@@ -7,7 +7,7 @@ const fixture = vi.hoisted(() => ({
   starts: vi.fn(),
   closes: vi.fn(),
   calls: vi.fn(),
-  transports: [] as { command: string; args?: string[] }[],
+  transports: [] as { command: string; args?: string[]; env?: Record<string, string> }[],
 }));
 vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
   Client: class {
@@ -35,10 +35,14 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
 vi.mock("@modelcontextprotocol/sdk/client/stdio.js", () => ({
   StdioClientTransport: class {
     stderr = new PassThrough();
-    constructor(options: { command: string; args?: string[] }) {
+    constructor(options: { command: string; args?: string[]; env?: Record<string, string> }) {
       fixture.transports.push(options);
     }
   },
+}));
+
+vi.mock("./host-environment.js", () => ({
+  getHostEnvironment: async () => ({ env: { PATH: "/fixture/login/bin", TOKEN: "login-secret" } }),
 }));
 
 import { HostMcpServers } from "./host-mcp.js";
@@ -166,6 +170,22 @@ describe("paired host MCP servers under the host guardrail", () => {
     expect(transport.command).toBe("node");
     expect(transport.args).toEqual(["server.js"]);
     await servers.close();
+  });
+
+  it("finds programs where the person's terminal does, and passes on nothing else", async () => {
+    fixture.transports.length = 0;
+    const start = async (env: Record<string, string>) => {
+      const servers = new HostMcpServers([{ ...registration(), env }], undefined, "linux");
+      await servers.execute(
+        { op: "mcp.tools", serverId: "server", revision: 1 },
+        scope,
+        new AbortController().signal,
+      );
+      await servers.close();
+      return fixture.transports.at(-1)!.env;
+    };
+    expect(await start({})).toEqual({ PATH: "/fixture/login/bin" });
+    expect(await start({ PATH: "/own/bin" })).toEqual({ PATH: "/own/bin" });
   });
 
   it("refuses the server with a clear message when the profile cannot be built", async () => {

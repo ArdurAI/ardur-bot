@@ -8,3 +8,9 @@ export const DESKTOP_FOLDER_ERRORS = [
   "Unlock secure storage, then try again.",
   "Choose a folder.",
 ];
+
+/**
+ * The name of an error whose text is the server's own reason for a refusal. Electron passes an
+ * error on to the page as text, "Name: message", so the name is all that survives as a mark.
+ */
+export const SERVER_REFUSAL = "ServerRefusal";

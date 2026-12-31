@@ -55,3 +55,36 @@ describe("restoring a workspace larger than one archive", () => {
     await expect(collect(repeated)).rejects.toThrow("Invalid checkpoint file.");
   });
 });
+
+describe("long file names", () => {
+  const long = `shared/${"Протокол встречи ".repeat(7)}.txt`;
+  const deep = `${"folder/".repeat(60)}notes.txt`;
+
+  it("keeps them, next to short ones", async () => {
+    const files = [file("a.txt", 3), file(long, 700), file(deep, 0), file(`${"b".repeat(100)}`, 1)];
+    const archive = await writeFleetArchive(from(files));
+    expect(archive.length % 512).toBe(0);
+    expect([...readFleetArchive(archive)]).toEqual(files);
+  });
+
+  it("refuses a name that leaves the computer or has no file", async () => {
+    const archive = await writeFleetArchive(from([file(long, 1)]));
+    const orphan = Buffer.concat([archive.subarray(0, 1024), Buffer.alloc(1024)]);
+    expect(() => [...readFleetArchive(orphan)]).toThrow("Incomplete checkpoint.");
+    const escaping = Buffer.from(archive);
+    escaping.write("../", 512);
+    expect(() => [...readFleetArchive(escaping)]).toThrow("Path escapes computer.");
+    const twice = Buffer.concat([archive.subarray(0, 1024), archive]);
+    expect(() => [...readFleetArchive(twice)]).toThrow("Invalid checkpoint.");
+  });
+
+  it("counts them when it splits a workspace", async () => {
+    const files = Array.from({ length: 9_000 }, (_, i) =>
+      file(`${"d/".repeat(1_900)}${i}.txt`, 4_000),
+    );
+    const batches = await collect(files);
+    expect(batches.length).toBeGreaterThan(1);
+    for (const batch of batches)
+      await expect(writeFleetArchive(from(batch))).resolves.toBeDefined();
+  });
+});

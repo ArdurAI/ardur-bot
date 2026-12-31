@@ -14,10 +14,17 @@ import {
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
+  MODEL_CONNECTION_LOST_MESSAGE,
+  MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
   runtimePinMessage,
 } from "@ardurbot/contracts";
-import type { ComposerActionId, ComposerCommand, ComposerSkill, SendAttempt } from "@ardurbot/core";
+import type {
+  ComposerActionId,
+  ComposerCommand,
+  ComposerDraft,
+  ComposerSkill,
+} from "@ardurbot/core";
 import {
   abortableDelay,
   answerableAskMessageIds,
@@ -25,15 +32,17 @@ import {
   attachmentsForThread,
   buildComposerMentionOptions,
   type ComposerMention,
+  canReplyTo,
   cloudAgentHttpsUrl,
   composerCommands,
+  composerDrafts,
   composerSkills,
   coordinationBlock,
-  forgetChangedSend,
   isApprovalAskBlock,
   isRunTerminalEvent,
   isSecretAskBlock,
   mentionChipKey,
+  messageInboundEvent,
   newClientNonce,
   projectMessageReactions,
   RESTART_ACTION_MESSAGE,
@@ -42,6 +51,7 @@ import {
   sendAttempt,
   serializeComposerPrompt,
   userVisibleMessages,
+  waitsForScreenRequest,
   workingBotsWithoutVisibleActivity,
 } from "@ardurbot/core";
 import {
@@ -89,6 +99,7 @@ import { ApprovalPreview } from "../components/ApprovalPreview";
 import { AskActions } from "../components/AskActions";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotRuntimeLabel } from "../components/bot-runtime-label";
+import { ChoiceCard } from "../components/ChoiceCard";
 import { CompactWorkRecord } from "../components/compact-work-record";
 import { ComposerRecipients } from "../components/composer-recipients";
 import { MobileRunContext } from "../components/context-section";
@@ -130,9 +141,11 @@ import {
 import { mobileTokens } from "../lib/appearance";
 import { type MobileArtifactTarget, openMobileArtifact } from "../lib/artifact-open";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
+import type { ChoiceBlock } from "../lib/choice";
 import type { ComposerMenuOption } from "../lib/composer-menu";
 import { COMPOSER_MENU_OPTIONS } from "../lib/composer-menu";
 import { chiefReceiptText } from "../lib/coordination";
+import { eventLineDetail, eventLineLabel } from "../lib/event-line";
 import { runtimeProblemText } from "../lib/failure-categories";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { groupModelNoticeText } from "../lib/group-model-notice";
@@ -175,6 +188,8 @@ const ComposerSheet = lazy(() =>
 );
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
+/** This screen is the only one that stores a reply, and stores the whole message. */
+const keptReply = (draft: ComposerDraft) => (draft.reply as MobileMessage | undefined) ?? null;
 type AskAction = NonNullable<Extract<MessageBlock, { kind: "ask" }>["actions"]>[number];
 
 function formatApprovalAnswer(
@@ -369,7 +384,9 @@ function Thread() {
       : undefined;
   const [snap, setSnap] = useState<MobileSnapshot | null>(null);
   const activeThreadId = useRef<string | undefined>(undefined);
-  const [draft, setDraft] = useState("");
+  const [draftKey, setDraftKey] = useState(threadKey ?? "");
+  const [keptDraft] = useState(() => composerDrafts.read(draftKey));
+  const [draft, setDraft] = useState(keptDraft.text);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [slashQuery, setSlashQuery] = useState<string | null>(null);
   const [composerSheet, setComposerSheet] = useState<"actions" | "connectors" | "routines" | null>(
@@ -389,13 +406,19 @@ function Thread() {
       connectionId?: string;
     }>
   >([]);
-  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
-  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(null);
+  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>(keptDraft.mentions);
+  const [selectedSkill, setSelectedSkill] = useState<ComposerSkill | null>(keptDraft.skill);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
-  const [replyTarget, setReplyTarget] = useState<MobileMessage | null>(null);
+  const [chosenReply, setReplyTarget] = useState(keptReply(keptDraft));
+  const shownThread = (groupId ? snap?.groupId === groupId : snap?.botId === botId) ? snap : null;
+  // A page around an old message lacks the newest messages, so it cannot say that one is gone.
+  const wholeThread =
+    pinnedAroundRef.current?.threadId === shownThread?.threadId ? null : shownThread;
+  const replyTarget = chosenReply && canReplyTo(chosenReply, wholeThread) ? chosenReply : null;
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [markdownPreview, setMarkdownPreview] = useState<MarkdownArtifactPreviewTarget | null>(
     null,
@@ -967,6 +990,9 @@ function Thread() {
     return () => appState.remove();
   }, [botId, markReadIfVisible, navigation, notificationThreadId]);
 
+  // The chat keeps trying to load. Once it is there, the failure before is over.
+  useEffect(() => setLoadError(null), [snap]);
+
   useEffect(() => {
     if (!botId && !groupId) return;
     if (!messageId) {
@@ -976,6 +1002,7 @@ function Thread() {
     expandedHistoryThread.current = null;
     historyEpoch.current += 1;
     const abort = new AbortController();
+    setLoadError(null);
     void (async () => {
       // Pending search jumps load the around-page separately; avoid replacing it with latest.
       const request = messageId
@@ -985,7 +1012,8 @@ function Thread() {
         : refresh(abort.signal);
       const revision = refreshRevision.current;
       const next = await request.catch((err: Error) => {
-        if (!abort.signal.aborted && revision === refreshRevision.current) setError(err.message);
+        if (!abort.signal.aborted && revision === refreshRevision.current)
+          setLoadError(errorMessage(err, t("Could not load this chat.")));
         return null;
       });
       if (abort.signal.aborted) return;
@@ -1085,12 +1113,14 @@ function Thread() {
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
-    setDraft("");
+    const kept = composerDrafts.read(threadKey ?? "");
+    setDraftKey(threadKey ?? "");
+    setDraft(kept.text);
+    setSelectedSkill(kept.skill);
+    setSelectedMentions(kept.mentions);
     setMentionQuery(null);
     setSlashQuery(null);
-    setSelectedSkill(null);
-    setSelectedMentions([]);
-    setReplyTarget(null);
+    setReplyTarget(keptReply(kept));
     setAttachmentNotice(null);
     setError(null);
   }, [threadKey]);
@@ -1195,12 +1225,28 @@ function Thread() {
     selectedMentions.length > 0 ||
     activePendingAttachments.length > 0;
 
-  // Kept after a failed send, so sending the same message again cannot store it twice or start
-  // its routines twice. The key is null once the person has changed the message.
-  const failedSend = useRef<SendAttempt | null>(null);
+  // The words in the field belong to `draftKey` until the effect above has shown the next chat's.
   useEffect(() => {
-    failedSend.current = forgetChangedSend(failedSend.current, selectedMentions);
-  }, [botId, groupId, draft, selectedSkill, selectedMentions]);
+    composerDrafts.save(draftKey, {
+      text: draft,
+      skill: selectedSkill,
+      mentions: selectedMentions,
+      reply: chosenReply,
+    });
+  }, [draftKey, draft, selectedSkill, selectedMentions, chosenReply]);
+  // The same chat can be open twice in the back stack. The screen in front shows the newest words.
+  useFocusEffect(
+    useCallback(() => {
+      const show = (kept: ComposerDraft) => {
+        setDraft(kept.text);
+        setSelectedSkill(kept.skill);
+        setSelectedMentions(kept.mentions);
+        setReplyTarget(keptReply(kept));
+      };
+      show(composerDrafts.read(draftKey));
+      return composerDrafts.follow(draftKey, show);
+    }, [draftKey]),
+  );
 
   async function send() {
     const memoryNote = /^\/remember\s+([\s\S]+)$/.exec(draft);
@@ -1237,8 +1283,19 @@ function Thread() {
       attachments.map((attachment) => attachment.id),
       replyTarget?.id,
     ]);
-    const attempt = sendAttempt(failedSend.current, sendKey, plan.routineIds);
+    const originDraftKey = originThreadKey ?? "";
+    const failedBefore = composerDrafts.failedSend(originDraftKey);
+    const attempt = sendAttempt(failedBefore, sendKey, plan.routineIds);
     const { nonce: clientNonce, routineNonces } = attempt;
+    // Emptied now and put back on a failure, so words written meanwhile are never taken away.
+    const putBack = composerDrafts.take(originDraftKey, {
+      text: draft,
+      skill: selectedSkill,
+      mentions: selectedMentions,
+      reply: replyTarget,
+    });
+    setMentionQuery(null);
+    setSlashQuery(null);
     setSending(true);
     setError(null);
     try {
@@ -1253,16 +1310,11 @@ function Thread() {
         );
       }
       const clearOriginComposer = () => {
-        failedSend.current = null;
+        composerDrafts.sent(originDraftKey, attempt, failedBefore);
         setPendingAttachments((current) =>
-          current.filter((attachment) => attachment.threadKey !== originThreadKey),
+          current.filter((attachment) => !attachments.includes(attachment)),
         );
-        setDraft("");
-        setMentionQuery(null);
-        setSlashQuery(null);
-        setSelectedSkill(null);
-        setSelectedMentions([]);
-        setReplyTarget(null);
+        if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
         setAttachmentNotice(null);
       };
       if (!plan.shouldSend) {
@@ -1335,7 +1387,7 @@ function Thread() {
         await refresh().catch(() => undefined);
       }
     } catch (err) {
-      failedSend.current = attempt;
+      putBack(attempt);
       if (reroutedToGroup && groupTarget) {
         setError(errorMessage(err, t("Failed to send message")));
       } else if (isCurrentTarget(botTarget, groupTarget)) {
@@ -1490,6 +1542,11 @@ function Thread() {
   }
 
   const answerableAskIds = useMemo(() => answerableAskMessageIds(snap), [snap]);
+  const openComputer = useCallback(
+    (computerBotId: string, name: string) =>
+      router.push({ pathname: "/computer", params: { botId: computerBotId, name } }),
+    [router],
+  );
   const failedRunBotId = snap?.run?.runtimeProblem ? (snap.run.botId ?? botId ?? "") : "";
   // Runs whose refusal the reader fixed by saving the setting it named; the banner hides
   // that run's refusal until a newer run event takes its place, the way the web dismisses
@@ -1530,7 +1587,9 @@ function Thread() {
   const retryableError =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
     failureMessage === COMPUTER_STATES.error ||
-    failureMessage === RUN_STALLED_MESSAGE;
+    failureMessage === RUN_STALLED_MESSAGE ||
+    failureMessage === MODEL_UNREACHABLE_MESSAGE ||
+    failureMessage === MODEL_CONNECTION_LOST_MESSAGE;
   const runError =
     snap?.run?.status === "failed" && !refusalRunDismissed(dismissedRefusalRunIds, snap.run.id)
       ? snap.run.runtimeProblem
@@ -1669,8 +1728,10 @@ function Thread() {
         (currentBot?.id === activityBotId ? currentBot : undefined))
       : undefined;
     const activityStatus = activityBotId
-      ? (snap?.activeRuns?.find((run) => run.botId === activityBotId)?.status ??
-        (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
+      ? ((
+          snap?.activeRuns?.find((run) => message.id === `progress:${run.id}`) ??
+          snap?.activeRuns?.find((run) => run.botId === activityBotId)
+        )?.status ?? (snap?.run?.botId === activityBotId ? snap.run.status : currentBotStatus))
       : undefined;
     return (
       <View
@@ -1710,12 +1771,8 @@ function Thread() {
         ) : null}
         <View
           style={{
-            width: isCenteredAgentEvent(message.blocks) ? "100%" : undefined,
-            maxWidth: isCenteredAgentEvent(message.blocks)
-              ? "100%"
-              : activityBotId
-                ? undefined
-                : "90%",
+            width: isCenteredAgentEvent(message) ? "100%" : undefined,
+            maxWidth: isCenteredAgentEvent(message) ? "100%" : activityBotId ? undefined : "90%",
             flex: activityBotId ? 1 : undefined,
             flexShrink: 1,
           }}
@@ -1742,6 +1799,7 @@ function Thread() {
               onOpenMemberModelSettings={(botId: string) =>
                 router.push({ pathname: "/bot-settings", params: { botId, focus: "model" } })
               }
+              onOpenComputer={openComputer}
               onPreviewMarkdown={setMarkdownPreview}
               actionProps={actionProps}
             />
@@ -1798,15 +1856,26 @@ function Thread() {
     );
   }
 
-  const restarting = (snap?.activeRuns ?? (snap?.run ? [snap.run] : [])).some(
-    (run) => run.restarting,
+  const activeRuns = snap?.activeRuns ?? (snap?.run ? [snap.run] : []);
+  const restarting = activeRuns.some((run) => run.restarting);
+  const workingRuns = activeRuns.filter((run) =>
+    ["queued", "leased", "running"].includes(run.status),
   );
+  const waitingForScreen =
+    workingRuns.length > 0 && workingRuns.every((run) => waitsForScreenRequest(run, activeRuns));
   const workingFooter = restarting ? (
     <Text
       accessibilityRole="text"
       style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
     >
       {t("Updating — your bots will continue after the update")}
+    </Text>
+  ) : waitingForScreen ? (
+    <Text
+      accessibilityRole="text"
+      style={{ color: tokens.mutedForeground, fontSize: 13, paddingVertical: 12 }}
+    >
+      {t("Waiting until you answer the screen request above")}
     </Text>
   ) : !inGroup && currentBot && isWorkingStatus(currentBotStatus) && !hasLiveProgress ? (
     <View
@@ -1905,7 +1974,9 @@ function Thread() {
       style={{ flex: 1, backgroundColor: tokens.background, paddingHorizontal: 20 }}
     >
       <DispatchStatus />
-      {error ? <Text style={{ color: tokens.mutedForeground, marginTop: 12 }}>{error}</Text> : null}
+      {(error ?? loadError) ? (
+        <Text style={{ color: tokens.mutedForeground, marginTop: 12 }}>{error ?? loadError}</Text>
+      ) : null}
       {runError ? (
         <View style={{ marginTop: 12 }}>
           <Text style={{ color: tokens.destructive }}>{runError}</Text>
@@ -1982,7 +2053,7 @@ function Thread() {
                   {t(
                     snap.run.runtimeProblem.source?.kind === "group-member"
                       ? "Group settings"
-                      : "Change pin",
+                      : "Change model",
                   )}
                 </Text>
               ) : null}
@@ -2682,6 +2753,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer,
   onOpenBot,
   onOpenMemberModelSettings,
+  onOpenComputer,
   onPreviewMarkdown,
   actionProps,
 }: {
@@ -2696,6 +2768,7 @@ const MessageBubble = memo(function MessageBubble({
   onAnswer: (message: MobileMessage, answer: string) => Promise<void>;
   onOpenBot: (botId: string, name: string) => void;
   onOpenMemberModelSettings: (botId: string) => void;
+  onOpenComputer: (botId: string, name: string) => void;
   onPreviewMarkdown: (target: MarkdownArtifactPreviewTarget) => void;
   actionProps: MessageActionProps;
 }) {
@@ -2708,6 +2781,9 @@ const MessageBubble = memo(function MessageBubble({
   const appConnectBlocks = message.blocks.filter(
     (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
       block.kind === "app_connect",
+  );
+  const choiceBlocks = message.blocks.filter(
+    (block): block is ChoiceBlock => block.kind === "choice",
   );
   const ask = message.blocks.find(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>
@@ -2773,6 +2849,53 @@ const MessageBubble = memo(function MessageBubble({
         expanded={peerExpanded}
         onToggle={() => setPeerExpanded((expanded) => !expanded)}
       />
+    );
+  }
+  const inboundEvent = messageInboundEvent(message);
+  if (inboundEvent)
+    return (
+      <AgentEventLabel
+        actionProps={actionProps}
+        label={eventLineLabel(inboundEvent)}
+        detail={eventLineDetail(inboundEvent)}
+        expanded={peerExpanded}
+        onToggle={() => setPeerExpanded((expanded) => !expanded)}
+      />
+    );
+  const screenRequest = message.blocks.find((block) => block.kind === "computer");
+  if (screenRequest?.kind === "computer" && canAnswer) {
+    return (
+      <View
+        style={{
+          gap: 8,
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: tokens.border,
+          backgroundColor: tokens.muted,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+        }}
+      >
+        <Text style={{ color: tokens.warning, fontSize: 13 }}>{t("Needs you")}</Text>
+        <Text style={{ color: tokens.foreground, fontSize: 15 }}>{screenRequest.text}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            onOpenComputer(cardBotId, memberName(members, message.botId) ?? botName ?? t("Bot"))
+          }
+          style={{
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+          }}
+        >
+          <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
+            {t("Open computer")}
+          </Text>
+        </Pressable>
+      </View>
     );
   }
   const coordination = coordinationBlock(message.blocks);
@@ -3301,6 +3424,15 @@ const MessageBubble = memo(function MessageBubble({
           speaker={index === firstContent ? speaker : undefined}
           replyPreview={index === firstContent ? replyPreview : undefined}
           actionProps={actionProps}
+        />
+      ))}
+      {choiceBlocks.map((block, index) => (
+        <ChoiceCard
+          key={`choice-${index}`}
+          botId={cardBotId}
+          block={block}
+          accessibilityActions={actionProps.accessibilityActions}
+          onAccessibilityAction={actionProps.onAccessibilityAction}
         />
       ))}
       {appConnectBlocks.map((block, index) => (

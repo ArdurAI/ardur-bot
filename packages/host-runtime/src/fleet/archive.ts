@@ -1,6 +1,11 @@
 import type { PortableFile } from "@ardurbot/adapter-kit";
 
 export const MAX_FLEET_ARCHIVE = 64 * 1024 * 1024;
+/** A tar header holds a name of 100 bytes. A longer one goes into a GNU entry of its own before the file. */
+const HEADER_NAME_BYTES = 100;
+const LONG_NAME = "././@LongLink";
+/** The longest path Linux accepts, with its closing zero byte. */
+const MAX_LONG_NAME = 4096;
 export function fleetPath(value: string) {
   if (value === "." || value === "") return "";
   if (
@@ -16,9 +21,13 @@ export function* readFleetArchive(bytes: Uint8Array): Iterable<PortableFile> {
   const archive = Buffer.from(bytes);
   const seen = new Set<string>();
   let offset = 0;
+  let longName: string | undefined;
   for (; offset + 512 <= archive.length; ) {
     const header = archive.subarray(offset, offset + 512);
-    if (header.every((byte) => byte === 0)) return;
+    if (header.every((byte) => byte === 0)) {
+      if (longName !== undefined) break;
+      return;
+    }
     const text = (from: number, length: number) =>
       header
         .subarray(from, from + length)
@@ -31,7 +40,26 @@ export function* readFleetArchive(bytes: Uint8Array): Iterable<PortableFile> {
       0,
     );
     const size = number(124, 12);
-    const name = fleetPath([text(345, 155), text(0, 100)].filter(Boolean).join("/"));
+    if (text(156, 1) === "L") {
+      if (
+        actual !== expected ||
+        longName !== undefined ||
+        text(0, HEADER_NAME_BYTES) !== LONG_NAME ||
+        !(size > 0 && size <= MAX_LONG_NAME) ||
+        offset + 512 + size > archive.length
+      )
+        throw new Error("Invalid checkpoint.");
+      longName = archive
+        .subarray(offset + 512, offset + 512 + size)
+        .toString()
+        .replace(/\0.*$/s, "");
+      offset += 512 + Math.ceil(size / 512) * 512;
+      continue;
+    }
+    const name = fleetPath(
+      longName ?? [text(345, 155), text(0, HEADER_NAME_BYTES)].filter(Boolean).join("/"),
+    );
+    longName = undefined;
     if (
       actual !== expected ||
       !name ||
@@ -53,9 +81,33 @@ export function* readFleetArchive(bytes: Uint8Array): Iterable<PortableFile> {
   }
   throw new Error("Incomplete checkpoint.");
 }
-/** Size one file adds to a fleet archive: a header block plus its content padded to 512 bytes. */
+function entrySize(bytes: number) {
+  return 512 + Math.ceil(bytes / 512) * 512;
+}
+/** Size one file adds to a fleet archive: header blocks plus content padded to 512 bytes. */
 function archivedSize(file: PortableFile) {
-  return 512 + Math.ceil(file.content.length / 512) * 512;
+  const name = Buffer.byteLength(file.path);
+  return entrySize(file.content.length) + (name > HEADER_NAME_BYTES ? entrySize(name + 1) : 0);
+}
+function archiveEntry(name: Uint8Array, content: Uint8Array, type: "0" | "L", mode: number) {
+  const header = Buffer.alloc(512);
+  header.set(name.subarray(0, HEADER_NAME_BYTES), 0);
+  const octal = (value: number, offset: number, width: number) =>
+    header.write(`${value.toString(8).padStart(width - 1, "0")}\0`, offset, width);
+  octal(mode, 100, 8);
+  octal(0, 108, 8);
+  octal(0, 116, 8);
+  octal(content.length, 124, 12);
+  octal(0, 136, 12);
+  header.fill(32, 148, 156);
+  header.write(type, 156);
+  header.write("ustar  \0", 257);
+  octal(
+    header.reduce((sum, byte) => sum + byte, 0),
+    148,
+    8,
+  );
+  return [header, Buffer.from(content), Buffer.alloc((512 - (content.length % 512)) % 512)];
 }
 
 /**
@@ -95,35 +147,15 @@ export async function writeFleetArchive(files: AsyncIterable<PortableFile>) {
     if (!name || seen.has(name) || file.content.length > 16 * 1024 * 1024)
       throw new Error("Invalid checkpoint file.");
     seen.add(name);
-    const encoded = Buffer.from(name);
-    const split = name.lastIndexOf("/");
-    const prefix = encoded.length > 100 ? name.slice(0, split) : "";
-    const leaf = encoded.length > 100 ? name.slice(split + 1) : name;
-    if (Buffer.byteLength(prefix) > 155 || Buffer.byteLength(leaf) > 100)
-      throw new Error("Checkpoint path exceeds limit.");
-    const header = Buffer.alloc(512);
-    header.write(leaf, 0, 100);
-    header.write(prefix, 345, 155);
-    const octal = (value: number, offset: number, width: number) =>
-      header.write(`${value.toString(8).padStart(width - 1, "0")}\0`, offset, width);
-    octal(file.executable ? 0o755 : 0o644, 100, 8);
-    octal(0, 108, 8);
-    octal(0, 116, 8);
-    octal(file.content.length, 124, 12);
-    octal(0, 136, 12);
-    header.fill(32, 148, 156);
-    header.write("0", 156);
-    header.write("ustar\0", 257);
-    header.write("00", 263);
-    octal(
-      header.reduce((sum, byte) => sum + byte, 0),
-      148,
-      8,
-    );
-    const padding = Buffer.alloc((512 - (file.content.length % 512)) % 512);
-    size += 512 + file.content.length + padding.length;
+    size += archivedSize(file);
     if (size > MAX_FLEET_ARCHIVE || seen.size > 10000) throw new Error("Checkpoint exceeds limit.");
-    chunks.push(header, Buffer.from(file.content), padding);
+    const encoded = Buffer.from(name);
+    if (encoded.length > HEADER_NAME_BYTES) {
+      if (encoded.length >= MAX_LONG_NAME) throw new Error("Checkpoint path exceeds limit.");
+      const zeroEnded = Buffer.concat([encoded, Buffer.alloc(1)]);
+      chunks.push(...archiveEntry(Buffer.from(LONG_NAME), zeroEnded, "L", 0o644));
+    }
+    chunks.push(...archiveEntry(encoded, file.content, "0", file.executable ? 0o755 : 0o644));
   }
   return Buffer.concat([...chunks, Buffer.alloc(1024)]);
 }

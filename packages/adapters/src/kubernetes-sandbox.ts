@@ -50,6 +50,7 @@ export function kubernetesComputerName(spaceId: string, botId: string) {
 }
 
 export class KubernetesSandboxProvider implements SandboxProvider {
+  readonly importFileBytes = MAX_FILE;
   constructor(
     private readonly api: KubernetesApi,
     private readonly settings: ComputerConnectionSettings,

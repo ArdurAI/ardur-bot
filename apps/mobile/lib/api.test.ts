@@ -36,6 +36,7 @@ import {
   signOut,
   signUp,
   subscribeThread,
+  watchSessionEnd,
 } from "./api.js";
 import { resumeLiveNotifications } from "./live-notifications.js";
 import { RpcError } from "./rpc-error.js";
@@ -134,7 +135,7 @@ describe("mobile API authentication", () => {
   );
   it.each([
     "Memory review is not available with Claude Code or Codex yet; import memory or edit a document directly.",
-    "This bot may only run locally — change the pin or the space policy",
+    "This bot may only use local models. Change its model or the space policy.",
   ])("decodes a memory refusal from the real oRPC envelope: %s", async (message) => {
     paired.loadHome.mockResolvedValue(null);
     vi.stubGlobal(
@@ -178,6 +179,22 @@ describe("mobile API authentication", () => {
       "session-token",
     );
     expect(resumeLiveNotifications).not.toHaveBeenCalled();
+  });
+
+  it("says in plain words why a sign-in was refused", async () => {
+    const refuse = (status: number, body: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => jsonResponse(body, { status })),
+      );
+    refuse(401, { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("The email or password is wrong.");
+    refuse(429, { message: "Too many requests. Please try again later." });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Too many tries.");
+    refuse(400, { message: "Registration is closed" });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Registration is closed");
+    refuse(500, {});
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Could not continue");
   });
 
   it("creates an account and persists its session token", async () => {
@@ -336,7 +353,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = signIn("ada@example.com", "correct horse");
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
 
     await rejection;
@@ -360,7 +377,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = rpc("computer/status", { botId: "bot" });
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
     await rejection;
   });
@@ -375,7 +392,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = rpc("computer/status", { botId: "bot" });
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
     await rejection;
     expect(cancel).toHaveBeenCalledOnce();
@@ -1237,6 +1254,117 @@ describe("mobile API authentication", () => {
     expect(fetchMock.mock.calls[1]![1].headers["x-ardurbot-space-id"]).toBeUndefined();
   });
 
+  it("tells once that the sign-in has ended, and not while the person signs out", async () => {
+    const storage = new Map<string, string>([["ardurbot.session_token", "old"]]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    vi.mocked(SecureStore.deleteItemAsync).mockImplementation(async (key) => {
+      storage.delete(key);
+    });
+    vi.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+      storage.set(key, value);
+    });
+    await loadApiBase();
+    const refused = () => jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    // Another reason, and an answer that is late for a newer sign-in.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({}, { status: 503 })),
+    );
+    await expect(rpc("bots/list")).rejects.toThrow();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        storage.set("ardurbot.session_token", "new");
+        return refused();
+      }),
+    );
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).not.toHaveBeenCalled();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => refused()),
+    );
+    await signOut();
+    await settle();
+    expect(ended).not.toHaveBeenCalled();
+
+    storage.set("ardurbot.session_token", "newer");
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await expect(rpc("bots/list")).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("notices the end when a message is sent in a chosen space, and not when only it is gone", async () => {
+    const storage = new Map([
+      ["ardurbot.session_token", "chosen-space"],
+      ["ardurbot.space_id", "space-support"],
+    ]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    await loadApiBase();
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const refused = () => jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+    const asked: string[] = [];
+    let signedIn = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        const space = (init.headers as Record<string, string>)["x-ardurbot-space-id"];
+        asked.push(`${url.split("/rpc/")[1]} ${space ?? "no space"}`);
+        return signedIn && !space ? jsonResponse({ json: { spaces: [] } }) : refused();
+      }),
+    );
+    const sendMessage = () => rpc("threads/send", { botId: "bot", text: "tea" });
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(asked).toEqual(["aiConsent/status space-support", "spaces/list no space"]);
+    expect(ended).not.toHaveBeenCalled();
+
+    signedIn = false;
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    await expect(sendMessage()).rejects.toThrow("Unauthorized");
+    await settle();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(asked).toHaveLength(5);
+    stop();
+  });
+
+  it("keeps this phone signed in after its password was changed", async () => {
+    const storage = new Map([["ardurbot.session_token", "before"]]);
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
+    vi.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+      storage.set(key, value);
+    });
+    const ended = vi.fn();
+    const stop = watchSessionEnd(ended);
+    // The old sign-in ends with the change. Another request with it is refused before the answer.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!url.endsWith("/change-password"))
+          return jsonResponse({ error: { message: "Unauthorized" } }, { status: 401 });
+        await rpc("bots/list").catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return jsonResponse({ token: "after", user: {} });
+      }),
+    );
+    await changePassword("old-password", "new-password");
+    expect(storage.get("ardurbot.session_token")).toBe("after");
+    expect(ended).not.toHaveBeenCalled();
+    stop();
+  });
+
   it("keeps a Space selected during unauthorized recovery when the retry succeeds", async () => {
     const storage = new Map<string, string>([["ardurbot.space_id", "space-deleted"]]);
     vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => storage.get(key) ?? null);
@@ -1859,6 +1987,17 @@ describe("mobile thread event reduction", () => {
     expect(next?.cursor).toBe(4);
   });
 
+  it("marks only what the server says came from an event", () => {
+    const created = (payload: Record<string, unknown>) =>
+      applyMobileThreadEvent(snapshot([]), {
+        type: "thread.message.created",
+        seq: 4,
+        payload: { messageId: "sent", role: "user", blocks: [], ...payload },
+      })?.messages[0];
+    expect(created({ fromEvent: true })?.fromEvent).toBe(true);
+    expect(created({})).not.toHaveProperty("fromEvent");
+  });
+
   it("appends a quoted reply carrying its excerpt", () => {
     const initial = snapshot([mobileMessage("message-1", [{ kind: "text", text: "Done" }])]);
 
@@ -2136,6 +2275,46 @@ describe("mobile thread event reduction", () => {
     expect(blockText(structured)).toBe("English fallback");
     expect(blockText(mobileMessage("legacy", [{ kind: "text", text: "Legacy notice" }]))).toBe(
       "Legacy notice",
+    );
+  });
+
+  it("does not leave a card empty that only the web and desktop app can answer", () => {
+    expect(
+      blockText(
+        mobileMessage("server", [
+          {
+            kind: "mcp_approval",
+            name: "Tea tools",
+            serverId: "server-1",
+            transport: "streamable_http",
+            endpoint: "https://tea.example.test/mcp",
+            needsOAuth: false,
+          },
+        ]),
+      ),
+    ).toBe(
+      "The bot proposed the tool server “Tea tools”. You can review it in this chat on your computer.",
+    );
+    const skill = {
+      kind: "skill_draft" as const,
+      skillId: "skill-1",
+      name: "Pour tea",
+      goal: "",
+      playbook: {
+        whenToUse: "",
+        inputs: [],
+        steps: [],
+        howToCheck: "",
+        whatToReturn: "",
+        approvalBoundaries: "",
+        failureHandling: "",
+      },
+    };
+    expect(blockText(mobileMessage("draft", [{ ...skill, status: "draft" }]))).toContain(
+      "“Pour tea” is ready to check",
+    );
+    expect(blockText(mobileMessage("saved", [{ ...skill, status: "saved" }]))).toBe(
+      "The skill “Pour tea” is saved.",
     );
   });
 
@@ -3030,6 +3209,25 @@ describe("mobile clipboard text", () => {
         ],
       }),
     ).toBe("Hello\nSMS · Sender: Reply");
+  });
+  it("names the folders picked for a message", async () => {
+    const { blockText } = await import("./api");
+    expect(
+      blockText({
+        id: "message",
+        role: "user",
+        blocks: [
+          { kind: "text", text: "Look here" },
+          {
+            kind: "card",
+            lines: [
+              { k: "", v: "/fixture/reports" },
+              { k: "Status", v: "ready" },
+            ],
+          },
+        ],
+      }),
+    ).toBe("Look here\n/fixture/reports\nStatus: ready");
   });
   it("copies the full peer answer from a completed receipt", async () => {
     const { copyableMobileMessageText } = await import("./api");

@@ -64,6 +64,27 @@ describe("skill document lifecycle", () => {
     expect(bundle.documents[0]?.revisions).toHaveLength(1);
     expect(bundle.documents[0]?.id).toBe(skill?.documentId);
   });
+  it("looks up all builtin skills at once when their documents exist", async () => {
+    const { service } = fixture();
+    const skills = ["Fold", "Pour", "Wash"].map((name) => ({
+      name,
+      content: `${name} carefully.`,
+    }));
+    const created = await hydrateBuiltinSkills(service, owner, skills);
+    const open = vi.spyOn(service, "open");
+    expect(await hydrateBuiltinSkills(service, owner, skills)).toEqual(created);
+    expect(open).toHaveBeenCalledTimes(1);
+    const bundle = await service.exportBundle(skillDocumentContext(owner));
+    expect(bundle.documents).toHaveLength(3);
+  });
+  it("gives every person their own builtin documents", async () => {
+    const { service } = fixture();
+    const skills = [{ name: "Fold", content: "Fold carefully." }];
+    const [mine] = await hydrateBuiltinSkills(service, owner, skills);
+    const [other] = await hydrateBuiltinSkills(service, { ...owner, userId: "user-2" }, skills);
+    expect(other?.documentId).toBeTruthy();
+    expect(other?.documentId).not.toBe(mine?.documentId);
+  });
   it.each(["agent", "taught"] as const)(
     "preserves access denials for %s documents",
     async (kind) => {

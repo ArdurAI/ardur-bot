@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type {
   AdapterContext,
   AgentHomeStore,
+  CommandRequest,
   ComputerRef,
   JobPublisher,
   SandboxProvider,
@@ -16,15 +17,18 @@ import { MissingComputerProviderError } from "./computer-connections.js";
 import {
   BACKGROUND_WORK_LAUNCH,
   BACKGROUND_WORK_PROBE,
+  backgroundShellArgv,
   CANCEL_COMPUTER_RUN_WORK,
   CANCEL_PRIMARY_BROWSER_WORK,
   DEFAULT_SANDBOX_IDLE_MS,
+  endHostComputerWork,
   sandboxIdleMs,
   scheduleComputerSleep,
   sleepComputerIfIdle,
 } from "./computer-idle.js";
 import { acquireComputerExecutionLease, ComputerBusyError } from "./computer-lifecycle.js";
 import { e2bCreateOptions } from "./e2b-sandbox.js";
+import { LocalAgentHomeStore } from "./home.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -232,6 +236,74 @@ describe("sandbox idle", () => {
     expect(harness.sandbox.stop).not.toHaveBeenCalled();
     expect(harness.sandbox.keepAlive).toHaveBeenCalledOnce();
     expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, "suspended"],
+    [true, "running"],
+    [null, "running"],
+  ] as const)(
+    "a failed probe on a computer whose running state is %s ends %s",
+    async (running, state) => {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => running) });
+
+      await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+      // Stopped from outside, for example by a restart of the machine: there is nothing to copy.
+      expect(harness.computer.state).toBe(state);
+      expect(harness.home.commit).not.toHaveBeenCalled();
+      expect(harness.jobs.enqueue).toHaveBeenCalledTimes(running === false ? 0 : 1);
+    },
+  );
+
+  it("notices a stopped computer that refuses the probe with an error", async () => {
+    const harness = idleHarness();
+    Object.assign(harness.sandbox, {
+      // biome-ignore lint/correctness/useYield: a stopped container refuses before any output
+      execute: vi.fn(async function* () {
+        throw new Error("sandbox exec failed: 400");
+      }),
+      isRunning: vi.fn(async () => false),
+    });
+
+    await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+    expect(harness.computer.state).toBe("suspended");
+    expect(harness.home.commit).not.toHaveBeenCalled();
+    expect(harness.jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("records the saved home of a stopped computer that works in it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ardurbot-stopped-"));
+    try {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      harness.computer.kind = "docker";
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+      await sleepComputerIfIdle(
+        { ...harness.deps, home: new LocalAgentHomeStore(root) },
+        harness.computer.id,
+      );
+
+      expect(harness.computer.state).toBe("suspended");
+      expect(harness.computer.homeRevision).not.toBe("rev-before");
+      expect(harness.sandbox.exportWorkspace).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("puts a stopped computer to sleep even when its home cannot be written", async () => {
+    const home = new LocalAgentHomeStore("/unused");
+    vi.spyOn(home, "revise").mockRejectedValue(new Error("ENOSPC: no space left on device"));
+    const harness = idleHarness({ backgroundWorkProbeFailed: true });
+    harness.computer.kind = "docker";
+    Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+    await sleepComputerIfIdle({ ...harness.deps, home }, harness.computer.id);
+
+    expect(harness.computer).toMatchObject({ state: "suspended", homeRevision: "rev-before" });
   });
 
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {
@@ -582,6 +654,80 @@ describe("background work launch and probe", () => {
       expect(await probeBackgroundWork(computerId)).toBe(1);
     },
   );
+
+  it.skipIf(process.platform === "win32")(
+    "ends the work of every run on a person's own computer, and of no other computer",
+    async () => {
+      const launch = (computerId: string, runId: string) => {
+        markers.add(activityMarker(computerId, runId, "active"));
+        const child = spawn(
+          "bash",
+          backgroundShellArgv(computerId, runId, "active", "exec sleep 30", true).slice(1),
+          { stdio: "ignore", env: { ...process.env, HOME: shellHome } },
+        );
+        children.push(child);
+        return child;
+      };
+      const first = launch("computer-end", "run-1");
+      const second = launch("computer-end", "run-2");
+      launch("computer-stays", "run-1");
+      await expect.poll(() => probeBackgroundWork("computer-end")).toBe(0);
+      await expect.poll(() => probeBackgroundWork("computer-stays")).toBe(0);
+      const ended = Promise.all([processExit(first), processExit(second)]);
+      const execute = vi.fn(async function* (_computer: ComputerRef, request: CommandRequest) {
+        const child = spawn("bash", request.argv.slice(1), { stdio: "ignore" });
+        children.push(child);
+        yield { type: "exit" as const, code: await processExit(child) };
+      });
+      const computer = (kind: "desktop" | "docker"): ComputerRef => ({
+        id: "ref",
+        botId: "bot-1",
+        kind,
+        providerRef: "ref",
+      });
+      const context = { signal: new AbortController().signal } as AdapterContext;
+
+      // A container ends its own programs.
+      await endHostComputerWork({ execute } as never, computer("docker"), "computer-end", context);
+      expect(execute).not.toHaveBeenCalled();
+      await endHostComputerWork({ execute } as never, computer("desktop"), "computer-end", context);
+
+      await ended;
+      expect(await probeBackgroundWork("computer-end")).toBe(1);
+      expect(await probeBackgroundWork("computer-stays")).toBe(0);
+    },
+  );
+
+  it("does not wait for a computer that never answers the clean-up", async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      // biome-ignore lint/correctness/useYield: this computer never says anything
+      const execute = vi.fn(async function* (
+        _ref: unknown,
+        _request: unknown,
+        ctx: AdapterContext,
+      ) {
+        signal = ctx.signal;
+        await new Promise<never>(() => undefined);
+      });
+      const done = vi.fn();
+      const ended = endHostComputerWork(
+        { execute } as never,
+        { id: "ref", botId: "bot-1", kind: "desktop", providerRef: "ref" },
+        "computer-silent",
+        { signal: new AbortController().signal } as AdapterContext,
+      ).then(done);
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(done).not.toHaveBeenCalled();
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await ended;
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it.skipIf(process.platform === "win32")(
     "opens its activity marker in ARDURBOT_BACKGROUND_DIR so a read-only /tmp does not block the command",

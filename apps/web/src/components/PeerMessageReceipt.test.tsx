@@ -78,6 +78,25 @@ it("keeps the sender's name on historical incoming messages", () => {
     />,
   );
   expect(html).toContain('aria-label="Message from Chief"');
+  expect(html).toContain(">Message from Chief<");
+  expect(html).not.toContain("Sent");
+});
+
+it("says when a message came from another person's bot", () => {
+  const html = renderToStaticMarkup(
+    <PeerMessageReceipt
+      block={{
+        kind: "bot_message_received",
+        fromBotId: "mia",
+        fromBotName: "Mia",
+        fromAnotherPerson: true,
+        text: "Hello",
+      }}
+      color="ink"
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(html).toMatch(/>Message from another person(?:'|&#x27;)s bot: Mia</);
 });
 
 it("identifies the sender of a failed incoming delivery", () => {

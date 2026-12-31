@@ -208,7 +208,7 @@ function createStyles() {
     content: { padding: 20, gap: 16 },
     choices: { borderWidth: 1, borderColor: tokens.border, borderRadius: 12, overflow: "hidden" },
     choice: { padding: 16 },
-    selected: { backgroundColor: tokens.muted },
+    selected: { backgroundColor: tokens.accent },
     text: { color: tokens.foreground, fontSize: 16 },
     input: {
       borderWidth: 1,

@@ -53,8 +53,8 @@ vi.mock("@ardurbot/ui-web", () => ({
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Input: () => null,
-  NativeSelect: () => null,
-  NativeSelectOption: () => null,
+  NativeSelect: (props: ComponentProps<"select">) => <select {...props} />,
+  NativeSelectOption: (props: ComponentProps<"option">) => <option {...props} />,
   BotAvatar: () => null,
 }));
 vi.mock("./group-model-control", () => ({ GroupModelControl: () => null }));
@@ -545,7 +545,7 @@ it.each([
     );
 });
 
-it("reads the pause back after a refusal, so the next click works", async () => {
+it("reads the pause back after a refusal, and says so at the button", async () => {
   let revision = 1;
   comms.getPolicy.mockImplementation(async ({ groupId }: { groupId?: string }) => ({
     scope: groupId ? "group" : "space",
@@ -562,7 +562,10 @@ it("reads the pause back after a refusal, so the next click works", async () => 
     id: "group-1",
     name: "Room",
     coordinatorBotId: null,
-    members: [],
+    members: [
+      { botId: "bot-1", name: "One" },
+      { botId: "bot-2", name: "Two" },
+    ],
     roomPolicy: null,
   } as unknown as Group;
   await act(async () =>
@@ -573,7 +576,7 @@ it("reads the pause back after a refusal, so the next click works", async () => 
         goal={null}
         canManageGoal
         onStartGoal={vi.fn()}
-        onSave={vi.fn()}
+        onSave={vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))}
         onModelPin={vi.fn()}
         modelSettings={null}
         onRemove={vi.fn()}
@@ -591,4 +594,64 @@ it("reads the pause back after a refusal, so the next click works", async () => 
     expectedRevision: 3,
   });
   expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // The panel is long, so each message stands at the button that was pressed.
+  comms.getPolicy.mockRejectedValue(new TypeError("Failed to fetch"));
+  comms.setPaused.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => button("Pause group messages").click());
+  const alert = node.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe("Could not update team messages");
+  expect(alert?.nextElementSibling?.contains(button("Pause group messages"))).toBe(true);
+  await act(async () => button("Save").click());
+  expect(button("Save").previousElementSibling?.textContent).toBe("Could not save group");
+});
+
+it("names the coordinator only when it was changed here", async () => {
+  const onSave = vi.fn(async () => undefined);
+  comms.getPolicy.mockRejectedValue(new TypeError("Failed to fetch"));
+  const group = {
+    id: "group-1",
+    name: "Room",
+    coordinatorBotId: "bot-1",
+    members: [
+      { botId: "bot-1", name: "One" },
+      { botId: "bot-2", name: "Two" },
+    ],
+    roomPolicy: null,
+  } as unknown as Group;
+  const bots = [
+    { id: "bot-1", name: "One" },
+    { id: "bot-2", name: "Two" },
+  ] as unknown as ComponentProps<typeof GroupSettings>["bots"];
+  await act(async () =>
+    root.render(
+      <GroupSettings
+        group={group}
+        bots={bots}
+        goal={null}
+        canManageGoal={false}
+        onStartGoal={vi.fn()}
+        onSave={onSave}
+        onModelPin={vi.fn()}
+        modelSettings={null}
+        onRemove={vi.fn()}
+      />,
+    ),
+  );
+  const choose = (value: string) =>
+    act(async () => {
+      const select = node.querySelector<HTMLSelectElement>('select[aria-label="Coordinator"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  const saved = async () => {
+    await act(async () => button("Save").click());
+    return onSave.mock.lastCall as unknown as [{ coordinatorBotId?: string | null }];
+  };
+  // Another device may have chosen a different one since, so an untouched choice is not sent.
+  expect((await saved())[0].coordinatorBotId).toBeUndefined();
+  await choose("bot-2");
+  expect((await saved())[0].coordinatorBotId).toBe("bot-2");
+  await choose("");
+  expect((await saved())[0].coordinatorBotId).toBeNull();
 });

@@ -35,7 +35,7 @@ vi.mock("expo-secure-store", () => ({
   setItemAsync: fakes.save.mockResolvedValue(undefined),
 }));
 const translate = (text: string) => text;
-vi.mock("./i18n", () => ({ useI18n: () => ({ t: translate }) }));
+vi.mock("./i18n", () => ({ dateLocaleForUi: () => "en", useI18n: () => ({ t: translate }) }));
 vi.mock("./native", () => ({ useMobileTokens: () => ({}), useResolvedAppearance: () => "light" }));
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
@@ -105,14 +105,18 @@ vi.mock("react-native", () => ({
   FlatList: ({
     data,
     renderItem,
+    ListEmptyComponent,
   }: {
     data: WorkItem[];
     renderItem: (value: { item: WorkItem }) => ReactNode;
+    ListEmptyComponent?: ReactNode;
   }) =>
     h(
       "div",
       null,
-      data.map((item) => h("div", { key: item.id }, renderItem({ item }))),
+      data.length
+        ? data.map((item) => h("div", { key: item.id }, renderItem({ item })))
+        : ListEmptyComponent,
     ),
 }));
 const item = WorkItemSchema.parse({
@@ -235,6 +239,33 @@ it("follows and changes status through the shared authorized RPCs", async () => 
   });
   expect(node.textContent).toContain("Undo");
 });
+it("shows an item's days, labels and the titles of linked items", async () => {
+  const selected: WorkItem = {
+    ...item,
+    assignee: "Mia",
+    dueAt: "2027-01-02T00:00:00Z",
+    labels: ["party"],
+    dependencies: [
+      { id: "tea-party", type: "parent-child", direction: "outgoing" },
+      { id: "gone", type: "blocks", direction: "outgoing" },
+    ],
+  };
+  vi.mocked(rpc).mockResolvedValue({
+    ...board,
+    snapshot: {
+      ...board.snapshot,
+      items: [selected, { ...item, id: "tea-party", title: "Tea party" }],
+    },
+    selected,
+  });
+  await act(async () => root.render(h(MobileBoard)));
+  const text = node.querySelector('[role="dialog"]')!.textContent;
+  expect(text).toContain("Assignee Mia");
+  expect(text).toContain("Due Jan 2, 2027");
+  expect(text).toContain("Labels party");
+  expect(text).toContain("Part ofTea partyBlocked bygone");
+  expect(text).not.toContain("Defer until");
+});
 it("offers Send only for bots that can reach the board, and says when none can", async () => {
   const boxed = { id: "boxed", name: "Boxed", canReachBoard: false };
   let bots: object[] = [
@@ -319,6 +350,13 @@ it("quick-adds in the chosen column and persists local filters without fetching 
     expect.stringContaining('"text":"missing"'),
   );
   expect(rpc).toHaveBeenCalledTimes(count);
+  // This column is empty anyway, so the search is not the reason.
+  expect(node.textContent).not.toContain("No results");
+  await act(async () => button("Ready").click());
+  expect(node.textContent).toContain("No results");
+  await act(async () => button("Clear").click());
+  expect(node.textContent).not.toContain("No results");
+  expect(node.textContent).toContain("Ready work");
 });
 it("never saves one space's filters under another space while its storage read is pending", async () => {
   await act(async () => root.render(h(MobileBoard)));
@@ -369,6 +407,30 @@ it("hides a previous selection and drops its draft when a different item opens",
   await act(async () => finish({ ...board, selected: { ...item, id: "work-b", title: "Next" } }));
   expect(button("Follow")).toBeDefined();
   expect(node.querySelector<HTMLInputElement>('[aria-label="Comment"]')!.value).toBe("");
+});
+
+it("opens an item from the list at once while a slow board answers", async () => {
+  const listed = { ...item, commentCount: 1 };
+  const snapshot = { ...board.snapshot, items: [listed] };
+  fakes.params = { workspace: "workspace" };
+  let finish!: (view: unknown) => void;
+  vi.mocked(rpc)
+    .mockResolvedValueOnce({ ...board, snapshot })
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+  await act(async () => root.render(h(MobileBoard)));
+  fakes.params = { workspace: "workspace", item: item.id };
+  await act(async () => root.render(h(MobileBoard)));
+  const dialog = () => node.querySelector('[role="dialog"]')?.textContent;
+  expect(dialog()).toContain("Item description");
+  expect(dialog()).toContain("Loading");
+  const comments = [{ id: "c1", author: "Mia", text: "Lemon, please", createdAt: "" }];
+  await act(async () => finish({ ...board, snapshot, selected: { ...listed, comments } }));
+  expect(dialog()).toContain("Lemon, please");
+  expect(dialog()).not.toContain("Loading");
 });
 
 it("does not offer the previous workspace's actions after a failed switch", async () => {

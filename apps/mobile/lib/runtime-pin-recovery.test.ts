@@ -21,7 +21,7 @@ it("shows the pin and directs recovery to its provider and failed bot", () => {
   };
   const problem = runtimePinProblem(pin, "pin-credential-missing", "Missing connection");
   expect(runtimePinMessage(pin)).toBe(
-    "This bot is pinned to xai · grok-4.6 · high; connect it or change the pin.",
+    "This bot uses xai · grok-4.6 · high; connect it or change the model.",
   );
   expect(runtimePinRecovery(problem, "failed-group-member")).toEqual({
     message: null,

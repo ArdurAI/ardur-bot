@@ -78,11 +78,16 @@ test("computer maintenance shows durable background progress and failure recover
   await captureScreenshot(page, testInfo, "computer-update-failed");
   updates = [{ ...updating, status: "failed", stage: "saving", failureReason: "source-missing" }];
   await expect(dialog.getByRole("alert")).toHaveText(
-    "The computer or its workspace could not be found.",
+    "The computer or its workspace could not be found. Recovery restores the last saved workspace. Unsaved work may be lost.",
   );
   await expect(dialog.getByRole("alert")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Recover computer" })).toBeEnabled();
   await captureScreenshot(page, testInfo, "computer-update-workspace-save-failed");
+  updates = [{ ...updating, status: "failed", stage: "saving", failureReason: "too-large" }];
+  await expect(dialog.getByRole("alert")).toContainText("The computer was left as it is.");
+  await expect(dialog.getByRole("button", { name: "Recover computer" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "computer-update-too-large");
+  updates = [{ ...updating, status: "failed", stage: "saving", failureReason: "source-missing" }];
   await dialog.getByRole("button", { name: "Recover computer" }).click();
   await expect(dialog.getByRole("heading")).toHaveText("Recovering Team Computer");
   await captureScreenshot(page, testInfo, "computer-recovery-progress");
