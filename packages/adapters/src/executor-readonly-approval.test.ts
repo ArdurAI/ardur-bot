@@ -197,6 +197,11 @@ function fixture({
       effects.push(effect);
       return { ...effect };
     }),
+    upsert: vi.fn(async ({ create }: { create: Omit<Effect, "id"> }) => {
+      const effect = { ...create, id: `effect-${effects.length + 1}` };
+      effects.push(effect);
+      return { ...effect };
+    }),
     update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<Effect> }) => {
       Object.assign(effects.find((effect) => effect.id === where.id)!, data);
     }),
@@ -246,6 +251,8 @@ function fixture({
     deviceApprovalBinding: { findUnique: vi.fn(async (): Promise<unknown> => null) },
     botMcpServer: { findFirst: vi.fn(async () => grant) },
     mcpServer: { findMany: vi.fn(async () => []) },
+    messagingChannel: { findUnique: vi.fn(async () => ({ name: "Family" })) },
+    externalMessage: { findUnique: vi.fn(async () => null) },
     run: {
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
@@ -618,11 +625,16 @@ describe("connector read-only metadata and approval enforcement", () => {
   );
 
   it.each([
-    { fromOwner: undefined, asks: 1 },
-    { fromOwner: true as const, asks: 0 },
+    {
+      fromOwner: undefined,
+      runs: 0,
+      question: "Somebody else in a group chat, “Mia”, asked for this.",
+    },
+    // The change runs. Others read what the bot says about it, so only that answer waits.
+    { fromOwner: true as const, runs: 1, question: "Send this answer to “Family”?" },
   ])(
     "asks before a change that somebody else in a group chat wants, fromOwner: $fromOwner",
-    async ({ fromOwner, asks }) => {
+    async ({ fromOwner, runs, question }) => {
       const f = fixture({
         name: "demo_create_item",
         trigger: "messaging",
@@ -639,12 +651,9 @@ describe("connector read-only metadata and approval enforcement", () => {
         rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
       });
       await f.run();
-      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
-      expect(f.execute).toHaveBeenCalledTimes(1 - asks);
-      if (asks)
-        expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain(
-          "Somebody else in a group chat, “Mia”, asked for this.",
-        );
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(1);
+      expect(f.execute).toHaveBeenCalledTimes(runs);
+      expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain(question);
     },
   );
 

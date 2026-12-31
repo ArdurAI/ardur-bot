@@ -2263,7 +2263,7 @@ async function createSteeringContinuation(
   // same recipient fence, and admission derives the same peer authority.
   const source = await tx.run.findUniqueOrThrow({
     where: { id: input.runId },
-    select: { goalId: true, delegationRootTaskId: true },
+    select: { goalId: true, delegationRootTaskId: true, readPrivate: true },
   });
   const task = await tx.task.create({
     data: {
@@ -2280,7 +2280,7 @@ async function createSteeringContinuation(
       ...(await inheritedRemoteOrigin(tx, input.runId)),
       ...(source.goalId ? { goalId: source.goalId } : {}),
       ...(source.delegationRootTaskId ? { delegationRootTaskId: source.delegationRootTaskId } : {}),
-
+      readPrivate: source.readPrivate,
       spaceId: input.spaceId,
       botId: input.botId,
       threadId: input.threadId,

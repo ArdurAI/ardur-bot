@@ -742,6 +742,9 @@ model Run {
   /// Who outside asked for this work, when another run passed the request on. A run that was
   /// started from outside itself is known by its trigger or its source message.
   outsideSource        Json?
+  /// The run knows something from the owner's notes or files, itself or from the run that led to
+  /// it. From then on every message to other people asks the owner first.
+  readPrivate          Boolean  @default(false)
   runtimePin           Json?
   peerAuthorityFingerprint String?
   runtimePinSource     Json?

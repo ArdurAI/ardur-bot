@@ -27,6 +27,7 @@ import {
   toolCompletionAuditPayload,
   toolCompletionFromResult,
   toolErrorForBot,
+  webAddresses,
 } from "./executor.js";
 import { effectiveHermesConfig, hermesConfigHash } from "./hermes-compatibility.js";
 import { serializeModelSecret } from "./pi-oauth.js";
@@ -1523,6 +1524,7 @@ description: Prepare standup notes
           },
     );
     const prisma = {
+      externalEffect: { findUnique: vi.fn(async () => null) },
       space: { findUnique: vi.fn(async () => ({ allowedModelDestinations: null })) },
       run: {
         findUnique: vi.fn(async () => run),
@@ -2047,4 +2049,17 @@ describe("tool errors that a bot reads", () => {
     expect(toolErrorForBot(error)).toBe(error);
     expect(toolErrorForBot("stopped")).toBe("stopped");
   });
+});
+
+it("knows only the web addresses that it was shown, letter by letter", () => {
+  const addresses = webAddresses();
+  addresses.add([{ kind: "text", text: "See https://example.test/tea." }]);
+  addresses.add({ ok: true, value: '[Cups](https://example.test/cups?size=2) "http://a.test"' });
+  expect(addresses.knows("https://example.test/tea")).toBe(true);
+  expect(addresses.knows("https://example.test/cups?size=2")).toBe(true);
+  expect(addresses.knows("http://a.test/")).toBe(true);
+  expect(addresses.knows("https://example.test/tea?q=note")).toBe(false);
+  expect(addresses.knows("https://example.test/cups")).toBe(false);
+  expect(addresses.knows("not an address")).toBe(false);
+  expect(addresses.knows(undefined)).toBe(false);
 });

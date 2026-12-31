@@ -31,7 +31,7 @@ import {
   finalizeRun,
   getBotCommunicationPolicy,
   goalBotAuthorityFingerprint,
-  inheritedOutsideSource,
+  inheritedRunSource,
   listBotCommunicationDeliveries,
   loadBotPresence,
   lockPeerTrafficPolicy,
@@ -1040,9 +1040,9 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
 
     // Any later run on the way keeps it too, also when an own request came along.
     const own = await passOn("user", { kind: "text", text });
-    expect(
-      await prisma.$transaction((tx) => inheritedOutsideSource(tx, [own.id, asked.id])),
-    ).toEqual({ outsideSource: { kind: "agent", name: "Mia" } });
+    expect(await prisma.$transaction((tx) => inheritedRunSource(tx, [own.id, asked.id]))).toEqual({
+      outsideSource: { kind: "agent", name: "Mia" },
+    });
   });
 
   it("defers a full inbox without rolling back the worker result", async () => {

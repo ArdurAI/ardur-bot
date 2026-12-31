@@ -78,6 +78,7 @@ import {
   askRoundForRun,
   assertTransition,
   beforeDeadline,
+  blocksToAgentHistoryText,
   botInstructionText,
   botMessageAllowsSilence,
   CONNECTED_AGENT_TRIGGER,
@@ -95,6 +96,7 @@ import {
   groupAskPrefix,
   humanizeToolName,
   inferAttachmentMimeType,
+  isApprovalAskBlock,
   isMessagingChannelRun,
   isOneShotRoutineCrons,
   isReasoningSummaryBlock,
@@ -122,8 +124,10 @@ import {
   runNotificationCategory,
   StepDeadlineExceeded,
   type ToolCallStreak,
+  toolReadsPrivate,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
+  toolSendsToOthers,
   truncatedPlainText,
   unattendedTriggerToolRequiresApproval,
   userTurnBlocksForRun,
@@ -143,7 +147,10 @@ import {
   acceptDelegation,
   admitChiefAction,
   admitGoalRunEffect,
+  answerAudience,
+  answerForOthers,
   appendEventInTransaction,
+  approvedAnswer,
   type ClaimedSteeringMessage,
   cancelRunHeldByFrozenGoal,
   claimGoalRunEffect,
@@ -153,6 +160,7 @@ import {
   createSpaceForMember,
   createThreadMessageInTransaction,
   effectiveMemoryScope,
+  externalOriginOfRun,
   findBoundModelCredential,
   findModelCredential,
   finishedCommandIds,
@@ -170,6 +178,7 @@ import {
   loadRunHistoryMessages,
   type McpServer,
   noteBotMessageReadUnconfirmed,
+  onlyOwnerReads,
   type Prisma,
   type PrismaClient,
   parseComputerMode,
@@ -181,7 +190,9 @@ import {
   refreshBoundBotMessageWakeRun,
   releaseQuietBotMessageClaims,
   requestCancel,
+  SEND_ANSWER_EFFECT,
   SpaceLimitError,
+  sendAnswerKey,
   settleChiefAction,
   startDelegation,
   type ThreadEvents,
@@ -200,11 +211,12 @@ import { loadAccountInstructionContext } from "./account-instructions.js";
 import {
   addressReachesAgent,
   connectAgent,
+  exchangedWithAgent,
   messageConnectedAgent,
   respondAgentConnection,
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
-import { approvalNotice, buildApprovalAskBlock } from "./approval-ask.js";
+import { approvalNotice, buildAnswerAskBlock, buildApprovalAskBlock } from "./approval-ask.js";
 import {
   approvalPausedToolResult,
   approvalReplayPathError,
@@ -398,6 +410,7 @@ import {
 } from "./memory/run-memory.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 import { selectMemoryTools } from "./memory-tools.js";
+import { extractText } from "./messaging-delivery.js";
 import { destinationForModel, enforceDelegationDestination } from "./model-locality.js";
 import { isCatalogModelChoice, validateConnectedModelChoice } from "./model-selection.js";
 import {
@@ -2270,6 +2283,45 @@ export function createRunExecutor(deps: ExecutorDeps) {
           else screenRelease = await stoppedRunComputer(deps.prisma, run, leaseTarget.computerId);
           return;
         }
+        const heldAnswer = await deps.prisma.externalEffect.findUnique({
+          where: { idempotencyKey: sendAnswerKey(runId) },
+        });
+        if (
+          heldAnswer?.kind === SEND_ANSWER_EFFECT &&
+          ["approved", "denied", "completed"].includes(heldAnswer.status)
+        ) {
+          // The work was done before the question. Only what the owner decided is left to do.
+          const answer = approvedAnswer(heldAnswer);
+          await deps.prisma.externalEffect.updateMany({
+            where: { id: heldAnswer.id, status: "approved" },
+            data: { status: "completed" },
+          });
+          const finished = await finalizeTurn({
+            onCommitted: () =>
+              tracePoint(runId, "terminal.committed", { attempt: fence, outcome: "success" }),
+            spaceId: run.spaceId,
+            threadId: run.threadId,
+            botId: run.botId,
+            runId,
+            taskId: run.taskId,
+            attemptId: attempt.id,
+            leaseOwner: workerId,
+            leaseFence: fence,
+            outcome: "completed",
+            // The owner's own chat already has what the bot said on the way.
+            blocks:
+              answer && (heldAnswer.request as { alreadyInChat?: boolean }).alreadyInChat !== true
+                ? [{ kind: "text", text: answer }]
+                : [],
+            markUnread: false,
+          });
+          if (!finished) return;
+          if (finished.continuationRunId)
+            await deps.jobs
+              .enqueue(runContinueJob(finished.continuationRunId))
+              .catch((error) => getLogger().error("steering continuation enqueue", error));
+          return;
+        }
         const sourceBlocks =
           run.trigger === "messaging" && run.sourceMessageId
             ? ((
@@ -2311,7 +2363,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const [
           bot,
           thread,
-          messages,
+          loadedMessages,
           peerMessage,
           task,
           storedConnections,
@@ -2379,6 +2431,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
             },
           }),
         ]);
+        // Another person's bot gets answers from the exchange with it. The owner's chat, notes and
+        // open work stay out of such a run, so the bot has to look something up and then asks.
+        const agentRun = peerMessage?.fromAnotherPerson === true;
+        const messages = agentRun
+          ? loadedMessages.filter(
+              (message) =>
+                message.id === run.sourceMessageId ||
+                exchangedWithAgent(message.blocks, peerMessage.fromBotId),
+            )
+          : loadedMessages;
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -2496,16 +2558,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : undefined,
         );
         if ("kind" in runtimeSelection) throw new RuntimePinError(runtimeSelection);
-        const accountContext = messagingChannelRun
-          ? {
-              displayName: "",
-              workType: "" as const,
-              instructions: "",
-              revision: 0,
-              actorId: null,
-              origin: "human-settings" as const,
-            }
-          : await loadAccountInstructionContext(deps.prisma, run);
+        const accountContext =
+          messagingChannelRun || agentRun
+            ? {
+                displayName: "",
+                workType: "" as const,
+                instructions: "",
+                revision: 0,
+                actorId: null,
+                origin: "human-settings" as const,
+              }
+            : await loadAccountInstructionContext(deps.prisma, run);
         accountContext.instructions = redactSecrets(accountContext.instructions, runSecrets);
         accountContext.displayName = redactSecrets(accountContext.displayName, runSecrets);
         const runtime = runtimeSelection.runtime;
@@ -2722,7 +2785,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             summary: thread.historyCompactionSummary,
             historyCompactedUpToSeq: thread.historyCompactedUpToSeq,
           },
-          messagingChannelRun,
+          messagingChannelRun || agentRun,
         );
         const compactedHistory = selectCompactedHistory({
           messages: threadContext.messages,
@@ -2763,7 +2826,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
-            messagingChannelRun || comparisonRun
+            messagingChannelRun || comparisonRun || agentRun || thread.externalConversationId
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, { spaceId: run.spaceId, botId: bot.id }),
             deps.connector && !peerReadOnly
@@ -2776,6 +2839,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           !comparisonRun &&
           !peerReadOnly &&
           !messagingChannelRun &&
+          !agentRun &&
           !thread.externalConversationId &&
           deps.memoryDocuments
             ? await readBrief(deps.memoryDocuments, bot.id, thread.groupId, context)
@@ -2974,6 +3038,49 @@ export function createRunExecutor(deps: ExecutorDeps) {
               })
             : null,
         });
+        const audience = await answerAudience(deps.prisma, run, thread, sourceBlocks ?? []);
+        const forOthers = audience !== undefined || approvalRequester !== undefined;
+        const markReadPrivate = async () => {
+          await deps.prisma.run.updateMany({
+            where: { id: runId, readPrivate: false },
+            data: { readPrivate: true },
+          });
+        };
+        const hasReadPrivate = async () =>
+          (
+            await deps.prisma.run.findUnique({
+              where: { id: runId },
+              select: { readPrivate: true },
+            })
+          )?.readPrivate === true;
+        // What people wrote and pages link to. The bot did not make these addresses up.
+        const addresses = webAddresses();
+        for (const message of messages) if (message.role === "user") addresses.add(message.blocks);
+        /** The bot takes over what the bots it reads the results of have read. */
+        const takeOverPrivate = async (where: Prisma.DelegationWhereInput) => {
+          const rows = await deps.prisma.delegation.findMany({
+            where: { ...where, spaceId: run.spaceId, userId: run.userId, runId: { not: null } },
+            select: { runId: true },
+          });
+          const known = await deps.prisma.run.findFirst({
+            where: { id: { in: rows.map((row) => row.runId!) }, readPrivate: true },
+            select: { id: true },
+          });
+          if (known) await markReadPrivate();
+        };
+        const chatOrigin =
+          !thread.externalConversationId && ["bot_message", "follow_up"].includes(run.trigger)
+            ? await externalOriginOfRun(deps.prisma, runId)
+            : null;
+        if (
+          // An engine of its own opens files without telling.
+          selected.pin.runtimeKind !== "pi" ||
+          // Work that another run passed on starts with the owner's chat, notes and open work.
+          (Boolean(run.outsideSource) && !messagingChannelRun && !agentRun && !peerReadOnly) ||
+          (chatOrigin !== null && !(await onlyOwnerReads(deps.prisma, chatOrigin))) ||
+          (await historyKnowsPrivate(deps.prisma, run.id, threadContext.summary, messages, run))
+        )
+          await markReadPrivate();
         const messagingContext = hasMessagingIdentity
           ? [messagingDmSurfaceNote(), messagingChannelRun ? messagingChannelPrivacyBlock() : null]
               .filter(Boolean)
@@ -3141,6 +3248,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             trigger: run.trigger,
             semanticMemoryEnabled,
+            recallLocalNotes: agentRun,
             cloudAgentEnabled: cloudAgentsEnabled(cloudAgent, run.spaceId),
             messagingChannelRun,
             goalCoordinator: Boolean(goalRoom),
@@ -3997,11 +4105,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
               name,
               viaConnector,
             );
+          // Asked again for every message: one yes covers one text.
+          const knowsPrivate =
+            (toolSendsToOthers(name, viaConnector, args) ||
+              // An address can carry text too, and somebody else may have asked for it.
+              (forOthers && name === "web_fetch" && !addresses.knows(args.url))) &&
+            (await hasReadPrivate());
           const requiresApprovalByDefault =
-            requiresUnattendedApproval || toolRequiresApproval(name, viaConnector);
+            requiresUnattendedApproval || knowsPrivate || toolRequiresApproval(name, viaConnector);
           const requiresMandatoryApproval =
             integrationApproval === "ask-first" ||
             requiresUnattendedApproval ||
+            knowsPrivate ||
             toolRequiresExplicitApproval(name);
           const connectorKind = connectorKindFromToolName(
             name,
@@ -4081,7 +4196,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // approved the peer hold, and the claim below is its single execution.
           // A built-in read keeps no effect row, unless the owner wants to review it first.
           const untrackedRead =
-            readsOnly && !nextApprovedTool && approvalResolved.source !== "require_approval";
+            readsOnly &&
+            !knowsPrivate &&
+            !nextApprovedTool &&
+            approvalResolved.source !== "require_approval";
           const applied =
             untrackedRead || peerBoundCall
               ? undefined
@@ -4350,6 +4468,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 !helperToolDelegations.has(executionId),
               integration: integrationDetails?.integration,
               requester: approvalRequester,
+              knowsPrivate,
             });
             const paused = await deps.events.pauseRunForInput({
               helperDelegationId: helperToolDelegations.get(executionId),
@@ -4493,6 +4612,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             select: { cancelRequestedAt: true },
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
+          // Saved before the bot sees the result, so no pause or crash can lose it.
+          if (toolReadsPrivate(name, viaConnector, forOthers)) await markReadPrivate();
           // One approval allows one execution, claimed atomically just before dispatch.
           let peerBoundClaimed = false;
           if (peerBoundCall && peerBoundLive) {
@@ -5051,10 +5172,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return finish({ ok: true });
           }
           if (name === "web_search") {
-            return finish(await webSearchFromTool(web, context, args));
+            const found = await webSearchFromTool(web, context, args);
+            addresses.add(found);
+            return finish(found);
           }
           if (name === "web_fetch") {
-            return finish(await webFetchFromTool(web, context, args));
+            const page = await webFetchFromTool(web, context, args);
+            addresses.add(page);
+            return finish(page);
           }
           if (PAGE_BROWSER_TOOL_NAMES.has(name)) {
             if (heldForTakeover) {
@@ -5345,12 +5470,24 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "recall_memory") {
             await recordRecallCall?.();
+            if (!semanticMemory || !memoryScope) {
+              const notes = await recallLocalDocuments(
+                deps.memory,
+                bot.id,
+                String(args.query ?? ""),
+                context,
+              );
+              return {
+                ok: true,
+                value: fitContextRecall(notes, contextBudgets.recall, runSecrets).text,
+              };
+            }
             const result = await recallRunMemory(
               deps.memoryDocuments,
-              semanticMemory!,
+              semanticMemory,
               {
                 query: String(args.query ?? ""),
-                scope: memoryScope!,
+                scope: memoryScope,
                 botId: bot.id,
                 ...(thread.historyCompactedUpToSeq == null
                   ? {}
@@ -5699,14 +5836,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 runSecrets,
               ),
             );
-          if (name === "delegation_status")
-            return finish({
-              delegations: await listDelegations(
-                deps.prisma,
-                run,
-                String(args.root_task_id ?? run.delegationRootTaskId ?? run.taskId),
-              ),
-            });
+          if (name === "delegation_status") {
+            const rootTaskId = String(args.root_task_id ?? run.delegationRootTaskId ?? run.taskId);
+            const delegations = await listDelegations(deps.prisma, run, rootTaskId);
+            await takeOverPrivate({ rootTaskId });
+            return finish({ delegations });
+          }
           if (name === "stop_delegation")
             return finish(
               await requestCancel(
@@ -5716,6 +5851,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ),
             );
           if (name === "accept_delegation") {
+            await takeOverPrivate({ id: String(args.delegation_id) });
             const accepted = await deps.prisma.$transaction((tx) =>
               acceptDelegation(
                 tx,
@@ -7118,6 +7254,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...(!peerReadOnly &&
             !comparisonRun &&
             !messagingChannelRun &&
+            !agentRun &&
             !thread.externalConversationId
               ? {
                   recall: async () => {
@@ -8008,6 +8145,51 @@ export function createRunExecutor(deps: ExecutorDeps) {
             throw new Error("refusing to persist a secret in the thread");
           }
           if (!(await runStep("lease", () => renewRunLease(deps, runId, workerId, fence)))) return;
+          const final = extractText(blocks);
+          // A bot can also say everything on the way and end without another word.
+          const answer =
+            audience === undefined ? "" : final || midTurnUserTexts.join("\n\n").trim();
+          if (
+            audience !== undefined &&
+            answer &&
+            ((await hasReadPrivate()) || (await ownerAnsweredInRun(deps.prisma, runId)))
+          ) {
+            await markReadPrivate();
+            const request = { to: audience, message: answer, alreadyInChat: !final };
+            const effect = await deps.prisma.externalEffect.upsert({
+              where: { idempotencyKey: sendAnswerKey(runId) },
+              create: {
+                spaceId: run.spaceId,
+                runId,
+                kind: SEND_ANSWER_EFFECT,
+                idempotencyKey: sendAnswerKey(runId),
+                status: "intended",
+                request,
+              },
+              update: { request },
+            });
+            const card = buildAnswerAskBlock(effect.id, audience, answer, runSecrets);
+            const paused = await deps.events.pauseRunForInput({
+              spaceId: run.spaceId,
+              threadId: run.threadId,
+              botId: run.botId,
+              runId,
+              attemptId: attempt.id,
+              leaseOwner: workerId,
+              leaseFence: fence,
+              blocks: [...blocks.filter((block) => block.kind !== "text"), card],
+            });
+            if (!paused)
+              throw new Error("Could not pause this run for approval; try sending again.");
+            await notifyRun(deps, run, {
+              kind: "help",
+              title: `${bot.name} needs approval`,
+              body: card.text,
+              botId: bot.id,
+              threadId: thread.id,
+            });
+            return;
+          }
           const botMessageOutcome =
             run.trigger === "bot_message"
               ? botMessageOutcomeFromMidTurn(text, midTurnUserTexts)
@@ -8764,6 +8946,7 @@ export function selectBuiltinToolsForRun(options: {
   groupId: string | null;
   trigger: string;
   semanticMemoryEnabled: boolean;
+  recallLocalNotes?: boolean;
   cloudAgentEnabled?: boolean;
   messagingChannelRun: boolean;
   goalCoordinator?: boolean;
@@ -8784,6 +8967,7 @@ export function selectBuiltinToolsForRun(options: {
         options.trigger,
       ),
       options.semanticMemoryEnabled,
+      options.recallLocalNotes,
     ),
     Boolean(options.cloudAgentEnabled),
   ).filter(
@@ -8813,6 +8997,79 @@ export function filterPageBrowserTools<T extends { name: string }>(
 ): T[] {
   if (pageBrowserAllowed) return tools;
   return tools.filter((tool) => !PAGE_BROWSER_TOOL_NAMES.has(tool.name));
+}
+
+/** The web addresses that appear in the texts added to it. */
+export function webAddresses() {
+  const known = new Set<string>();
+  const plain = (address: string) => URL.parse(address)?.href;
+  return {
+    add(value: unknown) {
+      const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
+      for (const [found] of text.matchAll(/https?:\/\/[^\s"'<>\\)\]}]+/g)) {
+        const address = plain(found.replace(/[.,;:!?]+$/, ""));
+        if (address) known.add(address);
+      }
+    },
+    knows(address: unknown): boolean {
+      return typeof address === "string" && known.has(plain(address.trim()) ?? "");
+    },
+  };
+}
+
+/** Whether the history a run starts with holds something an earlier run read and did not get a yes for. */
+async function historyKnowsPrivate(
+  prisma: ExecutorDeps["prisma"],
+  runId: string,
+  summary: string | null,
+  messages: readonly { role: string; runId: string | null; blocks: unknown }[],
+  run: { threadId: string; trigger: string },
+): Promise<boolean> {
+  // These start without the history of the chat.
+  if (run.trigger === "routine" || run.trigger === "comparison") return false;
+  const others = messages.filter(
+    (message) => message.role === "bot" && message.runId && message.runId !== runId,
+  );
+  if (!summary && !others.length) return false;
+  const known = await prisma.run.findMany({
+    where: {
+      readPrivate: true,
+      ...(summary
+        ? { threadId: run.threadId, id: { not: runId } }
+        : { id: { in: [...new Set(others.map((message) => message.runId!))] } }),
+    },
+    select: { id: true },
+  });
+  if (!known.length || summary) return known.length > 0;
+  for (const { id } of known) {
+    const passed = await answerForOthers(prisma, id);
+    // What the owner let through is no secret to the people who read it.
+    if (
+      others.some((message) => {
+        if (message.runId !== id || !Array.isArray(message.blocks)) return false;
+        // The question on an approval card names a tool; all else can quote what the bot read.
+        const said = blocksToAgentHistoryText(
+          (message.blocks as MessageBlock[]).filter((block) => !isApprovalAskBlock(block)),
+        ).trim();
+        return said !== "" && said !== passed?.text;
+      })
+    )
+      return true;
+  }
+  return false;
+}
+
+/** The owner's answer to a question of the bot is meant for the bot, not for the people in a chat. */
+async function ownerAnsweredInRun(prisma: ExecutorDeps["prisma"], runId: string): Promise<boolean> {
+  const messages = await prisma.message.findMany({
+    where: { runId, role: "bot" },
+    select: { blocks: true },
+  });
+  return messages.some((message) =>
+    (Array.isArray(message.blocks) ? (message.blocks as MessageBlock[]) : []).some(
+      (block) => block.kind === "ask" && block.status === "answered",
+    ),
+  );
 }
 
 export function threadContextForRun<T>(

@@ -8,7 +8,11 @@ import { messagingDeliverJob, runContinueJob } from "@ardurbot/adapter-kit";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { botMessageHopExhausted, nextBotMessageHop } from "@ardurbot/core";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
-import { appendEventInTransaction, createThreadMessageInTransaction } from "@ardurbot/db";
+import {
+  answerForOthers,
+  appendEventInTransaction,
+  createThreadMessageInTransaction,
+} from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 
 /**
@@ -167,9 +171,11 @@ async function mirrorChannelRun(
     where: { runId: run.id, role: "bot" },
     orderBy: { seq: "asc" },
   });
+  const held = await answerForOthers(deps.prisma, run.id);
   // Ask answers are entered privately in the app. Check the same snapshot as
   // the replies so a resumed run cannot publish an answer-influenced response.
   if (
+    !held &&
     replies.some((message) =>
       (message.blocks as MessageBlock[]).some(
         (block) => block.kind === "ask" && block.status === "answered",
@@ -177,9 +183,14 @@ async function mirrorChannelRun(
     )
   )
     return;
-  const messages = replies
-    .map((message) => ({ message, text: extractText(message.blocks) }))
-    .filter((entry) => entry.text);
+  const last = replies.at(-1);
+  const messages = held
+    ? held.text && last
+      ? [{ message: last, text: held.text }]
+      : []
+    : replies
+        .map((message) => ({ message, text: extractText(message.blocks) }))
+        .filter((entry) => entry.text);
   if (messages.length === 0) return;
 
   await deps.prisma.messagingOutbound.createMany({
@@ -515,7 +526,7 @@ export async function applyMessagingOutboundStatus(
   });
 }
 
-function extractText(blocks: unknown): string {
+export function extractText(blocks: unknown): string {
   if (!Array.isArray(blocks)) return "";
   return blocks
     .filter(

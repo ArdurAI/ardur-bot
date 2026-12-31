@@ -122,6 +122,54 @@ export function unattendedTriggerToolRequiresApproval(
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);
 }
 
+/** In the owner's own chats, only notes and files count as private: most work reads something. */
+const PRIVATE_READ_TOOLS = new Set(["open_path", "read_file", "recall_memory", "shell"]);
+const PRIVATE_CONNECTOR_PATTERN =
+  /(^|[_.-])(attachments?|docs?|documents?|drive|files?|folders?|notes?|pages?|sheets?|spreadsheets?)([_.-]|$)/i;
+
+/** What tells a bot nothing about its owner. Everything else counts when somebody else asked. */
+const NOTHING_PRIVATE_TOOLS = new Set([
+  "connect_agent",
+  "message_agent",
+  "message_user",
+  "remember",
+  "report_progress",
+  "respond_agent_connection",
+  "run_subagent",
+  "save_memory",
+  "skill_read",
+  "web_fetch",
+  "web_search",
+  "write_file",
+]);
+
+/**
+ * Whether the result of a tool may hold something from the owner's notes or files. `forOthers`:
+ * somebody else started the work or reads the answer, so whatever the bot looks up counts.
+ */
+export function toolReadsPrivate(
+  toolName: string,
+  viaConnector: boolean,
+  forOthers: boolean,
+): boolean {
+  if (forOthers) return viaConnector || !NOTHING_PRIVATE_TOOLS.has(toolName);
+  return viaConnector
+    ? PRIVATE_CONNECTOR_PATTERN.test(toolName.replace(/([a-z0-9])([A-Z])/g, "$1_$2"))
+    : PRIVATE_READ_TOOLS.has(toolName);
+}
+
+/** Whether a tool can bring text to other people. After a private read each such call asks. */
+export function toolSendsToOthers(
+  toolName: string,
+  viaConnector: boolean,
+  args: Record<string, unknown> = {},
+): boolean {
+  if (toolName === "message_agent" || toolName === "destination.write") return true;
+  if (toolName === "secret_request")
+    return !["GET", "HEAD"].includes(String(args.method ?? "GET").toUpperCase());
+  return viaConnector && connectorToolRequiresApproval(toolName);
+}
+
 function categoryMatches(category: string, toolName: string, connectorKind: string): boolean {
   const normalized = category.toLowerCase();
   const consequential = connectorToolRequiresApproval(toolName);

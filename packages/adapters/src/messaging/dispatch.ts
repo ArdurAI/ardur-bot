@@ -10,6 +10,7 @@ import {
 import type { ChatInstallation, PrismaClient, ThreadEvents } from "@ardurbot/db";
 import {
   acceptChatEvent,
+  answerForOthers,
   auditDevice,
   authenticateChannel,
   DeviceRequestError,
@@ -234,16 +235,22 @@ export function createMessagingDispatch(deps: {
             ? await prisma.message.findUnique({ where: { id: summary.messageId } })
             : null;
           const blocks = Array.isArray(message?.blocks) ? (message.blocks as MessageBlock[]) : [];
+          const held =
+            message?.runId && (await readByOthers(prisma, message.runId))
+              ? await answerForOthers(prisma, message.runId)
+              : undefined;
           const text =
             summary.state === "stopped"
               ? CHAT_COPY.stopped
-              : blocks
-                  .filter((b): b is Extract<MessageBlock, { kind: "text" }> => b.kind === "text")
-                  .map((b) => b.text)
-                  .join("\n") ||
-                (summary.state === "failed"
-                  ? "This task could not finish. Review it at home."
-                  : "Done.");
+              : held
+                ? (held.text ?? "The answer is in Ardur.")
+                : blocks
+                    .filter((b): b is Extract<MessageBlock, { kind: "text" }> => b.kind === "text")
+                    .map((b) => b.text)
+                    .join("\n") ||
+                  (summary.state === "failed"
+                    ? "This task could not finish. Review it at home."
+                    : "Done.");
           await enqueueChat(prisma, {
             key: `summary:${origin.taskId}`,
             taskId: origin.taskId,
@@ -265,6 +272,8 @@ export function createMessagingDispatch(deps: {
             orderBy: { seq: "desc" },
             take: 50,
           });
+          // The question itself can hold what the bot has read.
+          const shared = run.readPrivate && (await readByOthers(prisma, run.id));
           for (const message of messages)
             for (const ask of asks(message.blocks)) {
               const binding = ask.approvalEffectId
@@ -278,14 +287,16 @@ export function createMessagingDispatch(deps: {
                 : null;
               const route = approvalRequestRoute(effect?.request);
               let card: ChatCard = {
-                text: ask.preformatted
-                  ? [ask.text, ask.detail, CHAT_COPY.stronger].filter(Boolean).join("\n")
-                  : CHAT_COPY.stronger,
+                text:
+                  ask.preformatted && !shared
+                    ? [ask.text, ask.detail, CHAT_COPY.stronger].filter(Boolean).join("\n")
+                    : CHAT_COPY.stronger,
               };
               if (ask.input === "secret") card = { text: CHAT_COPY.secrets };
-              else if (!ask.approvalEffectId && !ask.actions?.length)
+              else if (!shared && !ask.approvalEffectId && !ask.actions?.length)
                 card = { text: [ask.text, ask.detail].filter(Boolean).join("\n") };
               if (
+                !shared &&
                 binding &&
                 binding.expiresAt > new Date() &&
                 route &&
@@ -327,6 +338,15 @@ export function createMessagingDispatch(deps: {
     },
   };
 }
+/** A task from a shared room has a conversation of its own, and everyone there reads its answer. */
+async function readByOthers(prisma: PrismaClient, runId: string): Promise<boolean> {
+  const run = await prisma.run.findUnique({
+    where: { id: runId },
+    select: { thread: { select: { externalConversationId: true } } },
+  });
+  return Boolean(run?.thread.externalConversationId);
+}
+
 function asks(blocks: unknown) {
   return (Array.isArray(blocks) ? (blocks as MessageBlock[]) : []).filter(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>

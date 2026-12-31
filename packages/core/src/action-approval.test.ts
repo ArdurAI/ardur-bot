@@ -10,8 +10,10 @@ import {
   planActionGate,
   resolveActionApproval,
   resolveActionApprovalDetail,
+  toolReadsPrivate,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
+  toolSendsToOthers,
   unattendedTriggerToolRequiresApproval,
 } from "./action-approval.js";
 
@@ -421,4 +423,48 @@ it("keeps a bot-scoped exception out of every other bot and out of calls without
   expect(resolveActionApproval({ toolName: "demo_get_item", botId: "one", rules })).toBe("allow");
   expect(resolveActionApproval({ toolName: "demo_get_item", botId: "two", rules })).toBe("ask");
   expect(resolveActionApproval({ toolName: "demo_get_item", rules })).toBe("ask");
+});
+
+describe("what a bot knows and what it sends", () => {
+  it.each(["recall_memory", "read_file", "shell", "open_path"])(
+    "counts %s as private in the owner's own chat",
+    (tool) => expect(toolReadsPrivate(tool, false, false)).toBe(true),
+  );
+
+  it.each(["GOOGLEDRIVE_FIND_FILE", "notion-get-page", "listAttachments", "read_docs"])(
+    "counts the connected tool %s as private",
+    (tool) => expect(toolReadsPrivate(tool, true, false)).toBe(true),
+  );
+
+  it.each(["web_search", "schedule_list", "write_file"])("does not count %s", (tool) =>
+    expect(toolReadsPrivate(tool, false, false)).toBe(false),
+  );
+
+  it("does not count a connected tool that names no notes or files", () => {
+    expect(toolReadsPrivate("weather_get_forecast", true, false)).toBe(false);
+    expect(toolReadsPrivate("get_homepage_status", true, false)).toBe(false);
+  });
+
+  it("counts every lookup when somebody else asked or reads the answer", () => {
+    expect(toolReadsPrivate("schedule_list", false, true)).toBe(true);
+    expect(toolReadsPrivate("ask_user", false, true)).toBe(true);
+    expect(toolReadsPrivate("weather_get_forecast", true, true)).toBe(true);
+    expect(toolReadsPrivate("web_search", false, true)).toBe(false);
+    expect(toolReadsPrivate("message_agent", false, true)).toBe(false);
+  });
+
+  it("knows which tools bring text to other people", () => {
+    expect(toolSendsToOthers("message_agent", false)).toBe(true);
+    expect(toolSendsToOthers("destination.write", false)).toBe(true);
+    expect(toolSendsToOthers("gmail_send_email", true)).toBe(true);
+    expect(toolSendsToOthers("gmail_get_message", true)).toBe(false);
+    expect(toolSendsToOthers("recall_memory", false)).toBe(false);
+    expect(toolSendsToOthers("message_user", false)).toBe(false);
+  });
+
+  it("counts a request with a saved credential unless it only reads", () => {
+    expect(toolSendsToOthers("secret_request", false, {})).toBe(false);
+    expect(toolSendsToOthers("secret_request", false, { method: "get" })).toBe(false);
+    expect(toolSendsToOthers("secret_request", false, { method: "POST" })).toBe(true);
+  });
 });

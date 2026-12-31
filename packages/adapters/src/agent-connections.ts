@@ -484,3 +484,18 @@ async function approvedConnectionBetween(
     select: { id: true },
   });
 }
+
+/** Whether a message is part of what the bot and one other person's bot wrote to each other. */
+export function exchangedWithAgent(blocks: unknown, botId: string): boolean {
+  return (
+    Array.isArray(blocks) &&
+    blocks.length > 0 &&
+    (blocks as MessageBlock[]).every(
+      (block) =>
+        (block.kind === "bot_message_received" &&
+          block.fromAnotherPerson === true &&
+          block.fromBotId === botId) ||
+        (block.kind === "bot_message_sent" && block.toBotId === botId),
+    )
+  );
+}
