@@ -443,6 +443,52 @@ For provider configuration and health checks, see the [provider setup guide](./s
 
 ## Backup
 
+Keep a copy of `.env` with every backup, in a safe place. Saved model keys and sign-ins are encrypted
+with its `ENCRYPTION_KEY`. Without that key they cannot be read again.
+
+### Published images
+
+Run this in the folder with `.env` and `docker-compose.images.yml`. The app can keep running, but a file
+that a bot is writing at that moment can end up half written in the backup. For an exact copy, stop the
+app and the bots' computers first, and start the app again afterwards with
+`docker compose --env-file .env -f docker-compose.images.yml up -d`:
+
+```bash
+docker compose --env-file .env -f docker-compose.images.yml stop api worker
+docker ps -q --filter label=ardurbot.managed=true --filter volume=ardurbot_appdata | xargs -r docker stop
+```
+
+The backup:
+
+```bash
+(
+  set -e
+  umask 077
+  out="backups/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$out"
+  cp .env "$out/env"
+  cp docker-compose.images.yml "$out/"
+  docker compose --env-file .env -f docker-compose.images.yml exec -T postgres sh -c \
+    'pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+    > "$out/ardurbot.dump"
+  docker compose --env-file .env -f docker-compose.images.yml run --rm -T --no-deps data-init \
+    tar -czf - -C /data . > "$out/appdata.tgz"
+  echo "Backup written to $out"
+)
+```
+
+`ardurbot.dump` holds chats, settings and accounts. `appdata.tgz` holds the bots' files, uploads, boards
+and shared memory. The copy of `.env` opens the saved keys in them, so store the folder where only you can
+read it, and not only on this machine. If a command fails, delete that folder and run it again; if it keeps
+failing, stop the app first. For a remote computer (E2B, Daytona or Box) the backup holds the bot's files as
+Ardur last saved them, not later changes.
+
+- Your account needs `sudo` for Docker: write `sudo docker` in place of every `docker`, here and below.
+- You started the stack with another project name: add `-p <name>` after every `docker compose`, and use
+  `<name>_appdata` where the bots' computers are stopped.
+
+### Source checkout
+
 ```bash
 ./scripts/backup.sh
 ```
@@ -557,11 +603,58 @@ then run `systemctl daemon-reload`.
 
 ## Restore
 
+### Published images
+
+Restore into an empty installation: on another machine, or on this one after the old installation is
+removed. A new folder on the same machine is not enough, because it uses the same volumes. Use the same
+version or a newer one. Put `docker-compose.images.yml` in a folder and the saved `env` next to it as
+`.env`, then set `from` to the folder with the backup:
+
+```bash
+(
+  set -e
+  from="backups/<stamp>"
+  ardur() { docker compose --env-file .env -f docker-compose.images.yml "$@"; }
+  ardur create
+  ardur up -d --wait postgres
+  ardur exec -T postgres sh -c \
+    'pg_restore --single-transaction --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    < "$from/ardurbot.dump"
+  ardur run --rm -T --no-deps data-init tar -xzf - -C /data < "$from/appdata.tgz"
+  ardur up -d --wait
+)
+```
+
+If the database is not empty, the import stops at the first conflict and changes nothing. Bots get a new
+computer with their files on the next message.
+
+If a step after the import fails, running it all again stops at the data that is already there. In a new
+installation that holds nothing else, start over with
+`docker compose --env-file .env -f docker-compose.images.yml down -v`. **This deletes everything in that
+installation**, so check first that it is the new one.
+
+### Production snapshots
+
+Snapshots of `backup-prod.sh` have the same two files; the script does not copy `.env`. They are in a
+folder only root can read, so work in a root shell (`sudo -i`). Use the commands
+above in the checkout, with `-f infra/compose/docker-compose.prod.yml`, and start with
+`up -d --wait --pull never` when you build the images yourself. That file has no `data-init`, so bring
+the files back with this line instead:
+
+```bash
+docker run --rm -i -v ardurbot-prod_appdata:/data busybox:1 tar -xzf - -C /data < "$from/appdata.tgz"
+```
+
+With another project name, use `<name>_appdata` there. Otherwise the files go into a new, unused volume
+without an error.
+
+### Source checkout
+
 For backups created by `scripts/backup.sh`, use an empty database in the development
 Compose stack, with application services stopped. The SQL import runs in one transaction and
 stops on the first error, including conflicts with existing tables. Files are restored and
-application services started only after the import succeeds. This script does not consume the
-production snapshot's custom-format `ardurbot.dump` or `appdata.tgz`.
+application services started only after the import succeeds. This script does not read `ardurbot.dump`
+or `appdata.tgz`.
 
 ```bash
 ./scripts/restore.sh backups/<stamp>
