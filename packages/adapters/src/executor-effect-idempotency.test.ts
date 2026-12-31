@@ -302,6 +302,9 @@ function fixture(
         ...data,
       })),
     },
+    messagingChannel: { findUnique: vi.fn(async () => ({ name: "Family" })) },
+    messagingOutbound: { findMany: vi.fn(async () => []) },
+    externalMessage: { findUnique: vi.fn(async () => null) },
     run: {
       findFirst: vi.fn(async () => run),
       findMany: vi.fn(async () => []),

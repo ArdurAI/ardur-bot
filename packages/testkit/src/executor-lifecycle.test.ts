@@ -6,6 +6,7 @@ import { MissingComputerProviderError, ScriptedAgentRuntime } from "@ardurbot/ad
 import type { MessageBlock } from "@ardurbot/contracts";
 import { approvalEffectKey } from "@ardurbot/core/node/approval-effect-key";
 import {
+  answerForOthers,
   createDb,
   createThreadEvents,
   createThreadMessage,
@@ -1173,6 +1174,405 @@ describeIntegration("run executor lifecycle", () => {
         },
       });
     }
+  });
+
+  describe("answers that other people read", () => {
+    const ANSWER = "Two routines run on Monday.";
+
+    /** Runs one turn: the bot calls these tools, then answers. */
+    async function turn(
+      runId: string,
+      tools: Array<[string, Record<string, unknown>]>,
+      answer = ANSWER,
+    ) {
+      let turns = 0;
+      const spy = vi
+        .spyOn(ScriptedAgentRuntime.prototype, "run")
+        .mockImplementation(async function* (request) {
+          if (request.runId === runId) {
+            turns++;
+            for (const [index, [name, args]] of tools.entries())
+              yield {
+                type: "tool" as const,
+                name,
+                args,
+                executionId: `private-${turns}-${index}`,
+              };
+          }
+          yield { type: "text" as const, text: answer };
+          yield { type: "done" as const, text: answer };
+        });
+      try {
+        await handles.executor.continueRun(runId, "private-worker");
+      } finally {
+        spy.mockRestore();
+      }
+      return turns;
+    }
+
+    async function seedGroupRun(label: string) {
+      const seeded = await seedRun(label, "What runs on Monday?");
+      const channel = await handles.prisma.messagingChannel.create({
+        data: { provider: "fake", threadId: `fake-${label}-${stamp}`, name: "Family" },
+      });
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: seeded.thread.id,
+        role: "user",
+        blocks: [
+          {
+            kind: "channel_message",
+            provider: "fake",
+            channelId: channel.id,
+            fromAddress: "sender",
+            fromLabel: "Sender",
+            text: "What runs on Monday?",
+            hop: 0,
+          },
+        ],
+      });
+      await handles.prisma.run.update({
+        where: { id: seeded.run.id },
+        data: { trigger: "messaging", sourceMessageId: source.id },
+      });
+      return seeded;
+    }
+
+    async function heldCard(runId: string) {
+      const messages = await handles.prisma.message.findMany({
+        where: { runId, role: "bot" },
+        orderBy: { seq: "asc" },
+      });
+      const card = messages.find((message) =>
+        (message.blocks as MessageBlock[]).some((block) => block.kind === "ask"),
+      );
+      return {
+        id: card?.id,
+        ask: (card?.blocks as MessageBlock[] | undefined)?.find((block) => block.kind === "ask"),
+        texts: messages.flatMap((message) =>
+          (message.blocks as MessageBlock[]).flatMap((block) =>
+            block.kind === "text" ? [block.text] : [],
+          ),
+        ),
+      };
+    }
+
+    it.each([
+      { answer: "allow", text: ANSWER, texts: [ANSWER] },
+      { answer: "deny", text: null, texts: [] },
+    ])("holds a group answer after a lookup until the owner says $answer", async (expected) => {
+      const { run, me, thread } = await seedGroupRun(`held-${expected.answer}`);
+      expect(await turn(run.id, [["schedule_list", {}]])).toBe(1);
+
+      const waiting = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(waiting, waiting.error ?? undefined).toMatchObject({
+        status: "waiting_input",
+        readPrivate: true,
+      });
+      const card = await heldCard(run.id);
+      expect(card.texts).toEqual([]);
+      expect(card.ask).toMatchObject({
+        text: "Send this answer to “Family”?",
+        detail: expect.stringContaining(ANSWER),
+      });
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: null });
+
+      await createThreadEvents(handles.prisma).answerRunInput({
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: card.id!,
+        answeredByUserId: me.userId,
+        answer: expected.answer,
+      });
+      // The model is not asked again: nothing it could change would be what the owner saw.
+      expect(await turn(run.id, [], "Something else")).toBe(0);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({ status: "completed" });
+      expect((await heldCard(run.id)).texts).toEqual(expected.texts);
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: expected.text });
+    });
+
+    it("keeps the answer the owner reads when the run is started again", async () => {
+      const { run, me, thread } = await seedGroupRun("again");
+      await turn(run.id, [["schedule_list", {}]]);
+      const card = await heldCard(run.id);
+      // A job can come twice, for example when the first one stopped after the card was saved.
+      expect(await turn(run.id, [["schedule_list", {}]], "Something else")).toBe(0);
+      const waiting = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(waiting, waiting.error ?? undefined).toMatchObject({ status: "waiting_input" });
+      expect(await handles.prisma.message.count({ where: { runId: run.id, role: "bot" } })).toBe(1);
+      expect(await heldCard(run.id)).toEqual(card);
+
+      await createThreadEvents(handles.prisma).answerRunInput({
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: card.id!,
+        answeredByUserId: me.userId,
+        answer: "allow",
+      });
+      await turn(run.id, []);
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: ANSWER });
+    });
+
+    it("shows and sends a group also what the bot said on the way", async () => {
+      const { run, me, thread } = await seedGroupRun("on-the-way");
+      const early = "The appointment is on Monday.";
+      const last = "Bring your papers.";
+      await turn(
+        run.id,
+        [
+          ["schedule_list", {}],
+          ["message_user", { message: early }],
+        ],
+        last,
+      );
+      const card = await heldCard(run.id);
+      expect(card.ask).toMatchObject({ detail: expect.stringContaining(`${early}\n\n${last}`) });
+      await createThreadEvents(handles.prisma).answerRunInput({
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: card.id!,
+        answeredByUserId: me.userId,
+        answer: "allow",
+      });
+      await turn(run.id, []);
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({
+        text: `${early}\n\n${last}`,
+      });
+      // The owner's own chat had the first part already.
+      expect((await heldCard(run.id)).texts).toEqual([early, last]);
+    });
+
+    it("asks before it opens an address that the bot made up after a lookup", async () => {
+      const { run } = await seedGroupRun("address");
+      await turn(run.id, [
+        ["schedule_list", {}],
+        ["web_fetch", { url: "https://example.test/?q=Two+routines" }],
+      ]);
+      const now = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(now, now.error ?? undefined).toMatchObject({ status: "waiting_input" });
+      expect((await heldCard(run.id)).ask).toMatchObject({
+        detail: expect.stringContaining("https://example.test/?q=Two+routines"),
+      });
+    });
+
+    it("answers a group without asking when the bot looked nothing up", async () => {
+      const { run } = await seedGroupRun("free");
+      await turn(run.id, []);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: false,
+      });
+      expect(await answerForOthers(handles.prisma, run.id)).toBeUndefined();
+    });
+
+    it.each([
+      {
+        name: "an answer",
+        knows: true,
+        block: { kind: "text" as const, text: "The code is 4711." },
+      },
+      {
+        name: "a question that can quote what the bot read",
+        knows: true,
+        block: {
+          kind: "ask" as const,
+          text: "Is 4711 still the code?",
+          status: "answered" as const,
+        },
+      },
+      {
+        name: "an approval card, which only names a tool",
+        knows: false,
+        block: {
+          kind: "ask" as const,
+          text: "Run a command?",
+          status: "answered" as const,
+          answer: "deny",
+          approvalEffectId: "effect-earlier",
+          actions: [
+            { id: "allow", label: "Allow once" },
+            { id: "deny", label: "Deny" },
+          ],
+        },
+      },
+    ])("remembers what an earlier run read from $name", async ({ name, knows, block }) => {
+      const { run, me, bot, thread, task } = await seedRun(
+        `earlier-${name.split(" ")[1]}`,
+        "Go on",
+      );
+      const earlier = await handles.prisma.run.create({
+        data: {
+          spaceId: me.spaceId,
+          botId: bot.id,
+          threadId: thread.id,
+          taskId: task.id,
+          userId: me.userId,
+          status: "running",
+          trigger: "user",
+          readPrivate: true,
+        },
+      });
+      await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "bot",
+        runId: earlier.id,
+        botId: bot.id,
+        blocks: [block],
+      });
+      await handles.prisma.run.update({
+        where: { id: earlier.id },
+        data: { status: "completed", completedAt: new Date() },
+      });
+      await turn(run.id, []);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: knows,
+      });
+    });
+
+    it.each([
+      {
+        name: "helper",
+        role: "bot" as const,
+        block: { kind: "text" as const, text: "Helper: completed.\nThe code is 4711." },
+      },
+      {
+        name: "teammate",
+        role: "user" as const,
+        block: {
+          kind: "bot_message_received" as const,
+          fromBotId: "bot-other",
+          fromBotName: "Other",
+          text: "The code is 4711.",
+          intent: "fyi" as const,
+        },
+      },
+    ])("remembers what a $name of this bot had read", async ({ name, role, block }) => {
+      for (const knows of [true, false]) {
+        const writer = await seedRun(`writer-${name}-${knows}`, "Look it up");
+        await handles.prisma.run.update({
+          where: { id: writer.run.id },
+          data: { readPrivate: knows },
+        });
+        const { run, thread, bot } = await seedRun(`reader-${name}-${knows}`, "Go on");
+        // The text stands in this chat without a run of this chat.
+        await createThreadMessage(handles.prisma, {
+          threadId: thread.id,
+          role,
+          blocks: [block],
+          ...(role === "bot" ? { botId: bot.id } : {}),
+          textFromRunId: writer.run.id,
+        });
+        await turn(run.id, []);
+        const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+        expect(done, done.error ?? undefined).toMatchObject({
+          status: "completed",
+          readPrivate: knows,
+        });
+      }
+    });
+
+    it("remembers an old answer that the owner replies to", async () => {
+      const { run, me, bot, thread, task } = await seedRun("old-answer", "And today?");
+      const earlier = await handles.prisma.run.create({
+        data: {
+          spaceId: me.spaceId,
+          botId: bot.id,
+          threadId: thread.id,
+          taskId: task.id,
+          userId: me.userId,
+          status: "running",
+          trigger: "user",
+          readPrivate: true,
+        },
+      });
+      const old = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "bot",
+        runId: earlier.id,
+        botId: bot.id,
+        blocks: [{ kind: "text", text: "The code is 4711." }],
+      });
+      await handles.prisma.run.update({
+        where: { id: earlier.id },
+        data: { status: "completed", completedAt: new Date() },
+      });
+      // So many messages later the answer is no longer part of the history.
+      const later = 250;
+      await handles.prisma.message.createMany({
+        data: Array.from({ length: later }, (_, index) => ({
+          threadId: thread.id,
+          seq: old.seq + 1 + index,
+          role: "user",
+          blocks: [{ kind: "text", text: `Message ${index}` }],
+        })),
+      });
+      await handles.prisma.thread.update({
+        where: { id: thread.id },
+        data: { nextMessageSeq: { increment: later } },
+      });
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [{ kind: "text", text: "And today?" }],
+        replyToMessageId: old.id,
+      });
+      await handles.prisma.run.update({
+        where: { id: run.id },
+        data: { sourceMessageId: source.id },
+      });
+      await turn(run.id, []);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: true,
+      });
+    });
+
+    it("never asks before it answers the owner", async () => {
+      const { run } = await seedRun("own-chat", "What runs on Monday?");
+      await handles.prisma.run.update({ where: { id: run.id }, data: { readPrivate: true } });
+      await turn(run.id, [["schedule_list", {}]]);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({ status: "completed" });
+      expect((await heldCard(run.id)).ask).toBeUndefined();
+    });
+
+    it.each([
+      { knows: false, status: "completed" },
+      { knows: true, status: "waiting_input" },
+    ])(
+      "asks before a message to another person's bot, although it is always allowed: $knows",
+      async ({ knows, status }) => {
+        const { run, me } = await seedRun(`agent-${knows}`, "Tell Milk Bot");
+        await handles.prisma.actionApprovalRule.create({
+          data: {
+            spaceId: me.spaceId,
+            createdByUserId: me.userId,
+            effect: "always_allow",
+            matchKind: "tool",
+            matchValue: "message_agent",
+          },
+        });
+        await handles.prisma.run.update({ where: { id: run.id }, data: { readPrivate: knows } });
+        await turn(run.id, [["message_agent", { address: "milk-bot", message: "Tea at five" }]]);
+        const now = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+        expect(now.status, now.error ?? undefined).toBe(status);
+        const { ask } = await heldCard(run.id);
+        if (knows)
+          expect(ask).toMatchObject({
+            detail: expect.stringContaining(
+              "This bot has read your notes, files or other private details",
+            ),
+          });
+        else expect(ask).toBeUndefined();
+      },
+    );
   });
 
   describe("screen release during a turn", () => {

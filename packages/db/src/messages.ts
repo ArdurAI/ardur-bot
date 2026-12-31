@@ -34,9 +34,19 @@ export function loadRunHistoryMessages(
       runId: true,
       botId: true,
       blocks: true,
+      readPrivate: true,
       replyToMessageId: true,
       replyQuote: true,
-      replyTo: { select: { id: true, threadId: true, role: true, blocks: true } },
+      replyTo: {
+        select: {
+          id: true,
+          threadId: true,
+          role: true,
+          runId: true,
+          blocks: true,
+          readPrivate: true,
+        },
+      },
     },
   });
 }
@@ -51,6 +61,8 @@ export interface CreateThreadMessageInput {
   replyToMessageId?: string;
   replyQuote?: string;
   runId?: string;
+  /** The run in another chat that wrote the text. What it knows from private notes counts here too. */
+  textFromRunId?: string | null;
   clientNonce?: string;
   markUnread?: boolean;
   /**
@@ -111,9 +123,19 @@ export async function createThreadMessageInTransaction(
       replyToMessageId: input.replyToMessageId,
       replyQuote: input.replyQuote,
       runId: input.runId,
+      readPrivate: await runKnowsPrivate(tx, input.textFromRunId),
       clientNonce: input.clientNonce,
     },
   });
+}
+
+export async function runKnowsPrivate(
+  tx: Prisma.TransactionClient,
+  runId: string | null | undefined,
+): Promise<boolean> {
+  if (!runId) return false;
+  const run = await tx.run.findUnique({ where: { id: runId }, select: { readPrivate: true } });
+  return run?.readPrivate === true;
 }
 
 /** Whether an event from another program wrote the message: a webhook or a routine's trigger. */

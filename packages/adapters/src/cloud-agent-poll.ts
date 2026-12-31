@@ -10,7 +10,7 @@ import { cloudAgentHttpsUrl } from "@ardurbot/core";
 import {
   appendEventInTransaction,
   type CloudAgent,
-  inheritedOutsideSource,
+  inheritedRunSource,
   Prisma,
   withTransactionRetry,
 } from "@ardurbot/db";
@@ -324,7 +324,7 @@ async function finishPoll(
               threadId: agent.threadId,
               userId: agent.userId,
               taskId: task.id,
-              ...(await inheritedOutsideSource(tx, [saved.latestRunId])),
+              ...(await inheritedRunSource(tx, [message.runId])),
               status: "queued",
               trigger: "cloud_agent",
               clientNonce: `cloud-agent-wake-run:${agent.id}:${saved.generation}`,

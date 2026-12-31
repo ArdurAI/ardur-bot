@@ -565,6 +565,27 @@ it("returns a completed card for rework with one more hop and a fresh bounded re
   expect(f.tx.message.create).toHaveBeenCalledOnce();
   expect(f.tx.message.update).toHaveBeenCalled();
 });
+it("asks before sending in a rework whose reason a run wrote that knows something private", async () => {
+  const f = fixture();
+  const row = await f.admit();
+  const db = f.worker();
+  await db.$transaction((tx) => finishDelegation(tx, row.id, "completed", "First pass"));
+  f.state().runs.find((run) => run.id === row.runId).status = "completed";
+  f.state().runs.push({ id: "later-coordinator-run", readPrivate: true, trigger: "chat" });
+  const result = await db.$transaction((tx) =>
+    rejectDelegation(
+      tx,
+      { spaceId: "space", userId: "owner" },
+      row.id,
+      "coordinator",
+      "The code is 4711",
+      "later-coordinator-run",
+    ),
+  );
+  expect(f.state().runs.find((run) => run.id === result.runId)).toMatchObject({
+    readPrivate: true,
+  });
+});
 it.each([
   ["hops-exceeded", { maxHops: 1 }],
   ["descendants-exceeded", { maxDescendants: 1 }],

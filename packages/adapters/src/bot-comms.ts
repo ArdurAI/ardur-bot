@@ -290,6 +290,7 @@ export async function replyToBotDelivery(
           origin: "peer-bot",
           actorId: sender.id,
           blocks: [inboundBlock],
+          textFromRunId: run.id,
           replyToMessageId: parent.outboundMessageId,
           clientNonce: idempotencyKey,
           markUnread: false,

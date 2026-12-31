@@ -8,7 +8,11 @@ import { messagingDeliverJob, runContinueJob } from "@ardurbot/adapter-kit";
 import type { MessageBlock } from "@ardurbot/contracts";
 import { botMessageHopExhausted, nextBotMessageHop } from "@ardurbot/core";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
-import { appendEventInTransaction, createThreadMessageInTransaction } from "@ardurbot/db";
+import {
+  answerForOthers,
+  appendEventInTransaction,
+  createThreadMessageInTransaction,
+} from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 
 /**
@@ -122,6 +126,25 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<vo
   await deps.prisma.messagingOutbound.createMany({ data: rows, skipDuplicates: true });
 }
 
+/** What a bot said in its run and no group or private chat outside the app has got yet. */
+export async function repliesNotPosted(
+  prisma: MessagingDeliveryDeps["prisma"],
+  runId: string,
+): Promise<string[]> {
+  const replies = await prisma.message.findMany({
+    select: { id: true, blocks: true },
+    where: { runId, role: "bot" },
+    orderBy: { seq: "asc" },
+  });
+  const posted = await prisma.messagingOutbound.findMany({
+    where: { sourceMessageId: { in: replies.map(({ id }) => id) } },
+    select: { sourceMessageId: true },
+  });
+  return replies
+    .filter(({ id }) => !posted.some(({ sourceMessageId }) => sourceMessageId === id))
+    .map(({ blocks }) => extractText(blocks));
+}
+
 /** An owner can leave a group at any time, and from then on their bot says nothing there. */
 async function ownerIsInGroup(
   deps: Pick<MessagingDeliveryDeps, "prisma">,
@@ -167,9 +190,11 @@ async function mirrorChannelRun(
     where: { runId: run.id, role: "bot" },
     orderBy: { seq: "asc" },
   });
+  const held = await answerForOthers(deps.prisma, run.id);
   // Ask answers are entered privately in the app. Check the same snapshot as
   // the replies so a resumed run cannot publish an answer-influenced response.
   if (
+    !held &&
     replies.some((message) =>
       (message.blocks as MessageBlock[]).some(
         (block) => block.kind === "ask" && block.status === "answered",
@@ -177,14 +202,20 @@ async function mirrorChannelRun(
     )
   )
     return;
-  const messages = replies
-    .map((message) => ({ message, text: extractText(message.blocks) }))
-    .filter((entry) => entry.text);
+  const last = replies.at(-1);
+  // The last message changes between two tries, so an allowed answer goes by its run.
+  const messages = held
+    ? held.text && last
+      ? [{ message: last, key: `held:${run.id}`, text: held.text }]
+      : []
+    : replies
+        .map((message) => ({ message, key: message.id, text: extractText(message.blocks) }))
+        .filter((entry) => entry.text);
   if (messages.length === 0) return;
 
   await deps.prisma.messagingOutbound.createMany({
-    data: messages.map(({ message, text }) => ({
-      idempotencyKey: `msg:${message.id}`,
+    data: messages.map(({ message, key, text }) => ({
+      idempotencyKey: `msg:${key}`,
       kind: "group",
       // Whose answer it is, so the drain can check once more that they are still in the group.
       identityId: identity.id,
@@ -205,7 +236,7 @@ async function mirrorChannelRun(
       NOT: { identityId: identity.id },
     },
   });
-  for (const { message, text } of messages) {
+  for (const { key, text } of messages) {
     for (const peer of peers) {
       const peerIdentity = await deps.prisma.messagingIdentity.findUnique({
         where: { id: peer.identityId! },
@@ -229,7 +260,7 @@ async function mirrorChannelRun(
         text,
         hop,
       };
-      const clientNonce = `messaging-peer:${message.id}:${peerIdentity.botId}`;
+      const clientNonce = `messaging-peer:${key}:${peerIdentity.botId}`;
       const mentioned = peerBot?.name
         ? new RegExp(`@${escapeRegExp(peerBot.name)}\\b`, "i").test(text)
         : false;
@@ -515,7 +546,7 @@ export async function applyMessagingOutboundStatus(
   });
 }
 
-function extractText(blocks: unknown): string {
+export function extractText(blocks: unknown): string {
   if (!Array.isArray(blocks)) return "";
   return blocks
     .filter(

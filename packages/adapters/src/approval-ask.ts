@@ -8,6 +8,10 @@ const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 const MAX_REVIEW_REASON_LENGTH = 1_000;
 const MAX_ARGUMENT_LENGTH = 2_000;
 const MAX_ARGUMENTS_LENGTH = 20_000;
+/** A longer message is refused, because a card with private details never leaves anything out. */
+const MAX_PRIVATE_ARGUMENTS_LENGTH = 100_000;
+const KNOWS_PRIVATE =
+  "This bot has read your notes, files or other private details, so it asks before other people get this.";
 /** Listed first, because they say most about an action. */
 const DETAIL_KEYS = ["collection", "title", "to", "subject", "amount", "body"];
 const DESTINATION_KEY =
@@ -23,6 +27,18 @@ export type IntegrationApprovalAction = {
   hostCommandRequired?: boolean;
 };
 
+/** Why a message with private details cannot be put to the owner, in words for the bot. */
+export function privateMessageTooLong(args: Record<string, unknown>): string | undefined {
+  return JSON.stringify(args).length > MAX_PRIVATE_ARGUMENTS_LENGTH
+    ? "This is too long for the owner to check before it is sent. Send a shorter text."
+    : undefined;
+}
+
+/** The same for a finished answer. It is not sent, but the owner can still read it in the app. */
+export function answerTooLong(answer: string): boolean {
+  return answer.length > MAX_PRIVATE_ARGUMENTS_LENGTH;
+}
+
 export function buildApprovalAskBlock(
   effectId: string,
   toolName: string,
@@ -33,6 +49,8 @@ export function buildApprovalAskBlock(
     allowAlways?: boolean;
     integration?: IntegrationApprovalAction;
     requester?: ApprovalRequester;
+    /** The bot has read the owner's notes or files, and this would go to other people. */
+    knowsPrivate?: boolean;
   },
 ): Extract<MessageBlock, { kind: "ask" }> {
   const found: string[] = [];
@@ -111,6 +129,7 @@ export function buildApprovalAskBlock(
           ? " It can run by itself later without asking you again."
           : ""));
   const head = [
+    options?.knowsPrivate ? KNOWS_PRIVATE : undefined,
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")
       : undefined,
@@ -127,7 +146,13 @@ export function buildApprovalAskBlock(
     head ? redactSecrets(head, hidden) : undefined,
     arrayDetail
       ? redactSecrets(arrayDetail, secrets)
-      : listArguments(args, inField, preview?.shown),
+      : listArguments(
+          args,
+          inField,
+          preview?.shown,
+          // One yes covers one message, so the person has to see all of it.
+          options?.knowsPrivate,
+        ),
   ]
     .filter(Boolean)
     .join("\n");
@@ -164,17 +189,43 @@ export function buildApprovalAskBlock(
   };
 }
 
+/** Asks whether a finished answer may go to the people who can read it. It shows all of the text. */
+export function buildAnswerAskBlock(
+  effectId: string,
+  audience: string,
+  answer: string,
+  secrets: string[],
+): Extract<MessageBlock, { kind: "ask" }> {
+  const place = shownName(audience, secrets);
+  return {
+    kind: "ask",
+    approvalEffectId: effectId,
+    text: `Send this answer to ${place ? `“${place}”` : "the group chat"}?`,
+    detail: `${KNOWS_PRIVATE}\n\n${visible(answer)}`,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Cancel", outcome: "cancelled" },
+    ],
+  };
+}
+
 type Rules = { secrets: string[]; command?: boolean };
 type FieldRules = (key: string) => Rules;
 const COMMAND_KEY =
   /(?:^|_)(?:commands?|cmd|script|code|sql|query|args|argv|arguments|run|exec|shell|program|entrypoint)$/i;
 
-/** Marks that cannot be seen or reverse the reading direction can make a name look like another. */
+/** Joiners are part of some emoji and of words in some scripts. */
+const JOINER =
+  /\u200d(?=\p{Extended_Pictographic})|(?<=(?!\p{Script=Latin})[\p{L}\p{M}])[\u200c\u200d](?=(?!\p{Script=Latin})\p{L})/u;
+const UNSEEN = new RegExp(`(?!${JOINER.source})[\\p{Cf}\\u034f]`, "gu");
+
+/** Marks that cannot be seen or reverse the reading direction can hide text or change its look. */
 function visible(text: string): string {
-  return text.replace(
-    /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
-    (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  return text.replace(UNSEEN, (mark) => {
+    const code = mark.codePointAt(0)!.toString(16);
+    return code.length > 4 ? `\\u{${code}}` : `\\u${code.padStart(4, "0")}`;
+  });
 }
 
 const SECRET_ARGUMENT =
@@ -397,6 +448,7 @@ function listArguments(
   args: Record<string, unknown>,
   rules: FieldRules,
   shown: ReadonlySet<string> = new Set(),
+  complete = false,
 ): string | undefined {
   const lines: string[] = [];
   let length = 0;
@@ -404,13 +456,13 @@ function listArguments(
   function add(path: string[], text: string) {
     // A line break in a value must not look like the next argument.
     const clean = visible(text).replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n");
-    const cut = clean.length - MAX_ARGUMENT_LENGTH;
+    const cut = complete ? 0 : clean.length - MAX_ARGUMENT_LENGTH;
     const value =
       cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
     const fullName = redactSecrets(path.join("."), rules("").secrets).replace(/\s+/g, " ");
-    const name = fullName.length > 200 ? `${fullName.slice(0, 200)}…` : fullName;
+    const name = fullName.length > 200 && !complete ? `${fullName.slice(0, 200)}…` : fullName;
     const line = `${name}: ${value.replaceAll("\n", "\n  ")}`;
-    if (length + line.length > MAX_ARGUMENTS_LENGTH) {
+    if (!complete && length + line.length > MAX_ARGUMENTS_LENGTH) {
       left++;
       return;
     }

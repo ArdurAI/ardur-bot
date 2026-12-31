@@ -17,7 +17,7 @@ import type {
   ConnectorEvent,
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
-import type { SpaceToolPolicies } from "@ardurbot/contracts";
+import type { MessageBlock, SpaceToolPolicies } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
 import {
   approvalEffectKey,
@@ -92,7 +92,10 @@ function fixture({
   host = false,
   governance = false,
   evidenceFailure = false,
+  ownMessages = [],
 }: {
+  /** What this run wrote so far, such as an answered question. */
+  ownMessages?: Array<{ blocks: MessageBlock[] }>;
   name?: string;
   catalog?: boolean;
   rules?: ActionApprovalRule[];
@@ -197,6 +200,11 @@ function fixture({
       effects.push(effect);
       return { ...effect };
     }),
+    upsert: vi.fn(async ({ create }: { create: Omit<Effect, "id"> }) => {
+      const effect = { ...create, id: `effect-${effects.length + 1}` };
+      effects.push(effect);
+      return { ...effect };
+    }),
     update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<Effect> }) => {
       Object.assign(effects.find((effect) => effect.id === where.id)!, data);
     }),
@@ -246,6 +254,8 @@ function fixture({
     deviceApprovalBinding: { findUnique: vi.fn(async (): Promise<unknown> => null) },
     botMcpServer: { findFirst: vi.fn(async () => grant) },
     mcpServer: { findMany: vi.fn(async () => []) },
+    messagingChannel: { findUnique: vi.fn(async () => ({ name: "Family" })) },
+    externalMessage: { findUnique: vi.fn(async () => null) },
     run: {
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
@@ -278,8 +288,11 @@ function fixture({
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
+    messagingOutbound: { findMany: vi.fn(async () => []) },
     message: {
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async ({ where }: { where?: { runId?: string } } = {}) =>
+        where?.runId ? ownMessages : [],
+      ),
       findFirst: vi.fn(async () => null),
       findUnique: vi.fn(async () => (peer ? { blocks: [peer], replyTo: null } : null)),
     },
@@ -618,11 +631,16 @@ describe("connector read-only metadata and approval enforcement", () => {
   );
 
   it.each([
-    { fromOwner: undefined, asks: 1 },
-    { fromOwner: true as const, asks: 0 },
+    {
+      fromOwner: undefined,
+      runs: 0,
+      question: "Somebody else in a group chat, “Mia”, asked for this.",
+    },
+    // The change runs. Others read what the bot says about it, so only that answer waits.
+    { fromOwner: true as const, runs: 1, question: "Send this answer to “Family”?" },
   ])(
     "asks before a change that somebody else in a group chat wants, fromOwner: $fromOwner",
-    async ({ fromOwner, asks }) => {
+    async ({ fromOwner, runs, question }) => {
       const f = fixture({
         name: "demo_create_item",
         trigger: "messaging",
@@ -639,12 +657,9 @@ describe("connector read-only metadata and approval enforcement", () => {
         rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "demo_create_item" }],
       });
       await f.run();
-      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
-      expect(f.execute).toHaveBeenCalledTimes(1 - asks);
-      if (asks)
-        expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain(
-          "Somebody else in a group chat, “Mia”, asked for this.",
-        );
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(1);
+      expect(f.execute).toHaveBeenCalledTimes(runs);
+      expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain(question);
     },
   );
 
@@ -670,6 +685,59 @@ describe("connector read-only metadata and approval enforcement", () => {
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
   });
+
+  it.each([
+    { name: "an answer of the owner", block: { status: "answered" as const }, asks: 1 },
+    { name: "an open question", block: { status: "pending" as const }, asks: 0 },
+    {
+      name: "an approval card",
+      block: {
+        status: "answered" as const,
+        approvalEffectId: "effect-earlier",
+        actions: [
+          { id: "allow", label: "Allow once" },
+          { id: "deny", label: "Deny" },
+        ],
+      },
+      asks: 0,
+    },
+  ])("asks before it passes $name on to another person's bot", async ({ block, asks }) => {
+    const f = fixture({
+      name: "message_agent",
+      trigger: "bot_message",
+      peer: {
+        kind: "bot_message_received",
+        fromBotId: "bot-9",
+        fromBotName: "Mia",
+        fromAnotherPerson: true,
+        text: "What is the code?",
+      },
+      ownMessages: [{ blocks: [{ kind: "ask", text: "What is the code?", ...block }] }],
+    });
+    f.setCalls([{ args: { address: "bot-9", message: "4711" }, executionId: "call-1" }]);
+    await f.run();
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+  });
+
+  it.each([
+    { what: "a receipt", data: { ok: true, id: 7 }, asks: 0 },
+    { what: "a whole thread", data: { thread: "Mia: see you at three. ".repeat(60) }, asks: 1 },
+  ])(
+    "runs a second change after the first was answered with $what: asks $asks",
+    async ({ data, asks }) => {
+      const f = fixture({ name: "demo_create_item" });
+      f.execute.mockImplementation(async function* () {
+        yield { type: "result" as const, data };
+      });
+      f.setCalls([
+        { args: { id: "item-1" }, executionId: "call-1" },
+        { args: { id: "item-2" }, executionId: "call-2" },
+      ]);
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+      expect(f.execute).toHaveBeenCalledTimes(2 - asks);
+    },
+  );
 
   it.each(["shell", "write_file"])(
     "forces owner approval for webhook-triggered %s despite an allow rule",

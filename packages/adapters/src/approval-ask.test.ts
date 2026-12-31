@@ -1,7 +1,14 @@
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { approvalNotice, approvalQuestion, buildApprovalAskBlock } from "./approval-ask.js";
+import {
+  answerTooLong,
+  approvalNotice,
+  approvalQuestion,
+  buildAnswerAskBlock,
+  buildApprovalAskBlock,
+  privateMessageTooLong,
+} from "./approval-ask.js";
 
 function commandAsk(argv: string[], secrets: string[] = []) {
   const hostCommand: HostCommandApproval = {
@@ -938,4 +945,43 @@ describe("arguments the card has no words for", () => {
     expect(block.detail).toContain("command: curl");
     expect(block.detail).not.toMatch(/placeholder|known-value/);
   });
+});
+
+describe("text for other people", () => {
+  it("shows marks that hide text, but not the joiners of emoji and of other scripts", () => {
+    const card = (message: string) =>
+      buildAnswerAskBlock("effect-1", "Family", message, []).detail?.split("\n\n").at(-1);
+    expect(card("tea\u200d\u2060\ufeff at \u{e0041}five")).toBe(
+      "tea\\u200d\\u2060\\ufeff at \\u{e0041}five",
+    );
+    const family = "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}";
+    const persian = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645";
+    expect(card(`${family} ${persian}`)).toBe(`${family} ${persian}`);
+  });
+
+  it("shows a long message completely, because one yes covers only what was shown", () => {
+    const message = `${"a".repeat(9_000)} the end`;
+    const card = buildApprovalAskBlock("effect-1", "message_agent", { message }, [], {
+      knowsPrivate: true,
+    });
+    expect(card.detail).toContain("the end");
+    expect(card.detail).toContain("This bot has read your notes, files or other private details");
+    const answer = buildAnswerAskBlock("effect-1", "", "a".repeat(40_000), []);
+    expect(answer.text).toBe("Send this answer to the group chat?");
+    expect(answer.detail).toContain("a".repeat(40_000));
+  });
+});
+
+it("shows every letter of a long message with private details, or refuses it", () => {
+  const body = `start ${"tea ".repeat(9_000)}end`;
+  const name = `field_${"x".repeat(300)}`;
+  const args = { to: "someone@example.test", body, [name]: "last" };
+  const { detail } = buildApprovalAskBlock("e", "send_email", args, [], { knowsPrivate: true });
+  expect(detail).toContain(body);
+  expect(detail).toContain(`${name}: last`);
+  expect(detail).not.toMatch(/more (?:arguments|characters)/);
+  expect(privateMessageTooLong(args)).toBeUndefined();
+  expect(privateMessageTooLong({ body: "x".repeat(100_000) })).toContain("too long");
+  expect(answerTooLong("x".repeat(100_000))).toBe(false);
+  expect(answerTooLong("x".repeat(100_001))).toBe(true);
 });

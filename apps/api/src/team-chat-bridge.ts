@@ -7,7 +7,6 @@ import type {
 import { runContinueJob } from "@ardurbot/adapter-kit";
 import type { AutomatedSenderPolicies, MessageBlock } from "@ardurbot/contracts";
 import { AutomatedSenderPoliciesSchema } from "@ardurbot/contracts";
-import { BOT_MESSAGE_MAX_HOPS } from "@ardurbot/core";
 import type {
   ExternalConversation,
   ExternalMessage,
@@ -15,6 +14,7 @@ import type {
   PrismaClient,
   ThreadEvents,
 } from "@ardurbot/db";
+import { answerForOthers, externalOriginOfRun, onlyOwnerReads } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
 import type { TeamChatEngagementInput, TeamChatEngagementJudge } from "./team-chat-judge.js";
 import {
@@ -32,12 +32,6 @@ const DEFAULT_AMBIENT_DEBOUNCE_MS = 15_000;
 const BATCH_SIZE = 20;
 const AMBIENT_BATCH_SIZE = 100;
 const DELEGATED_ANSWER_MAX_AGE_MS = 60 * 60_000;
-const EXTERNAL_ORIGIN_SELECT = {
-  status: true,
-  kind: true,
-  replyThreadId: true,
-  externalConversation: { select: { conversationId: true } },
-} as const;
 const AMBIENT_CONTEXT_MESSAGES = 20;
 /** Waiting group updates shown next to people's messages, who may be talking about them. */
 const AMBIENT_BACKGROUND_MESSAGES = 5;
@@ -737,14 +731,21 @@ export class TeamChatBridge {
     );
     for (const { runId, ...delegation } of delegations) {
       if (!runId || !pending.has(runId)) continue;
-      const origin = await this.externalOriginOfRun(delegation.parentRunId);
+      const origin = await externalOriginOfRun(this.deps.prisma, delegation.parentRunId);
       // The team bot's own reply goes first.
       if (origin && ["queueing", "running", "delivering"].includes(origin.status)) continue;
       // Claimed before sending: prefer a lost answer over a duplicate post.
       if (!(await this.markTeamChatMirrored(runId))) continue;
       // Nobody asked for an unprompted message, so its follow-up stays in the app.
       if (!origin || origin.kind === "ambient") continue;
-      const content = await this.delegatedAnswerText(delegation);
+      // The team bot gets the answer in any case and can ask the owner whether to pass it on.
+      const held =
+        delegation.status !== "failed" &&
+        (await answerForOthers(this.deps.prisma, runId)) !== undefined &&
+        !(await onlyOwnerReads(this.deps.prisma, origin));
+      const content = held
+        ? `${delegation.actingName} has an answer. Open Ardur to read it.`
+        : await this.delegatedAnswerText(delegation);
       if (!content) continue;
       try {
         await this.deps.send({
@@ -779,19 +780,6 @@ export class TeamChatBridge {
     }`;
   }
 
-  private async externalOriginOfRun(runId: string) {
-    const direct = await this.deps.prisma.externalMessage.findUnique({
-      where: { runId },
-      select: EXTERNAL_ORIGIN_SELECT,
-    });
-    if (direct) return direct;
-    const run = await this.deps.prisma.run.findUnique({
-      where: { id: runId },
-      select: { sourceMessageId: true },
-    });
-    return this.findExternalOrigin(run?.sourceMessageId ?? null);
-  }
-
   private async deliverDelegatedReplies(target: TargetBot): Promise<void> {
     const runs = await this.deps.prisma.run.findMany({
       where: {
@@ -815,7 +803,7 @@ export class TeamChatBridge {
       },
     });
     for (const run of runs) {
-      const origin = await this.findExternalOrigin(run.sourceMessageId);
+      const origin = await externalOriginOfRun(this.deps.prisma, run.id);
       if (!origin) {
         await this.markTeamChatMirrored(run.id);
         continue;
@@ -832,7 +820,9 @@ export class TeamChatBridge {
       const content =
         run.status === "failed"
           ? `${target.name} could not complete the delegated request. Open Ardur for details.`
-          : teamChatResponseText(blocks, target.name, true);
+          : await this.answerText(run.id, origin, () =>
+              teamChatResponseText(blocks, target.name, true),
+            );
       if (content) {
         await this.deps.send({
           conversationId: origin.externalConversation.conversationId,
@@ -845,29 +835,16 @@ export class TeamChatBridge {
     }
   }
 
-  private async findExternalOrigin(sourceMessageId: string | null) {
-    let currentSourceMessageId: string | null = sourceMessageId;
-    const visitedRunIds = new Set<string>();
-    for (let depth = 0; currentSourceMessageId && depth <= BOT_MESSAGE_MAX_HOPS; depth += 1) {
-      const source = await this.deps.prisma.message.findUnique({
-        where: { id: currentSourceMessageId },
-        select: { replyTo: { select: { runId: true } } },
-      });
-      const parentRunId = source?.replyTo?.runId;
-      if (!parentRunId || visitedRunIds.has(parentRunId)) return null;
-      visitedRunIds.add(parentRunId);
-      const external = await this.deps.prisma.externalMessage.findUnique({
-        where: { runId: parentRunId },
-        select: EXTERNAL_ORIGIN_SELECT,
-      });
-      if (external) return external;
-      const parent = await this.deps.prisma.run.findUnique({
-        where: { id: parentRunId },
-        select: { sourceMessageId: true },
-      });
-      currentSourceMessageId = parent?.sourceMessageId ?? null;
-    }
-    return null;
+  /** The bot's reply, or only what the owner let through when it knows something private. */
+  private async answerText(
+    runId: string,
+    origin: Parameters<typeof onlyOwnerReads>[1],
+    reply: () => string,
+  ): Promise<string> {
+    const held = await answerForOthers(this.deps.prisma, runId);
+    if (!held || (held.text === null && (await onlyOwnerReads(this.deps.prisma, origin))))
+      return reply();
+    return held.text ?? "";
   }
 
   /** False when another pass already marked it. */
@@ -1300,8 +1277,9 @@ export class TeamChatBridge {
     id: string;
     runId: string | null;
     kind: string;
+    senderId: string;
     replyThreadId: string | null;
-    externalConversation: { conversationId: string };
+    externalConversation: { conversationId: string; provider: string; userId: string };
   }): Promise<void> {
     if (!message.runId) throw new Error("Completed team chat message has no run");
     const response = await this.deps.prisma.message.findFirst({
@@ -1310,7 +1288,9 @@ export class TeamChatBridge {
       select: { blocks: true },
     });
     const blocks = Array.isArray(response?.blocks) ? (response.blocks as MessageBlock[]) : [];
-    const content = teamChatResponseText(blocks, this.target?.name, message.kind === "ambient");
+    const content = await this.answerText(message.runId, message, () =>
+      teamChatResponseText(blocks, this.target?.name, message.kind === "ambient"),
+    );
     if (!content) {
       await this.markDelivered(message.id, "silent");
       return;

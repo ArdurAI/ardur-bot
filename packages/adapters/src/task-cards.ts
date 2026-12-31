@@ -6,14 +6,14 @@ import type { ExecutorDeps } from "./executor.js";
 
 export async function rejectTask(
   deps: Pick<ExecutorDeps, "prisma" | "jobs">,
-  run: { spaceId: string; userId: string; botId: string },
+  run: { id: string; spaceId: string; userId: string; botId: string },
   id: string,
   reason: string,
   secrets: readonly string[],
 ) {
   const result = await withTransactionRetry(() =>
     deps.prisma.$transaction((tx) =>
-      rejectDelegation(tx, run, id, run.botId, redactTaskValue(reason, secrets)),
+      rejectDelegation(tx, run, id, run.botId, redactTaskValue(reason, secrets), run.id),
     ),
   ).catch(delegationFailure);
   if (result.ok) await deps.jobs.enqueue(runContinueJob(result.runId)).catch(() => undefined);

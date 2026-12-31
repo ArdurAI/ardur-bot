@@ -244,6 +244,8 @@ export interface PauseRunForInput {
    * (not in message blocks) so clients still see redacted labels.
    */
   offeredActions?: Array<{ id: string; label: string }>;
+  /** Names the question, so a second try waits for the answer to the first one. */
+  clientNonce?: string;
 }
 
 const CHOICE_ASK_CHECKPOINT_KIND = "choice_ask_v1";
@@ -1298,17 +1300,16 @@ async function pauseRunForInputOnce(prisma: PrismaClient, input: PauseRunForInpu
     });
     if (attempt.count !== 1) throw new Error("Active run attempt was not available to pause");
 
-    const existing = target.clientNonce
+    const clientNonce = target.clientNonce ?? input.clientNonce;
+    const existing = clientNonce
       ? await tx.message.findUnique({
-          where: {
-            threadId_clientNonce: { threadId: target.threadId, clientNonce: target.clientNonce },
-          },
+          where: { threadId_clientNonce: { threadId: target.threadId, clientNonce } },
         })
       : null;
     const message =
       existing ??
       (await createThreadMessageInTransaction(tx, {
-        clientNonce: target.clientNonce,
+        clientNonce,
         threadId: target.threadId,
         role: "bot",
         blocks: target.blocks,
@@ -2263,7 +2264,7 @@ async function createSteeringContinuation(
   // same recipient fence, and admission derives the same peer authority.
   const source = await tx.run.findUniqueOrThrow({
     where: { id: input.runId },
-    select: { goalId: true, delegationRootTaskId: true },
+    select: { goalId: true, delegationRootTaskId: true, readPrivate: true },
   });
   const task = await tx.task.create({
     data: {
@@ -2280,7 +2281,7 @@ async function createSteeringContinuation(
       ...(await inheritedRemoteOrigin(tx, input.runId)),
       ...(source.goalId ? { goalId: source.goalId } : {}),
       ...(source.delegationRootTaskId ? { delegationRootTaskId: source.delegationRootTaskId } : {}),
-
+      readPrivate: source.readPrivate,
       spaceId: input.spaceId,
       botId: input.botId,
       threadId: input.threadId,

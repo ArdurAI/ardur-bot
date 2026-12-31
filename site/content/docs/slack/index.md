@@ -69,6 +69,11 @@ The bot then waits until you answer in Ardur.
 - It answers a mention in the thread of the message, and a private message without a thread.
 - When it asks another bot for help, that bot's answer is posted in the same thread.
 - Each channel and each private conversation has its own history in Ardur.
+- When it looked something up in Ardur or on its computer, or you answered a question of the bot, its
+  answer waits. The conversation in Ardur then shows you the text, and only what you allow is posted.
+  An answer from another bot that did so stays in Ardur, and Slack only gets a note that it is there.
+- Web searches and pages do not make an answer wait, and neither does a private message from the Slack
+  account that you linked.
 
 ## Listen without a mention
 
