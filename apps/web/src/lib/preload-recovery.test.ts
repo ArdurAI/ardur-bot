@@ -3,7 +3,7 @@ import { act, createElement, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const answer = vi.fn<() => Promise<Response>>();
+const answer = vi.fn<(file: string) => Promise<Response>>();
 const reload = vi.fn();
 let store: Map<string, string>;
 
@@ -281,4 +281,44 @@ it("does not reload by itself while something is unsent", async () => {
   stop();
   await act(async () => root.unmount());
   uninstall();
+});
+
+it("offers a reload for a missing part while another one still waits", async () => {
+  vi.stubGlobal("location", { ...window.location, reload });
+  const { installPreloadRecovery, lazy, unsent, waitsFor } = await import("./preload-recovery");
+  const { watchServer } = await import("./server-reach");
+  const uninstall = installPreloadRecovery();
+  unsent.any = () => true;
+  let shown = waitsFor();
+  const stop = watchServer(() => {
+    shown = waitsFor();
+  });
+  const link = document.createElement("link");
+  link.rel = "modulepreload";
+  link.href = "http://localhost/assets/slow.js";
+  document.head.append(link);
+  link.dispatchEvent(new Event("error"));
+  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const first = lazy(() => Promise.reject(new Error()));
+  const second = lazy(() => Promise.reject(new Error()));
+  answer.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(first))),
+  );
+  expect(shown).toBe("server");
+  // The server is back, and the wait goes on for a file that does not arrive.
+  answer.mockImplementation((file: string) =>
+    file === link.href ? new Promise(() => undefined) : Promise.resolve(new Response()),
+  );
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+  expect(shown).toBe("server");
+  await act(async () =>
+    root.render(createElement(Suspense, { fallback: "wait" }, createElement(second))),
+  );
+  expect(shown).toBe("file");
+  expect(reload).not.toHaveBeenCalled();
+  stop();
+  await act(async () => root.unmount());
+  uninstall();
+  link.remove();
 });

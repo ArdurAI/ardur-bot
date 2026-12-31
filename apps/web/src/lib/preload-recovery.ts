@@ -161,6 +161,8 @@ export const lazy: typeof reactLazy = (load) =>
         } else {
           if (!missing) stillMissing++;
           missing = true;
+          // Another part may have started the wait, and then nobody else says so.
+          announce();
           await serverReturns(attempt);
         }
       }

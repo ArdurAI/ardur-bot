@@ -562,9 +562,13 @@ export function ShellPage({
   const snapshotRef = useRef<ThreadSnapshot | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const pendingAttachmentsRef = useRef(pendingAttachments);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(sending);
   pendingAttachmentsRef.current = pendingAttachments;
+  sendingRef.current = sending;
   useEffect(() => {
-    unsent.any = () => composerDrafts.any() || pendingAttachmentsRef.current.length > 0;
+    unsent.any = () =>
+      composerDrafts.any() || pendingAttachmentsRef.current.length > 0 || sendingRef.current;
     // The files go away with this page, the words do not.
     return () => {
       unsent.any = composerDrafts.any;
@@ -574,7 +578,6 @@ export function ShellPage({
   const [replies, setReplies] = useState<
     Record<string, { message: ThreadMessage; quote: string | null }>
   >({});
-  const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [chatListError, setChatListError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
