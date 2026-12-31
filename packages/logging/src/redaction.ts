@@ -87,9 +87,10 @@ const EMAIL = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 // Any scheme, such as a database address, and whatever stands before it: diff signs, colour codes.
 // A password may hold an unescaped "@", so the last one ends it.
 const CREDENTIAL_URL = /(:\/\/)[^\s/:@]*:[^\s/]+@/g;
-// The same within one quoted value: compact JSON goes on right after the address, and the key of
-// the next value must stay readable, or that value is no longer recognized as a password.
-const QUOTED_CREDENTIAL_URL = /(:\/\/)(?:(?!["'`][,}\]:])[^\s/:@])*:(?:(?!["'`][,}\]:])[^\s/])+@/g;
+// The same within one value. Compact JSON, settings and queries go on right after the address, and
+// the name of the next value must stay readable, or that value is not recognized as a password.
+const BOUNDED_CREDENTIAL_URL =
+  /(:\/\/)(?:(?!["'`][,}\]:;)&>]|[;&?,][A-Za-z_][\w-]*=)[^\s/:@])*:(?:(?!["'`][,}\]:;)&>]|[;&?,][A-Za-z_][\w-]*=)[^\s/])+@/g;
 const ASSIGNMENT_KEY =
   /(["'])([^"'\r\n]*)\1\s*[:=]\s*|(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)["']?\s*[:=]\s*/g;
 // Empty, elided and template values are documentation placeholders, not secrets.
@@ -297,9 +298,9 @@ function redactText(text: string, credentialsOnly: boolean, commandOutput = fals
     REDACTED,
   );
   // Hide URL credentials before their password/host suffix can look like an email.
-  if (result.includes("@")) result = result.replace(QUOTED_CREDENTIAL_URL, `$1${REDACTED}@`);
+  if (result.includes("@")) result = result.replace(BOUNDED_CREDENTIAL_URL, `$1${REDACTED}@`);
   result = redactAssignments(result, credentialsOnly, commandOutput);
-  // What is left had a quote and a comma in the password itself.
+  // What is left had such a boundary in the password itself.
   if (result.includes("@")) result = result.replace(CREDENTIAL_URL, `$1${REDACTED}@`);
   if (!credentialsOnly && result.includes("@")) result = result.replace(EMAIL, REDACTED);
   for (const [pattern, replacement] of TEXT_REDACTIONS)

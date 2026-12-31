@@ -353,6 +353,17 @@ describe("redaction", () => {
       `{"url":"https://app:alpha@host","password":"al@pha"}`,
       `{"url":"https://[Redacted]@host","password":"[Redacted]"}`,
     ],
+    ["URL=https://app:al@host;PASSWORD=be@ta", "URL=https://[Redacted]@host;PASSWORD=[Redacted]"],
+    [
+      `url="https://app:al@host";password="be@ta"`,
+      `url="https://[Redacted]@host";password="[Redacted]"`,
+    ],
+    [
+      `connect("https://app:al@host");password="be@ta"`,
+      `connect("https://[Redacted]@host");password="[Redacted]"`,
+    ],
+    ["https://app:al@host&token=be@ta", "https://[Redacted]@host&token=[Redacted]"],
+    ["postgres://app:al@db?password=be@ta", "postgres://[Redacted]@db?password=[Redacted]"],
     [
       `{"url":"https://host","password":"al@pha"}`,
       `{"url":"https://host","password":"[Redacted]"}`,
