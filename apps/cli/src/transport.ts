@@ -25,7 +25,9 @@ const REFUSALS = [
   ["This record is unavailable", "Not found, or not sent from this device."],
   ["This task is unavailable", "Task not found, or this device may not stop it."],
   ["This bot is unavailable", "This bot is unavailable; choose one from ardur bots."],
-  ["Choose a bot", "Name the bot that gets this task; ardur bots lists them."],
+  // The home picks a bot when none is named, so this means that it has none.
+  ["Choose a bot", "There is no bot at home yet; create one there first."],
+  ["Dispatch is off", "Sending tasks is switched off at home, in Settings, System, Dispatch."],
 ] as const;
 /** Our own sentence for a refusal: text from the home is never shown. */
 function refusal(path: string, status: number, message: unknown): string {

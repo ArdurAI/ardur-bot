@@ -109,7 +109,8 @@ it.each([
   ["request", 403, "Ask the owner to approve this device in Account settings.", "The owner must"],
   ["request", 403, "This task is unavailable on this device.", "Task not found, or this device"],
   ["request", 403, "This bot is unavailable; choose another bot.", "choose one from ardur bots"],
-  ["request", 400, "Choose a bot before sending this task.", "Name the bot that gets this task"],
+  ["request", 400, "Choose a bot before sending this task.", "There is no bot at home yet"],
+  ["request", 403, "Dispatch is off on this computer.", "Sending tasks is switched off at home"],
   ["request", 429, "Private text", "Home is busy"],
   ["request", 500, "Private text", "Home could not finish"],
 ])("explains a refusal in its own words: %s %i %s", async (path, statusCode, message, expected) => {
