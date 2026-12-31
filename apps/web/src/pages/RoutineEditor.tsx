@@ -25,6 +25,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronLeft, Clock, GitBranch, Globe, MessageSquare, Pause, Plus, X } from "lucide-react";
 import { useId } from "react";
 import { FeatureDocsLink } from "../components/FeatureDocsLink";
+import { SettingsAlert } from "../components/SettingsRow";
 import { RoutineHistory } from "./RoutineHistory";
 import { RoutineSchedule } from "./RoutineSchedule";
 
@@ -195,6 +196,7 @@ export function RoutineEditor({
   onTestRun,
   onDelete,
   onEnsureWebhook,
+  onRotateKey,
 }: {
   draft: RoutineDraftState;
   onChange: (next: RoutineDraftState) => void;
@@ -211,7 +213,9 @@ export function RoutineEditor({
   onSave: () => void;
   onTestRun: () => void;
   onDelete: () => void;
+  /** Makes the key early, so it can be shown. Saving makes it as well, and says what failed. */
   onEnsureWebhook: () => Promise<void>;
+  onRotateKey: () => void;
 }) {
   const { t } = useLingui();
   const fieldId = useId();
@@ -377,7 +381,7 @@ export function RoutineEditor({
               secret={webhook.secret}
               configured={webhook.configured}
               onRemove={() => onChange({ ...draft, webhookEnabled: false })}
-              onRotate={() => void onEnsureWebhook()}
+              onRotate={onRotateKey}
             />
           ) : null}
 
@@ -389,7 +393,7 @@ export function RoutineEditor({
               secret={webhook.secret}
               configured={webhook.configured}
               onRemove={() => onChange({ ...draft, githubEnabled: false })}
-              onRotate={() => void onEnsureWebhook()}
+              onRotate={onRotateKey}
             />
           ) : null}
 
@@ -494,11 +498,7 @@ export function RoutineEditor({
           {saving ? t`Saving…` : t`Save`}
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="mt-3 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <SettingsAlert offsets="-top-[17px] -bottom-[17px]">{error}</SettingsAlert> : null}
 
       <div className="mt-8 text-sm text-muted-foreground">
         <Trans>Run history</Trans>

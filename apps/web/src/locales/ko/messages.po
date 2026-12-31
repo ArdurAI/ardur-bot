@@ -2830,6 +2830,7 @@ msgstr ""
 msgid "Could not change this document. Reload and try again."
 msgstr ""
 
+#: src/pages/Shell.tsx
 #: src/pages/system/SystemPage.tsx
 msgid "Could not change this setting; try again."
 msgstr ""

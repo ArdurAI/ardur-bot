@@ -133,13 +133,20 @@ export function SettingsGroup({
 
 /**
  * What went wrong with a change on a settings page. The pages are long, so it stays in view when
- * the change was made far away from it. The offsets cover the padding of the settings pane.
+ * the change was made far away from it. The offsets cover the padding of the pane it is in, which is
+ * the settings pane unless it is said.
  */
-export function SettingsAlert({ children }: { children: ReactNode }) {
+export function SettingsAlert({
+  children,
+  offsets = "-top-2 -bottom-6",
+}: {
+  children: ReactNode;
+  offsets?: string;
+}) {
   return (
     <div
       role="alert"
-      className="sticky -top-2 -bottom-6 z-10 bg-background py-3 text-sm text-destructive"
+      className={`sticky ${offsets} z-10 bg-background py-3 text-sm text-destructive`}
     >
       {children}
     </div>
