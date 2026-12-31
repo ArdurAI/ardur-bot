@@ -534,6 +534,10 @@ msgstr ""
 msgid "A supporting record is missing or changed; review again."
 msgstr "Destekleyici kayıt eksik veya değişmiş; lütfen yeniden inceleyin."
 
+#: src/lib/orpc-action-message.ts
+msgid "A text is too long. The limit is {limit} characters."
+msgstr ""
+
 #: src/pages/dashboard/GovernancePanel.tsx
 msgid "About evidence"
 msgstr "Kanıtlar hakkında"

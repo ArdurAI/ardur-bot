@@ -1636,4 +1636,5 @@ export const ZH_MESSAGES: Record<string, string> = {
   "The skill “{name}” is saved.": "技能“{name}”已保存。",
   "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
     "技能“{name}”可以检查了。你可以在电脑上的此聊天中查看。",
+  "A text is too long. The limit is {limit} characters.": "文本过长。最多 {limit} 个字符。",
 };

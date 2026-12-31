@@ -23,6 +23,10 @@ export default defineConfig({
         find: "@ardurbot/ui-web/components/guided-setup",
         replacement: path.join(root, "packages/ui-web/src/components/guided-setup.tsx"),
       },
+      {
+        find: "@lingui/core/macro",
+        replacement: path.join(root, "apps/web/src/test/lingui-core-macro.ts"),
+      },
       { find: "react", replacement: path.join(root, "packages/ui-web/node_modules/react") },
       { find: "react-dom", replacement: path.join(root, "packages/ui-web/node_modules/react-dom") },
     ],

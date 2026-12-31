@@ -534,6 +534,10 @@ msgstr ""
 msgid "A supporting record is missing or changed; review again."
 msgstr "कोई सहायक रिकॉर्ड गायब है या बदल गया है; दोबारा जाँचें।"
 
+#: src/lib/orpc-action-message.ts
+msgid "A text is too long. The limit is {limit} characters."
+msgstr ""
+
 #: src/pages/dashboard/GovernancePanel.tsx
 msgid "About evidence"
 msgstr "साक्ष्य के बारे में"

@@ -125,13 +125,7 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(save).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      title: "Updated title",
-      dueAt: existing.dueAt,
-      deferUntil: existing.deferUntil,
-    }),
-  );
+  expect(save).toHaveBeenLastCalledWith({ title: "Updated title" });
   node.querySelector<HTMLInputElement>('[name="dueAt"]')!.value = "";
   node.querySelector<HTMLInputElement>('[name="deferUntil"]')!.value = "2026-10-09";
   await act(async () => {
@@ -145,6 +139,60 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       deferUntil: "2026-10-09T00:00:00.000Z",
     }),
   );
+});
+it("saves only what was changed in an item", async () => {
+  const save = vi.fn(async () => undefined);
+  const existing = {
+    ...item("board-a"),
+    description: "Say tea\n",
+    labels: ["tea", "cup"],
+    assignee: "bot:Tea",
+    // Not among the items the form can offer.
+    parent: "board-gone",
+  };
+  const node = await render(<ItemForm item={existing} items={[]} bots={[]} save={save} />);
+  const submit = () =>
+    act(async () => {
+      node
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({});
+  node.querySelector<HTMLInputElement>('[name="labels"]')!.value = "tea";
+  node.querySelector<HTMLInputElement>('[name="assignee"]')!.value = "";
+  node.querySelector<HTMLSelectElement>('[name="priority"]')!.value = "0";
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({ labels: ["tea"], assignee: "", priority: 0 });
+  // No answer, but it may have been saved: putting a label back must be sent too.
+  save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await submit();
+  node.querySelector<HTMLInputElement>('[name="labels"]')!.value = "tea, cup";
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({ labels: ["tea", "cup"], assignee: "", priority: 0 });
+});
+it("keeps an open form and its text while another program holds the board", async () => {
+  calls.view.mockResolvedValue({ ...view(), selected: item("ready") });
+  const node = await render(<Board />, "/?item=ready");
+  const press = [...node.querySelectorAll("button")].find((b) => b.textContent === "Edit")!;
+  await act(async () => press.click());
+  const title = () => node.querySelector<HTMLInputElement>('[role="dialog"] [name="title"]');
+  title()!.value = "Half typed";
+  const again = () => act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  const empty = { ...view(), snapshot: { items: [], readyIds: [], blockedIds: [] }, bots: [] };
+  calls.view.mockResolvedValueOnce({ ...empty, problem: { code: "busy", message: "Busy." } });
+  await again();
+  expect(node.textContent).toContain("Busy.");
+  expect(title()?.value).toBe("Half typed");
+  await again();
+  expect(node.textContent).not.toContain("Busy.");
+  expect(title()?.value).toBe("Half typed");
+  calls.view.mockResolvedValueOnce({
+    ...empty,
+    problem: { code: "access_lost", message: "Gone." },
+  });
+  await again();
+  expect(title()).toBeNull();
 });
 it("renders each column, hides old closures, and opens the selected item", async () => {
   const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };
