@@ -3082,6 +3082,10 @@ msgstr ""
 msgid "Could not load devices."
 msgstr ""
 
+#: src/pages/Shell.tsx
+msgid "Could not load earlier messages"
+msgstr ""
+
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "Could not load files. Try again."
 msgstr ""
