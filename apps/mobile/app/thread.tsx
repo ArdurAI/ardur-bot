@@ -418,6 +418,7 @@ function Thread() {
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [markdownPreview, setMarkdownPreview] = useState<MarkdownArtifactPreviewTarget | null>(
     null,
@@ -989,6 +990,9 @@ function Thread() {
     return () => appState.remove();
   }, [botId, markReadIfVisible, navigation, notificationThreadId]);
 
+  // The chat keeps trying to load. Once it is there, the failure before is over.
+  useEffect(() => setLoadError(null), [snap]);
+
   useEffect(() => {
     if (!botId && !groupId) return;
     if (!messageId) {
@@ -998,6 +1002,7 @@ function Thread() {
     expandedHistoryThread.current = null;
     historyEpoch.current += 1;
     const abort = new AbortController();
+    setLoadError(null);
     void (async () => {
       // Pending search jumps load the around-page separately; avoid replacing it with latest.
       const request = messageId
@@ -1007,7 +1012,8 @@ function Thread() {
         : refresh(abort.signal);
       const revision = refreshRevision.current;
       const next = await request.catch((err: Error) => {
-        if (!abort.signal.aborted && revision === refreshRevision.current) setError(err.message);
+        if (!abort.signal.aborted && revision === refreshRevision.current)
+          setLoadError(errorMessage(err, t("Could not load this chat.")));
         return null;
       });
       if (abort.signal.aborted) return;
@@ -1968,7 +1974,9 @@ function Thread() {
       style={{ flex: 1, backgroundColor: tokens.background, paddingHorizontal: 20 }}
     >
       <DispatchStatus />
-      {error ? <Text style={{ color: tokens.mutedForeground, marginTop: 12 }}>{error}</Text> : null}
+      {(error ?? loadError) ? (
+        <Text style={{ color: tokens.mutedForeground, marginTop: 12 }}>{error ?? loadError}</Text>
+      ) : null}
       {runError ? (
         <View style={{ marginTop: 12 }}>
           <Text style={{ color: tokens.destructive }}>{runError}</Text>
