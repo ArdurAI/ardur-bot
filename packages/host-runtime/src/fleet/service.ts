@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, realpath, rename, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type {
@@ -36,6 +36,8 @@ export class FleetService {
   constructor(
     private readonly root: string,
     encryptionKey: string,
+    /** Where keys were kept before; they are still read, and copied to `root` when used. */
+    private readonly earlierRoot?: string,
   ) {
     this.secrets = new EncryptedSecretStore(encryptionKey);
   }
@@ -108,6 +110,8 @@ export class FleetService {
         if (error.code !== "ENOENT") throw error;
       });
     }
+    if (this.earlierRoot)
+      await rm(path.join(this.earlierRoot, "fleet-secrets", secretId), { force: true });
     for (const key of this.providers.keys()) if (key.includes(secretId)) this.providers.delete(key);
     return { ok: true as const };
   }
@@ -116,11 +120,26 @@ export class FleetService {
   ): Promise<{ privateKey?: string; kubeconfig?: string } & Partial<EngineCredentials>> {
     if (!settings.hostSecretId || !/^[a-f0-9-]{36}$/.test(settings.hostSecretId))
       throw new Error("Computer credentials are unavailable.");
-    const ciphertext = await readFile(
-      path.join(this.root, "fleet-secrets", settings.hostSecretId),
-      "utf8",
-    );
+    const ciphertext = await this.stored(settings.hostSecretId);
     return JSON.parse(this.secrets.load(ciphertext, settings.hostSecretId));
+  }
+  private async stored(secretId: string): Promise<string> {
+    const file = path.join(this.root, "fleet-secrets", secretId);
+    try {
+      return await readFile(file, "utf8");
+    } catch (error) {
+      if (!this.earlierRoot || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const earlier = await readFile(path.join(this.earlierRoot, "fleet-secrets", secretId), "utf8");
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    try {
+      await writeFile(file, earlier, { mode: 0o600, flag: "wx" });
+      return earlier;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      // Another process copied or deleted it in the meantime; its file counts.
+      return readFile(file, "utf8");
+    }
   }
   provider(connectionId: string, settings: ComputerConnectionSettings, spaceId: string) {
     const key = `${spaceId}:${connectionId}:${JSON.stringify(settings)}`;
@@ -129,11 +148,16 @@ export class FleetService {
       if (this.providers.size > 256) throw new Error("Computer connection limit reached.");
       provider =
         settings.engine === "ssh" && settings.ssh
-          ? new SshSandboxProvider(settings.ssh, undefined, async () => {
-              const key = (await this.load(settings)).privateKey;
-              if (!key) throw new Error("SSH key is unavailable.");
-              return key;
-            })
+          ? new SshSandboxProvider(
+              settings.ssh,
+              undefined,
+              async () => {
+                const key = (await this.load(settings)).privateKey;
+                if (!key) throw new Error("SSH key is unavailable.");
+                return key;
+              },
+              path.join(this.root, "known_hosts"),
+            )
           : new FleetDockerSandboxProvider(settings, undefined, async () => {
               const value = await this.load(settings);
               if (!value.ca || !value.cert || !value.key)

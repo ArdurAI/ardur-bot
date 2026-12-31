@@ -65,7 +65,10 @@ current login is used and remains editable. An advertised `sshHostKeys` list sel
 SSH and remote engine processes originate on the owner's machine in packaged installations.
 Development and a [server install](self-host.md) use the worker's system clients. The server image
 has an SSH client but no Docker or Podman program and no SSH agent. There, add another computer as
-an **SSH machine** with a private key; for an engine on another computer, connect the desktop app.
+an **SSH machine** with a private key, [as shown below](#add-an-ssh-machine-to-a-server-in-docker);
+for an engine on another computer, connect the desktop app.
+Keys that you add are encrypted and kept in the data folder, in `fleet/`. They are part of a backup of
+that folder and stay when the server is updated.
 No incoming listener or published container port is added. The existing authenticated host bridge uses the `computer.remote.*` operation family.
 Existing Kubernetes connections created before Fleet keep their original transport; add the
 context again to use host transport for a loopback-only kind API.

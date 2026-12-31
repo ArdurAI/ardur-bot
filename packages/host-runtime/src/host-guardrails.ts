@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
+import { FLEET_DATA_DIR_CHILD } from "./fleet/location.js";
 
 /**
  * Host command guardrails.
@@ -45,6 +46,7 @@ export interface HostGuardrailConfig {
  */
 export const GUARDED_DATA_DIR_CHILDREN = [
   "artifacts",
+  FLEET_DATA_DIR_CHILD,
   "home-revisions",
   "homes",
   "pi-sessions",

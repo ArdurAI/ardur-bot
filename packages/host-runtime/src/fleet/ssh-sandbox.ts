@@ -17,7 +17,15 @@ import { engineFailureReason } from "./probe.js";
 import type { FleetProcess } from "./process.js";
 import { remoteArgv, systemFleetProcess } from "./process.js";
 
-export function sshOptions(settings: SshSettings, identityFile?: string) {
+/** The person's own known hosts, and one more file that lasts where the home folder does not. */
+function knownHostsOption(file: string | undefined): string[] {
+  // Quotes and variables would need ssh's own escaping; such a folder keeps ssh's defaults.
+  if (!file || /["$]/.test(file)) return [];
+  const extra = file.split(path.sep).join("/").replaceAll("%", "%%");
+  return ["-o", `UserKnownHostsFile=~/.ssh/known_hosts ~/.ssh/known_hosts2 "${extra}"`];
+}
+
+export function sshOptions(settings: SshSettings, identityFile?: string, knownHosts?: string) {
   const validated = SshSettingsSchema.parse(settings);
   if (validated.authentication === "private-key" && !identityFile)
     throw new Error("Choose an SSH key in Settings.");
@@ -28,6 +36,7 @@ export function sshOptions(settings: SshSettings, identityFile?: string) {
     "BatchMode=yes",
     "-o",
     "StrictHostKeyChecking=yes",
+    ...knownHostsOption(knownHosts),
     "-o",
     "ConnectTimeout=8",
     "-o",
@@ -59,6 +68,7 @@ export class SshSandboxProvider extends LinuxFleetSandbox {
     settings: SshSettings,
     private readonly processes: FleetProcess = systemFleetProcess,
     private readonly privateKey?: () => Promise<string>,
+    private readonly knownHosts?: string,
   ) {
     super();
     this.settings = SshSettingsSchema.parse(settings);
@@ -74,7 +84,10 @@ export class SshSandboxProvider extends LinuxFleetSandbox {
   }
   private async identity() {
     if (this.settings.authentication !== "private-key")
-      return { options: sshOptions(this.settings), cleanup: async () => undefined };
+      return {
+        options: sshOptions(this.settings, undefined, this.knownHosts),
+        cleanup: async () => undefined,
+      };
     if (!this.privateKey) throw new Error("SSH key is unavailable.");
     const directory = await mkdtemp(path.join(tmpdir(), "ardurbot-key-"));
     const file = path.join(directory, "identity");
@@ -87,7 +100,7 @@ export class SshSandboxProvider extends LinuxFleetSandbox {
       throw error;
     }
     return {
-      options: sshOptions(this.settings, file),
+      options: sshOptions(this.settings, file, this.knownHosts),
       secrets: [key],
       cleanup: () => rm(directory, { recursive: true, force: true }),
     };
