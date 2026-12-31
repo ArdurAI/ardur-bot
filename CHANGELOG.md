@@ -281,6 +281,10 @@ request numbers are in brackets.
 - The settings of a bot show the instructions that another bot gave it, and saving them no longer
   undoes a rename made on another device (#611).
 - A button keeps the keyboard focus while its action runs (#612).
+- "Delete" finishes when a bot, group or routine is already gone, for example when the answer of the
+  first try got lost (#613).
+- In the settings of a bot, a field no longer loses a space while an earlier save runs, and a name
+  left empty shows the saved name again (#614).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
