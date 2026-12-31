@@ -150,11 +150,6 @@ export function CreateGroupForm({
           <X />
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="mb-3 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
       <label htmlFor={nameId} className="block text-sm text-muted-foreground">
         <Trans>Name</Trans>
         <Input
@@ -176,6 +171,11 @@ export function CreateGroupForm({
         onChange={setSelected}
         maxHeight="max-h-[308px]"
       />
+      {error ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
         className="mt-5 w-full"
         disabled={submitting || !validSelection(name, selected)}
@@ -242,6 +242,7 @@ export function GroupSettings({
   const [spaceTraffic, setSpaceTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [groupTraffic, setGroupTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [trafficBusy, setTrafficBusy] = useState(false);
+  const [trafficError, setTrafficError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canManageGoal) return;
@@ -254,7 +255,7 @@ export function GroupSettings({
         }
       })
       .catch(() => {
-        if (active) setError(t`Could not load team message controls`);
+        if (active) setTrafficError(t`Could not load team message controls`);
       });
     return () => {
       active = false;
@@ -264,7 +265,7 @@ export function GroupSettings({
   async function setTrafficPaused(policy: BotCommunicationPolicy, paused: boolean) {
     if (trafficBusy) return;
     setTrafficBusy(true);
-    setError(null);
+    setTrafficError(null);
     try {
       await rpc.botComms.setPaused({
         scope: policy.scope,
@@ -273,7 +274,7 @@ export function GroupSettings({
         expectedRevision: policy.revision,
       });
     } catch {
-      setError(t`Could not update team messages`);
+      setTrafficError(t`Could not update team messages`);
     }
     // Read it back after a refusal too: another window may have changed it, and the
     // buttons would otherwise keep sending the old revision.
@@ -285,7 +286,8 @@ export function GroupSettings({
       setSpaceTraffic(space);
       setGroupTraffic(groupPolicy);
     } catch {
-      setError(t`Could not load team message controls`);
+      // What the person tried comes first.
+      setTrafficError((current) => current ?? t`Could not load team message controls`);
     } finally {
       setTrafficBusy(false);
     }
@@ -356,11 +358,6 @@ export function GroupSettings({
 
   return (
     <div>
-      {error ? (
-        <p role="alert" className="mb-3 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
       <label htmlFor={nameId} className="block text-sm text-muted-foreground">
         <Trans>Name</Trans>
         <Input
@@ -443,6 +440,11 @@ export function GroupSettings({
           ))}
         </NativeSelect>
       </label>
+      {error ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
         className="mt-5 w-full"
         disabled={pending || !validSelection(name, selected)}
@@ -456,6 +458,11 @@ export function GroupSettings({
         <Suspense fallback={null}>
           <StartGoalForm groupId={group.id} onStart={onStartGoal} />
         </Suspense>
+      ) : null}
+      {trafficError ? (
+        <p role="alert" className="mt-5 -mb-2 text-[13px] text-destructive">
+          {trafficError}
+        </p>
       ) : null}
       {canManageGoal && spaceTraffic && groupTraffic ? (
         <div className="mt-5 space-y-2" data-testid="peer-traffic-controls">

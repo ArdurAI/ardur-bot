@@ -545,7 +545,7 @@ it.each([
     );
 });
 
-it("reads the pause back after a refusal, so the next click works", async () => {
+it("reads the pause back after a refusal, and says so at the button", async () => {
   let revision = 1;
   comms.getPolicy.mockImplementation(async ({ groupId }: { groupId?: string }) => ({
     scope: groupId ? "group" : "space",
@@ -562,7 +562,10 @@ it("reads the pause back after a refusal, so the next click works", async () => 
     id: "group-1",
     name: "Room",
     coordinatorBotId: null,
-    members: [],
+    members: [
+      { botId: "bot-1", name: "One" },
+      { botId: "bot-2", name: "Two" },
+    ],
     roomPolicy: null,
   } as unknown as Group;
   await act(async () =>
@@ -573,7 +576,7 @@ it("reads the pause back after a refusal, so the next click works", async () => 
         goal={null}
         canManageGoal
         onStartGoal={vi.fn()}
-        onSave={vi.fn()}
+        onSave={vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))}
         onModelPin={vi.fn()}
         modelSettings={null}
         onRemove={vi.fn()}
@@ -591,4 +594,14 @@ it("reads the pause back after a refusal, so the next click works", async () => 
     expectedRevision: 3,
   });
   expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // The panel is long, so each message stands at the button that was pressed.
+  comms.getPolicy.mockRejectedValue(new TypeError("Failed to fetch"));
+  comms.setPaused.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => button("Pause group messages").click());
+  const alert = node.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe("Could not update team messages");
+  expect(alert?.nextElementSibling?.contains(button("Pause group messages"))).toBe(true);
+  await act(async () => button("Save").click());
+  expect(button("Save").previousElementSibling?.textContent).toBe("Could not save group");
 });
