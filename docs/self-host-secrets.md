@@ -104,7 +104,7 @@ later" item.
 - Lost UI password: use SMTP recovery if configured; otherwise operator
   identity recovery is out of band (DB). Prefer not to rotate
   `BETTER_AUTH_SECRET` casually on a live deploy.
-- Lost `.env`: from backup only. Recreating random secrets on a volume that
+- Lost `.env`: from [backup](./self-host.md#backup) only. Recreating random secrets on a volume that
   still holds Postgres data will desynchronize passwords and encryption.
 - Moving hosts: copy `.env` and volumes together; treat `.env` as secret
   material in transit.
