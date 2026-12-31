@@ -24,12 +24,13 @@ afterEach(async () => {
 
 it("keeps the focus while it is off, and does nothing when pressed", async () => {
   const pressed = vi.fn();
+  const submitted = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
   let finish: () => void = () => undefined;
   function Save() {
     const [busy, setBusy] = useState(false);
     finish = () => setBusy(false);
     return (
-      <form onSubmit={(event) => event.preventDefault()}>
+      <form onSubmit={submitted}>
         <Button
           type="submit"
           disabled={busy}
@@ -51,6 +52,17 @@ it("keeps the focus while it is off, and does nothing when pressed", async () =>
   expect(document.activeElement).toBe(button);
   await act(async () => button.click());
   expect(pressed).toHaveBeenCalledOnce();
+  expect(submitted).toHaveBeenCalledOnce();
+
+  // Shortcuts of the app and keys of the browser still work from here.
+  const key = new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true });
+  await act(async () => void button.dispatchEvent(key));
+  expect(key.defaultPrevented).toBe(false);
+
+  // Another window takes the focus: the page still names the button as its place.
+  await act(async () => void button.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(button.disabled).toBe(false);
+  expect(document.activeElement).toBe(button);
 
   await act(async () => finish());
   expect(document.activeElement).toBe(button);

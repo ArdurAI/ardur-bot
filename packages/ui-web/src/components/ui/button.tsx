@@ -44,27 +44,43 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  disabled,
   onFocus,
   onBlur,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   // A button that switches itself off while it works would drop the focus to the page, and a
-  // person who uses the keyboard would lose the place.
+  // person who uses the keyboard would lose the place. So it stays on for the browser until the
+  // focus leaves it, and only a press does nothing.
   const [focused, setFocused] = useState(false);
+  const held = Boolean(disabled) && focused;
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
-      focusableWhenDisabled={focused}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);
       }}
       onBlur={(event) => {
-        setFocused(false);
+        // When another window takes the focus, the button still has the place in this one.
+        if (document.activeElement !== event.currentTarget) setFocused(false);
         onBlur?.(event);
       }}
       {...props}
+      disabled={Boolean(disabled) && !held}
+      {...(held
+        ? {
+            "aria-disabled": true,
+            "data-disabled": "",
+            // Enter and Space arrive as a click. Other keys stay with the app and the browser.
+            onClick: (event) => event.preventDefault(),
+            onMouseDown: undefined,
+            onPointerDown: undefined,
+            onKeyDown: undefined,
+            onKeyUp: undefined,
+          }
+        : {})}
     />
   );
 }
