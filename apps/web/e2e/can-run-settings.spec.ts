@@ -119,7 +119,7 @@ test("can-run-duplicate-refusal", async ({ page }, testInfo) => {
   await page.goto("/app/fixture-bot-0");
   await page.locator('[data-roster-bot-id="fixture-bot-0"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
-  await expect(page.getByTestId("composer-error")).toContainText(sentence);
+  await expect(page.getByTestId("chat-list-error")).toContainText(sentence);
   await captureScreenshot(page, testInfo, "can-run-duplicate-refusal");
 });
 
