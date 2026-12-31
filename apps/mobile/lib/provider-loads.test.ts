@@ -341,3 +341,53 @@ it("says so when the accounts cannot be read, and removes nothing blindly", asyn
   expect(request).toHaveBeenCalledWith("connections/revoke", { connectionId: "tea" });
   expect(button("Uninstall")).toBeUndefined();
 });
+
+it("knows after a failed reading that an account may be missing", async () => {
+  let accounts = 0;
+  let catalogAway = false;
+  const account = {
+    id: "tea",
+    connectorId: "demo",
+    provider: "demo",
+    status: "connected",
+    displayName: "Tea account",
+  };
+  let connected = false;
+  request.mockImplementation(async (path) => {
+    if (path === "connections/catalog") {
+      if (catalogAway) throw new Error("The server is away");
+      return [{ ...connector, connected }];
+    }
+    if (path === "connections/begin") {
+      connected = true;
+      return { connectionId: "tea", authorizationUrl: null };
+    }
+    if (path === "connections/complete") return account;
+    if (path === "connections/revoke") {
+      catalogAway = true;
+      return {};
+    }
+    if (path === "connections/list") {
+      accounts += 1;
+      if (accounts === 2) throw new Error("The server is away");
+      return connected ? [account] : [];
+    }
+    return [];
+  });
+  await act(async () => root.render(createElement(Integrations)));
+  await act(async () => button("Other integrations")!.click());
+  // The app is connected, and only reading the accounts afterwards fails.
+  await act(async () => button("Add")!.click());
+  expect(node.textContent).toContain("Could not load integrations");
+  await act(async () => button("Added")!.click());
+  await act(async () => button("Uninstall")!.click());
+  expect(button("Remove")).toBeDefined();
+  expect(request).not.toHaveBeenCalledWith("connections/revoke", expect.anything());
+
+  // Removed, but the list cannot be read afterwards: that is not a failed removal.
+  await act(async () => button("Uninstall")!.click());
+  expect(request).toHaveBeenCalledWith("connections/revoke", { connectionId: "tea" });
+  expect(button("Uninstall")).toBeUndefined();
+  expect(node.textContent).toContain("Could not load integrations");
+  expect(node.textContent).not.toContain("The server is away");
+});

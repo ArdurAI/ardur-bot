@@ -145,6 +145,7 @@ export default function Integrations() {
     } catch {
       if (revision !== refreshRevision.current) return;
       // What is shown stays; an account that is missing here may still be connected.
+      setConnectionsReady(false);
       setCatalogError(t("Could not load integrations"));
     }
     try {
@@ -309,13 +310,18 @@ export default function Integrations() {
     }
   }
 
+  /** The account is gone by now, so a list that cannot be read is not a failed removal. */
+  async function refreshAfterRemoval() {
+    await refresh().catch(() => setCatalogError(t("Could not load integrations")));
+  }
+
   async function revokeAccount(row: Connection) {
     setPending(row.id);
     setCatalogError(null);
     try {
       await rpc("connections/revoke", { connectionId: row.id });
       setConnections((current) => current.filter((entry) => entry.id !== row.id));
-      await refresh();
+      await refreshAfterRemoval();
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
@@ -367,7 +373,7 @@ export default function Integrations() {
         await rpc("connections/revoke", { connectionId: row.id });
         setConnections((current) => current.filter((entry) => entry.id !== row.id));
       }
-      await refresh();
+      await refreshAfterRemoval();
       closeDetail();
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
