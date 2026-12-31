@@ -10,7 +10,7 @@ const POPUP_FEATURES = "popup,width=560,height=720";
  * Aborting `signal` stops the waiting only: a sign-in that is under way can still finish.
  */
 export async function connectApp(
-  app: { connectorId: string; provider: string; displayName: string },
+  app: Parameters<typeof rpc.connections.begin>[0],
   signal: AbortSignal,
 ): Promise<"connected" | "waiting"> {
   // A browser allows a new window only right after the click, so it opens before the server is

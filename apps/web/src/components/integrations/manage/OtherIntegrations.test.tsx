@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Connection, ConnectionCatalogItem } from "@ardurbot/contracts";
-import { appContract } from "@ardurbot/contracts";
+import { appContract } from "@ardurbot/contracts/rpc";
 import { ORPCError } from "@orpc/client";
 import type { ReactNode } from "react";
 import { act } from "react";
