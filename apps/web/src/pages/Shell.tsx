@@ -513,6 +513,8 @@ export function ShellPage({
   botsRef.current = bots;
   const botOrderEpochRef = useRef(0);
   const pendingBotOrderRef = useRef<string[] | null>(null);
+  // The order the server has, to go back to when a new one could not be saved.
+  const savedBotOrderRef = useRef<string[]>([]);
   const savingBotOrderRef = useRef(false);
   const [botSections, setBotSections] = useState<BotSection[]>([]);
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -2032,12 +2034,20 @@ export function ShellPage({
         pendingBotOrderRef.current = null;
         try {
           await rpc.bots.reorder({ botIds });
+          savedBotOrderRef.current = botIds;
           setChatListError(null);
         } catch (error) {
           // Keep a newer order queued during this failed save; only roll back
           // when nothing else is pending.
           if (pendingBotOrderRef.current === null) {
             chatListFailed(error);
+            // Without a server the list cannot be read again, so go back first.
+            const place = new Map(savedBotOrderRef.current.map((id, index) => [id, index]));
+            setBots((list) =>
+              [...list].sort(
+                (a, b) => (place.get(a.id) ?? place.size) - (place.get(b.id) ?? place.size),
+              ),
+            );
             await refreshBots(false, true).catch(() => undefined);
           }
         }
@@ -2057,6 +2067,7 @@ export function ShellPage({
       const reordered = reorderBotTo(current, sourceId, targetId);
       if (reordered === current) return;
       const next = [...reordered];
+      if (!savingBotOrderRef.current) savedBotOrderRef.current = current.map((bot) => bot.id);
       botOrderEpochRef.current += 1;
       botsRef.current = next;
       setBots(next);

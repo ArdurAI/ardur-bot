@@ -233,6 +233,7 @@ vi.mock("../lib/rpc", () => {
         };
       },
       bots: {
+        reorder: async () => chatListCall("bots.reorder"),
         duplicate: async () => {
           await chatListCall("bots.duplicate");
           return { id: "bot-copy" };
@@ -2291,4 +2292,34 @@ it("stays in the open chat when the copy is not in the list yet", async () => {
   await tick(100);
   expect(field()).toBe("Message Plain");
   expect(chatListError()).toBeUndefined();
+});
+
+it("goes back to the old order when a new one could not be saved", async () => {
+  await renderShell("/app/bot-1");
+  const order = () =>
+    [...host.querySelectorAll("[data-roster-bot-id]")].map((row) =>
+      row.getAttribute("data-roster-bot-id"),
+    );
+  await until(() => order().length > 1);
+  const before = order();
+  const moveUp = () =>
+    act(async () => {
+      host
+        .querySelector(`[data-roster-bot-id="${before[1]}"]`)
+        ?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true }),
+        );
+    });
+  // The server is away: neither the new order nor the list gets through.
+  state.chatListError = new TypeError("Failed to fetch");
+  state.listError = state.chatListError;
+  await moveUp();
+  await until(() => chatListError() !== undefined);
+  expect(chatListError()).toBe("Could not save. Try again.");
+  expect(order()).toEqual(before);
+
+  state.chatListError = undefined;
+  await moveUp();
+  await until(() => chatListError() === undefined);
+  expect(order()).toEqual([before[1], before[0], ...before.slice(2)]);
 });
