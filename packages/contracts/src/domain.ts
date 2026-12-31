@@ -393,6 +393,18 @@ export const CreateBotInput = z.object({
 });
 export type CreateBotInput = z.infer<typeof CreateBotInput>;
 
+/**
+ * The text a person sees and edits as the description of a bot. A bot that another bot made has
+ * instructions only, so they are shown. Longer ones do not fit the field and are left alone.
+ */
+export function editableBotDescription(bot: { description?: string; instructions?: string }) {
+  // Trimmed like every text that is saved, so an untouched field never looks changed.
+  const description = bot.description?.trim();
+  if (description) return description;
+  const instructions = bot.instructions?.trim() ?? "";
+  return instructions.length <= BOT_DESCRIPTION_MAX_LENGTH ? instructions : "";
+}
+
 export function normalizeCreateBotProfile(
   input: Pick<CreateBotInput, "name" | "title" | "description">,
 ) {

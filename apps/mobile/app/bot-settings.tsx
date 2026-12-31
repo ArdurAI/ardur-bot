@@ -4,6 +4,7 @@ import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
+  editableBotDescription,
   normalizeCreateBotProfile,
 } from "@ardurbot/contracts";
 import type { HermesRuntimeConfigV2 } from "@ardurbot/contracts/runtime-config";
@@ -36,6 +37,7 @@ import { useCanRun } from "../lib/use-can-run";
 
 type BotSettingsRecord = MobileBot & {
   description?: string;
+  instructions?: string;
 };
 
 type ModelOption = {
@@ -111,7 +113,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
         setRuntimeExperimental(next.runtimeExperimental ?? false);
         setName(next.name);
         setTitle(next.title);
-        setDescription(next.description ?? "");
+        setDescription(editableBotDescription(next));
         setColor(next.color);
         setComputerMode(next.computerMode);
         setModelKey(
@@ -365,7 +367,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
       } = { botId };
       if (profile.name !== bot.name) input.name = profile.name;
       if (profile.title !== bot.title) input.title = profile.title;
-      if (profile.description !== (bot.description ?? "")) {
+      if (profile.description !== editableBotDescription(bot)) {
         input.description = profile.description;
         // Keep instructions in sync with description (same as web BotSettings).
         input.instructions = profile.instructions;
@@ -421,7 +423,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           setRuntimeExperimental(next.runtimeExperimental ?? false);
           setName(next.name);
           setTitle(next.title);
-          setDescription(next.description ?? "");
+          setDescription(editableBotDescription(next));
           setColor(next.color);
           setComputerMode(next.computerMode);
           setModelKey(
@@ -724,7 +726,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
                   setRuntimeExperimental(next.runtimeExperimental ?? false);
                   setName(next.name);
                   setTitle(next.title);
-                  setDescription(next.description ?? "");
+                  setDescription(editableBotDescription(next));
                   setColor(next.color);
                   setComputerMode(next.computerMode);
                   setModelKey(

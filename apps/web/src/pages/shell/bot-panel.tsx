@@ -16,6 +16,7 @@ import {
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
   computerModeFacts,
+  editableBotDescription,
   errorDataCode,
   ISOLATED_COMPUTER_UNAVAILABLE_CODE,
   NEW_BOT_HOST_UNAVAILABLE_CODE,
@@ -446,7 +447,7 @@ export function BotSettings({
   const ids = useId();
   const [name, setName] = useState(bot.name);
   const [title, setTitle] = useState(bot.title);
-  const [description, setDescription] = useState(bot.description);
+  const [description, setDescription] = useState(editableBotDescription(bot));
   const [color, setColor] = useState(bot.color);
   const [notifyOnFinish, setNotifyOnFinish] = useState(bot.notifyOnFinish ?? true);
   const [computerMode, setComputerMode] = useState(bot.computerMode);
@@ -628,41 +629,50 @@ export function BotSettings({
     setTitle(nextTitle);
     setDescription(nextDescription);
 
-    const profile = {
-      name: nextName || seededBot.name,
-      title: nextTitle,
-      notifyOnFinish: nextNotify,
-    };
+    // Only what changed here is sent, so a rename on another device stays.
     const patch = {
-      ...profile,
-      // A bot that another bot made can have instructions without a description. Only a new
-      // description replaces them.
-      ...(nextDescription !== (seededBot.description ?? "")
+      ...(nextName && nextName !== seededBot.name ? { name: nextName } : {}),
+      ...(nextTitle !== (seededBot.title ?? "") ? { title: nextTitle } : {}),
+      ...(nextNotify !== (seededBot.notifyOnFinish ?? true) ? { notifyOnFinish: nextNotify } : {}),
+      // Only a new description replaces the instructions, which another bot may have written.
+      ...(nextDescription !== editableBotDescription(seededBot)
         ? { description: nextDescription, instructions: nextDescription }
         : {}),
       // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
       ...(nextColor !== seededBot.color ? { color: nextColor } : {}),
     };
+    /** Shows what the server has now, except in a field that was changed again meanwhile. */
+    const followProfile = (saved: Partial<Bot>) => {
+      if (saved.name !== undefined) setName((now) => (now === nextName ? saved.name! : now));
+      if (saved.title !== undefined) setTitle((now) => (now === nextTitle ? saved.title! : now));
+      if (saved.notifyOnFinish !== undefined)
+        setNotifyOnFinish((now) => (now === nextNotify ? saved.notifyOnFinish! : now));
+      if (saved.description !== undefined && saved.instructions !== undefined) {
+        const shown = editableBotDescription({
+          description: saved.description,
+          instructions: saved.instructions,
+        });
+        setDescription((now) => (now === nextDescription ? shown : now));
+      }
+    };
     if (what === "profile") {
-      if (
-        !patch.color &&
-        patch.description === undefined &&
-        profile.name === seededBot.name &&
-        profile.title === (seededBot.title ?? "") &&
-        profile.notifyOnFinish === (seededBot.notifyOnFinish ?? true)
-      ) {
+      if (Object.keys(patch).length === 0) {
         if (!unsaved) setError(null);
         return;
       }
       // "Save" stays enabled meanwhile: pressing it is what leaves the field.
       try {
         setError(null);
-        await onSave(patch);
+        const saved = savedBot(await onSave(patch));
+        followProfile(saved);
         setSeededBot((prev) => ({
           ...prev,
-          ...profile,
-          description: nextDescription,
-          color: nextColor,
+          ...patch,
+          ...(saved.name === undefined ? {} : { name: saved.name }),
+          ...(saved.title === undefined ? {} : { title: saved.title }),
+          ...(saved.description === undefined ? {} : { description: saved.description }),
+          ...(saved.instructions === undefined ? {} : { instructions: saved.instructions }),
+          ...(saved.notifyOnFinish === undefined ? {} : { notifyOnFinish: saved.notifyOnFinish }),
         }));
       } catch (err) {
         setError(errorMessage(err, t`Could not save`));
@@ -673,41 +683,35 @@ export function BotSettings({
     try {
       setSaving(true);
       setError(null);
-      const saved = await onSave({
-        ...patch,
-        computerMode,
-        memoryScope,
-        autoSpeak,
-        voiceId: voiceId || null,
-        runtimeKind,
-        expectedModelPinRevision: draftPinRevision,
-        ...(runtimeKind === "hermes" && runtimeConfig?.version === 2 ? { runtimeConfig } : {}),
-        runtimeExperimental,
-        modelProvider: selected?.provider ?? null,
-        modelId: selected?.modelId ?? null,
-        modelCredentialId: selected
-          ? (selected.credentialId ?? bot.modelCredentialId ?? null)
-          : null,
-        ...(runtimeKind !== "pi" || modelMetaReady
-          ? {
-              thinkingLevel: (isOllama && effectiveEntry?.reasoning === false
-                ? null
-                : thinkingLevel || null) as ThinkingLevel | null,
-            }
-          : {}),
-      });
-      if (
-        saved &&
-        typeof saved === "object" &&
-        "modelPinRevision" in saved &&
-        typeof saved.modelPinRevision === "number"
-      ) {
+      const saved = savedBot(
+        await onSave({
+          ...patch,
+          computerMode,
+          memoryScope,
+          autoSpeak,
+          voiceId: voiceId || null,
+          runtimeKind,
+          expectedModelPinRevision: draftPinRevision,
+          ...(runtimeKind === "hermes" && runtimeConfig?.version === 2 ? { runtimeConfig } : {}),
+          runtimeExperimental,
+          modelProvider: selected?.provider ?? null,
+          modelId: selected?.modelId ?? null,
+          modelCredentialId: selected
+            ? (selected.credentialId ?? bot.modelCredentialId ?? null)
+            : null,
+          ...(runtimeKind !== "pi" || modelMetaReady
+            ? {
+                thinkingLevel: (isOllama && effectiveEntry?.reasoning === false
+                  ? null
+                  : thinkingLevel || null) as ThinkingLevel | null,
+              }
+            : {}),
+        }),
+      );
+      if (typeof saved.modelPinRevision === "number") {
+        followProfile(saved);
         setDraftPinRevision(saved.modelPinRevision);
-        setSeededBot((prev) => ({
-          ...prev,
-          ...(saved as Partial<Bot>),
-          modelPinRevision: saved.modelPinRevision,
-        }));
+        setSeededBot((prev) => ({ ...prev, ...saved }));
       }
     } catch (err) {
       setError(hermesContextMessage(errorMessage(err, t`Could not save`)));
@@ -1124,6 +1128,11 @@ export function BotSettings({
       </div>
     </div>
   );
+}
+
+/** The bot as the server has it after a save, or nothing when the answer has no bot. */
+function savedBot(answer: unknown): Partial<Bot> {
+  return answer && typeof answer === "object" ? (answer as Partial<Bot>) : {};
 }
 
 function catalogLabel(
