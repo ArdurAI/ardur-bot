@@ -141,7 +141,7 @@ export function createWorkspaceFiles(deps: Deps) {
       await assertSavedInsideBotFolder(deps.home, computer.homeKey, root, filePath);
     const entries =
       state.files === "live"
-        ? await onRunningComputer(deps.prisma, computer, () =>
+        ? await onRunningComputer(deps, computer, () =>
             deps.sandbox.listFiles(toComputerRef(computer), filePath, adapterContext),
           )
         : await deps.home.list(computer.homeKey, filePath, adapterContext);
@@ -175,7 +175,7 @@ export function createWorkspaceFiles(deps: Deps) {
     if (!entry) throw new IsolationError();
     let bytes: Uint8Array;
     if (state.files === "live") {
-      bytes = await onRunningComputer(deps.prisma, computer, () =>
+      bytes = await onRunningComputer(deps, computer, () =>
         deps.sandbox.readFile(toComputerRef(computer), filePath, adapterContext, {
           maxBytes: IDE_FILE_BYTES + 1,
           preview: true,
@@ -286,7 +286,7 @@ export function createWorkspaceFiles(deps: Deps) {
         reason: "The file changed. Open it again before saving.",
       };
     if (target.state.files === "live") {
-      await onRunningComputer(deps.prisma, target.computer, () =>
+      await onRunningComputer(deps, target.computer, () =>
         deps.sandbox.writeFile(
           toComputerRef(target.computer),
           { path: target.filePath, content: bytes, executable: current.executable },

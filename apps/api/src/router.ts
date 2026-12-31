@@ -3389,7 +3389,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               data: { updatedAt: new Date() },
             });
             await scheduleComputerSleep(deps, computer.id);
-            entries = await onRunningComputer(deps.prisma, computer, () =>
+            entries = await onRunningComputer(deps, computer, () =>
               deps.sandbox.listFiles(toComputerRef(computer), storedPath, ctx),
             );
           } else {
@@ -3416,7 +3416,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             });
             await scheduleComputerSleep(deps, bot.computer.id);
             const computer = bot.computer;
-            const bytes = await onRunningComputer(deps.prisma, computer, () =>
+            const bytes = await onRunningComputer(deps, computer, () =>
               deps.sandbox.readFile(toComputerRef(computer), storedPath, ctx, {
                 maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
               }),
@@ -3469,7 +3469,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             }
             if (!isSandboxGoneError(error)) throw error;
             // Cleared, the UI offers a boot instead of 500ing.
-            await forgetGoneComputer(deps.prisma, computer, error);
+            await forgetGoneComputer(deps, computer, error);
             return null;
           });
         if (!session?.url) return { url: null };

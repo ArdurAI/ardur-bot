@@ -17,7 +17,7 @@ const actor: Actor = {
   email: "owner@example.test",
   isDeploymentOwner: true,
 };
-function fixture() {
+function fixture(savedHome?: LocalAgentHomeStore) {
   const computer = {
     id: "computer",
     screenGeneration: 2,
@@ -57,9 +57,11 @@ function fixture() {
     readFile: vi.fn(async () => "saved"),
     writeFile: vi.fn(async () => undefined),
   };
-  const files = createWorkspaceFiles({ sandbox, home, prisma: db } as unknown as Parameters<
-    typeof createWorkspaceFiles
-  >[0]);
+  const files = createWorkspaceFiles({
+    sandbox,
+    home: savedHome ?? home,
+    prisma: db,
+  } as unknown as Parameters<typeof createWorkspaceFiles>[0]);
   const input = { botId: "bot", computerId: "computer", generation: 2, path: "" };
   return { computer, db, sandbox, home, files, input };
 }
@@ -93,6 +95,30 @@ describe("bot workspace files", () => {
     expect(listed.context.files).toBe("saved");
     expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
     expect(f.db.computer.updateMany).toHaveBeenCalledOnce();
+  });
+  it("finds the files of a computer that was stopped before its first sleep", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "ardurbot-stopped-"));
+    try {
+      await mkdir(path.join(root, "homes/home/bots/bot"), { recursive: true });
+      await writeFile(path.join(root, "homes/home/bots/bot/notes.md"), "hello");
+      const f = fixture(new LocalAgentHomeStore(root));
+      f.computer.homeRevision = "empty";
+      f.sandbox.listFiles.mockRejectedValue(
+        Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+      );
+      f.db.computer.updateMany.mockImplementation((async ({ data }: { data: object }) => {
+        Object.assign(f.computer, data);
+        return { count: 1 };
+      }) as never);
+
+      const listed = await f.files.list(actor, f.input);
+
+      expect(f.computer.homeRevision).not.toBe("empty");
+      expect(listed.context.files).toBe("saved");
+      expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
   it.each(["docker", "podman"] as const)(
     "uses live and saved workspace files for legacy desktop rows on %s",

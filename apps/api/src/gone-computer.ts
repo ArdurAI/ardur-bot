@@ -1,8 +1,9 @@
-import { isSandboxGoneError } from "@ardurbot/adapters";
+import { isSandboxGoneError, toComputerRef, worksInSavedHome } from "@ardurbot/adapters";
 import { getLogger } from "@ardurbot/logging";
 import type { RouterDeps } from "./router.js";
 
-type GoneComputer = { id: string; providerRef: string | null };
+type Deps = Pick<RouterDeps, "prisma" | "home">;
+type GoneComputer = Parameters<typeof toComputerRef>[0] & { id: string };
 
 /** The computer stopped behind our back; its row says so now and the work can be read again. */
 class ComputerWentAway extends Error {
@@ -16,22 +17,26 @@ class ComputerWentAway extends Error {
  * The computer ended while its row still says running: a restart of the machine, a container that
  * was stopped by hand, or a provider's idle timeout. Clear the dead reference so the next use
  * boots it again. An active control lease stays: expireComputerControl owns that release.
+ * A computer that never slept has no saved revision yet, so its files would look missing.
  */
 export async function forgetGoneComputer(
-  prisma: RouterDeps["prisma"],
+  deps: Deps,
   computer: GoneComputer,
   error: unknown,
 ): Promise<void> {
   getLogger().error(`computer ${computer.id} sandbox ${computer.providerRef} is gone`, error);
-  await prisma.computer.updateMany({
+  const homeRevision = worksInSavedHome(deps.home, toComputerRef(computer))
+    ? await deps.home.revise(computer.homeKey)
+    : undefined;
+  await deps.prisma.computer.updateMany({
     where: { id: computer.id, providerRef: computer.providerRef },
-    data: { state: "stopped", providerRef: null },
+    data: { state: "stopped", providerRef: null, homeRevision },
   });
 }
 
 /** Use a computer that should be running. Pair it with `rereadWhenGone`. */
 export async function onRunningComputer<T>(
-  prisma: RouterDeps["prisma"],
+  deps: Deps,
   computer: GoneComputer,
   use: () => Promise<T>,
 ): Promise<T> {
@@ -39,7 +44,7 @@ export async function onRunningComputer<T>(
     return await use();
   } catch (error) {
     if (!isSandboxGoneError(error)) throw error;
-    await forgetGoneComputer(prisma, computer, error);
+    await forgetGoneComputer(deps, computer, error);
     throw new ComputerWentAway(error);
   }
 }

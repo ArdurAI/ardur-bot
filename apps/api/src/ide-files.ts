@@ -207,7 +207,7 @@ export function createIdeFiles(deps: Deps) {
       const computer = target.computer!;
       entries =
         computer.state === "running" && computer.providerRef
-          ? await onRunningComputer(deps.prisma, computer, () =>
+          ? await onRunningComputer(deps, computer, () =>
               deps.sandbox.listFiles(toComputerRef(computer), target.path, target.context),
             )
           : await deps.home.list(computer.homeKey, target.path, target.context);
@@ -266,7 +266,7 @@ export function createIdeFiles(deps: Deps) {
       const computer = target.computer!;
       bytes =
         computer.state === "running" && computer.providerRef
-          ? await onRunningComputer(deps.prisma, computer, () =>
+          ? await onRunningComputer(deps, computer, () =>
               deps.sandbox.readFile(toComputerRef(computer), target.path, target.context, {
                 maxBytes: IDE_FILE_BYTES + 1,
                 preview: true,
@@ -383,7 +383,7 @@ export function createIdeFiles(deps: Deps) {
     } else {
       const computer = target.computer!;
       if (computer.state === "running" && computer.providerRef) {
-        await onRunningComputer(deps.prisma, computer, () =>
+        await onRunningComputer(deps, computer, () =>
           deps.sandbox.writeFile(
             toComputerRef(computer),
             { path: target.path, content: bytes, executable: current.executable },

@@ -28,6 +28,7 @@ import {
 } from "./computer-idle.js";
 import { acquireComputerExecutionLease, ComputerBusyError } from "./computer-lifecycle.js";
 import { e2bCreateOptions } from "./e2b-sandbox.js";
+import { LocalAgentHomeStore } from "./home.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -271,6 +272,26 @@ describe("sandbox idle", () => {
     expect(harness.computer.state).toBe("suspended");
     expect(harness.home.commit).not.toHaveBeenCalled();
     expect(harness.jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("records the saved home of a stopped computer that works in it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ardurbot-stopped-"));
+    try {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      harness.computer.kind = "docker";
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+      await sleepComputerIfIdle(
+        { ...harness.deps, home: new LocalAgentHomeStore(root) },
+        harness.computer.id,
+      );
+
+      expect(harness.computer.state).toBe("suspended");
+      expect(harness.computer.homeRevision).not.toBe("rev-before");
+      expect(harness.sandbox.exportWorkspace).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {

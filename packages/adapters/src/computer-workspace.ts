@@ -87,6 +87,18 @@ export async function ensureComputerWorkspaceLayout(
   }
 }
 
+/** The computer works in the saved home itself, so saving needs no answer from the computer. */
+export function worksInSavedHome(
+  home: AgentHomeStore,
+  computer: Pick<ComputerRef, "kind" | "providerRef">,
+): home is LocalAgentHomeStore {
+  return (
+    home instanceof LocalAgentHomeStore &&
+    (computer.kind === "docker" ||
+      (computerRunsOnHost(computer) && computer.providerRef.startsWith("host:")))
+  );
+}
+
 export async function checkpointComputerWorkspace(
   home: AgentHomeStore,
   sandbox: SandboxProvider,
@@ -95,14 +107,7 @@ export async function checkpointComputerWorkspace(
   context: AdapterContext,
   portableHost = false,
 ): Promise<string> {
-  if (
-    !portableHost &&
-    (computer.kind === "docker" ||
-      (computerRunsOnHost(computer) && computer.providerRef.startsWith("host:"))) &&
-    home instanceof LocalAgentHomeStore
-  ) {
-    return home.revise(homeKey);
-  }
+  if (!portableHost && worksInSavedHome(home, computer)) return home.revise(homeKey);
   const staging = await mkdtemp(path.join(tmpdir(), "ardurbot-workspace-"));
   try {
     for await (const file of sandbox.exportWorkspace(computer, context)) {

@@ -15,7 +15,7 @@ import { getLogger } from "@ardurbot/logging";
 import { MissingComputerProviderError } from "./computer-connections.js";
 import { expireComputerControl, hasActiveComputerControl } from "./computer-control.js";
 import { toComputerRef } from "./computer-lifecycle.js";
-import { checkpointComputerWorkspace } from "./computer-workspace.js";
+import { checkpointComputerWorkspace, worksInSavedHome } from "./computer-workspace.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
 
 export const DEFAULT_SANDBOX_IDLE_MS = 10 * 60 * 1000;
@@ -417,7 +417,10 @@ async function performIdleSleep(
 
   try {
     // Nothing can be copied out of a stopped computer; its files wait in it for the next start.
-    if (work !== "stopped" && computerSleepWorkspacePolicy(computer) === "checkpoint") {
+    if (
+      computerSleepWorkspacePolicy(computer) === "checkpoint" &&
+      (work !== "stopped" || worksInSavedHome(deps.home, ref))
+    ) {
       try {
         // Long saves must not look abandoned to a new run after the lifecycle TTL.
         // Renew only our stamp, then settle renewal before writing the revision.
