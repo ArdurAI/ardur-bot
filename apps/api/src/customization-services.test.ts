@@ -485,6 +485,54 @@ describe("customization service boundaries", () => {
     expect(f.tables.mcpServer).toHaveLength(0);
     expect(f.tables.secret).toHaveLength(0);
   });
+  it("hides only the private settings of an extension", async () => {
+    const f = await fixture();
+    const input = ManagedServerInputSchema.parse({
+      managedId: "fixture",
+      managedBy: "extension",
+      name: "Fixture",
+      description: "",
+      placement: "worker",
+      command: "node",
+      args: ["server.js"],
+      env: {
+        MINUTES: "4",
+        WORD: "private-value",
+        GREETING: "",
+        SERVICE_TOKEN: "undeclared-token",
+        DB_PASS: "undeclared-pass",
+        STORE: "postgres://tea:undeclared-address@db/tea",
+        DEBUG: "private-value",
+      },
+      secretValues: ["private-value", ""],
+      cwd: "/fixture",
+    });
+    const secrets = () => {
+      const row = f.tables.mcpServer![0]!;
+      const stored = f.tables.secret!.find((entry) => entry.id === row.secretId)!;
+      return oauthMaterialSecrets(
+        JSON.parse(f.deps.secrets.load(String(stored.ciphertext), String(stored.id))),
+      );
+    };
+    const first = await f.mcp.register(actor, input);
+    expect(redactMcpText("Oolong needs 4 minutes", secrets())).toBe("Oolong needs 4 minutes");
+    for (const hidden of [
+      "private-value",
+      "undeclared-token",
+      "undeclared-pass",
+      "undeclared-address",
+    ])
+      expect(redactMcpText(JSON.stringify(input.env), secrets())).not.toContain(hidden);
+    expect(await f.mcp.register(actor, input)).toEqual(first);
+
+    // The private greeting was empty at first. Once it has a value, it is hidden.
+    await f.mcp.register(actor, {
+      ...input,
+      env: { ...input.env, MINUTES: "5", GREETING: "Bearer later-value" },
+      secretValues: ["private-value", "later-value"],
+    });
+    expect(redactMcpText("5 minutes, later-value", secrets())).toBe("5 minutes, [redacted]");
+  });
   it("keeps a managed server's owner classification when its registration refreshes", async () => {
     const f = await fixture();
     const input = ManagedServerInputSchema.parse({

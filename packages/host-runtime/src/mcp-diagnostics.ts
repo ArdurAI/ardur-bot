@@ -52,6 +52,18 @@ function normalizeMcpText(text: string): string {
   return createMcpTextNormalizer()(text);
 }
 
+/** The same short names at the end of a variable (DB_PASS). */
+const shortSensitiveVariable = /(?:^|_)(?:pass|auth|bearer|pat|pin)$/i;
+
+/** Whether a variable looks like a credential by its name or by a password inside an address. */
+export function looksLikeCredentialVariable(name: string, value: string): boolean {
+  return (
+    sensitiveFlag.test(name) ||
+    shortSensitiveVariable.test(name) ||
+    argumentSecrets([value]).length > 0
+  );
+}
+
 export function environmentSecrets(env: NodeJS.ProcessEnv): string[] {
   return Object.entries(env).flatMap(([key, value]) =>
     sensitiveFlag.test(key) && value ? [value] : [],

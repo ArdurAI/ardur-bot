@@ -1,6 +1,9 @@
 import type { McpCredentialFlags, McpServerConfigInput } from "@ardurbot/contracts";
 import { mcpCredentialFlagsForEntries } from "@ardurbot/contracts";
-import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
+import {
+  looksLikeCredentialVariable,
+  redactMcpArguments,
+} from "@ardurbot/host-runtime/mcp-diagnostics";
 
 /** Shape of the encrypted MCP credential blob. `oauth` holds SDK OAuth state
  * (tokens, client registration, PKCE verifier) managed by McpOAuthBroker. */
@@ -14,6 +17,8 @@ export type McpSecretMaterial = {
   env?: Record<string, string>;
   headers?: Record<string, string>;
   credentialFlags?: McpCredentialFlags;
+  /** Variables that are plain because the extension says so, not because the owner chose it. */
+  declaredPlain?: string[];
   oauth?: Record<string, unknown>;
 };
 
@@ -29,6 +34,32 @@ export function independentMcpRedactions(material: {
     ...Object.values(material.headers ?? {}),
   ]);
   return (material.redactions ?? []).filter((value) => !namedValues.has(value));
+}
+
+/** An extension names its private settings, so its other variables are plain: a number of minutes
+ * must not black out that digit in every answer. A variable that looks like a credential stays
+ * private, and one that receives a private value later becomes private again. The owner's own
+ * choice for a known variable stays. */
+export function managedMcpCredentials(
+  previous: McpSecretMaterial,
+  next: {
+    managedBy: "extension" | "plugin";
+    env: Record<string, string>;
+    secretValues: string[];
+  },
+): Pick<McpSecretMaterial, "credentialFlags" | "declaredPlain"> {
+  const credentialFlags = mcpCredentialFlagsForEntries(previous, { env: next.env });
+  const declaredPlain: string[] = [];
+  for (const [name, value] of Object.entries(next.env)) {
+    const known = Object.hasOwn(previous.env ?? {}, name);
+    const declared = previous.declaredPlain?.includes(name) ?? false;
+    const holdsSecret = next.secretValues.some((secret) => secret && value.includes(secret));
+    if (holdsSecret && (!known || declared)) credentialFlags.env[name] = true;
+    else if (!known && next.managedBy === "extension")
+      credentialFlags.env[name] = looksLikeCredentialVariable(name, value);
+    if (credentialFlags.env[name] === false && (!known || declared)) declaredPlain.push(name);
+  }
+  return { credentialFlags, ...(declaredPlain.length ? { declaredPlain } : {}) };
 }
 
 export type McpMaterialUpdate =
