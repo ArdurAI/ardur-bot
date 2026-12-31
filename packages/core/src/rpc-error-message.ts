@@ -27,3 +27,15 @@ export function rpcErrorMessage(
     ? fallback
     : error.message;
 }
+
+/**
+ * Waits for a deletion. "Not found" counts as done: the first answer may have been lost, or
+ * another device was faster, and trying again would fail for ever.
+ */
+export async function deletedOrGone(deletion: Promise<unknown>): Promise<void> {
+  try {
+    await deletion;
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "NOT_FOUND")) throw error;
+  }
+}

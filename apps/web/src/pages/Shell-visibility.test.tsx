@@ -1897,6 +1897,36 @@ it("asks before it deletes a group from its settings", async () => {
   expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
 });
 
+it("finishes a deletion whose answer was lost when it is tried again", async () => {
+  addGroupConversation();
+  const remove = vi
+    .spyOn(rpc.groups, "remove")
+    .mockImplementationOnce(async () => {
+      state.groups = [];
+      throw new TypeError("Failed to fetch");
+    })
+    .mockRejectedValueOnce(new ORPCError("NOT_FOUND"));
+  try {
+    await renderShell("/app/g/group-1");
+    click(host.querySelector('[data-testid="bot-settings-trigger"]'));
+    await until(() => pane()?.getAttribute("data-panel") === "group-settings");
+    const button = (root: ParentNode | null | undefined, label: string) =>
+      [...(root?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label) ??
+      null;
+    const dialog = () => document.querySelector('[role="alertdialog"]');
+    click(button(pane(), "Delete group"));
+    await until(() => dialog() !== null);
+    click(button(dialog(), "Delete"));
+    await until(() => dialog()?.textContent?.includes("Could not delete group") === true);
+    click(button(dialog(), "Delete"));
+    await until(() => dialog() === null && !groupRow());
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
+  } finally {
+    remove.mockRestore();
+  }
+});
+
 it("keeps the full bot name while the long model label truncates first", async () => {
   const original = state.bots;
   state.bots = [

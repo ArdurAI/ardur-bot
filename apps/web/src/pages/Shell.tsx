@@ -50,6 +50,7 @@ import {
   composerSkills,
   coordinationBlock,
   cronFromPreset,
+  deletedOrGone,
   groupBotsForSidebar,
   inferAttachmentMimeType,
   isActive,
@@ -5084,7 +5085,7 @@ export function ShellPage({
               bot={deleteTarget}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={async (deleteMemories) => {
-                await rpc.bots.remove({ botId: deleteTarget.id, deleteMemories });
+                await deletedOrGone(rpc.bots.remove({ botId: deleteTarget.id, deleteMemories }));
                 setDeleteTarget(null);
                 setPanel(null);
                 await refreshBots(true);
@@ -5100,7 +5101,7 @@ export function ShellPage({
               noun="group"
               onCancel={() => setDeleteGroupTarget(null)}
               onConfirm={async () => {
-                await rpc.groups.remove({ groupId: deleteGroupTarget.id });
+                await deletedOrGone(rpc.groups.remove({ groupId: deleteGroupTarget.id }));
                 const remainingGroups = groups.filter((group) => group.id !== deleteGroupTarget.id);
                 setGroups(remainingGroups);
                 setDeleteGroupTarget(null);
@@ -5325,7 +5326,7 @@ export function ShellPage({
               onCancel={() => setDeleteRoutineTarget(null)}
               onConfirm={async () => {
                 const target = deleteRoutineTarget;
-                await rpc.routines.remove({ routineId: target.id });
+                await deletedOrGone(rpc.routines.remove({ routineId: target.id }));
                 setDeleteRoutineTarget(null);
                 setEditingRoutine((current) => (current?.id === target.id ? null : current));
                 if (activeBotId.current !== target.botId) return;
