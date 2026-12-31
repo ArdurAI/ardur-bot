@@ -4418,7 +4418,7 @@ export function ShellPage({
               className={
                 panel === "computer"
                   ? "flex h-full min-h-0 w-full flex-col overflow-hidden px-3 py-3"
-                  : "rk-scroll h-full min-w-0 w-full overflow-y-auto px-5 py-[17px]"
+                  : "rk-scroll h-full min-w-0 w-full overflow-y-auto px-5 py-[17px] has-[[data-save-bar]]:scroll-pb-24"
               }
             >
               {hasSharedPanelHeader(panel) && panel !== "computer" ? (
@@ -4693,14 +4693,18 @@ export function ShellPage({
                     }
                     onSkillsChange={setAgentSkills}
                     onSave={async ({ computerMode, ...patch }) => {
-                      if (computerMode !== active.computerMode) {
+                      if (computerMode && computerMode !== active.computerMode) {
                         await rpc.bots.setComputer({
                           botId: active.id,
                           mode: computerMode,
                         });
                       }
                       const updated = await rpc.bots.update({ botId: active.id, ...patch });
-                      await refreshBots();
+                      setBots((current) =>
+                        current.map((bot) => (bot.id === updated.id ? updated : bot)),
+                      );
+                      // It is saved, also when the list cannot be read again.
+                      await refreshBots().catch(() => undefined);
                       return updated;
                     }}
                     onExport={async () => {

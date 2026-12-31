@@ -339,6 +339,14 @@ export function CreateBotForm({
   );
 }
 
+type Profile = {
+  name?: string;
+  title?: string;
+  description?: string;
+  color?: string;
+  notifyOnFinish?: boolean;
+};
+
 export function BotSettings({
   bot,
   modelFocusRequest = 0,
@@ -369,7 +377,7 @@ export function BotSettings({
     instructions?: string;
     color?: string;
     notifyOnFinish?: boolean;
-    computerMode: ComputerMode;
+    computerMode?: ComputerMode;
     memoryScope?: "isolated" | "shared" | null;
     autoSpeak?: boolean;
     voiceId?: string | null;
@@ -461,37 +469,30 @@ export function BotSettings({
   const [seededBot, setSeededBot] = useState(bot);
   const [draftPinRevision, setDraftPinRevision] = useState(bot.modelPinRevision ?? 0);
 
+  const runtimeMatches = (saved: Bot) =>
+    runtimeKind === (saved.runtimeKind ?? "pi") &&
+    JSON.stringify(runtimeConfig) === JSON.stringify(saved.runtimeConfig ?? null) &&
+    runtimeExperimental === (saved.runtimeExperimental ?? false) &&
+    modelKey ===
+      (saved.modelProvider && saved.modelId
+        ? modelOptionKey(saved.modelProvider, saved.modelId, saved.modelCredentialId)
+        : "") &&
+    thinkingLevel === (saved.thinkingLevel ?? "");
+  const draftMatches = (saved: Bot) =>
+    runtimeMatches(saved) && title === (saved.title ?? "") && name === (saved.name ?? "");
+  /** Choices that wait for Save. The other fields save themselves. */
+  const unsaved = !(
+    runtimeMatches(seededBot) &&
+    computerMode === seededBot.computerMode &&
+    (memoryScope ?? null) === (seededBot.memoryScope ?? null) &&
+    autoSpeak === seededBot.autoSpeak &&
+    voiceId === (seededBot.voiceId ?? "")
+  );
+
   useEffect(() => {
     const currentRev = bot.modelPinRevision ?? 0;
     if (currentRev > draftPinRevision) {
-      const isClean =
-        runtimeKind === (seededBot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(seededBot.runtimeConfig ?? null) &&
-        runtimeExperimental === (seededBot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (seededBot.modelProvider && seededBot.modelId
-            ? modelOptionKey(
-                seededBot.modelProvider,
-                seededBot.modelId,
-                seededBot.modelCredentialId,
-              )
-            : "") &&
-        thinkingLevel === (seededBot.thinkingLevel ?? "") &&
-        title === (seededBot.title ?? "") &&
-        name === (seededBot.name ?? "");
-      const draftMatchesIncoming =
-        runtimeKind === (bot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(bot.runtimeConfig ?? null) &&
-        runtimeExperimental === (bot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (bot.modelProvider && bot.modelId
-            ? modelOptionKey(bot.modelProvider, bot.modelId, bot.modelCredentialId)
-            : "") &&
-        thinkingLevel === (bot.thinkingLevel ?? "") &&
-        title === (bot.title ?? "") &&
-        name === (bot.name ?? "");
-
-      if (isClean || draftMatchesIncoming) {
+      if (draftMatches(seededBot) || draftMatches(bot)) {
         setRuntimeKind(bot.runtimeKind ?? "pi");
         setRuntimeConfig(bot.runtimeConfig ?? null);
         setRuntimeExperimental(bot.runtimeExperimental ?? false);
@@ -502,7 +503,18 @@ export function BotSettings({
         );
         setThinkingLevel(bot.thinkingLevel ?? "");
         setDraftPinRevision(currentRev);
-        setSeededBot(bot);
+        // Only the fields above follow the newer bot.
+        setSeededBot((prev) => ({
+          ...prev,
+          runtimeKind: bot.runtimeKind,
+          runtimeConfig: bot.runtimeConfig,
+          runtimeExperimental: bot.runtimeExperimental,
+          modelProvider: bot.modelProvider,
+          modelId: bot.modelId,
+          modelCredentialId: bot.modelCredentialId,
+          thinkingLevel: bot.thinkingLevel,
+          modelPinRevision: currentRev,
+        }));
       }
     }
   }, [
@@ -526,15 +538,9 @@ export function BotSettings({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const saveQueueRef = useRef(Promise.resolve());
-  const executeSaveRef = useRef<
-    (patchOverrides?: {
-      name?: string;
-      title?: string;
-      description?: string;
-      color?: string;
-      notifyOnFinish?: boolean;
-    }) => Promise<void>
-  >(async () => undefined);
+  const executeSaveRef = useRef<(what: "profile" | "all", overrides?: Profile) => Promise<void>>(
+    async () => undefined,
+  );
   useEffect(() => {
     let cancelled = false;
     void rpc.voice
@@ -602,14 +608,12 @@ export function BotSettings({
       ? hermesConnectionRefusal(selectedModel?.provider, effectiveCredential)
       : undefined;
 
-  async function executeSave(patchOverrides?: {
-    name?: string;
-    title?: string;
-    description?: string;
-    color?: string;
-    notifyOnFinish?: boolean;
-  }) {
-    if (activeValidationError || canRun.pending) return;
+  /**
+   * The profile saves itself, and only itself: the other choices wait for Save, which also needs a
+   * model that can run.
+   */
+  async function executeSave(what: "profile" | "all", patchOverrides?: Profile) {
+    if (what === "all" && (activeValidationError || canRun.pending)) return;
     const selected = modelKey ? parseModelOptionKey(modelKey) : null;
     const nextName = (patchOverrides?.name !== undefined ? patchOverrides.name : name).trim();
     const nextTitle = (patchOverrides?.title !== undefined ? patchOverrides.title : title).trim();
@@ -624,17 +628,53 @@ export function BotSettings({
     setTitle(nextTitle);
     setDescription(nextDescription);
 
+    const profile = {
+      name: nextName || seededBot.name,
+      title: nextTitle,
+      notifyOnFinish: nextNotify,
+    };
+    const patch = {
+      ...profile,
+      // A bot that another bot made can have instructions without a description. Only a new
+      // description replaces them.
+      ...(nextDescription !== (seededBot.description ?? "")
+        ? { description: nextDescription, instructions: nextDescription }
+        : {}),
+      // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
+      ...(nextColor !== seededBot.color ? { color: nextColor } : {}),
+    };
+    if (what === "profile") {
+      if (
+        !patch.color &&
+        patch.description === undefined &&
+        profile.name === seededBot.name &&
+        profile.title === (seededBot.title ?? "") &&
+        profile.notifyOnFinish === (seededBot.notifyOnFinish ?? true)
+      ) {
+        if (!unsaved) setError(null);
+        return;
+      }
+      // "Save" stays enabled meanwhile: pressing it is what leaves the field.
+      try {
+        setError(null);
+        await onSave(patch);
+        setSeededBot((prev) => ({
+          ...prev,
+          ...profile,
+          description: nextDescription,
+          color: nextColor,
+        }));
+      } catch (err) {
+        setError(errorMessage(err, t`Could not save`));
+      }
+      return;
+    }
+
     try {
       setSaving(true);
       setError(null);
       const saved = await onSave({
-        name: nextName || bot.name,
-        title: nextTitle,
-        description: nextDescription,
-        instructions: nextDescription,
-        // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
-        ...(nextColor !== bot.color ? { color: nextColor } : {}),
-        notifyOnFinish: nextNotify,
+        ...patch,
         computerMode,
         memoryScope,
         autoSpeak,
@@ -677,19 +717,13 @@ export function BotSettings({
   }
   executeSaveRef.current = executeSave;
 
-  function enqueueSave(patchOverrides?: {
-    name?: string;
-    title?: string;
-    description?: string;
-    color?: string;
-    notifyOnFinish?: boolean;
-  }) {
-    // Serialize full-object auto-saves so an older in-flight request cannot
+  function enqueueSave(what: "profile" | "all", patchOverrides?: Profile) {
+    // Serialize saves so an older in-flight request cannot
     // finish after a newer one and clobber fields. Always call through a ref so
     // queued work reads the latest field values, not a stale render closure.
     saveQueueRef.current = saveQueueRef.current
       .catch(() => undefined)
-      .then(() => executeSaveRef.current(patchOverrides));
+      .then(() => executeSaveRef.current(what, patchOverrides));
     return saveQueueRef.current;
   }
 
@@ -704,7 +738,7 @@ export function BotSettings({
           size={76}
           onChange={(newColor) => {
             setColor(newColor);
-            void enqueueSave({ color: newColor });
+            void enqueueSave("profile", { color: newColor });
           }}
         />
       </div>
@@ -717,7 +751,7 @@ export function BotSettings({
               value={name}
               maxLength={BOT_NAME_MAX_LENGTH}
               onChange={(e) => setName(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={() => void enqueueSave("profile")}
               className="mt-1.5"
             />
           </label>
@@ -728,7 +762,7 @@ export function BotSettings({
               value={title}
               maxLength={BOT_TITLE_MAX_LENGTH}
               onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={() => void enqueueSave("profile")}
               placeholder={t`e.g. Support agent, Presales, Timesheets bot`}
               className="mt-1.5"
             />
@@ -743,7 +777,7 @@ export function BotSettings({
               value={description}
               maxLength={BOT_DESCRIPTION_MAX_LENGTH}
               onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => void enqueueSave()}
+              onBlur={() => void enqueueSave("profile")}
               rows={3}
               className="mt-1.5"
             />
@@ -921,7 +955,7 @@ export function BotSettings({
             aria-labelledby={`${ids}-notify-finish-label`}
             onCheckedChange={(checked) => {
               setNotifyOnFinish(checked);
-              void enqueueSave({ notifyOnFinish: checked });
+              void enqueueSave("profile", { notifyOnFinish: checked });
             }}
           />
         </div>
@@ -1020,31 +1054,39 @@ export function BotSettings({
           </SettingsGroup>
         </div>
       </details>
-      {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {needsConnection ? (
-        <p className="mt-2 text-[12px] text-muted-foreground">
-          <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
-        </p>
-      ) : null}
-      <div className="mt-5 flex flex-col items-start gap-3">
-        {canRun.error ? (
-          <Button variant="ghost" size="sm" onClick={canRun.recheck}>
-            <Trans>Check again</Trans>
-          </Button>
+      {/* The panel is long: what is not saved yet, and why, stays in view. */}
+      <div
+        data-save-bar={unsaved || error ? "" : undefined}
+        className={`flex flex-col items-start gap-3 ${
+          unsaved || error
+            ? "sticky -bottom-[17px] z-10 -mx-5 border-t border-border bg-background px-5 py-3"
+            : "mt-5"
+        }`}
+      >
+        {error ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {needsConnection ? (
+          <p className="text-[12px] text-muted-foreground">
+            <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
+          </p>
         ) : null}
         {activeValidationError ? (
           <p role="alert" className="text-sm text-destructive">
             {activeValidationError}
           </p>
         ) : null}
+        {canRun.error ? (
+          <Button variant="ghost" size="sm" className="-ms-2.5" onClick={canRun.recheck}>
+            <Trans>Check again</Trans>
+          </Button>
+        ) : null}
         <Button
           disabled={saving || canRun.pending || Boolean(activeValidationError)}
           onClick={() => {
-            void enqueueSave({
+            void enqueueSave("all", {
               name,
               title,
               description,
@@ -1055,7 +1097,17 @@ export function BotSettings({
         >
           <Trans>Save</Trans>
         </Button>
-        <Button variant="ghost" size="sm" className="-ms-2.5" onClick={() => void onExport()}>
+      </div>
+      <div className="mt-3 flex flex-col items-start gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2.5"
+          onClick={() => {
+            setError(null);
+            onExport().catch(() => setError(t`Could not export data. Try again.`));
+          }}
+        >
           <Trans>Export</Trans>
         </Button>
         <Button

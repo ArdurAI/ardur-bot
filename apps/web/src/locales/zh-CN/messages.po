@@ -3003,6 +3003,7 @@ msgid "Could not download {name}. Try again."
 msgstr "无法下载 {name}。请重试。"
 
 #: src/pages/settings/PrivacySettings.tsx
+#: src/pages/shell/bot-panel.tsx
 msgid "Could not export data. Try again."
 msgstr ""
 

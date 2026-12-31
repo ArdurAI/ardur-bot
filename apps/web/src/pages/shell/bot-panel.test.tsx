@@ -210,7 +210,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const onSave = vi.fn(async (): Promise<{ modelPinRevision?: number } | undefined> => undefined);
+const onSave = vi.fn(
+  async (): Promise<{ modelPinRevision?: number } | Bot | undefined> => undefined,
+);
 function settings(
   overrides: Partial<Bot> = {},
   modelFocusRequest = 0,
@@ -2235,4 +2237,91 @@ it("new-bot Create uses the inherited Ollama choice checked by the creation endp
   await act(async () => button.click());
   expect(create).toHaveBeenCalledOnce();
   expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+describe("what is not saved yet", () => {
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  /** The part of the panel that stays in view, if there is one. */
+  const inView = () => container.querySelector(".sticky")?.textContent ?? null;
+  const speak = () => container.querySelector<HTMLInputElement>('input[id$="-auto-speak"]')!;
+  const rename = async (value: string) => {
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, value);
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  };
+
+  it("keeps Save in view while a choice waits for it", async () => {
+    await act(async () => root.render(settings()));
+    expect(inView()).toBeNull();
+    await act(async () => speak().click());
+    expect(inView()).toBe("Save");
+    await act(async () => speak().click());
+    expect(inView()).toBeNull();
+    await act(async () => speak().click());
+    onSave.mockResolvedValueOnce({ ...bot, autoSpeak: true, modelPinRevision: 0 });
+    await save();
+    expect(speak().checked).toBe(true);
+    expect(inView()).toBeNull();
+    // The list still has the bot from before that save, and the old choice needs saving again.
+    await act(async () => speak().click());
+    expect(inView()).toBe("Save");
+  });
+
+  it("keeps the reason in view when a name could not be saved", async () => {
+    await act(async () => root.render(settings()));
+    onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await rename("Tea");
+    expect(inView()).toBe("Could not saveSave");
+    await save();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Tea" }));
+    expect(inView()).toBeNull();
+  });
+
+  it("saves a changed name alone, also while the model is being checked", async () => {
+    api.validatePin.mockReturnValue(new Promise(() => undefined));
+    await act(async () => root.render(settings()));
+    await act(async () => speak().click());
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+    const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
+    // Without the description, which would replace the instructions of a bot made by another bot.
+    expect(Object.keys(patch).sort()).toEqual(["name", "notifyOnFinish", "title"]);
+    expect(patch.name).toBe("Tea");
+    // The other choice still waits for Save.
+    expect(inView()).toContain("Save");
+    // Passing through the field again has nothing to save.
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("takes the message away when the name is changed back", async () => {
+    await act(async () => root.render(settings()));
+    onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await rename("Tea");
+    expect(inView()).toContain("Could not save");
+    await rename(bot.name);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(inView()).toBeNull();
+  });
+
+  it("says so when an export fails", async () => {
+    await act(async () =>
+      root.render(
+        <BotSettings
+          bot={bot}
+          memoryProviderConfigured={false}
+          onSkillsChange={() => undefined}
+          onSave={onSave}
+          onExport={() => Promise.reject(new TypeError("Failed to fetch"))}
+          onClear={() => undefined}
+        />,
+      ),
+    );
+    await act(async () => button("Export").click());
+    expect(inView()).toContain("Could not export data. Try again.");
+  });
 });
