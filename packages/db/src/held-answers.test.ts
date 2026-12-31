@@ -61,6 +61,7 @@ it("names the place where other people read an answer", async () => {
     provider: "sendblue",
     channelId: "ch-1",
     fromAddress: "+15551111111",
+    fromLabel: "Mia",
     text: "Hi",
     hop: 0,
   };
