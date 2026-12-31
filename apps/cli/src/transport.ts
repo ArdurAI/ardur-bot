@@ -7,9 +7,24 @@ export class CliError extends Error {
   constructor(
     message: string,
     readonly exitCode: 1 | 2 | 3 = 1,
+    /** The home's answer, when it refused a request. */
+    readonly status?: number,
   ) {
     super(message);
   }
+}
+/** Our own sentence for a refusal: text from the home is never shown. */
+function refusal(path: string, status: number, message: unknown): string {
+  const says = (start: string) => typeof message === "string" && message.startsWith(start);
+  if (says("This device")) return "This device is unavailable; pair it again at home.";
+  if (status === 401 || status === 403) {
+    if (path === "/device/pair")
+      return "This pairing code has expired or was used before. Copy a new one from Settings, Devices.";
+    if (says("This record")) return "Not found, or not sent from this device.";
+    return "This action is unavailable from this device.";
+  }
+  if (status === 429) return "Home is busy; wait a moment, then try again.";
+  return "Home could not finish this request; try again.";
 }
 export const HOME_CHANGED = "This home's identity changed; pair this device again.";
 export const HOME_UNREACHABLE = "Home unreachable — check that Ardur is running";
@@ -61,13 +76,10 @@ export const pinnedPost: Transport = (url, fingerprint, body, signal) =>
             const status = res.statusCode ?? 500;
             if (status < 200 || status >= 300) {
               // Do not echo arbitrary remote error data or redirects.
-              const message =
-                typeof result.message === "string" && result.message.startsWith("This device")
-                  ? "This device is unavailable; pair it again at home."
-                  : status === 401 || status === 403
-                    ? "This action is unavailable from this device."
-                    : "Home could not finish this request; try again.";
-              return reject(new CliError(message, status === 401 || status === 403 ? 2 : 1));
+              const message = refusal(target.pathname, status, result.message);
+              return reject(
+                new CliError(message, status === 401 || status === 403 ? 2 : 1, status),
+              );
             }
             resolve(result);
           } catch {

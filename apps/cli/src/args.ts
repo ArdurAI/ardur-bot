@@ -37,8 +37,8 @@ export const USAGE = [
   "ardur --version",
   "ardur pair <pairing-code> [--json]",
   "ardur bots [--json]",
-  'ardur send [<bot>] "<text>" [--wait] [--json]',
-  "ardur send [<bot>] --file <path> [--wait] [--json]",
+  'ardur send [<bot>] "<text>" [--request-id <id>] [--wait] [--timeout 180s] [--json]',
+  "ardur send [<bot>] --file <path> [--request-id <id>] [--wait] [--timeout 180s] [--json]",
   'ardur test bot <name-or-id> --prompt "<text>" --expect-contains "<text>" [--timeout 180s] [--transcript <file>] [--json]',
   "ardur stop <taskId> [--json]",
   "ardur status [--json]",
@@ -46,7 +46,6 @@ export const USAGE = [
   "ardur runs show <run-id> [--json]",
   "ardur tasks show <task-id> [--json]",
   "ardur wait --run <run-id> [--timeout 180s] [--json]",
-  "ardur send [<bot>] <text> [--request-id <id>] [--wait] [--timeout 180s] [--json]",
 ].join("\n");
 const usage = () => {
   throw new CliError(USAGE, 3);
