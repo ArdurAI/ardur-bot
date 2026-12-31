@@ -20,6 +20,7 @@ import { rpc } from "../lib/api";
 import { computerUpdates } from "../lib/computer-updates";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { useServerOwner } from "../lib/server-owner";
 
 type Connection = { id: string; name: string; settings: ComputerConnectionSettings };
 export function RuntimeBoundary({ kind, locationName }: { kind: string; locationName?: string }) {
@@ -100,6 +101,7 @@ export function BotRuntimeSettings({
   const [revision, setRevision] = useState(0);
   const [releasing, setReleasing] = useState(false);
   const [releaseError, setReleaseError] = useState(false);
+  const owner = useServerOwner();
   useEffect(() => {
     let active = true;
     setData((current) => (current?.status.botId === botId ? current : null));
@@ -135,12 +137,20 @@ export function BotRuntimeSettings({
         connectionSettings: data.connections.find((entry) => entry.id === data.status.connectionId)
           ?.settings,
       }) ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => Alert.alert(t("Move to This computer"), t("Change location on desktop."))}
-        >
-          <Text style={{ color: tokens.foreground }}>{t("Move to This computer")}</Text>
-        </Pressable>
+        owner ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              Alert.alert(t("Move to This computer"), t("Change location on desktop."))
+            }
+          >
+            <Text style={{ color: tokens.foreground }}>{t("Move to This computer")}</Text>
+          </Pressable>
+        ) : (
+          <Text style={{ color: tokens.mutedForeground }}>
+            {t("Only the owner of this server can use its own computer. Choose another runtime.")}
+          </Text>
+        )
       ) : null}
       <Text style={{ color: tokens.foreground, fontWeight: "600" }}>
         {t("Where this bot runs")}
@@ -210,12 +220,14 @@ export function BotRuntimeSettings({
           </Pressable>
         </>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => Alert.alert(t("Change location"), t("Change location on desktop."))}
-      >
-        <Text style={{ color: tokens.foreground }}>{t("Change location")}</Text>
-      </Pressable>
+      {owner ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => Alert.alert(t("Change location"), t("Change location on desktop."))}
+        >
+          <Text style={{ color: tokens.foreground }}>{t("Change location")}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

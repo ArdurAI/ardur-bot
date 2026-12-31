@@ -14,6 +14,7 @@ import type { McpOauthWait } from "../../../lib/mcp-connect";
 import { MCP_OAUTH_CHANNEL } from "../../../lib/mcp-oauth-channel";
 import { mcpFailureSentence, mcpOutcomeSentence, mcpSignIn } from "../../../lib/mcp-sign-in";
 import { rpc } from "../../../lib/rpc";
+import { useServerOwner } from "../../../lib/server-owner";
 import type { CatalogTab } from "../../../pages/customize/CustomizeControls";
 import { CustomizeToolbar } from "../../../pages/customize/CustomizeControls";
 import { connectorRows } from "../../../pages/customize/connector-rows";
@@ -34,6 +35,7 @@ export function IntegrationCards({
   onOpenMcp?(serverId: string): void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const [tab, setTab] = useState<CatalogTab>("catalog");
   const [query, setQuery] = useState("");
   const [finding, setFinding] = useState(false);
@@ -484,9 +486,17 @@ export function IntegrationCards({
               onClick={() => setSelected(row.id)}
             >{t`Manage`}</Button>
           );
+          // Its program runs on the server's own computer, which only the owner's bots can use.
+          const onlyForOwner = !owner && !local && Boolean(entry.hostCli);
+          const hasRemote = Boolean(entry.endpoint || remote || entry.id === "azure");
           return (
             <div className="mt-2 space-y-3">
-              {entry.hostCli ? (
+              {onlyForOwner && !hasRemote ? (
+                <p className="text-sm text-muted-foreground">
+                  {t`Only the owner of this server can use this.`}
+                </p>
+              ) : null}
+              {entry.hostCli && !onlyForOwner ? (
                 <div className="space-y-2">
                   <p className="text-sm text-muted-foreground">
                     {identity && hostIdentity?.state === "signed-in"
@@ -516,7 +526,7 @@ export function IntegrationCards({
                   )}
                 </div>
               ) : null}
-              {entry.endpoint || remote || entry.id === "azure" ? (
+              {hasRemote ? (
                 <div className="space-y-2">
                   {status(remote) ? (
                     <p className="text-sm text-muted-foreground">{status(remote)}</p>

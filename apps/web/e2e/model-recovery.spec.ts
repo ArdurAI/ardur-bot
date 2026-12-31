@@ -14,6 +14,8 @@ async function patchBotNavigation(page: Page, patch: Partial<Bot>) {
     const response = await route.fetch();
     const body = (await response.json()) as { json: AppBootstrap };
     body.json.bots = update(body.json.bots);
+    // The runtimes these tests choose are offered to the server's owner only.
+    body.json.me.isDeploymentOwner = true;
     await route.fulfill({ response, json: body });
   });
   await page.route("**/rpc/spaces/list", async (route) => {

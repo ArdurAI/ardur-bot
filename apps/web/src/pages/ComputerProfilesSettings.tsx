@@ -32,7 +32,6 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
-import { useServerOwner } from "../lib/server-owner";
 import { ComputerLocationPicker } from "./shell/computer-location-picker";
 import { MoveToHost } from "./shell/move-to-host";
 import { RuntimeBoundary, RuntimeSummary } from "./shell/runtime-summary";
@@ -179,7 +178,6 @@ export function ComputerProfile({
           ? ""
           : null
         : selection || (status.kind === "docker" ? "" : null);
-  const owner = useServerOwner();
   const [engineError, setEngineError] = useState("");
   const [engineRefresh, setEngineRefresh] = useState(0);
   const [detectedEngine, setDetectedEngine] = useState<{
@@ -187,8 +185,7 @@ export function ComputerProfile({
     name: string;
   } | null>(null);
   useEffect(() => {
-    // The server tells only its owner about its engine.
-    if (probed === null || !owner) {
+    if (probed === null) {
       setEngineError("");
       setDetectedEngine(null);
       return;
@@ -214,7 +211,7 @@ export function ComputerProfile({
     return () => {
       active = false;
     };
-  }, [probed, engineRefresh, owner]);
+  }, [probed, engineRefresh]);
   const engine =
     probed !== null && detectedEngine?.connectionId === probed
       ? detectedEngine.name

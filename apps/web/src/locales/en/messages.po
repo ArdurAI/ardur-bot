@@ -6927,6 +6927,10 @@ msgstr "Only space-shared documents go to this repository."
 msgid "Only the owner of this server can use its own computer. Choose another runtime."
 msgstr "Only the owner of this server can use its own computer. Choose another runtime."
 
+#: src/components/integrations/card/IntegrationCards.tsx
+msgid "Only the owner of this server can use this."
+msgstr "Only the owner of this server can use this."
+
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Only this bot"
