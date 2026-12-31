@@ -9710,8 +9710,8 @@ msgid "The reviewer was changed in another window."
 msgstr "The reviewer was changed in another window."
 
 #: src/pages/fleet/FleetSettings.tsx
-msgid "The saved key of this computer is missing or cannot be read. Edit the computer, enter the key file again, then press Test."
-msgstr "The saved key of this computer is missing or cannot be read. Edit the computer, enter the key file again, then press Test."
+msgid "The saved key of this computer is missing or cannot be read. Edit the computer, enter all its key and certificate files again, then press Test."
+msgstr "The saved key of this computer is missing or cannot be read. Edit the computer, enter all its key and certificate files again, then press Test."
 
 #: src/lib/mcp-sign-in.ts
 msgid "The saved sign-in expired. Sign in again."

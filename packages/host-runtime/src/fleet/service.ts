@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, readFile, realpath, rename, rm, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  open,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type {
@@ -136,15 +146,20 @@ export class FleetService {
       if (!this.earlierRoot || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     const earlier = await readFile(path.join(this.earlierRoot, "fleet-secrets", secretId), "utf8");
-    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    const copy = path.join(path.dirname(file), `.copy-${secretId}-${randomUUID()}`);
     try {
-      await writeFile(file, earlier, { mode: 0o600, flag: "wx" });
-      return earlier;
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+      await writeFile(copy, earlier, { mode: 0o600, flag: "wx" });
+      // A link appears whole or not at all, and never replaces a deletion mark.
+      await link(copy, file);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       // Another process copied or deleted it in the meantime; its file counts.
-      return readFile(file, "utf8");
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return await readFile(file, "utf8");
+      // The key is good where it is; the next use tries to copy it again.
+    } finally {
+      await rm(copy, { force: true }).catch(() => undefined);
     }
+    return earlier;
   }
   provider(connectionId: string, settings: ComputerConnectionSettings, spaceId: string) {
     const key = `${spaceId}:${connectionId}:${JSON.stringify(settings)}`;

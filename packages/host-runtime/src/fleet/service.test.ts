@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AdapterContext, SandboxProvider } from "@ardurbot/adapter-kit";
@@ -219,9 +219,9 @@ it("finds a key where it was kept before, copies it, and deletes both", async ()
     },
     hostSecretId: secretId,
   };
-  const key = () =>
+  const key = (from = service) =>
     (
-      service.provider("connection", ssh, "space") as unknown as {
+      from.provider("connection", ssh, "space") as unknown as {
         privateKey(): Promise<string>;
       }
     ).privateKey();
@@ -232,15 +232,18 @@ it("finds a key where it was kept before, copies it, and deletes both", async ()
       { op: "computer.remote.secret", grantId: "grant", secretId, privateKeyPath: file },
       context,
     );
+    // The API and the worker may need it first at the same moment; no half copy may be seen or left.
+    const both = Array.from(
+      { length: 8 },
+      () => new FleetService(current, "fixture-encryption-material", earlier),
+    );
+    await expect(Promise.all(both.map((one) => key(one)))).resolves.toEqual(
+      both.map(() => "fixture-private-material"),
+    );
+    expect(await readdir(path.join(current, "fleet-secrets"))).toEqual([secretId]);
     await expect(key()).resolves.toBe("fixture-private-material");
     const otherKey = new FleetService(current, "another-encryption-material");
-    await expect(
-      (
-        otherKey.provider("connection", ssh, "space") as unknown as {
-          privateKey(): Promise<string>;
-        }
-      ).privateKey(),
-    ).rejects.toThrow("credentials-missing");
+    await expect(key(otherKey)).rejects.toThrow("credentials-missing");
     const copied = path.join(current, "fleet-secrets", secretId);
     expect((await stat(copied)).mode & 0o777).toBe(0o600);
     await rm(path.join(earlier, "fleet-secrets", secretId));

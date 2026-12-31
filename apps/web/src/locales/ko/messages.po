@@ -9710,7 +9710,7 @@ msgid "The reviewer was changed in another window."
 msgstr "다른 창에서 검토자가 변경되었습니다."
 
 #: src/pages/fleet/FleetSettings.tsx
-msgid "The saved key of this computer is missing or cannot be read. Edit the computer, enter the key file again, then press Test."
+msgid "The saved key of this computer is missing or cannot be read. Edit the computer, enter all its key and certificate files again, then press Test."
 msgstr ""
 
 #: src/lib/mcp-sign-in.ts

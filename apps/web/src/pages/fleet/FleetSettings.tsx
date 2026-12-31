@@ -65,7 +65,7 @@ function ReachabilityReason({ reason }: { reason: FleetReachabilityReason }) {
     case "host-key-changed":
       return t`The computer's SSH host key has changed. Make sure it is really your computer before you accept the new key.`;
     case "credentials-missing":
-      return t`The saved key of this computer is missing or cannot be read. Edit the computer, enter the key file again, then press Test.`;
+      return t`The saved key of this computer is missing or cannot be read. Edit the computer, enter all its key and certificate files again, then press Test.`;
     default:
       return "";
   }
