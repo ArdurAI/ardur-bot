@@ -201,6 +201,21 @@ it("saves only a changed number of runs, and says so when that fails", async () 
   expect(rpc.bots.update).toHaveBeenCalledTimes(2);
   expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 4 });
   expect(node.querySelector('[role="alert"]')).toBeNull();
+
+  // A second choice before the first one is stored is sent after it, also when it is the old one.
+  let stored!: () => void;
+  vi.mocked(rpc.bots.update).mockReturnValueOnce(
+    new Promise((resolve) => {
+      stored = () => resolve({} as never);
+    }),
+  );
+  await leave("6");
+  await leave("4");
+  expect(rpc.bots.update).toHaveBeenCalledTimes(3);
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 6 });
+  await act(async () => stored());
+  expect(rpc.bots.update).toHaveBeenCalledTimes(4);
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({ botId: "chief", concurrentRuns: 4 });
   await act(async () => root.unmount());
   node.remove();
 });

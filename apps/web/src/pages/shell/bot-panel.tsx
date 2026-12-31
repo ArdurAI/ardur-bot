@@ -472,13 +472,12 @@ export function BotSettings({
   const draftMatches = (saved: Bot) =>
     runtimeMatches(saved) && title === (saved.title ?? "") && name === (saved.name ?? "");
   /** Choices that wait for Save. The other fields save themselves. */
-  const unsaved = ![bot, seededBot].some(
-    (saved) =>
-      runtimeMatches(saved) &&
-      computerMode === saved.computerMode &&
-      (memoryScope ?? null) === (saved.memoryScope ?? null) &&
-      autoSpeak === saved.autoSpeak &&
-      voiceId === (saved.voiceId ?? ""),
+  const unsaved = !(
+    runtimeMatches(seededBot) &&
+    computerMode === seededBot.computerMode &&
+    (memoryScope ?? null) === (seededBot.memoryScope ?? null) &&
+    autoSpeak === seededBot.autoSpeak &&
+    voiceId === (seededBot.voiceId ?? "")
   );
 
   useEffect(() => {
@@ -495,7 +494,14 @@ export function BotSettings({
         );
         setThinkingLevel(bot.thinkingLevel ?? "");
         setDraftPinRevision(currentRev);
-        setSeededBot(bot);
+        // The fields above follow the newer bot. The others keep what this panel started with.
+        setSeededBot((prev) => ({
+          ...bot,
+          computerMode: prev.computerMode,
+          memoryScope: prev.memoryScope,
+          autoSpeak: prev.autoSpeak,
+          voiceId: prev.voiceId,
+        }));
       }
     }
   }, [

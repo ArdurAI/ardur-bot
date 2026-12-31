@@ -2266,6 +2266,9 @@ describe("what is not saved yet", () => {
     await save();
     expect(speak().checked).toBe(true);
     expect(inView()).toBeNull();
+    // The list still has the bot from before that save, and the old choice needs saving again.
+    await act(async () => speak().click());
+    expect(inView()).toBe("Save");
   });
 
   it("keeps the reason in view when a name could not be saved", async () => {

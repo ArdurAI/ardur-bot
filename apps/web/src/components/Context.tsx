@@ -1,7 +1,7 @@
 import type { Brief, ContextAggregate, Run } from "@ardurbot/contracts";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { BotToolReview } from "./integrations/catalog/BotToolReview";
 
@@ -182,8 +182,9 @@ export function BotContext({
   const [metrics, setMetrics] = useState<Awaited<ReturnType<typeof rpc.metrics.context>> | null>(
     null,
   );
-  const [runs, setRuns] = useState<{ value: number; saved: number } | null>(null);
+  const [runs, setRuns] = useState<{ value: number; sent: number } | null>(null);
   const [runsFailed, setRunsFailed] = useState(false);
+  const runsQueue = useRef(Promise.resolve());
   const [reviewId, setReviewId] = useState<string>();
   const [error, setError] = useState(false);
   const [period, setPeriod] = useState<"today" | "sevenDays">("today");
@@ -205,7 +206,8 @@ export function BotContext({
         setBriefs(briefs);
         setIntegrations(available);
         setMetrics(metrics);
-        setRuns({ value: settings.concurrentRuns, saved: settings.concurrentRuns });
+        setRuns({ value: settings.concurrentRuns, sent: settings.concurrentRuns });
+        setRunsFailed(false);
       })
       .catch(() => {
         if (active) setError(true);
@@ -214,20 +216,22 @@ export function BotContext({
       active = false;
     };
   }, [botId, groupId, open, version]);
-  async function saveRuns() {
-    if (!runs || runs.value === runs.saved) return;
-    setRunsFailed(false);
+  function saveRuns() {
+    if (!runs || (runs.value === runs.sent && !runsFailed)) return;
     const { value } = runs;
     if (!Number.isInteger(value) || value < 1 || value > 16) {
-      setRuns({ value: runs.saved, saved: runs.saved });
+      setRuns({ value: runs.sent, sent: runs.sent });
       return;
     }
-    try {
-      await rpc.bots.update({ botId, concurrentRuns: value });
-      setRuns((current) => current && { ...current, saved: value });
-    } catch {
-      setRunsFailed(true);
-    }
+    setRuns({ value, sent: value });
+    setRunsFailed(false);
+    // One after the other, so the last choice is the one that stays.
+    runsQueue.current = runsQueue.current
+      .then(() => rpc.bots.update({ botId, concurrentRuns: value }))
+      .then(
+        () => setRunsFailed(false),
+        () => setRunsFailed(true),
+      );
   }
   return (
     <details
@@ -306,7 +310,7 @@ export function BotContext({
               max={16}
               value={runs.value}
               onChange={(event) => setRuns({ ...runs, value: Number(event.target.value) })}
-              onBlur={() => void saveRuns()}
+              onBlur={saveRuns}
             />
             {runsFailed ? (
               <span role="alert" className="mt-1 block text-destructive">
