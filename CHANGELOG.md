@@ -346,6 +346,13 @@ request numbers are in brackets.
 - After a move to another computer, or with a new password store, the Extensions page offers to start
   over instead of only showing an error. The Plugins page repairs itself (#660).
 - The libraries for live connections, YAML files and file search have their latest security fixes (#661).
+- With an extension that has a number as a setting, that number was blanked out in every answer. Now only
+  private settings are hidden. Extensions that are installed already keep all settings private; change it
+  under Settings, MCP, Credential fields (#662).
+- After installing an extension or a plugin with a tool server, the app shows its tools right away. Before,
+  no bot could use them until somebody opened Review tools on the MCP page (#664).
+- When the password store of the computer is locked, the desktop app says to unlock it and to reopen the
+  app, because trying again did not help (#665).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
   status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
