@@ -3,7 +3,7 @@ import type { BoardSnapshot, WorkItem } from "@ardurbot/contracts/board";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Link, MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Board, BoardColumns } from "./Board";
 import { DependencyGraph, graphPositions } from "./Graph";
@@ -619,6 +619,75 @@ it("does not show an item of the board just left under the next board", async ()
   await act(async () => node.querySelector<HTMLElement>("a")!.click());
   expect(node.querySelector('[role="dialog"]')).toBeNull();
   expect(node.textContent).toContain("Loading");
+});
+function Back() {
+  const navigate = useNavigate();
+  return (
+    <button id="back" type="button" onClick={() => void navigate(-1)}>
+      back
+    </button>
+  );
+}
+it("goes back without losing the board, and drops what was typed for the other item", async () => {
+  const listed = [item("one"), item("two")];
+  calls.view.mockImplementation(async ({ itemId }) => ({
+    ...view(listed),
+    selected: listed.find((row) => row.id === itemId) ?? null,
+  }));
+  const node = await render(
+    <>
+      <Board />
+      <Back />
+    </>,
+  );
+  const press = (selector: string) =>
+    act(async () => node.querySelector<HTMLElement>(selector)!.click());
+  await press('[data-board-item="one"]');
+  await press('[data-board-item="two"]');
+  const dialog = () => node.querySelector('[role="dialog"]');
+  const edit = () =>
+    [...dialog()!.querySelectorAll("button")].find((entry) => entry.textContent === "Edit");
+  await act(async () => edit()!.click());
+  expect(edit()).toBeUndefined();
+  await press("#back");
+  expect(dialog()?.textContent).toContain("one");
+  expect(edit()).toBeDefined();
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await press("#back");
+  expect(dialog()).toBeNull();
+  expect(node.querySelector('[data-board-item="one"]')).not.toBeNull();
+});
+it("goes back to the default board without showing an item of the other board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockImplementation(async ({ workspaceId }) => ({
+    ...view([item("ready")]),
+    workspaces,
+    workspaceId: workspaceId ?? workspace.id,
+  }));
+  const node = await render(
+    <>
+      <Board />
+      <Back />
+      <Link to="/?workspace=folder">other</Link>
+    </>,
+    "/?item=ready",
+  );
+  await act(async () => node.querySelector<HTMLElement>("a")!.click());
+  expect(node.querySelector('[data-board-item="ready"]')).not.toBeNull();
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await act(async () => node.querySelector<HTMLElement>("#back")!.click());
+  expect(node.querySelector('[role="dialog"]')).toBeNull();
+  expect(node.textContent).toContain("Loading");
+});
+it("does not blame the next item for an item that could not be loaded", async () => {
+  const selectionProblem = { code: "item_not_found" as const, message: "Gone." };
+  calls.view.mockResolvedValueOnce({ ...view([item("ready")]), selectionProblem });
+  const node = await render(<Board />, "/?item=missing");
+  expect(node.textContent).toContain("Could not load");
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  await act(async () => node.querySelector<HTMLElement>('[data-board-item="ready"]')!.click());
+  expect(node.querySelector('[role="dialog"]')?.textContent).toContain("ready");
+  expect(node.textContent).not.toContain("Could not load");
 });
 it("opens the requested graph item without reloading the prior selection", async () => {
   calls.view.mockImplementation(async ({ itemId }) => ({
