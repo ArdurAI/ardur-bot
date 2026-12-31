@@ -49,6 +49,42 @@ start) stops the database, the services and any bot command they started, and mo
 of them cannot move because a file is in use, nothing moves and the app says so. To undo a reset,
 quit the app and move them back.
 
+### Back up, move or remove the desktop app
+
+The data folder with everything above is here:
+
+| System | Data folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Ardur Bot` |
+| Linux | `~/.config/Ardur Bot` |
+| Windows | `%APPDATA%\Ardur Bot` |
+
+**Back up.** Quit the app with **Quit Ardur** in its menu; closing the window can leave it running.
+Then copy the whole folder. The copy contains your keys (`secrets.env`), so keep it as safe as a
+password. Folders of your own that a bot works in are elsewhere and need their own backup.
+
+**Restore, or move to another computer.** The new computer needs the same system, the same processor
+type, and the same or a newer version of the app.
+
+1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
+2. Put the copy in the place shown above, under the same name.
+3. Start the app. Your bots, chats and files are there.
+
+Some things stay behind, because the system's password store protects them: the connection of this
+computer to a server and the secrets of extensions. Set those up again. Do not run the old and the new
+copy at the same time: both would run the same routines and answer the same messages.
+
+**Remove.** Turn off **Run on startup** under Settings, System (macOS and Windows) and quit the app. Then
+remove it the way you installed it: move it to the Trash, `brew uninstall --cask ardur`,
+`sudo apt remove ardur`, delete the AppImage file, or uninstall it in the Windows settings. Your data
+stays. To delete the data too, delete the data folder; this cannot be undone. On a Mac, you can also
+delete the entry "Ardur Bot Safe Storage" in Keychain Access.
+
+If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
+Docker volumes, so copying the folder alone is not a backup. Use the commands for published images under
+[Backup](#backup) and [Remove an installation](#remove-an-installation) instead, in the `stack` folder and
+with the project name `ardurbot-desktop`.
+
 ## Published images (no checkout)
 
 Pull Postgres and `ghcr.io/ardurai/ardur-bot/app` into any empty folder. No clone or image build.
