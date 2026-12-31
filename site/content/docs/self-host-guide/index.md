@@ -160,6 +160,11 @@ WEB_ORIGIN=https://app.example.com
 API_URL=https://app.example.com
 ```
 
+A few quick wrong passwords from one address are refused for some seconds. Your proxy must therefore set
+`X-Forwarded-For` to the address the connection comes from, and not pass on what a visitor sent. Caddy does
+this by itself. Without the header, all visitors share one count. Behind Cloudflare, use the
+[example for it](#public-single-vm-deployment) and leave "Remove visitor IP headers" off.
+
 Cookies and CORS follow those origins. `SIGNUPS_ENABLED` / `SIGNUP_ALLOWLIST` seed the signup
 policy when the API starts for the first time. They are not reapplied on restart, so configure them
 before that first start.

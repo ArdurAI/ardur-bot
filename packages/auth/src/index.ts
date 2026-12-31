@@ -46,6 +46,9 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     secret: env.secret,
     baseURL: env.baseURL,
     trustedOrigins: buildTrustedOrigins(env),
+    // The library limits quick tries only in production mode. A server other people can reach
+    // needs the limit in any mode.
+    rateLimit: { enabled: isLoopbackOrigin(env.webOrigin) ? undefined : true },
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true,
@@ -267,6 +270,10 @@ export function buildTrustedOrigins(env: Pick<AuthEnv, "webOrigin" | "baseURL" |
 
 function isLoopbackHost(host: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+}
+
+function isLoopbackOrigin(origin: string): boolean {
+  return URL.canParse(origin) && isLoopbackHost(new URL(origin).hostname);
 }
 
 /** Same-scheme/port localhost and 127.0.0.1 variants when `origin` is loopback. */
