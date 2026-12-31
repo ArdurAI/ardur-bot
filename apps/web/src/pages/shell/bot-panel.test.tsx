@@ -2298,6 +2298,31 @@ describe("what is not saved yet", () => {
     expect(onSave).toHaveBeenCalledOnce();
   });
 
+  it("shows the instructions of a bot made by another bot and keeps them", async () => {
+    await act(async () =>
+      root.render(settings({ description: "", instructions: "Always answer about tea." })),
+    );
+    const text = container.querySelector<HTMLTextAreaElement>('textarea[id$="-description"]')!;
+    expect(text.value).toBe("Always answer about tea.");
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalledWith(expect.objectContaining({ description: "" }));
+    expect(onSave).not.toHaveBeenCalledWith(
+      expect.objectContaining({ instructions: expect.anything() }),
+    );
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        text,
+        "Coffee",
+      );
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void text.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({ description: "Coffee", instructions: "Coffee" }),
+    );
+  });
+
   it("takes the message away when the name is changed back", async () => {
     await act(async () => root.render(settings()));
     onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));

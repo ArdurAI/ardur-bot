@@ -16,6 +16,7 @@ import {
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
   computerModeFacts,
+  editableBotDescription,
   errorDataCode,
   ISOLATED_COMPUTER_UNAVAILABLE_CODE,
   NEW_BOT_HOST_UNAVAILABLE_CODE,
@@ -446,7 +447,7 @@ export function BotSettings({
   const ids = useId();
   const [name, setName] = useState(bot.name);
   const [title, setTitle] = useState(bot.title);
-  const [description, setDescription] = useState(bot.description);
+  const [description, setDescription] = useState(editableBotDescription(bot));
   const [color, setColor] = useState(bot.color);
   const [notifyOnFinish, setNotifyOnFinish] = useState(bot.notifyOnFinish ?? true);
   const [computerMode, setComputerMode] = useState(bot.computerMode);
@@ -635,9 +636,8 @@ export function BotSettings({
     };
     const patch = {
       ...profile,
-      // A bot that another bot made can have instructions without a description. Only a new
-      // description replaces them.
-      ...(nextDescription !== (seededBot.description ?? "")
+      // Only a new description replaces the instructions, which another bot may have written.
+      ...(nextDescription !== editableBotDescription(seededBot)
         ? { description: nextDescription, instructions: nextDescription }
         : {}),
       // Unchanged color stays off the wire so a legacy named value cannot fail a name save.
@@ -658,12 +658,7 @@ export function BotSettings({
       try {
         setError(null);
         await onSave(patch);
-        setSeededBot((prev) => ({
-          ...prev,
-          ...profile,
-          description: nextDescription,
-          color: nextColor,
-        }));
+        setSeededBot((prev) => ({ ...prev, ...patch }));
       } catch (err) {
         setError(errorMessage(err, t`Could not save`));
       }

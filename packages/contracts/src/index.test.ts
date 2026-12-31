@@ -7,6 +7,7 @@ import {
   CreateGroupInput,
   CreateRoutineInput,
   canReactToThreadMessage,
+  editableBotDescription,
   McpServerConfigInput,
   MessageBlock,
   ModelConnectInputSchema,
@@ -159,6 +160,13 @@ describe("contracts", () => {
     const parsed = CreateBotInput.parse({ name: "Chief" });
     expect(parsed.title).toBe("");
     expect(parsed.notifyOnFinish).toBe(true);
+  });
+
+  it("shows the instructions of a bot that has no description", () => {
+    expect(editableBotDescription({ description: "A", instructions: "B" })).toBe("A");
+    expect(editableBotDescription({ description: "", instructions: "B" })).toBe("B");
+    expect(editableBotDescription({ description: "", instructions: "B".repeat(4001) })).toBe("");
+    expect(editableBotDescription({})).toBe("");
   });
 
   it("normalizes bot creation fields without losing the longer instruction copy", () => {
