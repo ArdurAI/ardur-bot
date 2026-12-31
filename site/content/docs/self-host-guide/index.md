@@ -74,7 +74,7 @@ type, and the same or a newer version of the app.
 3. Start the app. Your bots, chats and files are there.
 4. If you had extensions, open **Settings > Extensions**, press **Start over** and install them again. The
    password store of the old computer protects their settings, so these cannot move along. Under another
-   user name, install your plugins again too.
+   user name, uninstall your plugins too and install them again.
 5. If this computer was connected to a server, connect it again. If an added computer says that its saved
    key is missing, edit it and enter its key and certificate files again.
 

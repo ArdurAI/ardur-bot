@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: Bundle fixtures contain literal protocol placeholders.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -176,6 +176,24 @@ describe("settings another password store wrote", () => {
     expect(await readFile(path.join(aside, "extensions.enc"), "utf8")).toBe(before);
     const again = await store.install(store.prepare(files()).id, { token: "fixture" });
     expect(await store.list()).toMatchObject([{ id: again.id, state: "installed" }]);
+  });
+
+  it("asks when the settings open but hold an extension it does not know, even without its files", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    const file = path.join(f.root, "extensions.enc");
+    const open = (text: string) => f.storage.decryptString(Buffer.from(text, "base64"));
+    const records = JSON.parse(open(await readFile(file, "utf8")));
+    records[0].state = "from-a-newer-version";
+    await writeFile(file, f.storage.encryptString(JSON.stringify(records)).toString("base64"));
+    await rm(path.join(f.root, id), { recursive: true });
+    const before = await readFile(file, "utf8");
+    await expect(f.store.recover()).rejects.toMatchObject({ name: "SettingsUnreadable" });
+    expect(await readFile(file, "utf8")).toBe(before);
+    f.registry.remove.mockClear();
+    await f.store.startOver();
+    expect(f.registry.remove).toHaveBeenCalledWith(id);
+    expect(await f.store.list()).toEqual([]);
   });
 
   it("leaves readable settings alone", async () => {

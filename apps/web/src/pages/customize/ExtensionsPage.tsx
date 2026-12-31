@@ -145,7 +145,7 @@ export default function ExtensionsPage({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t`Start over with extensions?`}</AlertDialogTitle>
-            <AlertDialogDescription>{t`Install your extensions again afterwards. Their old files and settings stay in the app's data folder.`}</AlertDialogDescription>
+            <AlertDialogDescription>{t`Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder.`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>

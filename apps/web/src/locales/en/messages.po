@@ -5285,8 +5285,8 @@ msgid "Install Hermes"
 msgstr "Install Hermes"
 
 #: src/pages/customize/ExtensionsPage.tsx
-msgid "Install your extensions again afterwards. Their old files and settings stay in the app's data folder."
-msgstr "Install your extensions again afterwards. Their old files and settings stay in the app's data folder."
+msgid "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
+msgstr "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
 
 #: src/pages/customize/PluginsPage.tsx
 msgid "Installed"

@@ -81,7 +81,7 @@ export class ExtensionStore {
     const records = this.open(text);
     if (records) return records;
     // Written as soon as somebody opens the page, so without extensions nothing is lost.
-    if (!(await this.bundles()).length) {
+    if (!(await this.bundles()).length && !this.recordedIds(text).length) {
       await this.setAside();
       return [];
     }
@@ -117,6 +117,16 @@ export class ExtensionStore {
       return null;
     }
   }
+  /** The ids in settings that open but hold an entry this version does not accept. */
+  private recordedIds(text: string): string[] {
+    try {
+      const records: unknown = JSON.parse(this.storage.decryptString(Buffer.from(text, "base64")));
+      if (!Array.isArray(records)) return [];
+      return records.map((entry) => entry?.id).filter((id) => /^[a-f0-9-]{36}$/.test(id));
+    } catch {
+      return [];
+    }
+  }
   /** The ids of the extensions whose files are here. */
   private async bundles(): Promise<string[]> {
     const names = await readdir(this.directory);
@@ -138,7 +148,9 @@ export class ExtensionStore {
       } catch (error) {
         if (!(error instanceof Error) || error.name !== SETTINGS_UNREADABLE) throw error;
       }
-      for (const id of await this.bundles()) await this.registry.remove(id);
+      const text = (await readPrivateFile(this.stateFile, 8 * 1024 * 1024)) ?? "";
+      const ids = new Set([...(await this.bundles()), ...this.recordedIds(text)]);
+      for (const id of ids) await this.registry.remove(id);
       await this.setAside();
     });
   }

@@ -91,3 +91,12 @@ it("reaches the store to start over although its settings cannot be opened", asy
   await f.call("startOver", "space");
   await expect(f.call("list", "space")).resolves.toEqual([]);
 });
+
+it("starts over although the store is already in use", async () => {
+  const f = fixture();
+  fake.failure = "";
+  await f.call("list", "space");
+  fake.failure = locked;
+  await f.call("startOver", "space");
+  expect(fake.failure).toBe("");
+});

@@ -181,6 +181,8 @@ export function installCustomizationIpc(options: {
       await plugins.recover();
       if (stores.size >= 10) stores.delete(stores.keys().next().value!);
       stores.set(key, store);
+    } else if (startOver) {
+      await store.extensions.startOver();
     }
     return { ...store, request, window };
   }
