@@ -14,13 +14,13 @@ vi.mock("@ardurbot/ui-web", () => ({
     <button {...props} />
   ),
 }));
-const updaterStatus = vi.hoisted(() => vi.fn());
-vi.mock("../lib/rpc", () => ({ rpc: { updater: { status: updaterStatus } } }));
+const updater = vi.hoisted(() => ({ status: vi.fn(), check: vi.fn(), apply: vi.fn() }));
+vi.mock("../lib/rpc", () => ({ rpc: { updater } }));
 
 import { SoftwareUpdatePanel, SoftwareUpdateSection, updateFailure } from "./SoftwareUpdateSection";
 
 it("says that it is loading instead of leaving the page blank", async () => {
-  updaterStatus.mockReturnValue(new Promise(() => {}));
+  updater.status.mockReturnValue(new Promise(() => {}));
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -30,6 +30,64 @@ it("says that it is loading instead of leaving the page blank", async () => {
   } finally {
     await act(async () => root.unmount());
     host.remove();
+  }
+});
+
+it("asks again when a question sent during the restart gets no answer", async () => {
+  const before = {
+    supported: true,
+    installKind: "sidecar",
+    imageTag: "old",
+    running: false,
+    lastRun: null,
+  };
+  const lastRun = {
+    ok: false,
+    fromTag: "old",
+    toTag: "new",
+    finishedAt: "2026-12-31T10:00:00.000Z",
+    error: "Recreate the services failed.",
+    restart: "not-required",
+    restartAdvice: "",
+  };
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+  updater.status
+    .mockReset()
+    .mockResolvedValueOnce(before)
+    .mockResolvedValueOnce(before)
+    .mockImplementationOnce(
+      (_input: unknown, options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          if (options?.signal?.aborted) reject(new Error("aborted"));
+        }),
+    )
+    .mockResolvedValue({ ...before, lastRun });
+  updater.check.mockResolvedValue({ upToDate: false });
+  updater.apply.mockRejectedValue(new TypeError("Failed to fetch"));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const press = async (label: string) => {
+    const button = [...host.querySelectorAll("button")].find((item) => item.textContent === label);
+    await act(async () => button?.click());
+  };
+  try {
+    await act(async () => root.render(<SoftwareUpdateSection isDeploymentOwner />));
+    await press("Check for updates");
+    await press("Update");
+    await vi.waitFor(
+      async () => {
+        await act(async () => {});
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+          "still runs the version it had",
+        );
+      },
+      { timeout: 4_000 },
+    );
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
   }
 });
 

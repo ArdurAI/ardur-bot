@@ -14,7 +14,9 @@ import {
 import { SuccessPop } from "./ai/primitives";
 
 const RECREATE_POLL_MS = 2_000;
-const RECREATE_POLL_ATTEMPTS = 90;
+const RECREATE_WAIT_MS = 180_000;
+// A request sent while the server is being replaced may never get an answer.
+const STATUS_ANSWER_TIMEOUT_MS = 10_000;
 
 async function waitForUpdaterStatus(options: { beforeImageTag: string | null }): Promise<{
   status: ServerUpdateStatus;
@@ -23,12 +25,15 @@ async function waitForUpdaterStatus(options: { beforeImageTag: string | null }):
 }> {
   let sawApi = false;
   let sawSidecar = false;
-  for (let attempt = 0; attempt < RECREATE_POLL_ATTEMPTS; attempt += 1) {
+  const deadline = Date.now() + RECREATE_WAIT_MS;
+  for (let attempt = 0; Date.now() < deadline; attempt += 1) {
     if (attempt > 0) {
       await new Promise((resolve) => setTimeout(resolve, RECREATE_POLL_MS));
     }
     try {
-      const next = await rpc.updater.status();
+      const next = await rpc.updater.status(undefined, {
+        signal: AbortSignal.timeout(STATUS_ANSWER_TIMEOUT_MS),
+      });
       sawApi = true;
       const verdict = confirmUpdaterRecreate({
         beforeImageTag: options.beforeImageTag,
