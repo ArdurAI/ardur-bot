@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const mac = new URL("./release/install-acceptance-mac.sh", import.meta.url);
@@ -139,6 +140,52 @@ describe("Linux install launch verdict", () => {
         env: { ...process.env, logs: dir, status: String(status) },
       });
       expect(result.status === 0).toBe(accepted);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Linux install run", () => {
+  it.each([
+    ["the container ran nothing", "exit 0", 1],
+    [
+      "the steps stopped early",
+      'echo "PASS deb dependencies and install" >> "$logs/summary.log"',
+      1,
+    ],
+    [
+      "every step ran",
+      'grep -q "installed app opens" && echo "PASS installed app opens, health answers, clean exit" >> "$logs/summary.log"',
+      0,
+    ],
+  ])("decides when %s", async (_name, body, status) => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "linux-install-run-"));
+    try {
+      // Stands in for docker: like the real one, it passes standard input on only with -i.
+      const docker = `#!/bin/bash
+logs="$(printf '%s\\n' "$@" | sed -n 's/^type=bind,source=\\(.*\\),target=\\/evidence$/\\1/p')"
+[[ " $* " == *" -i "* ]] || exec < /dev/null
+${body}
+`;
+      await writeFile(path.join(dir, "docker"), docker, { mode: 0o755 });
+      await writeFile(path.join(dir, "ardur.deb"), "");
+      const result = spawnSync(
+        "bash",
+        [
+          fileURLToPath(new URL("./release/install-acceptance-linux.sh", import.meta.url)),
+          path.join(dir, "ardur.deb"),
+        ],
+        {
+          env: {
+            ...process.env,
+            PATH: `${dir}:${process.env.PATH}`,
+            ARDUR_INSTALL_LOG_DIR: path.join(dir, "logs"),
+          },
+          encoding: "utf8",
+        },
+      );
+      expect(result.status, result.stdout + result.stderr).toBe(status);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

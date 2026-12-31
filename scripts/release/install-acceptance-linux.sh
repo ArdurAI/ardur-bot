@@ -30,7 +30,8 @@ trap 'exit 1' INT TERM
 printf 'Clean image: ubuntu:24.04; non-root desktop launch\n' | tee "$logs/summary.log"
 chmod 0666 "$logs/summary.log"
 status=0
-docker run --rm --cidfile "$work/container-id" \
+# -i: the steps arrive on standard input; without it the shell reads nothing and reports success.
+docker run --rm -i --cidfile "$work/container-id" \
   --mount "type=bind,source=$artifact,target=/input/ardur.$kind,readonly" \
   --mount "type=bind,source=$logs,target=/evidence" \
   ubuntu:24.04 bash -s -- "$kind" > "$logs/container.log" 2>&1 <<'CONTAINER' || status=$?
@@ -40,16 +41,19 @@ fail() { printf 'FAIL %s\n' "$1" | tee -a /evidence/summary.log; exit 1; }
 pass() { printf 'PASS %s\n' "$1" | tee -a /evidence/summary.log; }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-# The base has no display, session bus, namespace probe or Electron libraries.
-apt-get install -y --no-install-recommends xvfb xauth dbus-x11 util-linux \
-  libgtk-3-0 libnss3 libasound2t64 libgbm1 libnotify4 libxss1 libxtst6 libdrm2 libx11-xcb1
+# The base has no display, session bus or namespace probe.
+apt-get install -y --no-install-recommends xvfb xauth dbus-x11 util-linux
 useradd --create-home --shell /bin/bash install-test
 if [[ "$kind" == deb ]]; then
-  apt-get install -y /input/ardur.deb || fail 'deb dependencies and install'
+  # Only what the package names: a library it forgets must fail here, not on a person's computer.
+  apt-get install -y --no-install-recommends /input/ardur.deb || fail 'deb dependencies and install'
   command -v ardur >/dev/null || fail 'installed ardur command'
   [[ -s /usr/share/doc/ardur/copyright ]] || fail 'installed licence file'
   pass 'deb dependencies and install'
 else
+  # An AppImage cannot name libraries; a desktop system has these.
+  apt-get install -y --no-install-recommends \
+    libgtk-3-0 libnss3 libasound2t64 libgbm1 libnotify4 libxss1 libxtst6 libdrm2 libx11-xcb1
   cp /input/ardur.AppImage /home/install-test/ardur.AppImage
   chmod +x /home/install-test/ardur.AppImage
   chown install-test:install-test /home/install-test/ardur.AppImage
@@ -101,6 +105,11 @@ printf 'PASS installed app opens, health answers, clean exit\n' | tee -a /eviden
 LAUNCH
 CONTAINER
 cat "$logs/container.log"
+# Only the last step inside the container writes this line.
+if [[ "$status" == 0 ]] && ! grep -q '^PASS installed app opens' "$logs/summary.log"; then
+  printf 'FAIL the steps in the container did not reach the end\n' | tee -a "$logs/summary.log"
+  status=1
+fi
 if [[ "$status" != 0 ]]; then
   printf 'FAIL %s clean-container acceptance\n' "$kind" | tee -a "$logs/summary.log"
 else

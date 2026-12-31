@@ -143,8 +143,8 @@ To open the app the first time:
 
 Approving quarantine does not add a developer signature or notarization. Managed Windows
 computers may disallow the SmartScreen override, and no trusted publisher identity is asserted.
-Some Linux distributions require FUSE support for AppImages, and a standalone deb has no
-distribution-repository trust guarantee.
+The AppImage needs the `fuse3` package, which most Linux desktops have; without it, start it with
+`--appimage-extract-and-run`. A standalone deb has no distribution-repository trust guarantee.
 
 **This computer** starts the app's own database and services. Docker is not required for that
 first launch. You can still connect the client to an existing server. See

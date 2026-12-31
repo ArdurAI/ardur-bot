@@ -32,9 +32,9 @@ PC"** and an unknown publisher. Choose **More info &rarr; Run
 anyway**. Managed computers may not allow this override.
 {{% /platform %}}
 {{% platform "Linux" %}}
-Download the matching AppImage, `chmod +x` it, and run it. Some distributions
-need FUSE support for AppImages. A `.deb` alternative installs with
-`apt install ./ardur-bot-*.deb` on Debian/Ubuntu.
+Download the matching AppImage, `chmod +x` it, and run it. It needs the `fuse3`
+package, which most desktops have. A `.deb` alternative installs with
+`sudo apt install ./ardur-*.deb` on Debian/Ubuntu.
 {{% /platform %}}
 {{< /platform-grid >}}
 
