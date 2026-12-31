@@ -1199,6 +1199,7 @@ describeIntegration("run executor lifecycle", () => {
                 executionId: `private-${turns}-${index}`,
               };
           }
+          yield { type: "text" as const, text: answer };
           yield { type: "done" as const, text: answer };
         });
       try {
@@ -1317,16 +1318,17 @@ describeIntegration("run executor lifecycle", () => {
     it("shows and sends a group also what the bot said on the way", async () => {
       const { run, me, thread } = await seedGroupRun("on-the-way");
       const early = "The appointment is on Monday.";
+      const last = "Bring your papers.";
       await turn(
         run.id,
         [
           ["schedule_list", {}],
-          ["message_user", { text: early }],
+          ["message_user", { message: early }],
         ],
-        "Done.",
+        last,
       );
       const card = await heldCard(run.id);
-      expect(card.ask).toMatchObject({ detail: expect.stringContaining(`${early}\n\nDone.`) });
+      expect(card.ask).toMatchObject({ detail: expect.stringContaining(`${early}\n\n${last}`) });
       await createThreadEvents(handles.prisma).answerRunInput({
         spaceId: me.spaceId,
         threadId: thread.id,
@@ -1337,10 +1339,10 @@ describeIntegration("run executor lifecycle", () => {
       });
       await turn(run.id, []);
       expect(await answerForOthers(handles.prisma, run.id)).toEqual({
-        text: `${early}\n\nDone.`,
+        text: `${early}\n\n${last}`,
       });
       // The owner's own chat had the first part already.
-      expect((await heldCard(run.id)).texts).toEqual([early, "Done."]);
+      expect((await heldCard(run.id)).texts).toEqual([early, last]);
     });
 
     it("asks before it opens an address that the bot made up after a lookup", async () => {
