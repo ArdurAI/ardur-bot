@@ -269,6 +269,11 @@ request numbers are in brackets.
 - "Sign in" under Active sessions says so when it could not start, and messages about a failed change
   stay in view on long settings pages (#603).
 - A voice or default memory scope that could not be saved goes back to the saved one (#604).
+- "Delete group" in the settings of a group asks before it deletes the group (#605).
+- In the settings of a bot, "Save" and the reason for a failed save stay in view while something is
+  not saved. A failed "Export" says so (#606).
+- The default memory scope is shown only with an outside memory service, where it has an effect
+  (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
   not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
