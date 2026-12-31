@@ -235,22 +235,21 @@ export function createMessagingDispatch(deps: {
             ? await prisma.message.findUnique({ where: { id: summary.messageId } })
             : null;
           const blocks = Array.isArray(message?.blocks) ? (message.blocks as MessageBlock[]) : [];
-          const held =
-            message?.runId && (await readByOthers(prisma, message.runId))
-              ? await answerForOthers(prisma, message.runId)
-              : undefined;
+          // A bot can say everything on the way, and then no final message exists.
+          const runId = message?.runId ?? origin.runId;
+          const held = (await readByOthers(prisma, runId))
+            ? await answerForOthers(prisma, runId)
+            : undefined;
           const text =
             summary.state === "stopped"
               ? CHAT_COPY.stopped
               : held
-                ? (held.text ?? "The answer is in Ardur.")
+                ? (held.text ??
+                  (summary.state === "failed" ? COULD_NOT_FINISH : "The answer is in Ardur."))
                 : blocks
                     .filter((b): b is Extract<MessageBlock, { kind: "text" }> => b.kind === "text")
                     .map((b) => b.text)
-                    .join("\n") ||
-                  (summary.state === "failed"
-                    ? "This task could not finish. Review it at home."
-                    : "Done.");
+                    .join("\n") || (summary.state === "failed" ? COULD_NOT_FINISH : "Done.");
           await enqueueChat(prisma, {
             key: `summary:${origin.taskId}`,
             taskId: origin.taskId,
@@ -339,6 +338,8 @@ export function createMessagingDispatch(deps: {
   };
 }
 /** A task from a shared room has a conversation of its own, and everyone there reads its answer. */
+const COULD_NOT_FINISH = "This task could not finish. Review it at home.";
+
 async function readByOthers(prisma: PrismaClient, runId: string): Promise<boolean> {
   const run = await prisma.run.findUnique({
     where: { id: runId },

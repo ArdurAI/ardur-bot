@@ -8,6 +8,8 @@ const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 const MAX_REVIEW_REASON_LENGTH = 1_000;
 const MAX_ARGUMENT_LENGTH = 2_000;
 const MAX_ARGUMENTS_LENGTH = 20_000;
+/** A longer message is refused, because a card with private details never leaves anything out. */
+const MAX_PRIVATE_ARGUMENTS_LENGTH = 100_000;
 const KNOWS_PRIVATE =
   "This bot has read your notes, files or other private details, so it asks before other people get this.";
 /** Listed first, because they say most about an action. */
@@ -24,6 +26,13 @@ export type IntegrationApprovalAction = {
   hostCommand?: HostCommandApproval;
   hostCommandRequired?: boolean;
 };
+
+/** Why a message with private details cannot be put to the owner, in words for the bot. */
+export function privateMessageTooLong(args: Record<string, unknown>): string | undefined {
+  return JSON.stringify(args).length > MAX_PRIVATE_ARGUMENTS_LENGTH
+    ? "This is too long for the owner to check before it is sent. Send a shorter text."
+    : undefined;
+}
 
 export function buildApprovalAskBlock(
   effectId: string,
@@ -137,7 +146,7 @@ export function buildApprovalAskBlock(
           inField,
           preview?.shown,
           // One yes covers one message, so the person has to see all of it.
-          options?.knowsPrivate ? MAX_ARGUMENTS_LENGTH : MAX_ARGUMENT_LENGTH,
+          options?.knowsPrivate,
         ),
   ]
     .filter(Boolean)
@@ -434,7 +443,7 @@ function listArguments(
   args: Record<string, unknown>,
   rules: FieldRules,
   shown: ReadonlySet<string> = new Set(),
-  maxLength = MAX_ARGUMENT_LENGTH,
+  complete = false,
 ): string | undefined {
   const lines: string[] = [];
   let length = 0;
@@ -442,12 +451,13 @@ function listArguments(
   function add(path: string[], text: string) {
     // A line break in a value must not look like the next argument.
     const clean = visible(text).replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n");
-    const cut = clean.length - maxLength;
-    const value = cut > 0 ? `${clean.slice(0, maxLength)}… (${cut} more characters)` : clean;
+    const cut = complete ? 0 : clean.length - MAX_ARGUMENT_LENGTH;
+    const value =
+      cut > 0 ? `${clean.slice(0, MAX_ARGUMENT_LENGTH)}… (${cut} more characters)` : clean;
     const fullName = redactSecrets(path.join("."), rules("").secrets).replace(/\s+/g, " ");
-    const name = fullName.length > 200 ? `${fullName.slice(0, 200)}…` : fullName;
+    const name = fullName.length > 200 && !complete ? `${fullName.slice(0, 200)}…` : fullName;
     const line = `${name}: ${value.replaceAll("\n", "\n  ")}`;
-    if (length + line.length > MAX_ARGUMENTS_LENGTH) {
+    if (!complete && length + line.length > MAX_ARGUMENTS_LENGTH) {
       left++;
       return;
     }

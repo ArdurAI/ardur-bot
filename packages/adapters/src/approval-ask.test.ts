@@ -6,6 +6,7 @@ import {
   approvalQuestion,
   buildAnswerAskBlock,
   buildApprovalAskBlock,
+  privateMessageTooLong,
 } from "./approval-ask.js";
 
 function commandAsk(argv: string[], secrets: string[] = []) {
@@ -968,4 +969,16 @@ describe("text for other people", () => {
     expect(answer.text).toBe("Send this answer to the group chat?");
     expect(answer.detail).toContain("a".repeat(40_000));
   });
+});
+
+it("shows every letter of a long message with private details, or refuses it", () => {
+  const body = `start ${"tea ".repeat(9_000)}end`;
+  const name = `field_${"x".repeat(300)}`;
+  const args = { to: "someone@example.test", body, [name]: "last" };
+  const { detail } = buildApprovalAskBlock("e", "send_email", args, [], { knowsPrivate: true });
+  expect(detail).toContain(body);
+  expect(detail).toContain(`${name}: last`);
+  expect(detail).not.toMatch(/more (?:arguments|characters)/);
+  expect(privateMessageTooLong(args)).toBeUndefined();
+  expect(privateMessageTooLong({ body: "x".repeat(100_000) })).toContain("too long");
 });

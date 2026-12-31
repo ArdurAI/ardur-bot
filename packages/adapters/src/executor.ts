@@ -216,7 +216,12 @@ import {
   respondAgentConnection,
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
-import { approvalNotice, buildAnswerAskBlock, buildApprovalAskBlock } from "./approval-ask.js";
+import {
+  approvalNotice,
+  buildAnswerAskBlock,
+  buildApprovalAskBlock,
+  privateMessageTooLong,
+} from "./approval-ask.js";
 import {
   approvalPausedToolResult,
   approvalReplayPathError,
@@ -4111,6 +4116,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               // An address can carry text too, and somebody else may have asked for it.
               (forOthers && name === "web_fetch" && !addresses.knows(args.url))) &&
             (await hasReadPrivate());
+          const tooLong = knowsPrivate ? privateMessageTooLong(args) : undefined;
+          if (tooLong) return { error: tooLong };
           const requiresApprovalByDefault =
             requiresUnattendedApproval || knowsPrivate || toolRequiresApproval(name, viaConnector);
           const requiresMandatoryApproval =
