@@ -223,7 +223,8 @@ export function GroupSettings({
   ) => Promise<void>;
   onReloadMember?: (member: GroupMember) => Promise<GroupMember | undefined>;
   modelSettings: ModelSettings | null;
-  onRemove: () => Promise<void>;
+  /** Asks first, as it does in the chat list. */
+  onRemove: () => void;
 }) {
   const { t } = useLingui();
   const nameId = useId();
@@ -236,7 +237,7 @@ export function GroupSettings({
     parseRoomPolicy(group.roomPolicy).maxConcurrentRuns,
   );
   const baseline = useRef(group);
-  const [pending, setPending] = useState<"save" | "remove" | null>(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [spaceTraffic, setSpaceTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [groupTraffic, setGroupTraffic] = useState<BotCommunicationPolicy | null>(null);
@@ -320,35 +321,29 @@ export function GroupSettings({
     );
   }, [group]);
 
-  async function mutate(kind: "save" | "remove", action: () => Promise<void>) {
+  async function save() {
     if (pending) return;
-    setPending(kind);
+    setPending(true);
     setError(null);
-    try {
-      await action();
-    } catch (cause) {
-      setError(
-        errorMessage(cause, kind === "save" ? t`Could not save group` : t`Could not remove group`),
-      );
-    } finally {
-      setPending(null);
-    }
-  }
-
-  function save() {
     const stored = parseRoomPolicy(group.roomPolicy);
-    return onSave({
-      coordinatorBotId: selected.includes(coordinator) ? coordinator : null,
-      name: name.trim() !== group.name ? name.trim() : undefined,
-      botIds: sameMembers(
-        selected,
-        group.members.map((member) => member.botId),
-      )
-        ? undefined
-        : selected,
-      roomPolicy:
-        maxConcurrentRuns !== stored.maxConcurrentRuns ? { maxConcurrentRuns } : undefined,
-    });
+    try {
+      await onSave({
+        coordinatorBotId: selected.includes(coordinator) ? coordinator : null,
+        name: name.trim() !== group.name ? name.trim() : undefined,
+        botIds: sameMembers(
+          selected,
+          group.members.map((member) => member.botId),
+        )
+          ? undefined
+          : selected,
+        roomPolicy:
+          maxConcurrentRuns !== stored.maxConcurrentRuns ? { maxConcurrentRuns } : undefined,
+      });
+    } catch (cause) {
+      setError(errorMessage(cause, t`Could not save group`));
+    } finally {
+      setPending(false);
+    }
   }
 
   const coordinatorRuntime =
@@ -450,10 +445,10 @@ export function GroupSettings({
       </label>
       <Button
         className="mt-5 w-full"
-        disabled={pending !== null || !validSelection(name, selected)}
-        onClick={() => void mutate("save", save)}
+        disabled={pending || !validSelection(name, selected)}
+        onClick={() => void save()}
       >
-        {pending === "save" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        {pending ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
       </Button>
       {canManageGoal &&
       group.coordinatorBotId &&
@@ -502,13 +497,8 @@ export function GroupSettings({
           showSettings={false}
         />
       ))}
-      <Button
-        variant="destructive"
-        className="mt-4 w-full"
-        disabled={pending !== null}
-        onClick={() => void mutate("remove", onRemove)}
-      >
-        {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete group</Trans>}
+      <Button variant="destructive" className="mt-4 w-full" disabled={pending} onClick={onRemove}>
+        <Trans>Delete group</Trans>
       </Button>
     </div>
   );

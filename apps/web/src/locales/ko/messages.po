@@ -3294,10 +3294,6 @@ msgstr "삭제하지 못했습니다."
 msgid "Could not remove connector"
 msgstr "도구 연결을 삭제하지 못했습니다."
 
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "그룹을 삭제하지 못했습니다."
-
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
 msgstr "확인 규칙을 삭제하지 못했습니다."
@@ -3918,7 +3914,6 @@ msgstr "삭제됨"
 msgid "Deleted"
 msgstr "삭제됨"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "삭제 중…"

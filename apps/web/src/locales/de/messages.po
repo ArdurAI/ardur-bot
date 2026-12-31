@@ -3294,10 +3294,6 @@ msgstr "Entfernen fehlgeschlagen"
 msgid "Could not remove connector"
 msgstr "Connector konnte nicht entfernt werden"
 
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "Gruppe konnte nicht entfernt werden"
-
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
 msgstr "Regel konnte nicht entfernt werden"
@@ -3918,7 +3914,6 @@ msgstr "gelöscht"
 msgid "Deleted"
 msgstr "Gelöscht"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "Wird gelöscht…"
