@@ -291,6 +291,7 @@ request numbers are in brackets.
 - Only its owner can delete a routine in a shared space (#618).
 - Editing a board item no longer undoes what a bot changed in it meanwhile (#619).
 - "New work item" in the settings of a bot works, and "Add from board" says when it fails (#620).
+- "Open in board" in a bot's list of open work opens the item instead of "Page not found" (#620).
 - A text that is too long is named as the reason, with its limit, instead of "Input validation failed" (#621).
 - An open board item and the text typed into it stay while another program uses the board (#619).
 - The default memory scope is shown only with an outside memory service, where it has an effect
