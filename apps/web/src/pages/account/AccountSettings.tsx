@@ -165,7 +165,8 @@ export function AccountSettings({
   return (
     <div className="space-y-8" data-testid="account-settings" aria-busy={busy}>
       {error ? (
-        <div role="alert" className="text-sm text-destructive">
+        // The page is long, and what failed can be far below: keep the message in view.
+        <div role="alert" className="sticky top-0 z-10 bg-background py-2 text-sm text-destructive">
           {error}{" "}
           <Button
             variant="ghost"
