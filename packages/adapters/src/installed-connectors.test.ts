@@ -776,6 +776,31 @@ describe("OpenAPI connector import", () => {
     });
   });
 
+  it("does not forbid the required fields that did not fit", () => {
+    const names = Array.from({ length: 2_000 }, (_, index) => `field${index}`);
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({
+              type: "object",
+              additionalProperties: false,
+              properties: Object.fromEntries(names.map((name) => [name, { type: "integer" }])),
+              required: names.slice(0, 5),
+            }),
+          },
+        },
+      },
+    });
+    const { body } = operations[0]!.inputSchema.properties as {
+      body: { properties: Record<string, unknown> };
+    };
+    expect(Object.keys(body.properties).length).toBeLessThan(2_000);
+    expect(body).not.toHaveProperty("additionalProperties");
+  });
+
   it("leaves out a fixed value that is too large instead of a part of it", () => {
     const value = Object.fromEntries(Array.from({ length: 2_000 }, (_, index) => [`f${index}`, 1]));
     const { operations } = importOpenApiDocument({

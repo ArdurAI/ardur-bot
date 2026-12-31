@@ -596,7 +596,13 @@ function openApiResolver(
       const resolved = resolve(record[key], open, inside);
       if (resolved !== undefined) entries.push([key, resolved]);
     }
-    return Object.fromEntries(entries);
+    // Fields that did not fit can still be required, so they must not be forbidden.
+    const cut = kind === "schema" && left < 0;
+    return Object.fromEntries(
+      entries.filter(
+        ([key]) => !(cut && ["additionalProperties", "unevaluatedProperties"].includes(key)),
+      ),
+    );
   }
   return { follow, resolve };
 }
