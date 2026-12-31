@@ -61,7 +61,7 @@ export class ExtensionStore {
   }
   private requireStorage() {
     if (!hostStorageAvailable(this.storage, this.platform))
-      throw new Error("Unlock secure storage, then try again.");
+      throw new Error("Unlock this computer's password store, then quit and reopen the app.");
   }
   private async read(): Promise<ExtensionRecord[]> {
     this.requireStorage();
@@ -86,7 +86,7 @@ export class ExtensionStore {
       return [];
     }
     const error = new Error(
-      "This computer cannot open the settings of your extensions. Unlock secure storage and try again, or start over in Extensions.",
+      "This computer cannot open the settings of your extensions. Unlock its password store, then quit and reopen the app, or start over in Extensions.",
     );
     error.name = SETTINGS_UNREADABLE;
     throw error;

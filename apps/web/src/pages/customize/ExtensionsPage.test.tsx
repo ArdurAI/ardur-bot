@@ -382,7 +382,7 @@ describe("ExtensionsPage", () => {
   });
 
   it("says why the installed extensions cannot be read, and not that there are none", async () => {
-    const reason = "Unlock secure storage, then try again.";
+    const reason = "Unlock this computer's password store, then quit and reopen the app.";
     bridgeMocks.bridge.customization.list = vi
       .fn()
       .mockRejectedValue(

@@ -5,7 +5,7 @@ export const DESKTOP_FOLDER_ERRORS = [
   "Host service is unavailable here.",
   "Set up this computer first.",
   "Remove a folder before adding another.",
-  "Unlock secure storage, then try again.",
+  "Unlock this computer's password store, then quit and reopen the app.",
   "Choose a folder.",
 ];
 

@@ -23,7 +23,7 @@ test("extensions whose settings cannot be opened can be started over", async ({
           list: async () => {
             if (unreadable)
               throw new Error(
-                "Error invoking remote method 'desktop.customization.list': SettingsUnreadable: This computer cannot open the settings of your extensions. Unlock secure storage and try again, or start over in Extensions.",
+                "Error invoking remote method 'desktop.customization.list': SettingsUnreadable: This computer cannot open the settings of your extensions. Unlock its password store, then quit and reopen the app, or start over in Extensions.",
               );
             return [];
           },
