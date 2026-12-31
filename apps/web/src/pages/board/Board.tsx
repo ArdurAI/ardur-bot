@@ -168,6 +168,8 @@ export function Board({
     };
   }, [selected, workspaceId]);
   useEffect(() => {
+    // Opening an item only adds the name of the board that is already here to the address.
+    if (requestedWorkspace && requestedWorkspace === shown.current.workspaceId) return;
     setWorkspaceId("");
     setLoaded(false);
     setSnapshot(empty);
@@ -179,6 +181,12 @@ export function Board({
     setSelectionProblem(null);
     setError("");
   }, [requestedWorkspace]);
+  // A board can need seconds to answer. The list holds everything of an item but its comments.
+  useEffect(() => {
+    const { workspaceId: here, snapshot: list } = shown.current;
+    const same = !requestedWorkspace || requestedWorkspace === here;
+    setSelected((same && (list.allItems ?? list.items).find((item) => item.id === itemId)) || null);
+  }, [requestedWorkspace, itemId]);
   const refresh = useCallback(async () => {
     if (pending.current) return pending.current;
     const abort = controller.current;
@@ -925,6 +933,9 @@ export function Board({
                 ))}
               </details>
               <div className="space-y-2">
+                {selected.comments.length < selected.commentCount && !error ? (
+                  <LoadingState label={t`Loading…`} />
+                ) : null}
                 {selected.comments.map((entry) => (
                   <article key={entry.id} className="rounded-lg border border-border p-2">
                     <p className="text-sm text-muted-foreground">

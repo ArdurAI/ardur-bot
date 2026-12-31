@@ -3,7 +3,7 @@ import type { BoardSnapshot, WorkItem } from "@ardurbot/contracts/board";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Board, BoardColumns } from "./Board";
 import { DependencyGraph, graphPositions } from "./Graph";
@@ -580,6 +580,45 @@ it("does not restore an edited item after switching boards while the save is pen
     loadFolder({ ...view([item("folder-item")]), workspaces, workspaceId: "folder" }),
   );
   expect(node.querySelector('[data-board-item="folder-item"]')).not.toBeNull();
+});
+it("opens an item at once and keeps the board while a slow board answers", async () => {
+  const listed = { ...item("ready"), description: "Two boxes", commentCount: 1 };
+  calls.view.mockResolvedValueOnce(view([listed]));
+  let resolve!: (result: unknown) => void;
+  calls.view.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const node = await render(<Board />);
+  await act(async () =>
+    node
+      .querySelector<HTMLElement>('[data-board-item="ready"] button, [data-board-item="ready"]')!
+      .click(),
+  );
+  const dialog = () => node.querySelector('[role="dialog"]');
+  expect(node.querySelector('[data-board-item="ready"]')).not.toBeNull();
+  expect(dialog()?.textContent).toContain("Two boxes");
+  expect(dialog()?.textContent).toContain("Loading");
+  const comments = [{ id: "c1", author: "Mia", text: "Lemon, please", createdAt: "" }];
+  await act(async () => resolve({ ...view([listed]), selected: { ...listed, comments } }));
+  expect(dialog()?.textContent).toContain("Lemon, please");
+  expect(node.textContent).not.toContain("Loading");
+});
+it("does not show an item of the board just left under the next board", async () => {
+  const workspaces = [workspace, { ...workspace, id: "folder", name: "Folder" }];
+  calls.view.mockResolvedValueOnce({ ...view([item("ready")]), workspaces });
+  calls.view.mockImplementation(() => new Promise(() => {}));
+  const node = await render(
+    <>
+      <Board />
+      <Link to="/app/board?workspace=folder&item=ready">other</Link>
+    </>,
+  );
+  await act(async () => node.querySelector<HTMLElement>("a")!.click());
+  expect(node.querySelector('[role="dialog"]')).toBeNull();
+  expect(node.textContent).toContain("Loading");
 });
 it("opens the requested graph item without reloading the prior selection", async () => {
   calls.view.mockImplementation(async ({ itemId }) => ({

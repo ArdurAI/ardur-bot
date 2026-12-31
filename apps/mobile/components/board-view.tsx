@@ -82,9 +82,14 @@ export function MobileBoard() {
     setUndo(null);
   }, [key, params.workspace]);
   useLayoutEffect(() => {
-    setData((current) =>
-      current ? { ...current, selected: null, selectionProblem: null } : current,
-    );
+    // A board can need seconds to answer. The list holds everything of an item but its comments.
+    setData((current) => {
+      if (!current) return current;
+      const { items, allItems = items } = current.snapshot;
+      const here = !params.workspace || params.workspace === current.workspaceId;
+      const listed = here ? allItems.find((item) => item.id === params.item) : undefined;
+      return { ...current, selected: listed ?? null, selectionProblem: null };
+    });
     setComment("");
     setError(false);
   }, [key, params.workspace, params.item]);
@@ -553,6 +558,9 @@ export function MobileBoard() {
                 </Text>
               ))}
               <Text style={[styles.title, foreground]}>{t("Comments")}</Text>
+              {selected.comments.length < selected.commentCount && !error ? (
+                <ActivityIndicator accessibilityLabel={t("Loading…")} />
+              ) : null}
               {selected.comments.map((entry) => (
                 <View key={entry.id} style={styles.card}>
                   <Text style={{ color: tokens.mutedForeground }}>{entry.author}</Text>

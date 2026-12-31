@@ -409,6 +409,30 @@ it("hides a previous selection and drops its draft when a different item opens",
   expect(node.querySelector<HTMLInputElement>('[aria-label="Comment"]')!.value).toBe("");
 });
 
+it("opens an item from the list at once while a slow board answers", async () => {
+  const listed = { ...item, commentCount: 1 };
+  const snapshot = { ...board.snapshot, items: [listed] };
+  fakes.params = { workspace: "workspace" };
+  let finish!: (view: unknown) => void;
+  vi.mocked(rpc)
+    .mockResolvedValueOnce({ ...board, snapshot })
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+  await act(async () => root.render(h(MobileBoard)));
+  fakes.params = { workspace: "workspace", item: item.id };
+  await act(async () => root.render(h(MobileBoard)));
+  const dialog = () => node.querySelector('[role="dialog"]')?.textContent;
+  expect(dialog()).toContain("Item description");
+  expect(dialog()).toContain("Loading");
+  const comments = [{ id: "c1", author: "Mia", text: "Lemon, please", createdAt: "" }];
+  await act(async () => finish({ ...board, snapshot, selected: { ...listed, comments } }));
+  expect(dialog()).toContain("Lemon, please");
+  expect(dialog()).not.toContain("Loading");
+});
+
 it("does not offer the previous workspace's actions after a failed switch", async () => {
   fakes.params = { workspace: "workspace", item: item.id };
   vi.mocked(rpc)
