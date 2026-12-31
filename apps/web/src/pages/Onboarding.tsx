@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FeatureDocsLink } from "../components/FeatureDocsLink";
 import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
@@ -39,6 +39,7 @@ import type { ModelCatalogEntry, ModelCredential } from "../lib/model-auth";
 import { modelContextLabel } from "../lib/model-context-label";
 import { modelSelectionErrorMessage } from "../lib/model-selection-error";
 import { errorMessage } from "../lib/orpc-action-message";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import { thinkingLevelOptions } from "../lib/thinking-level-options";
 import { useFirstBotSetup } from "../lib/use-first-bot-setup";

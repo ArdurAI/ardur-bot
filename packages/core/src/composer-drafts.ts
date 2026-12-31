@@ -60,6 +60,8 @@ export function createComposerDrafts() {
 
   return {
     read,
+    /** Whether anything in any chat is written and not sent. */
+    any: () => drafts.size > 0,
     /** The field of this chat changed. */
     save(key: string, draft: ComposerDraft) {
       if (same(read(key), draft)) return;

@@ -8,8 +8,9 @@ import { rpcErrorMessage } from "@ardurbot/core";
 import { effectiveHermesRuntimeConfigV2 } from "@ardurbot/core/runtime-config";
 import { Button, Input } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { hermesContextMessage } from "../../lib/hermes-refusal";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 
 const RuntimeConfigAdvanced = lazy(() => import("./runtime-config-advanced"));

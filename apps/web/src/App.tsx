@@ -1,7 +1,14 @@
 import { LOCAL_SETTINGS_PAGE } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
 import { PreferencesProvider } from "./components/PreferencesProvider";
@@ -11,7 +18,9 @@ import { authReturnPath } from "./lib/auth-return-path";
 import { publishDockWaitingCount } from "./lib/dock-badge";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { resetPreferences } from "./lib/preferences";
+import { lazy, reload, waitsFor } from "./lib/preload-recovery";
 import { onUnauthorized } from "./lib/rpc";
+import { watchServer } from "./lib/server-reach";
 import type { SessionGate } from "./lib/session-gate";
 import { heldSessionGate, sessionGate, sessionRetryDelayMs } from "./lib/session-gate";
 import { useOpenTo } from "./pages/shell/open-to";
@@ -71,7 +80,42 @@ export function App() {
         <LocalSettingsPage />
       </Suspense>
     );
-  return <SessionApp />;
+  return (
+    <>
+      <SessionApp />
+      <ServerWait />
+    </>
+  );
+}
+
+/** Says why a page that somebody opened does not come yet. */
+function ServerWait() {
+  const waits = useSyncExternalStore(watchServer, waitsFor);
+  return (
+    <div aria-live="polite">
+      {waits ? (
+        <p className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto w-fit rounded-full border border-border bg-popover px-4 py-2 text-sm shadow-md">
+          {waits === "server" ? (
+            <>
+              <Trans>Can&apos;t reach the server.</Trans> <Trans>Reconnecting</Trans>…
+            </>
+          ) : (
+            <>
+              <Trans>Could not load</Trans>{" "}
+              <Button
+                variant="link"
+                size="xs"
+                className="pointer-events-auto"
+                onClick={() => void reload()}
+              >
+                <Trans>Reload</Trans>
+              </Button>
+            </>
+          )}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function SessionApp() {

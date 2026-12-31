@@ -42,7 +42,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { BotContext } from "../../components/ContextEntry";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
 import { SettingsGroup } from "../../components/SettingsRow";
@@ -51,6 +51,7 @@ import { hermesContextMessage, hermesRefusalMessage } from "../../lib/hermes-ref
 import { modelUnavailable, spaceDefaultUnavailable } from "../../lib/model-availability";
 import { unavailableSubscriptionModel } from "../../lib/model-options";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 import { useCanRun } from "../../lib/use-can-run";
 import type { ModelSettings } from "../../lib/use-model-settings";

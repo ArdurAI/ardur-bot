@@ -13,7 +13,8 @@ import {
   Terminal,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { createElement, lazy } from "react";
+import { createElement } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import { terminalSupported } from "./terminal-controller";
 import type { WorkspacePaneProps } from "./WorkspacePane";
 

@@ -2,7 +2,8 @@ import type { ComputerStatus } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import { terminalSupported, useTerminalController } from "../workspace/terminal-controller";
 
 const ComputerTerminalSession = lazy(() => import("./terminal-session"));

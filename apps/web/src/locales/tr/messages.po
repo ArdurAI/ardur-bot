@@ -3021,11 +3021,13 @@ msgstr "Bağlayıcı kurulamadı"
 msgid "Could not link that board item."
 msgstr "Bu pano öğesi bağlanamadı."
 
+#: src/App.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/SettingsOverlay.tsx
+#: src/pages/Shell.tsx
 msgid "Could not load"
 msgstr "Yüklenemedi"
 
@@ -7849,6 +7851,7 @@ msgstr "Bilgisayarı serbest bırak"
 msgid "Release interrupted computer?"
 msgstr "Kesintiye uğrayan bilgisayar serbest bırakılsın mı?"
 
+#: src/App.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr ""
@@ -8225,6 +8228,7 @@ msgstr "Ekip mesajlarını sürdür"
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
 #: src/pages/system/SystemPage.tsx

@@ -3,10 +3,11 @@ import { Button, Input } from "@ardurbot/ui-web";
 import { selectableRowClasses } from "@ardurbot/ui-web/lib/state-classes";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, CheckIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import type { McpOauthWait } from "../../lib/mcp-connect";
 import { mcpOutcomeSentence } from "../../lib/mcp-sign-in";
 import { errorMessage } from "../../lib/orpc-action-message";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 
 const DirectMcpSearch = lazy(() =>

@@ -9,7 +9,7 @@ import {
 import { Button, Skeleton } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { decodeArtifactBase64, downloadArtifactBytes } from "../lib/artifact-open";
 import {
@@ -18,6 +18,7 @@ import {
   unknownRuntimeName,
 } from "../lib/failure-category-copy";
 import { translatedGoalText } from "../lib/goal-display-text";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import { localizedTeamDeliveryText } from "../lib/team-delivery-text";
 import { ComparisonList } from "./ComparePanel";

@@ -5,6 +5,7 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { desktopBridge } from "./desktop";
 import type {} from "./scoreboard-trace";
+import { noteServer } from "./server-reach";
 
 const SPACE_STORAGE_KEY = "ardurbot:space-id";
 
@@ -89,12 +90,18 @@ const link = new RPCLink<RpcClientContext>({
     }
     const spaceId =
       options.context.spaceId === undefined ? selectedSpaceId() : options.context.spaceId;
-    const response = await fetch(request, {
-      headers: withSpaceHeaders(request.headers, spaceId),
-      credentials: "include",
-    });
-    if (response.status === 401) for (const listener of unauthorizedListeners) listener();
-    return response;
+    try {
+      const response = await fetch(request, {
+        headers: withSpaceHeaders(request.headers, spaceId),
+        credentials: "include",
+      });
+      noteServer(response.status < 502);
+      if (response.status === 401) for (const listener of unauthorizedListeners) listener();
+      return response;
+    } catch (error) {
+      if (!request.signal.aborted) noteServer(false);
+      throw error;
+    }
   },
 });
 

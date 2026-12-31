@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import type { SettingsPageProps } from "../settings-types";
 
 const IntegrationCatalog = lazy(() =>

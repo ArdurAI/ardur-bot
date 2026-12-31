@@ -26,7 +26,7 @@ import {
   Volume2,
 } from "lucide-react";
 import type { ComponentType, LazyExoticComponent } from "react";
-import { lazy } from "react";
+import { lazy } from "../lib/preload-recovery";
 import type { SettingsContext, SettingsPageProps, SettingsSection } from "./settings-types";
 
 export const SETTINGS_GROUPS = ["Settings", "Desktop app", "Customize", "Platform"] as const;

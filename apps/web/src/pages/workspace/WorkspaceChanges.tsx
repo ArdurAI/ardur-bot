@@ -1,7 +1,8 @@
 import type { IdeChange, WorkspaceContext, WorkspaceRootBinding } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import { Changes, useChanges } from "../ide/changes";
 import type { ChangeLocation } from "./change-target";
 import { readWorkspaceChange } from "./change-target";

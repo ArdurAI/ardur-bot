@@ -1,7 +1,8 @@
 import type { GitStatusEntry, WorkspaceContext } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
 
 const Diff = lazy(() => import("../ide/diff"));

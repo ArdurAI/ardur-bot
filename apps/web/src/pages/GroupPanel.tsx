@@ -23,19 +23,11 @@ import { BotAvatar, Button, Input, NativeSelect, NativeSelectOption } from "@ard
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import { Check, X } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotContext } from "../components/ContextEntry";
 import { GoalConditionSupportChips, goalSupportLinkKey } from "../components/GoalConditionSupport";
 import { errorMessage } from "../lib/orpc-action-message";
+import { lazy } from "../lib/preload-recovery";
 import { rpc } from "../lib/rpc";
 import type { ModelSettings } from "../lib/use-model-settings";
 import { GroupModelControl } from "./group-model-control";
