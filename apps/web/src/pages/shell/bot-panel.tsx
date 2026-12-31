@@ -1041,15 +1041,15 @@ export function BotSettings({
             <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
           </p>
         ) : null}
-        {canRun.error ? (
-          <Button variant="ghost" size="sm" onClick={canRun.recheck}>
-            <Trans>Check again</Trans>
-          </Button>
-        ) : null}
         {activeValidationError ? (
           <p role="alert" className="text-sm text-destructive">
             {activeValidationError}
           </p>
+        ) : null}
+        {canRun.error ? (
+          <Button variant="ghost" size="sm" className="-ms-2.5" onClick={canRun.recheck}>
+            <Trans>Check again</Trans>
+          </Button>
         ) : null}
         <Button
           disabled={saving || canRun.pending || Boolean(activeValidationError)}
