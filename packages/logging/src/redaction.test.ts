@@ -345,6 +345,9 @@ describe("redaction", () => {
     ["at postgres://app:alpha@db:5432/app", "at postgres://[Redacted]@db:5432/app"],
     ["redis://:alpha@cache:6379", "redis://[Redacted]@cache:6379"],
     ["see postgres://db:5432/app", "see postgres://db:5432/app"],
+    ["+https://app:alpha@host/x", "+https://[Redacted]@host/x"],
+    ["\u001b[31mhttps://app:alpha@host/x", "\u001b[31mhttps://[Redacted]@host/x"],
+    ["https://app:al@pha@host/x", "https://[Redacted]@host/x"],
     ["prefix-eyJfixture.payload.signature", "[Redacted]"],
     ["ordinary.version.string", "ordinary.version.string"],
   ])("preserves redaction semantics for %s", (input, expected) => {

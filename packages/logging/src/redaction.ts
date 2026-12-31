@@ -84,8 +84,9 @@ export function redactBindings(bindings: Record<string, unknown>): Record<string
 
 // Start only at a local-part boundary, never at every character of a long token.
 const EMAIL = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-// Any scheme, such as a database address. It starts only at a boundary, like EMAIL above.
-const CREDENTIAL_URL = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]*:[^\s/@]+@/gi;
+// Any scheme, such as a database address, and whatever stands before it: diff signs, colour codes.
+// A password may hold an unescaped "@", so the last one ends it.
+const CREDENTIAL_URL = /(:\/\/)[^\s/:@]*:[^\s/]+@/g;
 const ASSIGNMENT_KEY =
   /(["'])([^"'\r\n]*)\1\s*[:=]\s*|(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)["']?\s*[:=]\s*/g;
 // Empty, elided and template values are documentation placeholders, not secrets.
