@@ -1130,7 +1130,12 @@ describe("computer screen url", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ json: { url: null } });
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: "computer-1", providerRef: "sandbox-ref-1", state: "running" },
+      where: {
+        id: "computer-1",
+        providerRef: "sandbox-ref-1",
+        state: "running",
+        screenGeneration: 3,
+      },
       data: { state: "stopped", providerRef: null },
     });
   });

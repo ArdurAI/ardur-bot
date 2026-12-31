@@ -294,6 +294,18 @@ describe("sandbox idle", () => {
     }
   });
 
+  it("puts a stopped computer to sleep even when its home cannot be written", async () => {
+    const home = new LocalAgentHomeStore("/unused");
+    vi.spyOn(home, "revise").mockRejectedValue(new Error("ENOSPC: no space left on device"));
+    const harness = idleHarness({ backgroundWorkProbeFailed: true });
+    harness.computer.kind = "docker";
+    Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+    await sleepComputerIfIdle({ ...harness.deps, home }, harness.computer.id);
+
+    expect(harness.computer).toMatchObject({ state: "suspended", homeRevision: "rev-before" });
+  });
+
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {
     const harness = idleHarness();
     harness.prisma.run.findFirst.mockImplementation(async ({ where }) =>

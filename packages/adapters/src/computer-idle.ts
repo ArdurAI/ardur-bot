@@ -460,7 +460,12 @@ async function performIdleSleep(
             computer.homeKey,
             ref,
             ctx,
-          );
+          ).catch((error: unknown) => {
+            // Its files are in the home already. A full disk must not keep it "running".
+            if (work !== "stopped") throw error;
+            getLogger().error(`computer ${computerId} home was not marked as saved`, error);
+            return computer.homeRevision;
+          });
         } finally {
           clearInterval(heartbeat);
           await renewal;
@@ -591,6 +596,7 @@ function loadComputer(prisma: PrismaClient, computerId: string) {
     select: {
       id: true,
       homeKey: true,
+      homeRevision: true,
       providerRef: true,
       kind: true,
       connectionId: true,

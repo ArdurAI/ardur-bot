@@ -3,7 +3,7 @@ import { getLogger } from "@ardurbot/logging";
 import type { RouterDeps } from "./router.js";
 
 type Deps = Pick<RouterDeps, "prisma" | "home">;
-type GoneComputer = Parameters<typeof toComputerRef>[0] & { id: string };
+type GoneComputer = Parameters<typeof toComputerRef>[0] & { id: string; screenGeneration: number };
 
 /** The computer stopped behind our back; its row says so now and the work can be read again. */
 class ComputerWentAway extends Error {
@@ -33,8 +33,14 @@ export async function forgetGoneComputer(
       })
     : undefined;
   await deps.prisma.computer.updateMany({
-    // A run that is starting this computer keeps the old reference until the new one is up.
-    where: { id: computer.id, providerRef: computer.providerRef, state: "running" },
+    // A run may be starting this computer, or have started it again, under the same reference.
+    // Every start raises the generation.
+    where: {
+      id: computer.id,
+      providerRef: computer.providerRef,
+      state: "running",
+      screenGeneration: computer.screenGeneration,
+    },
     data: { state: "stopped", providerRef: null, homeRevision },
   });
 }
