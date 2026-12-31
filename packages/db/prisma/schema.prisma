@@ -869,6 +869,8 @@ model CloudAgent {
   launchDispatched    Boolean  @default(false)
   followup            Json?
   followupDispatching Boolean  @default(false)
+  // Runs that sent a reply. The next run that reads the result takes over what they knew.
+  replyRunIds         String[] @default([])
   cancelRequested     Boolean  @default(false)
   generation          Int      @default(0)
   wakeGeneration      Int      @default(-1)

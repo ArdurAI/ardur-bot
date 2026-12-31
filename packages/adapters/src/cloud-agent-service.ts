@@ -123,6 +123,7 @@ export async function executeCloudAgentTool(
         data: {
           followup,
           followupDispatching: false,
+          replyRunIds: { push: run.id },
           status: "running",
           generation: { increment: 1 },
           version: { increment: 1 },
