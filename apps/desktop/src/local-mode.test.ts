@@ -985,9 +985,10 @@ describe("reset", () => {
         'const { spawn } = require("node:child_process");',
         // Like a bot command: its own process group, working in the data folder.
         'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd: process.env.DATA_DIR, detached: true, stdio: "ignore" });',
-        'process.stdout.write("command " + child.pid + "\\n");',
-        // Still draining the run when the wait ends, as a worker with a long command is.
+        // Still draining the run when the wait ends, as a worker with a long command is. Set
+        // before the test hears of the command: it quits right after that.
         "process.on('SIGINT', () => undefined);",
+        'process.stdout.write("command " + child.pid + "\\n");',
         "setInterval(() => {}, 1000);",
       ].join("\n");
       const controller = new LocalModeController(
