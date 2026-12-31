@@ -256,6 +256,23 @@ describe("sandbox idle", () => {
     },
   );
 
+  it("notices a stopped computer that refuses the probe with an error", async () => {
+    const harness = idleHarness();
+    Object.assign(harness.sandbox, {
+      // biome-ignore lint/correctness/useYield: a stopped container refuses before any output
+      execute: vi.fn(async function* () {
+        throw new Error("sandbox exec failed: 400");
+      }),
+      isRunning: vi.fn(async () => false),
+    });
+
+    await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+    expect(harness.computer.state).toBe("suspended");
+    expect(harness.home.commit).not.toHaveBeenCalled();
+    expect(harness.jobs.enqueue).not.toHaveBeenCalled();
+  });
+
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {
     const harness = idleHarness();
     harness.prisma.run.findFirst.mockImplementation(async ({ where }) =>

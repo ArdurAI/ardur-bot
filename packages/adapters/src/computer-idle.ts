@@ -622,18 +622,25 @@ async function backgroundWork(
   context: AdapterContext,
   computerId: string,
 ): Promise<"active" | "idle" | "stopped"> {
-  if (sandbox.inspectBackgroundWork) {
-    try {
-      const work = await sandbox.inspectBackgroundWork(computer, computerId, context);
-      return work === "idle" ? "idle" : "active";
-    } catch (error) {
-      if (error instanceof MissingComputerProviderError) throw error;
-      return "active";
-    }
-  }
+  if (await probedIdle(sandbox, computer, context, computerId)) return "idle";
+  // A computer that was stopped from outside cannot answer the probe, and nothing works in it.
+  // Without this it would count as running until the next message.
+  const owner = await owningSandbox(sandbox, computer, context);
+  return (await owner.isRunning?.(computer, context)) === false ? "stopped" : "active";
+}
+
+/** Only an explicit idle answer permits suspension; unsupported or failed probes retry. */
+async function probedIdle(
+  sandbox: SandboxProvider,
+  computer: ReturnType<typeof toComputerRef>,
+  context: AdapterContext,
+  computerId: string,
+): Promise<boolean> {
   let exitCode: number | undefined;
   let stdout = "";
   try {
+    if (sandbox.inspectBackgroundWork)
+      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) === "idle";
     for await (const event of sandbox.execute(
       computer,
       {
@@ -647,12 +654,7 @@ async function backgroundWork(
     }
   } catch (error) {
     if (error instanceof MissingComputerProviderError) throw error;
-    return "active";
+    return false;
   }
-  // Only the probe's explicit idle result permits suspension; unsupported or failed probes retry.
-  if (exitCode === 1 && stdout.trim() === BACKGROUND_WORK_IDLE_SENTINEL) return "idle";
-  // A computer that was stopped from outside cannot answer the probe, and nothing works in it.
-  // Without this it would count as running until the next message.
-  const owner = await owningSandbox(sandbox, computer, context);
-  return (await owner.isRunning?.(computer, context)) === false ? "stopped" : "active";
+  return exitCode === 1 && stdout.trim() === BACKGROUND_WORK_IDLE_SENTINEL;
 }
