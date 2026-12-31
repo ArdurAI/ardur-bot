@@ -102,11 +102,7 @@ test("logout protects bot deep links and sign-in restores the session", async ({
   await page.getByPlaceholder("Your email address").fill(email);
   await page.getByPlaceholder("Password").fill("wrong-password12");
   await page.getByRole("button", { name: "Continue with email" }).click();
-  await expect(
-    page
-      .locator("form")
-      .getByText(/invalid email or password|invalid credentials|incorrect password/i),
-  ).toBeVisible();
+  await expect(page.locator("form").getByText("The email or password is wrong.")).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in(?:\?|$)/);
   await captureScreenshot(page, testInfo, "39-invalid-credentials");
 
