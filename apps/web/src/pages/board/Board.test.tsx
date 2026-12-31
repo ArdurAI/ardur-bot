@@ -125,13 +125,7 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(save).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      title: "Updated title",
-      dueAt: existing.dueAt,
-      deferUntil: existing.deferUntil,
-    }),
-  );
+  expect(save).toHaveBeenLastCalledWith({ title: "Updated title" });
   node.querySelector<HTMLInputElement>('[name="dueAt"]')!.value = "";
   node.querySelector<HTMLInputElement>('[name="deferUntil"]')!.value = "2026-10-09";
   await act(async () => {
@@ -145,6 +139,31 @@ it("preserves precise dates on unrelated edits and allows clearing or changing a
       deferUntil: "2026-10-09T00:00:00.000Z",
     }),
   );
+});
+it("saves only what was changed in an item", async () => {
+  const save = vi.fn(async () => undefined);
+  const existing = {
+    ...item("board-a"),
+    description: "Say tea\n",
+    labels: ["tea", "cup"],
+    assignee: "bot:Tea",
+    // Not among the items the form can offer.
+    parent: "board-gone",
+  };
+  const node = await render(<ItemForm item={existing} items={[]} bots={[]} save={save} />);
+  const submit = () =>
+    act(async () => {
+      node
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({});
+  node.querySelector<HTMLInputElement>('[name="labels"]')!.value = "tea";
+  node.querySelector<HTMLInputElement>('[name="assignee"]')!.value = "";
+  node.querySelector<HTMLSelectElement>('[name="priority"]')!.value = "0";
+  await submit();
+  expect(save).toHaveBeenLastCalledWith({ labels: ["tea"], assignee: "", priority: 0 });
 });
 it("renders each column, hides old closures, and opens the selected item", async () => {
   const old = { ...item("old", "closed"), closedAt: "2000-01-01T00:00:00Z" };

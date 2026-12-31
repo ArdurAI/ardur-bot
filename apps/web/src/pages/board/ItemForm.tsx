@@ -4,7 +4,7 @@ import { BOARD_TYPES, boardDayInput } from "@ardurbot/contracts/board";
 import { Button, Input, NativeSelect, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/orpc-action-message";
 
 export function ItemForm({
@@ -16,14 +16,18 @@ export function ItemForm({
   items: WorkItem[];
   bots: Pick<Bot, "id" | "name">[];
   item?: WorkItem;
-  save: (
-    input: BoardPatch & { title: string; dependencies?: BoardCreate["dependencies"] },
-  ) => Promise<void>;
+  /** For an existing item only what was changed in the form. */
+  save: (input: BoardPatch & { dependencies?: BoardCreate["dependencies"] }) => Promise<void>;
 }) {
   const { t } = useLingui();
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const opened = useRef<FormData>(null);
+  useLayoutEffect(() => {
+    opened.current = new FormData(formRef.current!);
+  }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -37,7 +41,7 @@ export function ItemForm({
     setBusy(true);
     setError("");
     try {
-      await save({
+      const input: Parameters<typeof save>[0] = {
         title: value("title"),
         description: value("description"),
         acceptanceCriteria: value("acceptanceCriteria"),
@@ -52,7 +56,12 @@ export function ItemForm({
         dependencies: form.getAll("dependencies").map((id) => ({ id: String(id), type: "blocks" })),
         dueAt: date("dueAt"),
         deferUntil: date("deferUntil"),
-      });
+      };
+      // A bot may have changed the item since the form was opened.
+      if (item)
+        for (const key of Object.keys(input) as Array<keyof typeof input>)
+          if (form.get(key) === opened.current?.get(key)) delete input[key];
+      await save(input);
     } catch (error) {
       setError(errorMessage(error, t`Could not update this item.`));
     } finally {
@@ -60,7 +69,7 @@ export function ItemForm({
     }
   };
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-4">
+    <form ref={formRef} onSubmit={(event) => void submit(event)} className="space-y-4">
       <label htmlFor={`${formId}-title`} className="block space-y-1">
         <span>
           <Trans>Title</Trans>
