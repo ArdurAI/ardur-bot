@@ -59,6 +59,10 @@ vi.mock("@ardurbot/ui-web", () => {
     DialogFooter: Container,
     DialogHeader: Container,
     DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
+    DropdownMenu: Container,
+    DropdownMenuContent: Container,
+    DropdownMenuItem: Container,
+    DropdownMenuTrigger: Container,
     Skeleton: (props: ComponentProps<"div">) => <div {...props} />,
   };
 });
@@ -425,7 +429,14 @@ describe("ExtensionsPage", () => {
 
     await act(async () => root.render(<ExtensionsPage key="again" />));
     rpcMocks.servers.mockRejectedValue(new TypeError("Failed to fetch"));
+    bridge.install.mockImplementation(async () => {
+      const item = { id: "tea", name: "Tea timer", description: "", state: "installed" };
+      bridge.list.mockResolvedValue([{ ...item, fields: [] }]);
+      return item;
+    });
+    expect(button("Configure")).toBeUndefined();
     await install();
+    expect(button("Configure")).toBeDefined();
     // The install dialog closes, so nobody installs the same extension twice.
     expect(button("Install")).toBeUndefined();
     expect(container.querySelector('[role="alert"]')).not.toBeNull();

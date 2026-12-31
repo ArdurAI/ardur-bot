@@ -239,7 +239,10 @@ export default function ExtensionsPage({
             await ensureCustomizationHost();
             const installed = await bridge.install(selectedSpaceId(), preview.id, values);
             // Not part of the install: when it fails, the extension is there and the menu has it.
-            void action(() => reviewTools("extension", installed.id));
+            void action(async () => {
+              await refresh();
+              await reviewTools("extension", installed.id);
+            });
           }}
           pickPath={(field) =>
             bridge.selectPaths(

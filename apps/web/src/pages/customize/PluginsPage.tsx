@@ -171,7 +171,6 @@ export default function PluginsPage({
   }
   async function install() {
     if (!preview) return;
-    const known = new Set(data.installs.map((row) => row.id));
     let installed = false;
     await action(async () => {
       if (native) {
@@ -184,7 +183,9 @@ export default function PluginsPage({
     if (!installed || !preview.summary.servers.length) return;
     // Not part of the install: when it fails, the plugin is there and the menu has it.
     await action(async () => {
-      const added = (await rpc.plugins.list()).installs.find((row) => !known.has(row.id));
+      const { installs } = await rpc.plugins.list();
+      // Another window can install a plugin meanwhile; the name exists only once.
+      const added = installs.find((row) => row.name === preview.summary.name);
       if (added) await reviewTools("plugin", added.id);
     });
   }

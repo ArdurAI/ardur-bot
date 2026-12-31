@@ -252,7 +252,11 @@ it("shows the tools of every tool server of a new plugin, one after the other", 
   calls.list.mockResolvedValue({ installs: [plugin("old", [])], marketplaces: [] });
   calls.preview.mockResolvedValue({ id: "p", summary: plugin("tea", ["one", "two"]) });
   calls.install.mockImplementation(async () => {
-    const installs = [plugin("old", []), plugin("new", ["one", "two"])];
+    const installs = [
+      plugin("old", []),
+      { ...plugin("other", ["three"]), name: "coffee" },
+      { ...plugin("new", ["one", "two"]), name: "tea" },
+    ];
     calls.list.mockResolvedValue({ installs, marketplaces: [] });
   });
   const server = (managedId: string) => ({ id: managedId, name: managedId, managedBy: "plugin" });
