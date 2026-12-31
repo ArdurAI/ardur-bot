@@ -53,31 +53,40 @@ The data folder with everything above is here:
 | Linux | `~/.config/Ardur Bot` |
 | Windows | `%APPDATA%\Ardur Bot` |
 
-**Back up.** Quit the app with **Quit Ardur** in its menu; closing the window can leave it running.
-Then copy the whole folder. The copy contains your keys (`secrets.env`), so keep it as safe as a
-password. Folders of your own that a bot works in are elsewhere and need their own backup.
+**Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Then
+pack the whole folder into one archive: **Compress** in the Finder, or on Linux
+`tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot"`. Do not copy the loose files to a USB stick: many
+sticks lose the file permissions, and the database then refuses to start. The archive contains your keys
+(`secrets.env`), so keep it as safe as a password. Folders of your own that a bot works in are elsewhere
+and need their own backup.
 
 **Restore, or move to another computer.** The new computer needs the same system, the same processor
 type, and the same or a newer version of the app.
 
 1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
-2. Put the copy in the place shown above, under the same name.
-3. Start the app. Your bots, chats and files are there.
+2. Unpack the archive so that the folder is in the place shown above, under the same name.
+3. On another computer, or under another user account: delete the folder `extensions` in it, if there is
+   one. The system's password store protects its content, and only the old computer can open it.
+4. Start the app. Your bots, chats and files are there. Install your extensions again, and if this computer
+   was connected to a server, connect it again.
 
-Some things stay behind, because the system's password store protects them: the connection of this
-computer to a server and the secrets of extensions. Set those up again. Do not run the old and the new
-copy at the same time: both would run the same routines and answer the same messages.
+Do not run the old and the new copy at the same time: both would run the same routines and answer the same
+messages.
 
 **Remove.** Turn off **Run on startup** under Settings, System (macOS and Windows) and quit the app. Then
 remove it the way you installed it: move it to the Trash, `brew uninstall --cask ardur`,
 `sudo apt remove ardur`, delete the AppImage file, or uninstall it in the Windows settings. Your data
 stays. To delete the data too, delete the data folder; this cannot be undone. On a Mac, you can also
-delete the entry "Ardur Bot Safe Storage" in Keychain Access.
+delete the entry "Ardur Bot Safe Storage" in Keychain Access. If you added other computers with a key or
+certificates, delete the folder `~/.ardurbot/host` as well.
 
 If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
-Docker volumes, so copying the folder alone is not a backup. Use the commands for published images under
-[Backup](#backup) and [Remove an installation](#remove-an-installation) instead, in the `stack` folder and
-with the project name `ardurbot-desktop`.
+Docker volumes. A backup then has two parts: the archive of the data folder, and the commands for published
+images under [Backup](#backup), run in the `stack` folder with the project name `ardurbot-desktop`.
+Afterwards open the app again instead of running the `up -d` command shown there. To restore, put the data
+folder in place before the first start, run the commands under [Restore](#restore) in its `stack` folder
+with the same project name, but without the last `ardur up -d --wait`, and open the app. To remove
+everything, see [Remove an installation](#remove-an-installation), with the same project name.
 
 ## Published images (no checkout)
 
