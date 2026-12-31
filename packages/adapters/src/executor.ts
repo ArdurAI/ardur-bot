@@ -9601,6 +9601,8 @@ export function selectRunConnections<
       .map((row) => `${row.connectorId}:${row.provider.trim().toLowerCase()}`),
   );
   return rows.filter((row) => {
+    // Computers are kept in the same table, but they are not apps with tools.
+    if (row.connectorId === "computer") return false;
     if (row.status === "connected") return true;
     if (row.status === "revoked") return false;
     // Recover a pending/error Composio row only when this provider has no

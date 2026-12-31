@@ -655,7 +655,6 @@ msgstr ""
 msgid "Activity"
 msgstr "Actividad"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
@@ -788,7 +787,6 @@ msgstr ""
 msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
@@ -1756,7 +1754,6 @@ msgstr "Cancelar respuesta"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Cancel sign-in"
@@ -6572,7 +6569,6 @@ msgstr "Próximo intento a las {time}"
 msgid "No agent connections yet."
 msgstr "Aún no hay conexiones de agentes."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "Ninguna app coincide con tu búsqueda."
@@ -8724,7 +8720,6 @@ msgid "Search"
 msgstr "Buscar"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "Buscar apps"
@@ -9037,7 +9032,6 @@ msgstr ""
 msgid "Show insights"
 msgstr ""
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Show more"
 msgstr "Mostrar más"
@@ -10762,7 +10756,6 @@ msgstr "Esperando aprobación"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting for sign-in in the other window."

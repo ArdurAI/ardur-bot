@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Connection, ConnectionCatalogItem } from "@ardurbot/contracts";
+import type { Connection } from "@ardurbot/contracts";
 import { appContract } from "@ardurbot/contracts/rpc";
 import { ORPCError } from "@orpc/client";
 import type { ReactNode } from "react";
@@ -10,8 +10,6 @@ import { OtherIntegrations } from "./OtherIntegrations";
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
-  catalog: vi.fn(),
-  begin: vi.fn(),
   complete: vi.fn(),
   rename: vi.fn(),
   revoke: vi.fn(),
@@ -37,14 +35,6 @@ const gmail: Connection = {
   capabilities: [],
   createdAt: "2026-12-31T00:00:00.000Z",
 };
-const app = (slug: string, name: string): ConnectionCatalogItem => ({
-  connectorId: "composio",
-  slug,
-  name,
-  logo: null,
-  connected: false,
-  noAuth: false,
-});
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -52,7 +42,6 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   for (const mock of Object.values(api)) mock.mockReset();
   api.list.mockResolvedValue([gmail]);
-  api.catalog.mockResolvedValue([app("gmail", "Gmail"), app("trello", "Trello")]);
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -60,16 +49,13 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const open = () => act(async () => root.render(<OtherIntegrations />));
 const button = (name: string) =>
-  [...host.querySelectorAll("button")].find((entry) => {
-    const parts = entry.getAttribute("aria-labelledby")?.split(" ") ?? [];
-    const label = parts.map((id) => document.getElementById(id)?.textContent).join(" ");
-    return (label || entry.getAttribute("aria-label") || entry.textContent) === name;
-  });
+  [...host.querySelectorAll("button")].find(
+    (entry) => (entry.getAttribute("aria-label") ?? entry.textContent) === name,
+  );
 const press = (name: string) =>
   act(async () => {
     const target = button(name);
@@ -90,9 +76,8 @@ const field = (selector: string) => {
 const accountName = () => field('input[aria-label="Account label"]');
 const alert = () => host.querySelector('[role="alert"]')?.textContent;
 
-it("shows nothing on a server without an app provider", async () => {
+it("shows nothing without a connected app", async () => {
   api.list.mockResolvedValue([]);
-  api.catalog.mockResolvedValue([]);
   await open();
   expect(host.textContent).toBe("");
 });
@@ -145,6 +130,7 @@ it("saves a new name once and keeps the typed one when that fails", async () => 
   expect(alert()).toBe("Could not rename connection");
   expect(input.value).toBe(" Home mail ");
   api.rename.mockResolvedValue({ ...gmail, displayName: "Home mail" });
+  api.list.mockResolvedValue([{ ...gmail, displayName: "Home mail" }]);
   await act(async () => input.focus());
   await act(async () => input.blur());
   expect(alert()).toBeUndefined();
@@ -157,76 +143,16 @@ it("saves a new name once and keeps the typed one when that fails", async () => 
   expect(api.rename).toHaveBeenCalledTimes(2);
 });
 
-it("opens the sign-in window right after the press and shows the new account", async () => {
-  const popup = { location: { href: "" }, close: vi.fn() };
-  const openWindow = vi.fn(() => popup);
-  vi.stubGlobal("open", openWindow);
-  let answer: (value: unknown) => void = () => undefined;
-  api.begin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+it("finishes a sign-in that was started in a chat", async () => {
+  api.list.mockResolvedValue([{ ...gmail, status: "pending" }]);
   await open();
-  await type(field('input[type="search"]'), "gma");
-  expect(button("Add Trello")).toBeUndefined();
-  await press("Add Gmail");
-  expect(openWindow).toHaveBeenCalledWith(
-    "about:blank",
-    "ardurbot-app-connect",
-    expect.any(String),
-  );
-  expect(host.textContent).toContain("Waiting for sign-in in the other window.");
-  const second = { ...gmail, id: "gmail-2", displayName: "Gmail 2" };
-  api.complete.mockResolvedValue(second);
-  api.list.mockResolvedValue([gmail, second]);
-  await act(async () =>
-    answer({ connectionId: "gmail-2", authorizationUrl: "https://auth.example.test/" }),
-  );
-  expect(popup.location.href).toBe("https://auth.example.test/");
-  const [input] = api.begin.mock.calls[0]!;
-  expect(input).toEqual({ connectorId: "composio", provider: "gmail", displayName: "Gmail 2" });
-  expect(button("Delete Gmail 2")).toBeDefined();
-  expect(host.textContent).not.toContain("Waiting for sign-in");
-});
-
-it("closes the window when the sign-in cannot start", async () => {
-  const popup = { location: { href: "" }, close: vi.fn() };
-  vi.stubGlobal(
-    "open",
-    vi.fn(() => popup),
-  );
-  api.begin.mockRejectedValue(new TypeError("Failed to fetch"));
-  await open();
-  await type(field('input[type="search"]'), "trello");
-  await press("Add Trello");
-  expect(popup.close).toHaveBeenCalled();
-  expect(alert()).toBe("Could not connect");
-});
-
-it("lets a person stop waiting, and finish or remove the unfinished account", async () => {
-  vi.stubGlobal(
-    "open",
-    vi.fn(() => ({ location: { href: "" }, close: vi.fn() })),
-  );
-  const started: Connection = {
-    ...gmail,
-    id: "trello-1",
-    provider: "trello",
-    displayName: "Trello",
-    status: "pending",
-  };
-  api.begin.mockResolvedValue({
-    connectionId: "trello-1",
-    authorizationUrl: "https://auth.example.test/",
-  });
-  api.complete.mockResolvedValue(started);
-  await open();
-  api.list.mockResolvedValue([gmail, started]);
-  await type(field('input[type="search"]'), "trello");
-  await press("Add Trello");
-  await press("Cancel sign-in");
   expect(host.textContent).toContain("Finish signing in in your browser.");
-  api.complete.mockResolvedValue({ ...started, status: "connected" });
-  api.list.mockResolvedValue([gmail, { ...started, status: "connected" }]);
+  api.complete.mockImplementation(async () => {
+    api.list.mockResolvedValue([gmail]);
+    return gmail;
+  });
   await press("Check");
-  expect(api.complete).toHaveBeenLastCalledWith({ connectionId: "trello-1" });
+  expect(api.complete).toHaveBeenCalledWith({ connectionId: "gmail-1" });
   expect(host.textContent).not.toContain("Finish signing in");
-  expect(button("Delete Trello")).toBeDefined();
+  expect(button("Check")).toBeUndefined();
 });

@@ -655,7 +655,6 @@ msgstr ""
 msgid "Activity"
 msgstr "动态"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
@@ -788,7 +787,6 @@ msgstr ""
 msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
@@ -1756,7 +1754,6 @@ msgstr "取消回复"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Cancel sign-in"
@@ -6572,7 +6569,6 @@ msgstr "下次尝试时间：{time}"
 msgid "No agent connections yet."
 msgstr "还没有 Agent 连接。"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "没有匹配的应用。"
@@ -8724,7 +8720,6 @@ msgid "Search"
 msgstr "搜索"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "搜索应用"
@@ -9037,7 +9032,6 @@ msgstr ""
 msgid "Show insights"
 msgstr "显示建议"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Show more"
 msgstr "显示更多"
@@ -10762,7 +10756,6 @@ msgstr "等待批准"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting for sign-in in the other window."

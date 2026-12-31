@@ -655,7 +655,6 @@ msgstr ""
 msgid "Activity"
 msgstr "활동"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
@@ -788,7 +787,6 @@ msgstr ""
 msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
@@ -1756,7 +1754,6 @@ msgstr "답장 취소"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Cancel sign-in"
@@ -6572,7 +6569,6 @@ msgstr "다음 시도: {time}"
 msgid "No agent connections yet."
 msgstr "아직 Agent 연결이 없습니다."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "검색 결과가 없습니다."
@@ -8724,7 +8720,6 @@ msgid "Search"
 msgstr "검색"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "앱 검색"
@@ -9037,7 +9032,6 @@ msgstr ""
 msgid "Show insights"
 msgstr ""
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Show more"
 msgstr "더 보기"
@@ -10762,7 +10756,6 @@ msgstr "승인 대기 중"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting for sign-in in the other window."

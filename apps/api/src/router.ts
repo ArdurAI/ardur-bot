@@ -770,6 +770,9 @@ const deviceErrorCodes = new Map([
   [409, "CONFLICT"],
 ]);
 
+/** Computers are kept in the same table. They have their own settings page and calls. */
+const APP_CONNECTIONS = { not: "computer" };
+
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const board = createBoard(deps);
   const comparisons = createComparisons({
@@ -5215,7 +5218,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       list: authed.connections.list.handler(async ({ context }) => {
         const rows = await deps.prisma.connection.findMany({
-          where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
+          where: {
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            connectorId: APP_CONNECTIONS,
+          },
         });
         return rows.map((row) => ({
           id: row.id,
@@ -5730,6 +5737,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.connectionId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            connectorId: APP_CONNECTIONS,
           },
         });
         if (!existing) throw new IsolationError();
@@ -5760,6 +5768,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 id: input.connectionId,
                 spaceId: context.actor.spaceId,
                 userId: context.actor.userId,
+                connectorId: APP_CONNECTIONS,
               },
             });
             if (!row) {

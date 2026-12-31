@@ -655,7 +655,6 @@ msgstr "Active sessions"
 msgid "Activity"
 msgstr "Activity"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
@@ -788,7 +787,6 @@ msgstr "Added"
 msgid "Added. Review its tools in MCP settings."
 msgstr "Added. Review its tools in MCP settings."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
@@ -1756,7 +1754,6 @@ msgstr "Cancel reply"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Cancel sign-in"
@@ -6572,7 +6569,6 @@ msgstr "Next try at {time}"
 msgid "No agent connections yet."
 msgstr "No agent connections yet."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "No apps match your search."
@@ -8724,7 +8720,6 @@ msgid "Search"
 msgstr "Search"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "Search apps"
@@ -9037,7 +9032,6 @@ msgstr "Show in the menu bar."
 msgid "Show insights"
 msgstr "Show insights"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Show more"
 msgstr "Show more"
@@ -10762,7 +10756,6 @@ msgstr "Waiting for approval"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting for sign-in in the other window."
