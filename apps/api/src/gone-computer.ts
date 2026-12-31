@@ -29,7 +29,8 @@ export async function forgetGoneComputer(
     ? await deps.home.revise(computer.homeKey)
     : undefined;
   await deps.prisma.computer.updateMany({
-    where: { id: computer.id, providerRef: computer.providerRef },
+    // A run that is starting this computer keeps the old reference until the new one is up.
+    where: { id: computer.id, providerRef: computer.providerRef, state: "running" },
     data: { state: "stopped", providerRef: null, homeRevision },
   });
 }
@@ -49,7 +50,11 @@ export async function onRunningComputer<T>(
   }
 }
 
-/** Do the work once more when its computer turned out to be stopped: then the saved files answer. */
+/**
+ * Do the work once more when its computer turned out to be stopped: then the saved files answer.
+ * A request that names the computer's generation is told to refresh instead, because stopping
+ * starts a new one; the apps then ask again by themselves.
+ */
 export async function rereadWhenGone<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();

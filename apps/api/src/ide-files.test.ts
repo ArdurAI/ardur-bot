@@ -388,7 +388,7 @@ describe("IDE file operations", () => {
       { path: "src/main.ts" },
     ]);
     expect(f.db.computer.updateMany).toHaveBeenCalledWith({
-      where: { id: "computer", providerRef: f.ref.providerRef },
+      where: { id: "computer", providerRef: f.ref.providerRef, state: "running" },
       data: { state: "stopped", providerRef: null },
     });
 

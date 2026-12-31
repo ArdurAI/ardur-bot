@@ -80,17 +80,19 @@ describe("bot workspace files", () => {
     expect(f.sandbox.readFile).not.toHaveBeenCalled();
     expect(f.sandbox.writeFile).not.toHaveBeenCalled();
   });
-  it("shows the saved files when the computer was stopped from outside", async () => {
+  it("asks for a refresh when the computer was stopped from outside, then shows the saved files", async () => {
     const f = fixture();
     f.sandbox.listFiles.mockRejectedValue(
       Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
     );
     f.db.computer.updateMany.mockImplementation(async () => {
-      Object.assign(f.computer, { state: "stopped", providerRef: null });
+      // The database starts a new generation when a computer stops.
+      Object.assign(f.computer, { state: "stopped", providerRef: null, screenGeneration: 3 });
       return { count: 1 };
     });
 
-    const listed = await f.files.list(actor, f.input);
+    await expect(f.files.list(actor, f.input)).rejects.toThrow("Computer changed. Refresh files.");
+    const listed = await f.files.list(actor, { ...f.input, generation: 3 });
 
     expect(listed.context.files).toBe("saved");
     expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
@@ -107,11 +109,12 @@ describe("bot workspace files", () => {
         Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
       );
       f.db.computer.updateMany.mockImplementation((async ({ data }: { data: object }) => {
-        Object.assign(f.computer, data);
+        Object.assign(f.computer, data, { screenGeneration: 3 });
         return { count: 1 };
       }) as never);
 
-      const listed = await f.files.list(actor, f.input);
+      await expect(f.files.list(actor, f.input)).rejects.toThrow("Refresh files.");
+      const listed = await f.files.list(actor, { ...f.input, generation: 3 });
 
       expect(f.computer.homeRevision).not.toBe("empty");
       expect(listed.context.files).toBe("saved");
