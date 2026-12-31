@@ -323,6 +323,9 @@ describe("compose argv construction", () => {
     expect(composeUpArgv(target).args).toContain("--wait-timeout");
     expect(composeUpArgv(target).args).toContain("never");
     expect(composeUpArgv(target).args).toContain("--no-build");
+    // The database keeps running, whichever Compose version started it.
+    expect(composeUpArgv(target).args).toContain("--no-deps");
+    expect(composeUpArgv(target, { build: true }).args).toContain("--no-deps");
     expect(composeUpArgv(target).args).not.toContain("--build");
     expect(composeUpArgv(target, { build: true }).args).toContain("--build");
     expect(composeUpArgv(target, { build: true }).args).not.toContain("--no-build");

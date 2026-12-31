@@ -450,6 +450,9 @@ export function composeUpArgv(
     "300",
     "--pull",
     "never",
+    // Compose replaces a dependency it sees differently, and the sidecar's Compose is rarely the
+    // version that started the stack. An update must not restart the database.
+    "--no-deps",
   ];
   args.push(options.build === true ? "--build" : "--no-build");
   args.push(...(options.services ?? targetServices(target)));

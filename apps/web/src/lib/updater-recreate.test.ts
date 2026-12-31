@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/core/macro", () => ({ t: (strings: TemplateStringsArray) => strings.join("") }));
@@ -33,7 +34,20 @@ describe("isLikelyUpdaterRecreateDisconnect", () => {
     expect(isLikelyUpdaterRecreateDisconnect(new Error("ECONNREFUSED"))).toBe(true);
   });
 
+  it("recognizes a proxy that lost the server or gave up waiting for it", () => {
+    for (const status of [502, 503, 504, 524])
+      expect(isLikelyUpdaterRecreateDisconnect(new ORPCError("BAD_GATEWAY", { status }))).toBe(
+        true,
+      );
+  });
+
   it("does not treat ordinary updater errors as recreate disconnects", () => {
+    expect(
+      isLikelyUpdaterRecreateDisconnect(
+        new ORPCError("INTERNAL_SERVER_ERROR", { message: "The updater sidecar did not respond." }),
+      ),
+    ).toBe(false);
+    expect(isLikelyUpdaterRecreateDisconnect(new ORPCError("BAD_REQUEST"))).toBe(false);
     expect(
       isLikelyUpdaterRecreateDisconnect(new Error("The updater sidecar is not configured.")),
     ).toBe(false);

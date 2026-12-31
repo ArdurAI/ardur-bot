@@ -204,6 +204,7 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
         fixture.composeFile,
         "--pull",
         "never",
+        "--no-deps",
         "--no-build",
       ]),
     );

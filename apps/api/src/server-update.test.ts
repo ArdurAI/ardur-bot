@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { validateUpdateRequest } from "@ardurbot/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyServerUpdate,
@@ -232,6 +233,79 @@ describe("sidecar proxy auth and no-git-apply", () => {
     expect(check.status).toBe("available");
     expect(authHeaders).toContain(`Bearer ${TOKEN}`);
     expect(JSON.stringify(check)).not.toContain(TOKEN);
+  });
+
+  function sidecar(checkout: Record<string, unknown> | undefined, plan: object = {}) {
+    const sent: Record<string, unknown> = {};
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const route = String(input).slice(URL.length);
+      if (route === "/health") return Response.json({ ok: true });
+      if (route === "/state") return Response.json({ running: false, checkout });
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      sent[route] = body;
+      // The real sidecar's own check, so a request it would refuse fails here too.
+      const checked = validateUpdateRequest(body);
+      if ("error" in checked) return Response.json({ error: checked.error }, { status: 400 });
+      return Response.json(plan);
+    });
+    const config: UpdaterProxyConfig = {
+      url: URL,
+      token: TOKEN,
+      gitSha: undefined,
+      fetch: fetchImpl as unknown as typeof fetch,
+    };
+    return { config, sent };
+  }
+
+  it.each([
+    [
+      "an installation without a checkout",
+      undefined,
+      "https://github.com/ardurai/ardur-bot",
+      "main",
+    ],
+    [
+      "a checkout of the official repository",
+      { present: true, branch: "dev", remoteUrl: "git@github.com:ArdurAI/ardur-bot.git" },
+      "https://github.com/ardurai/ardur-bot",
+      "dev",
+    ],
+    [
+      "a fork",
+      { present: true, branch: "ours", remoteUrl: "https://git.example.test/team/bot" },
+      "https://git.example.test/team/bot",
+      "ours",
+    ],
+    [
+      "a fork on no branch",
+      { present: true, branch: "HEAD", remoteUrl: "https://git.example.test/team/bot" },
+      "https://git.example.test/team/bot",
+      "main",
+    ],
+  ])("names the repository for %s", async (_name, checkout, repoUrl, branch) => {
+    const { config, sent } = sidecar(checkout);
+    // What Settings sends: nothing.
+    await checkServerUpdate(config, {});
+    await applyServerUpdate(config, {});
+    expect(sent["/plan"]).toEqual({ repoUrl, branch });
+    expect(sent["/apply"]).toEqual({ repoUrl, branch });
+  });
+
+  it("keeps a repository the request names", async () => {
+    const { config, sent } = sidecar({ remoteUrl: "https://git.example.test/team/bot" });
+    await checkServerUpdate(config, { repoUrl: "https://git.example.test/other/bot" });
+    expect(sent["/plan"]).toEqual({
+      repoUrl: "https://git.example.test/other/bot",
+      branch: "main",
+    });
+  });
+
+  it("lets local changes stop a build but not a download of published images", async () => {
+    const checkout = { commit: null, dirty: true, dirtyPaths: ["Caddyfile"] };
+    const build = sidecar(undefined, { strategy: "build", upToDate: false, checkout });
+    await expect(checkServerUpdate(build.config)).resolves.toMatchObject({ status: "dirty" });
+    const pull = sidecar(undefined, { strategy: "pull", upToDate: false, checkout });
+    await expect(checkServerUpdate(pull.config)).resolves.toMatchObject({ status: "available" });
   });
 
   it("rejects check/apply when the sidecar is off (no git apply path)", async () => {

@@ -4,6 +4,7 @@ import type {
   ServerUpdateCheck,
   ServerUpdateRequest,
   ServerUpdateRun,
+  ServerUpdateSource,
   ServerUpdateStatus,
 } from "@ardurbot/contracts";
 import { ServerUpdateRunSchema } from "@ardurbot/contracts";
@@ -87,6 +88,28 @@ function ensureTrailingSlash(url: string): string {
   return url.endsWith("/") ? url : `${url}/`;
 }
 
+interface SidecarCheckout {
+  present?: boolean;
+  commit?: string | null;
+  branch?: string | null;
+  remoteUrl?: string | null;
+  dirty?: boolean;
+  dirtyPaths?: string[];
+}
+
+/** Where this deployment's updates come from: its checkout's own remote, or the official one. */
+function updateSource(checkout: SidecarCheckout | undefined): ServerUpdateSource {
+  const remoteUrl = checkout?.remoteUrl ?? null;
+  const official = remoteUrl === null || isOfficialRepoUrl(remoteUrl);
+  // Git answers "HEAD" for a checkout that is on no branch.
+  const branch = checkout?.branch && checkout.branch !== "HEAD" ? checkout.branch : null;
+  return {
+    repoUrl: official ? OFFICIAL_REPO_URL : remoteUrl,
+    branch: branch ?? DEFAULT_UPDATE_BRANCH,
+    official,
+  };
+}
+
 export async function readServerUpdateStatus(
   config: UpdaterProxyConfig,
 ): Promise<ServerUpdateStatus> {
@@ -144,44 +167,29 @@ export async function readServerUpdateStatus(
       previousTag?: string | null;
       running?: boolean;
       lastRun?: unknown;
-      checkout?: {
-        present?: boolean;
-        commit?: string | null;
-        branch?: string | null;
-        remoteUrl?: string | null;
-        dirty?: boolean;
-        dirtyPaths?: string[];
-      };
+      checkout?: SidecarCheckout;
     }>(config, fetchImpl, "GET", "/state", undefined, STATE_TIMEOUT_MS);
 
-    const remoteUrl = state.checkout?.remoteUrl ?? null;
-    const official = remoteUrl ? isOfficialRepoUrl(remoteUrl) : true;
+    const source = updateSource(state.checkout);
     const parsedLastRun = ServerUpdateRunSchema.safeParse(state.lastRun);
     return {
       ...base,
       supported: true,
       unsupportedReason: null,
-      strategy: official ? "pull" : "build",
-      strategyNote: official
+      strategy: source.official ? "pull" : "build",
+      strategyNote: source.official
         ? "Official releases pull the published image."
         : "This fork builds on the server.",
       commit: state.checkout?.commit ?? base.commit,
       branch: state.checkout?.branch ?? null,
-      remoteUrl,
+      remoteUrl: state.checkout?.remoteUrl ?? null,
       dirty: state.checkout?.dirty === true,
       dirtyPaths: state.checkout?.dirtyPaths ?? [],
       image: state.image ?? OFFICIAL_SERVER_IMAGE,
       imageTag: state.currentTag ?? null,
       previousImageTag: state.previousTag ?? null,
       canRollback: Boolean(state.previousTag),
-      source: {
-        repoUrl:
-          remoteUrl && isOfficialRepoUrl(remoteUrl)
-            ? OFFICIAL_REPO_URL
-            : (remoteUrl ?? OFFICIAL_REPO_URL),
-        branch: state.checkout?.branch ?? DEFAULT_UPDATE_BRANCH,
-        official,
-      },
+      source,
       running: state.running === true,
       lastRun: parsedLastRun.success ? parsedLastRun.data : null,
     };
@@ -208,15 +216,18 @@ export async function checkServerUpdate(
 ): Promise<ServerUpdateCheck> {
   await requireSidecar(config);
   const fetchImpl = config.fetch ?? fetch;
+  const body = await requestBody(config, fetchImpl, input);
   const plan = await sidecarJson<{
+    strategy?: string;
     upToDate?: boolean;
     reason?: string;
     targetCommit?: string | null;
     targetTag?: string | null;
     checkout?: { commit?: string | null; dirty?: boolean; dirtyPaths?: string[] };
-  }>(config, fetchImpl, "POST", "/plan", requestBody(input), PLAN_TIMEOUT_MS);
+  }>(config, fetchImpl, "POST", "/plan", body, PLAN_TIMEOUT_MS);
 
-  if (plan.checkout?.dirty === true) {
+  // Only a build uses the checkout; published images are downloaded, whatever it holds.
+  if (plan.checkout?.dirty === true && plan.strategy !== "pull") {
     return {
       status: "dirty",
       reason: "The deployment checkout has local changes.",
@@ -270,7 +281,7 @@ export async function applyServerUpdate(
     fetchImpl,
     "POST",
     "/apply",
-    requestBody(input),
+    await requestBody(config, fetchImpl, input),
     APPLY_TIMEOUT_MS,
   );
 }
@@ -297,11 +308,25 @@ async function requireSidecar(config: UpdaterProxyConfig): Promise<void> {
   }
 }
 
-function requestBody(input: ServerUpdateRequest): Record<string, string> {
-  const body: Record<string, string> = {};
-  if (input.repoUrl?.trim()) body.repoUrl = input.repoUrl.trim();
-  if (input.branch?.trim()) body.branch = input.branch.trim();
-  return body;
+/** The sidecar takes no default, so a request that names no repository gets the one status shows. */
+async function requestBody(
+  config: UpdaterProxyConfig,
+  fetchImpl: typeof fetch,
+  input: ServerUpdateRequest,
+): Promise<{ repoUrl: string; branch: string }> {
+  const repoUrl = input.repoUrl?.trim();
+  const branch = input.branch?.trim();
+  if (repoUrl) return { repoUrl, branch: branch || DEFAULT_UPDATE_BRANCH };
+  const state = await sidecarJson<{ checkout?: SidecarCheckout }>(
+    config,
+    fetchImpl,
+    "GET",
+    "/state",
+    undefined,
+    STATE_TIMEOUT_MS,
+  );
+  const source = updateSource(state.checkout);
+  return { repoUrl: source.repoUrl, branch: branch || source.branch };
 }
 
 async function sidecarJson<T>(

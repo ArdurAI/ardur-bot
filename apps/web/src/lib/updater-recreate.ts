@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { ORPCError } from "@orpc/client";
 
 /**
  * Apply recreates the API container mid-request. ORPC then surfaces a generic transport
@@ -6,6 +7,8 @@ import { t } from "@lingui/core/macro";
  */
 export function isLikelyUpdaterRecreateDisconnect(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
+  // Update calls never answer above 500 themselves: a proxy lost the server, or stopped waiting.
+  if (error instanceof ORPCError && error.status > 500) return true;
   const message = error.message.toLowerCase();
   return (
     message.includes("failed to fetch") ||
