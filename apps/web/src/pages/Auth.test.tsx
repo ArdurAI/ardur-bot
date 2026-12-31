@@ -27,6 +27,9 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock("@lingui/core/macro", () => ({
+  t: (parts: TemplateStringsArray) => parts.join(""),
+}));
 vi.mock("@ardurbot/ui-web", () => ({
   Button: ({
     variant: _variant,
@@ -167,4 +170,32 @@ it.each([
   await submitForgotPassword();
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(message);
   expect(auth.reset).not.toHaveBeenCalled();
+});
+
+it.each([
+  [
+    { status: 422, code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", message: "User already exists." },
+    "An account with this email already exists.",
+  ],
+  [
+    { status: 400, code: "VALIDATION_ERROR", message: "[body.email] Invalid email address" },
+    "This is not a valid email address.",
+  ],
+  [{ status: 400, message: "Registration is closed" }, "Registration is closed"],
+  [{ status: 502, statusText: "Bad Gateway" }, "Could not continue"],
+])("says in plain words why a sign-up was refused", async (error, message) => {
+  auth.signUp.mockResolvedValue({ data: null, error });
+  await act(async () => {
+    root.render(
+      <MemoryRouter>
+        <AuthPage mode="up" />
+      </MemoryRouter>,
+    );
+  });
+  await act(async () => {
+    container
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(message);
 });

@@ -648,6 +648,17 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "Не удалось очистить предыдущее пространство",
   "Could not connect": "Не удалось подключиться",
   "Could not connect this provider": "Не удалось подключить этого провайдера",
+  "The email or password is wrong.": "Неверный адрес почты или пароль.",
+  "This is not a valid email address.": "Это недействительный адрес электронной почты.",
+  "An account with this email already exists.": "Учётная запись с этой почтой уже существует.",
+  "The password needs 8 to 128 characters.": "Пароль должен содержать от 8 до 128 символов.",
+  "The current password is wrong.": "Текущий пароль указан неверно.",
+  "This reset link is invalid or expired":
+    "Эта ссылка для сброса недействительна или срок ее действия истек.",
+  "Open the link we emailed you to confirm your address.":
+    "Откройте ссылку из нашего письма, чтобы подтвердить адрес.",
+  "Too many tries. Wait a moment and try again.":
+    "Слишком много попыток. Подождите немного и попробуйте снова.",
   "The server took too long to answer.": "Сервер слишком долго не отвечает.",
   "Could not load password recovery settings":
     "Не удалось загрузить настройки восстановления пароля",
