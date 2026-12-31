@@ -811,6 +811,20 @@ describe("deliverMessagingOutbound channel runs", () => {
     expect(deps.sendToThread).not.toHaveBeenCalled();
   });
 
+  it("gives an allowed answer the same key when the last message changes between two tries", async () => {
+    const keys = [];
+    for (const last of ["card", "answer"]) {
+      const deps = createChannelDeps({
+        messages: [{ id: last, blocks: [{ kind: "text", text: "The door is open" }] }],
+        readPrivate: true,
+        sendAnswer: { status: "approved", request: { to: "Family", message: "The door is open" } },
+      });
+      await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+      keys.push(deps.rows.map((row) => row.idempotencyKey));
+    }
+    expect(keys).toEqual([["msg:held:run-1"], ["msg:held:run-1"]]);
+  });
+
   it("posts only the text its owner approved, not what the bot wrote on the way", async () => {
     const deps = createChannelDeps({
       messages: [

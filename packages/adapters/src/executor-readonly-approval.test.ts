@@ -288,6 +288,7 @@ function fixture({
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
+    messagingOutbound: { findMany: vi.fn(async () => []) },
     message: {
       findMany: vi.fn(async ({ where }: { where?: { runId?: string } } = {}) =>
         where?.runId ? ownMessages : [],

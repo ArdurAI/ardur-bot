@@ -1291,6 +1291,58 @@ describeIntegration("run executor lifecycle", () => {
       expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: expected.text });
     });
 
+    it("keeps the answer the owner reads when the run is started again", async () => {
+      const { run, me, thread } = await seedGroupRun("again");
+      await turn(run.id, [["schedule_list", {}]]);
+      const card = await heldCard(run.id);
+      // A job can come twice, for example when the first one stopped after the card was saved.
+      expect(await turn(run.id, [["schedule_list", {}]], "Something else")).toBe(0);
+      const waiting = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(waiting, waiting.error ?? undefined).toMatchObject({ status: "waiting_input" });
+      expect(await handles.prisma.message.count({ where: { runId: run.id, role: "bot" } })).toBe(1);
+      expect(await heldCard(run.id)).toEqual(card);
+
+      await createThreadEvents(handles.prisma).answerRunInput({
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: card.id!,
+        answeredByUserId: me.userId,
+        answer: "allow",
+      });
+      await turn(run.id, []);
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: ANSWER });
+    });
+
+    it("shows and sends a group also what the bot said on the way", async () => {
+      const { run, me, thread } = await seedGroupRun("on-the-way");
+      const early = "The appointment is on Monday.";
+      await turn(
+        run.id,
+        [
+          ["schedule_list", {}],
+          ["message_user", { text: early }],
+        ],
+        "Done.",
+      );
+      const card = await heldCard(run.id);
+      expect(card.ask).toMatchObject({ detail: expect.stringContaining(`${early}\n\nDone.`) });
+      await createThreadEvents(handles.prisma).answerRunInput({
+        spaceId: me.spaceId,
+        threadId: thread.id,
+        runId: run.id,
+        messageId: card.id!,
+        answeredByUserId: me.userId,
+        answer: "allow",
+      });
+      await turn(run.id, []);
+      expect(await answerForOthers(handles.prisma, run.id)).toEqual({
+        text: `${early}\n\nDone.`,
+      });
+      // The owner's own chat had the first part already.
+      expect((await heldCard(run.id)).texts).toEqual([early, "Done."]);
+    });
+
     it("asks before it opens an address that the bot made up after a lookup", async () => {
       const { run } = await seedGroupRun("address");
       await turn(run.id, [

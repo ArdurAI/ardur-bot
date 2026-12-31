@@ -18,6 +18,8 @@ export async function rejectDelegation(
   id: string,
   coordinatorBotId: string,
   reason: string,
+  /** The run that wrote the reason, unless a person did. */
+  coordinatorRunId?: string,
 ) {
   const scope = { spaceId, userId };
   reason = redactTaskValue(reason).trim();
@@ -83,7 +85,7 @@ export async function rejectDelegation(
     data: {
       ...scope,
       ...(await inheritedRemoteOrigin(tx, old.id)),
-      ...(await inheritedRunSource(tx, [old.id])),
+      ...(await inheritedRunSource(tx, [old.id, coordinatorRunId])),
       botId: row.actingBotId,
       threadId,
       taskId: task.id,

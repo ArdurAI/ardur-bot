@@ -440,7 +440,7 @@ it("keeps a bot-scoped exception out of every other bot and out of calls without
 });
 
 describe("what a bot knows and what it sends", () => {
-  it.each(["recall_memory", "read_file", "shell", "open_path"])(
+  it.each(["recall_memory", "read_file", "shell", "open_path", "secret_request"])(
     "counts %s as private in the owner's own chat",
     (tool) => expect(toolReadsPrivate(tool, false, false)).toBe(true),
   );

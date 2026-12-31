@@ -2,6 +2,7 @@ import type { HostCommandApproval } from "@ardurbot/contracts";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  answerTooLong,
   approvalNotice,
   approvalQuestion,
   buildAnswerAskBlock,
@@ -981,4 +982,6 @@ it("shows every letter of a long message with private details, or refuses it", (
   expect(detail).not.toMatch(/more (?:arguments|characters)/);
   expect(privateMessageTooLong(args)).toBeUndefined();
   expect(privateMessageTooLong({ body: "x".repeat(100_000) })).toContain("too long");
+  expect(answerTooLong("x".repeat(100_000))).toBe(false);
+  expect(answerTooLong("x".repeat(100_001))).toBe(true);
 });

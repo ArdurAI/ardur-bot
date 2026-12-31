@@ -26,6 +26,7 @@ import {
   delegationModelBinding,
   deviceDigest,
   IsolationError,
+  inheritedRunSource,
   lockDelegationRoot,
   readComparison,
   scopedLookup,
@@ -116,6 +117,10 @@ async function queueComparisonRun(
     card: unknown;
     tokens: number;
     selectedRunIds?: string[];
+    /** Notes and files are part of the input. */
+    readsPrivate?: boolean;
+    /** Runs whose texts are part of the input. */
+    textFromRunIds?: readonly (string | null)[];
     frozenInput: Prisma.InputJsonValue;
   },
   target: PreparedDelegationTarget,
@@ -156,10 +161,12 @@ async function queueComparisonRun(
       status: "queued",
     },
   });
+  const inherited = await inheritedRunSource(tx, input.textFromRunIds ?? []);
   const run = await tx.run.create({
     data: {
       ...scope,
       ...admitted.runData,
+      ...(input.readsPrivate || inherited.readPrivate ? { readPrivate: true } : {}),
       botId: bot.id,
       threadId: bot.thread.id,
       taskId: task.id,
@@ -370,6 +377,8 @@ export async function startComparison(deps: ComparisonDeps, scope: Scope, raw: C
               card: snapshot.card,
               tokens: entry.reservation,
               frozenInput: snapshot,
+              readsPrivate: documents.length > 0 || artifactIds.length > 0,
+              textFromRunIds: [source?.parentRunId ?? null, source?.runId ?? null],
             },
             {
               selected: entry.selected,
@@ -456,6 +465,7 @@ export async function mergeComparison(deps: ComparisonDeps, scope: Scope, raw: C
           tokens: mergeReservation,
           frozenInput,
           selectedRunIds: input.selectedRunIds,
+          textFromRunIds: input.selectedRunIds,
         },
         {
           selected: entry.selected,

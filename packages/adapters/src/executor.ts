@@ -151,7 +151,6 @@ import {
   answerAudience,
   answerForOthers,
   appendEventInTransaction,
-  approvedAnswer,
   type ClaimedSteeringMessage,
   cancelRunHeldByFrozenGoal,
   claimGoalRunEffect,
@@ -218,6 +217,7 @@ import {
 } from "./agent-connections.js";
 import { decryptAgentEnvironment, formatAgentEnvironmentInstruction } from "./agent-environment.js";
 import {
+  answerTooLong,
   approvalNotice,
   buildAnswerAskBlock,
   buildApprovalAskBlock,
@@ -417,7 +417,7 @@ import {
 } from "./memory/run-memory.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 import { selectMemoryTools } from "./memory-tools.js";
-import { extractText } from "./messaging-delivery.js";
+import { extractText, repliesNotPosted } from "./messaging-delivery.js";
 import { destinationForModel, enforceDelegationDestination } from "./model-locality.js";
 import { isCatalogModelChoice, validateConnectedModelChoice } from "./model-selection.js";
 import {
@@ -2290,15 +2290,41 @@ export function createRunExecutor(deps: ExecutorDeps) {
           else screenRelease = await stoppedRunComputer(deps.prisma, run, leaseTarget.computerId);
           return;
         }
+        /** Puts a finished answer to the owner. A second try finds the card of the first one. */
+        const askToSendAnswer = async (
+          effect: { id: string; request: unknown },
+          besides: MessageBlock[] = [],
+        ) => {
+          const { to, message } = effect.request as { to: string; message: string };
+          const card = buildAnswerAskBlock(effect.id, to, message, runSecrets);
+          const paused = await deps.events.pauseRunForInput({
+            spaceId: run.spaceId,
+            threadId: run.threadId,
+            botId: run.botId,
+            runId,
+            attemptId: attempt.id,
+            leaseOwner: workerId,
+            leaseFence: fence,
+            blocks: [...besides, card],
+            clientNonce: sendAnswerKey(runId),
+          });
+          if (!paused) throw new Error("Could not pause this run for approval; try sending again.");
+          return card;
+        };
         const heldAnswer = await deps.prisma.externalEffect.findUnique({
           where: { idempotencyKey: sendAnswerKey(runId) },
         });
+        if (heldAnswer?.kind === SEND_ANSWER_EFFECT && heldAnswer.status === "intended") {
+          // The owner has not decided yet. Another turn could write another answer than they read.
+          await askToSendAnswer(heldAnswer);
+          return;
+        }
         if (
           heldAnswer?.kind === SEND_ANSWER_EFFECT &&
           ["approved", "denied", "completed"].includes(heldAnswer.status)
         ) {
           // The work was done before the question. Only what the owner decided is left to do.
-          const answer = approvedAnswer(heldAnswer);
+          const { chat } = heldAnswer.request as { chat: string };
           await deps.prisma.externalEffect.updateMany({
             where: { id: heldAnswer.id, status: "approved" },
             data: { status: "completed" },
@@ -2315,11 +2341,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             leaseOwner: workerId,
             leaseFence: fence,
             outcome: "completed",
-            // The owner's own chat already has what the bot said on the way.
-            blocks:
-              answer && (heldAnswer.request as { alreadyInChat?: boolean }).alreadyInChat !== true
-                ? [{ kind: "text", text: answer }]
-                : [],
+            blocks: chat && heldAnswer.status !== "denied" ? [{ kind: "text", text: chat }] : [],
             markUnread: false,
           });
           if (!finished) return;
@@ -2950,6 +2972,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const steered = await loadHistoryMessage(deps.prisma, item.messageId);
           if (steered && (await messagesKnowPrivate(deps.prisma, runId, [steered])))
             await markReadPrivate();
+          if (steered) addPersonsAddresses(steered);
           if (selected.pin.runtimeKind !== "pi")
             await noteBotMessageReadUnconfirmed(deps.prisma, {
               runId,
@@ -3071,9 +3094,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
         };
         // What people wrote and pages link to. The bot did not make these addresses up.
         const addresses = webAddresses();
-        for (const message of messages)
+        const addPersonsAddresses = (message: { role: string; blocks: unknown }) => {
           if (message.role === "user" && !writtenByBot(message.blocks))
             addresses.add(message.blocks);
+        };
+        for (const message of messages) addPersonsAddresses(message);
         /** The bot takes over what the bots it reads the results of have read. */
         const takeOverPrivate = async (where: Prisma.DelegationWhereInput) => {
           const rows = await deps.prisma.delegation.findMany({
@@ -8177,11 +8202,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (!(await runStep("lease", () => renewRunLease(deps, runId, workerId, fence)))) return;
           const final = extractText(blocks);
-          // A bot can also say everything on the way and end without another word.
-          const answer =
-            audience === undefined ? "" : final || midTurnUserTexts.join("\n\n").trim();
-          if (audience !== undefined && answer && (await knowsPrivateNow())) {
-            const request = { to: audience, message: answer, alreadyInChat: !final };
+          // A group gets everything the bot said on the way. Elsewhere only the last word counts,
+          // unless the bot ended without another word.
+          const said = messagingChannelRun
+            ? [...(await repliesNotPosted(deps.prisma, runId)), final]
+            : final
+              ? [final]
+              : midTurnUserTexts;
+          const answer = audience === undefined ? "" : said.filter(Boolean).join("\n\n").trim();
+          // An answer that is too long to check stays in the owner's chat.
+          if (
+            audience !== undefined &&
+            answer &&
+            !answerTooLong(answer) &&
+            (await knowsPrivateNow())
+          ) {
             const effect = await deps.prisma.externalEffect.upsert({
               where: { idempotencyKey: sendAnswerKey(runId) },
               create: {
@@ -8190,23 +8225,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 kind: SEND_ANSWER_EFFECT,
                 idempotencyKey: sendAnswerKey(runId),
                 status: "intended",
-                request,
+                // The owner's own chat already has what the bot said on the way.
+                request: { to: audience, message: answer, chat: final },
               },
-              update: { request },
+              update: {},
             });
-            const card = buildAnswerAskBlock(effect.id, audience, answer, runSecrets);
-            const paused = await deps.events.pauseRunForInput({
-              spaceId: run.spaceId,
-              threadId: run.threadId,
-              botId: run.botId,
-              runId,
-              attemptId: attempt.id,
-              leaseOwner: workerId,
-              leaseFence: fence,
-              blocks: [...blocks.filter((block) => block.kind !== "text"), card],
-            });
-            if (!paused)
-              throw new Error("Could not pause this run for approval; try sending again.");
+            const card = await askToSendAnswer(
+              effect,
+              blocks.filter((block) => block.kind !== "text"),
+            );
             await notifyRun(deps, run, {
               kind: "help",
               title: `${bot.name} needs approval`,
@@ -9120,7 +9147,7 @@ async function messagesKnowPrivate(
         const said = blocksToAgentHistoryText(
           (message.blocks as MessageBlock[]).filter((block) => !isApprovalAskBlock(block)),
         ).trim();
-        return said !== "" && said !== passed?.text;
+        return said !== "" && !passed?.text?.includes(said);
       })
     )
       return true;

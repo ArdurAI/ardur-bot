@@ -133,7 +133,13 @@ export function unattendedTriggerToolRequiresApproval(
 }
 
 /** In the owner's own chats, only these tools of Ardur count: most work looks something up. */
-const PRIVATE_READ_TOOLS = new Set(["open_path", "read_file", "recall_memory", "shell"]);
+const PRIVATE_READ_TOOLS = new Set([
+  "open_path",
+  "read_file",
+  "recall_memory",
+  "secret_request",
+  "shell",
+]);
 
 /** What tells a bot nothing about its owner. Everything else counts when somebody else asked. */
 const NOTHING_PRIVATE_TOOLS = new Set([

@@ -34,6 +34,11 @@ export function privateMessageTooLong(args: Record<string, unknown>): string | u
     : undefined;
 }
 
+/** The same for a finished answer. It is not sent, but the owner can still read it in the app. */
+export function answerTooLong(answer: string): boolean {
+  return answer.length > MAX_PRIVATE_ARGUMENTS_LENGTH;
+}
+
 export function buildApprovalAskBlock(
   effectId: string,
   toolName: string,

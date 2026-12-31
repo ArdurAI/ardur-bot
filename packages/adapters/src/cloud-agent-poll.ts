@@ -324,7 +324,7 @@ async function finishPoll(
               threadId: agent.threadId,
               userId: agent.userId,
               taskId: task.id,
-              ...(await inheritedRunSource(tx, [saved.latestRunId])),
+              ...(await inheritedRunSource(tx, [message.runId])),
               status: "queued",
               trigger: "cloud_agent",
               clientNonce: `cloud-agent-wake-run:${agent.id}:${saved.generation}`,
