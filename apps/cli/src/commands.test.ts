@@ -90,6 +90,53 @@ it.each(["", " ", "x".repeat(32_001)])(
     expect(f.request).not.toHaveBeenCalled();
   },
 );
+it("names the bot in the result without its other settings", async () => {
+  const f = fixture();
+  const original = f.request.getMockImplementation()!;
+  f.request.mockImplementation((operation, body) =>
+    operation === "rpc"
+      ? Promise.resolve([{ id: "bot", name: "Builder", instructions: "Private instructions" }])
+      : original(operation, body),
+  );
+  expect(await runCli(["send", "Builder", "Review", "--json"], f.deps)).toBe(0);
+  expect(JSON.parse(vi.mocked(f.deps.out).mock.calls[0]![0]).bot).toEqual({
+    id: "bot",
+    name: "Builder",
+  });
+});
+it.each([
+  [
+    ["--request-id", "stable-request-id-0001"],
+    "This request id was already used for another text or bot",
+  ],
+  [[], "Home could not finish this request"],
+])("says why a repeated request id is refused", async (extra, message) => {
+  const f = fixture();
+  f.request.mockRejectedValue(
+    new CliError("Home could not finish this request; try again.", 1, 409),
+  );
+  expect(await runCli(["send", "Review", ...extra], f.deps)).toBe(2);
+  expect(f.deps.out).toHaveBeenCalledWith(expect.stringContaining(message));
+});
+it("prints runs for a person without --json", async () => {
+  const f = fixture();
+  f.request
+    .mockResolvedValueOnce({ runs: [f.run], nextCursor: "run" })
+    .mockResolvedValueOnce({ runs: [f.run], nextCursor: "run" })
+    .mockResolvedValueOnce({ runs: [], nextCursor: null })
+    .mockResolvedValueOnce({ run: f.run });
+  await runCli(["runs", "list"], f.deps);
+  await runCli(["runs", "list", "--limit", "1"], f.deps);
+  await runCli(["runs", "list"], f.deps);
+  await runCli(["runs", "show", "run"], f.deps);
+  const said = vi.mocked(f.deps.out).mock.calls.map(([text]) => text);
+  expect(said[0]).toBe(
+    `run\t${f.run.status}\t${f.run.createdAt}\nOlder: ardur runs list --cursor run\n`,
+  );
+  expect(said[1]).toContain("Older: ardur runs list --cursor run --limit 1\n");
+  expect(said[2]).toBe("No runs from this device.\n");
+  expect(said[3]).toContain(`Task task\nRun run\nStatus ${f.run.status}\n`);
+});
 it("refuses duplicate bot names and requires an exact id", async () => {
   const f = fixture();
   f.request.mockResolvedValue([

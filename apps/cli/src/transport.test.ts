@@ -98,3 +98,32 @@ it("aborts a deadline request without sending application data", async () => {
   expect(req.destroy).toHaveBeenCalledOnce();
   expect(req.end).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["pair", 401, "This action is unavailable from this device.", "This pairing code has expired"],
+  ["request", 403, "This record is unavailable from this device.", "Not found, or not sent"],
+  ["request", 403, "This action is unavailable from this device.", "This action is unavailable"],
+  ["request", 403, "This device is no longer available.", "This device is unavailable; pair it"],
+  ["request", 401, "This device is unavailable; pair it again at home.", "pair it again at home"],
+  ["request", 403, "This device is not allowed to send this request.", "check its permissions"],
+  ["request", 403, "Ask the owner to approve this device in Account settings.", "The owner must"],
+  ["request", 403, "This task is unavailable on this device.", "Task not found, or this device"],
+  ["request", 403, "This bot is unavailable; choose another bot.", "choose one from ardur bots"],
+  ["request", 400, "Choose a bot before sending this task.", "There is no bot at home yet"],
+  ["request", 403, "Dispatch is off on this computer.", "Sending tasks is switched off at home"],
+  ["request", 429, "Private text", "Home is busy"],
+  ["request", 500, "Private text", "Home could not finish"],
+])("explains a refusal in its own words: %s %i %s", async (path, statusCode, message, expected) => {
+  const f = connection(pin, path);
+  f.socket.emit("secureConnect");
+  const callback = vi.mocked(request).mock.calls.at(-1)?.[2] as (res: EventEmitter) => void;
+  const res = Object.assign(new EventEmitter(), { statusCode });
+  callback(res);
+  const rejected = expect(f.result).rejects.toMatchObject({
+    message: expect.stringContaining(expected),
+    status: statusCode,
+  });
+  res.emit("data", Buffer.from(JSON.stringify({ message })));
+  res.emit("end");
+  await rejected;
+});
