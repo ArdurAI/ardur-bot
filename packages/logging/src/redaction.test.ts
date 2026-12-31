@@ -350,6 +350,14 @@ describe("redaction", () => {
     [String.raw`{\\\"token\\\":\\\"alpha\\\"}`, String.raw`{\\\"token\\\":\\\"[Redacted]\\\"}`],
     [String.raw`-d "{\"password\":\"alpha"`, String.raw`-d "{\"password\":\"[Redacted]`],
     [String.raw`{\"password\":\"\"}`, String.raw`{\"password\":\"\"}`],
+    [
+      String.raw`sh -c 'PASSWORD='\''alpha beta'\'' run'`,
+      String.raw`sh -c 'PASSWORD='\''[Redacted]'\'' run'`,
+    ],
+    [
+      `${"\\".repeat(31)}"token${"\\".repeat(31)}":${"\\".repeat(31)}"alpha${"\\".repeat(31)}"`,
+      `${"\\".repeat(31)}"token${"\\".repeat(31)}":${"\\".repeat(31)}"[Redacted]${"\\".repeat(31)}"`,
+    ],
     ["at postgres://app:alpha@db:5432/app", "at postgres://[Redacted]@db:5432/app"],
     ["redis://:alpha@cache:6379", "redis://[Redacted]@cache:6379"],
     ["see postgres://db:5432/app", "see postgres://db:5432/app"],

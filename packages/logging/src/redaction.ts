@@ -243,19 +243,12 @@ function redactAssignments(text: string, credentialsOnly = false, commandOutput 
     if (!isSensitiveKey(credentialKey) && !privacyKey) continue;
     const start = keys.lastIndex;
     const quote = text[start];
-    const escapedQuote = quote === "\\" && /^\\+["']/.exec(text.slice(start, start + 16))?.[0];
+    // A quote with backslashes, or a single quote inside a shell's single quotes: '\''
+    const escapedQuote = /^(?:\\+["']|'\\'')/.exec(text.slice(start, start + 64))?.[0];
     if (commandOutput && match[2] === undefined && isCodeValue(text, start)) continue;
     let end = start;
     let replacement = REDACTED;
-    if (quote === '"' || quote === "'" || (commandOutput && quote === "`")) {
-      end = quotedEnd(text, start);
-      const closed = text[end] === quote;
-      const value = text.slice(start + 1, end);
-      if (closed) end++;
-      keys.lastIndex = end;
-      if (closed && PLACEHOLDER.test(value)) continue;
-      replacement = `${quote}${REDACTED}${closed ? quote : ""}`;
-    } else if (escapedQuote) {
+    if (escapedQuote) {
       end = escapedQuotedEnd(text, start, escapedQuote);
       const closed = end < text.length;
       const value = text.slice(start + escapedQuote.length, end);
@@ -263,6 +256,14 @@ function redactAssignments(text: string, credentialsOnly = false, commandOutput 
       keys.lastIndex = end;
       if (closed && PLACEHOLDER.test(value)) continue;
       replacement = `${escapedQuote}${REDACTED}${closed ? escapedQuote : ""}`;
+    } else if (quote === '"' || quote === "'" || (commandOutput && quote === "`")) {
+      end = quotedEnd(text, start);
+      const closed = text[end] === quote;
+      const value = text.slice(start + 1, end);
+      if (closed) end++;
+      keys.lastIndex = end;
+      if (closed && PLACEHOLDER.test(value)) continue;
+      replacement = `${quote}${REDACTED}${closed ? quote : ""}`;
     } else {
       end = unquotedValueEnd(text, start);
       keys.lastIndex = end;
