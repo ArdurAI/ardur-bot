@@ -140,3 +140,49 @@ describe("encrypted extension install lifecycle", () => {
     expect(registry.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe("settings another password store wrote", () => {
+  const moved = (f: Awaited<ReturnType<typeof setup>>) =>
+    new ExtensionStore(f.root, storageFixture(), f.registry, {}, "linux", () => 1);
+
+  it("starts empty when there are no extensions", async () => {
+    const f = await setup();
+    await f.store.recover();
+    const store = moved(f);
+    await store.recover();
+    expect(await store.list()).toEqual([]);
+    expect((await readdir(f.root)).sort()).toEqual(["extensions.enc", "set-aside-1"]);
+    expect(await readdir(path.join(f.root, "set-aside-1"))).toEqual(["extensions.enc"]);
+  });
+
+  it("starts over only when asked, and sets the old files aside", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    const before = await readFile(path.join(f.root, "extensions.enc"), "utf8");
+    const store = moved(f);
+    await expect(store.recover()).rejects.toMatchObject({ name: "SettingsUnreadable" });
+    expect(f.registry.remove).not.toHaveBeenCalled();
+    expect(await readFile(path.join(f.root, "extensions.enc"), "utf8")).toBe(before);
+
+    f.registry.remove.mockRejectedValueOnce(new Error("Disconnected"));
+    await expect(store.startOver()).rejects.toThrow("Disconnected");
+    expect((await readdir(f.root)).sort()).toEqual([id, "extensions.enc"].sort());
+
+    await store.startOver();
+    expect(f.registry.remove).toHaveBeenLastCalledWith(id);
+    expect(await store.list()).toEqual([]);
+    const aside = path.join(f.root, "set-aside-1");
+    expect((await readdir(aside)).sort()).toEqual([id, "extensions.enc"].sort());
+    expect(await readFile(path.join(aside, "extensions.enc"), "utf8")).toBe(before);
+    const again = await store.install(store.prepare(files()).id, { token: "fixture" });
+    expect(await store.list()).toMatchObject([{ id: again.id, state: "installed" }]);
+  });
+
+  it("leaves readable settings alone", async () => {
+    const f = await setup();
+    const { id } = await f.store.install(f.store.prepare(files()).id, { token: "fixture" });
+    await f.store.startOver();
+    expect(await f.store.list()).toMatchObject([{ id }]);
+    expect(f.registry.remove).not.toHaveBeenCalled();
+  });
+});

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, rm } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
+import { SETTINGS_UNREADABLE } from "@ardurbot/contracts/desktop-errors";
 import type { HostSecretStorage } from "../host-service.js";
 import { hostStorageAvailable } from "../host-service.js";
 import { readPrivateFile, writePrivateFile } from "../setup-store.js";
@@ -77,6 +78,21 @@ export class ExtensionStore {
         throw new Error("Extension settings could not be read. Restore your settings backup.");
       return [];
     }
+    const records = this.open(text);
+    if (records) return records;
+    // Written as soon as somebody opens the page, so without extensions nothing is lost.
+    if (!(await this.bundles()).length) {
+      await this.setAside();
+      return [];
+    }
+    const error = new Error(
+      "This computer cannot open the settings of your extensions. Unlock secure storage and try again, or start over in Extensions.",
+    );
+    error.name = SETTINGS_UNREADABLE;
+    throw error;
+  }
+  /** Null when the password store has another key, or the file is damaged. */
+  private open(text: string): ExtensionRecord[] | null {
     try {
       const records: unknown = JSON.parse(this.storage.decryptString(Buffer.from(text, "base64")));
       if (!Array.isArray(records) || records.length > 100) throw new Error();
@@ -98,10 +114,33 @@ export class ExtensionStore {
         };
       });
     } catch {
-      throw new Error(
-        "Extension settings could not be decrypted. Unlock secure storage or restore your settings backup.",
-      );
+      return null;
     }
+  }
+  /** The ids of the extensions whose files are here. */
+  private async bundles(): Promise<string[]> {
+    const names = await readdir(this.directory);
+    return names.filter((name) => /^[a-f0-9-]{36}$/.test(name));
+  }
+  /** Files first: settings without files are set aside by the next read. */
+  private async setAside() {
+    const target = path.join(this.directory, `set-aside-${this.now()}`);
+    await mkdir(target, { recursive: true, mode: 0o700 });
+    for (const name of [...(await this.bundles()), path.basename(this.stateFile)])
+      await rename(path.join(this.directory, name), path.join(target, name));
+  }
+  /** Nothing is deleted. Does nothing when the settings can be read after all. */
+  startOver() {
+    return this.exclusive(async () => {
+      try {
+        await this.read();
+        return;
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== SETTINGS_UNREADABLE) throw error;
+      }
+      for (const id of await this.bundles()) await this.registry.remove(id);
+      await this.setAside();
+    });
   }
   private async write(records: ExtensionRecord[]) {
     this.requireStorage();

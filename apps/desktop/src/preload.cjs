@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("ardurbotDesktop", {
     install: (...args) => ipcRenderer.invoke("desktop.customization.install", ...args),
     configure: (...args) => ipcRenderer.invoke("desktop.customization.configure", ...args),
     uninstall: (...args) => ipcRenderer.invoke("desktop.customization.uninstall", ...args),
+    startOver: (...args) => ipcRenderer.invoke("desktop.customization.startOver", ...args),
     selectPaths: (...args) => ipcRenderer.invoke("desktop.customization.selectPaths", ...args),
     importSkills: (...args) => ipcRenderer.invoke("desktop.customization.importSkills", ...args),
     addMarketplace: (...args) =>

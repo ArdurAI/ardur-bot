@@ -14,3 +14,9 @@ export const DESKTOP_FOLDER_ERRORS = [
  * error on to the page as text, "Name: message", so the name is all that survives as a mark.
  */
 export const SERVER_REFUSAL = "ServerRefusal";
+
+/**
+ * The name of the desktop app's error for extension settings that this computer's password store
+ * cannot open, such as after a move to another computer. The page offers to start over.
+ */
+export const SETTINGS_UNREADABLE = "SettingsUnreadable";

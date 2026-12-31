@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
   open: vi.fn(),
+  failure: "",
 }));
 vi.mock("electron", () => ({
   app: { isPackaged: true, getPath: () => "/fixture" },
@@ -18,8 +19,19 @@ const locked = "Unlock secure storage, then try again.";
 vi.mock("./store.js", () => ({
   ExtensionStore: class {
     async recover() {
-      throw new Error(locked);
+      if (fake.failure) throw new Error(fake.failure);
     }
+    async startOver() {
+      fake.failure = "";
+    }
+    async list() {
+      return [];
+    }
+  },
+}));
+vi.mock("./plugin-store.js", () => ({
+  NativePluginStore: class {
+    async recover() {}
   },
 }));
 
@@ -46,6 +58,7 @@ function fixture() {
 beforeEach(() => {
   fake.handlers.clear();
   fake.open.mockReset();
+  fake.failure = locked;
 });
 
 it("applies tool server settings while the system's secure storage is locked", async () => {
@@ -70,4 +83,11 @@ it("refuses a page that is not the app's own", async () => {
     ),
   ).rejects.toThrow("Customization is unavailable here.");
   expect(f.fetch).not.toHaveBeenCalled();
+});
+
+it("reaches the store to start over although its settings cannot be opened", async () => {
+  const f = fixture();
+  await expect(f.call("list", "space")).rejects.toThrow(locked);
+  await f.call("startOver", "space");
+  await expect(f.call("list", "space")).resolves.toEqual([]);
 });

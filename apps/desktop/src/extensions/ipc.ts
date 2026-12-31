@@ -107,7 +107,7 @@ export function installCustomizationIpc(options: {
     };
     return { request, window, target };
   }
-  async function scoped(event: IpcMainInvokeEvent, spaceId: unknown) {
+  async function scoped(event: IpcMainInvokeEvent, spaceId: unknown, startOver = false) {
     const { request, window, target } = connection(event, spaceId);
     if (currentWindowId !== window.webContents.id) {
       stores.clear();
@@ -176,6 +176,7 @@ export function installCustomizationIpc(options: {
         },
       });
       store = { extensions, plugins };
+      if (startOver) await extensions.startOver();
       await extensions.recover();
       await plugins.recover();
       if (stores.size >= 10) stores.delete(stores.keys().next().value!);
@@ -223,6 +224,9 @@ export function installCustomizationIpc(options: {
   register("uninstall", async (event, [spaceId, id]) =>
     (await scoped(event, spaceId)).extensions.uninstall(identifier(id)),
   );
+  register("startOver", async (event, [spaceId]) => {
+    await scoped(event, spaceId, true);
+  });
   register("selectPaths", async (event, [kind, multiple]) => {
     const { window } = trusted(event);
     if ((kind !== "file" && kind !== "directory") || typeof multiple !== "boolean")

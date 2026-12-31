@@ -4,6 +4,14 @@ import type {
   IntegrationDescriptor,
 } from "@ardurbot/contracts";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Badge,
   Button,
   Dialog,
@@ -21,7 +29,7 @@ import { rpc, selectedSpaceId } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
 import { ConfigureExtension } from "./ConfigureExtension";
 import { EmptyList, ListSection, LoadingList, PageError, RowMenu } from "./CustomizeControls";
-import { customizationReason, ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost, settingsUnreadable } from "./native";
 
 export default function ExtensionsPage({
   navigate,
@@ -36,7 +44,8 @@ export default function ExtensionsPage({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogBusy, setCatalogBusy] = useState(false);
-  const [failed, setFailed] = useState<{ message: string } | null>(null);
+  const [failed, setFailed] = useState<{ message: string; unreadable?: boolean } | null>(null);
+  const [startingOver, setStartingOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
@@ -52,7 +61,8 @@ export default function ExtensionsPage({
         setItems(items);
         setFailed(null);
       } catch (error) {
-        if (isActive()) setFailed({ message: customizationReason(error) });
+        if (isActive())
+          setFailed({ message: customizationReason(error), unreadable: settingsUnreadable(error) });
       }
     },
     [bridge],
@@ -71,7 +81,7 @@ export default function ExtensionsPage({
       await run();
       await refresh();
     } catch (error) {
-      setFailed({ message: customizationReason(error) });
+      setFailed({ message: customizationReason(error), unreadable: settingsUnreadable(error) });
     } finally {
       setBusy(false);
     }
@@ -123,6 +133,31 @@ export default function ExtensionsPage({
         </div>
       </div>
       {failed ? <PageError message={failed.message} retry={() => void refresh()} /> : null}
+      {failed?.unreadable ? (
+        <Button
+          className="self-start"
+          variant="outline"
+          disabled={busy}
+          onClick={() => setStartingOver(true)}
+        >{t`Start over`}</Button>
+      ) : null}
+      <AlertDialog open={startingOver} onOpenChange={setStartingOver}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t`Start over with extensions?`}</AlertDialogTitle>
+            <AlertDialogDescription>{t`Install your extensions again afterwards. Their old files and settings stay in the app's data folder.`}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setStartingOver(false);
+                void action(() => bridge.startOver(selectedSpaceId()));
+              }}
+            >{t`Start over`}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {items ? (
         <ListSection title={t`Installed on your computer`} count={items.length}>
           {items.length ? (
