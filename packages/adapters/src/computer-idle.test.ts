@@ -28,6 +28,7 @@ import {
 } from "./computer-idle.js";
 import { acquireComputerExecutionLease, ComputerBusyError } from "./computer-lifecycle.js";
 import { e2bCreateOptions } from "./e2b-sandbox.js";
+import { LocalAgentHomeStore } from "./home.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -235,6 +236,74 @@ describe("sandbox idle", () => {
     expect(harness.sandbox.stop).not.toHaveBeenCalled();
     expect(harness.sandbox.keepAlive).toHaveBeenCalledOnce();
     expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, "suspended"],
+    [true, "running"],
+    [null, "running"],
+  ] as const)(
+    "a failed probe on a computer whose running state is %s ends %s",
+    async (running, state) => {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => running) });
+
+      await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+      // Stopped from outside, for example by a restart of the machine: there is nothing to copy.
+      expect(harness.computer.state).toBe(state);
+      expect(harness.home.commit).not.toHaveBeenCalled();
+      expect(harness.jobs.enqueue).toHaveBeenCalledTimes(running === false ? 0 : 1);
+    },
+  );
+
+  it("notices a stopped computer that refuses the probe with an error", async () => {
+    const harness = idleHarness();
+    Object.assign(harness.sandbox, {
+      // biome-ignore lint/correctness/useYield: a stopped container refuses before any output
+      execute: vi.fn(async function* () {
+        throw new Error("sandbox exec failed: 400");
+      }),
+      isRunning: vi.fn(async () => false),
+    });
+
+    await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+    expect(harness.computer.state).toBe("suspended");
+    expect(harness.home.commit).not.toHaveBeenCalled();
+    expect(harness.jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("records the saved home of a stopped computer that works in it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ardurbot-stopped-"));
+    try {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      harness.computer.kind = "docker";
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+      await sleepComputerIfIdle(
+        { ...harness.deps, home: new LocalAgentHomeStore(root) },
+        harness.computer.id,
+      );
+
+      expect(harness.computer.state).toBe("suspended");
+      expect(harness.computer.homeRevision).not.toBe("rev-before");
+      expect(harness.sandbox.exportWorkspace).not.toHaveBeenCalled();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("puts a stopped computer to sleep even when its home cannot be written", async () => {
+    const home = new LocalAgentHomeStore("/unused");
+    vi.spyOn(home, "revise").mockRejectedValue(new Error("ENOSPC: no space left on device"));
+    const harness = idleHarness({ backgroundWorkProbeFailed: true });
+    harness.computer.kind = "docker";
+    Object.assign(harness.sandbox, { isRunning: vi.fn(async () => false) });
+
+    await sleepComputerIfIdle({ ...harness.deps, home }, harness.computer.id);
+
+    expect(harness.computer).toMatchObject({ state: "suspended", homeRevision: "rev-before" });
   });
 
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {
