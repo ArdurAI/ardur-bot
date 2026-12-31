@@ -511,6 +511,36 @@ describeWithDatabase("API authorization and resource isolation", () => {
     ).not.toBeNull();
   });
 
+  it("keeps a routine from another person in a shared Space", async () => {
+    const owner = await signup(app, `routine-owner-${stamp}@example.test`, "Routine Owner");
+    const member = await signup(app, `routine-member-${stamp}@example.test`, "Routine Member");
+    const ownerActor = await rpc<Actor>(app, owner, "me");
+    const memberActor = await rpc<Actor>(app, member, "me");
+    await handles.prisma.member.deleteMany({ where: { userId: memberActor.userId } });
+    await handles.prisma.member.create({
+      data: {
+        id: `routine-member-${stamp}`,
+        organizationId: ownerActor.spaceId,
+        userId: memberActor.userId,
+        role: "member",
+        createdAt: new Date(),
+      },
+    });
+    expect((await rpc<Actor>(app, member, "me")).spaceId).toBe(ownerActor.spaceId);
+
+    const bot = await rpc<Bot>(app, owner, "bots/create", botInput("Routine Bot"));
+    const routine = await rpc<{ id: string }>(app, owner, "routines/create", routineInput(bot.id));
+    await expectDenied(app, member, "routines/update", { routineId: routine.id, name: "Stolen" });
+    await expectDenied(app, member, "routines/testRun", { routineId: routine.id });
+    await expectDenied(app, member, "routines/remove", { routineId: routine.id });
+    expect(await handles.prisma.routine.findUnique({ where: { id: routine.id } })).toMatchObject({
+      name: "Owner Routine",
+    });
+
+    await rpc(app, owner, "routines/remove", { routineId: routine.id });
+    expect(await handles.prisma.routine.findUnique({ where: { id: routine.id } })).toBeNull();
+  });
+
   it("keeps space data and computers behind the selected space boundary", async () => {
     const cookie = await signup(app, `spaces-${stamp}@example.test`, "Space Owner");
     const original = await rpc<Actor>(app, cookie, "me");

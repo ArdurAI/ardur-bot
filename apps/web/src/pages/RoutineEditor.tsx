@@ -45,6 +45,14 @@ export function routineNeedsOneShotArm(
   return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !routine.lastRunAt;
 }
 
+/** Saving sets the time of a one-time routine only when it is on, or a time was entered. */
+export function draftArmsOneShot(routine: Routine, draft: RoutineDraftState) {
+  return (
+    routineNeedsOneShotArm(routine, draft.schedules.map(cronFromPreset)) &&
+    (draft.active || Boolean(draft.runAtLocal))
+  );
+}
+
 const SCHEDULE_PRESETS: CronFreq[] = [
   "Every hour",
   "Every day",
@@ -95,7 +103,34 @@ export function draftFromRoutine(routine: Routine): RoutineDraftState {
     githubEnabled: routine.githubEnabled,
     messageProvider: routine.messageProvider,
     active: routine.active,
-    runAtLocal: routineNeedsOneShotArm(routine, routine.crons) ? defaultArmRunAtLocal() : "",
+    // A paused one gets no time by itself: saving one switches the routine on.
+    runAtLocal:
+      routine.active && routineNeedsOneShotArm(routine, routine.crons)
+        ? defaultArmRunAtLocal()
+        : "",
+  };
+}
+
+/**
+ * What the person changed since the routine was opened. The bot itself or another device may have
+ * changed the rest meanwhile, such as pausing the routine, and a save must not undo that.
+ */
+export function routineChanges(
+  routine: Routine,
+  draft: RoutineDraftState,
+): Partial<Omit<Routine, "id" | "botId">> {
+  const opened = draftFromRoutine(routine);
+  const changed = <T,>(next: T, before: T) => (next === before ? undefined : next);
+  const crons = draft.schedules.map(cronFromPreset);
+  const openedCrons = opened.schedules.map(cronFromPreset);
+  return {
+    name: changed(draft.name || t`Routine`, opened.name),
+    prompt: changed(draft.prompt || t`Check in.`, opened.prompt),
+    crons: crons.join("\n") === openedCrons.join("\n") ? undefined : crons,
+    active: changed(draft.active, opened.active),
+    webhookEnabled: changed(draft.webhookEnabled, opened.webhookEnabled),
+    githubEnabled: changed(draft.githubEnabled, opened.githubEnabled),
+    messageProvider: changed(draft.messageProvider, opened.messageProvider),
   };
 }
 
@@ -288,7 +323,15 @@ export function RoutineEditor({
             type="button"
             role="switch"
             aria-checked={draft.active}
-            onClick={() => onChange({ ...draft, active: !draft.active })}
+            onClick={() =>
+              onChange({
+                ...draft,
+                active: !draft.active,
+                ...(needsOneShotArm
+                  ? { runAtLocal: draft.active ? "" : draft.runAtLocal || defaultArmRunAtLocal() }
+                  : {}),
+              })
+            }
             className={`relative h-[22px] w-[40px] rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
               draft.active ? "bg-primary" : "bg-input"
             }`}

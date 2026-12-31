@@ -268,12 +268,13 @@ import { CreateGroupForm, GroupGoalStrip, GroupSettings, memberName } from "./Gr
 import { HostComputerPrompt } from "./HostComputerPrompt";
 import type { RoutineDraftState } from "./RoutineEditor";
 import {
+  draftArmsOneShot,
   draftFromRoutine,
   emptyRoutineDraft,
   RoutineEditor,
   RoutineListHeader,
   RoutineListRow,
-  routineNeedsOneShotArm,
+  routineChanges,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
 import { SpaceSearchResults } from "./SpaceSearch";
@@ -4829,7 +4830,7 @@ export function ShellPage({
                       const crons = routineDraft.schedules.map(cronFromPreset);
                       let saved: Routine;
                       if (targetRoutine) {
-                        const armOneShot = routineNeedsOneShotArm(targetRoutine, crons);
+                        const armOneShot = draftArmsOneShot(targetRoutine, routineDraft);
                         let runAt: string | undefined;
                         if (armOneShot) {
                           if (!routineDraft.runAtLocal) {
@@ -4847,15 +4848,9 @@ export function ShellPage({
                           runAt = parsed.toISOString();
                         }
                         saved = await rpc.routines.update({
+                          ...routineChanges(targetRoutine, routineDraft),
                           routineId: targetRoutine.id,
-                          name: routineDraft.name || t`Routine`,
-                          prompt: routineDraft.prompt || t`Check in.`,
-                          crons,
-                          active: armOneShot ? true : routineDraft.active,
-                          webhookEnabled: routineDraft.webhookEnabled,
-                          githubEnabled: routineDraft.githubEnabled,
-                          messageProvider: routineDraft.messageProvider,
-                          ...(runAt ? { runAt } : {}),
+                          ...(armOneShot ? { active: true, runAt } : {}),
                         });
                       } else {
                         saved = await rpc.routines.create({
