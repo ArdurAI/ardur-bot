@@ -3535,6 +3535,29 @@ describe("executor restart journeys without a database", () => {
       }),
     );
   });
+  it("delivers an answer that is complete when a restart begins, instead of asking for it again", async () => {
+    const drain = admission();
+    const f = fixture("restart-answered", undefined, undefined, drain.value);
+    f.runtimeRun.mockImplementation(async function* (request) {
+      yield { type: "text", text: "The whole answer" };
+      drain.set(true);
+      expect(
+        await request.saveCheckpoint!(
+          [{ role: "assistant", content: "The whole answer" }],
+          [],
+          true,
+        ),
+      ).toBe(false);
+      yield { type: "done", text: "The whole answer" };
+    });
+    await f.executor.continueRun("restart-answered", "old");
+    expect(f.finalizeRun).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: "restart-answered", outcome: "completed" }),
+    );
+    expect(f.events.append).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "run.suspended" }),
+    );
+  });
   it.each([
     ["an ordinary run", null, "main"],
     ["a delegated run", "delegation-1", "delegated"],

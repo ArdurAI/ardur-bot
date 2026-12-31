@@ -7495,7 +7495,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               resumeFromCheckpoint: takeoverResume?.checkpoint,
               restartState: resumeTurn?.runtimeState,
               priorToolCalls: resumeTurn?.effects.length,
-              saveCheckpoint: async (state, usage = []) => {
+              saveCheckpoint: async (state, usage = [], answered = false) => {
                 for (const observation of usage) {
                   const recorded = await recordAttemptUsage(deps, run, {
                     ...observation,
@@ -7511,7 +7511,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 turnProgress.snapshot().history = turnContext.history;
                 turnProgress.snapshot().prompt = turnPrompt;
                 await saveProgress();
-                return suspendAtBoundary();
+                // After a restart the model would have to write a complete answer again. A turn
+                // that goes on after all pauses before its next request.
+                return answered ? false : suspendAtBoundary();
               },
               nativeSession: undefined,
               nativeCwd: computerRunsOnHost(computer) ? computer.providerRef : undefined,
@@ -8101,7 +8103,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 turnProgress.runtimeState = event.text ?? assembled;
                 queueProgressSave();
               }
-              if (await suspendAtBoundary()) return;
+              // Nothing is left to do but to deliver the answer, so a restart waits for that.
               if (!assembled && event.text) {
                 if (publishedMidTurnUserMessage || discardedMidTurnNarration) {
                   // Mid-turn narration was already published or discarded (routines).
