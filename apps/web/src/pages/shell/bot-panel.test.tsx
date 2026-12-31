@@ -2281,15 +2281,61 @@ describe("what is not saved yet", () => {
     expect(inView()).toBeNull();
   });
 
+  it.each(["leaving the field", "Save"])(
+    "keeps a rename from another device when the description changes by %s",
+    async (how) => {
+      await act(async () => root.render(settings()));
+      const field = (label: string) =>
+        [...container.querySelectorAll("label")]
+          .find((item) => item.textContent?.startsWith(label))!
+          .querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+      const write = async (label: string, value: string) => {
+        const item = field(label);
+        const proto = item instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(item, value);
+          item.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      };
+      const leave = (label: string) =>
+        act(async () => field(label).dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+      const elsewhere = {
+        ...bot,
+        name: "Elsewhere",
+        title: "Boss",
+        description: "Makes tea",
+        instructions: "Makes tea",
+        modelPinRevision: 0,
+      };
+      onSave.mockResolvedValue(elsewhere);
+      if (how === "Save") await act(async () => speak().click());
+      await write("Description", "Makes tea");
+      if (how === "Save") await save();
+      else await leave("Description");
+      const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
+      expect(patch).toMatchObject({ description: "Makes tea", instructions: "Makes tea" });
+      expect(patch).not.toHaveProperty("name");
+      expect(patch).not.toHaveProperty("title");
+      expect(patch).not.toHaveProperty("notifyOnFinish");
+      // The form shows the new name, so passing through the field does not bring the old one back.
+      expect(field("Name").value).toBe("Elsewhere");
+      expect(field("Title").value).toBe("Boss");
+      onSave.mockClear();
+      await leave("Name");
+      expect(onSave).not.toHaveBeenCalled();
+    },
+  );
+
   it("saves a changed name alone, also while the model is being checked", async () => {
     api.validatePin.mockReturnValue(new Promise(() => undefined));
+    onSave.mockResolvedValue({ ...bot, name: "Tea", modelPinRevision: 0 });
     await act(async () => root.render(settings()));
     await act(async () => speak().click());
     await rename("Tea");
     expect(onSave).toHaveBeenCalledOnce();
     const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
     // Without the description, which would replace the instructions of a bot made by another bot.
-    expect(Object.keys(patch).sort()).toEqual(["name", "notifyOnFinish", "title"]);
+    expect(Object.keys(patch).sort()).toEqual(["name"]);
     expect(patch.name).toBe("Tea");
     // The other choice still waits for Save.
     expect(inView()).toContain("Save");
