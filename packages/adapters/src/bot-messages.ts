@@ -767,6 +767,7 @@ export async function messageBot(
             origin: "peer-bot",
             actorId: sender.id,
             blocks: [inboundBlock],
+            textFromRunId: run.id,
             clientNonce: deliveryKey,
             markUnread: false,
           });
@@ -941,6 +942,7 @@ export async function messageBot(
           origin: "peer-bot",
           actorId: sender.id,
           blocks: [inboundBlock],
+          textFromRunId: run.id,
           replyToMessageId:
             sourceContext?.fromBotId === target.id && intent !== "fyi"
               ? sourceContext.returnToMessageId

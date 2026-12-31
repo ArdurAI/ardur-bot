@@ -589,6 +589,8 @@ model Message {
   replyTo          Message?  @relation("MessageReplies", fields: [replyToMessageId], references: [id], onDelete: SetNull)
   replies          Message[] @relation("MessageReplies")
   runId            String?
+  /// Text of a run in another chat that knew something from the owner's notes or files.
+  readPrivate      Boolean   @default(false)
   clientNonce      String?
   sourceRuns            Run[]             @relation("RunSourceMessage")
   externalTranscriptFor  ExternalMessage?

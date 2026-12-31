@@ -397,6 +397,7 @@ import { integrationCatalog } from "./integration-catalog.js";
 import {
   assertConnectorToolArgs,
   CATALOG_EXECUTE,
+  isCatalogLookupRoute,
   uniquifyInstalledToolName,
 } from "./lazy-tool-catalog.js";
 import {
@@ -2945,6 +2946,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             })
           ).flatMap((wake) => wake.deliveryIds);
           for (const id of deliveryIds) acceptedSteeringDeliveryIds.add(id);
+          const steered = await loadHistoryMessage(deps.prisma, item.messageId);
+          if (steered && (await messagesKnowPrivate(deps.prisma, runId, [steered])))
+            await markReadPrivate();
           if (selected.pin.runtimeKind !== "pi")
             await noteBotMessageReadUnconfirmed(deps.prisma, {
               runId,
@@ -3058,9 +3062,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
               select: { readPrivate: true },
             })
           )?.readPrivate === true;
+        const knowsPrivateNow = async () => {
+          if (await hasReadPrivate()) return true;
+          if (!forOthers || !(await ownerAnsweredInRun(deps.prisma, runId))) return false;
+          await markReadPrivate();
+          return true;
+        };
         // What people wrote and pages link to. The bot did not make these addresses up.
         const addresses = webAddresses();
-        for (const message of messages) if (message.role === "user") addresses.add(message.blocks);
+        for (const message of messages)
+          if (message.role === "user" && !writtenByBot(message.blocks))
+            addresses.add(message.blocks);
         /** The bot takes over what the bots it reads the results of have read. */
         const takeOverPrivate = async (where: Prisma.DelegationWhereInput) => {
           const rows = await deps.prisma.delegation.findMany({
@@ -3083,7 +3095,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // Work that another run passed on starts with the owner's chat, notes and open work.
           (Boolean(run.outsideSource) && !messagingChannelRun && !agentRun && !peerReadOnly) ||
           (chatOrigin !== null && !(await onlyOwnerReads(deps.prisma, chatOrigin))) ||
-          (await historyKnowsPrivate(deps.prisma, run.id, threadContext.summary, messages, run))
+          (await historyKnowsPrivate(
+            deps.prisma,
+            run,
+            threadContext.summary,
+            run.sourceMessageId && !messages.some(({ id }) => id === run.sourceMessageId)
+              ? [...messages, await loadHistoryMessage(deps.prisma, run.sourceMessageId)]
+              : messages,
+          ))
         )
           await markReadPrivate();
         const messagingContext = hasMessagingIdentity
@@ -4115,7 +4134,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             (toolSendsToOthers(name, viaConnector, args) ||
               // An address can carry text too, and somebody else may have asked for it.
               (forOthers && name === "web_fetch" && !addresses.knows(args.url))) &&
-            (await hasReadPrivate());
+            (await knowsPrivateNow());
           const tooLong = knowsPrivate ? privateMessageTooLong(args) : undefined;
           if (tooLong) return { error: tooLong };
           const requiresApprovalByDefault =
@@ -4620,7 +4639,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
           // Saved before the bot sees the result, so no pause or crash can lose it.
-          if (toolReadsPrivate(name, viaConnector, forOthers)) await markReadPrivate();
+          if (
+            toolReadsPrivate(name, viaConnector, forOthers) &&
+            (forOthers || !isCatalogLookupRoute(connectorCall.route))
+          )
+            await markReadPrivate();
           // One approval allows one execution, claimed atomically just before dispatch.
           let peerBoundClaimed = false;
           if (peerBoundCall && peerBoundLive) {
@@ -8156,12 +8179,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // A bot can also say everything on the way and end without another word.
           const answer =
             audience === undefined ? "" : final || midTurnUserTexts.join("\n\n").trim();
-          if (
-            audience !== undefined &&
-            answer &&
-            ((await hasReadPrivate()) || (await ownerAnsweredInRun(deps.prisma, runId)))
-          ) {
-            await markReadPrivate();
+          if (audience !== undefined && answer && (await knowsPrivateNow())) {
             const request = { to: audience, message: answer, alreadyInChat: !final };
             const effect = await deps.prisma.externalEffect.upsert({
               where: { idempotencyKey: sendAnswerKey(runId) },
@@ -9024,30 +9042,73 @@ export function webAddresses() {
   };
 }
 
+type HistoryMessage = {
+  id: string;
+  role: string;
+  runId: string | null;
+  blocks: unknown;
+  readPrivate: boolean;
+};
+
+function loadHistoryMessage(prisma: ExecutorDeps["prisma"], id: string) {
+  const selection = { id: true, role: true, runId: true, blocks: true, readPrivate: true } as const;
+  return prisma.message.findUnique({
+    where: { id },
+    select: { ...selection, replyTo: { select: selection } },
+  });
+}
+
+/** Whether another bot wrote a message that stands where a person's would. */
+function writtenByBot(blocks: unknown): boolean {
+  return (
+    Array.isArray(blocks) &&
+    (blocks as MessageBlock[]).some((block) => block.kind === "bot_message_received")
+  );
+}
+
 /** Whether the history a run starts with holds something an earlier run read and did not get a yes for. */
 async function historyKnowsPrivate(
   prisma: ExecutorDeps["prisma"],
-  runId: string,
+  run: { id: string; threadId: string; trigger: string },
   summary: string | null,
-  messages: readonly { role: string; runId: string | null; blocks: unknown }[],
-  run: { threadId: string; trigger: string },
+  messages: readonly ((HistoryMessage & { replyTo?: HistoryMessage | null }) | null)[],
 ): Promise<boolean> {
   // These start without the history of the chat.
   if (run.trigger === "routine" || run.trigger === "comparison") return false;
-  const others = messages.filter(
+  if (summary) {
+    const chat = { threadId: run.threadId, readPrivate: true };
+    const known =
+      (await prisma.run.findFirst({
+        where: { ...chat, id: { not: run.id } },
+        select: { id: true },
+      })) ?? (await prisma.message.findFirst({ where: chat, select: { id: true } }));
+    if (known) return true;
+  }
+  return messagesKnowPrivate(
+    prisma,
+    run.id,
+    messages.filter((message) => message !== null),
+  );
+}
+
+/** The same for single messages. A reply also shows the bot the message it answers. */
+async function messagesKnowPrivate(
+  prisma: ExecutorDeps["prisma"],
+  runId: string,
+  messages: readonly (HistoryMessage & { replyTo?: HistoryMessage | null })[],
+): Promise<boolean> {
+  const seen = messages.flatMap((message) =>
+    message.replyTo ? [message, message.replyTo] : [message],
+  );
+  if (seen.some((message) => message.readPrivate)) return true;
+  const others = seen.filter(
     (message) => message.role === "bot" && message.runId && message.runId !== runId,
   );
-  if (!summary && !others.length) return false;
+  if (!others.length) return false;
   const known = await prisma.run.findMany({
-    where: {
-      readPrivate: true,
-      ...(summary
-        ? { threadId: run.threadId, id: { not: runId } }
-        : { id: { in: [...new Set(others.map((message) => message.runId!))] } }),
-    },
+    where: { readPrivate: true, id: { in: [...new Set(others.map((message) => message.runId!))] } },
     select: { id: true },
   });
-  if (!known.length || summary) return known.length > 0;
   for (const { id } of known) {
     const passed = await answerForOthers(prisma, id);
     // What the owner let through is no secret to the people who read it.
@@ -9074,7 +9135,7 @@ async function ownerAnsweredInRun(prisma: ExecutorDeps["prisma"], runId: string)
   });
   return messages.some((message) =>
     (Array.isArray(message.blocks) ? (message.blocks as MessageBlock[]) : []).some(
-      (block) => block.kind === "ask" && block.status === "answered",
+      (block) => block.kind === "ask" && block.status === "answered" && !isApprovalAskBlock(block),
     ),
   );
 }

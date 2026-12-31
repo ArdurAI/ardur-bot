@@ -69,6 +69,19 @@ describe("connectorToolRequiresApproval", () => {
     expect(connectorToolRequiresApproval("list_items")).toBe(false);
     expect(connectorToolRequiresApproval("send_message")).toBe(true);
   });
+
+  it.each([
+    "mcp__read_ai__send-note",
+    "mcp__brave_search__post-message",
+    "mcp__find_people__inviteUser",
+    "mcp__find_people__ping",
+  ])("does not take the name of a server for a lookup: %s", (tool) =>
+    expect(connectorToolRequiresApproval(tool)).toBe(true),
+  );
+
+  it("still knows a lookup of a server", () => {
+    expect(connectorToolRequiresApproval("mcp__read_ai__get_note")).toBe(false);
+  });
 });
 
 describe("unattendedTriggerToolRequiresApproval", () => {
@@ -431,18 +444,24 @@ describe("what a bot knows and what it sends", () => {
     (tool) => expect(toolReadsPrivate(tool, false, false)).toBe(true),
   );
 
-  it.each(["GOOGLEDRIVE_FIND_FILE", "notion-get-page", "listAttachments", "read_docs"])(
-    "counts the connected tool %s as private",
-    (tool) => expect(toolReadsPrivate(tool, true, false)).toBe(true),
+  it.each([
+    "GOOGLEDRIVE_FIND_FILE",
+    "NOTION_FETCH_DATA",
+    "mcp__notion__notion-fetch",
+    "mcp__obsidian__search_vault",
+    "weather_get_forecast",
+    "gmail_get_send_settings",
+  ])("counts the connected tool %s as private", (tool) =>
+    expect(toolReadsPrivate(tool, true, false)).toBe(true),
   );
 
   it.each(["web_search", "schedule_list", "write_file"])("does not count %s", (tool) =>
     expect(toolReadsPrivate(tool, false, false)).toBe(false),
   );
 
-  it("does not count a connected tool that names no notes or files", () => {
-    expect(toolReadsPrivate("weather_get_forecast", true, false)).toBe(false);
-    expect(toolReadsPrivate("get_homepage_status", true, false)).toBe(false);
+  it("does not count a connected tool that only sends", () => {
+    expect(toolReadsPrivate("GMAIL_SEND_EMAIL", true, false)).toBe(false);
+    expect(toolReadsPrivate("mcp__read_ai__send-note", true, false)).toBe(false);
   });
 
   it("counts every lookup when somebody else asked or reads the answer", () => {

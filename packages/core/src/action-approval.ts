@@ -85,10 +85,20 @@ export function connectorKindFromToolName(toolName: string, connectorKinds: stri
   return (segment ?? toolName).toLowerCase();
 }
 
+/** The name a server gave its tool, in words: `mcp__read_ai__send-note` becomes `send_note`. */
+function ownToolName(toolName: string): string {
+  const own = /^mcp__.+?__(.+)$/.exec(toolName)?.[1] ?? toolName;
+  return own.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_");
+}
+
 export function connectorToolRequiresApproval(toolName: string): boolean {
-  if (MUTATING_CONNECTOR_PATTERN.test(toolName)) return true;
-  if (COMPOUND_CONNECTOR_ACTION_PATTERN.test(toolName)) return true;
-  return !READ_ONLY_CONNECTOR_PATTERN.test(toolName);
+  // The words of a server's name say nothing about what its tool does.
+  return [toolName, ownToolName(toolName)].some(
+    (name) =>
+      MUTATING_CONNECTOR_PATTERN.test(name) ||
+      COMPOUND_CONNECTOR_ACTION_PATTERN.test(name) ||
+      !READ_ONLY_CONNECTOR_PATTERN.test(name),
+  );
 }
 
 export function toolRequiresApproval(toolName: string, viaConnector: boolean): boolean {
@@ -122,10 +132,8 @@ export function unattendedTriggerToolRequiresApproval(
     : !UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName);
 }
 
-/** In the owner's own chats, only notes and files count as private: most work reads something. */
+/** In the owner's own chats, only these tools of Ardur count: most work looks something up. */
 const PRIVATE_READ_TOOLS = new Set(["open_path", "read_file", "recall_memory", "shell"]);
-const PRIVATE_CONNECTOR_PATTERN =
-  /(^|[_.-])(attachments?|docs?|documents?|drive|files?|folders?|notes?|pages?|sheets?|spreadsheets?)([_.-]|$)/i;
 
 /** What tells a bot nothing about its owner. Everything else counts when somebody else asked. */
 const NOTHING_PRIVATE_TOOLS = new Set([
@@ -153,9 +161,10 @@ export function toolReadsPrivate(
   forOthers: boolean,
 ): boolean {
   if (forOthers) return viaConnector || !NOTHING_PRIVATE_TOOLS.has(toolName);
-  return viaConnector
-    ? PRIVATE_CONNECTOR_PATTERN.test(toolName.replace(/([a-z0-9])([A-Z])/g, "$1_$2"))
-    : PRIVATE_READ_TOOLS.has(toolName);
+  if (!viaConnector) return PRIVATE_READ_TOOLS.has(toolName);
+  // Names do not tell whose notes an app holds, so all it answers counts, except after sending.
+  const name = ownToolName(toolName);
+  return !/(^|_)send(_|$)/i.test(name) || READ_ONLY_CONNECTOR_PATTERN.test(name);
 }
 
 /** Whether a tool can bring text to other people. After a private read each such call asks. */

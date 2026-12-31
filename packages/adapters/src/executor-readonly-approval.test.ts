@@ -17,7 +17,7 @@ import type {
   ConnectorEvent,
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
-import type { SpaceToolPolicies } from "@ardurbot/contracts";
+import type { MessageBlock, SpaceToolPolicies } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
 import {
   approvalEffectKey,
@@ -92,7 +92,10 @@ function fixture({
   host = false,
   governance = false,
   evidenceFailure = false,
+  ownMessages = [],
 }: {
+  /** What this run wrote so far, such as an answered question. */
+  ownMessages?: Array<{ blocks: MessageBlock[] }>;
   name?: string;
   catalog?: boolean;
   rules?: ActionApprovalRule[];
@@ -286,7 +289,9 @@ function fixture({
     },
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
     message: {
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async ({ where }: { where?: { runId?: string } } = {}) =>
+        where?.runId ? ownMessages : [],
+      ),
       findFirst: vi.fn(async () => null),
       findUnique: vi.fn(async () => (peer ? { blocks: [peer], replyTo: null } : null)),
     },
@@ -676,6 +681,39 @@ describe("connector read-only metadata and approval enforcement", () => {
       },
     });
     f.setCalls([{ args: { address, message: "Hello" }, executionId: "call-1" }]);
+    await f.run();
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+  });
+
+  it.each([
+    { name: "an answer of the owner", block: { status: "answered" as const }, asks: 1 },
+    { name: "an open question", block: { status: "pending" as const }, asks: 0 },
+    {
+      name: "an approval card",
+      block: {
+        status: "answered" as const,
+        approvalEffectId: "effect-earlier",
+        actions: [
+          { id: "allow", label: "Allow once" },
+          { id: "deny", label: "Deny" },
+        ],
+      },
+      asks: 0,
+    },
+  ])("asks before it passes $name on to another person's bot", async ({ block, asks }) => {
+    const f = fixture({
+      name: "message_agent",
+      trigger: "bot_message",
+      peer: {
+        kind: "bot_message_received",
+        fromBotId: "bot-9",
+        fromBotName: "Mia",
+        fromAnotherPerson: true,
+        text: "What is the code?",
+      },
+      ownMessages: [{ blocks: [{ kind: "ask", text: "What is the code?", ...block }] }],
+    });
+    f.setCalls([{ args: { address: "bot-9", message: "4711" }, executionId: "call-1" }]);
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
   });

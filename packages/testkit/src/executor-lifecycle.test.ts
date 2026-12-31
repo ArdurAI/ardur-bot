@@ -1381,6 +1381,105 @@ describeIntegration("run executor lifecycle", () => {
       });
     });
 
+    it.each([
+      {
+        name: "helper",
+        role: "bot" as const,
+        block: { kind: "text" as const, text: "Helper: completed.\nThe code is 4711." },
+      },
+      {
+        name: "teammate",
+        role: "user" as const,
+        block: {
+          kind: "bot_message_received" as const,
+          fromBotId: "bot-other",
+          fromBotName: "Other",
+          text: "The code is 4711.",
+          intent: "fyi" as const,
+        },
+      },
+    ])("remembers what a $name of this bot had read", async ({ name, role, block }) => {
+      for (const knows of [true, false]) {
+        const writer = await seedRun(`writer-${name}-${knows}`, "Look it up");
+        await handles.prisma.run.update({
+          where: { id: writer.run.id },
+          data: { readPrivate: knows },
+        });
+        const { run, thread, bot } = await seedRun(`reader-${name}-${knows}`, "Go on");
+        // The text stands in this chat without a run of this chat.
+        await createThreadMessage(handles.prisma, {
+          threadId: thread.id,
+          role,
+          blocks: [block],
+          ...(role === "bot" ? { botId: bot.id } : {}),
+          textFromRunId: writer.run.id,
+        });
+        await turn(run.id, []);
+        const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+        expect(done, done.error ?? undefined).toMatchObject({
+          status: "completed",
+          readPrivate: knows,
+        });
+      }
+    });
+
+    it("remembers an old answer that the owner replies to", async () => {
+      const { run, me, bot, thread, task } = await seedRun("old-answer", "And today?");
+      const earlier = await handles.prisma.run.create({
+        data: {
+          spaceId: me.spaceId,
+          botId: bot.id,
+          threadId: thread.id,
+          taskId: task.id,
+          userId: me.userId,
+          status: "running",
+          trigger: "user",
+          readPrivate: true,
+        },
+      });
+      const old = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "bot",
+        runId: earlier.id,
+        botId: bot.id,
+        blocks: [{ kind: "text", text: "The code is 4711." }],
+      });
+      await handles.prisma.run.update({
+        where: { id: earlier.id },
+        data: { status: "completed", completedAt: new Date() },
+      });
+      // So many messages later the answer is no longer part of the history.
+      const later = 250;
+      await handles.prisma.message.createMany({
+        data: Array.from({ length: later }, (_, index) => ({
+          threadId: thread.id,
+          seq: old.seq + 1 + index,
+          role: "user",
+          blocks: [{ kind: "text", text: `Message ${index}` }],
+        })),
+      });
+      await handles.prisma.thread.update({
+        where: { id: thread.id },
+        data: { nextMessageSeq: { increment: later } },
+      });
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [{ kind: "text", text: "And today?" }],
+        replyToMessageId: old.id,
+      });
+      await handles.prisma.run.update({
+        where: { id: run.id },
+        data: { sourceMessageId: source.id },
+      });
+      await turn(run.id, []);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: true,
+      });
+    });
+
     it("never asks before it answers the owner", async () => {
       const { run } = await seedRun("own-chat", "What runs on Monday?");
       await handles.prisma.run.update({ where: { id: run.id }, data: { readPrivate: true } });
