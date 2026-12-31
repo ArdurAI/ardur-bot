@@ -87,7 +87,7 @@ certificates, delete the folder `~/.ardurbot/host` as well.
 If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
 Docker volumes. Open a terminal in the `stack` folder for the commands below and run these two lines first,
 with the version of the app in place of `1.2.3`. The app keeps both values out of `.env`; without them the
-commands work on another installation on the same computer.
+commands could change another installation on the same computer.
 
 ```bash
 export COMPOSE_PROJECT_NAME=ardurbot-desktop
