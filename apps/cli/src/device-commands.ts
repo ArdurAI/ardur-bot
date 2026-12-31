@@ -134,7 +134,7 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
           .catch((error: unknown) => {
             if (command.requestId && error instanceof CliError && error.status === 409)
               throw new CliError(
-                "This request id was used for a different task. Use a new one, or repeat the same task.",
+                "This request id was already used for another text or bot, or its task is gone. Use a new one.",
               );
             throw error;
           }),
@@ -216,7 +216,7 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
         ? `Task ${result.taskId}\nRun ${result.runId}`
         : command.kind === "stop"
           ? `Cancellation requested for ${result.taskId}.`
-          : records(result.data)));
+          : records(result.data, command.kind === "runs-list" ? command.limit : 50)));
   deps.out(
     `${"json" in command && command.json ? JSON.stringify(redact(result)) : safeDiagnostic(text)}\n`,
   );
@@ -224,14 +224,15 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
 }
 
 /** What a person reads without --json. */
-function records(data: unknown): string {
+function records(data: unknown, limit: number): string {
   const list = DeviceRunsListOutputSchema.safeParse(data);
   if (list.success) {
     const { runs, nextCursor } = list.data;
+    const size = limit === 50 ? "" : ` --limit ${limit}`;
     if (!runs.length) return "No runs from this device.";
     return [
       ...runs.map((run) => `${run.runId}\t${run.status}\t${run.createdAt}`),
-      ...(nextCursor ? [`Older: ardur runs list --cursor ${nextCursor}`] : []),
+      ...(nextCursor ? [`Older: ardur runs list --cursor ${nextCursor}${size}`] : []),
     ].join("\n");
   }
   const { run, task } = data as { run?: DeviceRunDetail; task?: DeviceRunDetail };

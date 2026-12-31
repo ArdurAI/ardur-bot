@@ -104,6 +104,12 @@ it.each([
   ["request", 403, "This record is unavailable from this device.", "Not found, or not sent"],
   ["request", 403, "This action is unavailable from this device.", "This action is unavailable"],
   ["request", 403, "This device is no longer available.", "This device is unavailable; pair it"],
+  ["request", 401, "This device is unavailable; pair it again at home.", "pair it again at home"],
+  ["request", 403, "This device is not allowed to send this request.", "check its permissions"],
+  ["request", 403, "Ask the owner to approve this device in Account settings.", "The owner must"],
+  ["request", 403, "This task is unavailable on this device.", "Task not found, or this device"],
+  ["request", 403, "This bot is unavailable; choose another bot.", "choose one from ardur bots"],
+  ["request", 400, "Choose a bot before sending this task.", "Name the bot that gets this task"],
   ["request", 429, "Private text", "Home is busy"],
   ["request", 500, "Private text", "Home could not finish"],
 ])("explains a refusal in its own words: %s %i %s", async (path, statusCode, message, expected) => {

@@ -13,16 +13,29 @@ export class CliError extends Error {
     super(message);
   }
 }
+/** How the home's sentence starts, and what we say for it. */
+const REFUSALS = [
+  ["This device is unavailable", "This device is unavailable; pair it again at home."],
+  ["This device is no longer", "This device is unavailable; pair it again at home."],
+  ["This device is not allowed", "This device may not do this; check its permissions at home."],
+  [
+    "Ask the owner to approve this device",
+    "The owner must approve this device first, in Settings, Account.",
+  ],
+  ["This record is unavailable", "Not found, or not sent from this device."],
+  ["This task is unavailable", "Task not found, or this device may not stop it."],
+  ["This bot is unavailable", "This bot is unavailable; choose one from ardur bots."],
+  ["Choose a bot", "Name the bot that gets this task; ardur bots lists them."],
+] as const;
 /** Our own sentence for a refusal: text from the home is never shown. */
 function refusal(path: string, status: number, message: unknown): string {
-  const says = (start: string) => typeof message === "string" && message.startsWith(start);
-  if (says("This device")) return "This device is unavailable; pair it again at home.";
-  if (status === 401 || status === 403) {
-    if (path === "/device/pair")
-      return "This pairing code has expired or was used before. Copy a new one from Settings, Devices.";
-    if (says("This record")) return "Not found, or not sent from this device.";
-    return "This action is unavailable from this device.";
-  }
+  const known =
+    typeof message === "string" && REFUSALS.find(([start]) => message.startsWith(start));
+  if (known) return known[1];
+  if (status === 401 || status === 403)
+    return path === "/device/pair"
+      ? "This pairing code has expired or was used before. Copy a new one from Settings, Devices."
+      : "This action is unavailable from this device.";
   if (status === 429) return "Home is busy; wait a moment, then try again.";
   return "Home could not finish this request; try again.";
 }
