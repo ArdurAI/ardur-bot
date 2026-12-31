@@ -13,6 +13,12 @@
 	lb_try_interval 250ms
 }
 
+(visitor_address) {
+	# Cloudflare opens the connection, so name the visitor behind it. Sign-in limits count per address.
+	# Only Cloudflare reaches this point, see cloudflare_only.
+	header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+}
+
 http://{$ARDURBOT_HOST:app.example.com} {
 	import cloudflare_only
 	redir https://{$ARDURBOT_HOST:app.example.com}{uri} 308
@@ -29,30 +35,35 @@ http://{$ARDURBOT_HOST:app.example.com} {
 	handle /health {
 		reverse_proxy api:3100 {
 			import deploy_retry
+			import visitor_address
 		}
 	}
 
 	handle /api/* {
 		reverse_proxy api:3100 {
 			import deploy_retry
+			import visitor_address
 		}
 	}
 
 	handle /device/* {
 		reverse_proxy api:3100 {
 			import deploy_retry
+			import visitor_address
 		}
 	}
 
 	handle /rpc/* {
 		reverse_proxy api:3100 {
 			import deploy_retry
+			import visitor_address
 		}
 	}
 
 	handle {
 		reverse_proxy web:5173 {
 			import deploy_retry
+			import visitor_address
 		}
 	}
 }
