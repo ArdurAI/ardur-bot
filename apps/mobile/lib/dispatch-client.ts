@@ -135,6 +135,7 @@ export function createDispatchClient(
       throw new Error(t(HOME_CHANGED));
     return proof;
   }
+  let problemShown = false;
   async function request<T>(operation: string, body: unknown = {}): Promise<T> {
     const home = await loadHome();
     if (!home) throw new Error(t("Pair your phone with your home first."));
@@ -146,15 +147,22 @@ export function createDispatchClient(
         deviceSignedText(home.instanceId, proof, operation, body),
         operation === "presence",
       );
-      return post<T>(home, "/device/request", { operation, body, proof: { ...proof, signature } });
+      const answer = await post<T>(home, "/device/request", {
+        operation,
+        body,
+        proof: { ...proof, signature },
+      });
+      if (problemShown) status(null);
+      problemShown = false;
+      return answer;
     } catch (error) {
-      if (
-        error instanceof Error &&
-        (error.message === t(HOME_UNREACHABLE) ||
-          error.message === t(HOME_CHANGED) ||
-          error.message.startsWith("This device"))
-      )
-        status(error.message);
+      // The status keeps the English text, so that it follows a later change of the language.
+      const text = error instanceof Error ? error.message : "";
+      const problem = [HOME_UNREACHABLE, HOME_CHANGED].find((known) => text === t(known));
+      if (problem || text.startsWith("This device")) {
+        problemShown = true;
+        status(problem ?? text);
+      }
       throw error;
     }
   }

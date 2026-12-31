@@ -508,7 +508,7 @@ async function fetchMobileJson<T>(
 ): Promise<{ response: Response; body: T }> {
   const controller = new AbortController();
   const timer = setTimeout(
-    () => controller.abort(new Error(t("The server took too long to answer. Try again."))),
+    () => controller.abort(new Error(t("The server took too long to answer."))),
     RPC_TIMEOUT_MS,
   );
   try {
@@ -576,12 +576,10 @@ async function endSession() {
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted)
-    return Promise.reject(
-      signal.reason ?? new Error(t("The server took too long to answer. Try again.")),
-    );
+    return Promise.reject(signal.reason ?? new Error(t("The server took too long to answer.")));
   return new Promise<T>((resolve, reject) => {
     const onAbort = () =>
-      reject(signal.reason ?? new Error(t("The server took too long to answer. Try again.")));
+      reject(signal.reason ?? new Error(t("The server took too long to answer.")));
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (value) => {
@@ -687,7 +685,7 @@ export async function rpc<T>(
     options.timeoutMs === null
       ? undefined
       : setTimeout(
-          () => controller.abort(new Error(t("The server took too long to answer. Try again."))),
+          () => controller.abort(new Error(t("The server took too long to answer."))),
           options.timeoutMs ?? RPC_TIMEOUT_MS,
         );
   // Any other failure is a technical detail of the connection, never a sentence for people.

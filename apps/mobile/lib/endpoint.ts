@@ -113,12 +113,10 @@ function cancelResponseBody(response: Response): void {
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted)
-    return Promise.reject(
-      signal.reason ?? new Error(t("The server took too long to answer. Try again.")),
-    );
+    return Promise.reject(signal.reason ?? new Error(t("The server took too long to answer.")));
   return new Promise<T>((resolve, reject) => {
     const onAbort = () =>
-      reject(signal.reason ?? new Error(t("The server took too long to answer. Try again.")));
+      reject(signal.reason ?? new Error(t("The server took too long to answer.")));
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (value) => {

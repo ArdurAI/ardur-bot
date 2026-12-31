@@ -648,8 +648,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "Не удалось очистить предыдущее пространство",
   "Could not connect": "Не удалось подключиться",
   "Could not connect this provider": "Не удалось подключить этого провайдера",
-  "The server took too long to answer. Try again.":
-    "Сервер слишком долго не отвечает. Попробуйте снова.",
+  "The server took too long to answer.": "Сервер слишком долго не отвечает.",
   "Could not load password recovery settings":
     "Не удалось загрузить настройки восстановления пароля",
   "Only the space owner can change this setting.":

@@ -610,7 +610,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "无法清除上一个空间",
   "Could not connect": "无法连接",
   "Could not connect this provider": "无法连接此提供商",
-  "The server took too long to answer. Try again.": "服务器响应时间过长。请重试。",
+  "The server took too long to answer.": "服务器响应时间过长。",
   "Could not load password recovery settings": "无法加载密码恢复设置",
   "Only the space owner can change this setting.": "只有空间所有者可以更改此设置。",
   "Pair your phone with your home first.": "请先将手机与主机配对。",

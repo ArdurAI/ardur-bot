@@ -244,7 +244,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 function requestDeadline(timeoutMs: number) {
   const controller = new AbortController();
   const timer = setTimeout(
-    () => controller.abort(new Error(t("The server took too long to answer. Try again."))),
+    () => controller.abort(new Error(t("The server took too long to answer."))),
     timeoutMs,
   );
   return {
