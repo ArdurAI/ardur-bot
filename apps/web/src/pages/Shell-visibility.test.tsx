@@ -2371,6 +2371,8 @@ it("says so when earlier messages could not be loaded", async () => {
     expect(said()).toBe(false);
     await act(async () => button()!.click());
     await until(() => said() === true);
+    // Above the button it would be out of view, because the browser keeps the text in place.
+    expect(button()!.nextElementSibling?.getAttribute("role")).toBe("alert");
 
     // The button is the way to try again, and a good answer takes the message away.
     earlier.mockResolvedValueOnce({

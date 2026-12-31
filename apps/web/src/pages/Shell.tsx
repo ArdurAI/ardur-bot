@@ -5934,11 +5934,6 @@ const Transcript = memo(function Transcript({
         }}
         className="rk-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7 md:py-6"
       >
-        {olderFailed ? (
-          <p role="alert" className="self-center text-[13px] text-destructive">
-            <Trans>Could not load earlier messages</Trans>
-          </p>
-        ) : null}
         {olderCursor != null ? (
           <button
             type="button"
@@ -5948,6 +5943,12 @@ const Transcript = memo(function Transcript({
           >
             {loadingOlder ? t`Loading…` : t`Load earlier messages`}
           </button>
+        ) : null}
+        {/* Below the button: the browser keeps the text in place, so a line above it is not seen. */}
+        {olderFailed ? (
+          <p role="alert" className="self-center text-[13px] text-destructive">
+            <Trans>Could not load earlier messages</Trans>
+          </p>
         ) : null}
         {reactionView.visibleMessages.map((message) => {
           // Tool-only and reasoning-only messages still show their compact work record.
