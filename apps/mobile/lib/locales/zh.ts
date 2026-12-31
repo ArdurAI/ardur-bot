@@ -951,6 +951,7 @@ export const ZH_MESSAGES: Record<string, string> = {
     "请输入 1 到 {max} 之间的整数作为最大输出 token 数。",
   "Enter a whole number from 1 to {max} for the context limit.":
     "请输入 1 到 {max} 之间的整数作为上下文限制。",
+  "Maximum output tokens cannot exceed the context limit.": "最大输出 token 数不能超过上下文限制。",
   "Supports images": "支持图像",
   "Maximum images per request": "每次请求的最大图像数",
   "Enter a whole number from 1 to 1000 for the image limit.":

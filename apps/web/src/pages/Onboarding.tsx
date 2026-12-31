@@ -205,7 +205,7 @@ export function OnboardingPage() {
       modelId.trim() &&
       !oauthPending &&
       (connectionReady ||
-        (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim())),
+        (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim().length >= 8)),
   );
   const otherModelLabel = t`Other model…`;
   const probeModelItems = useMemo(
@@ -324,6 +324,10 @@ export function OnboardingPage() {
           setError(
             t`Enter a whole number from 1 to ${MAX_MODEL_CONTEXT_WINDOW} for the context limit.`,
           );
+          return;
+        }
+        if (contextWindowEdited && parsedMaxTokens > parsedContextWindow) {
+          setError(t`Maximum output tokens cannot exceed the context limit.`);
           return;
         }
         await rpc.models.connect({

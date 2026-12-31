@@ -5988,6 +5988,11 @@ msgstr "每次请求的最大图像数"
 msgid "Maximum output tokens"
 msgstr "最大输出 token 数"
 
+#: src/pages/ModelSettingsOverlay.tsx
+#: src/pages/Onboarding.tsx
+msgid "Maximum output tokens cannot exceed the context limit."
+msgstr "最大输出 token 数不能超过上下文限制。"
+
 #: src/components/CatalogModelPicker.tsx
 msgid "May not be available on your plan"
 msgstr "你的套餐可能不支持此模型"
