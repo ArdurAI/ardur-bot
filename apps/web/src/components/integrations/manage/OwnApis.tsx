@@ -150,9 +150,11 @@ function AddApi({
   const { t } = useLingui();
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
-  const [auth, setAuth] = useState<"none" | "bearer" | "header">("none");
-  const [header, setHeader] = useState("x-api-key");
+  const [auth, setAuth] = useState<"none" | "bearer" | "header" | "query">("none");
+  const [keyName, setKeyName] = useState("");
   const [credential, setCredential] = useState("");
+  const named = auth === "header" || auth === "query";
+  const nameLabel = auth === "query" ? t`Parameter name` : t`Header name`;
   const keyLabel = auth === "bearer" ? t`Bearer token` : t`API key`;
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -164,7 +166,7 @@ function AddApi({
       credential: auth === "none" ? undefined : credential.trim(),
       config: {
         ...(kind === "api" ? { openApi: true } : {}),
-        auth: { type: auth, ...(auth === "header" ? { name: header.trim() } : {}) },
+        auth: { type: auth, ...(named ? { name: keyName.trim() } : {}) },
       },
     });
   }
@@ -196,20 +198,25 @@ function AddApi({
         className="w-full"
         aria-label={t`Authentication`}
         value={auth}
-        onChange={(event) => setAuth(event.target.value as typeof auth)}
+        onChange={(event) => {
+          const next = event.target.value as typeof auth;
+          setAuth(next);
+          setKeyName(next === "query" ? "api_key" : "x-api-key");
+        }}
       >
         <NativeSelectOption value="none">{t`No authentication`}</NativeSelectOption>
         <NativeSelectOption value="bearer">{t`Bearer token`}</NativeSelectOption>
         <NativeSelectOption value="header">{t`API key header`}</NativeSelectOption>
+        <NativeSelectOption value="query">{t`API key in the address`}</NativeSelectOption>
       </NativeSelect>
-      {auth === "header" ? (
+      {named ? (
         <Input
           required
           maxLength={120}
-          aria-label={t`Header name`}
-          placeholder={t`Header name`}
-          value={header}
-          onChange={(event) => setHeader(event.target.value)}
+          aria-label={nameLabel}
+          placeholder={nameLabel}
+          value={keyName}
+          onChange={(event) => setKeyName(event.target.value)}
         />
       ) : null}
       {auth === "none" ? null : (
@@ -225,7 +232,10 @@ function AddApi({
             onChange={(event) => setCredential(event.target.value)}
           />
           <p className="text-sm text-muted-foreground">
-            {t`Credentials are encrypted and never sent to the model.`}
+            {t`Credentials are encrypted and never sent to the model.`}{" "}
+            {kind === "api"
+              ? t`This key goes to the address above and to the server that its document names.`
+              : null}
           </p>
         </>
       )}

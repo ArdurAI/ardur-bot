@@ -115,6 +115,7 @@ it("adds an API with a key in a header and names it after its address", async ()
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await type(field("API key"), "placeholder-key");
+  expect(host.textContent).toContain("to the server that its document names");
   await submit();
   expect(sent()).toEqual({
     kind: "api",
@@ -125,6 +126,22 @@ it("adds an API with a key in a header and names it after its address", async ()
   });
   expect(host.querySelector("form")).toBeNull();
   expect(host.textContent).toContain("Pet shop");
+});
+
+it("adds an API with a key in the address", async () => {
+  api.install.mockResolvedValue(shop);
+  await open();
+  await press("Add OpenAPI");
+  await type(field("Server URL"), "https://shop.example.test/openapi.json");
+  await act(async () => {
+    const select = host.querySelector("select")!;
+    select.value = "query";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await type(field("Parameter name"), "appid");
+  await type(field("API key"), "placeholder-key");
+  await submit();
+  expect(sent().config.auth).toEqual({ type: "query", name: "appid" });
 });
 
 it("keeps what was typed when the server refuses the address", async () => {

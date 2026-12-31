@@ -1091,6 +1091,10 @@ msgstr ""
 msgid "API key header"
 msgstr "Заголовок ключа API"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr "API-ключ в адресе"
+
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
 msgstr "Кэш приложения"
@@ -7302,6 +7306,10 @@ msgstr ""
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "Подключение телефонов на этом сервере выключено. Чтобы включить его, задайте ARDURBOT_DEVICE_LISTENER_ENABLED=true и перезапустите сервер."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr "Имя параметра"
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -10074,6 +10082,10 @@ msgstr "Модель группы заблокирована настройка�
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This is a binary file. You cannot edit it here."
 msgstr "Это двоичный файл. Его нельзя редактировать здесь."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr "Этот ключ отправляется по указанному выше адресу и на сервер, который указан в его документе."
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

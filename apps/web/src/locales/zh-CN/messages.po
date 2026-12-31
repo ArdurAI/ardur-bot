@@ -1091,6 +1091,10 @@ msgstr ""
 msgid "API key header"
 msgstr "API 密钥请求头"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr "地址中的 API 密钥"
+
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
 msgstr "应用缓存"
@@ -7302,6 +7306,10 @@ msgstr ""
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "此服务器已关闭手机配对。要开启，请设置 ARDURBOT_DEVICE_LISTENER_ENABLED=true 并重启服务器。"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr "参数名称"
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -10074,6 +10082,10 @@ msgstr "群组模型被 Bot 或空间设置阻止。请更改目标位置策略�
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This is a binary file. You cannot edit it here."
 msgstr "这是一个二进制文件。无法在此处编辑。"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr "此密钥会发送到上面的地址，以及其文档中指定的服务器。"
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

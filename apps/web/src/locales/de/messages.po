@@ -1091,6 +1091,10 @@ msgstr ""
 msgid "API key header"
 msgstr "API-Schlüssel-Header"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr ""
+
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
 msgstr ""
@@ -7302,6 +7306,10 @@ msgstr ""
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "Das Koppeln von Telefonen ist auf diesem Server ausgeschaltet. Setze zum Einschalten ARDURBOT_DEVICE_LISTENER_ENABLED=true und starte den Server neu."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr ""
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -10074,6 +10082,10 @@ msgstr "Das Gruppenmodell wird durch die Bot- oder Bereichseinstellungen blockie
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This is a binary file. You cannot edit it here."
 msgstr "Dies ist eine Binärdatei. Du kannst sie hier nicht bearbeiten."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr ""
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"

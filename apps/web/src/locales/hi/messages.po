@@ -1091,6 +1091,10 @@ msgstr ""
 msgid "API key header"
 msgstr "API कुंजी हेडर"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr ""
+
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
 msgstr ""
@@ -7302,6 +7306,10 @@ msgstr ""
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "इस सर्वर पर फ़ोन जोड़ना बंद है। इसे चालू करने के लिए ARDURBOT_DEVICE_LISTENER_ENABLED=true सेट करें और सर्वर को फिर से शुरू करें।"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr ""
+
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
 msgstr ""
@@ -10074,6 +10082,10 @@ msgstr "बॉट या स्पेस की सेटिंग इस सम
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "This is a binary file. You cannot edit it here."
 msgstr "यह एक बाइनरी फ़ाइल है। आप इसे यहाँ संपादित नहीं कर सकते।"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr ""
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
