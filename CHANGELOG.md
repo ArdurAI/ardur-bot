@@ -301,7 +301,14 @@ request numbers are in brackets.
 - An API can be added from an ordinary OpenAPI document, also with a relative server address or shared definitions (#626).
 - Settings → Integrations has a section "Your APIs" on the web and in the desktop app. It adds an API by the address of
   its OpenAPI document or GraphQL endpoint, and removes it again (#627).
-- A board item opens at once and the board stays on screen, also when the board needs seconds to answer (#628).
+- A board item opens at once and the board stays on screen, also when the board needs seconds to answer.
+  Pressing Back while you edit an item no longer saves your text into the other item (#628).
+- The sign-in pages of the web and the phone app say in plain words, and in your language, why a sign-in,
+  a sign-up or a new password was refused (#632).
+- On the phone, a chat that cannot load says so in plain words, and a slow server gives "The server took too
+  long to answer. Try again." The app's own messages about a paired home computer are translated (#631, #634).
+- The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
+  sign-ins do not slow down others. If you copied the example before, copy it again (#633).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
   allow" rule for such a call has to be set again, because the name now starts with the method (#626).
 - The default memory scope is shown only with an outside memory service, where it has an effect
