@@ -968,6 +968,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "The server changed while starting the request": "请求开始时服务器已更改",
   "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.":
     "这将永久删除你的账户、Bot、对话、记忆、文件和已保存的连接。此操作无法撤销。",
+  "You own this server. If other people use it, choose a new owner first. The self-host guide says how.":
+    "你是此服务器的所有者。如果还有其他人使用它，请先选择新的所有者。自托管指南中有说明。",
   "This routine no longer exists": "此例行任务已不存在",
   Thread: "对话",
   Title: "标题",

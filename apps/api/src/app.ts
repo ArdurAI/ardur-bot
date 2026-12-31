@@ -458,6 +458,8 @@ export async function createApp(
       );
       await removePiUserSessions(env.dataDir, userId);
       await rm(pushTokenPath(env.dataDir, userId), { force: true }).catch(() => undefined);
+      // Last: ending the bots' work above still goes through the paired computer.
+      await hostBridge.disconnect(userId);
     },
   });
   // One provider instance so emulator launches and polls share the same Map.

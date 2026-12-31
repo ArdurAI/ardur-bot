@@ -2640,6 +2640,48 @@ describeJourneys("required product journeys", () => {
     expect((await raw(app, cookie, "me")).status).toBeGreaterThanOrEqual(400);
   });
 
+  it("11b: nobody who signs up later takes over a server whose owner has left", async () => {
+    const seat = () => prisma.deploymentSettings.findUniqueOrThrow({ where: { id: "default" } });
+    const before = (await seat()).ownerUserId;
+    try {
+      await signup(app, `owner-stays-j-${stamp}@example.test`, "Somebody Else");
+      const cookie = await signup(app, `owner-leaves-j-${stamp}@example.test`, "Leaving Owner");
+      const owner = await rpc<Me>(app, cookie, "me");
+      await prisma.deploymentSettings.update({
+        where: { id: "default" },
+        data: { ownerUserId: owner.userId },
+      });
+      const paired = await prisma.hostRegistration.findFirst();
+      if (!paired)
+        await prisma.hostRegistration.create({
+          data: { userId: owner.userId, tokenHash: `leaving-${stamp}`, generation: "leaving" },
+        });
+      const deleted = await app.request("/api/auth/delete-user", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          origin: "http://127.0.0.1:5173",
+        },
+        body: JSON.stringify({ password: "password12" }),
+      });
+      expect(deleted.status).toBe(200);
+      expect((await seat()).ownerUserId).toBeNull();
+      expect(
+        await prisma.hostRegistration.findFirst({ where: { userId: owner.userId } }),
+      ).toBeNull();
+
+      const next = await signup(app, `owner-next-j-${stamp}@example.test`, "Next Person");
+      expect((await rpc<Me>(app, next, "me")).isDeploymentOwner).toBe(false);
+      expect((await seat()).ownerUserId).toBeNull();
+    } finally {
+      await prisma.deploymentSettings.update({
+        where: { id: "default" },
+        data: { ownerUserId: before },
+      });
+    }
+  });
+
   it("12: a bot can spawn a regular bot and must confirm the name to delete it", async () => {
     const cookie = await signup(app, `spawn-j-${stamp}@example.test`, "Spawn");
     const parent = await rpc<Bot>(app, cookie, "bots/create", {

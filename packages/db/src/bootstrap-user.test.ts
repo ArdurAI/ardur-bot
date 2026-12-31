@@ -11,7 +11,11 @@ function makePrisma(settings: { id: string; ownerUserId: string | null } | null)
         throw new Error("not found");
       }),
     },
-    member: { create: create() },
+    member: {
+      create: create(),
+      findFirst: vi.fn(async (): Promise<unknown> => null),
+      findUniqueOrThrow: vi.fn(async () => ({ createdAt: new Date(0) })),
+    },
     space: { create: create() },
     spaceMember: { create: create() },
     deploymentSettings: {
@@ -95,6 +99,32 @@ describe("bootstrapUserSpace", () => {
     });
   });
 
+  it("does not make a later person the owner when the owner has left", async () => {
+    for (const settings of [{ id: "default", ownerUserId: null }, null]) {
+      const prisma = makePrisma(settings);
+      prisma.member.findFirst.mockResolvedValue({ id: "somebody-earlier" });
+      await bootstrapUserSpace(prisma as unknown as PrismaClient, { id: "user-1" }, env);
+      expect(prisma.deploymentSettings.updateMany).not.toHaveBeenCalled();
+      expect(prisma.deploymentSettings.upsert.mock.calls[0]![0].create.ownerUserId).toBeNull();
+    }
+  });
+
+  it("claims before the space exists and compares with the time the person first joined", async () => {
+    const prisma = makePrisma(null);
+    const createdAt = new Date("2026-01-01T00:00:00.000Z");
+    prisma.member.findUniqueOrThrow.mockResolvedValue({ createdAt });
+    prisma.space.create.mockRejectedValue(new Error("connection lost"));
+    await expect(
+      bootstrapUserSpace(prisma as unknown as PrismaClient, { id: "user-1" }, env),
+    ).rejects.toThrow("connection lost");
+    expect(prisma.deploymentSettings.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.member.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { lt: createdAt } }),
+      }),
+    );
+  });
+
   it("leaves existing owned settings untouched", async () => {
     const prisma = makePrisma({ id: "default", ownerUserId: "user-0" });
     await bootstrapUserSpace(prisma as unknown as PrismaClient, { id: "user-1" }, env);
@@ -158,7 +188,11 @@ describe("bootstrapUserSpace concurrency", () => {
         create: vi.fn(uniqueViolation),
         findUniqueOrThrow: vi.fn(async () => ({ id: "org-winner" })),
       },
-      member: { create: vi.fn(uniqueViolation) },
+      member: {
+        create: vi.fn(uniqueViolation),
+        findFirst: vi.fn(async () => null),
+        findUniqueOrThrow: vi.fn(async () => ({ createdAt: new Date(0) })),
+      },
       space: { create: vi.fn(uniqueViolation) },
       spaceMember: { create: vi.fn(uniqueViolation) },
       deploymentSettings: {

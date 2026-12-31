@@ -25,7 +25,8 @@ function isUniqueViolation(error: unknown): boolean {
  *
  * `claimDeploymentOwner: false` is for identities that did not sign up
  * through the app (phone provisioning): a first texter must never become
- * the deployment owner.
+ * the deployment owner. Neither does anybody who signs up after others: when an
+ * owner leaves, the person who runs the server chooses the next one.
  */
 export async function bootstrapUserSpace(
   prisma: PrismaClient,
@@ -33,7 +34,6 @@ export async function bootstrapUserSpace(
   env: SignupPolicyEnv,
   options: { claimDeploymentOwner?: boolean } = {},
 ): Promise<{ spaceId: string }> {
-  const claimDeploymentOwner = options.claimDeploymentOwner ?? true;
   // Concurrent bootstraps for the same user (e.g. overlapping first phone
   // inbounds) race on every unique key below; each step either wins or
   // joins the winner's state instead of failing.
@@ -60,6 +60,41 @@ export async function bootstrapUserSpace(
     .catch((error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
     });
+  // Claim before the space: an interrupted sign-up is repeated only while that is missing. The
+  // stored time counts, so the first person stays the first when they come back later.
+  const { createdAt: joinedAt } = await prisma.member.findUniqueOrThrow({
+    where: { organizationId_userId: { organizationId: orgId, userId: user.id } },
+    select: { createdAt: true },
+  });
+  const claimDeploymentOwner =
+    options.claimDeploymentOwner !== false &&
+    !(await prisma.member.findFirst({
+      where: {
+        userId: { not: user.id },
+        createdAt: { lt: joinedAt },
+        user: { accounts: { some: {} } },
+      },
+      select: { id: true },
+    }));
+  const policy = signupPolicyFromEnv(env);
+  await prisma.deploymentSettings.upsert({
+    where: { id: "default" },
+    create: {
+      id: "default",
+      ownerUserId: claimDeploymentOwner ? user.id : null,
+      signupsEnabled: policy.enabled,
+      signupAllowlist: policy.allowlist.join(","),
+      signupPolicyInitialized: true,
+    },
+    update: {},
+  });
+  if (claimDeploymentOwner) {
+    // Conditional claim: only the first concurrent claimant wins the seat.
+    await prisma.deploymentSettings.updateMany({
+      where: { id: "default", ownerUserId: null },
+      data: { ownerUserId: user.id },
+    });
+  }
   await prisma.space
     .create({
       data: {
@@ -88,25 +123,6 @@ export async function bootstrapUserSpace(
     .catch((error: unknown) => {
       if (!isUniqueViolation(error)) throw error;
     });
-  const policy = signupPolicyFromEnv(env);
-  await prisma.deploymentSettings.upsert({
-    where: { id: "default" },
-    create: {
-      id: "default",
-      ownerUserId: claimDeploymentOwner ? user.id : null,
-      signupsEnabled: policy.enabled,
-      signupAllowlist: policy.allowlist.join(","),
-      signupPolicyInitialized: true,
-    },
-    update: {},
-  });
-  if (claimDeploymentOwner) {
-    // Conditional claim: only the first concurrent claimant wins the seat.
-    await prisma.deploymentSettings.updateMany({
-      where: { id: "default", ownerUserId: null },
-      data: { ownerUserId: user.id },
-    });
-  }
   const hasMemory = await prisma.memoryDocument.findFirst({
     where: { spaceId: orgId, userId: user.id, scope: "user", path: "MEMORY.md" },
   });
