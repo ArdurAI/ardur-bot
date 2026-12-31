@@ -948,6 +948,10 @@ msgstr "इस टूल को हमेशा अनुमति दें"
 msgid "Always allowed"
 msgstr "हमेशा अनुमत"
 
+#: src/lib/sign-in-message.ts
+msgid "An account with this email already exists."
+msgstr "इस ईमेल से एक खाता पहले से मौजूद है।"
+
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Another person's agent"
 msgstr "किसी और का एजेंट"
@@ -9628,6 +9632,10 @@ msgstr ""
 msgid "The connection was cancelled."
 msgstr ""
 
+#: src/lib/sign-in-message.ts
+msgid "The current password is wrong."
+msgstr "मौजूदा पासवर्ड गलत है।"
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr ""
@@ -9635,6 +9643,10 @@ msgstr ""
 #: src/components/ai/ChiefResultBubble.tsx
 msgid "The draft is ready."
 msgstr "ड्राफ़्ट तैयार है।"
+
+#: src/lib/sign-in-message.ts
+msgid "The email or password is wrong."
+msgstr "ईमेल या पासवर्ड गलत है।"
 
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "The file changed. Open it again before saving."
@@ -9667,6 +9679,10 @@ msgstr "पिछला अपडेट बीच में रुक गया 
 #: src/pages/memory/MemoryProposals.tsx
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
+
+#: src/lib/sign-in-message.ts
+msgid "The password needs 8 to 128 characters."
+msgstr "पासवर्ड में 8 से 128 वर्ण होने चाहिए।"
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "The previous action may have finished. I’ll check before retrying."
@@ -9929,6 +9945,10 @@ msgstr "बॉट या स्पेस की सेटिंग इस सम
 msgid "This is a binary file. You cannot edit it here."
 msgstr "यह एक बाइनरी फ़ाइल है। आप इसे यहाँ संपादित नहीं कर सकते।"
 
+#: src/lib/sign-in-message.ts
+msgid "This is not a valid email address."
+msgstr "यह मान्य ईमेल पता नहीं है।"
+
 #: src/components/integrations/manage/OwnApis.tsx
 msgid "This key goes to the address above and to the server that its document names."
 msgstr ""
@@ -9980,6 +10000,7 @@ msgstr "कंप्यूटर फिर से बनाया जाएग�
 msgid "This replaces the computer's files. Continue?"
 msgstr "इससे कंप्यूटर की फ़ाइलें बदल जाएँगी। जारी रखें?"
 
+#: src/lib/sign-in-message.ts
 #: src/pages/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "यह रीसेट लिंक अमान्य है या इसकी समय-सीमा समाप्त हो गई है"
@@ -10136,6 +10157,10 @@ msgstr ""
 #: src/components/ai/CoordinationLine.tsx
 msgid "Told {name} to stand down"
 msgstr "{name} को रुकने के लिए कहा"
+
+#: src/lib/sign-in-message.ts
+msgid "Too many tries. Wait a moment and try again."
+msgstr "बहुत अधिक प्रयास हुए। थोड़ा रुककर फिर से कोशिश करें।"
 
 #: src/components/GoalConditionSupport.tsx
 msgid "Tool"

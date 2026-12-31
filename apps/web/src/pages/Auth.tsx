@@ -8,6 +8,7 @@ import { FeatureDocsLink } from "../components/FeatureDocsLink";
 import { authClient } from "../lib/auth";
 import { authReturnPath } from "../lib/auth-return-path";
 import { clearSpaceSelection } from "../lib/rpc";
+import { signInMessage } from "../lib/sign-in-message";
 
 type AuthMode = "in" | "up" | "forgot";
 type PasswordResetCapabilities = { passwordReset: boolean; resetUrl: string | null };
@@ -94,7 +95,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           redirectTo: capabilities.resetUrl,
         });
         if (result.error) {
-          setError(result.error.message ?? t`Could not send reset email`);
+          setError(signInMessage(result.error, t`Could not send reset email`));
           return;
         }
         setResetSent(true);
@@ -109,7 +110,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             })
           : await authClient.signIn.email({ email, password });
       if (result.error) {
-        setError(result.error.message ?? t`Could not continue`);
+        setError(signInMessage(result.error, t`Could not continue`));
         return;
       }
       if (mode === "up" && signupRequiresEmailVerification(result.data)) {
@@ -276,7 +277,7 @@ export function PasswordResetPage() {
     try {
       const result = await authClient.resetPassword({ newPassword: password, token });
       if (result.error) {
-        setError(result.error.message ?? t`Could not reset password`);
+        setError(signInMessage(result.error, t`Could not reset password`));
         return;
       }
       setComplete(true);

@@ -23,7 +23,7 @@ import {
   HERMES_CONTEXT_LIMIT_MESSAGE,
   RuntimeProblemSchema,
 } from "@ardurbot/contracts";
-import type { ThreadHistory } from "@ardurbot/core";
+import type { SignInProblem, ThreadHistory } from "@ardurbot/core";
 import {
   aiConsentTarget,
   aiDataUsesForProcedure,
@@ -45,6 +45,7 @@ import {
   reduceRunContext,
   runFailureError,
   showsReplyText,
+  signInProblem,
   signupRequiresEmailVerification,
   takeLiveMessage,
   updateCloudAgentMessages,
@@ -87,7 +88,19 @@ function bumpSpaceSelectionGeneration(): void {
   spaceSelectionGeneration += 1;
 }
 
-function responseErrorMessage(body: unknown, fallback: string): string {
+const SIGN_IN_SENTENCES: Record<SignInProblem, string> = {
+  credentials: "The email or password is wrong.",
+  email: "This is not a valid email address.",
+  taken: "An account with this email already exists.",
+  "password-length": "The password needs 8 to 128 characters.",
+  password: "The current password is wrong.",
+  "reset-link": "This reset link is invalid or expired",
+  wait: "Too many tries. Wait a moment and try again.",
+};
+
+function authErrorMessage(response: Response, body: unknown, fallback: string): string {
+  const problem = signInProblem(response.status, body);
+  if (problem) return t(SIGN_IN_SENTENCES[problem]);
   return typeof body === "object" && body && "message" in body
     ? String((body as { message?: string }).message ?? fallback)
     : fallback;
@@ -417,7 +430,7 @@ async function authenticateWithEmail(
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, `Could not ${action.replace("-", " ")}`));
+    throw new Error(authErrorMessage(response, body, t("Could not continue")));
   }
   const token = tokenFromAuthResponse(response, body);
   if (action === "sign-up" && signupRequiresEmailVerification(body))
@@ -465,7 +478,8 @@ export async function requestPasswordReset(email: string, redirectTo: string): P
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not send reset email")));
+  if (!response.ok)
+    throw new Error(authErrorMessage(response, body, t("Could not send reset email")));
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -491,7 +505,8 @@ async function replacePassword(currentPassword: string, newPassword: string): Pr
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not change password")));
+  if (!response.ok)
+    throw new Error(authErrorMessage(response, body, t("Could not change password")));
   // The server ended every sign-in, this one too, and answers with a new one.
   const token = tokenFromAuthResponse(response, body);
   if (!token) return;
@@ -614,7 +629,7 @@ async function removeAccount(password: string) {
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, t("Could not delete account")));
+    throw new Error(authErrorMessage(response, body, t("Could not delete account")));
   }
   await clearSessionToken();
   await clearSpace();

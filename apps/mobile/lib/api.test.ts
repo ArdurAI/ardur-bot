@@ -181,6 +181,22 @@ describe("mobile API authentication", () => {
     expect(resumeLiveNotifications).not.toHaveBeenCalled();
   });
 
+  it("says in plain words why a sign-in was refused", async () => {
+    const refuse = (status: number, body: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => jsonResponse(body, { status })),
+      );
+    refuse(401, { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("The email or password is wrong.");
+    refuse(429, { message: "Too many requests. Please try again later." });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Too many tries.");
+    refuse(400, { message: "Registration is closed" });
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Registration is closed");
+    refuse(500, {});
+    await expect(signIn("ada@example.com", "x")).rejects.toThrow("Could not continue");
+  });
+
   it("creates an account and persists its session token", async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ token: "signup-token" }));
     vi.stubGlobal("fetch", fetchMock);

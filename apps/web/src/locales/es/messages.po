@@ -948,6 +948,10 @@ msgstr "Permitir siempre esta herramienta"
 msgid "Always allowed"
 msgstr "Siempre permitido"
 
+#: src/lib/sign-in-message.ts
+msgid "An account with this email already exists."
+msgstr "Ya existe una cuenta con este correo."
+
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Another person's agent"
 msgstr "Agente de otra persona"
@@ -9628,6 +9632,10 @@ msgstr ""
 msgid "The connection was cancelled."
 msgstr ""
 
+#: src/lib/sign-in-message.ts
+msgid "The current password is wrong."
+msgstr "La contraseña actual no es correcta."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr ""
@@ -9635,6 +9643,10 @@ msgstr ""
 #: src/components/ai/ChiefResultBubble.tsx
 msgid "The draft is ready."
 msgstr "El borrador está listo."
+
+#: src/lib/sign-in-message.ts
+msgid "The email or password is wrong."
+msgstr "El correo o la contraseña no son correctos."
 
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "The file changed. Open it again before saving."
@@ -9667,6 +9679,10 @@ msgstr "La última actualización se interrumpió."
 #: src/pages/memory/MemoryProposals.tsx
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
+
+#: src/lib/sign-in-message.ts
+msgid "The password needs 8 to 128 characters."
+msgstr "La contraseña debe tener entre 8 y 128 caracteres."
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "The previous action may have finished. I’ll check before retrying."
@@ -9929,6 +9945,10 @@ msgstr "La configuración del bot o del espacio bloquea el modelo del grupo. Cam
 msgid "This is a binary file. You cannot edit it here."
 msgstr "Este es un archivo binario. No puedes editarlo aquí."
 
+#: src/lib/sign-in-message.ts
+msgid "This is not a valid email address."
+msgstr "Esta no es una dirección de correo válida."
+
 #: src/components/integrations/manage/OwnApis.tsx
 msgid "This key goes to the address above and to the server that its document names."
 msgstr ""
@@ -9980,6 +10000,7 @@ msgstr "El ordenador se reconstruye. Los archivos de su carpeta de inicio se con
 msgid "This replaces the computer's files. Continue?"
 msgstr "Esto reemplaza los archivos del ordenador. ¿Continuar?"
 
+#: src/lib/sign-in-message.ts
 #: src/pages/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "Este enlace de restablecimiento no es válido o expiró"
@@ -10136,6 +10157,10 @@ msgstr ""
 #: src/components/ai/CoordinationLine.tsx
 msgid "Told {name} to stand down"
 msgstr "Le pedí a {name} que se detuviera"
+
+#: src/lib/sign-in-message.ts
+msgid "Too many tries. Wait a moment and try again."
+msgstr "Demasiados intentos. Espera un momento y vuelve a intentarlo."
 
 #: src/components/GoalConditionSupport.tsx
 msgid "Tool"
