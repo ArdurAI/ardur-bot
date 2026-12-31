@@ -9957,6 +9957,10 @@ msgstr "올바른 이메일 주소가 아닙니다."
 msgid "This key goes to the address above and to the server that its document names."
 msgstr ""
 
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "이 링크는 유효하지 않거나 만료되었습니다. 로그인하면 새 링크를 받을 수 있습니다."
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "이 Mac"

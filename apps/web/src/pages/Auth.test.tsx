@@ -94,6 +94,20 @@ it("waits for the public session refetch before entering onboarding", async () =
   expect(container.querySelector('[data-testid="onboarding"]')?.textContent).toBe("ready");
 });
 
+it.each([
+  ["/sign-in?error=TOKEN_EXPIRED", "This link is invalid or expired. Sign in to get a new one."],
+  ["/sign-in", undefined],
+])("says why a confirmation link did not work: %s", async (address, message) => {
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={[address]}>
+        <AuthPage mode="in" />
+      </MemoryRouter>,
+    );
+  });
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(message);
+});
+
 it("keeps the guided destination through sign-up and returns there after registration", async () => {
   auth.signUp.mockResolvedValue({ data: { token: "fixture-token" }, error: null });
   auth.refetch.mockResolvedValue(undefined);
