@@ -294,6 +294,7 @@ request numbers are in brackets.
 - "Open in board" in a bot's list of open work opens the item instead of "Page not found" (#620).
 - A text that is too long is named as the reason, with its limit, instead of "Input validation failed" (#621).
 - An open board item and the text typed into it stay while another program uses the board (#619).
+- On the phone, "Uninstall" for a connected app no longer closes without a word when the accounts could not be read (#622).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
