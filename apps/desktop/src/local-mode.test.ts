@@ -750,6 +750,42 @@ describe("database watch", () => {
   });
 });
 
+describe("restored data", () => {
+  it.skipIf(process.platform === "win32")(
+    "closes a database folder and settings that a copy left open to everybody",
+    async () => {
+      const root = await userData();
+      const database = path.join(root, "postgres");
+      const secrets = path.join(root, "secrets.env");
+      const seen: number[] = [];
+      const controller = new LocalModeController(
+        harness(root, {
+          allocatePort: async () => 23456,
+          portAvailable: async () => true,
+          postgresFactory: () => ({
+            ...runningPostgres(),
+            initialise: async () => {
+              await mkdir(database, { recursive: true, mode: 0o700 });
+              await writeFile(path.join(database, "PG_VERSION"), "16\n");
+            },
+            start: async () => {
+              // Postgres itself refuses a folder that others can read.
+              seen.push((await stat(database)).mode & 0o777, (await stat(secrets)).mode & 0o777);
+            },
+          }),
+        }),
+      );
+      expect(await controller.start()).toMatchObject({ phase: "ready" });
+      await controller.stop();
+      await chmod(database, 0o777);
+      await chmod(secrets, 0o777);
+      expect(await controller.start()).toMatchObject({ phase: "ready" });
+      expect(seen).toEqual([0o700, 0o600, 0o700, 0o600]);
+      await controller.stop();
+    },
+  );
+});
+
 describe("reset", () => {
   it("moves the database, files and settings aside, and the next start is fresh", async () => {
     const root = await userData();

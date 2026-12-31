@@ -1,7 +1,7 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
+import { access, chmod, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
@@ -616,6 +616,9 @@ export class LocalModeController {
     try {
       if (!(await exists(path.join(databaseDir, "PG_VERSION")))) {
         await initialisePrivately(postgres, this.deps.userDataDir);
+      } else {
+        await keepPrivate(databaseDir);
+        await keepPrivate(path.join(this.deps.userDataDir, "secrets.env"));
       }
       if (this.stopped) return;
       signal.addEventListener("abort", onAbort, { once: true });
@@ -1082,6 +1085,20 @@ async function exists(file: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A copy over a drive without file permissions comes back open to everybody, and Postgres then
+ * refuses to start. Best effort: a database that still cannot start reports its own reason.
+ */
+async function keepPrivate(target: string): Promise<void> {
+  if (process.platform === "win32") return;
+  try {
+    const info = await stat(target);
+    if (info.mode & 0o077) await chmod(target, info.isDirectory() ? 0o700 : 0o600);
+  } catch {
+    // Not ours to change; the next step says what is wrong.
   }
 }
 
