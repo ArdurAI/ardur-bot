@@ -20,3 +20,15 @@ it("shows the fallback for a lost connection, a proxy page or a bare server erro
   expect(errorMessage(new Error(""), fallback)).toBe(fallback);
   expect(errorMessage("not an error", fallback)).toBe(fallback);
 });
+
+it("says that a text is too long, and never shows the list a check of the input gives", () => {
+  const issue = { code: "too_big", origin: "string", maximum: 80, path: ["name"] };
+  const refused = (issues: object[]) =>
+    new RpcServerError("Input validation failed", "BAD_REQUEST", { issues });
+  const long = "A text is too long. The limit is 80 characters.";
+  expect(errorMessage(refused([issue]), fallback)).toBe(long);
+  expect(errorMessage(refused([{ code: "invalid_type" }]), fallback)).toBe(fallback);
+  const own = (issues: object[]) => Object.assign(new Error("[{ … }]"), { issues });
+  expect(errorMessage(own([issue]), fallback)).toBe(long);
+  expect(errorMessage(own([{ code: "invalid_format" }]), fallback)).toBe(fallback);
+});

@@ -534,6 +534,10 @@ msgstr ""
 msgid "A supporting record is missing or changed; review again."
 msgstr "지원 레코드가 없거나 변경되었습니다. 다시 검토하세요."
 
+#: src/lib/orpc-action-message.ts
+msgid "A text is too long. The limit is {limit} characters."
+msgstr ""
+
 #: src/pages/dashboard/GovernancePanel.tsx
 msgid "About evidence"
 msgstr "증거 정보"
