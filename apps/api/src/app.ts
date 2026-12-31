@@ -435,7 +435,6 @@ export async function createApp(
       "http://127.0.0.1:19006",
     ],
     beforeDeleteUser: async (userId) => {
-      await hostBridge.disconnect(userId);
       const bots = await prisma.bot.findMany({
         where: { userId },
         select: { id: true, userId: true, spaceId: true, name: true, archivedAt: true },
@@ -459,6 +458,8 @@ export async function createApp(
       );
       await removePiUserSessions(env.dataDir, userId);
       await rm(pushTokenPath(env.dataDir, userId), { force: true }).catch(() => undefined);
+      // Last: ending the bots' work above still goes through the paired computer.
+      await hostBridge.disconnect(userId);
     },
   });
   // One provider instance so emulator launches and polls share the same Map.
