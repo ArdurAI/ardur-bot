@@ -342,6 +342,34 @@ describe("redaction", () => {
     ["token:fixture-value", "token:[Redacted]"],
     ['secret="unterminated token=fixture', 'secret="[Redacted]'],
     ["https://fixture:alpha:beta@gateway.example", "https://[Redacted]@gateway.example"],
+    [
+      String.raw`{\"password\":\"alpha beta\",\"n\":1}`,
+      String.raw`{\"password\":\"[Redacted]\",\"n\":1}`,
+    ],
+    [String.raw`{\"password\":\"al\\\"pha\"}`, String.raw`{\"password\":\"[Redacted]\"}`],
+    [String.raw`{\\\"token\\\":\\\"alpha\\\"}`, String.raw`{\\\"token\\\":\\\"[Redacted]\\\"}`],
+    [
+      String.raw`{\"password\":\"alpha\\\\\",\"n\":1}`,
+      String.raw`{\"password\":\"[Redacted]\",\"n\":1}`,
+    ],
+    [
+      String.raw`'"{\\"password\\":\\"alpha\\\\\\"beta\\"}"'`,
+      String.raw`'"{\\"password\\":\\"[Redacted]\\"}"'`,
+    ],
+    [
+      String.raw`'"{\\"password\\":\\"alpha\\\\\\\\\\\\\\"beta\\"}"'`,
+      String.raw`'"{\\"password\\":\\"[Redacted]\\"}"'`,
+    ],
+    [String.raw`-d "{\"password\":\"alpha"`, String.raw`-d "{\"password\":\"[Redacted]`],
+    [String.raw`{\"password\":\"\"}`, String.raw`{\"password\":\"\"}`],
+    [
+      String.raw`sh -c 'PASSWORD='\''alpha beta'\'' run'`,
+      String.raw`sh -c 'PASSWORD='\''[Redacted]'\'' run'`,
+    ],
+    [
+      `${"\\".repeat(31)}"token${"\\".repeat(31)}":${"\\".repeat(31)}"alpha${"\\".repeat(31)}"`,
+      `${"\\".repeat(31)}"token${"\\".repeat(31)}":${"\\".repeat(31)}"[Redacted]${"\\".repeat(31)}"`,
+    ],
     ["at postgres://app:alpha@db:5432/app", "at postgres://[Redacted]@db:5432/app"],
     ["redis://:alpha@cache:6379", "redis://[Redacted]@cache:6379"],
     ["see postgres://db:5432/app", "see postgres://db:5432/app"],
