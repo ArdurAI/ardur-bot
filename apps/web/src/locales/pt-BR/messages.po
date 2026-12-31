@@ -1900,6 +1900,7 @@ msgstr "Verificação falhou"
 msgid "Check for updates"
 msgstr ""
 
+#: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Check in."
 msgstr "Acompanhamento"
@@ -3028,6 +3029,7 @@ msgstr "Não foi possível vincular esse item do quadro."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 msgid "Could not load"
@@ -9743,6 +9745,10 @@ msgstr "A escolha de modelo do grupo foi recarregada. Escolha novamente."
 #: src/pages/shell/runtime-settings.tsx
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "A instalação do Hermes neste computador não passou na verificação de segurança."
+
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
 
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."

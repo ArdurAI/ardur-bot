@@ -1900,6 +1900,7 @@ msgstr "La comprobación falló"
 msgid "Check for updates"
 msgstr "Buscar actualizaciones"
 
+#: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Check in."
 msgstr "Regístrate."
@@ -3028,6 +3029,7 @@ msgstr "No se pudo vincular ese elemento del tablero."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 msgid "Could not load"
@@ -9743,6 +9745,10 @@ msgstr "Se volvió a cargar la selección de modelo del grupo. Elige de nuevo."
 #: src/pages/shell/runtime-settings.tsx
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "La instalación de Hermes en este equipo no superó la comprobación de seguridad."
+
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
 
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { boardContract } from "@ardurbot/contracts/board";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -225,6 +226,16 @@ describe("ScratchpadSection", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
+    const draft = document.querySelector<HTMLInputElement>('input[placeholder="Add item"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        draft,
+        "half typed",
+      );
+      draft.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(draft.value).toBe("half typed");
+
     const btns = Array.from(document.querySelectorAll("button"));
     const newWorkItemBtn = btns.find((b) => text(b) === "New work item");
 
@@ -252,16 +263,66 @@ describe("ScratchpadSection", () => {
       submitBtn!.click();
     });
 
-    expect(rpc.board.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: "ws1",
-        title: "New ticket",
-      }),
-    );
+    // The mock takes anything, so the call is checked against what the server accepts.
+    const [created] = vi.mocked(rpc.board.create).mock.calls[0]!;
+    expect(boardContract.create["~orpc"].inputSchema!.safeParse(created).success).toBe(true);
+    expect(created).toMatchObject({ workspaceId: "ws1", item: { title: "New ticket" } });
+    // The text in the field behind the dialog is not added with it.
+    expect(rpc.scratchpad.create).not.toHaveBeenCalled();
     expect(rpc.scratchpad.linkBoardItems).toHaveBeenCalledWith({
       botId: "bot1",
       boardWorkspaceId: "ws1",
       boardItemIds: ["new-item1"],
     });
+  });
+
+  it("says what failed when an item cannot be added to the list", async () => {
+    vi.mocked(rpc.scratchpad.list).mockResolvedValue([]);
+    vi.mocked(rpc.board.view).mockResolvedValue({
+      bots: [],
+      workspaces: [
+        { id: "ws1", name: "Allowed Board", enabled: true, allowAllBots: true, allowedBotIds: [] },
+      ],
+    } as any);
+    vi.mocked(rpc.board.snapshot).mockResolvedValue({
+      items: [{ id: "item1", title: "Tea", type: "task", status: "open" }],
+      readyIds: [],
+      blockedIds: [],
+    } as any);
+    vi.mocked(rpc.board.create).mockResolvedValue({ id: "new-item1" } as any);
+    vi.mocked(rpc.scratchpad.linkBoardItems).mockRejectedValue(new TypeError("Failed to fetch"));
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ScratchpadSection botId="bot1" />
+        </MemoryRouter>,
+      );
+    });
+    const press = (name: string, within: ParentNode = document) =>
+      act(async () =>
+        [...within.querySelectorAll("button")].find((b) => text(b) === name)!.click(),
+      );
+    const alerts = () => [...document.querySelectorAll('[role="alert"]')].map(text);
+
+    await press("New work item");
+    document.querySelector<HTMLInputElement>("input[name=title]")!.value = "Cup";
+    await press("New item");
+    expect(rpc.board.create).toHaveBeenCalledOnce();
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(alerts()).toEqual([expect.stringContaining("The item is on the board")]);
+
+    await press("Add from board");
+    const dialog = document.querySelector("[role=dialog]")!;
+    await act(async () => dialog.querySelector<HTMLInputElement>("#board-item-item1")!.click());
+    await press("Add", dialog);
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe("Could not add");
+    vi.mocked(rpc.scratchpad.linkBoardItems).mockResolvedValue([]);
+    await press("Add", dialog);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(alerts()).toEqual([]);
+
+    vi.mocked(rpc.board.snapshot).mockRejectedValue(new TypeError("Failed to fetch"));
+    await press("Add from board");
+    expect(alerts()).toEqual(["Could not load"]);
   });
 });
