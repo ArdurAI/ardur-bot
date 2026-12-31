@@ -86,8 +86,8 @@ that HTTPS URL.
 
 Images Compose binds web to loopback (`127.0.0.1:5173`). Terminate TLS on the host and proxy
 there. Vite preview same-origin-proxies `/api` and `/rpc`, so do not expose `:3100`. Set
-`BETTER_AUTH_URL`, `WEB_ORIGIN`, and `API_URL` to that same HTTPS origin, and set
-`ARDURBOT_HOST` to its hostname (for example, `app.example.com`).
+`BETTER_AUTH_URL`, `WEB_ORIGIN`, and `API_URL` to that same HTTPS origin. The web app answers to the
+host name of `WEB_ORIGIN`; set `ARDURBOT_HOST` only for one more name.
 
 ```Caddyfile
 app.example.com {
@@ -651,9 +651,12 @@ the files back with this line instead:
 docker run --rm -i -v ardurbot-prod_appdata:/data busybox:1 tar -xzf - -C /data < "$from/appdata.tgz"
 ```
 
+With another project name, use `<name>_appdata` there. Otherwise the files go into a new, unused volume
+without an error.
+
 ### Source checkout
 
-For backups created by `scripts/backup.sh`, use an empty `ardurbot` database in the development
+For backups created by `scripts/backup.sh`, use an empty database in the development
 Compose stack, with application services stopped. The SQL import runs in one transaction and
 stops on the first error, including conflicts with existing tables. Files are restored and
 application services started only after the import succeeds. This script does not read `ardurbot.dump`

@@ -948,6 +948,10 @@ msgstr "Always allow this tool"
 msgid "Always allowed"
 msgstr "Always allowed"
 
+#: src/lib/sign-in-message.ts
+msgid "An account with this email already exists."
+msgstr "An account with this email already exists."
+
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "Another person's agent"
 msgstr "Another person's agent"
@@ -7044,6 +7048,10 @@ msgstr "Open the desktop app to check this computer."
 msgid "Open the desktop app to manage extensions."
 msgstr "Open the desktop app to manage extensions."
 
+#: src/lib/sign-in-message.ts
+msgid "Open the link we emailed you to confirm your address."
+msgstr "Open the link we emailed you to confirm your address."
+
 #: src/pages/settings-sections.ts
 #: src/pages/shell/OpenToSetting.tsx
 msgid "Open to"
@@ -9628,6 +9636,10 @@ msgstr "The connection to the model was lost before the answer was complete. Ret
 msgid "The connection was cancelled."
 msgstr "The connection was cancelled."
 
+#: src/lib/sign-in-message.ts
+msgid "The current password is wrong."
+msgstr "The current password is wrong."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
@@ -9635,6 +9647,10 @@ msgstr "The Docker or Podman program is missing on the computer that runs Ardur.
 #: src/components/ai/ChiefResultBubble.tsx
 msgid "The draft is ready."
 msgstr "The draft is ready."
+
+#: src/lib/sign-in-message.ts
+msgid "The email or password is wrong."
+msgstr "The email or password is wrong."
 
 #: src/pages/workspace/WorkspaceFiles.tsx
 msgid "The file changed. Open it again before saving."
@@ -9667,6 +9683,10 @@ msgstr "The last update was interrupted."
 #: src/pages/memory/MemoryProposals.tsx
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr "The memory changed since this suggestion. Open History before trying again."
+
+#: src/lib/sign-in-message.ts
+msgid "The password needs 8 to 128 characters."
+msgstr "The password needs 8 to 128 characters."
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "The previous action may have finished. I’ll check before retrying."
@@ -9929,9 +9949,17 @@ msgstr "This group's model is blocked by the bot or space settings. Change the d
 msgid "This is a binary file. You cannot edit it here."
 msgstr "This is a binary file. You cannot edit it here."
 
+#: src/lib/sign-in-message.ts
+msgid "This is not a valid email address."
+msgstr "This is not a valid email address."
+
 #: src/components/integrations/manage/OwnApis.tsx
 msgid "This key goes to the address above and to the server that its document names."
 msgstr "This key goes to the address above and to the server that its document names."
+
+#: src/pages/Auth.tsx
+msgid "This link is invalid or expired. Sign in to get a new one."
+msgstr "This link is invalid or expired. Sign in to get a new one."
 
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
@@ -9980,6 +10008,7 @@ msgstr "This rebuilds the computer. Files in its home folder stay; everything ou
 msgid "This replaces the computer's files. Continue?"
 msgstr "This replaces the computer's files. Continue?"
 
+#: src/lib/sign-in-message.ts
 #: src/pages/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "This reset link is invalid or expired"
@@ -10136,6 +10165,10 @@ msgstr "Tokens over seven days"
 #: src/components/ai/CoordinationLine.tsx
 msgid "Told {name} to stand down"
 msgstr "Told {name} to stand down"
+
+#: src/lib/sign-in-message.ts
+msgid "Too many tries. Wait a moment and try again."
+msgstr "Too many tries. Wait a moment and try again."
 
 #: src/components/GoalConditionSupport.tsx
 msgid "Tool"

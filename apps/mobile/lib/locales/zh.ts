@@ -439,6 +439,41 @@ export const ZH_MESSAGES: Record<string, string> = {
   Stopping: "正在停止",
   Stopped: "已停止",
   Accepted: "已接受",
+  "Removed import from {tool}": "已移除来自 {tool} 的导入",
+  "Imported from {tool}": "从 {tool} 导入",
+  "Open documentation": "打开文档",
+  "Manage on web": "在网页端管理",
+  "Connect on web": "在网页端连接",
+  "Review tools before your bots can use this account.":
+    "请先检查工具，然后您的机器人才能使用此账户。",
+  "Your account is connected.": "您的账户已连接。",
+  "Finish signing in in your browser.": "请在浏览器中完成登录。",
+  "Could not load this account’s tools.": "无法加载此账户的工具。",
+  "The connection was cancelled.": "连接已取消。",
+  "This service needs client registration before you can connect.":
+    "此服务需要先注册客户端才能连接。",
+  "Connect your account.": "请连接您的账户。",
+  "Public servers need https://": "公共服务器需要使用 https://",
+  "Voice failed ({status})": "语音服务出错（{status}）",
+  "Share data with {name}?": "与 {name} 共享数据？",
+  "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
+    "消息、相关对话历史、机器人指令、记忆、附件、屏幕截图，以及您的机器人使用的已连接应用内容会被发送，用于生成回复和执行任务，包括定时任务。",
+  "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
+    "您录制的音频会被发送以转换为文字。您选择播放的文本（包括机器人的回复）会被发送以生成语音。",
+  "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
+    "对话摘要、已保存的记忆、搜索查询以及机器人和空间的标识符会被发送，用于为您的机器人存储和检索上下文。",
+  "You can withdraw permission for new mobile actions in Account → AI data sharing.":
+    "您可以在“账户”→“AI 数据共享”中撤回对手机端新操作的许可。",
+  "AI data sharing": "AI 数据共享",
+  "Privacy policy": "隐私政策",
+  "Provider privacy policy": "提供商的隐私政策",
+  "Could not load permissions.": "无法加载权限。",
+  "Withdraw mobile permission": "撤回移动端许可",
+  "Allow on mobile": "在移动端允许",
+  "No AI services configured.": "未配置 AI 服务。",
+  "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.":
+    "撤回仅适用于手机端的新操作。请另行停止现有运行并停用例行任务。",
+  "Withdraw all mobile permissions": "撤回所有移动端许可",
   "Update your server to use AI data sharing in this mobile version.":
     "请更新服务器，以便在此移动版本中使用 AI 数据共享功能。",
   "Release computer": "释放电脑",
@@ -610,6 +645,15 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "无法清除上一个空间",
   "Could not connect": "无法连接",
   "Could not connect this provider": "无法连接此提供商",
+  "The email or password is wrong.": "邮箱或密码错误。",
+  "This is not a valid email address.": "这不是有效的邮箱地址。",
+  "An account with this email already exists.": "此邮箱已有账号。",
+  "The password needs 8 to 128 characters.": "密码需要 8 到 128 个字符。",
+  "The current password is wrong.": "当前密码错误。",
+  "This reset link is invalid or expired": "此重置链接无效或已过期",
+  "Open the link we emailed you to confirm your address.":
+    "请打开我们发送到您邮箱的链接以确认地址。",
+  "Too many tries. Wait a moment and try again.": "尝试次数过多。请稍候再试。",
   "The server took too long to answer.": "服务器响应时间过长。",
   "Could not load password recovery settings": "无法加载密码恢复设置",
   "Only the space owner can change this setting.": "只有空间所有者可以更改此设置。",

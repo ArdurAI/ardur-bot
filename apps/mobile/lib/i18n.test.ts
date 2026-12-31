@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runtimeLabels } from "@ardurbot/contracts";
+import { IntegrationStateSchema, runtimeLabels } from "@ardurbot/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./dispatch", () => ({ dispatchClient: {}, deviceRpc: vi.fn() }));
@@ -166,6 +166,18 @@ describe("mobile i18n", () => {
         "unknown",
       ])
         expect(teamDeliveryText(state, t), `${locale}: ${state}`).not.toBe(teamDeliveryText(state));
+    }
+  });
+  it("translates every state of an integration card in both mobile catalogs", async () => {
+    const { ZH_MESSAGES } = await import("./locales/zh");
+    const { RU_MESSAGES } = await import("./locales/ru");
+    const { integrationCardMessage } = await import("./integration-catalog");
+    const texts = ["Open documentation", "Manage on web", "Connect on web"];
+    for (const state of IntegrationStateSchema.options)
+      texts.push(integrationCardMessage({ available: true } as never, { state } as never));
+    for (const text of texts) {
+      expect(RU_MESSAGES[text], text).toBeTruthy();
+      expect(ZH_MESSAGES[text], text).toBeTruthy();
     }
   });
   it("translates every shared runtime label in both mobile catalogs", async () => {

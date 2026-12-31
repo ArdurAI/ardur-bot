@@ -101,6 +101,7 @@ export * from "./self-update.js";
 export * from "./send-retry.js";
 export type { SetupReadResult, SetupStep } from "./setup-step.js";
 export { setupStep } from "./setup-step.js";
+export * from "./sign-in-problem.js";
 export * from "./signup-policy.js";
 export * from "./speech-text.js";
 export * from "./task-card.js";

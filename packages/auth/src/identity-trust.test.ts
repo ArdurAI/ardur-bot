@@ -24,12 +24,16 @@ function fixture({
   baseURL = "http://auth.example.test",
   webOrigin = "http://web.example.test",
   requestOrigin,
+  send,
+  onEmailError,
 }: {
   allowlist?: string;
   delivery?: boolean;
   baseURL?: string;
   webOrigin?: string;
   requestOrigin?: string;
+  send?: () => Promise<void>;
+  onEmailError?: (error: unknown) => void;
 } = {}) {
   const data: Record<string, Record<string, unknown>[]> = {
     user: [],
@@ -73,9 +77,11 @@ function fixture({
           }),
           send: async (message) => {
             messages.push(message);
+            await send?.();
           },
         }
       : undefined,
+    onEmailError,
   });
   visitors += 1;
   const ownAddress = `203.0.113.${visitors}`;
@@ -218,6 +224,25 @@ describe("identity trust through auth endpoints", () => {
     expect((await f.signin()).status).toBe(403);
     await f.verify();
     expect((await f.signin()).status).toBe(200);
+  });
+
+  it("answers without waiting for the mail server", async () => {
+    const f = fixture({ allowlist: "@example.test", send: () => new Promise(() => {}) });
+    expect((await f.signup()).status).toBe(200);
+    expect((await f.signin()).status).toBe(403);
+    expect(f.messages).toHaveLength(2);
+  });
+
+  it("reports a confirmation mail that could not be sent", async () => {
+    const refused = new Error("connect ECONNREFUSED");
+    const onEmailError = vi.fn();
+    const f = fixture({
+      allowlist: "@example.test",
+      send: () => Promise.reject(refused),
+      onEmailError,
+    });
+    expect((await f.signup()).status).toBe(200);
+    await vi.waitFor(() => expect(onEmailError).toHaveBeenCalledWith(refused));
   });
 
   it("does not leak request-local verification settings when signup policy changes", async () => {

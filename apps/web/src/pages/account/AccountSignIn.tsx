@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { SuccessPop } from "../../components/ai/primitives";
 import { SettingsRow } from "../../components/SettingsRow";
 import { authClient } from "../../lib/auth";
+import { signInMessage } from "../../lib/sign-in-message";
 
 export function AccountSignIn({
   email,
@@ -43,7 +44,7 @@ export function AccountSignIn({
         revokeOtherSessions: true,
       });
       if (result.error) {
-        setError(result.error.message ?? t`Could not change password`);
+        setError(signInMessage(result.error, t`Could not change password`));
         return;
       }
       setCurrentPassword("");

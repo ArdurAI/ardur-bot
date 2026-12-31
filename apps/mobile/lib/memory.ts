@@ -8,6 +8,7 @@ import {
 } from "@ardurbot/contracts";
 import { LOCAL_IMPORT_TOOL_NAMES } from "@ardurbot/contracts/local-import";
 import { rpc } from "./api";
+import { t } from "./i18n";
 
 /** Native UI consumes the same paginated, authorized contracts as desktop and web. */
 export async function loadMemoryDocuments(cursor?: string) {
@@ -26,7 +27,7 @@ export async function loadMemorySyncState() {
 export function memoryAttribution(revision: DocumentRevision | MemoryDocumentHead): string {
   return [
     revision.imported
-      ? `Imported from ${LOCAL_IMPORT_TOOL_NAMES[revision.imported.tool]}`
+      ? t("Imported from {tool}", { tool: LOCAL_IMPORT_TOOL_NAMES[revision.imported.tool] })
       : revision.author.kind,
     revision.author.userId,
     revision.author.botId,
