@@ -352,6 +352,14 @@ describe("redaction", () => {
       String.raw`{\"password\":\"alpha\\\\\",\"n\":1}`,
       String.raw`{\"password\":\"[Redacted]\",\"n\":1}`,
     ],
+    [
+      String.raw`'"{\\"password\\":\\"alpha\\\\\\"beta\\"}"'`,
+      String.raw`'"{\\"password\\":\\"[Redacted]\\"}"'`,
+    ],
+    [
+      String.raw`'"{\\"password\\":\\"alpha\\\\\\\\\\\\\\"beta\\"}"'`,
+      String.raw`'"{\\"password\\":\\"[Redacted]\\"}"'`,
+    ],
     [String.raw`-d "{\"password\":\"alpha"`, String.raw`-d "{\"password\":\"[Redacted]`],
     [String.raw`{\"password\":\"\"}`, String.raw`{\"password\":\"\"}`],
     [
