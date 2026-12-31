@@ -237,7 +237,7 @@ export default function Account() {
         <HostComputerStatus />
         <Button
           color={mobileTokens().primary}
-          title="AI data sharing"
+          title={t("AI data sharing")}
           onPress={() => router.push("/ai-data-sharing")}
         />
         {focus === "usage" ? usageBlock : null}

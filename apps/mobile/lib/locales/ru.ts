@@ -456,8 +456,43 @@ export const RU_MESSAGES: Record<string, string> = {
   Stopping: "Остановка",
   Stopped: "Остановлено",
   Accepted: "Принято",
+  "Removed import from {tool}": "Импорт из {tool} удалён",
+  "Imported from {tool}": "Импортировано из {tool}",
+  "Open documentation": "Открыть документацию",
+  "Manage on web": "Управлять в веб-приложении",
+  "Connect on web": "Подключить в веб-приложении",
+  "Review tools before your bots can use this account.":
+    "Проверьте инструменты, прежде чем боты смогут пользоваться этим аккаунтом.",
+  "Your account is connected.": "Ваш аккаунт подключён.",
+  "Finish signing in in your browser.": "Завершите вход в браузере.",
+  "Could not load this account’s tools.": "Не удалось загрузить инструменты этого аккаунта.",
+  "The connection was cancelled.": "Подключение отменено.",
+  "This service needs client registration before you can connect.":
+    "Прежде чем подключиться, для этого сервиса нужно зарегистрировать клиент.",
+  "Connect your account.": "Подключите свой аккаунт.",
+  "Public servers need https://": "Для общедоступных серверов нужен https://",
+  "Voice failed ({status})": "Ошибка голосового сервиса ({status})",
+  "Share data with {name}?": "Передавать данные в {name}?",
+  "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
+    "Сообщения, связанная с ними история переписки, инструкции ботов, воспоминания, вложения, снимки экрана, а также содержимое подключённых приложений, используемое вашими ботами, отправляются для создания ответов и выполнения задач, в том числе по расписанию.",
+  "Audio you record is sent for transcription. Text you choose to play, including bot responses, is sent to generate speech.":
+    "Записанный вами звук отправляется для расшифровки. Текст, который вы решили прослушать, в том числе ответы ботов, отправляется для озвучивания.",
+  "Conversation summaries, saved memories, search queries, and bot and Space identifiers are sent to store and retrieve context for your bots.":
+    "Краткие изложения бесед, сохранённые воспоминания, поисковые запросы, а также идентификаторы ботов и пространств отправляются для хранения и поиска контекста ваших ботов.",
+  "You can withdraw permission for new mobile actions in Account → AI data sharing.":
+    "Отозвать разрешение для новых действий на телефоне можно в разделе «Аккаунт» → «Передача данных ИИ».",
+  "AI data sharing": "Передача данных ИИ",
+  "Privacy policy": "Политика конфиденциальности",
+  "Provider privacy policy": "Политика конфиденциальности поставщика",
+  "Could not load permissions.": "Не удалось загрузить разрешения.",
+  "Withdraw mobile permission": "Отозвать разрешение для телефона",
+  "Allow on mobile": "Разрешить на телефоне",
+  "No AI services configured.": "Сервисы ИИ не настроены.",
+  "Withdrawal applies to new mobile actions. Stop existing runs and disable routines separately.":
+    "Отзыв действует для новых действий на телефоне. Уже начатые запуски остановите, а регулярные задачи отключите отдельно.",
+  "Withdraw all mobile permissions": "Отозвать все разрешения для телефона",
   "Update your server to use AI data sharing in this mobile version.":
-    "Обновите сервер, чтобы использовать обмен данными с ИИ в этой версии мобильного приложения.",
+    "Обновите сервер, чтобы использовать передачу данных ИИ в этой версии мобильного приложения.",
   "Ask the server owner to configure this provider.":
     "Попросите владельца сервера настроить этого провайдера.",
   "Client ID": "ID клиента",
