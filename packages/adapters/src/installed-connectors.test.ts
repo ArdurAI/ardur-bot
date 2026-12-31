@@ -843,6 +843,26 @@ describe("OpenAPI connector import", () => {
     expect(weather.operations.map(({ id }) => id)).toEqual(["now", "later"]);
   });
 
+  it("says when all calls go to another server, and finds a body with a character set", () => {
+    const call = (url: string) => ({
+      servers: [{ url: "https://api.example.test" }],
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            servers: [{ url }],
+            requestBody: {
+              content: { "application/json; charset=utf-8": { schema: { type: "object" } } },
+            },
+          },
+        },
+      },
+    });
+    expect(() => importOpenApiDocument(call("https://maps.example.test"))).toThrow("other servers");
+    const { operations } = importOpenApiDocument(call("https://api.example.test"));
+    expect(operations[0]?.inputSchema.properties).toEqual({ body: { type: "object" } });
+  });
+
   it("takes a server with and without a slash at its end for the same one", () => {
     const { operations } = importOpenApiDocument({
       servers: [{ url: "https://api.example.test/v1" }],
@@ -953,6 +973,7 @@ describe("OpenAPI connector import", () => {
                 query("api_key"),
                 query("appid"),
                 query("page_token"),
+                query("X-Shop-Id"),
                 { name: "x-shop-id", in: "header" },
               ],
             },
@@ -960,9 +981,12 @@ describe("OpenAPI connector import", () => {
         },
       },
       undefined,
-      "appid",
+      { type: "query", name: "appid" },
     );
-    expect(operations[0]?.inputSchema.properties).toEqual({ page_token: { type: "string" } });
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      page_token: { type: "string" },
+      "X-Shop-Id": { type: "string" },
+    });
   });
 
   it("leaves out half an emoji, zero characters and calls that cannot be saved", () => {

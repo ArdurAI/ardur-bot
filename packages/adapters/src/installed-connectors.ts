@@ -414,7 +414,7 @@ export async function prepareApiInstall(input: {
       input.signal,
       input.remote,
     );
-    const imported = importOpenApiDocument(document, input.source, auth.name);
+    const imported = importOpenApiDocument(document, input.source, auth);
     source = imported.baseUrl;
     operationsValue = imported.operations;
   }
@@ -629,7 +629,7 @@ function openApiServerUrl(
 export function importOpenApiDocument(
   document: Record<string, unknown>,
   documentUrl?: string,
-  keyName?: string,
+  auth?: { type: string; name?: string },
 ): {
   baseUrl: string;
   operations: ApiOperation[];
@@ -652,23 +652,31 @@ export function importOpenApiDocument(
   assertNoSensitiveQuery(baseUrl);
   // A key is meant for one server, so calls to another one are left out.
   const withoutSlash = (url: string | undefined) => url?.replace(/\/$/, "");
-  const isHere = (...levels: unknown[]) =>
-    withoutSlash(openApiServerUrl(openApiServers(...levels, document.servers), documentUrl)) ===
-    withoutSlash(baseUrl);
+  let elsewhere = false;
+  const isHere = (...levels: unknown[]) => {
+    const own = openApiServerUrl(openApiServers(...levels, document.servers), documentUrl);
+    const here = withoutSlash(own) === withoutSlash(baseUrl);
+    elsewhere ||= !here;
+    return here;
+  };
   const schemes = asRecord(asRecord(document.components)?.securitySchemes) ?? {};
-  const keyNames = new Set(
-    [keyName, ...Object.values(schemes).map((scheme) => asRecord(scheme)?.name)].flatMap((name) =>
-      typeof name === "string" ? [name.toLowerCase()] : [],
+  const keys = new Set(
+    [{ in: auth?.type, name: auth?.name }, ...Object.values(schemes).map(asRecord)].flatMap(
+      (key) => (typeof key?.name === "string" ? [`${key.in}:${key.name.toLowerCase()}`] : []),
     ),
   );
   for (const values of SCHEMA_VALUES) {
-    const saved = JSON.stringify(openApiOperations(document, keyNames, values, isHere));
+    const saved = JSON.stringify(openApiOperations(document, keys, values, isHere));
     if (saved.length > MAX_CONFIG_LENGTH / 2) continue;
     // PostgreSQL stores neither a zero character nor half of an emoji.
     const text = saved.replace(/(?<!\\)((?:\\\\)*)\\u(?:0000|d[89a-f][0-9a-f]{2})/g, "$1");
     const operations = JSON.parse(text) as ApiOperation[];
     if (operations.length === 0) {
-      throw new Error("OpenAPI document has no operations with operationId");
+      throw new Error(
+        elsewhere
+          ? "The calls of this OpenAPI document go to other servers than the one it names"
+          : "OpenAPI document has no operations with operationId",
+      );
     }
     return { baseUrl, operations };
   }
@@ -677,7 +685,7 @@ export function importOpenApiDocument(
 
 function openApiOperations(
   document: Record<string, unknown>,
-  keyNames: ReadonlySet<string>,
+  keys: ReadonlySet<string>,
   values: number,
   isHere: (...servers: unknown[]) => boolean,
 ): ApiOperation[] {
@@ -706,7 +714,7 @@ function openApiOperations(
       )) {
         const parameter = follow(value);
         if (typeof parameter?.name !== "string") continue;
-        if (!openToModel(parameter.name, parameter.in, keyNames)) continue;
+        if (!openToModel(parameter.name, parameter.in, keys)) continue;
         const key = `${parameter.in}:${parameter.name}`;
         if (!parameters.has(key)) parameters.set(key, { ...parameter, name: parameter.name });
       }
@@ -736,7 +744,11 @@ function openApiOperations(
         required.add(name!);
       }
       const requestBody = follow(operation.requestBody);
-      const jsonBody = asRecord(asRecord(requestBody?.content)?.["application/json"]);
+      const jsonBody = asRecord(
+        Object.entries(asRecord(requestBody?.content) ?? {}).find(([type]) =>
+          /^application\/json *(;|$)/i.test(type),
+        )?.[1],
+      );
       if (asRecord(jsonBody?.schema)) {
         properties.body = asRecord(resolve(jsonBody?.schema)) ?? {};
         if (requestBody?.required === true) required.add("body");
@@ -773,9 +785,9 @@ function openApiOperations(
 }
 
 /** Whether a model may fill in a parameter. A key comes from the encrypted credential field. */
-function openToModel(name: string, place: unknown, keyNames: ReadonlySet<string>): boolean {
+function openToModel(name: string, place: unknown, keys: ReadonlySet<string>): boolean {
   if (place === "path") return true;
-  if (place === "cookie" || keyNames.has(name.toLowerCase())) return false;
+  if (place === "cookie" || keys.has(`${place}:${name.toLowerCase()}`)) return false;
   if (place === "header") {
     return !(
       isSensitiveHeader(name) ||
