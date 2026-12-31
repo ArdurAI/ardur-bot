@@ -108,10 +108,17 @@ function quotedEnd(text: string, start: number): number {
 
 /** The end of a value in JSON that is itself a string: the same escaped quote closes it. */
 function escapedQuotedEnd(text: string, start: number, quote: string): number {
-  let end = text.indexOf(quote, start + quote.length);
-  // More backslashes than the opening quote has belong to a quote inside the value.
-  while (end > 0 && text[end - 1] === "\\") end = text.indexOf(quote, end + quote.length);
-  return end < 0 ? text.length : end;
+  const first = start + quote.length;
+  let end = text.indexOf(quote, first);
+  while (end >= 0) {
+    let slashes = end;
+    while (slashes > first && text[slashes - 1] === "\\") slashes--;
+    // Backslashes before the closing quote are either the value's own, which come in pairs at
+    // this depth, or they belong to a quote inside the value.
+    if ((end - slashes) % (2 * quote.length) === 0) return end;
+    end = text.indexOf(quote, end + quote.length);
+  }
+  return text.length;
 }
 
 function containerEnd(text: string, start: number): number {

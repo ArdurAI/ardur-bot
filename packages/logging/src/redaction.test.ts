@@ -348,6 +348,10 @@ describe("redaction", () => {
     ],
     [String.raw`{\"password\":\"al\\\"pha\"}`, String.raw`{\"password\":\"[Redacted]\"}`],
     [String.raw`{\\\"token\\\":\\\"alpha\\\"}`, String.raw`{\\\"token\\\":\\\"[Redacted]\\\"}`],
+    [
+      String.raw`{\"password\":\"alpha\\\\\",\"n\":1}`,
+      String.raw`{\"password\":\"[Redacted]\",\"n\":1}`,
+    ],
     [String.raw`-d "{\"password\":\"alpha"`, String.raw`-d "{\"password\":\"[Redacted]`],
     [String.raw`{\"password\":\"\"}`, String.raw`{\"password\":\"\"}`],
     [
