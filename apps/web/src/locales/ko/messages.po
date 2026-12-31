@@ -601,6 +601,7 @@ msgstr "계정 기본값"
 msgid "Account details are unavailable."
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Account label"
 msgstr ""
@@ -1886,6 +1887,7 @@ msgid "ChatGPT sign-ins only work inside Codex; add an OpenAI API key to use GPT
 msgstr "ChatGPT 로그인은 Codex 안에서만 작동합니다. Hermes에서 GPT 모델을 사용하려면 OpenAI API 키를 추가하세요."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Check"
 msgstr ""
 
@@ -2427,6 +2429,7 @@ msgid "Confirm"
 msgstr "확인"
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2434,6 +2437,8 @@ msgid "Confirm delete"
 msgstr "삭제 확인"
 
 #. placeholder {0}: file.name
+#. placeholder {0}: row.displayName
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
 msgstr ""
@@ -2900,6 +2905,7 @@ msgid "Could not complete this action."
 msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not connect"
 msgstr "연결하지 못했습니다."
@@ -3102,6 +3108,7 @@ msgstr ""
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "연동 목록을 불러오지 못했습니다."
@@ -3298,6 +3305,7 @@ msgstr ""
 msgid "Could not refresh tasks"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
@@ -3314,6 +3322,7 @@ msgstr "확인 규칙을 삭제하지 못했습니다."
 msgid "Could not remove this computer. Try again."
 msgstr "이 컴퓨터를 제거하지 못했습니다. 다시 시도하세요."
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not rename connection"
 msgstr ""
@@ -3881,6 +3890,7 @@ msgid "Delegated"
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3894,6 +3904,7 @@ msgstr "삭제"
 #. placeholder {0}: bot.name
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4727,6 +4738,7 @@ msgid "Finish signing in at <0>{0}</0>. The final page may not load; paste its U
 msgstr "<0>{0}</0>에서 로그인을 마치세요. 마지막 페이지가 열리지 않아도 괜찮습니다. 그 페이지의 URL이나 코드를 여기에 붙여넣으세요."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Finish signing in in your browser."
 msgstr ""
 
@@ -6463,6 +6475,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/dashboard/ConnectionsPanel.tsx
 msgid "Needs sign-in"
 msgstr ""
@@ -7213,6 +7226,10 @@ msgstr ""
 
 #: src/pages/import/LocalImportPage.tsx
 msgid "Other files"
+msgstr ""
+
+#: src/components/integrations/manage/OtherIntegrations.tsx
+msgid "Other integrations"
 msgstr ""
 
 #: src/pages/shell/computer-location-picker.tsx

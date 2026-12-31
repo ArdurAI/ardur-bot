@@ -21,6 +21,7 @@ import { IntegrationTable } from "../../../pages/customize/IntegrationTable";
 import { connectRemoteMcp, matchesCatalogEndpoint } from "../connect-remote-mcp";
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationDetails } from "../manage/IntegrationDetails";
+import { OtherIntegrations } from "../manage/OtherIntegrations";
 
 export function IntegrationCards({
   reconnectId,
@@ -355,6 +356,7 @@ export function IntegrationCards({
           onWaitingChange={setFindWaiting}
         />
       ) : null}
+      <OtherIntegrations />
       <CustomizeToolbar
         tab={tab}
         onTab={setTab}

@@ -126,4 +126,16 @@ describe("run connection selection", () => {
       ),
     ).toEqual([{ ...pending, status: "connected" }, other]);
   });
+
+  it("does not present a computer as an app", () => {
+    const computer = {
+      id: "engine",
+      connectorId: "computer",
+      provider: "docker",
+      displayName: "Second engine",
+      status: "connected",
+    };
+    const gmail = { ...computer, id: "gmail", connectorId: "composio", provider: "gmail" };
+    expect(selectRunConnections([computer, gmail], ["gmail"])).toEqual([gmail]);
+  });
 });

@@ -399,7 +399,10 @@ vi.mock("../lib/rpc", () => {
       onboarding: { promptFocus: record("onboarding.promptFocus") },
       agentSkills: { list: async () => [] },
       connections: {
-        list: async () => [],
+        list: async () => {
+          state.calls.push("connections.list");
+          return [];
+        },
         catalog: async () => [],
       },
       usage: { summary: record("usage.summary") },
@@ -2464,4 +2467,13 @@ it("opens the routine of a link when the page loads with it", async () => {
   expect(
     [...pane()!.querySelectorAll("input")].some((field) => field.value === "Morning tea"),
   ).toBe(true);
+});
+
+it("reads the apps for the @ list again after one was renamed or deleted", async () => {
+  await renderShell("/app/bot-1");
+  const reads = () => state.calls.filter((call) => call === "connections.list").length;
+  await until(() => reads() > 0);
+  const before = reads();
+  await act(async () => void window.dispatchEvent(new Event("connections:changed")));
+  await until(() => reads() === before + 1);
 });
