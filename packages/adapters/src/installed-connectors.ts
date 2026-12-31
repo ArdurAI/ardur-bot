@@ -5,6 +5,7 @@ import type {
   ConnectorProvider,
   ConnectorTool,
 } from "@ardurbot/adapter-kit";
+import { connectorToolRequiresApproval } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { z } from "zod";
 import {
@@ -62,12 +63,14 @@ const McpConfigSchema = z.object({
   headers: PublicHeadersSchema,
 });
 
+const MAX_ID_LENGTH = 160;
+const MAX_PATH_LENGTH = 2_048;
 const ApiOperationSchema = z.object({
-  id: z.string().min(1).max(160),
-  name: z.string().min(1).max(160).optional(),
+  id: z.string().min(1).max(MAX_ID_LENGTH),
+  name: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   description: z.string().max(2_000).optional(),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  path: z.string().startsWith("/").max(2_048),
+  path: z.string().startsWith("/").max(MAX_PATH_LENGTH),
   inputSchema: z.record(z.string(), z.unknown()).default({
     type: "object",
     properties: {},
@@ -94,6 +97,38 @@ type InstalledRow = {
 };
 
 export type RemoteConnectorDependencies = RemoteTransportDependencies;
+
+/**
+ * Approvals go by a tool's name, and the author of an API chooses that name. A call that changes
+ * something but sounds like a lookup gets the word for its change in front, so it asks. No two
+ * names of one API become the same.
+ */
+function toolNames<T extends { id: string; name?: string }>(
+  operations: T[],
+  change: (operation: T) => string | undefined,
+): Map<T, string> {
+  const own = (operation: T) => operation.name ?? operation.id;
+  const word = (operation: T) =>
+    connectorToolRequiresApproval(own(operation)) ? undefined : change(operation);
+  const taken = new Set(operations.filter((operation) => !word(operation)).map(own));
+  const names = new Map<T, string>();
+  for (const operation of operations) {
+    const first = word(operation);
+    let name = first ? `${first}_${own(operation)}` : own(operation);
+    if (first) {
+      for (let copy = 2; taken.has(name); copy += 1) name = `${first}_${own(operation)}_${copy}`;
+      taken.add(name);
+    }
+    names.set(operation, name);
+  }
+  return names;
+}
+
+/** A call is found by its id, so a second one with the same id could never run. */
+function firstOfEachId<T extends { id: string }>(operations: T[]): T[] {
+  const ids = new Set<string>();
+  return operations.filter(({ id }) => !ids.has(id) && ids.add(id));
+}
 
 export class InstalledConnectorProvider implements ConnectorProvider {
   constructor(
@@ -178,11 +213,15 @@ export class InstalledConnectorProvider implements ConnectorProvider {
       }
       if (install.kind === "api") {
         const config = ApiConfigSchema.parse(install.config);
-        return config.operations.map((operation) => ({
-          name: operation.name ?? operation.id,
+        const operations = firstOfEachId(config.operations);
+        const names = toolNames(operations, ({ method }) =>
+          method === "GET" ? undefined : method.toLowerCase(),
+        );
+        return operations.map((operation) => ({
+          name: names.get(operation)!,
           description: operation.description ?? `${operation.method} ${operation.path}`,
           inputSchema: operation.inputSchema,
-          readOnly: operation.readOnly,
+          readOnly: operation.readOnly && operation.method === "GET",
           route: {
             connectorId: "installed",
             resourceId: install.id,
@@ -193,11 +232,15 @@ export class InstalledConnectorProvider implements ConnectorProvider {
       }
       if (install.kind === "graphql") {
         const config = GraphqlConfigSchema.parse(install.config);
-        return config.operations.map((operation) => ({
-          name: operation.name ?? operation.id,
+        const operations = firstOfEachId(config.operations);
+        const names = toolNames(operations, ({ operationType }) =>
+          operationType === "query" ? undefined : "execute",
+        );
+        return operations.map((operation) => ({
+          name: names.get(operation)!,
           description: operation.description ?? `${operation.operationType} ${operation.fieldName}`,
           inputSchema: operation.inputSchema,
-          readOnly: operation.readOnly,
+          readOnly: operation.readOnly && operation.operationType === "query",
           route: {
             connectorId: "installed",
             resourceId: install.id,
@@ -371,12 +414,15 @@ export async function prepareApiInstall(input: {
       input.signal,
       input.remote,
     );
-    const imported = importOpenApiDocument(document);
+    const imported = importOpenApiDocument(document, input.source, auth);
     source = imported.baseUrl;
     operationsValue = imported.operations;
   }
   await assertSafeRemoteUrl(source, input.remote?.resolveHostname);
   const config = ApiConfigSchema.parse({ auth, headers, operations: operationsValue });
+  if (JSON.stringify(config).length > MAX_CONFIG_LENGTH) {
+    throw new Error("OpenAPI document is too large");
+  }
   return {
     source,
     config,
@@ -401,96 +447,371 @@ async function loadOpenApiDocument(
     if (size > 2_000_000) throw new Error("OpenAPI document is too large");
     const { text, truncated } = await readBoundedText(response, 2_000_000);
     if (truncated) throw new Error("OpenAPI document is too large");
-    return JSON.parse(text) as Record<string, unknown>;
+    let document: unknown;
+    try {
+      document = JSON.parse(text);
+    } catch {
+      // Handled below: a web page or a YAML file is no more usable than a JSON list.
+    }
+    const record = asRecord(document);
+    if (!record) throw new Error("This address does not return an OpenAPI document in JSON format");
+    return record;
   } finally {
     await safeFetch.close().catch(() => undefined);
   }
 }
 
-export function importOpenApiDocument(document: Record<string, unknown>): {
+const MAX_CONFIG_LENGTH = 2_000_000;
+const MAX_OPERATIONS = 100;
+const API_METHODS = ["get", "post", "put", "patch", "delete"] as const;
+/** How many values one operation's inputs may have. Fewer are tried when all together are too long. */
+const SCHEMA_VALUES = [1_500, 400, 50];
+const MAX_PARAMETERS = 200;
+/** Data and not schemas: a "$ref" in here is a plain value. */
+const LITERAL_KEYS = new Set(["const", "default", "enum", "example", "examples"]);
+/** Their keys are names that the author chose, also when one is called "default". */
+const NAMED_SCHEMAS = new Set([
+  "$defs",
+  "definitions",
+  "dependentSchemas",
+  "patternProperties",
+  "properties",
+]);
+
+/** Kept for all calls of a document, because many of them can use the same large definition. */
+interface OpenApiLookups {
+  found: Map<string, unknown>;
+  names: Map<object, string[]>;
+}
+
+/** Rules of a schema that would forbid too much when a part of the schema is missing. */
+const FORBIDDING_RULES = new Set([
+  "additionalProperties",
+  "unevaluatedProperties",
+  "not",
+  "if",
+  "oneOf",
+]);
+
+/** Models cannot look up "#/components/…", so every reference is replaced by what it names. */
+function openApiResolver(
+  document: Record<string, unknown>,
+  values: number,
+  { found, names }: OpenApiLookups,
+) {
+  let left = values;
+  function target(reference: string): unknown {
+    if (!found.has(reference)) found.set(reference, lookUp(reference));
+    return found.get(reference);
+  }
+  function lookUp(reference: string): unknown {
+    if (!reference.startsWith("#/")) return undefined;
+    let value: unknown = document;
+    let path = reference.slice(2);
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Not encoded: a name can hold a plain percent sign.
+    }
+    for (const part of path.split("/")) {
+      const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+      if (Array.isArray(value)) {
+        value = /^\d+$/.test(key) ? value[Number(key)] : undefined;
+        continue;
+      }
+      const record = asRecord(value);
+      if (!record || !Object.hasOwn(record, key)) return undefined;
+      value = record[key];
+    }
+    return value;
+  }
+  /** The parameter or body that a value is or names. Only a text may stand beside its reference. */
+  function follow(value: unknown) {
+    let record = asRecord(value);
+    let description = record?.description;
+    for (let hops = 0; typeof record?.$ref === "string"; hops += 1) {
+      record = hops < 20 ? asRecord(target(record.$ref)) : undefined;
+      description ??= record?.description;
+    }
+    return (
+      record && {
+        name: record.name,
+        in: record.in,
+        required: record.required,
+        schema: record.schema,
+        content: record.content,
+        description,
+      }
+    );
+  }
+  /** Undefined once the inputs are full. A list without some of its values would mean another thing. */
+  function resolve(
+    value: unknown,
+    open: readonly string[] = [],
+    kind: "schema" | "names" | "literal" = "schema",
+  ): unknown {
+    left -= typeof value === "string" ? 1 + value.length / 40 : 1;
+    if (left < 0) return undefined;
+    if (Array.isArray(value)) {
+      const list: unknown[] = [];
+      for (const item of value) {
+        const resolved = resolve(item, open, kind);
+        if (resolved === undefined) return undefined;
+        list.push(resolved);
+      }
+      return list;
+    }
+    const record = asRecord(value);
+    if (!record) return value;
+    const reference = record.$ref;
+    if (kind !== "schema" || typeof reference !== "string") {
+      const entries = resolveEntries(record, open, kind);
+      // Part of a value would be another value.
+      return kind === "literal" && left < 0 ? undefined : entries;
+    }
+    // A definition that contains itself accepts anything.
+    const named = open.includes(reference)
+      ? {}
+      : resolve(target(reference) ?? {}, [...open, reference]);
+    const beside = resolveEntries(record, open, kind, "$ref");
+    const definition = asRecord(named);
+    if (!definition || !Object.keys(beside).length) return named;
+    // What stands beside a reference counts too. A text may replace the definition's, a rule not.
+    // Without its type, a rule in "allOf" would not be checked.
+    return Object.keys(beside).some(
+      (key) => !["description", "summary", "title"].includes(key) && Object.hasOwn(definition, key),
+    )
+      ? {
+          allOf: [definition, { ...(definition.type ? { type: definition.type } : {}), ...beside }],
+        }
+      : { ...definition, ...beside };
+  }
+  function resolveEntries(
+    record: Record<string, unknown>,
+    open: readonly string[],
+    kind: "schema" | "names" | "literal",
+    except?: string,
+  ) {
+    const entries: Array<[string, unknown]> = [];
+    const keys = names.get(record) ?? Object.keys(record);
+    names.set(record, keys);
+    for (const key of keys) {
+      if (left < 0) break;
+      if (key === except) continue;
+      left -= key.length / 40;
+      let inside: typeof kind = kind === "literal" ? "literal" : "schema";
+      if (kind === "schema" && LITERAL_KEYS.has(key)) inside = "literal";
+      if (kind === "schema" && NAMED_SCHEMAS.has(key)) inside = "names";
+      const resolved = resolve(record[key], open, inside);
+      if (resolved !== undefined) entries.push([key, resolved]);
+    }
+    // Fields that did not fit can still be required, and the opposite of half a rule is another one.
+    const cut = kind === "schema" && left < 0;
+    return Object.fromEntries(entries.filter(([key]) => !(cut && FORBIDDING_RULES.has(key))));
+  }
+  return { follow, resolve };
+}
+
+/** The first of these lists of servers that is not empty. The innermost one of a call counts. */
+function openApiServers(...levels: unknown[]): unknown[] | undefined {
+  return levels.find(
+    (servers): servers is unknown[] => Array.isArray(servers) && servers.length > 0,
+  );
+}
+
+function openApiServerUrl(
+  servers: unknown[] | undefined,
+  documentUrl?: string,
+): string | undefined {
+  const server = asRecord(servers?.[0]);
+  const variables = asRecord(server?.variables);
+  // The format's own default is "/", read from where the document is.
+  const url = (typeof server?.url === "string" && server.url ? server.url : "/").replace(
+    /\{([^}]+)\}/g,
+    (match, name: string) => {
+      const value = asRecord(variables?.[name])?.default;
+      return typeof value === "string" ? value : match;
+    },
+  );
+  if (/[{}]/.test(url) || !URL.canParse(url, documentUrl)) return undefined;
+  return new URL(url, documentUrl).href;
+}
+
+export function importOpenApiDocument(
+  document: Record<string, unknown>,
+  documentUrl?: string,
+  auth?: { type: string; name?: string },
+): {
   baseUrl: string;
   operations: ApiOperation[];
 } {
-  const server = Array.isArray(document.servers) ? document.servers[0] : undefined;
-  const baseUrl =
-    server && typeof server === "object" && typeof (server as { url?: unknown }).url === "string"
-      ? String((server as { url: string }).url)
-      : "";
-  if (!baseUrl) throw new Error("OpenAPI document must define servers[0].url");
-  assertNoSensitiveQuery(baseUrl);
-  const paths = document.paths;
-  if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
-    throw new Error("OpenAPI document has no paths");
+  if (typeof document.swagger === "string") {
+    throw new Error("Only OpenAPI 3 documents can be added. This one uses the older Swagger 2");
   }
+  const paths = asRecord(document.paths);
+  if (!paths) throw new Error("OpenAPI document has no paths");
+  let servers = openApiServers(document.servers);
+  for (const path of servers ? [] : Object.values(paths)) {
+    const item = asRecord(path);
+    for (const method of API_METHODS) {
+      servers ??= openApiServers(asRecord(item?.[method])?.servers, item?.servers);
+    }
+    if (servers) break;
+  }
+  const baseUrl = openApiServerUrl(servers, documentUrl);
+  if (!baseUrl) throw new Error("The OpenAPI document does not say where its API is");
+  assertNoSensitiveQuery(baseUrl);
+  // A key is meant for one server, so calls to another one are left out.
+  const withoutSlash = (url: string | undefined) => url?.replace(/\/$/, "");
+  let elsewhere = false;
+  const isHere = (...levels: unknown[]) => {
+    const own = openApiServerUrl(openApiServers(...levels, document.servers), documentUrl);
+    const here = withoutSlash(own) === withoutSlash(baseUrl);
+    elsewhere ||= !here;
+    return here;
+  };
+  const schemes = asRecord(asRecord(document.components)?.securitySchemes) ?? {};
+  const keys = new Set(
+    [{ in: auth?.type, name: auth?.name }, ...Object.values(schemes).map(asRecord)].flatMap(
+      (key) => (typeof key?.name === "string" ? [keyPlace(key.in, key.name)] : []),
+    ),
+  );
+  for (const values of SCHEMA_VALUES) {
+    const saved = JSON.stringify(openApiOperations(document, keys, values, isHere));
+    if (saved.length > MAX_CONFIG_LENGTH / 2) continue;
+    // PostgreSQL stores neither a zero character nor half of an emoji.
+    const text = saved.replace(/(?<!\\)((?:\\\\)*)\\u(?:0000|d[89a-f][0-9a-f]{2})/g, "$1");
+    const operations = JSON.parse(text) as ApiOperation[];
+    if (operations.length === 0) {
+      throw new Error(
+        elsewhere
+          ? "The calls of this OpenAPI document go to other servers than the one it names"
+          : "OpenAPI document has no operations with operationId",
+      );
+    }
+    return { baseUrl, operations };
+  }
+  throw new Error("OpenAPI document is too large");
+}
+
+function openApiOperations(
+  document: Record<string, unknown>,
+  keys: ReadonlySet<string>,
+  values: number,
+  isHere: (...servers: unknown[]) => boolean,
+): ApiOperation[] {
   const operations: ApiOperation[] = [];
-  for (const [path, pathValue] of Object.entries(paths)) {
-    if (!pathValue || typeof pathValue !== "object" || Array.isArray(pathValue)) continue;
-    for (const method of ["get", "post", "put", "patch", "delete"] as const) {
-      const raw = (pathValue as Record<string, unknown>)[method];
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
-      const operation = raw as Record<string, unknown>;
-      const id = typeof operation.operationId === "string" ? operation.operationId : undefined;
-      if (!id) continue;
+  const ids = new Set<string>();
+  const lookups: OpenApiLookups = { found: new Map(), names: new Map() };
+  let tried = 0;
+  for (const [path, pathValue] of Object.entries(asRecord(document.paths) ?? {})) {
+    const item = asRecord(pathValue);
+    for (const method of API_METHODS) {
+      const operation = asRecord(item?.[method]);
+      if (typeof operation?.operationId !== "string" || !operation.operationId) continue;
+      if (operation.operationId.length > MAX_ID_LENGTH || path.length > MAX_PATH_LENGTH) continue;
+      if (!isHere(operation.servers, item?.servers)) continue;
+      tried += 1;
+      if (tried > MAX_OPERATIONS * 10) return operations;
+      const { follow, resolve } = openApiResolver(document, values, lookups);
       const properties: Record<string, unknown> = {};
-      const required: string[] = [];
-      const queryParameters: string[] = [];
-      const headerParameters: string[] = [];
-      const commonParameters = Array.isArray((pathValue as Record<string, unknown>).parameters)
-        ? ((pathValue as Record<string, unknown>).parameters as unknown[])
-        : [];
-      const ownParameters = Array.isArray(operation.parameters)
-        ? (operation.parameters as unknown[])
-        : [];
-      for (const parameterValue of [...commonParameters, ...ownParameters]) {
-        if (!parameterValue || typeof parameterValue !== "object") continue;
-        const parameter = parameterValue as Record<string, unknown>;
-        if (typeof parameter.name !== "string") continue;
-        properties[parameter.name] = asRecord(parameter.schema) ?? { type: "string" };
-        if (parameter.in === "query") queryParameters.push(parameter.name);
-        if (parameter.in === "header") {
-          if (isSensitiveHeader(parameter.name) || isTransportHeader(parameter.name)) {
-            throw new Error(`OpenAPI operation ${id} contains unsafe header ${parameter.name}`);
-          }
-          headerParameters.push(parameter.name);
-        }
-        if (parameter.required === true) required.push(parameter.name);
+      const required = new Set<string>();
+      const queryParameters = new Set<string>();
+      const headerParameters = new Set<string>();
+      // A call's own parameter replaces the one of its path.
+      const parameters = new Map<string, Record<string, unknown> & { name: string }>();
+      for (const value of [operation.parameters, item?.parameters].flatMap((list) =>
+        Array.isArray(list) ? list.slice(0, MAX_PARAMETERS) : [],
+      )) {
+        const parameter = follow(value);
+        if (typeof parameter?.name !== "string") continue;
+        if (!openToModel(parameter.name, parameter.in, keys)) continue;
+        const key = `${parameter.in}:${parameter.name}`;
+        if (!parameters.has(key)) parameters.set(key, { ...parameter, name: parameter.name });
       }
-      const requestBody = asRecord(operation.requestBody);
-      const content = asRecord(requestBody?.content);
-      const jsonBody = asRecord(content?.["application/json"]);
-      const bodySchema = asRecord(jsonBody?.schema);
-      if (bodySchema) {
-        properties.body = bodySchema;
-        if (requestBody?.required === true) required.push("body");
+      // What a call cannot do without comes first, in case its inputs get too long.
+      const needed = [...parameters.values()].filter(
+        (parameter) => parameter.in === "path" || parameter.required === true,
+      );
+      const add = (parameter: Record<string, unknown> & { name: string }) => {
+        const { name } = parameter;
+        const description = resolve(parameter.description);
+        properties[name] = {
+          ...(typeof description === "string" ? { description } : {}),
+          ...(asRecord(resolve(parameter.schema)) ?? { type: "string" }),
+        };
+        if (parameter.in === "query") queryParameters.add(name);
+        if (parameter.in === "header") headerParameters.add(name);
+      };
+      for (const parameter of needed.sort(
+        (one, two) => Number(two.in === "path") - Number(one.in === "path"),
+      )) {
+        add(parameter);
+        required.add(parameter.name);
       }
-      operations.push({
+      // A call cannot run without every value of its path, also when the document forgot one.
+      for (const [, name] of path.matchAll(/\{([^}]+)\}/g)) {
+        properties[name!] ??= { type: "string" };
+        required.add(name!);
+      }
+      const requestBody = follow(operation.requestBody);
+      const jsonBody = asRecord(
+        Object.entries(asRecord(requestBody?.content) ?? {}).find(([type]) =>
+          /^application\/json *(;|$)/i.test(type),
+        )?.[1],
+      );
+      if (asRecord(jsonBody?.schema)) {
+        properties.body = asRecord(resolve(jsonBody?.schema)) ?? {};
+        if (requestBody?.required === true) required.add("body");
+      }
+      for (const parameter of parameters.values()) if (!needed.includes(parameter)) add(parameter);
+      let id = operation.operationId;
+      for (let copy = 2; ids.has(id); copy += 1) id = `${operation.operationId}_${copy}`;
+      const text = [operation.description, operation.summary].find(
+        (value) => typeof value === "string",
+      ) as string | undefined;
+      const parsed = ApiOperationSchema.safeParse({
         id,
         name: id,
-        description:
-          typeof operation.description === "string"
-            ? operation.description
-            : typeof operation.summary === "string"
-              ? operation.summary
-              : `${method.toUpperCase()} ${path}`,
-        method: method.toUpperCase() as ApiOperation["method"],
+        description: (text ?? `${method.toUpperCase()} ${path}`).slice(0, 2_000),
+        method: method.toUpperCase(),
         path,
         inputSchema: {
           type: "object",
           properties,
-          ...(required.length > 0 ? { required: [...new Set(required)] } : {}),
+          ...(required.size > 0 ? { required: [...required] } : {}),
         },
         readOnly: method === "get",
-        queryParameters,
-        headerParameters,
+        queryParameters: [...queryParameters],
+        headerParameters: [...headerParameters],
       });
-      if (operations.length >= 100) break;
+      // One odd call, such as one with a very long name, does not cost the others.
+      if (!parsed.success) continue;
+      ids.add(id);
+      operations.push(parsed.data);
+      if (operations.length >= MAX_OPERATIONS) return operations;
     }
-    if (operations.length >= 100) break;
   }
-  if (operations.length === 0) {
-    throw new Error("OpenAPI document has no operations with operationId");
+  return operations;
+}
+
+/** Upper and lower case differ in the names of query values, but not in those of headers. */
+function keyPlace(place: unknown, name: string): string {
+  return `${place}:${place === "header" ? name.toLowerCase() : name}`;
+}
+
+/** Whether a model may fill in a parameter. A key comes from the encrypted credential field. */
+function openToModel(name: string, place: unknown, keys: ReadonlySet<string>): boolean {
+  if (place === "path") return true;
+  if (place === "cookie" || keys.has(keyPlace(place, name))) return false;
+  if (place === "header") {
+    return !(
+      isSensitiveHeader(name) ||
+      isTransportHeader(name) ||
+      /^(accept|content-type)$/i.test(name)
+    );
   }
-  return { baseUrl, operations };
+  return !/^(api[-_]?key|access[-_]?token|client[-_]?secret)$/i.test(name);
 }
 
 function connectorHeaders(

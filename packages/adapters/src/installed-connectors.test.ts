@@ -1,5 +1,7 @@
+import { connectorToolRequiresApproval } from "@ardurbot/core";
 import { approvalEffectKey } from "@ardurbot/core/node/approval-effect-key";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   approvedCatalogReplay,
   approvedReplayArgs,
@@ -524,20 +526,580 @@ describe("OpenAPI connector import", () => {
     ).toThrow("encrypted credential field");
   });
 
-  it("refuses sensitive headers that would become model-controlled inputs", () => {
-    expect(() =>
-      importOpenApiDocument({
-        servers: [{ url: "https://api.example.test" }],
-        paths: {
-          "/contacts": {
-            get: {
-              operationId: "listContacts",
-              parameters: [{ name: "Authorization", in: "header", schema: { type: "string" } }],
+  it("never lets the model fill in a key, a cookie or a transport header", () => {
+    const names = ["Authorization", "api_key", "Host", "Accept"];
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      paths: {
+        "/contacts": {
+          get: {
+            operationId: "listContacts",
+            parameters: [
+              ...names.map((name) => ({ name, in: "header", required: true })),
+              { name: "session", in: "cookie", required: true },
+              { name: "X-Team", in: "header", schema: { type: "string" } },
+            ],
+          },
+        },
+      },
+    });
+    expect(operations[0]?.headerParameters).toEqual(["X-Team"]);
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: { "X-Team": { type: "string" } },
+    });
+  });
+
+  it.each([
+    [[{ url: "/api/v3" }], "https://shop.example.test/api/v3"],
+    [undefined, "https://shop.example.test/"],
+    [
+      [{ url: "https://{region}.example.test/v1", variables: { region: { default: "eu" } } }],
+      "https://eu.example.test/v1",
+    ],
+  ])("finds the API when the document names its server as %j", (servers, baseUrl) => {
+    const document = { servers, paths: { "/pets": { get: { operationId: "listPets" } } } };
+    expect(
+      importOpenApiDocument(document, "https://shop.example.test/docs/openapi.json?v=3").baseUrl,
+    ).toBe(baseUrl);
+  });
+
+  it("fills in shared definitions, also one that contains itself", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: {
+        parameters: {
+          PetId: {
+            name: "petId",
+            in: "path",
+            required: true,
+            schema: { $ref: "#/components/schemas/Id" },
+          },
+        },
+        requestBodies: {
+          Pet: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Pet" } } },
+          },
+        },
+        schemas: {
+          Id: { type: "integer" },
+          Pet: {
+            type: "object",
+            properties: {
+              id: { $ref: "#/components/schemas/Id" },
+              parent: { $ref: "#/components/schemas/Pet" },
+              gone: { $ref: "#/components/schemas/Missing" },
             },
           },
         },
+      },
+      paths: {
+        "/pets/{petId}": {
+          parameters: [{ $ref: "#/components/parameters/PetId" }],
+          put: { operationId: "savePet", requestBody: { $ref: "#/components/requestBodies/Pet" } },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: {
+        petId: { type: "integer" },
+        body: {
+          type: "object",
+          properties: { id: { type: "integer" }, parent: {}, gone: {} },
+        },
+      },
+      required: ["petId", "body"],
+    });
+  });
+
+  it("keeps the rules beside a reference and follows one into a list or a path", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: {
+        schemas: {
+          Text: { type: "string", description: "Any text", maxLength: 50 },
+          Variants: { anyOf: [{ type: "integer" }, { type: "boolean" }] },
+        },
+      },
+      paths: {
+        "/pets/{petId}": {
+          parameters: [{ name: "petId", in: "path", required: true, schema: { type: "integer" } }],
+          get: {
+            operationId: "findPet",
+            parameters: [
+              {
+                name: "name",
+                in: "query",
+                schema: {
+                  $ref: "#/components/schemas/Text",
+                  minLength: 1,
+                  description: "The pet's name",
+                },
+              },
+              {
+                name: "short",
+                in: "query",
+                schema: { $ref: "#/components/schemas/Text", maxLength: 5 },
+              },
+              {
+                name: "tame",
+                in: "query",
+                schema: { $ref: "#/components/schemas/Variants/anyOf/1" },
+              },
+              {
+                name: "mother",
+                in: "query",
+                schema: { $ref: "#/paths/~1pets~1%7BpetId%7D/parameters/0/schema" },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      petId: { type: "integer" },
+      name: { type: "string", description: "The pet's name", maxLength: 50, minLength: 1 },
+      short: {
+        allOf: [
+          { type: "string", description: "Any text", maxLength: 50 },
+          { type: "string", maxLength: 5 },
+        ],
+      },
+      tame: { type: "boolean" },
+      mother: { type: "integer" },
+    });
+  });
+
+  it("keeps definitions that multiply from growing without end", () => {
+    const schemas = Object.fromEntries(
+      Array.from({ length: 30 }, (_, index) => {
+        const next = { $ref: `#/components/schemas/S${index + 1}` };
+        return [`S${index}`, { type: "object", properties: { a: next, b: next, c: next } }];
       }),
-    ).toThrow("unsafe header Authorization");
+    );
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: { schemas },
+      paths: {
+        "/deep": {
+          post: {
+            operationId: "deep",
+            requestBody: {
+              content: { "application/json": { schema: { $ref: "#/components/schemas/S0" } } },
+            },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(operations[0]).length).toBeLessThan(60_000);
+  });
+
+  const server = { servers: [{ url: "https://api.example.test" }] };
+  const json = (schema: unknown) => ({ content: { "application/json": { schema } } });
+
+  it("stays quick and small with long lists and big definitions", () => {
+    const fields = Object.fromEntries(
+      Array.from({ length: 3_000 }, (_, index) => [
+        `field${index}`,
+        { type: "string", description: "A field of the shop that says something" },
+      ]),
+    );
+    const document = {
+      ...server,
+      components: {
+        schemas: {
+          List: { anyOf: Array.from({ length: 100_000 }, () => ({ type: "integer" })) },
+          Big: { type: "object", properties: fields },
+          Many: {
+            allOf: Array.from({ length: 1_500 }, (_, index) => ({
+              $ref: `#/components/schemas/List/anyOf/${index}`,
+            })),
+          },
+        },
+      },
+      paths: Object.fromEntries(
+        Array.from({ length: 100 }, (_, index) => [
+          `/shops/{shop}/${index}`,
+          {
+            post: {
+              operationId: `save${index}`,
+              parameters: [
+                { name: "list", in: "query", schema: { $ref: "#/components/schemas/Many" } },
+                { name: "shop", in: "path", required: true, schema: { type: "integer" } },
+              ],
+              requestBody: {
+                content: {
+                  "application/xml": { schema: { $ref: "#/components/schemas/Big" } },
+                  "application/json": { schema: { $ref: "#/components/schemas/Big" } },
+                },
+              },
+            },
+          },
+        ]),
+      ),
+    };
+    const start = performance.now();
+    const { operations } = importOpenApiDocument(document);
+    expect(performance.now() - start).toBeLessThan(5_000);
+    expect(operations).toHaveLength(100);
+    expect(JSON.stringify(operations).length).toBeLessThan(1_000_000);
+    const inputs = operations[0]!.inputSchema.properties as Record<string, { properties?: object }>;
+    expect(inputs.shop).toEqual({ type: "integer" });
+    expect(Object.keys(inputs.body!.properties!).length).toBeGreaterThan(5);
+  });
+
+  it("keeps data that looks like a reference, and a field called default", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      components: { schemas: { Name: { type: "string" } } },
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({
+              type: "object",
+              default: { $ref: "plain data" },
+              properties: { default: { $ref: "#/components/schemas/Name" } },
+            }),
+          },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      body: {
+        type: "object",
+        default: { $ref: "plain data" },
+        properties: { default: { type: "string" } },
+      },
+    });
+  });
+
+  it("does not forbid the required fields that did not fit", () => {
+    const names = Array.from({ length: 2_000 }, (_, index) => `field${index}`);
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({
+              type: "object",
+              additionalProperties: false,
+              not: { required: ["secret"] },
+              properties: Object.fromEntries(names.map((name) => [name, { type: "integer" }])),
+              required: names.slice(0, 5),
+            }),
+          },
+        },
+      },
+    });
+    const { body } = operations[0]!.inputSchema.properties as {
+      body: { properties: Record<string, unknown> };
+    };
+    expect(Object.keys(body.properties).length).toBeLessThan(2_000);
+    expect(body).not.toHaveProperty("additionalProperties");
+    expect(body).not.toHaveProperty("not");
+  });
+
+  it("leaves out a fixed value that is too large instead of a part of it", () => {
+    const value = Object.fromEntries(Array.from({ length: 2_000 }, (_, index) => [`f${index}`, 1]));
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          post: { operationId: "addPet", requestBody: json({ type: "object", enum: [value] }) },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({ body: { type: "object" } });
+  });
+
+  it("checks a rule beside a reference together with the definition's own", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      components: { schemas: { Name: { type: "string", maxLength: 50 } } },
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({ $ref: "#/components/schemas/Name", maxLength: 5 }),
+          },
+        },
+      },
+    });
+    const inputs = z.fromJSONSchema(operations[0]!.inputSchema as never);
+    expect(inputs.safeParse({ body: "Milky" }).success).toBe(true);
+    expect(inputs.safeParse({ body: "Milky Way" }).success).toBe(false);
+  });
+
+  it("lets the parameter of a call replace the one of its path", () => {
+    const filter = (required: boolean) => [{ name: "filter", in: "query", required }];
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          parameters: filter(true),
+          get: { operationId: "pets", parameters: filter(false) },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: { filter: { type: "string" } },
+    });
+  });
+
+  it("uses the server that calls name, and leaves out calls to another one", () => {
+    const call = (operationId: string, url?: string) => ({
+      get: { operationId, ...(url ? { servers: [{ url }] } : {}) },
+    });
+    const weather = importOpenApiDocument(
+      {
+        paths: {
+          "/now": call("now", "https://api.weather.test"),
+          "/later": { ...call("later"), servers: [{ url: "https://api.weather.test" }] },
+          "/map": call("map", "https://maps.example.test"),
+          "/help": call("help"),
+        },
+      },
+      "https://docs.example.test/openapi.json",
+    );
+    expect(weather.baseUrl).toBe("https://api.weather.test/");
+    expect(weather.operations.map(({ id }) => id)).toEqual(["now", "later"]);
+  });
+
+  it("says when all calls go to another server, and finds a body with a character set", () => {
+    const call = (url: string) => ({
+      servers: [{ url: "https://api.example.test" }],
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            servers: [{ url }],
+            requestBody: {
+              content: { "application/json; charset=utf-8": { schema: { type: "object" } } },
+            },
+          },
+        },
+      },
+    });
+    expect(() => importOpenApiDocument(call("https://maps.example.test"))).toThrow("other servers");
+    const { operations } = importOpenApiDocument(call("https://api.example.test"));
+    expect(operations[0]?.inputSchema.properties).toEqual({ body: { type: "object" } });
+  });
+
+  it("takes a server with and without a slash at its end for the same one", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test/v1" }],
+      paths: {
+        "/pets": {
+          get: { operationId: "pets", servers: [{ url: "https://api.example.test/v1/" }] },
+        },
+      },
+    });
+    expect(operations).toHaveLength(1);
+  });
+
+  it("reads a document with very many paths", () => {
+    const paths = Object.fromEntries(
+      Array.from({ length: 40_000 }, (_, index) => [
+        `/${index}`,
+        { get: { operationId: `p${index}` } },
+      ]),
+    );
+    expect(importOpenApiDocument({ paths }, "https://api.example.test/").operations).toHaveLength(
+      100,
+    );
+    expect(importOpenApiDocument({ ...server, paths }).operations).toHaveLength(100);
+  });
+
+  it("does not read a large definition again for every call that uses it", () => {
+    const big = Object.fromEntries(
+      Array.from({ length: 50_000 }, (_, index) => [`f${index}`, { type: "string" }]),
+    );
+    const schema = { $ref: "#/components/schemas/Big" };
+    const document = (id: string, count: number) => ({
+      ...server,
+      components: { schemas: { Big: { type: "object", properties: big } } },
+      paths: Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `/${index}`,
+          {
+            post: {
+              operationId: `${id}${index}`,
+              parameters: Array.from({ length: 200 }, (_, name) => ({
+                name: `p${name} ${id.length > 200 ? "" : "x"}`,
+                in: "header",
+                schema,
+              })),
+              requestBody: json(schema),
+            },
+          },
+        ]),
+      ),
+    });
+    const start = performance.now();
+    expect(() => importOpenApiDocument(document("long".repeat(60), 1_000))).toThrow(
+      "no operations",
+    );
+    expect(() => importOpenApiDocument(document("odd header", 1_000))).toThrow("no operations");
+    expect(performance.now() - start).toBeLessThan(20_000);
+  });
+
+  it("gives calls with the same id their own", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets/clear": { delete: { operationId: "pets_list" } },
+        "/pets": { get: { operationId: "pets_list" } },
+      },
+    });
+    expect(operations.map(({ id, method }) => [id, method])).toEqual([
+      ["pets_list", "DELETE"],
+      ["pets_list_2", "GET"],
+    ]);
+  });
+
+  it("keeps a path value whose reference has a rule beside it, or that is not described", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      components: {
+        parameters: { Id: { name: "petId", in: "path", schema: { type: "integer" } } },
+      },
+      paths: {
+        "/pets/{petId}/toys/{toyId}": {
+          get: {
+            operationId: "toy",
+            parameters: [{ $ref: "#/components/parameters/Id", required: true }],
+          },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: { petId: { type: "integer" }, toyId: { type: "string" } },
+      required: ["petId", "toyId"],
+    });
+  });
+
+  it("does not ask the model for keys", () => {
+    const query = (name: string) => ({ name, in: "query", required: true });
+    const { operations } = importOpenApiDocument(
+      {
+        ...server,
+        components: {
+          securitySchemes: { shop: { type: "apiKey", in: "header", name: "X-Shop-Id" } },
+        },
+        paths: {
+          "/weather": {
+            get: {
+              operationId: "weather",
+              parameters: [
+                query("api_key"),
+                query("appid"),
+                query("AppId"),
+                query("page_token"),
+                query("X-Shop-Id"),
+                { name: "x-shop-id", in: "header" },
+              ],
+            },
+          },
+        },
+      },
+      undefined,
+      { type: "query", name: "appid" },
+    );
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      AppId: { type: "string" },
+      page_token: { type: "string" },
+      "X-Shop-Id": { type: "string" },
+    });
+  });
+
+  it("leaves out half an emoji, zero characters and calls that cannot be saved", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/long": { get: { operationId: "x".repeat(200) } },
+        "/tea": {
+          post: {
+            operationId: "tea",
+            description: `${"a".repeat(1_999)}🫖`,
+            requestBody: json({ type: "string", description: "Zero\u0000 or C:\\u0000" }),
+          },
+        },
+      },
+    });
+    expect(operations.map(({ id }) => id)).toEqual(["tea"]);
+    expect(operations[0]?.description).toBe("a".repeat(1_999));
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      body: { type: "string", description: "Zero or C:\\u0000" },
+    });
+  });
+
+  it("does not guess a part of the server's address", () => {
+    expect(() =>
+      importOpenApiDocument({ servers: [{ url: "https://{region}.example.test" }], paths: {} }),
+    ).toThrow("does not say where its API is");
+  });
+
+  it("shows in the name when a call changes something, whatever its author calls it", async () => {
+    const operation = (id: string, method: string, readOnly = true) => ({
+      id,
+      method,
+      path: `/${id}`,
+      readOnly,
+    });
+    const install = {
+      id: "install-1",
+      kind: "api",
+      name: "Pets",
+      source: "https://api.example.test",
+      secretId: null,
+      config: {
+        auth: { type: "none" },
+        operations: [
+          operation("get_rid_of_pets", "DELETE"),
+          operation("list_clear", "POST"),
+          operation("clearPets", "DELETE"),
+          operation("list_pets", "GET"),
+          operation("list_pets", "DELETE"),
+          operation("post_list_clear", "POST"),
+          operation("post_list_clear_2", "POST"),
+        ],
+      },
+    };
+    const provider = new InstalledConnectorProvider(
+      { capabilityInstall: { findMany: async () => [install] } } as never,
+      {} as never,
+    );
+    const tools = await provider.discoverTools({ spaceId: "space", userId: "user" } as never);
+    expect(tools.map(({ name, readOnly }) => [name, readOnly])).toEqual([
+      ["delete_get_rid_of_pets", false],
+      ["post_list_clear_3", false],
+      ["clearPets", false],
+      ["list_pets", true],
+      ["post_list_clear", false],
+      ["post_list_clear_2", false],
+    ]);
+    for (const { name, readOnly } of tools)
+      expect(connectorToolRequiresApproval(name)).toBe(!readOnly);
+  });
+
+  it.each([
+    ["<!doctype html>", "does not return an OpenAPI document in JSON format"],
+    ["[]", "does not return an OpenAPI document in JSON format"],
+    ['{"swagger":"2.0","paths":{}}', "older Swagger 2"],
+  ])("says what is wrong with an address that returns %s", async (body, message) => {
+    await expect(
+      prepareApiInstall({
+        source: "https://93.184.216.34/openapi.json",
+        config: { openApi: true, auth: { type: "none" } },
+        remote: { fetch: vi.fn(async () => new Response(body)) },
+      }),
+    ).rejects.toThrow(message);
   });
 
   it("refuses credentials embedded in a persisted MCP URL", async () => {
