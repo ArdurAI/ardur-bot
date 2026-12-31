@@ -424,11 +424,17 @@ function openApiResolver(document: Record<string, unknown>) {
   function target(reference: string): unknown {
     if (!reference.startsWith("#/")) return undefined;
     let value: unknown = document;
-    for (const part of reference.slice(2).split("/")) {
+    let path = reference.slice(2);
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Not encoded: a name can hold a plain percent sign.
+    }
+    for (const part of path.split("/")) {
       const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
-      const record = asRecord(value);
-      if (!record || !Object.hasOwn(record, key)) return undefined;
-      value = record[key];
+      const holder = Array.isArray(value) ? Object.fromEntries(value.entries()) : asRecord(value);
+      if (!holder || !Object.hasOwn(holder, key)) return undefined;
+      value = holder[key];
     }
     return value;
   }
@@ -437,11 +443,24 @@ function openApiResolver(document: Record<string, unknown>) {
     if (Array.isArray(value)) return value.map((item) => resolve(item, open));
     const record = asRecord(value);
     if (!record) return value;
-    if (typeof record.$ref === "string") {
-      // A definition that contains itself, or one too many, accepts anything.
-      if (open.includes(record.$ref) || left <= 0) return {};
-      return resolve(target(record.$ref) ?? {}, [...open, record.$ref]);
-    }
+    const { $ref: reference, ...rest } = record;
+    if (typeof reference !== "string") return resolveEntries(record, open);
+    // A definition that contains itself, or one too many, accepts anything.
+    const named =
+      open.includes(reference) || left <= 0
+        ? {}
+        : resolve(target(reference) ?? {}, [...open, reference]);
+    const beside = resolveEntries(rest, open);
+    const definition = asRecord(named);
+    if (!definition || !Object.keys(beside).length) return named;
+    // What stands beside a reference counts too. A text may replace the definition's, a rule not.
+    return Object.keys(beside).some(
+      (key) => !["description", "summary", "title"].includes(key) && Object.hasOwn(definition, key),
+    )
+      ? { allOf: [definition, beside] }
+      : { ...definition, ...beside };
+  }
+  function resolveEntries(record: Record<string, unknown>, open: readonly string[]) {
     return Object.fromEntries(
       Object.entries(record).map(([key, item]) => [key, resolve(item, open)]),
     );

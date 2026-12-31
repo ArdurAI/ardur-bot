@@ -612,6 +612,61 @@ describe("OpenAPI connector import", () => {
     });
   });
 
+  it("keeps the rules beside a reference and follows one into a list or a path", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: {
+        schemas: {
+          Text: { type: "string", description: "Any text", maxLength: 50 },
+          Variants: { anyOf: [{ type: "integer" }, { type: "boolean" }] },
+        },
+      },
+      paths: {
+        "/pets/{petId}": {
+          parameters: [{ name: "petId", in: "path", required: true, schema: { type: "integer" } }],
+          get: {
+            operationId: "findPet",
+            parameters: [
+              {
+                name: "name",
+                in: "query",
+                schema: {
+                  $ref: "#/components/schemas/Text",
+                  minLength: 1,
+                  description: "The pet's name",
+                },
+              },
+              {
+                name: "short",
+                in: "query",
+                schema: { $ref: "#/components/schemas/Text", maxLength: 5 },
+              },
+              {
+                name: "tame",
+                in: "query",
+                schema: { $ref: "#/components/schemas/Variants/anyOf/1" },
+              },
+              {
+                name: "mother",
+                in: "query",
+                schema: { $ref: "#/paths/~1pets~1%7BpetId%7D/parameters/0/schema" },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      petId: { type: "integer" },
+      name: { type: "string", description: "The pet's name", maxLength: 50, minLength: 1 },
+      short: {
+        allOf: [{ type: "string", description: "Any text", maxLength: 50 }, { maxLength: 5 }],
+      },
+      tame: { type: "boolean" },
+      mother: { type: "integer" },
+    });
+  });
+
   it("keeps definitions that multiply from growing without end", () => {
     const schemas = Object.fromEntries(
       Array.from({ length: 30 }, (_, index) => {
