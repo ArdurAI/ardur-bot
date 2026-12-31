@@ -1,3 +1,4 @@
+import { BoardCreateSchema } from "@ardurbot/contracts/board";
 import { ORPCError } from "@orpc/client";
 import { expect, it } from "vitest";
 import { actionMessage, errorMessage } from "./orpc-action-message";
@@ -68,4 +69,20 @@ it("keeps an error the app raised itself, but not a lost connection or a bare se
     errorMessage(new ORPCError("CONFLICT", { message: "This bot is working." }), fallback),
   ).toBe("This bot is working.");
   expect(errorMessage("not an error", fallback)).toBe(fallback);
+});
+
+it("says that a text is too long, and never shows the list a check of the input gives", () => {
+  const issues = [{ code: "too_big", origin: "string", maximum: 80, path: ["name"] }];
+  const refused = (data: unknown) =>
+    new ORPCError("BAD_REQUEST", { message: "Input validation failed", data });
+  const long = "A text is too long. The limit is 80 characters.";
+  expect(actionMessage(refused({ issues }), fallback)).toBe(long);
+  expect(errorMessage(refused({ issues }), fallback)).toBe(long);
+  expect(errorMessage(refused({ issues: [{ code: "invalid_type" }] }), fallback)).toBe(fallback);
+  // The same check in the app itself, before anything is sent.
+  const own = (item: object) => BoardCreateSchema.safeParse({ title: "Tea", ...item }).error;
+  expect(errorMessage(own({ description: "a".repeat(32_001) }), fallback)).toBe(
+    "A text is too long. The limit is 32000 characters.",
+  );
+  expect(errorMessage(own({ labels: ["two\nlines"] }), fallback)).toBe(fallback);
 });

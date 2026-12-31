@@ -13,6 +13,9 @@ const USER_FACING_RPC_CODES = new Set([
   "TOO_MANY_REQUESTS",
 ]);
 
+/** What the request library says about every input a contract refuses. No sentence for people. */
+const REFUSED_INPUT = "Input validation failed";
+
 /**
  * The server's sentence for a failed request, or the caller's fallback when the error's code
  * has none. A bare error with a user-facing code carries only that code in words ("Forbidden",
@@ -23,9 +26,22 @@ export function rpcErrorMessage(
   fallback: string,
 ): string {
   if (!error.code || !USER_FACING_RPC_CODES.has(error.code) || !error.message) return fallback;
-  return error.message.trim().toUpperCase().replace(/\s+/g, "_") === error.code
+  return error.message === REFUSED_INPUT ||
+    error.message.trim().toUpperCase().replace(/\s+/g, "_") === error.code
     ? fallback
     : error.message;
+}
+
+/** What a schema refused: in the server's answer, or from the same check in the app itself. */
+export function refusedInput(error: unknown): { textLimit?: number } | undefined {
+  const source = error as { issues?: unknown; data?: { issues?: unknown } } | null | undefined;
+  const issues = source?.issues ?? source?.data?.issues;
+  if (!Array.isArray(issues)) return undefined;
+  const long = issues.find(
+    (issue) =>
+      issue?.code === "too_big" && issue.origin === "string" && typeof issue.maximum === "number",
+  );
+  return long ? { textLimit: long.maximum } : {};
 }
 
 /**

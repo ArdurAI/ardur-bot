@@ -1708,4 +1708,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "The skill “{name}” is saved.": "Навык «{name}» сохранён.",
   "The skill “{name}” is ready to check. You can review it in this chat on your computer.":
     "Навык «{name}» готов к проверке. Проверить его можно в этом чате на компьютере.",
+  "A text is too long. The limit is {limit} characters.":
+    "Текст слишком длинный. Допустимо не более {limit} символов.",
 };
