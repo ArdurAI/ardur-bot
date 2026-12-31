@@ -74,7 +74,10 @@ function Button({
             "aria-disabled": true,
             "data-disabled": "",
             // Enter and Space arrive as a click. Other keys stay with the app and the browser.
-            onClick: (event) => event.preventDefault(),
+            onClick: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            },
             onMouseDown: undefined,
             onPointerDown: undefined,
             onKeyDown: undefined,

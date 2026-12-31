@@ -24,13 +24,14 @@ afterEach(async () => {
 
 it("keeps the focus while it is off, and does nothing when pressed", async () => {
   const pressed = vi.fn();
+  const around = vi.fn();
   const submitted = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
   let finish: () => void = () => undefined;
   function Save() {
     const [busy, setBusy] = useState(false);
     finish = () => setBusy(false);
     return (
-      <form onSubmit={submitted}>
+      <form onSubmit={submitted} onClick={around}>
         <Button
           type="submit"
           disabled={busy}
@@ -53,6 +54,7 @@ it("keeps the focus while it is off, and does nothing when pressed", async () =>
   await act(async () => button.click());
   expect(pressed).toHaveBeenCalledOnce();
   expect(submitted).toHaveBeenCalledOnce();
+  expect(around).toHaveBeenCalledOnce();
 
   // Shortcuts of the app and keys of the browser still work from here.
   const key = new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true });
