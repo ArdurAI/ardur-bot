@@ -343,6 +343,9 @@ request numbers are in brackets.
   for Linux now really opens the app (#653).
 - The guide says how to back up, move and remove the desktop app (#654).
 - The desktop app starts again when its data was copied over a drive that loses file permissions (#656).
+- After a move to another computer, or with a new password store, the Extensions page offers to start
+  over instead of only showing an error. The Plugins page repairs itself (#660).
+- The libraries for live connections, YAML files and file search have their latest security fixes (#661).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
   status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
