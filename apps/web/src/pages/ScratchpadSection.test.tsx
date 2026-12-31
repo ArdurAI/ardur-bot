@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { boardContract } from "@ardurbot/contracts/board";
-import { act } from "react";
+import { act, cloneElement } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,7 +27,8 @@ vi.mock("@lingui/react/macro", () => {
 });
 
 vi.mock("@ardurbot/ui-web", () => ({
-  Button: ({ variant: _variant, ...props }: any) => <button {...props} />,
+  Button: ({ variant: _variant, render, nativeButton: _native, ...props }: any) =>
+    render ? cloneElement(render, props) : <button {...props} />,
   Input: (props: any) => <input {...props} />,
   Checkbox: ({ onCheckedChange, ...props }: any) => (
     <input type="checkbox" onChange={(e) => onCheckedChange?.(e.target.checked)} {...props} />
@@ -324,5 +325,48 @@ describe("ScratchpadSection", () => {
     vi.mocked(rpc.board.snapshot).mockRejectedValue(new TypeError("Failed to fetch"));
     await press("Add from board");
     expect(alerts()).toEqual(["Could not load"]);
+  });
+
+  it("shows an item that was added although the answer was lost, with a link to its board", async () => {
+    vi.mocked(rpc.scratchpad.list).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.mocked(rpc.board.view).mockResolvedValue({
+      bots: [],
+      workspaces: [
+        { id: "ws1", name: "Allowed Board", enabled: true, allowAllBots: true, allowedBotIds: [] },
+      ],
+    } as any);
+    vi.mocked(rpc.board.snapshot).mockResolvedValue({
+      items: [],
+      readyIds: [],
+      blockedIds: [],
+    } as any);
+    vi.mocked(rpc.board.create).mockResolvedValue({ id: "tea/1" } as any);
+    vi.mocked(rpc.scratchpad.linkBoardItems).mockRejectedValue(new TypeError("Failed to fetch"));
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ScratchpadSection botId="bot1" />
+        </MemoryRouter>,
+      );
+    });
+    // A list that could not be read is not an empty list.
+    expect(container.textContent).not.toContain("None yet");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not load");
+
+    vi.mocked(rpc.scratchpad.list).mockResolvedValue([
+      { id: "s1", title: "Cup", status: "open", boardWorkspaceId: "ws1", boardItemId: "tea/1" },
+    ] as any);
+    const press = (name: string) =>
+      act(async () =>
+        [...document.querySelectorAll("button")].find((b) => text(b) === name)!.click(),
+      );
+    await press("New work item");
+    document.querySelector<HTMLInputElement>("input[name=title]")!.value = "Cup";
+    await press("New item");
+    expect(container.textContent).toContain("Cup");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Open in board"]')?.getAttribute("href")).toBe(
+      "/app/board?workspace=ws1&item=tea%2F1",
+    );
   });
 });

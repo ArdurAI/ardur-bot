@@ -1,4 +1,5 @@
 import type { Bot, ScratchpadItem } from "@ardurbot/contracts";
+import { boardItemPath } from "@ardurbot/contracts";
 import type { BoardWorkspace, WorkItem } from "@ardurbot/contracts/board";
 import { BoardCreateSchema } from "@ardurbot/contracts/board";
 import {
@@ -14,6 +15,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ExternalLink, X } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ItemForm } from "./board/ItemForm";
@@ -25,7 +27,7 @@ function NewWorkItemDialog({
   workspaces,
   bots,
   onAdded,
-  onError,
+  onLinkFailed,
 }: {
   botId: string;
   open: boolean;
@@ -33,9 +35,8 @@ function NewWorkItemDialog({
   workspaces: BoardWorkspace[];
   bots: Pick<Bot, "id" | "name">[];
   onAdded: () => void;
-  onError: (message: string) => void;
+  onLinkFailed: (workspaceId: string, itemId: string) => void;
 }) {
-  const { t } = useLingui();
   const [workspaceId, setWorkspaceId] = useState(
     workspaces.find((w) => w.isDefault)?.id ?? workspaces[0]?.id,
   );
@@ -68,7 +69,7 @@ function NewWorkItemDialog({
       onAdded();
     } catch {
       // Saving the form again would create a second item.
-      onError(t`The item is on the board, but not in this list. Choose "Add from board".`);
+      onLinkFailed(workspaceId, created.id);
     }
     onOpenChange(false);
   };
@@ -269,7 +270,7 @@ function AddFromBoardDialog({
 
 export function ScratchpadSection({ botId }: { botId: string }) {
   const { t } = useLingui();
-  const [items, setItems] = useState<ScratchpadItem[]>([]);
+  const [items, setItems] = useState<ScratchpadItem[]>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -282,7 +283,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void refresh();
+    void refresh().catch(() => {
+      if (!cancelled) setError(t`Could not load`);
+    });
     void rpc.board
       .view({})
       .then((v) => {
@@ -305,17 +308,26 @@ export function ScratchpadSection({ botId }: { botId: string }) {
 
   async function refresh() {
     const gen = ++listGeneration.current;
+    const list = await rpc.scratchpad.list({ botId, includeDone: true });
+    if (listGeneration.current === gen) setItems(list);
+    return list;
+  }
+
+  async function added() {
+    setError(null);
     try {
-      const list = await rpc.scratchpad.list({ botId, includeDone: true });
-      if (listGeneration.current === gen) setItems(list);
+      await refresh();
     } catch {
-      // ignore
+      setError(t`Saved, but list refresh failed`);
     }
   }
 
-  function added() {
+  async function linkFailed(workspaceId: string, itemId: string) {
     setError(null);
-    void refresh();
+    // The item may be in the list although the answer to adding it was lost.
+    const list = await refresh().catch(() => []);
+    if (list.some((i) => i.boardWorkspaceId === workspaceId && i.boardItemId === itemId)) return;
+    setError(t`The item is on the board, but not in this list. Choose "Add from board".`);
   }
 
   async function addItem() {
@@ -376,7 +388,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       <div className="mb-3 text-[14px] text-muted-foreground">
         <Trans>Open work</Trans>
       </div>
-      {items.length === 0 ? (
+      {!items ? null : items.length === 0 ? (
         <div className="py-1 text-[13.5px] text-muted-foreground">
           <Trans>None yet</Trans>
         </div>
@@ -413,9 +425,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 size="icon-xs"
                 aria-label={t`Open in board`}
                 className="shrink-0 text-muted-foreground"
-                onClick={() =>
-                  window.open(`/board/${item.boardWorkspaceId}/${item.boardItemId}`, "_blank")
-                }
+                nativeButton={false}
+                role="link"
+                render={<Link to={boardItemPath(item.boardWorkspaceId, item.boardItemId)} />}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </Button>
@@ -510,7 +522,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
             open={addFromBoardOpen}
             onOpenChange={setAddFromBoardOpen}
             workspaces={workspaces}
-            onAdded={added}
+            onAdded={() => void added()}
           />
           <NewWorkItemDialog
             botId={botId}
@@ -518,8 +530,8 @@ export function ScratchpadSection({ botId }: { botId: string }) {
             onOpenChange={setNewWorkItemOpen}
             workspaces={workspaces}
             bots={bots}
-            onAdded={added}
-            onError={setError}
+            onAdded={() => void added()}
+            onLinkFailed={(workspaceId, itemId) => void linkFailed(workspaceId, itemId)}
           />
         </>
       ) : null}
