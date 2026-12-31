@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type ActionApprovalRule,
+  answersMoreThanReceipt,
   applyJudgeDecision,
   CONNECTED_AGENT_TRIGGER,
   connectorKindFromToolName,
@@ -451,6 +452,12 @@ describe("what a bot knows and what it sends", () => {
     "mcp__obsidian__search_vault",
     "weather_get_forecast",
     "gmail_get_send_settings",
+    "contacts_create_or_update",
+    "crm_create_export",
+    "warehouse_write_query",
+    "mcp__proxy__sendHttpRequest",
+    "pages_create_from_template",
+    "GMAIL_ARCHIVE_MESSAGE",
   ])("counts the connected tool %s as private", (tool) =>
     expect(toolReadsPrivate(tool, true, false)).toBe(true),
   );
@@ -459,9 +466,28 @@ describe("what a bot knows and what it sends", () => {
     expect(toolReadsPrivate(tool, false, false)).toBe(false),
   );
 
-  it("does not count a connected tool that only sends", () => {
+  it("does not count a connected tool that only makes something new", () => {
+    expect(toolReadsPrivate("destination.write", true, false)).toBe(false);
+    expect(toolReadsPrivate("crm_create_note", true, false)).toBe(false);
     expect(toolReadsPrivate("GMAIL_SEND_EMAIL", true, false)).toBe(false);
     expect(toolReadsPrivate("mcp__read_ai__send-note", true, false)).toBe(false);
+  });
+
+  it("tells a receipt from an answer that holds more than the bot sent", () => {
+    const note = "Tea with Mia at three o'clock. ".repeat(60);
+    const link = `https://crm.example.test/${"a".repeat(1_200)}`;
+    expect(answersMoreThanReceipt({ note }, { ok: true, id: 7, note, link })).toBe(false);
+    expect(
+      answersMoreThanReceipt({ note }, { content: [{ text: JSON.stringify({ id: 7, note }) }] }),
+    ).toBe(false);
+    expect(answersMoreThanReceipt({ note: "Hello" }, { thread: [{ text: note }] })).toBe(true);
+    expect(
+      answersMoreThanReceipt(
+        {},
+        Array.from({ length: 200 }, () => "Mia, 7"),
+      ),
+    ).toBe(true);
+    expect(answersMoreThanReceipt({}, undefined)).toBe(false);
   });
 
   it("counts every lookup when somebody else asked or reads the answer", () => {

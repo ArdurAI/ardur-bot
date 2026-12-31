@@ -72,6 +72,7 @@ import { BoardError } from "@ardurbot/contracts/board";
 import { HOST_TURN_MAX_IMAGES } from "@ardurbot/contracts/host-bridge";
 import {
   type ActionApprovalRule,
+  answersMoreThanReceipt,
   appendTextSegment,
   appendToolCallSegment,
   applyJudgeDecision,
@@ -4639,10 +4640,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
           // Saved before the bot sees the result, so no pause or crash can lose it.
-          if (
-            toolReadsPrivate(name, viaConnector, forOthers) &&
-            (forOthers || !isCatalogLookupRoute(connectorCall.route))
-          )
+          const readsPrivate = toolReadsPrivate(name, viaConnector, forOthers);
+          if (readsPrivate && (forOthers || !isCatalogLookupRoute(connectorCall.route)))
             await markReadPrivate();
           // One approval allows one execution, claimed atomically just before dispatch.
           let peerBoundClaimed = false;
@@ -6452,6 +6451,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 result = { error: event.message, ...(event.uncertain ? { uncertain: true } : {}) };
               }
             }
+            if (viaConnector && !readsPrivate && answersMoreThanReceipt(args, result))
+              await markReadPrivate();
             return finish(result);
           }
           return finish({ error: `unknown tool ${name}` });

@@ -718,6 +718,26 @@ describe("connector read-only metadata and approval enforcement", () => {
     expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
   });
 
+  it.each([
+    { what: "a receipt", data: { ok: true, id: 7 }, asks: 0 },
+    { what: "a whole thread", data: { thread: "Mia: see you at three. ".repeat(60) }, asks: 1 },
+  ])(
+    "runs a second change after the first was answered with $what: asks $asks",
+    async ({ data, asks }) => {
+      const f = fixture({ name: "demo_create_item" });
+      f.execute.mockImplementation(async function* () {
+        yield { type: "result" as const, data };
+      });
+      f.setCalls([
+        { args: { id: "item-1" }, executionId: "call-1" },
+        { args: { id: "item-2" }, executionId: "call-2" },
+      ]);
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledTimes(asks);
+      expect(f.execute).toHaveBeenCalledTimes(2 - asks);
+    },
+  );
+
   it.each(["shell", "write_file"])(
     "forces owner approval for webhook-triggered %s despite an allow rule",
     async (name) => {

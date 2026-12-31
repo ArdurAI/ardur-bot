@@ -162,9 +162,60 @@ export function toolReadsPrivate(
 ): boolean {
   if (forOthers) return viaConnector || !NOTHING_PRIVATE_TOOLS.has(toolName);
   if (!viaConnector) return PRIVATE_READ_TOOLS.has(toolName);
-  // Names do not tell whose notes an app holds, so all it answers counts, except after sending.
+  // Names do not tell whose notes an app holds, so all it answers counts. Only a call that makes
+  // something new answers with what the bot itself wrote.
   const name = ownToolName(toolName);
-  return !/(^|_)send(_|$)/i.test(name) || READ_ONLY_CONNECTOR_PATTERN.test(name);
+  const rest = name.replace(/(^|_)(create|send|write)(?=_|$)/gi, "$1");
+  return (
+    rest === name ||
+    CONTENT_NOUN_PATTERN.test(rest) ||
+    READ_ONLY_CONNECTOR_PATTERN.test(rest) ||
+    connectorToolChanges(rest)
+  );
+}
+
+/** What a call can make whose answer is more than a receipt, such as the rows of a query. */
+const CONTENT_NOUN_PATTERN =
+  /(^|_)(answer|backup|clone|command|completion|copy|download|duplicate|export|job|prompt|query|report|request|run|session|snapshot|sql|summary|template|view)(_|$)/i;
+
+const RECEIPT_LENGTH = 1_000;
+
+/**
+ * Whether the answer to a call holds much that the bot did not send itself. A receipt does not. A
+ * thread or a table does, whatever the call is named.
+ */
+export function answersMoreThanReceipt(args: unknown, answer: unknown): boolean {
+  const sent = textsIn(args)
+    .filter((text) => text.length >= 20)
+    .sort((one, two) => two.length - one.length);
+  let length = 0;
+  for (const text of textsIn(answer)) {
+    let rest = text;
+    for (const own of sent) {
+      rest = rest.replaceAll(own, "").replaceAll(JSON.stringify(own).slice(1, -1), "");
+    }
+    length += rest.replace(/https?:\/\/[^\s"'<>]+/g, "").length;
+    if (length > RECEIPT_LENGTH) return true;
+  }
+  return false;
+}
+
+function textsIn(value: unknown): string[] {
+  const texts: string[] = [];
+  const open = [value];
+  while (open.length > 0) {
+    const next = open.pop();
+    if (typeof next === "string") texts.push(next);
+    else if (next && typeof next === "object")
+      for (const item of Object.values(next)) open.push(item);
+  }
+  return texts;
+}
+
+function connectorToolChanges(toolName: string): boolean {
+  return (
+    MUTATING_CONNECTOR_PATTERN.test(toolName) || COMPOUND_CONNECTOR_ACTION_PATTERN.test(toolName)
+  );
 }
 
 /** Whether a tool can bring text to other people. After a private read each such call asks. */
