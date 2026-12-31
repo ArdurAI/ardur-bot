@@ -928,8 +928,9 @@ rather not grant the capability.
 ## Change the owner
 
 One person owns a server. Only they can update it, connect computers and use boards. The first person
-to register becomes the owner, and nobody who registers later does, not even when the owner has
-deleted their account. Before an owner leaves, choose the next one by the email address of an existing account.
+to register becomes the owner. When the owner deletes their account, nobody takes over by registering
+as long as somebody else has an account; on an empty server, the next person to register is the owner
+again. Before an owner leaves, choose the next one by the email address of an existing account.
 In a checkout with the production Compose file:
 
 ```bash

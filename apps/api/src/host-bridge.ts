@@ -50,11 +50,6 @@ export class HostBridge {
     );
   }
   async pair(userId: string) {
-    const deployment = await this.prisma.deploymentSettings.findUnique({
-      where: { id: "default" },
-    });
-    if (deployment?.ownerUserId !== userId)
-      throw new Error("Only the deployment owner can connect this computer.");
     const token = randomBytes(32).toString("base64url");
     // The paired host agent denies these loopback ports in addition to its own apiUrl:
     // the stack's database and sandbox supervisor. Derived from this process's
@@ -62,6 +57,13 @@ export class HostBridge {
     // hardcoded; a remote database or supervisor contributes nothing.
     const guardPorts = knownLoopbackGuardPorts(process.env);
     const former = await this.prisma.$transaction(async (tx) => {
+      // Writing the unchanged owner locks the row, so the server cannot change hands meanwhile.
+      const owner = await tx.deploymentSettings.updateMany({
+        where: { id: "default", ownerUserId: userId },
+        data: { ownerUserId: userId },
+      });
+      if (owner.count === 0)
+        throw new Error("Only the deployment owner can connect this computer.");
       // Only the owner reaches this, so another person's computer is one of a former owner.
       const removed = await tx.hostRegistration.deleteMany({
         where: { id: "default", userId: { not: userId } },

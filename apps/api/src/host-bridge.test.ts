@@ -12,8 +12,14 @@ function fixture() {
     generation: string;
     hostRoots: string[];
   } | null = null;
+  const settings = vi.fn(async () => ({ ownerUserId: "owner" }));
   const prisma = {
-    deploymentSettings: { findUnique: vi.fn(async () => ({ ownerUserId: "owner" })) },
+    deploymentSettings: {
+      findUnique: settings,
+      updateMany: vi.fn(async ({ where }) => ({
+        count: (await settings()).ownerUserId === where.ownerUserId ? 1 : 0,
+      })),
+    },
     hostRegistration: {
       create: vi.fn(async ({ data }) => {
         if (registration) throw new Error("Already paired");
