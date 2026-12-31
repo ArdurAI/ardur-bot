@@ -489,10 +489,6 @@ msgstr "{title}, {label}"
 msgid "{tokens, plural, one {# token} other {# tokens}}"
 msgstr "{tokens, plural, one {# Token} other {# Token}}"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "{toolCount, plural, one {# tool} other {# tools}}"
-msgstr ""
-
 #: src/lib/working-indicator.ts
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} arbeitet"
@@ -602,12 +598,7 @@ msgid "Account details are unavailable."
 msgstr ""
 
 #: src/components/integrations/manage/OtherIntegrations.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Account label"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Accounts"
 msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx
@@ -661,7 +652,6 @@ msgstr "Aktivität"
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/PluginsPage.tsx
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Add"
 msgstr "Hinzufügen"
@@ -698,10 +688,6 @@ msgstr "Füge eine Verbindung mit API-Schlüssel hinzu, um diesen Anbieter mit H
 msgid "Add an HTTPS server URL."
 msgstr "Gib eine HTTPS-Server-URL ein."
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Add another"
-msgstr ""
-
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Add as SSH computer"
 msgstr ""
@@ -709,10 +695,6 @@ msgstr ""
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Add computer"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Add Executor"
-msgstr "Executor hinzufügen"
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/composer/ComposerTools.tsx
@@ -729,12 +711,10 @@ msgid "Add from board"
 msgstr "Von Board hinzufügen"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL"
 msgstr "GraphQL hinzufügen"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL endpoint"
 msgstr "GraphQL-Endpunkt hinzufügen"
 
@@ -748,18 +728,12 @@ msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Add MCP server"
 msgstr "MCP-Server hinzufügen"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Add OpenAPI"
 msgstr "OpenAPI hinzufügen"
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Add remote MCP server"
-msgstr "Remote-MCP-Server hinzufügen"
 
 #: src/pages/McpServersOverlay.tsx
 msgid "Add server"
@@ -773,10 +747,6 @@ msgstr ""
 msgid "Add to routine"
 msgstr "Zur Routine hinzufügen"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Add Treg"
-msgstr "Treg hinzufügen"
-
 #: src/pages/RoutineEditor.tsx
 msgid "Add trigger"
 msgstr ""
@@ -786,7 +756,6 @@ msgid "Add value"
 msgstr ""
 
 #: src/pages/account/AccountTables.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Added"
 msgstr ""
 
@@ -795,7 +764,6 @@ msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
 msgstr "Wird hinzugefügt…"
 
@@ -805,7 +773,6 @@ msgstr "Wird hinzugefügt…"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineSchedule.tsx
 #: src/pages/settings-sections.ts
 #: src/pages/shell/bot-panel.tsx
@@ -1074,7 +1041,6 @@ msgstr "API-Versuche"
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/lib/localized-provider-hint.ts
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
@@ -1087,7 +1053,6 @@ msgid "API key (optional)"
 msgstr ""
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "API key header"
 msgstr "API-Schlüssel-Header"
 
@@ -1328,7 +1293,6 @@ msgstr "Anhang"
 
 #: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
 msgstr ""
 
@@ -1399,7 +1363,6 @@ msgstr ""
 
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Back"
@@ -1462,7 +1425,6 @@ msgstr "Beads"
 
 #: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
 msgstr "Bearer-Token"
 
@@ -1674,10 +1636,6 @@ msgstr "Kurzfassung"
 msgid "Browse extensions"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Browse MCP servers"
-msgstr ""
-
 #: src/pages/system/SystemPage.tsx
 msgid "Browser use"
 msgstr ""
@@ -1745,7 +1703,6 @@ msgstr "Server nicht erreichbar."
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/memory/MemoryImport.tsx
 #: src/pages/MemoryImportExport.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/shell/dialogs.tsx
@@ -2168,10 +2125,6 @@ msgstr "Computer schließen"
 msgid "Close image preview"
 msgstr "Bildvorschau schließen"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Close integrations"
-msgstr "Integrationen schließen"
-
 #: src/pages/McpServersOverlay.tsx
 msgid "Close MCP servers"
 msgstr "MCP-Server schließen"
@@ -2518,10 +2471,6 @@ msgstr "Modell verbinden"
 msgid "Connect API key"
 msgstr "API-Schlüssel verbinden"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Executor"
-msgstr "Executor verbinden"
-
 #: src/components/ai/CoordinationLine.tsx
 #: src/pages/TeamBoard.tsx
 msgid "Connect GitHub or grant a team member permission to read and write."
@@ -2557,10 +2506,6 @@ msgstr "Verbinden Sie den Host-Dienst, um Diesen Computer auszuwählen."
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Connect this provider to use it as your personal model."
 msgstr "Verbinde diesen Anbieter, um ihn als persönliches Modell zu verwenden."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Connect Treg"
-msgstr "Treg verbinden"
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/Context.tsx
@@ -2637,11 +2582,6 @@ msgstr "Verbindung gespeichert, aber der Test ist fehlgeschlagen:"
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Connection settings"
 msgstr "Verbindungseinstellungen"
-
-#. placeholder {0}: item.name
-#: src/pages/PluginsOverlay.tsx
-msgid "Connection to {0} is still pending. You can close this and check again."
-msgstr "Die Verbindung zu {0} steht noch aus. Du kannst dieses Fenster schließen und später erneut nachsehen."
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Connection type"
@@ -2925,7 +2865,6 @@ msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not connect"
 msgstr "Verbindung fehlgeschlagen"
 
@@ -3046,7 +2985,6 @@ msgid "Could not import these documents. Check scopes and conflicts, then previe
 msgstr ""
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not install connector"
 msgstr "Connector konnte nicht installiert werden"
 
@@ -3130,7 +3068,6 @@ msgstr ""
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Integrationen konnten nicht geladen werden"
 
@@ -3332,7 +3269,6 @@ msgid "Could not remove"
 msgstr "Entfernen fehlgeschlagen"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
 msgstr "Connector konnte nicht entfernt werden"
 
@@ -3345,7 +3281,6 @@ msgid "Could not remove this computer. Try again."
 msgstr "Dieser Computer konnte nicht entfernt werden. Versuche es erneut."
 
 #: src/components/integrations/manage/OtherIntegrations.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Could not rename connection"
 msgstr ""
 
@@ -3372,10 +3307,6 @@ msgstr ""
 #: src/pages/GroupPanel.tsx
 msgid "Could not review result. Try again."
 msgstr "Das Ergebnis konnte nicht geprüft werden. Bitte erneut versuchen."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Could not revoke connection"
-msgstr "Verbindung konnte nicht widerrufen werden"
 
 #: src/pages/Shell.tsx
 msgid "Could not run routine"
@@ -3480,10 +3411,6 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Could not save. Try again."
 msgstr "Speichern fehlgeschlagen. Erneut versuchen."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Could not search catalog"
-msgstr ""
 
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
@@ -3756,7 +3683,6 @@ msgid "Creating…"
 msgstr "Wird erstellt…"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Credential"
 msgstr "Zugangsdaten"
 
@@ -3765,12 +3691,10 @@ msgid "Credential fields"
 msgstr "Zugangsdatenfelder"
 
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "credential saved"
 msgstr "Zugangsdaten gespeichert"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "Zugangsdaten werden verschlüsselt und dem Modell nie gesendet."
 
@@ -4173,7 +4097,6 @@ msgid "Dispatch messages"
 msgstr ""
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Display name"
 msgstr "Anzeigename"
 
@@ -4557,10 +4480,6 @@ msgstr ""
 #: src/pages/TeamBoard.tsx
 msgid "Executing"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Executor token"
-msgstr "Executor-Token"
 
 #: src/pages/GroupPanel.tsx
 msgid "Exhausted"
@@ -5053,7 +4972,6 @@ msgstr ""
 #: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Header name"
 msgstr "Header-Name"
 
@@ -5235,7 +5153,6 @@ msgid "Import memory from other AI providers"
 msgstr ""
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Import OpenAPI JSON"
 msgstr "OpenAPI-JSON importieren"
 
@@ -5414,10 +5331,6 @@ msgstr ""
 msgid "Integration"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Integration domain"
-msgstr ""
-
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Integration options"
 msgstr ""
@@ -5426,7 +5339,6 @@ msgstr ""
 #: src/components/Context.tsx
 #: src/components/integrations/manage/IntegrationDetails.tsx
 #: src/pages/dashboard/DashboardAccountArea.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/settings-sections.ts
 msgid "Integrations"
 msgstr "Integrationen"
@@ -5831,10 +5743,6 @@ msgstr ""
 msgid "Loading activity…"
 msgstr "Aktivität wird geladen…"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Loading integrations…"
-msgstr "Integrationen werden geladen…"
-
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "Loading model catalog…"
 msgstr "Modellkatalog wird geladen…"
@@ -5862,10 +5770,6 @@ msgstr "Lade Aufgaben…"
 #: src/pages/customize/ExtensionsPage.tsx
 msgid "Loading the extension catalogue…"
 msgstr "Erweiterungskatalog wird geladen…"
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Loading tools…"
-msgstr ""
 
 #: src/pages/VoiceSettingsOverlay.tsx
 msgid "Loading voice providers…"
@@ -5977,7 +5881,6 @@ msgid "Manage devices from the home owner account."
 msgstr ""
 
 #: src/pages/McpServersOverlay.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Manage MCP servers"
 msgstr "MCP-Server verwalten"
 
@@ -5990,12 +5893,7 @@ msgid "Manage…"
 msgstr ""
 
 #: src/pages/fleet/FleetSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Manual"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Manual setup required"
 msgstr ""
 
 #: src/pages/BotContextMenu.tsx
@@ -6603,16 +6501,7 @@ msgstr "Nächster Versuch um {time}"
 msgid "No agent connections yet."
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "No apps match your search."
-msgstr "Keine Apps entsprechen deiner Suche."
-
-#: src/pages/PluginsOverlay.tsx
-msgid "no auth"
-msgstr "keine Authentifizierung"
-
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "No authentication"
 msgstr "Keine Authentifizierung"
 
@@ -6705,10 +6594,6 @@ msgstr ""
 msgid "No longer active"
 msgstr "Nicht mehr aktiv"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "No managed app catalog is configured on this deployment."
-msgstr "Für diese Bereitstellung ist kein verwalteter App-Katalog konfiguriert."
-
 #: src/components/CatalogModelPicker.tsx
 msgid "No matching models"
 msgstr "Keine passenden Modelle"
@@ -6716,10 +6601,6 @@ msgstr "Keine passenden Modelle"
 #: src/components/ThreadCommandBlock.tsx
 msgid "No matching output."
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "No MCP or API tool sources installed yet."
-msgstr "Noch keine MCP- oder API-Toolquellen installiert."
 
 #: src/pages/McpServersOverlay.tsx
 msgid "No MCP servers yet."
@@ -6757,7 +6638,6 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 #: src/pages/dashboard/RoutinesPanel.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
 msgid "No results"
 msgstr "Keine Ergebnisse"
@@ -6792,10 +6672,6 @@ msgstr "Noch keine Skills"
 
 #: src/pages/MessagingSettingsOverlay.tsx
 msgid "No team conversations yet."
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "No tools available."
 msgstr ""
 
 #: src/pages/memory/MemoryDocuments.tsx
@@ -6879,10 +6755,6 @@ msgstr ""
 msgid "Not granted"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Not in the plugin catalog"
-msgstr ""
-
 #: src/pages/board/BoardsSettings.tsx
 msgid "Not initialized"
 msgstr "Nicht initialisiert"
@@ -6937,10 +6809,6 @@ msgstr "Nicht getestet"
 
 #: src/components/integrations/manage/IntegrationDetails.tsx
 msgid "Not used"
-msgstr ""
-
-#: src/pages/settings/PluginsSection.tsx
-msgid "Nothing installed yet"
 msgstr ""
 
 #: src/components/ReleaseInterruptedComputer.tsx
@@ -7940,7 +7808,6 @@ msgstr ""
 #: src/pages/customize/SkillsPage.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/HostComputerSettings.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Remove"
 msgstr "Entfernen"
@@ -8026,10 +7893,6 @@ msgstr "Entfernt, aber die Liste konnte nicht aktualisiert werden"
 #: src/pages/customize/PluginsPage.tsx
 msgid "Removing"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Removing…"
-msgstr "Wird entfernt…"
 
 #: src/pages/DevicesSettings.tsx
 msgid "Rename"
@@ -8750,7 +8613,6 @@ msgstr ""
 #: src/components/integrations/catalog/ResourcePicker.tsx
 #: src/components/ThreadCommandBlock.tsx
 #: src/pages/board/Board.tsx
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/ScratchpadSection.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/bot-picker.tsx
@@ -8759,16 +8621,11 @@ msgid "Search"
 msgstr "Suchen"
 
 #: src/components/integrations/DirectMcpSearch.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "Apps suchen"
 
 #: src/pages/shell/command-palette.tsx
 msgid "Search bots and switch conversations"
-msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Search by domain"
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
@@ -8796,7 +8653,6 @@ msgstr ""
 msgid "Search skills and plugins"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
 #: src/pages/SpaceSearch.tsx
 msgid "Searching…"
 msgstr "Suche…"
@@ -8941,7 +8797,6 @@ msgstr "Servername"
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Server URL"
 msgstr "Server-URL"
 
@@ -9072,10 +8927,6 @@ msgstr ""
 msgid "Show insights"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Show more"
-msgstr "Mehr anzeigen"
-
 #: src/pages/Auth.tsx
 msgid "Show password"
 msgstr ""
@@ -9093,7 +8944,6 @@ msgid "Showing {start}–{end} of {total}"
 msgstr ""
 
 #: src/components/CatalogModelPicker.tsx
-#: src/lib/localized-provider-hint.ts
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/Auth.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -9231,10 +9081,6 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Skip"
 msgstr "Überspringen"
-
-#: src/lib/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "Überspringen oder Deploy-Key"
 
 #: src/pages/RoutineEditor.tsx
 msgid "Slack message"
@@ -10307,12 +10153,7 @@ msgstr "Werkzeugautorisierung"
 msgid "Tool record"
 msgstr "Werkzeug-Aufzeichnung"
 
-#: src/pages/PluginsOverlay.tsx
-msgid "Tool sources"
-msgstr "Toolquellen"
-
 #: src/components/integrations/manage/IntegrationDetails.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Tools"
 msgstr ""
 
@@ -10335,10 +10176,6 @@ msgstr ""
 #: src/pages/ExternalConversationSettings.tsx
 msgid "Treat like a person"
 msgstr ""
-
-#: src/pages/PluginsOverlay.tsx
-msgid "Treg token"
-msgstr "Treg-Token"
 
 #: src/pages/shell/runtime-config-advanced.tsx
 msgid "Trim older context"
@@ -10425,7 +10262,6 @@ msgstr "Nicht mehr folgen"
 
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/PluginsPage.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Uninstall"
 msgstr ""
 
@@ -10731,7 +10567,6 @@ msgid "Verified"
 msgstr "Verifiziert"
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Verify and add"
 msgstr "Prüfen und hinzufügen"
 
@@ -10740,7 +10575,6 @@ msgid "Verify each new device before it can connect to your computer remotely"
 msgstr ""
 
 #: src/components/integrations/manage/OwnApis.tsx
-#: src/pages/PluginsOverlay.tsx
 msgid "Verifying…"
 msgstr "Wird geprüft…"
 
