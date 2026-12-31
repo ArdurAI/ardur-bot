@@ -328,9 +328,11 @@ export function GroupSettings({
     setPending(true);
     setError(null);
     const stored = parseRoomPolicy(group.roomPolicy);
+    const nextCoordinator = selected.includes(coordinator) ? coordinator : null;
     try {
       await onSave({
-        coordinatorBotId: selected.includes(coordinator) ? coordinator : null,
+        coordinatorBotId:
+          nextCoordinator !== (group.coordinatorBotId ?? null) ? nextCoordinator : undefined,
         name: name.trim() !== group.name ? name.trim() : undefined,
         botIds: sameMembers(
           selected,
