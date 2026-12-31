@@ -269,3 +269,31 @@ it("notifies the current bot after reopening integrations during a slow preferen
     connectorId: "demo",
   });
 });
+
+it("goes back to the saved voice when a new one could not be saved", async () => {
+  voices.mockResolvedValue([
+    { id: "old", label: "Old voice" },
+    { id: "new", label: "New voice" },
+  ]);
+  const answer = request.getMockImplementation()!;
+  let saving = async (): Promise<unknown> => Promise.reject(new Error("The server is away"));
+  let voiceId = "old";
+  request.mockImplementation(async (path, input) => {
+    if (path === "voice/setVoice") return saving();
+    if (path === "voice/credentials") return [{ provider: "first", voiceId }];
+    return answer(path, input);
+  });
+  await act(async () => root.render(createElement(VoiceSettings)));
+  expect(button("Old voice")?.textContent).toContain("✓");
+  await act(async () => button("New voice")?.click());
+  expect(node.textContent).toContain("The server is away");
+  expect(button("Old voice")?.textContent).toContain("✓");
+  expect(button("New voice")?.textContent).not.toContain("✓");
+
+  saving = async () => {
+    voiceId = "new";
+  };
+  await act(async () => button("New voice")?.click());
+  expect(button("New voice")?.textContent).toContain("✓");
+  expect(node.textContent).not.toContain("The server is away");
+});

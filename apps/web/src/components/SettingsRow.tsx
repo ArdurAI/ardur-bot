@@ -130,3 +130,18 @@ export function SettingsGroup({
     </section>
   );
 }
+
+/**
+ * What went wrong with a change on a settings page. The pages are long, so it stays in view when
+ * the change was made far away from it. The offsets cover the padding of the settings pane.
+ */
+export function SettingsAlert({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="sticky -top-2 -bottom-6 z-10 bg-background py-3 text-sm text-destructive"
+    >
+      {children}
+    </div>
+  );
+}
