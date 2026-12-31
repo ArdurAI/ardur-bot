@@ -272,6 +272,11 @@ request numbers are in brackets.
 - "Delete group" in the settings of a group asks before it deletes the group (#605).
 - In the settings of a bot, "Save" and the reason for a failed save stay in view while something is
   not saved. A failed "Export" says so (#606).
+- Renaming a bot that another bot made no longer erases its instructions, and leaving the name of a
+  bot no longer saves other choices that still wait for "Save" (#606).
+- Messages in the settings of a group stand at the button you pressed (#608).
+- Messages about a failed action stay in view in routines and board items, "Rotate key" says so when
+  it fails, and a long board item opens at its title (#609).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
