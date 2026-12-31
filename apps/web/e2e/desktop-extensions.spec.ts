@@ -32,6 +32,7 @@ test("an installed extension shows its tools before a bot uses them", async ({
     managedBy: "extension",
     managedId: tea.id,
     connectionState: "connected",
+    spaceAllowedTools: ["get_steep_time"],
     revision: 1,
     createdAt: at,
     updatedAt: at,
@@ -45,6 +46,7 @@ test("an installed extension shows its tools before a bot uses them", async ({
     ],
   };
   const answers: Record<string, unknown> = {
+    "/rpc/bots/list": bots,
     "/rpc/mcp/servers/list": [server],
     "/rpc/mcp/servers/tools": [],
     "/rpc/mcp/assignments/all": [],
@@ -94,7 +96,7 @@ test("an installed extension shows its tools before a bot uses them", async ({
     .getByRole("button", { name: "Install", exact: true })
     .click();
   const review = page.getByRole("dialog", { name: "Review tools" });
-  await expect(review.getByText("get_steep_time").first()).toBeVisible();
+  await expect(review.getByLabel("Permission for get_steep_time")).toBeVisible();
   await expect(review.getByText(bots[0]!.name).first()).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Install tea-timer" })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "desktop-extensions-review-tools");
