@@ -348,6 +348,15 @@ describe("redaction", () => {
     ["+https://app:alpha@host/x", "+https://[Redacted]@host/x"],
     ["\u001b[31mhttps://app:alpha@host/x", "\u001b[31mhttps://[Redacted]@host/x"],
     ["https://app:al@pha@host/x", "https://[Redacted]@host/x"],
+    [`https://app:al",pha@host/x`, "https://[Redacted]@host/x"],
+    [
+      `{"url":"https://app:alpha@host","password":"al@pha"}`,
+      `{"url":"https://[Redacted]@host","password":"[Redacted]"}`,
+    ],
+    [
+      `{"url":"https://host","password":"al@pha"}`,
+      `{"url":"https://host","password":"[Redacted]"}`,
+    ],
     ["prefix-eyJfixture.payload.signature", "[Redacted]"],
     ["ordinary.version.string", "ordinary.version.string"],
   ])("preserves redaction semantics for %s", (input, expected) => {

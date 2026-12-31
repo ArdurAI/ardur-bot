@@ -185,6 +185,28 @@ it("says on opening that the last update failed, until another version runs", as
   });
 });
 
+it("does not take an earlier update for this one when the server was already gone", async () => {
+  updater.status
+    .mockReset()
+    .mockResolvedValueOnce({ ...opened, lastRun: earlier })
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue({ ...opened, lastRun: earlier });
+  updater.check.mockResolvedValue({ status: "available" });
+  updater.apply.mockReset();
+  await withSection(async (host) => {
+    for (const label of ["Check for updates", "Update"]) {
+      const button = [...host.querySelectorAll("button")].find(
+        (item) => item.textContent === label,
+      );
+      await act(async () => button?.click());
+    }
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Updated");
+    expect(updater.apply).not.toHaveBeenCalled();
+    expect(updater.status).toHaveBeenCalledTimes(2);
+  });
+});
+
 it("says whether the server still works after a failed update", () => {
   expect(
     updateFailure({ error: "Download the new images failed.", restart: "not-required" }),

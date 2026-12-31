@@ -247,6 +247,12 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       const before = await rpc.updater.status();
       finishedBefore = before.lastRun?.finishedAt ?? null;
       setStatus(before);
+    } catch (err) {
+      // The updater was not asked for anything yet, so there is no update to wait for.
+      setError(errorMessage(err, t`The update failed. Try again.`));
+      return;
+    }
+    try {
       const run = await action();
       setStatus(await rpc.updater.status());
       setCheck(null);
