@@ -5,6 +5,7 @@ import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { forgetDeletedSpace } from "../../lib/deleted-space";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
@@ -74,7 +75,9 @@ export default function IdePage() {
         setBots(bots);
       })
       .catch((error) => {
-        if (!abort.signal.aborted) onError(error);
+        if (abort.signal.aborted) return;
+        onError(error);
+        void forgetDeletedSpace("/app/ide");
       });
     return () => abort.abort();
   }, [onError]);

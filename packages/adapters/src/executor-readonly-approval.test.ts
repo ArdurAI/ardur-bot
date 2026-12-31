@@ -24,6 +24,7 @@ import {
   toolEffectIdempotencyKey,
 } from "@ardurbot/core/node/approval-effect-key";
 import { verifyChain } from "@ardurbot/evidence";
+import { getLogger } from "@ardurbot/logging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EARLIER_RESULT_NOTE, isApprovalPausedResult } from "./approval-effect.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
@@ -249,6 +250,8 @@ function fixture({
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        if (data.turnCheckpoint && (checkpointFails.value || run.status === "waiting_input"))
+          return { count: 0 };
         Object.assign(run, data);
         return { count: 1 };
       }),
@@ -441,8 +444,11 @@ function fixture({
   };
 }
 
+const checkpointFails = vi.hoisted(() => ({ value: false }));
+
 describe("connector read-only metadata and approval enforcement", () => {
   beforeEach(() => {
+    checkpointFails.value = false;
     reviewMock.mockReset();
     fleetComputer.kind = "desktop";
   });
@@ -479,6 +485,24 @@ describe("connector read-only metadata and approval enforcement", () => {
       }
     },
   );
+
+  it.each([
+    ["nothing when a run waits for its person", false],
+    ["a warning when the saved turn really is lost", true],
+  ])("logs %s", async (_name, fails) => {
+    checkpointFails.value = fails;
+    const warn = vi.spyOn(getLogger(), "warn").mockImplementation(() => {});
+    const f = fixture({
+      name: "shell",
+      trigger: fails ? "user" : "webhook",
+      rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "shell" }],
+    });
+    await f.run().catch(() => undefined);
+    expect(f.pauseRunForInput).toHaveBeenCalledTimes(fails ? 0 : 1);
+    const logged = warn.mock.calls.filter(([event]) => event === "restart.turn.checkpoint.failed");
+    expect(logged.length > 0).toBe(fails);
+    warn.mockRestore();
+  });
 
   it.each(["ssh", "remote-docker", "kubernetes"])(
     "retains Ask-first approval on a %s computer",

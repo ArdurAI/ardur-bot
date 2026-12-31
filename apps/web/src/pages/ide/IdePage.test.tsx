@@ -25,6 +25,8 @@ vi.mock("../../lib/rpc", () => ({
     threads: { send: api.send, head: api.head, subscribe: api.subscribe },
   },
 }));
+const forgetDeletedSpace = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/deleted-space", () => ({ forgetDeletedSpace }));
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
     parts.reduce((s, p, i) => s + p + (values[i] ?? ""), "");
@@ -199,6 +201,21 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 describe("IDE page", () => {
+  it("looks for a deleted space only when it could not load", async () => {
+    expect(forgetDeletedSpace).not.toHaveBeenCalled();
+    api.roots.mockRejectedValue(new Error("Unauthorized"));
+    await act(async () => renderer.render(null));
+    await act(async () =>
+      renderer.render(
+        <BrowserRouter>
+          <IdePage />
+        </BrowserRouter>,
+      ),
+    );
+    await tick();
+    expect(forgetDeletedSpace).toHaveBeenCalledWith("/app/ide");
+  });
+
   it("keeps authorized host roots editable on the legacy IDE route", async () => {
     api.roots.mockResolvedValue([
       {
