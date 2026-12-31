@@ -42,6 +42,7 @@ export function IntegrationCards({
   const [remoteServers, setRemoteServers] = useState<McpServer[]>([]);
   const [selected, setSelected] = useState<string | null>(reconnectId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [changingApis, setChangingApis] = useState(false);
   const [error, setError] = useState<"load" | "token" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [oauthWait, setOauthWait] = useState<McpOauthWait | null>(null);
@@ -63,9 +64,9 @@ export function IntegrationCards({
   const popup = useRef<Window | null>(null);
   const requests = useRef<PageRequests>({ generation: 0, inFlight: 0 });
   useEffect(() => {
-    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting);
+    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting || changingApis);
     return () => onBusyChange?.(false);
-  }, [busy, oauthWait, findWaiting, onBusyChange]);
+  }, [busy, oauthWait, findWaiting, changingApis, onBusyChange]);
   // Leaving the page stops its polling. The sign-in finishes through its callback.
   useEffect(
     () => () => {
@@ -651,7 +652,7 @@ export function IntegrationCards({
           );
         }}
       />
-      <OwnApis />
+      <OwnApis onBusyChange={setChangingApis} />
     </div>
   );
 }

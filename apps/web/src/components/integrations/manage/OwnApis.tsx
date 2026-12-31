@@ -2,7 +2,8 @@ import type { CapabilityInstall } from "@ardurbot/contracts";
 import { Button, Input, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
 import { ListSection, PageError } from "../../../pages/customize/CustomizeControls";
@@ -10,7 +11,7 @@ import { ListSection, PageError } from "../../../pages/customize/CustomizeContro
 type ApiKind = "api" | "graphql";
 
 /** APIs that a person adds by address, and tool servers that were added on the phone. */
-export function OwnApis() {
+export function OwnApis({ onBusyChange }: { onBusyChange?(busy: boolean): void }) {
   const { t } = useLingui();
   const [sources, setSources] = useState<CapabilityInstall[]>();
   const [unread, setUnread] = useState(false);
@@ -39,6 +40,11 @@ export function OwnApis() {
       reads.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   /** Whether the change was made. Without an answer only the list can tell. */
   async function run(
@@ -101,7 +107,9 @@ export function OwnApis() {
             const added = await run(
               () => rpc.capabilities.install(input),
               t`Could not install connector`,
-              (rows) => rows.some(({ id, name }) => !known.has(id) && name === input.name),
+              (rows) =>
+                sources !== undefined &&
+                rows.some(({ id, name }) => !known.has(id) && name === input.name),
             );
             if (added) setAdding(undefined);
           }}

@@ -174,6 +174,35 @@ it.each([
   expect(Boolean(alert())).toBe(!arrived);
 });
 
+it("does not take an older API for the new one when the list was not read before", async () => {
+  api.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  api.list.mockResolvedValue([{ ...shop, name: "shop.example.test" }]);
+  api.install.mockRejectedValue(new TypeError("Failed to fetch"));
+  await open();
+  await press("Add OpenAPI");
+  await type(field("Server URL"), "https://shop.example.test/openapi.json");
+  await submit();
+  expect(field("Server URL").value).toBe("https://shop.example.test/openapi.json");
+  expect(alert()).toBeTruthy();
+});
+
+it("tells the settings while an API is being added, so they stay open", async () => {
+  const onBusyChange = vi.fn();
+  let answer: (row: CapabilityInstall) => void = () => {};
+  api.install.mockReturnValue(
+    new Promise<CapabilityInstall>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await act(async () => root.render(<OwnApis onBusyChange={onBusyChange} />));
+  await press("Add OpenAPI");
+  await type(field("Server URL"), "https://shop.example.test/openapi.json");
+  await submit();
+  expect(onBusyChange).toHaveBeenLastCalledWith(true);
+  await act(async () => answer(shop));
+  expect(onBusyChange).toHaveBeenLastCalledWith(false);
+});
+
 it("removes an API only after a second press", async () => {
   api.remove.mockResolvedValue({ ok: true });
   await open();
