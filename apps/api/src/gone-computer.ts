@@ -26,7 +26,11 @@ export async function forgetGoneComputer(
 ): Promise<void> {
   getLogger().error(`computer ${computer.id} sandbox ${computer.providerRef} is gone`, error);
   const homeRevision = worksInSavedHome(deps.home, toComputerRef(computer))
-    ? await deps.home.revise(computer.homeKey)
+    ? await deps.home.revise(computer.homeKey).catch((failure: unknown) => {
+        // A full disk must not keep the row "running"; files saved earlier can still be read.
+        getLogger().error(`computer ${computer.id} home was not marked as saved`, failure);
+        return undefined;
+      })
     : undefined;
   await deps.prisma.computer.updateMany({
     // A run that is starting this computer keeps the old reference until the new one is up.

@@ -98,6 +98,25 @@ describe("bot workspace files", () => {
     expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
     expect(f.db.computer.updateMany).toHaveBeenCalledOnce();
   });
+  it("marks a gone computer as stopped even when its home cannot be written", async () => {
+    const home = new LocalAgentHomeStore("/unused");
+    vi.spyOn(home, "revise").mockRejectedValue(new Error("EACCES: permission denied"));
+    const f = fixture(home);
+    f.sandbox.listFiles.mockRejectedValue(
+      Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+    );
+    f.db.computer.updateMany.mockImplementation((async ({ data }: { data: object }) => {
+      Object.assign(f.computer, data, { homeRevision: "saved", screenGeneration: 3 });
+      return { count: 1 };
+    }) as never);
+
+    await expect(f.files.list(actor, f.input)).rejects.toThrow("Refresh files.");
+
+    expect(f.computer.state).toBe("stopped");
+    expect(f.db.computer.updateMany.mock.calls).toMatchObject([
+      [{ data: { homeRevision: undefined } }],
+    ]);
+  });
   it("finds the files of a computer that was stopped before its first sleep", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "ardurbot-stopped-"));
     try {
