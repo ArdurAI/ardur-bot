@@ -456,8 +456,16 @@ with its `ENCRYPTION_KEY`. Without that key they cannot be read again.
 
 Run this in the folder with `.env` and `docker-compose.images.yml`. The app can keep running, but a file
 that a bot is writing at that moment can end up half written in the backup. For an exact copy, stop the
-app first with `docker compose --env-file .env -f docker-compose.images.yml stop api worker`, and start it
-again afterwards with `up -d` in place of `stop api worker`.
+app and the bots' computers first, and start the app again afterwards with
+`docker compose --env-file .env -f docker-compose.images.yml up -d`:
+
+```bash
+docker compose --env-file .env -f docker-compose.images.yml stop api worker
+docker ps -q --filter label=com.docker.compose.project=ardurbot \
+  --filter label=com.docker.compose.service=computer | xargs -r docker stop
+```
+
+The backup:
 
 ```bash
 (
@@ -470,7 +478,8 @@ again afterwards with `up -d` in place of `stop api worker`.
   docker compose --env-file .env -f docker-compose.images.yml exec -T postgres sh -c \
     'pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
     > "$out/ardurbot.dump"
-  docker run --rm -v ardurbot_appdata:/data:ro busybox:1 tar -czf - -C /data . > "$out/appdata.tgz"
+  busybox="$(sed -n 's/^BUSYBOX_IMAGE=//p' .env)"
+  docker run --rm -v ardurbot_appdata:/data:ro "${busybox:-busybox:1}" tar -czf - -C /data . > "$out/appdata.tgz"
   echo "Backup written to $out"
 )
 ```
@@ -478,11 +487,12 @@ again afterwards with `up -d` in place of `stop api worker`.
 `ardurbot.dump` holds chats, settings and accounts. `appdata.tgz` holds the bots' files, uploads, boards
 and shared memory. The copy of `.env` opens the saved keys in them, so store the folder where only you can
 read it, and not only on this machine. If a command fails, delete that folder and run it again; if it keeps
-failing, stop the app first.
+failing, stop the app first. For a remote computer (E2B, Daytona or Box) the backup holds the bot's files as
+Ardur last saved them, not later changes.
 
 - Your account needs `sudo` for Docker: write `sudo docker` in place of every `docker`, here and below.
 - You started the stack with another project name: add `-p <name>` after every `docker compose`, and use
-  `<name>_appdata` as the volume.
+  `<name>_appdata` as the volume and `<name>` in the label.
 
 ### Source checkout
 
@@ -617,7 +627,9 @@ version or a newer one. Put `docker-compose.images.yml` in a folder and the save
   ardur exec -T postgres sh -c \
     'pg_restore --single-transaction --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     < "$from/ardurbot.dump"
-  docker run --rm -i -v ardurbot_appdata:/data busybox:1 tar -xzf - -C /data < "$from/appdata.tgz"
+  busybox="$(sed -n 's/^BUSYBOX_IMAGE=//p' .env)"
+  docker run --rm -i -v ardurbot_appdata:/data "${busybox:-busybox:1}" tar -xzf - -C /data \
+    < "$from/appdata.tgz"
   ardur up -d --wait
 )
 ```
