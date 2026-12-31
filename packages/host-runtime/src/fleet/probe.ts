@@ -14,7 +14,8 @@ export function engineFailureReason(error: unknown): FleetReachabilityReason | n
     message === "program-missing" ||
     message === "sign-in-refused" ||
     message === "host-key-unknown" ||
-    message === "host-key-changed"
+    message === "host-key-changed" ||
+    message === "credentials-missing"
   )
     return message;
   // The engine's own program, or ssh for an engine behind it, is absent where Ardur runs.

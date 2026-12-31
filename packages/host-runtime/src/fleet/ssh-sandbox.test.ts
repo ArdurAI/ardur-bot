@@ -48,6 +48,14 @@ it("quotes all remote argv once and rejects option/host injection", () => {
     ]),
   );
   expect(() => sshOptions({ ...settings, authentication: "private-key" })).toThrow("SSH key");
+  expect(sshOptions(settings).join(" ")).not.toContain("UserKnownHostsFile");
+  // The person's own list still counts; a second file lasts where the home folder does not.
+  expect(sshOptions(settings, undefined, "/data dir/100%/known_hosts")).toContain(
+    'UserKnownHostsFile=~/.ssh/known_hosts ~/.ssh/known_hosts2 "/data dir/100%%/known_hosts"',
+  );
+  expect(sshOptions(settings, undefined, '/data"/known_hosts').join(" ")).not.toContain(
+    "UserKnown",
+  );
 });
 
 it("round trips executable and binary checkpoints, confines paths, and keeps a home across sleep", async () => {

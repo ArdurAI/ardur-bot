@@ -767,6 +767,15 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
       },
       {
         ...base,
+        id: "keyless",
+        name: "Attic",
+        kind: "ssh",
+        connectionId: "keyless",
+        state: "unavailable",
+        reachability: { status: "not-reachable", reason: "credentials-missing", checkedAt },
+      },
+      {
+        ...base,
         id: "running",
         name: "Running engine",
         connectionId: "running",
@@ -811,6 +820,9 @@ it("shows probe reasons and checks without reporting memory for unreachable engi
     expect(row("remote")).toContain("Not reachable · Timed out");
     expect(row("found")).toContain("Socket missing");
     expect(row("changed")).toContain("SSH host key has changed");
+    expect(row("keyless")).toContain(
+      "Edit the computer, enter all its key and certificate files again",
+    );
     expect(row("changed")).not.toContain("Start the engine");
     expect(row("saved")).not.toContain("Memory not reported");
     expect(row("running")).toContain("Memory not reported");

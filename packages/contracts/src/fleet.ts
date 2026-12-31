@@ -125,6 +125,7 @@ export const FleetReachabilityReasonSchema = z.enum([
   "sign-in-refused",
   "host-key-unknown",
   "host-key-changed",
+  "credentials-missing",
 ]);
 export type FleetReachabilityReason = z.infer<typeof FleetReachabilityReasonSchema>;
 /** Only a local engine whose program is here can be "installed, not running". */
@@ -133,6 +134,7 @@ export function unreachableStatus(
   reason: FleetReachabilityReason,
 ): "installed-not-running" | "not-reachable" {
   return reason === "program-missing" ||
+    reason === "credentials-missing" ||
     target.engine === "ssh" ||
     /^(ssh|tcp):\/\//.test(target.endpoint ?? "")
     ? "not-reachable"
