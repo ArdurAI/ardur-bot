@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -59,26 +60,22 @@ if (args[0] === "inspect") {
   console.log(process.env.FAKE_APPDATA);
 } else if (args[0] !== "compose") {
   process.exit(90);
-} else if (args.includes("pg_dump")) {
+} else if (args.includes("sh") && args.at(-1).startsWith("pg_dump ")) {
   if (process.env.FAIL_DUMP === "1") process.exit(2);
   console.log("CREATE TABLE example (id integer);");
-} else if (args.includes("sh")) {
-  if (!args.at(-1).startsWith("pg_dump ")) process.exit(91);
-  if (process.env.FAIL_DUMP === "1") process.exit(2);
-  console.log("fake custom-format dump");
-} else if (args.includes("psql")) {
+} else if (args.includes("sh") && args.at(-1).startsWith("psql ")) {
   fs.writeFileSync(process.env.SQL_INPUT, fs.readFileSync(0));
   if (process.env.FAIL_SQL === "1") {
     console.error("ERROR: relation example already exists");
     // psql normally exits successfully after SQL errors unless explicitly told to stop.
-    process.exit(args.includes("--set=ON_ERROR_STOP=on") ? 3 : 0);
+    process.exit(args.at(-1).includes("--set=ON_ERROR_STOP=on") ? 3 : 0);
   }
 } else if (args.includes("pg_restore")) {
   fs.readFileSync(0);
   if (process.env.FAIL_VERIFY === "1") process.exit(1);
 } else if (args.includes("ps")) {
   console.log("example-api-container");
-} else if (!args.includes("up") && !args.includes("pg_isready")) {
+} else if (!args.includes("up") && !args.at(-1).startsWith("pg_isready ")) {
   process.exit(92);
 }
 `,
@@ -161,6 +158,10 @@ describe("development backup failures", () => {
     expect(contents(path.join(output, "homes.tgz"))).toContain("data/home.txt");
     expect(f.commands()[0].includes("--env-file")).toBe(hasEnv);
     if (hasEnv) expect(f.commands()[0]).toContain(path.join(f.checkout, ".env"));
+    // An installation can choose other names than "ardurbot".
+    expect(f.commands()[0]?.at(-1)).toBe('pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"');
+    for (const file of [output, path.join(output, "ardurbot.sql"), path.join(output, "homes.tgz")])
+      expect(statSync(file).mode & 0o077).toBe(0);
   });
 
   it.each(["absent", "skipped"])("allows an empty archive when data is %s", (scenario) => {
@@ -219,15 +220,16 @@ describe("development restore failures", () => {
         FAIL_SQL: fail ? "1" : "0",
       });
       expect(result.status).toBe(fail ? 3 : 0);
-      const command = f.commands().find((args) => args.includes("psql"));
-      expect(command).toEqual(
-        expect.arrayContaining([
-          "-X",
-          "--set=ON_ERROR_STOP=on",
-          "--single-transaction",
-          "--file=-",
-        ]),
-      );
+      const command = f.commands().find((args) => args.at(-1)?.startsWith("psql "));
+      for (const option of [
+        "-X",
+        "--set=ON_ERROR_STOP=on",
+        "--single-transaction",
+        "--file=-",
+        '-U "$POSTGRES_USER"',
+        '-d "$POSTGRES_DB"',
+      ])
+        expect(command?.at(-1)).toContain(option);
       expect(readFileSync(f.env.SQL_INPUT, "utf8")).toContain("CREATE TABLE example");
       expect(readFileSync(path.join(f.checkout, "data/home.txt"), "utf8")).toBe(
         fail ? "current home" : "backed-up home",

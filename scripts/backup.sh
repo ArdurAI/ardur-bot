@@ -8,8 +8,11 @@ compose=(docker compose -f "$ROOT/infra/compose/docker-compose.yml")
 # repo root; point it at the root .env when one exists (vars may also come
 # from the environment, so its absence is not an error).
 if [[ -f "$ROOT/.env" ]]; then compose=(docker compose --env-file "$ROOT/.env" -f "$ROOT/infra/compose/docker-compose.yml"); fi
+# Chats, accounts and the bots' files: only for the person who makes the backup.
+umask 077
 mkdir -p "$OUT"
-"${compose[@]}" exec -T postgres pg_dump -U ardurbot ardurbot > "$OUT/ardurbot.sql"
+# The container knows which user and database this installation chose in .env.
+"${compose[@]}" exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$OUT/ardurbot.sql"
 if [[ "${ARDURBOT_BACKUP_SKIP_HOMES:-0}" == "1" ]] || [[ ! -e "$ROOT/data" && ! -L "$ROOT/data" ]]; then
   tar -czf "$OUT/homes.tgz" --files-from /dev/null
 else
