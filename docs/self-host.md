@@ -55,7 +55,7 @@ The data folder with everything above is here:
 
 **Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Then
 pack the whole folder into one archive: **Compress** in the Finder, or on Linux
-`tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot"`. Do not copy the loose files to a USB stick: many
+`(umask 077; tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot")`. Do not copy the loose files to a USB stick: many
 sticks lose the file permissions, and the database then refuses to start. The archive contains your keys
 (`secrets.env`), so keep it as safe as a password. Folders of your own that a bot works in are elsewhere
 and need their own backup.
@@ -72,7 +72,8 @@ this step their old entries stay in the list of tool servers and cannot be remov
 3. On another computer, or under another user account: delete the folder `extensions` in it, if there is
    one. Only the old computer can open its content.
 4. Start the app. Your bots, chats and files are there. Install your extensions again, and if this computer
-   was connected to a server, connect it again.
+   was connected to a server, connect it again. If an added computer says that its saved key is missing,
+   edit it and enter its key and certificate files again.
 
 Do not run the old and the new copy at the same time: both would run the same routines and answer the same
 messages.
