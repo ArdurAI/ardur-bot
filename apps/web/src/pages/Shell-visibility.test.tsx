@@ -2353,3 +2353,46 @@ it("goes back to the old order when a new one could not be saved", async () => {
   await until(() => chatListError() === undefined);
   expect(order()).toEqual([before[1], before[0], ...before.slice(2)]);
 });
+
+it("says so when earlier messages could not be loaded", async () => {
+  addGroupConversation();
+  state.threads["bot-2"]!.olderCursor = 5;
+  const earlier = vi
+    .spyOn(rpc.threads, "messages")
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  try {
+    await renderShell("/app/bot-2");
+    const button = () =>
+      [...host.querySelectorAll("button")].find(
+        (item) => item.textContent === "Load earlier messages",
+      );
+    const said = () => host.textContent?.includes("Could not load earlier messages");
+    await until(() => button() !== undefined);
+    expect(said()).toBe(false);
+    await act(async () => button()!.click());
+    await until(() => said() === true);
+
+    // The button is the way to try again, and a good answer takes the message away.
+    earlier.mockResolvedValueOnce({
+      threadId: "thread-bot-2",
+      messages: [
+        {
+          id: "earlier",
+          threadId: "thread-bot-2",
+          role: "bot",
+          botId: "bot-2",
+          seq: -1,
+          createdAt: "2026-09-27T00:00:00Z",
+          blocks: [{ kind: "text", text: "Earlier reply" }],
+        },
+      ],
+      olderCursor: null,
+    } as never);
+    await act(async () => button()!.click());
+    await until(() => host.textContent?.includes("Earlier reply") === true);
+    expect(said()).toBe(false);
+    expect(button()).toBeUndefined();
+  } finally {
+    earlier.mockRestore();
+  }
+});

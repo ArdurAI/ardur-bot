@@ -883,6 +883,8 @@ export function ShellPage({
   const [booting, setBooting] = useState(false);
   const { takingControl, takeControl } = useTakeControl(bootComputer);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  /** The place in a chat whose earlier messages could not be loaded. */
+  const [olderFailed, setOlderFailed] = useState<{ threadId: string; before: number } | null>(null);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
   const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
@@ -1530,8 +1532,9 @@ export function ShellPage({
       return;
     pinnedAroundRef.current = null;
     const epoch = historyEpoch.current;
-    const before = snapshot.olderCursor;
+    const { olderCursor: before, threadId } = snapshot;
     setLoadingOlder(true);
+    setOlderFailed(null);
     try {
       const page = await rpc.threads.messages({
         ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
@@ -1552,6 +1555,9 @@ export function ShellPage({
       const element = messageScroll.current;
       // Some browsers already moved the text themselves, so set the place instead of adding.
       if (element) element.scrollTop = element.scrollHeight - fromEnd;
+    } catch (error) {
+      setOlderFailed({ threadId, before });
+      throw error;
     } finally {
       setLoadingOlder(false);
     }
@@ -4228,6 +4234,11 @@ export function ShellPage({
               messages={transcriptMessages}
               olderCursor={activeSnapshot?.olderCursor ?? null}
               loadingOlder={loadingOlder}
+              olderFailed={
+                olderFailed !== null &&
+                olderFailed.threadId === snapshot?.threadId &&
+                olderFailed.before === snapshot.olderCursor
+              }
               answerableAskIds={answerableAskIds}
               running={transcriptRunning}
               workingBots={workingBots}
@@ -5642,6 +5653,7 @@ const Transcript = memo(function Transcript({
   messages,
   olderCursor,
   loadingOlder,
+  olderFailed,
   answerableAskIds,
   running,
   workingBots,
@@ -5673,6 +5685,7 @@ const Transcript = memo(function Transcript({
   messages: ThreadMessage[];
   olderCursor: number | null;
   loadingOlder: boolean;
+  olderFailed: boolean;
   answerableAskIds: ReadonlySet<string>;
   running: boolean;
   workingBots: (GroupAvatarMember & WorkingIndicatorBot)[];
@@ -5839,13 +5852,12 @@ const Transcript = memo(function Transcript({
     autoScrolling.current = false;
     const pending = onLoadOlder();
     if (!pending) return;
-    return Promise.resolve(pending).catch((error) => {
+    return Promise.resolve(pending).catch(() => {
       const element = scrollRef.current;
       if (wasFollowing && element && transcriptIsNearEnd(element)) {
         following.current = true;
         setAtEnd(true);
       }
-      throw error;
     });
   }, [onLoadOlder, scrollRef]);
 
@@ -5922,6 +5934,11 @@ const Transcript = memo(function Transcript({
         }}
         className="rk-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7 md:py-6"
       >
+        {olderFailed ? (
+          <p role="alert" className="self-center text-[13px] text-destructive">
+            <Trans>Could not load earlier messages</Trans>
+          </p>
+        ) : null}
         {olderCursor != null ? (
           <button
             type="button"
