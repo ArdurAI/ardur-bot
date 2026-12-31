@@ -3,6 +3,7 @@ import {
   emailAllowed,
   isMessagingEmail,
   parseAllowlist,
+  reachableByOthers,
   signupPolicyFromEnv,
 } from "@ardurbot/core";
 import { bootstrapUserSpace, type PrismaClient } from "@ardurbot/db";
@@ -46,6 +47,13 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     secret: env.secret,
     baseURL: env.baseURL,
     trustedOrigins: buildTrustedOrigins(env),
+    // The library limits quick tries only in production mode. A server other people can reach
+    // needs the limit in any mode.
+    rateLimit: {
+      enabled: reachableByOthers(env.webOrigin, env.baseURL) || undefined,
+      // It asks for the password too. Sign-in and password changes have the same limit already.
+      customRules: { "/delete-user": { window: 10, max: 3 } },
+    },
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true,

@@ -16,6 +16,8 @@ vi.mock("@ardurbot/db", () => ({
   bootstrapUserSpace: vi.fn(async () => ({ spaceId: "space-1" })),
 }));
 
+let visitors = 0;
+
 function fixture({
   allowlist = "",
   delivery = true,
@@ -75,13 +77,16 @@ function fixture({
         }
       : undefined,
   });
-  const request = (path: string, body?: unknown, token?: string) =>
+  visitors += 1;
+  const ownAddress = `203.0.113.${visitors}`;
+  const request = (path: string, body?: unknown, token?: string, address = ownAddress) =>
     auth.handler(
       new Request(`${baseURL}/api/auth${path}`, {
         method: body ? "POST" : "GET",
         headers: {
           "content-type": "application/json",
           origin: requestOrigin ?? webOrigin,
+          "x-forwarded-for": address,
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -249,5 +254,42 @@ describe("identity trust through auth endpoints", () => {
     expect(await (await f.request("/get-session", undefined, token)).json()).toBeNull();
     expect((await f.request("/update-user", { name: "Changed" }, token)).status).toBe(401);
     expect(f.messages).toHaveLength(0);
+  });
+});
+
+describe("quick tries with a wrong password", () => {
+  const tries = async (webOrigin: string) => {
+    const f = fixture({ baseURL: webOrigin, webOrigin });
+    const wrong = { email: "nobody@example.test", password: "not-this-one" };
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i += 1) statuses.push((await f.request("/sign-in/email", wrong)).status);
+    const other = await f.request("/sign-in/email", wrong, undefined, "198.51.100.7");
+    return { statuses, other: other.status };
+  };
+
+  it("stops them on a server other people can reach, for that visitor only", async () => {
+    expect(await tries("https://bot.example.test")).toEqual({
+      statuses: [401, 401, 401, 429],
+      other: 401,
+    });
+  });
+
+  it("stops them when only one of the two addresses is public", async () => {
+    const f = fixture({ baseURL: "https://api.example.test", webOrigin: "http://127.0.0.1:5173" });
+    const wrong = { email: "nobody@example.test", password: "not-this-one" };
+    for (let i = 0; i < 3; i += 1) await f.request("/sign-in/email", wrong);
+    expect((await f.request("/sign-in/email", wrong)).status).toBe(429);
+  });
+
+  it("stops them when the account is to be deleted", async () => {
+    const f = fixture({ delivery: false });
+    const { token } = (await (await f.signup()).json()) as { token: string };
+    const remove = () => f.request("/delete-user", { password: "not-this-one" }, token);
+    for (let i = 0; i < 3; i += 1) expect((await remove()).status).toBe(400);
+    expect((await remove()).status).toBe(429);
+  });
+
+  it("does not stop them on a computer's own address outside production mode", async () => {
+    expect((await tries("http://127.0.0.1:5173")).statuses).toEqual([401, 401, 401, 401]);
   });
 });
