@@ -7,6 +7,7 @@ import type * as NativeModule from "./native";
 
 const rpcMocks = vi.hoisted(() => ({
   integrationsList: vi.fn(),
+  servers: vi.fn(),
 }));
 
 const bridgeMocks = vi.hoisted(() => ({
@@ -71,8 +72,14 @@ vi.mock("../../lib/rpc", () => ({
     integrations: {
       list: rpcMocks.integrationsList,
     },
+    mcp: { servers: { list: rpcMocks.servers } },
+    bots: { list: async () => [] },
   },
   selectedSpaceId: () => "test-space",
+}));
+
+vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
+  McpToolReview: ({ server }: { server: { name: string } }) => <p>Reviewing {server.name}</p>,
 }));
 
 vi.mock("./native", async (original) => ({
@@ -393,6 +400,36 @@ describe("ExtensionsPage", () => {
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(reason);
     expect(container.textContent).not.toContain("No items found.");
+  });
+
+  it("shows the tools of an extension right after the install, and keeps the install when that fails", async () => {
+    const button = (name: string) =>
+      [...container.querySelectorAll("button")].find((item) => item.textContent === name)!;
+    const preview = { id: "preview", name: "Tea timer", fields: [], tools: [], runtimes: {} };
+    const bridge = bridgeMocks.bridge.customization;
+    bridge.prepareDrop = vi.fn();
+    bridge.prepare = vi.fn().mockResolvedValue(preview);
+    bridge.install = vi.fn().mockResolvedValue({ id: "tea" });
+    rpcMocks.servers.mockResolvedValue([
+      { id: "1", name: "Other", managedBy: "plugin", managedId: "tea" },
+      { id: "2", name: "Tea timer", managedBy: "extension", managedId: "tea" },
+    ]);
+    const install = async () => {
+      await act(async () => button("Drag .MCPB or .DXT files here to install").click());
+      await act(async () => button("Install").click());
+    };
+    await act(async () => root.render(<ExtensionsPage />));
+    await install();
+    expect(bridge.install).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Reviewing Tea timer");
+
+    await act(async () => root.render(<ExtensionsPage key="again" />));
+    rpcMocks.servers.mockRejectedValue(new TypeError("Failed to fetch"));
+    await install();
+    // The install dialog closes, so nobody installs the same extension twice.
+    expect(button("Install")).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(bridge.install).toHaveBeenCalledTimes(2);
   });
 
   it("offers to start over only for settings this computer cannot open, and asks first", async () => {
