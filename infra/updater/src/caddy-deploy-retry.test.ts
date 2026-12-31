@@ -16,7 +16,18 @@ describe.each(caddyfiles)("%s deployment retry", (filename) => {
 
   it("applies the retry policy to every API and web upstream", () => {
     // Health, API, device dispatch, and RPC all use the API upstream.
-    expect(config.match(/reverse_proxy api:3100 \{\s*import deploy_retry\s*\}/g)).toHaveLength(4);
-    expect(config.match(/reverse_proxy web:5173 \{\s*import deploy_retry\s*\}/g)).toHaveLength(1);
+    expect(config.match(/reverse_proxy api:3100 \{\s*import deploy_retry\s[^}]*\}/g)).toHaveLength(
+      4,
+    );
+    expect(config.match(/reverse_proxy web:5173 \{\s*import deploy_retry\s[^}]*\}/g)).toHaveLength(
+      1,
+    );
   });
+});
+
+it("passes on the visitor's address when Cloudflare opens the connection", () => {
+  const config = readFileSync(path.join(composeDir, "Caddyfile.cloudflare.example"), "utf8");
+  expect(config).toContain("header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}");
+  expect(config.match(/import cloudflare_only/g)).toHaveLength(2);
+  expect(config.match(/import visitor_address/g)).toHaveLength(5);
 });

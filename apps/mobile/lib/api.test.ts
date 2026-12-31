@@ -353,7 +353,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = signIn("ada@example.com", "correct horse");
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
 
     await rejection;
@@ -377,7 +377,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = rpc("computer/status", { botId: "bot" });
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
     await rejection;
   });
@@ -392,7 +392,7 @@ describe("mobile API authentication", () => {
     );
 
     const pending = rpc("computer/status", { botId: "bot" });
-    const rejection = expect(pending).rejects.toThrow("Request timed out");
+    const rejection = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(8_000);
     await rejection;
     expect(cancel).toHaveBeenCalledOnce();

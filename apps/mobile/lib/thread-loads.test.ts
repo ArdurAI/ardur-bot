@@ -184,6 +184,18 @@ it("ignores a late load failure from the previous bot", async () => {
   expect(node.textContent).not.toContain("Previous bot failed");
 });
 
+it("says that the chat could not load, and stops saying so once it is there", async () => {
+  get.mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValue(running);
+  await render();
+  expect(node.textContent).toContain("Could not load this chat.");
+  expect(node.textContent).not.toContain("Network request failed");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(threadRefreshDelayMs(undefined));
+  });
+  expect(stop()).toBeDefined();
+  expect(node.textContent).not.toContain("Could not load this chat.");
+});
+
 it("does not replace a newer snapshot with a slow initial load of the same bot", async () => {
   const first = deferredSnapshot();
   get.mockReturnValueOnce(first.promise).mockResolvedValueOnce(stopped);

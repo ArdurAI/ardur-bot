@@ -6,8 +6,10 @@ import {
   DEVICE_HOME_KEY,
   dispatchReceiptLabel,
   HOME_CHANGED,
+  HOME_UNREACHABLE,
   WAITING_FOR_HOME,
 } from "./dispatch-client";
+import { resetI18nForTests } from "./i18n";
 
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-secure-store", () => ({}));
@@ -218,6 +220,33 @@ describe("mobile Dispatch", () => {
     f.changed();
     await expect(f.client.request("tasks")).rejects.toThrow(HOME_CHANGED);
     expect(f.native.sign).not.toHaveBeenCalled();
+  });
+  it("says so when the connection breaks in the middle of a request", async () => {
+    const f = fixture();
+    vi.mocked(f.native.sign).mockImplementation(async () => {
+      f.offline(true);
+      return "signature";
+    });
+    await expect(f.client.request("tasks")).rejects.toThrow(HOME_UNREACHABLE);
+    expect(f.status).toHaveBeenLastCalledWith(HOME_UNREACHABLE);
+    // It goes away once the home answers again.
+    vi.mocked(f.native.sign).mockResolvedValue("signature");
+    f.offline(false);
+    await f.client.request("tasks");
+    expect(f.status).toHaveBeenLastCalledWith(null);
+  });
+  it("speaks the app's language when the home does not answer", async () => {
+    resetI18nForTests("ru");
+    try {
+      const f = fixture();
+      f.offline(true);
+      const text = "Домашний компьютер недоступен. Проверьте, что Ardur запущен.";
+      await expect(f.client.request("tasks")).rejects.toThrow(text);
+      // The banner translates it itself, also after a change of the language.
+      expect(f.status).toHaveBeenLastCalledWith(HOME_UNREACHABLE);
+    } finally {
+      resetI18nForTests();
+    }
   });
   it("requires a fresh home signature and uses the protected key only for presence", async () => {
     const f = fixture();
