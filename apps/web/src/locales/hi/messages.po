@@ -3292,10 +3292,6 @@ msgstr "हटाया नहीं जा सका"
 msgid "Could not remove connector"
 msgstr "कनेक्टर हटाया नहीं जा सका"
 
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "समूह हटाया नहीं जा सका"
-
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
 msgstr "नियम हटाया नहीं जा सका"
@@ -3916,7 +3912,6 @@ msgstr "डिलीट किया गया"
 msgid "Deleted"
 msgstr "हटाया गया"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "डिलीट किया जा रहा है…"

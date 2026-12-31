@@ -232,6 +232,12 @@ vi.mock("../lib/rpc", () => {
           ],
         };
       },
+      groups: {
+        remove: async (input: { groupId: string }) => {
+          state.calls.push("groups.remove");
+          state.groups = state.groups.filter((group) => group.id !== input.groupId);
+        },
+      },
       bots: {
         reorder: async () => chatListCall("bots.reorder"),
         duplicate: async () => {
@@ -1865,6 +1871,30 @@ it("retargets group settings when selecting a bot", async () => {
   await until(() => pane()?.getAttribute("data-panel") === "group-settings");
   expect(pane()?.textContent).toContain("Group settings");
   expect(pane()?.querySelector('input[value="Review group"]')).not.toBeNull();
+});
+
+it("asks before it deletes a group from its settings", async () => {
+  addGroupConversation();
+  await renderShell("/app/g/group-1");
+  click(host.querySelector('[data-testid="bot-settings-trigger"]'));
+  await until(() => pane()?.getAttribute("data-panel") === "group-settings");
+  const button = (root: ParentNode | null | undefined, label: string) =>
+    [...(root?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label) ??
+    null;
+  const dialog = () => document.querySelector('[role="alertdialog"]');
+  click(button(pane(), "Delete group"));
+  await until(() => dialog() !== null);
+  expect(dialog()?.textContent).toContain("Review group");
+  click(button(dialog(), "Cancel"));
+  await until(() => dialog() === null);
+  expect(state.calls).not.toContain("groups.remove");
+
+  click(button(pane(), "Delete group"));
+  await until(() => dialog() !== null);
+  click(button(dialog(), "Delete"));
+  await until(() => state.calls.includes("groups.remove"));
+  await until(() => dialog() === null && !groupRow());
+  expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
 });
 
 it("keeps the full bot name while the long model label truncates first", async () => {

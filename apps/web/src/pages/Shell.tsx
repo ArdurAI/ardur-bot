@@ -4637,14 +4637,7 @@ export function ShellPage({
                       () => undefined,
                     );
                   }}
-                  onRemove={async () => {
-                    await rpc.groups.remove({ groupId: activeGroup.id });
-                    const remainingGroups = groups.filter((group) => group.id !== activeGroup.id);
-                    setGroups(remainingGroups);
-                    setPanel(null);
-                    navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
-                    await refreshBots().catch(() => undefined);
-                  }}
+                  onRemove={() => setDeleteGroupTarget(activeGroup)}
                 />
               ) : null}
               {panel === "create" ? (
@@ -5066,9 +5059,13 @@ export function ShellPage({
               onCancel={() => setDeleteGroupTarget(null)}
               onConfirm={async () => {
                 await rpc.groups.remove({ groupId: deleteGroupTarget.id });
+                const remainingGroups = groups.filter((group) => group.id !== deleteGroupTarget.id);
+                setGroups(remainingGroups);
                 setDeleteGroupTarget(null);
                 setPanel(null);
-                await refreshBots(true);
+                if (activeGroup?.id === deleteGroupTarget.id)
+                  navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
+                await refreshBots(true).catch(() => undefined);
               }}
             />
           </Suspense>

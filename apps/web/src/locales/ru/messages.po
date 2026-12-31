@@ -3292,10 +3292,6 @@ msgstr "Не удалось удалить"
 msgid "Could not remove connector"
 msgstr "Не удалось удалить коннектор"
 
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "Не удалось удалить группу"
-
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
 msgstr "Не удалось удалить правило"
@@ -3916,7 +3912,6 @@ msgstr "удалено"
 msgid "Deleted"
 msgstr "Удалён"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "Удаление…"

@@ -3292,10 +3292,6 @@ msgstr "无法移除"
 msgid "Could not remove connector"
 msgstr "无法移除连接器"
 
-#: src/pages/GroupPanel.tsx
-msgid "Could not remove group"
-msgstr "无法移除群组"
-
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Could not remove rule"
 msgstr "无法移除规则"
@@ -3916,7 +3912,6 @@ msgstr "已删除"
 msgid "Deleted"
 msgstr "已删除"
 
-#: src/pages/GroupPanel.tsx
 #: src/pages/shell/dialogs.tsx
 msgid "Deleting…"
 msgstr "正在删除…"
