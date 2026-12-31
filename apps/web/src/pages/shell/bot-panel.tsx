@@ -539,6 +539,8 @@ export function BotSettings({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const saveQueueRef = useRef(Promise.resolve());
+  /** The name of a save that is still on its way, which the server has as soon as it is done. */
+  const sentName = useRef<string | undefined>(undefined);
   const executeSaveRef = useRef<(what: "profile" | "all", overrides?: Profile) => Promise<void>>(
     async () => undefined,
   );
@@ -659,6 +661,7 @@ export function BotSettings({
       // "Save" stays enabled meanwhile: pressing it is what leaves the field.
       try {
         setError(null);
+        sentName.current = patch.name;
         const saved = savedBot(await onSave(patch));
         followProfile(saved);
         setSeededBot((prev) => ({
@@ -672,6 +675,8 @@ export function BotSettings({
         }));
       } catch (err) {
         setError(errorMessage(err, t`Could not save`));
+      } finally {
+        sentName.current = undefined;
       }
       return;
     }
@@ -679,6 +684,7 @@ export function BotSettings({
     try {
       setSaving(true);
       setError(null);
+      sentName.current = patch.name;
       const saved = savedBot(
         await onSave({
           ...patch,
@@ -712,6 +718,7 @@ export function BotSettings({
     } catch (err) {
       setError(hermesContextMessage(errorMessage(err, t`Could not save`)));
     } finally {
+      sentName.current = undefined;
       setSaving(false);
     }
   }
@@ -723,7 +730,7 @@ export function BotSettings({
    */
   function leaveProfile() {
     // A bot needs a name, so an empty field shows the saved one again.
-    setName(name.trim() || seededBot.name);
+    setName(name.trim() || sentName.current || seededBot.name);
     setTitle(title.trim());
     setDescription(description.trim());
     void enqueueSave("profile");

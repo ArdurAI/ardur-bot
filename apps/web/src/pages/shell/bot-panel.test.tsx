@@ -2410,6 +2410,26 @@ describe("what is not saved yet", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it("shows the new name again when the field is emptied while the rename is on its way", async () => {
+    let answer!: () => void;
+    onSave.mockImplementation((async (patch: Partial<Bot>) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return { ...bot, name: "Tea", ...patch, modelPinRevision: 0 };
+    }) as never);
+    await act(async () => root.render(settings()));
+    await rename("Tea");
+    await rename("");
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    expect(name.value).toBe("Tea");
+    await act(async () => answer());
+    await act(async () => answer());
+    expect(name.value).toBe("Tea");
+    for (const [patch] of onSave.mock.calls as unknown as Array<[Partial<Bot>]>)
+      expect(patch.name).toBe("Tea");
+  });
+
   it("takes the message away when the name is changed back", async () => {
     await act(async () => root.render(settings()));
     onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
