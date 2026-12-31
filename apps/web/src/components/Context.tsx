@@ -182,7 +182,8 @@ export function BotContext({
   const [metrics, setMetrics] = useState<Awaited<ReturnType<typeof rpc.metrics.context>> | null>(
     null,
   );
-  const [concurrentRuns, setConcurrentRuns] = useState(3);
+  const [runs, setRuns] = useState<{ value: number; saved: number } | null>(null);
+  const [runsFailed, setRunsFailed] = useState(false);
   const [reviewId, setReviewId] = useState<string>();
   const [error, setError] = useState(false);
   const [period, setPeriod] = useState<"today" | "sevenDays">("today");
@@ -204,7 +205,7 @@ export function BotContext({
         setBriefs(briefs);
         setIntegrations(available);
         setMetrics(metrics);
-        setConcurrentRuns(settings.concurrentRuns);
+        setRuns({ value: settings.concurrentRuns, saved: settings.concurrentRuns });
       })
       .catch(() => {
         if (active) setError(true);
@@ -213,6 +214,21 @@ export function BotContext({
       active = false;
     };
   }, [botId, groupId, open, version]);
+  async function saveRuns() {
+    if (!runs || runs.value === runs.saved) return;
+    setRunsFailed(false);
+    const { value } = runs;
+    if (!Number.isInteger(value) || value < 1 || value > 16) {
+      setRuns({ value: runs.saved, saved: runs.saved });
+      return;
+    }
+    try {
+      await rpc.bots.update({ botId, concurrentRuns: value });
+      setRuns((current) => current && { ...current, saved: value });
+    } catch {
+      setRunsFailed(true);
+    }
+  }
   return (
     <details
       className="mt-5 border-t border-border pt-4"
@@ -279,7 +295,7 @@ export function BotContext({
         <ContextMetrics
           value={metrics?.[period].find((row) => row.groupId === (groupId ?? null))}
         />
-        {showSettings ? (
+        {showSettings && runs ? (
           <label htmlFor={inputId} className="block text-sm">
             <Trans>Concurrent runs</Trans>
             <Input
@@ -288,13 +304,15 @@ export function BotContext({
               type="number"
               min={1}
               max={16}
-              value={concurrentRuns}
-              onChange={(event) => setConcurrentRuns(Number(event.target.value))}
-              onBlur={() => {
-                if (Number.isInteger(concurrentRuns) && concurrentRuns >= 1 && concurrentRuns <= 16)
-                  void rpc.bots.update({ botId, concurrentRuns }).catch(() => setError(true));
-              }}
+              value={runs.value}
+              onChange={(event) => setRuns({ ...runs, value: Number(event.target.value) })}
+              onBlur={() => void saveRuns()}
             />
+            {runsFailed ? (
+              <span role="alert" className="mt-1 block text-destructive">
+                <Trans>Could not save changes</Trans>
+              </span>
+            ) : null}
           </label>
         ) : null}
         {briefs.map((brief) => (

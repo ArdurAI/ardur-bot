@@ -460,37 +460,31 @@ export function BotSettings({
   const [seededBot, setSeededBot] = useState(bot);
   const [draftPinRevision, setDraftPinRevision] = useState(bot.modelPinRevision ?? 0);
 
+  const runtimeMatches = (saved: Bot) =>
+    runtimeKind === (saved.runtimeKind ?? "pi") &&
+    JSON.stringify(runtimeConfig) === JSON.stringify(saved.runtimeConfig ?? null) &&
+    runtimeExperimental === (saved.runtimeExperimental ?? false) &&
+    modelKey ===
+      (saved.modelProvider && saved.modelId
+        ? modelOptionKey(saved.modelProvider, saved.modelId, saved.modelCredentialId)
+        : "") &&
+    thinkingLevel === (saved.thinkingLevel ?? "");
+  const draftMatches = (saved: Bot) =>
+    runtimeMatches(saved) && title === (saved.title ?? "") && name === (saved.name ?? "");
+  /** Choices that wait for Save. The other fields save themselves. */
+  const unsaved = ![bot, seededBot].some(
+    (saved) =>
+      runtimeMatches(saved) &&
+      computerMode === saved.computerMode &&
+      (memoryScope ?? null) === (saved.memoryScope ?? null) &&
+      autoSpeak === saved.autoSpeak &&
+      voiceId === (saved.voiceId ?? ""),
+  );
+
   useEffect(() => {
     const currentRev = bot.modelPinRevision ?? 0;
     if (currentRev > draftPinRevision) {
-      const isClean =
-        runtimeKind === (seededBot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(seededBot.runtimeConfig ?? null) &&
-        runtimeExperimental === (seededBot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (seededBot.modelProvider && seededBot.modelId
-            ? modelOptionKey(
-                seededBot.modelProvider,
-                seededBot.modelId,
-                seededBot.modelCredentialId,
-              )
-            : "") &&
-        thinkingLevel === (seededBot.thinkingLevel ?? "") &&
-        title === (seededBot.title ?? "") &&
-        name === (seededBot.name ?? "");
-      const draftMatchesIncoming =
-        runtimeKind === (bot.runtimeKind ?? "pi") &&
-        JSON.stringify(runtimeConfig) === JSON.stringify(bot.runtimeConfig ?? null) &&
-        runtimeExperimental === (bot.runtimeExperimental ?? false) &&
-        modelKey ===
-          (bot.modelProvider && bot.modelId
-            ? modelOptionKey(bot.modelProvider, bot.modelId, bot.modelCredentialId)
-            : "") &&
-        thinkingLevel === (bot.thinkingLevel ?? "") &&
-        title === (bot.title ?? "") &&
-        name === (bot.name ?? "");
-
-      if (isClean || draftMatchesIncoming) {
+      if (draftMatches(seededBot) || draftMatches(bot)) {
         setRuntimeKind(bot.runtimeKind ?? "pi");
         setRuntimeConfig(bot.runtimeConfig ?? null);
         setRuntimeExperimental(bot.runtimeExperimental ?? false);
@@ -524,6 +518,8 @@ export function BotSettings({
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A save that came while the model was being checked, or that the check did not allow. */
+  const [held, setHeld] = useState<"checking" | "refused" | null>(null);
   const saveQueueRef = useRef(Promise.resolve());
   const executeSaveRef = useRef<
     (patchOverrides?: {
@@ -608,7 +604,11 @@ export function BotSettings({
     color?: string;
     notifyOnFinish?: boolean;
   }) {
-    if (activeValidationError || canRun.pending) return;
+    if (activeValidationError || canRun.pending) {
+      setHeld(canRun.pending ? "checking" : "refused");
+      return;
+    }
+    setHeld(null);
     const selected = modelKey ? parseModelOptionKey(modelKey) : null;
     const nextName = (patchOverrides?.name !== undefined ? patchOverrides.name : name).trim();
     const nextTitle = (patchOverrides?.title !== undefined ? patchOverrides.title : title).trim();
@@ -691,6 +691,10 @@ export function BotSettings({
       .then(() => executeSaveRef.current(patchOverrides));
     return saveQueueRef.current;
   }
+  useEffect(() => {
+    if (held !== "checking" || canRun.pending) return;
+    void enqueueSave();
+  }, [held, canRun.pending]);
 
   return (
     <div data-testid="bot-settings" className="@container">
@@ -1019,17 +1023,24 @@ export function BotSettings({
           </SettingsGroup>
         </div>
       </details>
-      {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {needsConnection ? (
-        <p className="mt-2 text-[12px] text-muted-foreground">
-          <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
-        </p>
-      ) : null}
-      <div className="mt-5 flex flex-col items-start gap-3">
+      {/* The panel is long: what is not saved yet, and why, stays in view. */}
+      <div
+        className={`flex flex-col items-start gap-3 ${
+          unsaved || error || held
+            ? "sticky -bottom-[17px] z-10 -mx-5 border-t border-border bg-background px-5 py-3"
+            : "mt-5"
+        }`}
+      >
+        {error ? (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {needsConnection ? (
+          <p className="text-[12px] text-muted-foreground">
+            <Trans>This bot's connection needs to be chosen. Pick the connection to use.</Trans>
+          </p>
+        ) : null}
         {canRun.error ? (
           <Button variant="ghost" size="sm" onClick={canRun.recheck}>
             <Trans>Check again</Trans>
@@ -1054,7 +1065,17 @@ export function BotSettings({
         >
           <Trans>Save</Trans>
         </Button>
-        <Button variant="ghost" size="sm" className="-ms-2.5" onClick={() => void onExport()}>
+      </div>
+      <div className="mt-3 flex flex-col items-start gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2.5"
+          onClick={() => {
+            setError(null);
+            onExport().catch(() => setError(t`Could not export data. Try again.`));
+          }}
+        >
           <Trans>Export</Trans>
         </Button>
         <Button

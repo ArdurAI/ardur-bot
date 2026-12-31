@@ -4681,7 +4681,8 @@ export function ShellPage({
                         });
                       }
                       const updated = await rpc.bots.update({ botId: active.id, ...patch });
-                      await refreshBots();
+                      // It is saved, also when the list cannot be read again.
+                      await refreshBots().catch(() => undefined);
                       return updated;
                     }}
                     onExport={async () => {
