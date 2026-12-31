@@ -260,6 +260,7 @@ services:
       NODE_ENV: production
       API_PROXY_TARGET: http://api:3100
       ARDURBOT_HOST: ${ARDURBOT_HOST:-localhost}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5173}
       # Set only by the packaged desktop app. Its authenticated probe prevents a
       # source dev server on the same host port from impersonating this stack.
       ARDURBOT_DESKTOP_STACK_TOKEN: ${ARDURBOT_DESKTOP_STACK_TOKEN:-}

@@ -24,6 +24,7 @@ import {
   safeProxyHeaders,
   watchScreenAuthorization,
 } from "./src/screen-proxy.js";
+import { ownHosts, PAGE_HEADERS } from "./src/server-address.js";
 
 const webPort = Number(process.env.WEB_PORT ?? 5173);
 
@@ -342,9 +343,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
-      host: "0.0.0.0",
+      // The Compose files pass 0.0.0.0. Started by hand, it is for this computer only.
+      host: "127.0.0.1",
       port: Number(process.env.WEB_PORT ?? 5173),
-      allowedHosts: [previewHost],
+      allowedHosts: ownHosts(previewHost, process.env.WEB_ORIGIN ?? rootEnv.WEB_ORIGIN),
+      headers: PAGE_HEADERS,
       proxy: {
         "/api": { target: api, changeOrigin: true, ws: true },
         "/rpc": { target: api, changeOrigin: true },
