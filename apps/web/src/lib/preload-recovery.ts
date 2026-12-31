@@ -19,18 +19,17 @@ type PreloadRecoveryWindow = Pick<
 >;
 
 async function serverAnswers(): Promise<boolean> {
-  try {
-    const answer = await fetch("/", {
-      method: "HEAD",
-      cache: "no-store",
-      redirect: "manual",
-      signal: AbortSignal.timeout(SERVER_ANSWER_TIMEOUT_MS),
-    });
-    noteServer(answer.status < 500);
-  } catch {
-    noteServer(false);
-  }
-  return !serverLost();
+  const answered = await fetch("/", {
+    method: "HEAD",
+    cache: "no-store",
+    redirect: "manual",
+    signal: AbortSignal.timeout(SERVER_ANSWER_TIMEOUT_MS),
+  }).then(
+    (answer) => answer.status < 500,
+    () => false,
+  );
+  noteServer(answered);
+  return answered;
 }
 
 /** What a reload would lose. The part of the app that holds it says whether there is any. */
