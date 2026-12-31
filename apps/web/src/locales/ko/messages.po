@@ -3304,6 +3304,7 @@ msgstr ""
 msgid "Could not refresh tasks"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
@@ -3349,7 +3350,6 @@ msgstr ""
 msgid "Could not review result. Try again."
 msgstr "결과를 검토하지 못했습니다. 다시 시도하세요."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
 msgstr "연결을 해제하지 못했습니다."

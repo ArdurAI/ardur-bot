@@ -3304,6 +3304,7 @@ msgstr "Could not read this memory bundle. Choose a valid export."
 msgid "Could not refresh tasks"
 msgstr "Could not refresh tasks"
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Could not remove"
@@ -3349,7 +3350,6 @@ msgstr "Could not restore this revision. Reload and try again."
 msgid "Could not review result. Try again."
 msgstr "Could not review result. Try again."
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
 msgstr "Could not revoke connection"

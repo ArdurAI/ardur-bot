@@ -1,6 +1,7 @@
 import type { Connection } from "@ardurbot/contracts";
 import { Button, Input } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import { useEffect, useId, useRef, useState } from "react";
 import { errorMessage } from "../../../lib/orpc-action-message";
 import { rpc } from "../../../lib/rpc";
@@ -19,10 +20,11 @@ export function OtherIntegrations() {
   async function load() {
     const mine = ++reads.current;
     try {
-      const rows = await rpc.connections.list();
+      const rows = (await rpc.connections.list()).filter((row) => row.status !== "revoked");
       if (mine !== reads.current) return;
-      setAccounts(rows.filter((row) => row.status !== "revoked"));
+      setAccounts(rows);
       setUnread(false);
+      return rows;
     } catch {
       if (mine === reads.current) setUnread(true);
     }
@@ -35,22 +37,30 @@ export function OtherIntegrations() {
   }, []);
 
   /** One after the other: leaving a changed name by pressing "Delete" starts both. */
-  function run(action: () => Promise<unknown>, fallback: string) {
+  function run(
+    action: () => Promise<unknown>,
+    fallback: string,
+    arrived: (rows: Connection[]) => boolean,
+  ) {
     last.current = last.current.then(async () => {
       setError(null);
+      let lost: unknown;
       try {
         await action();
       } catch (caught) {
-        setError(errorMessage(caught, fallback));
+        if (caught instanceof ORPCError) setError(errorMessage(caught, fallback));
+        else lost = caught;
       }
-      // Also after a failure: the change may have arrived although its answer did not.
-      await load();
+      const rows = await load();
+      // Without an answer only the list can tell whether the change arrived.
+      if (lost && !(rows && arrived(rows))) setError(errorMessage(lost, fallback));
+      window.dispatchEvent(new Event("connections:changed"));
     });
     return last.current;
   }
-  async function press(action: () => Promise<unknown>, fallback: string) {
+  async function press(...change: Parameters<typeof run>) {
     setBusy(true);
-    await run(action, fallback);
+    await run(...change);
     setBusy(false);
   }
 
@@ -69,23 +79,36 @@ export function OtherIntegrations() {
                 void press(
                   () => rpc.connections.complete({ connectionId: row.id }),
                   t`Could not connect`,
+                  (rows) => rows.some(({ id, status }) => id === row.id && status === "connected"),
                 )
               }
               onRemove={() =>
-                void press(async () => {
-                  await rpc.connections.revoke({ connectionId: row.id });
-                  setAccounts((rows) => rows?.filter((entry) => entry.id !== row.id));
-                }, t`Could not revoke connection`)
+                void press(
+                  async () => {
+                    await rpc.connections.revoke({ connectionId: row.id });
+                    setAccounts((rows) => rows?.filter((entry) => entry.id !== row.id));
+                  },
+                  t`Could not remove`,
+                  (rows) => !rows.some(({ id }) => id === row.id),
+                )
               }
               onRename={(displayName) =>
-                void run(async () => {
-                  const saved = await rpc.connections.rename({ connectionId: row.id, displayName });
-                  setAccounts((rows) =>
-                    rows?.map((entry) =>
-                      entry.id === row.id ? { ...entry, displayName: saved.displayName } : entry,
-                    ),
-                  );
-                }, t`Could not rename connection`)
+                void run(
+                  async () => {
+                    const saved = await rpc.connections.rename({
+                      connectionId: row.id,
+                      displayName,
+                    });
+                    setAccounts((rows) =>
+                      rows?.map((entry) =>
+                        entry.id === row.id ? { ...entry, displayName: saved.displayName } : entry,
+                      ),
+                    );
+                  },
+                  t`Could not rename connection`,
+                  (rows) =>
+                    rows.some((entry) => entry.id === row.id && entry.displayName === displayName),
+                )
               }
             />
           ))}
@@ -127,8 +150,9 @@ function Account({
   }, [row.displayName]);
   function save() {
     const next = name.trim();
-    if (!next) setName(row.displayName);
-    else if (next !== row.displayName) {
+    // A name on its way counts as the saved one, so going back to the old name is sent too.
+    if (!next) setName(sent.current);
+    else if (next !== row.displayName || next !== sent.current) {
       sent.current = next;
       onRename(next);
     }

@@ -2436,6 +2436,12 @@ export function ShellPage({
   );
   const botsForMentionsRef = useRef(bots);
   botsForMentionsRef.current = bots;
+  const [connectionChanges, setConnectionChanges] = useState(0);
+  useEffect(() => {
+    const changed = () => setConnectionChanges((count) => count + 1);
+    window.addEventListener("connections:changed", changed);
+    return () => window.removeEventListener("connections:changed", changed);
+  }, []);
 
   useEffect(() => {
     const bots = botsForMentionsRef.current;
@@ -2500,7 +2506,7 @@ export function ShellPage({
     return () => {
       cancelled = true;
     };
-  }, [initialBotsLoaded, mentionBotsKey]);
+  }, [initialBotsLoaded, mentionBotsKey, connectionChanges]);
 
   useLayoutEffect(() => {
     if (initialBotsLoaded) {

@@ -3304,6 +3304,7 @@ msgstr ""
 msgid "Could not refresh tasks"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "无法移除"
@@ -3349,7 +3350,6 @@ msgstr ""
 msgid "Could not review result. Try again."
 msgstr "无法审核结果，请重试。"
 
-#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
 msgstr "无法撤销连接"

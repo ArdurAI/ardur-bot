@@ -207,3 +207,64 @@ it("does not lose a press on Delete that leaves a changed name", async () => {
   await act(async () => answer({ ...gmail, displayName: "Home mail" }));
   expect(api.revoke).toHaveBeenCalledWith({ connectionId: "gmail-1" });
 });
+
+it.each([
+  { typed: "Work mail", shown: "Work mail" },
+  { typed: "", shown: "Home mail" },
+])("follows the name on its way when the field is left with '$typed'", async ({ typed, shown }) => {
+  let answer = (_: Connection) => {};
+  api.rename.mockReturnValueOnce(new Promise<Connection>((resolve) => (answer = resolve)));
+  await open();
+  const input = accountName();
+  await act(async () => input.focus());
+  await type(input, "Home mail");
+  await act(async () => input.blur());
+  await act(async () => input.focus());
+  await type(input, typed);
+  api.rename.mockImplementation(async ({ displayName }) => ({ ...gmail, displayName }));
+  await act(async () => input.blur());
+  api.list.mockResolvedValue([{ ...gmail, displayName: shown }]);
+  await act(async () => answer({ ...gmail, displayName: "Home mail" }));
+  expect(input.value).toBe(shown);
+  expect(api.rename.mock.lastCall?.[0].displayName).toBe(shown);
+});
+
+it("tells the open chat that its list of apps changed", async () => {
+  const changed = vi.fn();
+  window.addEventListener("connections:changed", changed);
+  api.revoke.mockResolvedValue({ ok: true });
+  await open();
+  expect(changed).not.toHaveBeenCalled();
+  await press("Delete Work mail");
+  await press("Confirm delete Work mail");
+  expect(changed).toHaveBeenCalledTimes(1);
+  window.removeEventListener("connections:changed", changed);
+});
+
+it.each([
+  { arrived: true, said: undefined },
+  { arrived: false, said: "Could not remove" },
+])("looks at the list when the answer to a removal is lost, arrived: $arrived", async (lost) => {
+  api.revoke.mockImplementation(async () => {
+    if (lost.arrived) api.list.mockResolvedValue([]);
+    throw new TypeError("Failed to fetch");
+  });
+  await open();
+  await press("Delete Work mail");
+  await press("Confirm delete Work mail");
+  expect(alert()).toBe(lost.said);
+});
+
+it("does not report a rename as failed when only its answer was lost", async () => {
+  api.rename.mockImplementation(async () => {
+    api.list.mockResolvedValue([{ ...gmail, displayName: "Home mail" }]);
+    throw new TypeError("Failed to fetch");
+  });
+  await open();
+  const input = accountName();
+  await act(async () => input.focus());
+  await type(input, "Home mail");
+  await act(async () => input.blur());
+  expect(alert()).toBeUndefined();
+  expect(input.value).toBe("Home mail");
+});
