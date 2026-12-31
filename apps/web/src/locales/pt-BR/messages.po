@@ -597,6 +597,7 @@ msgstr "Padrão da conta"
 msgid "Account details are unavailable."
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Account label"
 msgstr ""
@@ -650,6 +651,7 @@ msgstr ""
 msgid "Activity"
 msgstr "Atividade"
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
@@ -782,6 +784,7 @@ msgstr ""
 msgid "Added. Review its tools in MCP settings."
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Adding…"
@@ -1749,6 +1752,7 @@ msgstr "cancelar resposta"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Cancel sign-in"
@@ -1882,6 +1886,7 @@ msgid "ChatGPT sign-ins only work inside Codex; add an OpenAI API key to use GPT
 msgstr "Os acessos do ChatGPT só funcionam dentro do Codex; adicione uma chave de API da OpenAI para usar modelos GPT com o Hermes."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Check"
 msgstr ""
 
@@ -1900,6 +1905,7 @@ msgstr "Verificação falhou"
 msgid "Check for updates"
 msgstr ""
 
+#: src/pages/RoutineEditor.tsx
 #: src/pages/Shell.tsx
 msgid "Check in."
 msgstr "Acompanhamento"
@@ -2422,6 +2428,7 @@ msgid "Confirm"
 msgstr "Confirmar"
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2429,6 +2436,8 @@ msgid "Confirm delete"
 msgstr "Confirmar exclusão"
 
 #. placeholder {0}: file.name
+#. placeholder {0}: row.displayName
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
 msgstr ""
@@ -2895,6 +2904,7 @@ msgid "Could not complete this action."
 msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not connect"
 msgstr "Não foi possível conectar"
@@ -3096,6 +3106,7 @@ msgstr ""
 
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Não foi possível carregar as integrações"
@@ -3308,6 +3319,7 @@ msgstr "Não foi possível remover."
 msgid "Could not remove this computer. Try again."
 msgstr "Não foi possível remover este computador. Tente novamente."
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not rename connection"
 msgstr ""
@@ -3336,6 +3348,7 @@ msgstr ""
 msgid "Could not review result. Try again."
 msgstr "Não foi possível revisar o resultado. Tente novamente."
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not revoke connection"
 msgstr "Não foi possível revogar a conexão"
@@ -3875,6 +3888,7 @@ msgid "Delegated"
 msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3888,6 +3902,7 @@ msgstr "Excluir"
 #. placeholder {0}: bot.name
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4721,6 +4736,7 @@ msgid "Finish signing in at <0>{0}</0>. The final page may not load; paste its U
 msgstr "Conclua o login em <0>{0}</0>. A página final não pode ser carregada; cole seu URL ou código aqui."
 
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 msgid "Finish signing in in your browser."
 msgstr ""
 
@@ -6452,6 +6468,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/dashboard/ConnectionsPanel.tsx
 msgid "Needs sign-in"
 msgstr ""
@@ -6551,6 +6568,7 @@ msgstr "Próxima tentativa às {time}"
 msgid "No agent connections yet."
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No apps match your search."
 msgstr "Nenhum aplicativo corresponde à sua pesquisa."
@@ -7202,6 +7220,10 @@ msgstr ""
 
 #: src/pages/import/LocalImportPage.tsx
 msgid "Other files"
+msgstr ""
+
+#: src/components/integrations/manage/OtherIntegrations.tsx
+msgid "Other integrations"
 msgstr ""
 
 #: src/pages/shell/computer-location-picker.tsx
@@ -8698,6 +8720,7 @@ msgid "Search"
 msgstr "Pesquisar"
 
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Search apps"
 msgstr "Pesquisar apps"
@@ -9010,6 +9033,7 @@ msgstr ""
 msgid "Show insights"
 msgstr ""
 
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Show more"
 msgstr "Mostrar mais"
@@ -10734,6 +10758,7 @@ msgstr "Aguardando aprovação"
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OtherIntegrations.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/shell/message-cards.tsx
 msgid "Waiting for sign-in in the other window."

@@ -1,5 +1,4 @@
 import type { MessageBlock } from "@ardurbot/contracts";
-import { abortableDelay } from "@ardurbot/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
@@ -7,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../components/ai/primitives";
 import { type ArtifactTarget, decodeArtifactBase64 } from "../../lib/artifact-open";
 import { chartViewport } from "../../lib/chart-viewport";
+import { connectApp } from "../../lib/connect-app";
 import { mcpOutcomeSentence, mcpSignIn } from "../../lib/mcp-sign-in";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -167,30 +167,19 @@ export function AppConnectCard({
     setBusy(true);
     setError(null);
     try {
-      const started = await rpc.connections.begin({
-        connectorId: block.connectorId,
-        provider: block.provider,
-        displayName: block.name,
-      });
-      if (started.authorizationUrl) {
-        window.open(started.authorizationUrl, "ardurbot-app-connect", "popup,width=560,height=720");
-      }
-      for (let i = 0; i < 60; i += 1) {
-        if (controller.signal.aborted) return;
-        const row = await rpc.connections
-          .complete({ connectionId: started.connectionId })
+      const outcome = await connectApp(
+        { connectorId: block.connectorId, provider: block.provider, displayName: block.name },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (outcome === "connected") {
+        setLocalStatus("connected");
+        await rpc.onboarding
+          .appConnected({ botId, provider: block.provider, connectorId: block.connectorId })
           .catch(() => undefined);
-        if (row?.status === "connected") {
-          if (controller.signal.aborted) return;
-          setLocalStatus("connected");
-          await rpc.onboarding
-            .appConnected({ botId, provider: block.provider, connectorId: block.connectorId })
-            .catch(() => undefined);
-          return;
-        }
-        await abortableDelay(2_000, controller.signal);
+        return;
       }
-      if (!controller.signal.aborted) setError(t`Authorization timed out. Please try again.`);
+      setError(t`Authorization timed out. Please try again.`);
     } catch (error) {
       if (!controller.signal.aborted) {
         setError(errorMessage(error, t`Could not authorize this app`));
