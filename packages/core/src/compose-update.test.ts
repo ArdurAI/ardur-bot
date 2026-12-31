@@ -5,6 +5,7 @@ import {
   chooseUpdateStrategy,
   commitImageTag,
   compareReleaseTags,
+  composeLogsArgv,
   composePsArgv,
   composePullArgv,
   composeUpArgv,
@@ -310,6 +311,8 @@ describe("compose argv construction", () => {
   it("defaults -p to the name pinned in the compose file", () => {
     expect(DEFAULT_COMPOSE_PROJECT_NAME).toBe("ardurbot-prod");
     expect(composePsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
+    expect(composeLogsArgv(target).args.slice(0, 3)).toEqual(["compose", "-p", "ardurbot-prod"]);
+    expect(composeLogsArgv(target).args.slice(-3)).toEqual(["api", "worker", "web"]);
   });
 
   it("refuses a project name that could be parsed as another flag or a second argument", () => {

@@ -8,6 +8,7 @@ import {
   type ComposeUpdateStep,
   chooseUpdateStrategy,
   commitImageTag,
+  composeLogsArgv,
   composeUpArgv,
   composeUpdatePlan,
   DEFAULT_UPDATE_REMOTE,
@@ -687,6 +688,7 @@ export function createUpdaterApp(
         }
         if (!(await runStep(record, step, composeEnv))) {
           const primaryError = record.error ?? `${step.label} failed.`;
+          if (step.id === "recreate") await logFailedServices(composeEnv);
           // The failed revision may have changed Compose or files it references. The old image
           // must be recreated from the old checkout, using the same configured Compose target.
           const checkoutRestored = await restoreCheckout();
@@ -749,6 +751,20 @@ export function createUpdaterApp(
       }
       record.finishedAt = new Date().toISOString();
     }
+  }
+
+  /** Recovery replaces the containers, and what they wrote goes with them. */
+  async function logFailedServices(env: Record<string, string>) {
+    if (!options.logger) return;
+    const logs = composeLogsArgv(composeTarget);
+    const result = await run(logs.command, logs.args, {
+      cwd: config.deployDir,
+      timeoutMs: 15_000,
+      env: { COMPOSE_PROJECT_NAME: config.projectName, ...env },
+    });
+    options.logger.error("what the services wrote before the update failed", {
+      "update.output": result.output,
+    });
   }
 
   async function runStep(

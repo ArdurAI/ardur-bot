@@ -237,6 +237,7 @@ describe("updater orchestration", () => {
       calls.push({ command, args, env: options.env });
       if (command === "git") return ok(`${targetCommit}\trefs/tags/v1.1.0\n`);
       if (args.includes("pull")) return ok("pulled");
+      if (args.includes("logs")) return ok(`api-1 | crashed after ${upCalls} start`);
       upCalls += 1;
       return upCalls === 1 ? failed("api did not become healthy") : ok("restored");
     };
@@ -254,6 +255,8 @@ describe("updater orchestration", () => {
     expect(record).toMatchObject({ ok: false, restart: "not-required" });
     // Settings sends the owner to this log, so the reason has to be in it.
     expect(JSON.stringify(logged)).toContain("api did not become healthy");
+    // Read before the recovery removes the container that wrote it.
+    expect(JSON.stringify(logged)).toContain("api-1 | crashed after 1 start");
     expect(record.steps.map((step) => step.id)).toEqual(["pull", "recreate", "recover"]);
     expect(record.restartAdvice).toMatch(/restored the previously running v1\.0\.0 image/);
     const composeUp = calls.filter(({ args }) => args.includes("up"));
