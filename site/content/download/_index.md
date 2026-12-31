@@ -33,7 +33,7 @@ anyway**. Managed computers may not allow this override.
 {{% /platform %}}
 {{% platform "Linux" %}}
 Download the matching AppImage, `chmod +x` it, and run it. It needs the `fuse3`
-package, which most desktops have. A `.deb` alternative installs with
+package, or the option `--appimage-extract-and-run`. A `.deb` alternative installs with
 `sudo apt install ./ardur-*.deb` on Debian/Ubuntu.
 {{% /platform %}}
 {{< /platform-grid >}}
