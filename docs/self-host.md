@@ -63,10 +63,14 @@ and need their own backup.
 **Restore, or move to another computer.** The new computer needs the same system, the same processor
 type, and the same or a newer version of the app.
 
+If the old computer still works, uninstall your extensions and plugins in the app there before you make the
+archive. The password store of that computer protects their settings, so they cannot move along. Without
+this step their old entries stay in the list of tool servers and cannot be removed there.
+
 1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
 2. Unpack the archive so that the folder is in the place shown above, under the same name.
 3. On another computer, or under another user account: delete the folder `extensions` in it, if there is
-   one. The system's password store protects its content, and only the old computer can open it.
+   one. Only the old computer can open its content.
 4. Start the app. Your bots, chats and files are there. Install your extensions again, and if this computer
    was connected to a server, connect it again.
 
@@ -81,12 +85,16 @@ delete the entry "Ardur Bot Safe Storage" in Keychain Access. If you added other
 certificates, delete the folder `~/.ardurbot/host` as well.
 
 If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
-Docker volumes. A backup then has two parts: the archive of the data folder, and the commands for published
-images under [Backup](#backup), run in the `stack` folder with the project name `ardurbot-desktop`.
-Afterwards open the app again instead of running the `up -d` command shown there. To restore, put the data
-folder in place before the first start, run the commands under [Restore](#restore) in its `stack` folder
-with the same project name, but without the last `ardur up -d --wait`, and open the app. To remove
-everything, see [Remove an installation](#remove-an-installation), with the same project name.
+Docker volumes. Open a terminal in the `stack` folder for the commands below, and use the project name
+`ardurbot-desktop`. First run `export ARDURBOT_IMAGE_TAG=v` followed by the version of the app, for example
+`v1.2.3`, because the app keeps the version out of `.env`.
+
+- **Back up** in this order: while the app is open, run the backup for published images under
+  [Backup](#backup). It writes into `stack/backups`. Then quit the app and pack the data folder, so that
+  the archive contains both.
+- **Restore:** put the data folder in place before the first start, run the commands under
+  [Restore](#restore) without the last `ardur up -d --wait`, and open the app.
+- **Remove everything:** see [Remove an installation](#remove-an-installation).
 
 ## Published images (no checkout)
 
