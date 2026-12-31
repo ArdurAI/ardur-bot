@@ -4014,6 +4014,7 @@ export function ShellPage({
             <DashboardPage
               scope={bootstrapMe ? `${userId}:${bootstrapMe.spaceId}` : ""}
               spaceId={bootstrapMe?.spaceId}
+              hasBoard={bootstrapMe?.isDeploymentOwner !== false}
               account={{
                 name: userName,
                 ...accountMenu,
