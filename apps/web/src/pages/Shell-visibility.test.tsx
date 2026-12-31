@@ -1903,32 +1903,6 @@ it("asks before it deletes a group from its settings", async () => {
   expect(pane()?.getAttribute("data-panel")).not.toBe("group-settings");
 });
 
-it("opens the routine of a link when the page loads with it", async () => {
-  state.bootstrapRoutines = [
-    {
-      id: "routine-1",
-      botId: "bot-1",
-      name: "Morning tea",
-      prompt: "Make tea",
-      crons: ["0 9 * * *"],
-      timezone: "UTC",
-      active: true,
-      notify: true,
-      webhookEnabled: false,
-      githubEnabled: false,
-      messageProvider: null,
-      lastRunAt: null,
-      nextRunAt: null,
-      createdAt: "2026-01-01T00:00:00.000Z",
-    },
-  ];
-  await renderShell("/app/bot-1?routine=routine-1");
-  expect(pane()?.getAttribute("data-panel")).toBe("routine");
-  expect(
-    [...pane()!.querySelectorAll("input")].some((field) => field.value === "Morning tea"),
-  ).toBe(true);
-});
-
 it("keeps the full bot name while the long model label truncates first", async () => {
   const original = state.bots;
   state.bots = [
@@ -2429,4 +2403,30 @@ it("says so when earlier messages could not be loaded", async () => {
   } finally {
     earlier.mockRestore();
   }
+});
+
+it("opens the routine of a link when the page loads with it", async () => {
+  state.bootstrapRoutines = [
+    {
+      id: "routine-1",
+      botId: "bot-1",
+      name: "Morning tea",
+      prompt: "Make tea",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  ];
+  await renderShell("/app/bot-1?routine=routine-1");
+  expect(pane()?.getAttribute("data-panel")).toBe("routine");
+  expect(
+    [...pane()!.querySelectorAll("input")].some((field) => field.value === "Morning tea"),
+  ).toBe(true);
 });
