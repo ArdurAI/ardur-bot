@@ -993,6 +993,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Введите целое число от 1 до {max} для максимума выходных токенов.",
   "Enter a whole number from 1 to {max} for the context limit.":
     "Введите целое число от 1 до {max} для лимита контекста.",
+  "Maximum output tokens cannot exceed the context limit.":
+    "Максимум выходных токенов не может превышать лимит контекста.",
   "Supports images": "Поддерживает изображения",
   "Maximum images per request": "Максимум изображений в запросе",
   "Enter a whole number from 1 to 1000 for the image limit.":

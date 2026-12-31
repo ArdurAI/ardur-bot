@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { expect, it, vi } from "vitest";
 
 vi.mock("@lingui/core/macro", () => ({
@@ -21,4 +22,13 @@ it("preserves other server diagnostics and uses the fallback for non-errors", ()
     "Server unreachable",
   );
   expect(modelSelectionErrorMessage(null, "fallback")).toBe("fallback");
+});
+
+it("never shows the texts of a refused input or a lost connection", () => {
+  const refused = new ORPCError("BAD_REQUEST", {
+    message: "Input validation failed",
+    data: { issues: [{ code: "custom", message: "API key must contain at least 8 characters" }] },
+  });
+  expect(modelSelectionErrorMessage(refused, "fallback")).toBe("fallback");
+  expect(modelSelectionErrorMessage(new TypeError("Failed to fetch"), "fallback")).toBe("fallback");
 });

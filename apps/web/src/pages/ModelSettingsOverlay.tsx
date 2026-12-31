@@ -356,6 +356,10 @@ export function ModelSettingsOverlay({
       );
       return;
     }
+    if (contextWindowEdited && parsedMaxTokens > parsedContextWindow) {
+      setError(t`Maximum output tokens cannot exceed the context limit.`);
+      return;
+    }
     setError(null);
     setNotice(null);
     setPending("connect");
