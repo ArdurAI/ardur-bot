@@ -290,6 +290,7 @@ request numbers are in brackets.
 - Saving a routine no longer undoes what was changed elsewhere meanwhile, such as a pause, and a paused one-time routine stays off when it is saved (#617).
 - Only its owner can delete a routine in a shared space (#618).
 - Editing a board item no longer undoes what a bot changed in it meanwhile (#619).
+- "New work item" in the settings of a bot works, and "Add from board" says when it fails (#620).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
