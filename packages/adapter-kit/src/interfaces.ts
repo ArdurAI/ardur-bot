@@ -142,6 +142,8 @@ export interface SandboxProvider {
     request: CommandRequest,
     context: AdapterContext,
   ): AsyncIterable<ProcessEvent>;
+  /** Whether the existing computer runs, without starting it; null when that is not known. */
+  isRunning?(computer: ComputerRef, context: AdapterContext): Promise<boolean | null>;
   inspectBackgroundWork?(
     computer: ComputerRef,
     markerId: string,
