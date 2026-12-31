@@ -140,7 +140,15 @@ describe("server update install kind", () => {
       restart: "not-required",
       restartAdvice: "Recreate failed; prior image restored, env pin not restored.",
       error: "Recreate the stack failed.",
-      steps: [],
+      steps: [
+        {
+          id: "recreate",
+          label: "Recreate the services",
+          ok: false,
+          exitCode: 1,
+          output: `${"x".repeat(9_000)}the reason`,
+        },
+      ],
     };
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       const href = String(input);
@@ -181,6 +189,7 @@ describe("server update install kind", () => {
       fromTag: "sha-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       toTag: "sha-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       error: "Recreate the stack failed.",
+      steps: [{ output: expect.stringMatching(/the reason$/) }],
     });
   });
 });

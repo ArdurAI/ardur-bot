@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ServerUpdateRun } from "@ardurbot/contracts";
+import { ServerUpdateRunSchema } from "@ardurbot/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createUpdaterApp } from "./index.js";
 import { DEFAULT_COMPOSE_FILE, resolveUpdaterConfig } from "./updater-logic.js";
@@ -58,7 +59,7 @@ if (command === "docker") {
   call.imageTag = process.env.ARDURBOT_IMAGE_TAG;
   log();
   if (!args.includes("up")) fail("Unexpected Docker command");
-  if (args.includes("--build") && fixture.failures.length > 0) fail("new API unhealthy");
+  if (args.includes("--build") && fixture.failures.length > 0) fail("building\n".repeat(2000) + "new API unhealthy");
   if (args.includes("--no-build") && hasFailure("recover")) fail("cached image unavailable");
 } else if (command === "git") {
   log();
@@ -172,6 +173,11 @@ describe.skipIf(process.platform === "win32")("fork recovery through fake execut
     expect(fixture.drain.begin).toHaveBeenCalledOnce();
     expect(fixture.drain.clear).toHaveBeenCalledOnce();
     expect(fixture.record).toMatchObject({ ok: false, restart: "not-required" });
+    // The server drops a record it cannot read, and the page then waits for a result forever.
+    expect(ServerUpdateRunSchema.safeParse(fixture.record).success).toBe(true);
+    expect(fixture.record.steps.find((step) => step.id === "recreate")?.output).toContain(
+      "new API unhealthy",
+    );
     const docker = fixture.calls.filter((call) => call.command === "docker");
     expect(docker).toHaveLength(2);
     expect(docker[0]).toMatchObject({

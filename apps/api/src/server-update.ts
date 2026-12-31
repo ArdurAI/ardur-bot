@@ -171,7 +171,7 @@ export async function readServerUpdateStatus(
     }>(config, fetchImpl, "GET", "/state", undefined, STATE_TIMEOUT_MS);
 
     const source = updateSource(state.checkout);
-    const parsedLastRun = ServerUpdateRunSchema.safeParse(state.lastRun);
+    const parsedLastRun = ServerUpdateRunSchema.safeParse(shortenedSteps(state.lastRun));
     return {
       ...base,
       supported: true,
@@ -276,7 +276,7 @@ export async function applyServerUpdate(
 ): Promise<ServerUpdateRun> {
   await requireSidecar(config);
   const fetchImpl = config.fetch ?? fetch;
-  return sidecarJson<ServerUpdateRun>(
+  const run = await sidecarJson<ServerUpdateRun>(
     config,
     fetchImpl,
     "POST",
@@ -284,6 +284,19 @@ export async function applyServerUpdate(
     await requestBody(config, fetchImpl, input),
     APPLY_TIMEOUT_MS,
   );
+  return shortenedSteps(run);
+}
+
+/** An updater from before this limit was kept sends longer output; the end holds the reason. */
+function shortenedSteps<T>(run: T): T {
+  const steps = (run as { steps?: unknown } | null | undefined)?.steps;
+  if (!Array.isArray(steps)) return run;
+  return {
+    ...run,
+    steps: steps.map((step: { output?: unknown }) =>
+      typeof step?.output === "string" ? { ...step, output: step.output.slice(-8_000) } : step,
+    ),
+  };
 }
 
 /**

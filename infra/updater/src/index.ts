@@ -160,8 +160,13 @@ const runCommand: UpdaterCommandRunner = (
         const timedOut = "killed" in error && Boolean(error.killed);
         const reason = timedOut
           ? `Timed out after ${options.timeoutMs}ms (${"signal" in error && error.signal ? String(error.signal) : "killed"}).`
-          : error.message;
-        resolve({ ok: false, exitCode, output: output ? `${output}\n${reason}` : reason });
+          : // The rest of Node's message repeats what the command wrote.
+            (error.message.split("\n", 1)[0] ?? "");
+        resolve({
+          ok: false,
+          exitCode,
+          output: truncateOutput(output ? `${output}\n${reason}` : reason),
+        });
       },
     );
   });
