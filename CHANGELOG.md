@@ -314,6 +314,7 @@ request numbers are in brackets.
   development secrets or the mail test inbox (#635).
 - A server behind an HTTPS proxy answers to its own web address without `ARDURBOT_HOST`, and other websites can no
   longer show the app inside their own page (#637).
+- The self-host guide explains how to back up and restore an installation from the published images (#638).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
   sign-ins do not slow down others. If you copied the example before, copy it again (#633).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
