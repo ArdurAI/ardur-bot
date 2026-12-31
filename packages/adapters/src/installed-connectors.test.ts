@@ -1,6 +1,7 @@
 import { connectorToolRequiresApproval } from "@ardurbot/core";
 import { approvalEffectKey } from "@ardurbot/core/node/approval-effect-key";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   approvedCatalogReplay,
   approvedReplayArgs,
@@ -661,7 +662,10 @@ describe("OpenAPI connector import", () => {
       petId: { type: "integer" },
       name: { type: "string", description: "The pet's name", maxLength: 50, minLength: 1 },
       short: {
-        allOf: [{ type: "string", description: "Any text", maxLength: 50 }, { maxLength: 5 }],
+        allOf: [
+          { type: "string", description: "Any text", maxLength: 50 },
+          { type: "string", maxLength: 5 },
+        ],
       },
       tame: { type: "boolean" },
       mother: { type: "integer" },
@@ -744,6 +748,86 @@ describe("OpenAPI connector import", () => {
     const inputs = operations[0]!.inputSchema.properties as Record<string, { properties?: object }>;
     expect(inputs.shop).toEqual({ type: "integer" });
     expect(Object.keys(inputs.body!.properties!).length).toBeGreaterThan(5);
+  });
+
+  it("keeps data that looks like a reference, and a field called default", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      components: { schemas: { Name: { type: "string" } } },
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({
+              type: "object",
+              default: { $ref: "plain data" },
+              properties: { default: { $ref: "#/components/schemas/Name" } },
+            }),
+          },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema.properties).toEqual({
+      body: {
+        type: "object",
+        default: { $ref: "plain data" },
+        properties: { default: { type: "string" } },
+      },
+    });
+  });
+
+  it("checks a rule beside a reference together with the definition's own", () => {
+    const { operations } = importOpenApiDocument({
+      ...server,
+      components: { schemas: { Name: { type: "string", maxLength: 50 } } },
+      paths: {
+        "/pets": {
+          post: {
+            operationId: "addPet",
+            requestBody: json({ $ref: "#/components/schemas/Name", maxLength: 5 }),
+          },
+        },
+      },
+    });
+    const inputs = z.fromJSONSchema(operations[0]!.inputSchema as never);
+    expect(inputs.safeParse({ body: "Milky" }).success).toBe(true);
+    expect(inputs.safeParse({ body: "Milky Way" }).success).toBe(false);
+  });
+
+  it("lets the parameter of a call replace the one of its path", () => {
+    const filter = (required: boolean) => [{ name: "filter", in: "query", required }];
+    const { operations } = importOpenApiDocument({
+      ...server,
+      paths: {
+        "/pets": {
+          parameters: filter(true),
+          get: { operationId: "pets", parameters: filter(false) },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: { filter: { type: "string" } },
+    });
+  });
+
+  it("uses the server that calls name, and leaves out calls to another one", () => {
+    const call = (operationId: string, url?: string) => ({
+      get: { operationId, ...(url ? { servers: [{ url }] } : {}) },
+    });
+    const weather = importOpenApiDocument(
+      {
+        paths: {
+          "/now": call("now", "https://api.weather.test"),
+          "/later": { ...call("later"), servers: [{ url: "https://api.weather.test" }] },
+          "/map": call("map", "https://maps.example.test"),
+          "/help": call("help"),
+        },
+      },
+      "https://docs.example.test/openapi.json",
+    );
+    expect(weather.baseUrl).toBe("https://api.weather.test/");
+    expect(weather.operations.map(({ id }) => id)).toEqual(["now", "later"]);
   });
 
   it("gives calls with the same id their own", () => {

@@ -441,13 +441,33 @@ async function loadOpenApiDocument(
 
 const MAX_CONFIG_LENGTH = 2_000_000;
 const MAX_OPERATIONS = 100;
+const API_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 /** How many values one operation's inputs may have. Fewer are tried when all together are too long. */
-const SCHEMA_VALUES = [2_000, 400, 50];
+const SCHEMA_VALUES = [1_500, 400, 50];
+const MAX_PARAMETERS = 200;
+/** Data and not schemas: a "$ref" in here is a plain value. */
+const LITERAL_KEYS = new Set(["const", "default", "enum", "example", "examples"]);
+/** Their keys are names that the author chose, also when one is called "default". */
+const NAMED_SCHEMAS = new Set([
+  "$defs",
+  "definitions",
+  "dependentSchemas",
+  "patternProperties",
+  "properties",
+]);
 
 /** Models cannot look up "#/components/…", so every reference is replaced by what it names. */
-function openApiResolver(document: Record<string, unknown>, values: number) {
+function openApiResolver(
+  document: Record<string, unknown>,
+  values: number,
+  found: Map<string, unknown>,
+) {
   let left = values;
   function target(reference: string): unknown {
+    if (!found.has(reference)) found.set(reference, lookUp(reference));
+    return found.get(reference);
+  }
+  function lookUp(reference: string): unknown {
     if (!reference.startsWith("#/")) return undefined;
     let value: unknown = document;
     let path = reference.slice(2);
@@ -469,23 +489,36 @@ function openApiResolver(document: Record<string, unknown>, values: number) {
     return value;
   }
   /** The parameter or body that a value is or names. Only a text may stand beside its reference. */
-  function follow(value: unknown): Record<string, unknown> | undefined {
+  function follow(value: unknown) {
     let record = asRecord(value);
+    let description = record?.description;
     for (let hops = 0; typeof record?.$ref === "string"; hops += 1) {
-      const named = hops < 20 ? asRecord(target(record.$ref)) : undefined;
-      const description = record.description ?? named?.description;
-      record = named && { ...named, ...(description === undefined ? {} : { description }) };
+      record = hops < 20 ? asRecord(target(record.$ref)) : undefined;
+      description ??= record?.description;
     }
-    return record;
+    return (
+      record && {
+        name: record.name,
+        in: record.in,
+        required: record.required,
+        schema: record.schema,
+        content: record.content,
+        description,
+      }
+    );
   }
   /** Undefined once the inputs are full. A list without some of its values would mean another thing. */
-  function resolve(value: unknown, open: readonly string[] = []): unknown {
+  function resolve(
+    value: unknown,
+    open: readonly string[] = [],
+    kind: "schema" | "names" | "literal" = "schema",
+  ): unknown {
     left -= typeof value === "string" ? 1 + value.length / 40 : 1;
     if (left < 0) return undefined;
     if (Array.isArray(value)) {
       const list: unknown[] = [];
       for (const item of value) {
-        const resolved = resolve(item, open);
+        const resolved = resolve(item, open, kind);
         if (resolved === undefined) return undefined;
         list.push(resolved);
       }
@@ -494,26 +527,39 @@ function openApiResolver(document: Record<string, unknown>, values: number) {
     const record = asRecord(value);
     if (!record) return value;
     const { $ref: reference, ...rest } = record;
-    if (typeof reference !== "string") return resolveEntries(record, open);
+    if (kind !== "schema" || typeof reference !== "string") {
+      return resolveEntries(record, open, kind);
+    }
     // A definition that contains itself accepts anything.
     const named = open.includes(reference)
       ? {}
       : resolve(target(reference) ?? {}, [...open, reference]);
-    const beside = resolveEntries(rest, open);
+    const beside = resolveEntries(rest, open, kind);
     const definition = asRecord(named);
     if (!definition || !Object.keys(beside).length) return named;
     // What stands beside a reference counts too. A text may replace the definition's, a rule not.
+    // Without its type, a rule in "allOf" would not be checked.
     return Object.keys(beside).some(
       (key) => !["description", "summary", "title"].includes(key) && Object.hasOwn(definition, key),
     )
-      ? { allOf: [definition, beside] }
+      ? {
+          allOf: [definition, { ...(definition.type ? { type: definition.type } : {}), ...beside }],
+        }
       : { ...definition, ...beside };
   }
-  function resolveEntries(record: Record<string, unknown>, open: readonly string[]) {
+  function resolveEntries(
+    record: Record<string, unknown>,
+    open: readonly string[],
+    kind: "schema" | "names" | "literal",
+  ) {
     const entries: Array<[string, unknown]> = [];
     for (const [key, item] of Object.entries(record)) {
       if (left < 0) break;
-      const resolved = resolve(item, open);
+      left -= key.length / 40;
+      let inside: typeof kind = kind === "literal" ? "literal" : "schema";
+      if (kind === "schema" && LITERAL_KEYS.has(key)) inside = "literal";
+      if (kind === "schema" && NAMED_SCHEMAS.has(key)) inside = "names";
+      const resolved = resolve(item, open, inside);
       if (resolved !== undefined) entries.push([key, resolved]);
     }
     return Object.fromEntries(entries);
@@ -521,11 +567,18 @@ function openApiResolver(document: Record<string, unknown>, values: number) {
   return { follow, resolve };
 }
 
-function openApiBaseUrl(document: Record<string, unknown>, documentUrl?: string): string {
-  if (typeof document.swagger === "string") {
-    throw new Error("Only OpenAPI 3 documents can be added. This one uses the older Swagger 2");
-  }
-  const server = asRecord(Array.isArray(document.servers) ? document.servers[0] : undefined);
+/** The first of these lists of servers that is not empty. The innermost one of a call counts. */
+function openApiServers(...levels: unknown[]): unknown[] | undefined {
+  return levels.find(
+    (servers): servers is unknown[] => Array.isArray(servers) && servers.length > 0,
+  );
+}
+
+function openApiServerUrl(
+  servers: unknown[] | undefined,
+  documentUrl?: string,
+): string | undefined {
+  const server = asRecord(servers?.[0]);
   const variables = asRecord(server?.variables);
   // The format's own default is "/", read from where the document is.
   const url = (typeof server?.url === "string" && server.url ? server.url : "/").replace(
@@ -535,12 +588,8 @@ function openApiBaseUrl(document: Record<string, unknown>, documentUrl?: string)
       return typeof value === "string" ? value : match;
     },
   );
-  if (/[{}]/.test(url) || !URL.canParse(url, documentUrl)) {
-    throw new Error("The OpenAPI document does not say where its API is");
-  }
-  const baseUrl = new URL(url, documentUrl).href;
-  assertNoSensitiveQuery(baseUrl);
-  return baseUrl;
+  if (/[{}]/.test(url) || !URL.canParse(url, documentUrl)) return undefined;
+  return new URL(url, documentUrl).href;
 }
 
 export function importOpenApiDocument(
@@ -551,8 +600,26 @@ export function importOpenApiDocument(
   baseUrl: string;
   operations: ApiOperation[];
 } {
-  const baseUrl = openApiBaseUrl(document, documentUrl);
-  if (!asRecord(document.paths)) throw new Error("OpenAPI document has no paths");
+  if (typeof document.swagger === "string") {
+    throw new Error("Only OpenAPI 3 documents can be added. This one uses the older Swagger 2");
+  }
+  const paths = asRecord(document.paths);
+  if (!paths) throw new Error("OpenAPI document has no paths");
+  const baseUrl = openApiServerUrl(
+    openApiServers(
+      document.servers,
+      ...Object.values(paths).flatMap((path) => {
+        const item = asRecord(path);
+        return [...API_METHODS.map((method) => asRecord(item?.[method])?.servers), item?.servers];
+      }),
+    ),
+    documentUrl,
+  );
+  if (!baseUrl) throw new Error("The OpenAPI document does not say where its API is");
+  assertNoSensitiveQuery(baseUrl);
+  // A key is meant for one server, so calls to another one are left out.
+  const isHere = (...levels: unknown[]) =>
+    openApiServerUrl(openApiServers(...levels, document.servers), documentUrl) === baseUrl;
   const schemes = asRecord(asRecord(document.components)?.securitySchemes) ?? {};
   const keyNames = new Set(
     [keyName, ...Object.values(schemes).map((scheme) => asRecord(scheme)?.name)].flatMap((name) =>
@@ -560,12 +627,10 @@ export function importOpenApiDocument(
     ),
   );
   for (const values of SCHEMA_VALUES) {
+    const saved = JSON.stringify(openApiOperations(document, keyNames, values, isHere));
+    if (saved.length > MAX_CONFIG_LENGTH / 2) continue;
     // PostgreSQL stores neither a zero character nor half of an emoji.
-    const text = JSON.stringify(openApiOperations(document, keyNames, values)).replace(
-      /(?<!\\)((?:\\\\)*)\\u(?:0000|d[89a-f][0-9a-f]{2})/g,
-      "$1",
-    );
-    if (text.length > MAX_CONFIG_LENGTH / 2) continue;
+    const text = saved.replace(/(?<!\\)((?:\\\\)*)\\u(?:0000|d[89a-f][0-9a-f]{2})/g, "$1");
     const operations = JSON.parse(text) as ApiOperation[];
     if (operations.length === 0) {
       throw new Error("OpenAPI document has no operations with operationId");
@@ -579,26 +644,35 @@ function openApiOperations(
   document: Record<string, unknown>,
   keyNames: ReadonlySet<string>,
   values: number,
+  isHere: (...servers: unknown[]) => boolean,
 ): ApiOperation[] {
   const operations: ApiOperation[] = [];
   const ids = new Set<string>();
+  const found = new Map<string, unknown>();
+  let tried = 0;
   for (const [path, pathValue] of Object.entries(asRecord(document.paths) ?? {})) {
     const item = asRecord(pathValue);
-    for (const method of ["get", "post", "put", "patch", "delete"] as const) {
+    for (const method of API_METHODS) {
       const operation = asRecord(item?.[method]);
       if (typeof operation?.operationId !== "string" || !operation.operationId) continue;
-      const { follow, resolve } = openApiResolver(document, values);
+      if (!isHere(operation.servers, item?.servers)) continue;
+      tried += 1;
+      if (tried > MAX_OPERATIONS * 10) return operations;
+      const { follow, resolve } = openApiResolver(document, values, found);
       const properties: Record<string, unknown> = {};
       const required = new Set<string>();
       const queryParameters = new Set<string>();
       const headerParameters = new Set<string>();
       // A call's own parameter replaces the one of its path.
       const parameters = new Map<string, Record<string, unknown> & { name: string }>();
-      for (const value of [item?.parameters, operation.parameters].flat()) {
+      for (const value of [operation.parameters, item?.parameters].flatMap((list) =>
+        Array.isArray(list) ? list.slice(0, MAX_PARAMETERS) : [],
+      )) {
         const parameter = follow(value);
         if (typeof parameter?.name !== "string") continue;
         if (!openToModel(parameter.name, parameter.in, keyNames)) continue;
-        parameters.set(`${parameter.in}:${parameter.name}`, { ...parameter, name: parameter.name });
+        const key = `${parameter.in}:${parameter.name}`;
+        if (!parameters.has(key)) parameters.set(key, { ...parameter, name: parameter.name });
       }
       // What a call cannot do without comes first, in case its inputs get too long.
       const needed = [...parameters.values()].filter(
