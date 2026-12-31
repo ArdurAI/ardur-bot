@@ -286,6 +286,8 @@ request numbers are in brackets.
 - In the settings of a bot, a field no longer loses a space while an earlier save runs, and a name
   left empty shows the saved name again (#614).
 - Saving a group no longer undoes a coordinator chosen on another device (#615).
+- A link to a routine opens it also when the page loads with it, for example in a new tab (#616).
+- Saving a routine no longer undoes what was changed elsewhere meanwhile, such as a pause (#617).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
