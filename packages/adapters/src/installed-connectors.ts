@@ -371,7 +371,7 @@ export async function prepareApiInstall(input: {
       input.signal,
       input.remote,
     );
-    const imported = importOpenApiDocument(document);
+    const imported = importOpenApiDocument(document, input.source);
     source = imported.baseUrl;
     operationsValue = imported.operations;
   }
@@ -401,23 +401,84 @@ async function loadOpenApiDocument(
     if (size > 2_000_000) throw new Error("OpenAPI document is too large");
     const { text, truncated } = await readBoundedText(response, 2_000_000);
     if (truncated) throw new Error("OpenAPI document is too large");
-    return JSON.parse(text) as Record<string, unknown>;
+    let document: unknown;
+    try {
+      document = JSON.parse(text);
+    } catch {
+      // Handled below: a web page or a YAML file is no more usable than a JSON list.
+    }
+    const record = asRecord(document);
+    if (!record) throw new Error("This address does not return an OpenAPI document in JSON format");
+    return record;
   } finally {
     await safeFetch.close().catch(() => undefined);
   }
 }
 
-export function importOpenApiDocument(document: Record<string, unknown>): {
+/** How many values one operation's inputs may grow to when shared definitions are filled in. */
+const MAX_SCHEMA_VALUES = 2_000;
+
+/** Models cannot look up "#/components/…", so every reference is replaced by what it names. */
+function openApiResolver(document: Record<string, unknown>) {
+  let left = MAX_SCHEMA_VALUES;
+  function target(reference: string): unknown {
+    if (!reference.startsWith("#/")) return undefined;
+    let value: unknown = document;
+    for (const part of reference.slice(2).split("/")) {
+      const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+      const record = asRecord(value);
+      if (!record || !Object.hasOwn(record, key)) return undefined;
+      value = record[key];
+    }
+    return value;
+  }
+  function resolve(value: unknown, open: readonly string[] = []): unknown {
+    left -= 1;
+    if (Array.isArray(value)) return value.map((item) => resolve(item, open));
+    const record = asRecord(value);
+    if (!record) return value;
+    if (typeof record.$ref === "string") {
+      // A definition that contains itself, or one too many, accepts anything.
+      if (open.includes(record.$ref) || left <= 0) return {};
+      return resolve(target(record.$ref) ?? {}, [...open, record.$ref]);
+    }
+    return Object.fromEntries(
+      Object.entries(record).map(([key, item]) => [key, resolve(item, open)]),
+    );
+  }
+  return resolve;
+}
+
+function openApiBaseUrl(document: Record<string, unknown>, documentUrl?: string): string {
+  if (typeof document.swagger === "string") {
+    throw new Error("Only OpenAPI 3 documents can be added. This one uses the older Swagger 2");
+  }
+  const server = asRecord(Array.isArray(document.servers) ? document.servers[0] : undefined);
+  const variables = asRecord(server?.variables);
+  // The format's own default is "/", read from where the document is.
+  const url = (typeof server?.url === "string" && server.url ? server.url : "/").replace(
+    /\{([^}]+)\}/g,
+    (match, name: string) => {
+      const value = asRecord(variables?.[name])?.default;
+      return typeof value === "string" ? value : match;
+    },
+  );
+  if (!URL.canParse(url, documentUrl)) {
+    throw new Error("The OpenAPI document does not say where its API is");
+  }
+  const baseUrl = new URL(url, documentUrl).href;
+  assertNoSensitiveQuery(baseUrl);
+  return baseUrl;
+}
+
+export function importOpenApiDocument(
+  document: Record<string, unknown>,
+  documentUrl?: string,
+): {
   baseUrl: string;
   operations: ApiOperation[];
 } {
-  const server = Array.isArray(document.servers) ? document.servers[0] : undefined;
-  const baseUrl =
-    server && typeof server === "object" && typeof (server as { url?: unknown }).url === "string"
-      ? String((server as { url: string }).url)
-      : "";
-  if (!baseUrl) throw new Error("OpenAPI document must define servers[0].url");
-  assertNoSensitiveQuery(baseUrl);
+  const baseUrl = openApiBaseUrl(document, documentUrl);
   const paths = document.paths;
   if (!paths || typeof paths !== "object" || Array.isArray(paths)) {
     throw new Error("OpenAPI document has no paths");
@@ -431,6 +492,7 @@ export function importOpenApiDocument(document: Record<string, unknown>): {
       const operation = raw as Record<string, unknown>;
       const id = typeof operation.operationId === "string" ? operation.operationId : undefined;
       if (!id) continue;
+      const resolve = openApiResolver(document);
       const properties: Record<string, unknown> = {};
       const required: string[] = [];
       const queryParameters: string[] = [];
@@ -442,20 +504,30 @@ export function importOpenApiDocument(document: Record<string, unknown>): {
         ? (operation.parameters as unknown[])
         : [];
       for (const parameterValue of [...commonParameters, ...ownParameters]) {
-        if (!parameterValue || typeof parameterValue !== "object") continue;
-        const parameter = parameterValue as Record<string, unknown>;
-        if (typeof parameter.name !== "string") continue;
-        properties[parameter.name] = asRecord(parameter.schema) ?? { type: "string" };
-        if (parameter.in === "query") queryParameters.push(parameter.name);
+        const parameter = asRecord(resolve(parameterValue));
+        if (typeof parameter?.name !== "string") continue;
+        // The model never fills these in. A key comes from the encrypted credential field.
+        if (parameter.in === "cookie") continue;
         if (parameter.in === "header") {
-          if (isSensitiveHeader(parameter.name) || isTransportHeader(parameter.name)) {
-            throw new Error(`OpenAPI operation ${id} contains unsafe header ${parameter.name}`);
+          if (
+            isSensitiveHeader(parameter.name) ||
+            isTransportHeader(parameter.name) ||
+            /^(accept|content-type)$/i.test(parameter.name)
+          ) {
+            continue;
           }
           headerParameters.push(parameter.name);
         }
+        properties[parameter.name] = {
+          ...(typeof parameter.description === "string"
+            ? { description: parameter.description }
+            : {}),
+          ...(asRecord(parameter.schema) ?? { type: "string" }),
+        };
+        if (parameter.in === "query") queryParameters.push(parameter.name);
         if (parameter.required === true) required.push(parameter.name);
       }
-      const requestBody = asRecord(operation.requestBody);
+      const requestBody = asRecord(resolve(operation.requestBody));
       const content = asRecord(requestBody?.content);
       const jsonBody = asRecord(content?.["application/json"]);
       const bodySchema = asRecord(jsonBody?.schema);
@@ -466,12 +538,12 @@ export function importOpenApiDocument(document: Record<string, unknown>): {
       operations.push({
         id,
         name: id,
-        description:
-          typeof operation.description === "string"
-            ? operation.description
-            : typeof operation.summary === "string"
-              ? operation.summary
-              : `${method.toUpperCase()} ${path}`,
+        description: (typeof operation.description === "string"
+          ? operation.description
+          : typeof operation.summary === "string"
+            ? operation.summary
+            : `${method.toUpperCase()} ${path}`
+        ).slice(0, 2_000),
         method: method.toUpperCase() as ApiOperation["method"],
         path,
         inputSchema: {
@@ -480,8 +552,8 @@ export function importOpenApiDocument(document: Record<string, unknown>): {
           ...(required.length > 0 ? { required: [...new Set(required)] } : {}),
         },
         readOnly: method === "get",
-        queryParameters,
-        headerParameters,
+        queryParameters: [...new Set(queryParameters)],
+        headerParameters: [...new Set(headerParameters)],
       });
       if (operations.length >= 100) break;
     }

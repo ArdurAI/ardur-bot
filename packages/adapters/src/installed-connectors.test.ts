@@ -524,20 +524,130 @@ describe("OpenAPI connector import", () => {
     ).toThrow("encrypted credential field");
   });
 
-  it("refuses sensitive headers that would become model-controlled inputs", () => {
-    expect(() =>
-      importOpenApiDocument({
-        servers: [{ url: "https://api.example.test" }],
-        paths: {
-          "/contacts": {
-            get: {
-              operationId: "listContacts",
-              parameters: [{ name: "Authorization", in: "header", schema: { type: "string" } }],
+  it("never lets the model fill in a key, a cookie or a transport header", () => {
+    const names = ["Authorization", "api_key", "Host", "Accept"];
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      paths: {
+        "/contacts": {
+          get: {
+            operationId: "listContacts",
+            parameters: [
+              ...names.map((name) => ({ name, in: "header", required: true })),
+              { name: "session", in: "cookie", required: true },
+              { name: "X-Team", in: "header", schema: { type: "string" } },
+            ],
+          },
+        },
+      },
+    });
+    expect(operations[0]?.headerParameters).toEqual(["X-Team"]);
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: { "X-Team": { type: "string" } },
+    });
+  });
+
+  it.each([
+    [[{ url: "/api/v3" }], "https://shop.example.test/api/v3"],
+    [undefined, "https://shop.example.test/"],
+    [
+      [{ url: "https://{region}.example.test/v1", variables: { region: { default: "eu" } } }],
+      "https://eu.example.test/v1",
+    ],
+  ])("finds the API when the document names its server as %j", (servers, baseUrl) => {
+    const document = { servers, paths: { "/pets": { get: { operationId: "listPets" } } } };
+    expect(
+      importOpenApiDocument(document, "https://shop.example.test/docs/openapi.json?v=3").baseUrl,
+    ).toBe(baseUrl);
+  });
+
+  it("fills in shared definitions, also one that contains itself", () => {
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: {
+        parameters: {
+          PetId: {
+            name: "petId",
+            in: "path",
+            required: true,
+            schema: { $ref: "#/components/schemas/Id" },
+          },
+        },
+        requestBodies: {
+          Pet: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Pet" } } },
+          },
+        },
+        schemas: {
+          Id: { type: "integer" },
+          Pet: {
+            type: "object",
+            properties: {
+              id: { $ref: "#/components/schemas/Id" },
+              parent: { $ref: "#/components/schemas/Pet" },
+              gone: { $ref: "#/components/schemas/Missing" },
             },
           },
         },
+      },
+      paths: {
+        "/pets/{petId}": {
+          parameters: [{ $ref: "#/components/parameters/PetId" }],
+          put: { operationId: "savePet", requestBody: { $ref: "#/components/requestBodies/Pet" } },
+        },
+      },
+    });
+    expect(operations[0]?.inputSchema).toEqual({
+      type: "object",
+      properties: {
+        petId: { type: "integer" },
+        body: {
+          type: "object",
+          properties: { id: { type: "integer" }, parent: {}, gone: {} },
+        },
+      },
+      required: ["petId", "body"],
+    });
+  });
+
+  it("keeps definitions that multiply from growing without end", () => {
+    const schemas = Object.fromEntries(
+      Array.from({ length: 30 }, (_, index) => {
+        const next = { $ref: `#/components/schemas/S${index + 1}` };
+        return [`S${index}`, { type: "object", properties: { a: next, b: next, c: next } }];
       }),
-    ).toThrow("unsafe header Authorization");
+    );
+    const { operations } = importOpenApiDocument({
+      servers: [{ url: "https://api.example.test" }],
+      components: { schemas },
+      paths: {
+        "/deep": {
+          post: {
+            operationId: "deep",
+            requestBody: {
+              content: { "application/json": { schema: { $ref: "#/components/schemas/S0" } } },
+            },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(operations[0]).length).toBeLessThan(60_000);
+  });
+
+  it.each([
+    ["<!doctype html>", "does not return an OpenAPI document in JSON format"],
+    ["[]", "does not return an OpenAPI document in JSON format"],
+    ['{"swagger":"2.0","paths":{}}', "older Swagger 2"],
+  ])("says what is wrong with an address that returns %s", async (body, message) => {
+    await expect(
+      prepareApiInstall({
+        source: "https://93.184.216.34/openapi.json",
+        config: { openApi: true, auth: { type: "none" } },
+        remote: { fetch: vi.fn(async () => new Response(body)) },
+      }),
+    ).rejects.toThrow(message);
   });
 
   it("refuses credentials embedded in a persisted MCP URL", async () => {
