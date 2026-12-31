@@ -14,6 +14,7 @@ export function OtherIntegrations() {
   const [unread, setUnread] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reads = useRef(0);
+  const last = useRef<Promise<unknown>>(Promise.resolve());
 
   async function load() {
     const mine = ++reads.current;
@@ -26,7 +27,6 @@ export function OtherIntegrations() {
       if (mine === reads.current) setUnread(true);
     }
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
   useEffect(() => {
     void load();
     return () => {
@@ -34,20 +34,28 @@ export function OtherIntegrations() {
     };
   }, []);
 
-  async function run(action: () => Promise<unknown>, fallback: string) {
+  /** One after the other: leaving a changed name by pressing "Delete" starts both. */
+  function run(action: () => Promise<unknown>, fallback: string) {
+    last.current = last.current.then(async () => {
+      setError(null);
+      try {
+        await action();
+      } catch (caught) {
+        setError(errorMessage(caught, fallback));
+      }
+      // Also after a failure: the change may have arrived although its answer did not.
+      await load();
+    });
+    return last.current;
+  }
+  async function press(action: () => Promise<unknown>, fallback: string) {
     setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (caught) {
-      setError(errorMessage(caught, fallback));
-    }
-    // Also after a failure: the change may have arrived although its answer did not.
-    await load();
+    await run(action, fallback);
     setBusy(false);
   }
 
-  if (!unread && !accounts?.length) return null;
+  // A removal can fail at the provider although the app is gone from the list.
+  if (!unread && !error && !accounts?.length) return null;
   return (
     <div className="space-y-3" data-testid="other-integrations">
       {accounts?.length ? (
@@ -58,13 +66,13 @@ export function OtherIntegrations() {
               row={row}
               busy={busy}
               onCheck={() =>
-                void run(
+                void press(
                   () => rpc.connections.complete({ connectionId: row.id }),
                   t`Could not connect`,
                 )
               }
               onRemove={() =>
-                void run(async () => {
+                void press(async () => {
                   await rpc.connections.revoke({ connectionId: row.id });
                   setAccounts((rows) => rows?.filter((entry) => entry.id !== row.id));
                 }, t`Could not revoke connection`)
@@ -111,11 +119,19 @@ function Account({
   const id = useId();
   const [name, setName] = useState(row.displayName);
   const [confirming, setConfirming] = useState(false);
-  useEffect(() => setName(row.displayName), [row.displayName]);
+  const sent = useRef(row.displayName);
+  useEffect(() => {
+    // What was typed after the name was sent stays.
+    setName((typed) => (typed.trim() === sent.current ? row.displayName : typed));
+    sent.current = row.displayName;
+  }, [row.displayName]);
   function save() {
     const next = name.trim();
     if (!next) setName(row.displayName);
-    else if (next !== row.displayName) onRename(next);
+    else if (next !== row.displayName) {
+      sent.current = next;
+      onRename(next);
+    }
   }
   return (
     <div className="flex flex-wrap items-center gap-2 py-3 text-sm">

@@ -156,3 +156,54 @@ it("finishes a sign-in that was started in a chat", async () => {
   expect(host.textContent).not.toContain("Finish signing in");
   expect(button("Check")).toBeUndefined();
 });
+
+it("keeps the reason when the last app is gone but its provider did not confirm", async () => {
+  api.revoke.mockImplementation(async () => {
+    api.list.mockResolvedValue([{ ...gmail, status: "revoked" }]);
+    throw new ORPCError("BAD_REQUEST", { message: "The provider did not answer" });
+  });
+  await open();
+  await press("Delete Work mail");
+  await press("Confirm delete Work mail");
+  expect(host.querySelector('input[aria-label="Account label"]')).toBeNull();
+  expect(alert()).toBe("The provider did not answer");
+});
+
+it("keeps what was typed while an earlier name was being saved", async () => {
+  let answer = (_: Connection) => {};
+  api.rename.mockReturnValueOnce(new Promise<Connection>((resolve) => (answer = resolve)));
+  await open();
+  const input = accountName();
+  await act(async () => input.focus());
+  await type(input, "Home mail");
+  await act(async () => input.blur());
+  await act(async () => input.focus());
+  await type(input, "Family mail");
+  const saved = { ...gmail, displayName: "Home mail" };
+  api.list.mockResolvedValue([saved]);
+  await act(async () => answer(saved));
+  expect(input.value).toBe("Family mail");
+  api.rename.mockResolvedValue({ ...gmail, displayName: "Family mail" });
+  await act(async () => input.blur());
+  expect(api.rename).toHaveBeenLastCalledWith({
+    connectionId: "gmail-1",
+    displayName: "Family mail",
+  });
+});
+
+it("does not lose a press on Delete that leaves a changed name", async () => {
+  let answer = (_: Connection) => {};
+  api.rename.mockReturnValueOnce(new Promise<Connection>((resolve) => (answer = resolve)));
+  api.revoke.mockResolvedValue({ ok: true });
+  await open();
+  const input = accountName();
+  await act(async () => input.focus());
+  await type(input, "Home mail");
+  await act(async () => input.blur());
+  await press("Delete Work mail");
+  await press("Confirm delete Work mail");
+  // The name is on its way; the removal waits for it.
+  expect(api.revoke).not.toHaveBeenCalled();
+  await act(async () => answer({ ...gmail, displayName: "Home mail" }));
+  expect(api.revoke).toHaveBeenCalledWith({ connectionId: "gmail-1" });
+});
