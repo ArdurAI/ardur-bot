@@ -648,6 +648,34 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not clear the previous space": "Не удалось очистить предыдущее пространство",
   "Could not connect": "Не удалось подключиться",
   "Could not connect this provider": "Не удалось подключить этого провайдера",
+  "The server took too long to answer.": "Сервер слишком долго не отвечает.",
+  "Could not load password recovery settings":
+    "Не удалось загрузить настройки восстановления пароля",
+  "Only the space owner can change this setting.":
+    "Только владелец пространства может изменить эту настройку.",
+  "Pair your phone with your home first.": "Сначала свяжите телефон с домашним компьютером.",
+  "Choose an HTTPS home.": "Выберите домашний адрес с HTTPS.",
+  "Pairing could not finish; try again at home.":
+    "Не удалось завершить связывание. Попробуйте снова на домашнем компьютере.",
+  "Home unreachable — check that Ardur is running":
+    "Домашний компьютер недоступен. Проверьте, что Ardur запущен.",
+  "This home's identity changed; pair your phone again.":
+    "Удостоверение этого домашнего компьютера изменилось. Свяжите телефон заново.",
+  "This request could not finish; try again.": "Не удалось завершить запрос. Попробуйте снова.",
+  "Pair your phone first.": "Сначала свяжите телефон.",
+  "A task is waiting for home; retry or discard it first.":
+    "Одна задача ещё ждёт отправки. Сначала повторите отправку или удалите её.",
+  "This unsent task expired; discard it before sending again.":
+    "Срок неотправленной задачи истёк. Удалите её, прежде чем отправлять снова.",
+  "Install a development build to pair this phone.":
+    "Установите сборку для разработки, чтобы связать этот телефон.",
+  "Resume team messages at home.": "Возобновите сообщения команды на домашнем компьютере.",
+  "Send files and group tasks from home.":
+    "Отправляйте файлы и групповые задачи с домашнего компьютера.",
+  "Change approval rules at home.": "Меняйте правила подтверждения на домашнем компьютере.",
+  "This older approval must be answered at home.":
+    "На этот старый запрос нужно ответить на домашнем компьютере.",
+  "Voice response is too large.": "Голосовой ответ слишком большой.",
   "Could not continue": "Не удалось продолжить",
   "Could not disconnect": "Не удалось отключить",
   "Could not create bot": "Не удалось создать бота",

@@ -56,7 +56,7 @@ export default function PairDevice() {
           return;
         }
       } catch (e) {
-        if (active) setError(errorMessage(e, HOME_UNREACHABLE));
+        if (active) setError(errorMessage(e, t(HOME_UNREACHABLE)));
       }
       if (active) timer = setTimeout(() => void poll(), 2_000);
     };
@@ -98,7 +98,7 @@ export default function PairDevice() {
             identity.signature,
           ))
         )
-          throw new Error(HOME_CHANGED);
+          throw new Error(t(HOME_CHANGED));
         target = PairingPayloadSchema.parse({
           version: 1,
           challenge: "short-code-confirmation-required-at-home",
@@ -115,7 +115,7 @@ export default function PairDevice() {
       else if (result.poll && result.fingerprint)
         setPending({ poll: result.poll, fingerprint: result.fingerprint });
     } catch (e) {
-      setError(errorMessage(e, HOME_UNREACHABLE));
+      setError(errorMessage(e, t(HOME_UNREACHABLE)));
     } finally {
       setBusy(false);
     }
