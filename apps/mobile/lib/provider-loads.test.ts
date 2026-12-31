@@ -297,3 +297,47 @@ it("goes back to the saved voice when a new one could not be saved", async () =>
   expect(button("New voice")?.textContent).toContain("✓");
   expect(node.textContent).not.toContain("The server is away");
 });
+
+it("says so when the accounts cannot be read, and removes nothing blindly", async () => {
+  const account = {
+    id: "tea",
+    connectorId: "demo",
+    provider: "demo",
+    status: "connected",
+    displayName: "Tea account",
+  };
+  let away = true;
+  let connected = true;
+  request.mockImplementation(async (path) => {
+    if (path === "connections/catalog") return [{ ...connector, connected }];
+    if (path === "connections/revoke") {
+      connected = false;
+      return {};
+    }
+    if (away) throw new Error("The server is away");
+    if (path === "connections/list") return connected ? [account] : [];
+    return [];
+  });
+  await act(async () => root.render(createElement(Integrations)));
+  await act(async () => button("Other integrations")!.click());
+  expect(node.textContent).toContain("Could not load integrations");
+  expect(node.textContent).not.toContain("No custom sources installed.");
+
+  await act(async () => button("Added")!.click());
+  expect(node.textContent).toContain("Could not load this list.");
+  expect(node.textContent).not.toContain("No tools available.");
+  // The page stays and says why. Before, it closed as if the app had been removed.
+  await act(async () => button("Uninstall")!.click());
+  expect(button("Uninstall")).toBeDefined();
+  expect(node.textContent).toContain("Could not load integrations");
+
+  // Now the accounts can be read: they are shown first, and the next press removes them.
+  away = false;
+  await act(async () => button("Uninstall")!.click());
+  expect(node.textContent).not.toContain("Could not load integrations");
+  expect(button("Remove")).toBeDefined();
+  expect(request).not.toHaveBeenCalledWith("connections/revoke", expect.anything());
+  await act(async () => button("Uninstall")!.click());
+  expect(request).toHaveBeenCalledWith("connections/revoke", { connectionId: "tea" });
+  expect(button("Uninstall")).toBeUndefined();
+});
