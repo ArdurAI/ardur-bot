@@ -612,7 +612,7 @@ then run `systemctl daemon-reload`.
 ### Published images
 
 Restore into an empty installation: on another machine, or on this one after the old installation is
-removed. A new folder on the same machine is not enough, because it uses the same volumes. Use the same
+[removed](#remove-an-installation). A new folder on the same machine is not enough, because it uses the same volumes. Use the same
 version or a newer one. Put `docker-compose.images.yml` in a folder and the saved `env` next to it as
 `.env`, then set `from` to the folder with the backup:
 
@@ -635,9 +635,8 @@ If the database is not empty, the import stops at the first conflict and changes
 computer with their files on the next message.
 
 If a step after the import fails, running it all again stops at the data that is already there. In a new
-installation that holds nothing else, start over with
-`docker compose --env-file .env -f docker-compose.images.yml down -v`. **This deletes everything in that
-installation**, so check first that it is the new one.
+installation that holds nothing else, [remove it](#remove-an-installation) and start over. **This deletes
+everything in that installation**, so check first that it is the new one.
 
 ### Production snapshots
 
@@ -665,6 +664,30 @@ or `appdata.tgz`.
 ```bash
 ./scripts/restore.sh backups/<stamp>
 ```
+
+## Remove an installation
+
+**This deletes all chats, accounts, files and saved keys for good.** Make a [backup](#backup) first if you
+may need them, and delete the bots in the app: this also removes their own computers, including those at a
+remote provider (E2B, Daytona or Box). A Team Computer is not removed with its bots: if it is at a remote
+provider, delete it there.
+
+`docker compose ls -a` shows the installations on this machine. Put the name of the one you want to remove
+into the first line, then run this in the folder with `.env` and `docker-compose.images.yml`:
+
+```bash
+name=ardurbot
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile updater stop
+docker ps -aq --filter label=ardurbot.managed=true --filter "volume=${name}_appdata" | xargs -r docker rm -f
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile updater down -v
+```
+
+The third line is needed because the bots' computers are not part of the Compose file: as long as one exists,
+`down -v` leaves the volume with the bots' files behind. `docker volume ls --filter "name=${name}_"` then
+lists nothing.
+
+For the production deployment, run the commands in the repository root with `name=ardurbot-prod` and
+`-f infra/compose/docker-compose.prod.yml`.
 
 ## Upgrade
 
