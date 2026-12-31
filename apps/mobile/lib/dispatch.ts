@@ -4,10 +4,11 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type { NativeDevices, PairedHome } from "./dispatch-client";
 import { createDispatchClient, dispatchReceiptLabel } from "./dispatch-client";
+import { t } from "./i18n";
 
 const native = requireOptionalNativeModule<NativeDevices>("ArdurBotDevices");
 const unavailable = () => {
-  throw new Error("Install a development build to pair this phone.");
+  throw new Error(t("Install a development build to pair this phone."));
 };
 export const nativeDevices: NativeDevices = native ?? {
   nonce: unavailable,
@@ -77,7 +78,7 @@ export async function deviceRpc<T>(
   const key = JSON.stringify([home.instanceId, home.grantId, home.spaceId, botId, body.groupId]);
   if (procedure === "botComms/getPolicy") return dispatchClient.request<T>("team-policy", body);
   if (procedure === "botComms/setPaused") {
-    if (body.paused !== true) throw new Error("Resume team messages at home.");
+    if (body.paused !== true) throw new Error(t("Resume team messages at home."));
     return dispatchClient.request<T>("team-pause", {
       scope: body.scope,
       groupId: body.groupId,
@@ -90,7 +91,7 @@ export async function deviceRpc<T>(
     return dispatchClient.request<T>("team-accept", { id: body.id });
   if (procedure === "threads/send") {
     if (body.groupId || (Array.isArray(body.artifactIds) && body.artifactIds.length))
-      throw new Error("Send files and group tasks from home.");
+      throw new Error(t("Send files and group tasks from home."));
     const snapshot = snapshots.get(key);
     const message = snapshot?.messages?.find((m) => m.id === body.replyToMessageId);
     const active =
@@ -114,7 +115,7 @@ export async function deviceRpc<T>(
     return { ok: true } as T;
   }
   if (procedure === "threads/answer") {
-    if (body.answer === "always") throw new Error("Change approval rules at home.");
+    if (body.answer === "always") throw new Error(t("Change approval rules at home."));
     if (body.answer === "remote-retry") {
       await dispatchClient.request("presence");
       return dispatchClient.request<T>("answer", {
@@ -129,7 +130,7 @@ export async function deviceRpc<T>(
       Array<{ effectId: string; nonce: string; requestFingerprint: string }>
     >("approvals", { runId: body.runId });
     const binding = bindings.find((b) => b.effectId === effectId);
-    if (!binding) throw new Error("This older approval must be answered at home.");
+    if (!binding) throw new Error(t("This older approval must be answered at home."));
     if (body.answer === "allow") await dispatchClient.request("presence");
     return dispatchClient.request<T>("answer", {
       runId: body.runId,

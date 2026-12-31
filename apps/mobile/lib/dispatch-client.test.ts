@@ -8,6 +8,7 @@ import {
   HOME_CHANGED,
   WAITING_FOR_HOME,
 } from "./dispatch-client";
+import { resetI18nForTests } from "./i18n";
 
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-secure-store", () => ({}));
@@ -218,6 +219,18 @@ describe("mobile Dispatch", () => {
     f.changed();
     await expect(f.client.request("tasks")).rejects.toThrow(HOME_CHANGED);
     expect(f.native.sign).not.toHaveBeenCalled();
+  });
+  it("speaks the app's language when the home does not answer", async () => {
+    resetI18nForTests("ru");
+    try {
+      const f = fixture();
+      f.offline(true);
+      const text = "Домашний компьютер недоступен. Проверьте, что Ardur запущен.";
+      await expect(f.client.request("tasks")).rejects.toThrow(text);
+      expect(f.status).toHaveBeenLastCalledWith(text);
+    } finally {
+      resetI18nForTests();
+    }
   });
   it("requires a fresh home signature and uses the protected key only for presence", async () => {
     const f = fixture();

@@ -140,7 +140,7 @@ describe("mobile speech", () => {
     const pending = speakUtterance("Hello.", {
       requestContext: await captureApiRequestContext(),
     });
-    const rejected = expect(pending).rejects.toThrow("Voice request timed out.");
+    const rejected = expect(pending).rejects.toThrow("The server took too long");
     await vi.advanceTimersByTimeAsync(VOICE_RESPONSE_TIMEOUT_MS);
 
     await rejected;

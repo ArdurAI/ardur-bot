@@ -7,6 +7,7 @@ import {
   PairingPayloadSchema,
   pairingSignedText,
 } from "@ardurbot/contracts";
+import { t } from "./i18n";
 
 export interface DeviceKeys {
   handle: string;
@@ -86,19 +87,21 @@ export function createDispatchClient(
       );
     } catch (error) {
       throw new Error(
-        error instanceof Error && error.message.includes("identity changed")
-          ? HOME_CHANGED
-          : HOME_UNREACHABLE,
+        t(
+          error instanceof Error && error.message.includes("identity changed")
+            ? HOME_CHANGED
+            : HOME_UNREACHABLE,
+        ),
       );
     }
     let parsed: T & { message?: string };
     try {
       parsed = JSON.parse(response.body);
     } catch {
-      throw new Error(HOME_UNREACHABLE);
+      throw new Error(t(HOME_UNREACHABLE));
     }
     if (response.status < 200 || response.status >= 300)
-      throw new Error(parsed.message ?? "This request could not finish; try again.");
+      throw new Error(parsed.message ?? t("This request could not finish; try again."));
     return parsed;
   }
   async function hello(
@@ -129,12 +132,12 @@ export function createDispatchClient(
         proof.signature,
       ))
     )
-      throw new Error(HOME_CHANGED);
+      throw new Error(t(HOME_CHANGED));
     return proof;
   }
   async function request<T>(operation: string, body: unknown = {}): Promise<T> {
     const home = await loadHome();
-    if (!home) throw new Error("Pair your phone with your home first.");
+    if (!home) throw new Error(t("Pair your phone with your home first."));
     try {
       const { nonce, timestamp } = await hello(home, home.grantId, operation === "presence");
       const proof = { grantId: home.grantId, nonce, timestamp };
@@ -147,8 +150,8 @@ export function createDispatchClient(
     } catch (error) {
       if (
         error instanceof Error &&
-        (error.message === HOME_UNREACHABLE ||
-          error.message === HOME_CHANGED ||
+        (error.message === t(HOME_UNREACHABLE) ||
+          error.message === t(HOME_CHANGED) ||
           error.message.startsWith("This device"))
       )
         status(error.message);
@@ -166,7 +169,7 @@ export function createDispatchClient(
       origin.hash ||
       origin.pathname !== "/"
     )
-      throw new Error("Choose an HTTPS home.");
+      throw new Error(t("Choose an HTTPS home."));
     const home = { url: origin.origin, ...payload };
     status(WAITING_FOR_HOME);
     await hello(home);
@@ -211,7 +214,7 @@ export function createDispatchClient(
     };
     if (result.grantId && result.spaceId)
       return { home: await save({ grantId: result.grantId, spaceId: result.spaceId }) };
-    if (!result.pendingId) throw new Error("Pairing could not finish; try again at home.");
+    if (!result.pendingId) throw new Error(t("Pairing could not finish; try again at home."));
     const pendingId = result.pendingId;
     return {
       fingerprint: keys.publicKeyFingerprint,
@@ -234,7 +237,7 @@ export function createDispatchClient(
   }
   async function send(input: Omit<DispatchInput, "clientNonce">): Promise<DispatchReceipt> {
     const home = await loadHome();
-    if (!home) throw new Error("Pair your phone first.");
+    if (!home) throw new Error(t("Pair your phone first."));
     const key = `ardurbot.dispatch.pending.${home.grantId}`;
     const stored = await storage.get(key);
     const pending = stored
@@ -242,9 +245,9 @@ export function createDispatchClient(
       : { input: { ...input, clientNonce: native.nonce() }, createdAt: Date.now() };
     const { clientNonce: _nonce, ...original } = pending.input;
     if (canonicalDispatchJson(original) !== canonicalDispatchJson(input))
-      throw new Error("A task is waiting for home; retry or discard it first.");
+      throw new Error(t("A task is waiting for home; retry or discard it first."));
     if (Date.now() - pending.createdAt > 24 * 60 * 60_000)
-      throw new Error("This unsent task expired; discard it before sending again.");
+      throw new Error(t("This unsent task expired; discard it before sending again."));
     await storage.set(key, JSON.stringify(pending));
     status(WAITING_FOR_HOME);
     try {
