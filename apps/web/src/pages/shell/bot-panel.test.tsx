@@ -2281,34 +2281,31 @@ describe("what is not saved yet", () => {
     expect(inView()).toBeNull();
   });
 
-  it("saves a name that was changed while the model was being checked", async () => {
-    let finish!: () => void;
-    api.validatePin.mockReturnValue(
-      new Promise((resolve) => {
-        finish = () => resolve({ ok: true });
-      }),
-    );
+  it("saves a changed name alone, also while the model is being checked", async () => {
+    api.validatePin.mockReturnValue(new Promise(() => undefined));
     await act(async () => root.render(settings()));
+    await act(async () => speak().click());
     await rename("Tea");
-    expect(onSave).not.toHaveBeenCalled();
-    await act(async () => finish());
     expect(onSave).toHaveBeenCalledOnce();
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: "Tea" }));
-    expect(inView()).toBeNull();
+    const [patch] = onSave.mock.calls[0] as unknown as [Record<string, unknown>];
+    // Without the description, which would replace the instructions of a bot made by another bot.
+    expect(Object.keys(patch).sort()).toEqual(["name", "notifyOnFinish", "title"]);
+    expect(patch.name).toBe("Tea");
+    // The other choice still waits for Save.
+    expect(inView()).toContain("Save");
+    // Passing through the field again has nothing to save.
+    await rename("Tea");
+    expect(onSave).toHaveBeenCalledOnce();
   });
 
-  it("does not save by itself when the check refuses the model", async () => {
-    let refuse!: () => void;
-    api.validatePin.mockReturnValue(
-      new Promise((_resolve, reject) => {
-        refuse = () => reject(new TypeError("Failed to fetch"));
-      }),
-    );
+  it("takes the message away when the name is changed back", async () => {
     await act(async () => root.render(settings()));
+    onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await rename("Tea");
-    await act(async () => refuse());
-    expect(onSave).not.toHaveBeenCalled();
-    expect(inView()).toContain("Save");
+    expect(inView()).toContain("Could not save");
+    await rename(bot.name);
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(inView()).toBeNull();
   });
 
   it("says so when an export fails", async () => {
