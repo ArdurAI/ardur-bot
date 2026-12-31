@@ -312,6 +312,7 @@ describe("updater orchestration", () => {
       "fetch",
       "checkout",
       "merge",
+      "build",
       "recreate",
       "restore-checkout",
       "recover",

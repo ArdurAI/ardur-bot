@@ -841,11 +841,12 @@ restart it — so the work happens in a separate `updater` container that outliv
   outgoing tag in `ARDURBOT_IMAGE_TAG_PREVIOUS`, explicitly pulls the new image, then runs
   `up -d --wait --pull never`. No build runs on the server.
 - *Fork (Advanced):* a fork has no published images, so the sidecar fast-forwards the checkout in
-  `ARDURBOT_DEPLOY_DIR` and runs `up -d --build`. This builds on the server and takes minutes rather
-  than seconds. Point it only at a fork you control and have reviewed — the sidecar runs that
+  `ARDURBOT_DEPLOY_DIR`, runs `build` and then `up -d`. This builds on the server and takes minutes
+  rather than seconds. Bots keep working during the build and pause only while the services are
+  replaced. Point it only at a fork you control and have reviewed — the sidecar runs that
   Compose file through a root-equivalent Docker socket.
 
-Updates and rollbacks run one at a time. A failed pull leaves running services alone; a failed recreate restores the previous environment
+Updates and rollbacks run one at a time. A failed pull or build leaves running services alone; a failed recreate restores the previous environment
 pin and attempts to redeploy the cached previous image. A failed fork build also restores the
 pre-update branch and commit (including when checkout succeeded but merge did not) so a later
 manual `--build` cannot deploy the rejected or unintended revision. Database migrations are not
