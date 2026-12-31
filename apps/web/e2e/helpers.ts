@@ -375,6 +375,23 @@ export async function expectVisibleTextInside(scope: Locator) {
   }
 }
 
+/** The person who signs up in a test is not the owner of the server. Some parts are the owner's only. */
+export async function asServerOwner(page: Page) {
+  await page.route("**/rpc/bootstrap", async (route) => {
+    try {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: { json: { ...body.json, me: { ...body.json.me, isDeploymentOwner: true } } },
+      });
+    } catch {
+      // The page moved on before the answer came; its next address asks again.
+      await route.abort().catch(() => undefined);
+    }
+  });
+}
+
 export async function captureScreenshot(page: Page, testInfo: TestInfo, name: string) {
   const screenshotPath = testInfo.outputPath(`${name}.png`);
   await page.screenshot({

@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import type { ErrorInfo, ReactNode } from "react";
 import { Component, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { lazy } from "../../lib/preload-recovery";
 import { DashboardAccountArea } from "./DashboardAccountArea";
 import type { DashboardPanel, PanelActions } from "./panels";
@@ -26,10 +26,13 @@ export function DashboardPage({
   scope,
   spaceId,
   account,
+  hasBoard,
   ...actions
 }: {
   scope: string;
   spaceId?: string;
+  /** Boards belong to the owner of the server. Nobody else can open one. */
+  hasBoard: boolean;
   account: {
     name: string;
     menuOpen: boolean;
@@ -40,39 +43,43 @@ export function DashboardPage({
   };
 } & Pick<PanelActions, "openSettings">) {
   const [learningOpen, setLearningOpen] = useState(false);
-  const panels = useDashboardPanels();
+  const panels = useDashboardPanels().filter((panel) => hasBoard || panel.id !== "work");
   const location = useLocation();
-  const board =
+  const boardAddress =
     location.pathname === "/app/board" ||
     new URLSearchParams(location.search).get("view") === "board";
+  const board = hasBoard && boardAddress;
   if (cacheScope !== scope) {
     cache.clear();
     cacheScope = scope;
   }
   return (
     <section className="min-h-0 flex-1 overflow-auto p-4 md:p-6" data-testid="dashboard">
+      {boardAddress && !hasBoard ? <Navigate to="/app?view=dashboard" replace /> : null}
       <h1 id="dashboard-heading" className="mb-3 text-lg font-medium">
         <Trans>Dashboard</Trans>
       </h1>
-      <nav
-        aria-labelledby="dashboard-heading"
-        className="mb-5 flex w-fit gap-0.5 rounded-lg bg-muted p-0.5"
-      >
-        <Link
-          to="/app?view=dashboard"
-          aria-current={!board ? "page" : undefined}
-          className={`rounded-md px-3 py-1 text-sm ${!board ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+      {hasBoard ? (
+        <nav
+          aria-labelledby="dashboard-heading"
+          className="mb-5 flex w-fit gap-0.5 rounded-lg bg-muted p-0.5"
         >
-          <Trans>Overview</Trans>
-        </Link>
-        <Link
-          to="/app/board"
-          aria-current={board ? "page" : undefined}
-          className={`rounded-md px-3 py-1 text-sm ${board ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-        >
-          <Trans>Board</Trans>
-        </Link>
-      </nav>
+          <Link
+            to="/app?view=dashboard"
+            aria-current={!board ? "page" : undefined}
+            className={`rounded-md px-3 py-1 text-sm ${!board ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            <Trans>Overview</Trans>
+          </Link>
+          <Link
+            to="/app/board"
+            aria-current={board ? "page" : undefined}
+            className={`rounded-md px-3 py-1 text-sm ${board ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            <Trans>Board</Trans>
+          </Link>
+        </nav>
+      ) : null}
       {board ? (
         <Suspense fallback={<PanelSkeleton />}>
           {spaceId ? (

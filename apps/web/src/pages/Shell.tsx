@@ -204,6 +204,7 @@ import { desktopBridge } from "../lib/desktop";
 import { countOwnerWaiting, openDockSnapshot, publishDockWaitingCount } from "../lib/dock-badge";
 import { scheduleFocusPrompt } from "../lib/focus-prompt";
 import { translatedGoalText } from "../lib/goal-display-text";
+import { useHasBoard } from "../lib/has-board";
 import { INSIGHT_ACTION_EVENT, openInsightAction } from "../lib/insight-actions";
 import { localTimezone } from "../lib/local-timezone";
 import {
@@ -890,6 +891,7 @@ export function ShellPage({
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
   const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
+  const hasBoard = useHasBoard(userId, bootstrapMe?.isDeploymentOwner);
   const modelSettings = useModelSettings(bootstrapMe?.spaceId, settingsOpen, Boolean(bootstrapMe));
   const [routineDraft, setRoutineDraft] = useState<RoutineDraftState>(emptyRoutineDraft());
   const [routineWebhookSecret, setRoutineWebhookSecret] = useState<string | null>(null);
@@ -4014,6 +4016,7 @@ export function ShellPage({
             <DashboardPage
               scope={bootstrapMe ? `${userId}:${bootstrapMe.spaceId}` : ""}
               spaceId={bootstrapMe?.spaceId}
+              hasBoard={hasBoard}
               account={{
                 name: userName,
                 ...accountMenu,

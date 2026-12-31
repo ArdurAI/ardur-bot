@@ -129,11 +129,12 @@ afterEach(async () => {
   node.remove();
   vi.unstubAllGlobals();
 });
-async function renderPage(scope = "viewer:space") {
+async function renderPage(scope = "viewer:space", { hasBoard = true, address = "/app" } = {}) {
   await act(async () =>
     root.render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[address]}>
         <DashboardPage
+          hasBoard={hasBoard}
           scope={scope}
           spaceId="space"
           account={account}
@@ -145,6 +146,16 @@ async function renderPage(scope = "viewer:space") {
   await act(() => vi.dynamicImportSettled());
   await vi.waitFor(() => expect(node.querySelectorAll('[aria-busy="true"]').length).toBe(0));
 }
+it.each(["/app", "/app/board"])(
+  "offers no board to a person who cannot have one: %s",
+  async (address) => {
+    await renderPage("viewer:space", { hasBoard: false, address });
+    expect(node.querySelector('[data-panel="now"]')).not.toBeNull();
+    expect(node.querySelector('[data-panel="work"]')).toBeNull();
+    expect(node.querySelector("nav")).toBeNull();
+    expect(api.work).not.toHaveBeenCalled();
+  },
+);
 it("shows the account row above panels and opens the matching settings sections", async () => {
   await renderPage();
   const area = node.querySelector('[data-testid="dashboard-account"]')!;
@@ -214,7 +225,7 @@ it("paints the layout before bootstrap without starting unscoped panel requests"
   await act(async () =>
     root.render(
       <MemoryRouter>
-        <DashboardPage scope="" account={account} openSettings={actions.openSettings} />
+        <DashboardPage hasBoard scope="" account={account} openSettings={actions.openSettings} />
       </MemoryRouter>,
     ),
   );
@@ -529,6 +540,7 @@ it("keeps warm content immediately available, below the 200 ms render budget, an
     root.render(
       <MemoryRouter>
         <DashboardPage
+          hasBoard
           scope="viewer:space"
           spaceId="space"
           account={account}

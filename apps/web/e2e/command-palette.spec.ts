@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
+import {
+  activeBotId,
+  asServerOwner,
+  captureScreenshot,
+  completeOnboarding,
+  rpc,
+  signup,
+} from "./helpers";
 
 test("command palette opens with keyboard, filters, and switches bots", async ({
   page,
@@ -68,6 +75,7 @@ test("daily shortcuts run from the keyboard and show in the palette", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
+  await asServerOwner(page);
   await signup(page, `shortcuts-${stamp}@ardurbot.test`, "password12", "Shortcut Keys");
   await completeOnboarding(page);
   await page.waitForURL(/\/app\/(?!bots$)[^/]+$/);

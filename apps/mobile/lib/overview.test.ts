@@ -5,8 +5,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import OverviewScreen from "../app/overview";
 import { rpc } from "./api";
+import { hasBoard } from "./has-board";
 import { loadOverviewConnections, loadOverviewNow, loadOverviewUsage } from "./overview";
 
+vi.mock("./has-board", () => ({ hasBoard: vi.fn() }));
 vi.mock("./api", () => ({
   rpc: vi.fn(async (procedure: string) =>
     procedure === "board/filingOutcomes"
@@ -27,10 +29,11 @@ vi.mock("./i18n", () => ({
       text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? key)),
   }),
 }));
+const params = vi.hoisted((): { view?: string } => ({}));
 vi.mock("./native", () => ({ useMobileTokens: () => ({}) }));
 vi.mock("expo-router", () => ({
   Stack: { Screen: () => null },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => params,
   useRouter: () => ({ push: vi.fn(), setParams: vi.fn() }),
   useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
 }));
@@ -58,6 +61,7 @@ const usage = {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
+  vi.mocked(hasBoard).mockResolvedValue(true);
   vi.mocked(loadOverviewNow).mockResolvedValue({ rows: [], runs: [], approvals: [] });
   vi.mocked(loadOverviewConnections).mockResolvedValue([]);
   vi.mocked(loadOverviewUsage).mockResolvedValue(usage);
@@ -85,6 +89,24 @@ it("renders the three read-only Overview panels and their empty states", async (
   );
   expect(node.textContent).not.toContain("closed otherwise");
 });
+it.each([undefined, "board"])(
+  "offers no board to a person who cannot have one: %s",
+  async (view) => {
+    params.view = view;
+    vi.mocked(hasBoard).mockResolvedValue(false);
+    try {
+      await act(async () => root.render(createElement(OverviewScreen)));
+      expect(node.textContent).toContain("Nothing running");
+      const buttons = [...node.querySelectorAll("button")].map((button) => button.textContent);
+      expect(buttons).not.toContain("Board");
+      expect(buttons).not.toContain("Set up a board");
+      expect(node.textContent).not.toContain("Work");
+      expect(vi.mocked(rpc)).not.toHaveBeenCalled();
+    } finally {
+      delete params.view;
+    }
+  },
+);
 it("keeps loading and error recovery independent without exposing approval or settings actions", async () => {
   let reject!: (error: Error) => void;
   vi.mocked(loadOverviewNow).mockImplementationOnce(
