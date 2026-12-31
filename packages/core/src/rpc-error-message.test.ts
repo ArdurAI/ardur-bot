@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rpcErrorMessage } from "./rpc-error-message.js";
+import { deletedOrGone, rpcErrorMessage } from "./rpc-error-message.js";
 
 const fallback = "Could not update learning. Try again.";
 
@@ -16,4 +16,16 @@ it("shows a sentence the server wrote for people, and falls back for a bare code
   expect(rpcErrorMessage({ code: "FORBIDDEN", message: "Forbidden" }, fallback)).toBe(fallback);
   expect(rpcErrorMessage({ code: "NOT_FOUND", message: "Not Found" }, fallback)).toBe(fallback);
   expect(rpcErrorMessage({ code: "CONFLICT", message: "" }, fallback)).toBe(fallback);
+});
+
+it("counts something that is already gone as deleted, and nothing else", async () => {
+  const failure = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  await expect(deletedOrGone(Promise.resolve({ ok: true }))).resolves.toBeUndefined();
+  await expect(deletedOrGone(failure("NOT_FOUND"))).resolves.toBeUndefined();
+  await expect(deletedOrGone(failure("CONFLICT"))).rejects.toThrow("CONFLICT");
+  const page = Object.assign(new Error("Not Found"), { code: "NOT_FOUND", data: "<html></html>" });
+  await expect(deletedOrGone(Promise.reject(page))).rejects.toThrow("Not Found");
+  await expect(deletedOrGone(Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow(
+    "Failed to fetch",
+  );
 });
