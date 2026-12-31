@@ -384,7 +384,8 @@ async function performIdleSleep(
     botId: computer.controlBotId ?? undefined,
     signal: abort.signal,
   };
-  if (await hasActiveBackgroundWork(deps.sandbox, ref, ctx, computerId)) {
+  const work = await backgroundWork(deps.sandbox, ref, ctx, computerId);
+  if (work === "active") {
     await keepComputerAlive(deps.sandbox, ref, ctx);
     await scheduleComputerSleep(deps, computerId);
     return;
@@ -415,7 +416,8 @@ async function performIdleSleep(
   };
 
   try {
-    if (computerSleepWorkspacePolicy(computer) === "checkpoint") {
+    // Nothing can be copied out of a stopped computer; its files wait in it for the next start.
+    if (work !== "stopped" && computerSleepWorkspacePolicy(computer) === "checkpoint") {
       try {
         // Long saves must not look abandoned to a new run after the lifecycle TTL.
         // Renew only our stamp, then settle renewal before writing the revision.
@@ -484,14 +486,15 @@ async function performIdleSleep(
       }
     }
 
-    const [current, activeAfterCheckpoint, backgroundAfterCheckpoint] = await Promise.all([
+    const [current, activeAfterCheckpoint, workAfterCheckpoint] = await Promise.all([
       deps.prisma.computer.findUnique({
         where: { id: computerId },
         select: { state: true, providerRef: true, updatedAt: true },
       }),
       findActiveRun(deps.prisma, computerId, activeStatuses),
-      hasActiveBackgroundWork(deps.sandbox, ref, ctx, computerId),
+      backgroundWork(deps.sandbox, ref, ctx, computerId),
     ]);
+    const backgroundAfterCheckpoint = workAfterCheckpoint === "active";
     if (activeAfterCheckpoint || backgroundAfterCheckpoint) {
       const resumed = await deps.prisma.computer.updateMany({
         where: suspensionClaim,
@@ -613,18 +616,19 @@ function findActiveRun(prisma: PrismaClient, computerId: string, statuses: reado
   });
 }
 
-async function hasActiveBackgroundWork(
+async function backgroundWork(
   sandbox: SandboxProvider,
   computer: ReturnType<typeof toComputerRef>,
   context: AdapterContext,
   computerId: string,
-): Promise<boolean> {
+): Promise<"active" | "idle" | "stopped"> {
   if (sandbox.inspectBackgroundWork) {
     try {
-      return (await sandbox.inspectBackgroundWork(computer, computerId, context)) !== "idle";
+      const work = await sandbox.inspectBackgroundWork(computer, computerId, context);
+      return work === "idle" ? "idle" : "active";
     } catch (error) {
       if (error instanceof MissingComputerProviderError) throw error;
-      return true;
+      return "active";
     }
   }
   let exitCode: number | undefined;
@@ -643,8 +647,12 @@ async function hasActiveBackgroundWork(
     }
   } catch (error) {
     if (error instanceof MissingComputerProviderError) throw error;
-    return true;
+    return "active";
   }
   // Only the probe's explicit idle result permits suspension; unsupported or failed probes retry.
-  return exitCode !== 1 || stdout.trim() !== BACKGROUND_WORK_IDLE_SENTINEL;
+  if (exitCode === 1 && stdout.trim() === BACKGROUND_WORK_IDLE_SENTINEL) return "idle";
+  // A computer that was stopped from outside cannot answer the probe, and nothing works in it.
+  // Without this it would count as running until the next message.
+  const owner = await owningSandbox(sandbox, computer, context);
+  return (await owner.isRunning?.(computer, context)) === false ? "stopped" : "active";
 }

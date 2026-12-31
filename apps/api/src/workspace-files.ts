@@ -19,6 +19,7 @@ import {
 import { resolveActionApproval } from "@ardurbot/core";
 import { IsolationError, parseComputerMode } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
+import { onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import type { RouterDeps } from "./router.js";
 
 type Deps = Pick<RouterDeps, "prisma" | "sandbox" | "home">;
@@ -140,7 +141,9 @@ export function createWorkspaceFiles(deps: Deps) {
       await assertSavedInsideBotFolder(deps.home, computer.homeKey, root, filePath);
     const entries =
       state.files === "live"
-        ? await deps.sandbox.listFiles(toComputerRef(computer), filePath, adapterContext)
+        ? await onRunningComputer(deps.prisma, computer, () =>
+            deps.sandbox.listFiles(toComputerRef(computer), filePath, adapterContext),
+          )
         : await deps.home.list(computer.homeKey, filePath, adapterContext);
     const visible = [];
     for (const entry of entries) {
@@ -172,16 +175,16 @@ export function createWorkspaceFiles(deps: Deps) {
     if (!entry) throw new IsolationError();
     let bytes: Uint8Array;
     if (state.files === "live") {
-      bytes = await deps.sandbox
-        .readFile(toComputerRef(computer), filePath, adapterContext, {
+      bytes = await onRunningComputer(deps.prisma, computer, () =>
+        deps.sandbox.readFile(toComputerRef(computer), filePath, adapterContext, {
           maxBytes: IDE_FILE_BYTES + 1,
           preview: true,
-        })
-        .catch((error: unknown) => {
-          // The file vanished after its folder listing; report it as missing.
-          if (isMissing(error)) throw new IsolationError();
-          throw error;
-        });
+        }),
+      ).catch((error: unknown) => {
+        // The file vanished after its folder listing; report it as missing.
+        if (isMissing(error)) throw new IsolationError();
+        throw error;
+      });
     } else {
       await assertSavedInsideBotFolder(deps.home, computer.homeKey, root, filePath);
       bytes = new TextEncoder().encode(
@@ -283,10 +286,12 @@ export function createWorkspaceFiles(deps: Deps) {
         reason: "The file changed. Open it again before saving.",
       };
     if (target.state.files === "live") {
-      await deps.sandbox.writeFile(
-        toComputerRef(target.computer),
-        { path: target.filePath, content: bytes, executable: current.executable },
-        target.adapterContext,
+      await onRunningComputer(deps.prisma, target.computer, () =>
+        deps.sandbox.writeFile(
+          toComputerRef(target.computer),
+          { path: target.filePath, content: bytes, executable: current.executable },
+          target.adapterContext,
+        ),
       );
       await deps.prisma.computer.updateMany({
         where: { id: target.computer.id },
@@ -334,9 +339,9 @@ export function createWorkspaceFiles(deps: Deps) {
       };
       return context(botId, computer, await gitCapability(computer, adapterContext));
     },
-    list,
-    read,
-    save,
+    list: (...args: Parameters<typeof list>) => rereadWhenGone(() => list(...args)),
+    read: (...args: Parameters<typeof read>) => rereadWhenGone(() => read(...args)),
+    save: (...args: Parameters<typeof save>) => rereadWhenGone(() => save(...args)),
     /** Checked bot/computer/root/generation binding plus adapter context for reuse. */
     resolve,
   };

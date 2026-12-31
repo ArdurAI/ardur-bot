@@ -325,6 +325,7 @@ import {
   testFleetTarget,
 } from "./fleet.js";
 import { authorizeGoalBoardLink, goalBoardService } from "./goal-board.js";
+import { forgetGoneComputer, onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import { guidedSetupStatus } from "./guided-setup.js";
 import { hermesAvailabilityConnectionSupported } from "./hermes-availability.js";
@@ -3373,60 +3374,69 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await scheduleComputerSleep(deps, computer.id);
         return { ok: true as const };
       }),
-      files: authed.computer.files.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId);
-        if (!bot.computer) throw new IsolationError();
-        const computer = bot.computer;
-        const computerMode = parseComputerMode(computer.scope);
-        const ctx = computerContext(context.actor, bot.id, "files");
-        const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
-        let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
-        if (computer.state === "running" && computer.providerRef) {
-          await deps.prisma.computer.updateMany({
-            where: { id: computer.id, state: "running" },
-            data: { updatedAt: new Date() },
-          });
-          await scheduleComputerSleep(deps, computer.id);
-          entries = await deps.sandbox.listFiles(toComputerRef(computer), storedPath, ctx);
-        } else {
-          entries = await deps.home.list(computer.homeKey, storedPath, ctx);
-        }
-        return entries.map((entry) => ({
-          ...entry,
-          path: displayBotWorkspacePath(computerMode, bot.id, input.path, entry.path),
-        }));
-      }),
-      readFile: authed.computer.readFile.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId);
-        if (!bot.computer) throw new IsolationError();
-        const computerMode = parseComputerMode(bot.computer.scope);
-        const ctx = computerContext(context.actor, bot.id, "read");
-        const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
-        let content: string;
-        if (bot.computer.state === "running" && bot.computer.providerRef) {
-          await deps.prisma.computer.updateMany({
-            where: { id: bot.computer.id, state: "running" },
-            data: { updatedAt: new Date() },
-          });
-          await scheduleComputerSleep(deps, bot.computer.id);
-          const bytes = await deps.sandbox.readFile(toComputerRef(bot.computer), storedPath, ctx, {
-            maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
-          });
-          content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        } else {
-          try {
-            content = await deps.home.readFile(bot.computer.homeKey, storedPath, ctx, {
-              maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+      files: authed.computer.files.handler(({ context, input }) =>
+        rereadWhenGone(async () => {
+          const bot = await repos.getBot(context.actor, input.botId);
+          if (!bot.computer) throw new IsolationError();
+          const computer = bot.computer;
+          const computerMode = parseComputerMode(computer.scope);
+          const ctx = computerContext(context.actor, bot.id, "files");
+          const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
+          let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
+          if (computer.state === "running" && computer.providerRef) {
+            await deps.prisma.computer.updateMany({
+              where: { id: computer.id, state: "running" },
+              data: { updatedAt: new Date() },
             });
-          } catch (error) {
-            if (error instanceof Error && error.message.startsWith("agent home file exceeds ")) {
-              throw new ORPCError("BAD_REQUEST", { message: "file is too large to preview" });
-            }
-            throw error;
+            await scheduleComputerSleep(deps, computer.id);
+            entries = await onRunningComputer(deps.prisma, computer, () =>
+              deps.sandbox.listFiles(toComputerRef(computer), storedPath, ctx),
+            );
+          } else {
+            entries = await deps.home.list(computer.homeKey, storedPath, ctx);
           }
-        }
-        return { path: input.path, content };
-      }),
+          return entries.map((entry) => ({
+            ...entry,
+            path: displayBotWorkspacePath(computerMode, bot.id, input.path, entry.path),
+          }));
+        }),
+      ),
+      readFile: authed.computer.readFile.handler(({ context, input }) =>
+        rereadWhenGone(async () => {
+          const bot = await repos.getBot(context.actor, input.botId);
+          if (!bot.computer) throw new IsolationError();
+          const computerMode = parseComputerMode(bot.computer.scope);
+          const ctx = computerContext(context.actor, bot.id, "read");
+          const storedPath = resolveBotWorkspacePath(computerMode, bot.id, input.path);
+          let content: string;
+          if (bot.computer.state === "running" && bot.computer.providerRef) {
+            await deps.prisma.computer.updateMany({
+              where: { id: bot.computer.id, state: "running" },
+              data: { updatedAt: new Date() },
+            });
+            await scheduleComputerSleep(deps, bot.computer.id);
+            const computer = bot.computer;
+            const bytes = await onRunningComputer(deps.prisma, computer, () =>
+              deps.sandbox.readFile(toComputerRef(computer), storedPath, ctx, {
+                maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+              }),
+            );
+            content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          } else {
+            try {
+              content = await deps.home.readFile(bot.computer.homeKey, storedPath, ctx, {
+                maxBytes: MAX_COMPUTER_TEXT_FILE_BYTES,
+              });
+            } catch (error) {
+              if (error instanceof Error && error.message.startsWith("agent home file exceeds ")) {
+                throw new ORPCError("BAD_REQUEST", { message: "file is too large to preview" });
+              }
+              throw error;
+            }
+          }
+          return { path: input.path, content };
+        }),
+      ),
       screenUrl: authed.computer.screenUrl.handler(async ({ context, input }) => {
         let bot = await repos.getBot(context.actor, input.botId);
         if (await expireStaleComputerControl(deps, bot.computer)) {
@@ -3458,18 +3468,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               throw new ORPCError("CONFLICT", { message: error.message });
             }
             if (!isSandboxGoneError(error)) throw error;
-            // The provider killed this sandbox (idle timeout) while the row still says
-            // running. Clear the dead ref so the UI offers a boot instead of 500ing.
-            // Leave any active control lease alone — expireComputerControl owns that
-            // release (provider screen-control, events, takeover continuation).
-            getLogger().error(
-              `computer ${computer.id} sandbox ${computer.providerRef} is gone`,
-              error,
-            );
-            await deps.prisma.computer.updateMany({
-              where: { id: computer.id, providerRef: computer.providerRef },
-              data: { state: "stopped", providerRef: null },
-            });
+            // Cleared, the UI offers a boot instead of 500ing.
+            await forgetGoneComputer(deps.prisma, computer, error);
             return null;
           });
         if (!session?.url) return { url: null };

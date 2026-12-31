@@ -78,6 +78,22 @@ describe("bot workspace files", () => {
     expect(f.sandbox.readFile).not.toHaveBeenCalled();
     expect(f.sandbox.writeFile).not.toHaveBeenCalled();
   });
+  it("shows the saved files when the computer was stopped from outside", async () => {
+    const f = fixture();
+    f.sandbox.listFiles.mockRejectedValue(
+      Object.assign(new Error("sandbox x is not running"), { name: "SandboxNotFoundError" }),
+    );
+    f.db.computer.updateMany.mockImplementation(async () => {
+      Object.assign(f.computer, { state: "stopped", providerRef: null });
+      return { count: 1 };
+    });
+
+    const listed = await f.files.list(actor, f.input);
+
+    expect(listed.context.files).toBe("saved");
+    expect(listed.entries).toMatchObject([{ path: "notes.md" }]);
+    expect(f.db.computer.updateMany).toHaveBeenCalledOnce();
+  });
   it.each(["docker", "podman"] as const)(
     "uses live and saved workspace files for legacy desktop rows on %s",
     async (engine) => {

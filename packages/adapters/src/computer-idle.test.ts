@@ -237,6 +237,25 @@ describe("sandbox idle", () => {
     expect(harness.jobs.enqueue).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [false, "suspended"],
+    [true, "running"],
+    [null, "running"],
+  ] as const)(
+    "a failed probe on a computer whose running state is %s ends %s",
+    async (running, state) => {
+      const harness = idleHarness({ backgroundWorkProbeFailed: true });
+      Object.assign(harness.sandbox, { isRunning: vi.fn(async () => running) });
+
+      await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+      // Stopped from outside, for example by a restart of the machine: there is nothing to copy.
+      expect(harness.computer.state).toBe(state);
+      expect(harness.home.commit).not.toHaveBeenCalled();
+      expect(harness.jobs.enqueue).toHaveBeenCalledTimes(running === false ? 0 : 1);
+    },
+  );
+
   it("does not let an abandoned waiting takeover prevent idle suspension", async () => {
     const harness = idleHarness();
     harness.prisma.run.findFirst.mockImplementation(async ({ where }) =>

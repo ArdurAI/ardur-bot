@@ -370,6 +370,37 @@ describe("IDE file operations", () => {
     ).toMatchObject({ saved: true });
     expect((await f.files.read(actor, f.input)).content).toBe("after\n");
   });
+  it("reads and saves the saved files when the computer was stopped from outside", async () => {
+    const f = await fixture();
+    const gone = Object.assign(new Error("sandbox x is not running"), {
+      name: "SandboxNotFoundError",
+    });
+    for (const call of ["listFiles", "readFile", "writeFile"] as const)
+      vi.spyOn(f.sandbox, call).mockRejectedValue(gone);
+    f.db.computer.updateMany.mockImplementation(async () => {
+      Object.assign(f.computer, { state: "stopped", providerRef: null });
+      return {};
+    });
+    f.home.list.mockResolvedValue([{ path: "src/main.ts", kind: "file", size: 6 }] as never);
+    f.home.readFile.mockResolvedValue("saved\n");
+
+    expect((await f.files.list(actor, { ...f.input, path: "src" })).entries).toMatchObject([
+      { path: "src/main.ts" },
+    ]);
+    expect(f.db.computer.updateMany).toHaveBeenCalledWith({
+      where: { id: "computer", providerRef: f.ref.providerRef },
+      data: { state: "stopped", providerRef: null },
+    });
+
+    Object.assign(f.computer, { state: "running", providerRef: f.ref.providerRef });
+    const read = await f.files.read(actor, f.input);
+    expect(read.content).toBe("saved\n");
+
+    Object.assign(f.computer, { state: "running", providerRef: f.ref.providerRef });
+    const change = { ...f.input, version: read.version, content: "new\n", approved: false };
+    expect(await f.files.save(actor, change)).toMatchObject({ saved: true });
+    expect(f.home.writeFile).toHaveBeenCalledOnce();
+  });
   it.each([
     "../outside",
     "src/../../outside",

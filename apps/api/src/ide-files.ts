@@ -13,6 +13,7 @@ import type { HostOperation } from "@ardurbot/contracts/host-bridge";
 import { resolveActionApproval } from "@ardurbot/core";
 import { IsolationError, requireMembership } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
+import { onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import { sourceHostStatus } from "./host-status.js";
 import type { RouterDeps } from "./router.js";
 import { createWorkspaceFiles, workspaceFileSource } from "./workspace-files.js";
@@ -206,7 +207,9 @@ export function createIdeFiles(deps: Deps) {
       const computer = target.computer!;
       entries =
         computer.state === "running" && computer.providerRef
-          ? await deps.sandbox.listFiles(toComputerRef(computer), target.path, target.context)
+          ? await onRunningComputer(deps.prisma, computer, () =>
+              deps.sandbox.listFiles(toComputerRef(computer), target.path, target.context),
+            )
           : await deps.home.list(computer.homeKey, target.path, target.context);
     }
     const parsed = entries.map((entry) => IdeEntrySchema.safeParse(entry));
@@ -263,10 +266,12 @@ export function createIdeFiles(deps: Deps) {
       const computer = target.computer!;
       bytes =
         computer.state === "running" && computer.providerRef
-          ? await deps.sandbox.readFile(toComputerRef(computer), target.path, target.context, {
-              maxBytes: IDE_FILE_BYTES + 1,
-              preview: true,
-            })
+          ? await onRunningComputer(deps.prisma, computer, () =>
+              deps.sandbox.readFile(toComputerRef(computer), target.path, target.context, {
+                maxBytes: IDE_FILE_BYTES + 1,
+                preview: true,
+              }),
+            )
           : new TextEncoder().encode(
               await deps.home
                 .readFile(computer.homeKey, target.path, target.context, {
@@ -378,10 +383,12 @@ export function createIdeFiles(deps: Deps) {
     } else {
       const computer = target.computer!;
       if (computer.state === "running" && computer.providerRef) {
-        await deps.sandbox.writeFile(
-          toComputerRef(computer),
-          { path: target.path, content: bytes, executable: current.executable },
-          target.context,
+        await onRunningComputer(deps.prisma, computer, () =>
+          deps.sandbox.writeFile(
+            toComputerRef(computer),
+            { path: target.path, content: bytes, executable: current.executable },
+            target.context,
+          ),
         );
         await deps.prisma.computer.updateMany({
           where: { id: computer.id },
@@ -411,5 +418,12 @@ export function createIdeFiles(deps: Deps) {
       context: { ...target.context, botId: bot.id },
     };
   }
-  return { roots, resolve, list, read, save, checkedRoot };
+  return {
+    roots,
+    resolve,
+    list: (...args: Parameters<typeof list>) => rereadWhenGone(() => list(...args)),
+    read: (...args: Parameters<typeof read>) => rereadWhenGone(() => read(...args)),
+    save: (...args: Parameters<typeof save>) => rereadWhenGone(() => save(...args)),
+    checkedRoot,
+  };
 }
