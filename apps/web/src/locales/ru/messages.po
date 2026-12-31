@@ -686,6 +686,10 @@ msgstr "Добавьте имя сервера."
 msgid "Add a stdio command."
 msgstr "Добавьте команду stdio."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Add an API by its address. All your bots in this space can use it."
+msgstr "Добавьте API по его адресу. Им смогут пользоваться все ваши боты в этом пространстве."
+
 #: src/lib/hermes-refusal.ts
 msgid "Add an API key connection to use this provider with Hermes."
 msgstr "Добавьте подключение с API-ключом, чтобы использовать этого поставщика с Hermes."
@@ -724,10 +728,12 @@ msgstr ""
 msgid "Add from board"
 msgstr "Добавить с доски"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL"
 msgstr "Добавить GraphQL"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL endpoint"
 msgstr "Добавить конечную точку GraphQL"
@@ -746,6 +752,7 @@ msgstr ""
 msgid "Add MCP server"
 msgstr "Добавить MCP-сервер"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add OpenAPI"
 msgstr "Добавить OpenAPI"
@@ -1066,6 +1073,7 @@ msgstr "Попытки API"
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/lib/localized-provider-hint.ts
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
@@ -1078,9 +1086,14 @@ msgstr "API-ключ"
 msgid "API key (optional)"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "API key header"
 msgstr "Заголовок ключа API"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr "API-ключ в адресе"
 
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
@@ -1313,10 +1326,11 @@ msgstr "не менее {size}"
 msgid "Attachment"
 msgstr "Вложение"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
-msgstr ""
+msgstr "Аутентификация"
 
 #: src/pages/MemoryHistory.tsx
 msgid "Author"
@@ -1446,6 +1460,7 @@ msgstr "По {runs} запускам за последние {days} дн."
 msgid "Beads"
 msgstr "Beads"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
@@ -1709,6 +1724,7 @@ msgstr "Не удаётся связаться с сервером."
 #: src/components/ComputerMaintenanceActions.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/components/ReleaseInterruptedComputer.tsx
 #: src/components/RunEvidence.tsx
@@ -2430,6 +2446,7 @@ msgstr "Подтвердить"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2438,10 +2455,12 @@ msgstr "Подтвердить удаление"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: row.displayName
+#. placeholder {0}: source.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
-msgstr ""
+msgstr "Подтвердить удаление {0}"
 
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
@@ -3026,6 +3045,7 @@ msgstr ""
 msgid "Could not import these documents. Check scopes and conflicts, then preview again."
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not install connector"
 msgstr "Не удалось установить коннектор"
@@ -3109,6 +3129,7 @@ msgstr ""
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "Не удалось загрузить интеграции"
@@ -3310,6 +3331,7 @@ msgstr ""
 msgid "Could not remove"
 msgstr "Не удалось удалить"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
 msgstr "Не удалось удалить коннектор"
@@ -3747,6 +3769,7 @@ msgstr "Поля учетных данных"
 msgid "credential saved"
 msgstr "учетные данные сохранены"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "Учётные данные зашифрованы и никогда не передаются модели."
@@ -3891,6 +3914,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3905,6 +3929,7 @@ msgstr "Удалить"
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4147,6 +4172,7 @@ msgstr ""
 msgid "Dispatch messages"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Display name"
 msgstr "Отображаемое имя"
@@ -5024,6 +5050,7 @@ msgstr "заголовок"
 msgid "Header"
 msgstr "Заголовок"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5207,6 +5234,7 @@ msgstr ""
 msgid "Import memory from other AI providers"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Import OpenAPI JSON"
 msgstr "Импортировать OpenAPI JSON"
@@ -6583,6 +6611,7 @@ msgstr "Нет приложений, соответствующих вашему
 msgid "no auth"
 msgstr "нет авторизации"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No authentication"
 msgstr "Нет аутентификации"
@@ -7276,6 +7305,10 @@ msgstr ""
 #: src/pages/DevicesSettings.tsx
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "Подключение телефонов на этом сервере выключено. Чтобы включить его, задайте ARDURBOT_DEVICE_LISTENER_ENABLED=true и перезапустите сервер."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr "Имя параметра"
 
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
@@ -8902,6 +8935,7 @@ msgstr "Имя сервера"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/pages/customize/DeveloperPage.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -10049,6 +10083,10 @@ msgstr "Модель группы заблокирована настройка�
 msgid "This is a binary file. You cannot edit it here."
 msgstr "Это двоичный файл. Его нельзя редактировать здесь."
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr "Этот ключ отправляется по указанному выше адресу и на сервер, который указан в его документе."
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "этот Mac"
@@ -10281,6 +10319,10 @@ msgstr "Инструменты"
 #: src/pages/HostComputerSettings.tsx
 msgid "Tools:"
 msgstr ""
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Tools: {count}"
+msgstr "Инструменты: {count}"
 
 #: src/pages/memory/MemoryDocuments.tsx
 msgid "Topics"
@@ -10688,6 +10730,7 @@ msgstr "Вердикт"
 msgid "Verified"
 msgstr "Проверено"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verify and add"
 msgstr "Проверить и добавить"
@@ -10696,6 +10739,7 @@ msgstr "Проверить и добавить"
 msgid "Verify each new device before it can connect to your computer remotely"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verifying…"
 msgstr "Проверка…"
@@ -11032,6 +11076,10 @@ msgstr "Вы управляете"
 #: src/pages/LearningInsights.tsx
 msgid "You sent {bot} the same request {count} times in {days} days."
 msgstr "За {days} дн. вы отправили {bot} один и тот же запрос {count} раз."
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Your APIs"
+msgstr "Ваши API"
 
 #. placeholder {0}: state.storage.path
 #: src/pages/system/SystemPage.tsx

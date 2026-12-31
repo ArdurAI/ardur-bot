@@ -686,6 +686,10 @@ msgstr "请填写服务器名称。"
 msgid "Add a stdio command."
 msgstr "请填写 stdio 命令。"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Add an API by its address. All your bots in this space can use it."
+msgstr "通过地址添加 API。您在此空间中的所有机器人都可以使用它。"
+
 #: src/lib/hermes-refusal.ts
 msgid "Add an API key connection to use this provider with Hermes."
 msgstr "添加 API 密钥连接，即可在 Hermes 中使用此提供商。"
@@ -724,10 +728,12 @@ msgstr ""
 msgid "Add from board"
 msgstr "从看板添加"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL"
 msgstr "添加 GraphQL"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add GraphQL endpoint"
 msgstr "添加 GraphQL 端点"
@@ -746,6 +752,7 @@ msgstr ""
 msgid "Add MCP server"
 msgstr "添加 MCP 服务器"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Add OpenAPI"
 msgstr "添加 OpenAPI"
@@ -1066,6 +1073,7 @@ msgstr "API 尝试次数"
 #: src/components/AskCard.tsx
 #: src/components/CatalogModelPicker.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/lib/localized-provider-hint.ts
 #: src/pages/memory-providers/ExternalMemorySettingsForm.tsx
 #: src/pages/ModelSettingsOverlay.tsx
@@ -1078,9 +1086,14 @@ msgstr "API 密钥"
 msgid "API key (optional)"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "API key header"
 msgstr "API 密钥请求头"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "API key in the address"
+msgstr "地址中的 API 密钥"
 
 #: src/pages/storage/StorageSettings.tsx
 msgid "App cache"
@@ -1313,10 +1326,11 @@ msgstr "至少 {size}"
 msgid "Attachment"
 msgstr "附件"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/fleet/FleetSettings.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Authentication"
-msgstr ""
+msgstr "身份验证"
 
 #: src/pages/MemoryHistory.tsx
 msgid "Author"
@@ -1446,6 +1460,7 @@ msgstr "基于最近 {days} 天的 {runs} 次运行。"
 msgid "Beads"
 msgstr "Beads"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/memory-providers/SerenitySettingsForm.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Bearer token"
@@ -1709,6 +1724,7 @@ msgstr "无法连接服务器。"
 #: src/components/ComputerMaintenanceActions.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/card/IntegrationCards.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/components/ReleaseInterruptedComputer.tsx
 #: src/components/RunEvidence.tsx
@@ -2430,6 +2446,7 @@ msgstr "确认"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/settings/UploadedFiles.tsx
@@ -2438,10 +2455,12 @@ msgstr "确认删除"
 
 #. placeholder {0}: file.name
 #. placeholder {0}: row.displayName
+#. placeholder {0}: source.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 msgid "Confirm delete {0}"
-msgstr ""
+msgstr "确认删除 {0}"
 
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
@@ -3026,6 +3045,7 @@ msgstr ""
 msgid "Could not import these documents. Check scopes and conflicts, then preview again."
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not install connector"
 msgstr "无法安装连接器"
@@ -3109,6 +3129,7 @@ msgstr ""
 #: src/components/composer/ComposerMenu.tsx
 #: src/components/integrations/IntegrationSetup.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not load integrations"
 msgstr "无法加载集成"
@@ -3310,6 +3331,7 @@ msgstr ""
 msgid "Could not remove"
 msgstr "无法移除"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Could not remove connector"
 msgstr "无法移除连接器"
@@ -3747,6 +3769,7 @@ msgstr "凭据字段"
 msgid "credential saved"
 msgstr "凭据已保存"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "凭据已加密，不会发送给模型。"
@@ -3891,6 +3914,7 @@ msgstr ""
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/BotContextMenu.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -3905,6 +3929,7 @@ msgstr "删除"
 #. placeholder {0}: file.name
 #. placeholder {0}: group.name
 #: src/components/integrations/manage/OtherIntegrations.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/settings/UploadedFiles.tsx
 #: src/pages/Shell.tsx
 msgid "Delete {0}"
@@ -4147,6 +4172,7 @@ msgstr ""
 msgid "Dispatch messages"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Display name"
 msgstr "显示名称"
@@ -5024,6 +5050,7 @@ msgstr "请求头"
 msgid "Header"
 msgstr "请求头"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/McpServersOverlay.tsx
 #: src/pages/PluginsOverlay.tsx
@@ -5207,6 +5234,7 @@ msgstr ""
 msgid "Import memory from other AI providers"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Import OpenAPI JSON"
 msgstr "导入 OpenAPI JSON"
@@ -6583,6 +6611,7 @@ msgstr "没有匹配的应用。"
 msgid "no auth"
 msgstr "无认证"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "No authentication"
 msgstr "无认证"
@@ -7276,6 +7305,10 @@ msgstr ""
 #: src/pages/DevicesSettings.tsx
 msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
 msgstr "此服务器已关闭手机配对。要开启，请设置 ARDURBOT_DEVICE_LISTENER_ENABLED=true 并重启服务器。"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Parameter name"
+msgstr "参数名称"
 
 #: src/pages/board/ItemForm.tsx
 msgid "Parent"
@@ -8902,6 +8935,7 @@ msgstr "服务器名称"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/components/integrations/IntegrationSetup.tsx
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/components/OllamaSettings.tsx
 #: src/pages/customize/DeveloperPage.tsx
 #: src/pages/McpServersOverlay.tsx
@@ -10049,6 +10083,10 @@ msgstr "群组模型被 Bot 或空间设置阻止。请更改目标位置策略�
 msgid "This is a binary file. You cannot edit it here."
 msgstr "这是一个二进制文件。无法在此处编辑。"
 
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "This key goes to the address above and to the server that its document names."
+msgstr "此密钥会发送到上面的地址，以及其文档中指定的服务器。"
+
 #: src/pages/HostComputerPrompt.tsx
 msgid "this Mac"
 msgstr "这台 Mac"
@@ -10281,6 +10319,10 @@ msgstr ""
 #: src/pages/HostComputerSettings.tsx
 msgid "Tools:"
 msgstr ""
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Tools: {count}"
+msgstr "工具：{count}"
 
 #: src/pages/memory/MemoryDocuments.tsx
 msgid "Topics"
@@ -10688,6 +10730,7 @@ msgstr "判定"
 msgid "Verified"
 msgstr "已验证"
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verify and add"
 msgstr "校验并添加"
@@ -10696,6 +10739,7 @@ msgstr "校验并添加"
 msgid "Verify each new device before it can connect to your computer remotely"
 msgstr ""
 
+#: src/components/integrations/manage/OwnApis.tsx
 #: src/pages/PluginsOverlay.tsx
 msgid "Verifying…"
 msgstr "正在校验…"
@@ -11032,6 +11076,10 @@ msgstr "你已接管"
 #: src/pages/LearningInsights.tsx
 msgid "You sent {bot} the same request {count} times in {days} days."
 msgstr "你在 {days} 天内向 {bot} 发送了 {count} 次相同的请求。"
+
+#: src/components/integrations/manage/OwnApis.tsx
+msgid "Your APIs"
+msgstr "您的 API"
 
 #. placeholder {0}: state.storage.path
 #: src/pages/system/SystemPage.tsx

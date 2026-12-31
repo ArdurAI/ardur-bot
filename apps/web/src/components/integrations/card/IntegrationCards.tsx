@@ -22,6 +22,7 @@ import { connectRemoteMcp, matchesCatalogEndpoint } from "../connect-remote-mcp"
 import { DirectMcpSearch } from "../DirectMcpSearch";
 import { IntegrationDetails } from "../manage/IntegrationDetails";
 import { OtherIntegrations } from "../manage/OtherIntegrations";
+import { OwnApis } from "../manage/OwnApis";
 
 export function IntegrationCards({
   reconnectId,
@@ -41,6 +42,7 @@ export function IntegrationCards({
   const [remoteServers, setRemoteServers] = useState<McpServer[]>([]);
   const [selected, setSelected] = useState<string | null>(reconnectId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [changingApis, setChangingApis] = useState(false);
   const [error, setError] = useState<"load" | "token" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [oauthWait, setOauthWait] = useState<McpOauthWait | null>(null);
@@ -62,9 +64,9 @@ export function IntegrationCards({
   const popup = useRef<Window | null>(null);
   const requests = useRef<PageRequests>({ generation: 0, inFlight: 0 });
   useEffect(() => {
-    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting);
+    onBusyChange?.(busy !== null || oauthWait !== null || findWaiting || changingApis);
     return () => onBusyChange?.(false);
-  }, [busy, oauthWait, findWaiting, onBusyChange]);
+  }, [busy, oauthWait, findWaiting, changingApis, onBusyChange]);
   // Leaving the page stops its polling. The sign-in finishes through its callback.
   useEffect(
     () => () => {
@@ -255,7 +257,8 @@ export function IntegrationCards({
       row.state !== "cancelled",
   );
   const descriptor = data.catalog.find((entry) => entry.id === active?.catalogId);
-  if (active && descriptor)
+  // Leaving the page now would lose what was typed for an API that is being added.
+  if (active && descriptor && !changingApis)
     return (
       <IntegrationDetails
         descriptor={descriptor}
@@ -475,7 +478,11 @@ export function IntegrationCards({
           const hostIdentity = data.hostSignIns?.find((row) => row.id === entry.id);
           const identity = hostIdentity?.identity;
           const manage = (row: IntegrationConnection) => (
-            <Button variant="outline" onClick={() => setSelected(row.id)}>{t`Manage`}</Button>
+            <Button
+              variant="outline"
+              disabled={changingApis}
+              onClick={() => setSelected(row.id)}
+            >{t`Manage`}</Button>
           );
           return (
             <div className="mt-2 space-y-3">
@@ -650,6 +657,7 @@ export function IntegrationCards({
           );
         }}
       />
+      <OwnApis onBusyChange={setChangingApis} />
     </div>
   );
 }

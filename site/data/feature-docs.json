@@ -2789,7 +2789,8 @@
         "Bot permissions stay within the space tool list unless an owner explicitly also allows the selection for the space. Reopen a review if the available tools change.",
         "Phone Context shows pending tool review and offers Review tools on web; tool selection remains in web or desktop.",
         "In the installed desktop app, the owner can also add a tool server that is a program on the same computer, under Settings, MCP. A server installation runs such programs only when its operator allows them.",
-        "Apps connected from a chat appear on the same page under Other integrations, where they can be renamed and deleted."
+        "Apps connected from a chat appear on the same page under Other integrations, where they can be renamed and deleted.",
+        "Add OpenAPI and Add GraphQL on the same page add a public API by the https address of its OpenAPI document in JSON or of its GraphQL endpoint. Each of your bots in the space can use it. Documents in YAML are not read."
       ],
       "troubleshooting": [
         {
