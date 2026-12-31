@@ -454,7 +454,10 @@ with its `ENCRYPTION_KEY`. Without that key they cannot be read again.
 
 ### Published images
 
-Run this in the folder with `.env` and `docker-compose.images.yml`. The app can keep running.
+Run this in the folder with `.env` and `docker-compose.images.yml`. The app can keep running, but a file
+that a bot is writing at that moment can end up half written in the backup. For an exact copy, stop the
+app first with `docker compose --env-file .env -f docker-compose.images.yml stop api worker`, and start it
+again afterwards with `up -d` in place of `stop api worker`.
 
 ```bash
 (
@@ -463,6 +466,7 @@ Run this in the folder with `.env` and `docker-compose.images.yml`. The app can 
   out="backups/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$out"
   cp .env "$out/env"
+  cp docker-compose.images.yml "$out/"
   docker compose --env-file .env -f docker-compose.images.yml exec -T postgres sh -c \
     'pg_dump --format=custom --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' \
     > "$out/ardurbot.dump"
@@ -471,10 +475,14 @@ Run this in the folder with `.env` and `docker-compose.images.yml`. The app can 
 )
 ```
 
-`ardurbot.dump` holds chats, settings and accounts. `appdata.tgz` holds the bots' files. The copy of `.env`
-opens the saved keys in them, so store the folder where only you can read it, and not only on this machine.
-If a command fails, delete that folder and run it again. If you started the stack with another project
-name, the volume is `<name>_appdata`.
+`ardurbot.dump` holds chats, settings and accounts. `appdata.tgz` holds the bots' files, uploads, boards
+and shared memory. The copy of `.env` opens the saved keys in them, so store the folder where only you can
+read it, and not only on this machine. If a command fails, delete that folder and run it again; if it keeps
+failing, stop the app first.
+
+- Your account needs `sudo` for Docker: write `sudo docker` in place of every `docker`, here and below.
+- You started the stack with another project name: add `-p <name>` after every `docker compose`, and use
+  `<name>_appdata` as the volume.
 
 ### Source checkout
 
@@ -594,9 +602,10 @@ then run `systemctl daemon-reload`.
 
 ### Published images
 
-Restore into an empty installation, for example in a new folder on a new machine. Use the same version or
-a newer one. Put `docker-compose.images.yml` there and the saved `env` as `.env`, then set `from` to the
-folder with the backup:
+Restore into an empty installation: on another machine, or on this one after the old installation is
+removed. A new folder on the same machine is not enough, because it uses the same volumes. Use the same
+version or a newer one. Put `docker-compose.images.yml` in a folder and the saved `env` next to it as
+`.env`, then set `from` to the folder with the backup:
 
 ```bash
 (
@@ -616,9 +625,15 @@ folder with the backup:
 If the database is not empty, the import stops at the first conflict and changes nothing. Bots get a new
 computer with their files on the next message.
 
+If a step after the import fails, running it all again stops at the data that is already there. In a new
+installation that holds nothing else, start over with
+`docker compose --env-file .env -f docker-compose.images.yml down -v`. **This deletes everything in that
+installation**, so check first that it is the new one.
+
 ### Production snapshots
 
-Snapshots of `backup-prod.sh` have the same two files; the script does not copy `.env`. Use the commands
+Snapshots of `backup-prod.sh` have the same two files; the script does not copy `.env`. They are in a
+folder only root can read, so work in a root shell (`sudo -i`). Use the commands
 above in the checkout, with `-f infra/compose/docker-compose.prod.yml` and the volume
 `ardurbot-prod_appdata`, and start with `up -d --wait --pull never` when you build the images yourself.
 
