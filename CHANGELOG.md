@@ -342,6 +342,9 @@ request numbers are in brackets.
   a plain Debian, and the arm64 AppImage no longer needs a developer package. The release check
   for Linux now really opens the app (#653).
 - The guide says how to back up, move and remove the desktop app (#654).
+- The desktop app starts again when its data was copied over a drive that loses file permissions (#656).
+- In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
+  status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
   sign-ins do not slow down others. If you copied the example before, copy it again (#633).
 - A call of an added API that changes something asks for approval also when its name sounds like a lookup. An "Always
