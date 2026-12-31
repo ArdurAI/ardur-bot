@@ -484,6 +484,15 @@ interface OpenApiLookups {
   names: Map<object, string[]>;
 }
 
+/** Rules of a schema that would forbid too much when a part of the schema is missing. */
+const FORBIDDING_RULES = new Set([
+  "additionalProperties",
+  "unevaluatedProperties",
+  "not",
+  "if",
+  "oneOf",
+]);
+
 /** Models cannot look up "#/components/…", so every reference is replaced by what it names. */
 function openApiResolver(
   document: Record<string, unknown>,
@@ -596,13 +605,9 @@ function openApiResolver(
       const resolved = resolve(record[key], open, inside);
       if (resolved !== undefined) entries.push([key, resolved]);
     }
-    // Fields that did not fit can still be required, so they must not be forbidden.
+    // Fields that did not fit can still be required, and the opposite of half a rule is another one.
     const cut = kind === "schema" && left < 0;
-    return Object.fromEntries(
-      entries.filter(
-        ([key]) => !(cut && ["additionalProperties", "unevaluatedProperties"].includes(key)),
-      ),
-    );
+    return Object.fromEntries(entries.filter(([key]) => !(cut && FORBIDDING_RULES.has(key))));
   }
   return { follow, resolve };
 }

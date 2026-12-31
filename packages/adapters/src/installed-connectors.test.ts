@@ -787,6 +787,7 @@ describe("OpenAPI connector import", () => {
             requestBody: json({
               type: "object",
               additionalProperties: false,
+              not: { required: ["secret"] },
               properties: Object.fromEntries(names.map((name) => [name, { type: "integer" }])),
               required: names.slice(0, 5),
             }),
@@ -799,6 +800,7 @@ describe("OpenAPI connector import", () => {
     };
     expect(Object.keys(body.properties).length).toBeLessThan(2_000);
     expect(body).not.toHaveProperty("additionalProperties");
+    expect(body).not.toHaveProperty("not");
   });
 
   it("leaves out a fixed value that is too large instead of a part of it", () => {
