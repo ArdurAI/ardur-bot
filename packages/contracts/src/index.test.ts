@@ -167,6 +167,7 @@ describe("contracts", () => {
     expect(editableBotDescription({ description: "", instructions: "B" })).toBe("B");
     expect(editableBotDescription({ description: "", instructions: "B".repeat(4001) })).toBe("");
     expect(editableBotDescription({})).toBe("");
+    expect(editableBotDescription({ description: " ", instructions: "  B\n" })).toBe("B");
   });
 
   it("normalizes bot creation fields without losing the longer instruction copy", () => {

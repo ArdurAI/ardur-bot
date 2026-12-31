@@ -398,8 +398,10 @@ export type CreateBotInput = z.infer<typeof CreateBotInput>;
  * instructions only, so they are shown. Longer ones do not fit the field and are left alone.
  */
 export function editableBotDescription(bot: { description?: string; instructions?: string }) {
-  if (bot.description) return bot.description;
-  const instructions = bot.instructions ?? "";
+  // Trimmed like every text that is saved, so an untouched field never looks changed.
+  const description = bot.description?.trim();
+  if (description) return description;
+  const instructions = bot.instructions?.trim() ?? "";
   return instructions.length <= BOT_DESCRIPTION_MAX_LENGTH ? instructions : "";
 }
 

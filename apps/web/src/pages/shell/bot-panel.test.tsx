@@ -2346,7 +2346,7 @@ describe("what is not saved yet", () => {
 
   it("shows the instructions of a bot made by another bot and keeps them", async () => {
     await act(async () =>
-      root.render(settings({ description: "", instructions: "Always answer about tea." })),
+      root.render(settings({ description: "", instructions: "  Always answer about tea.\n" })),
     );
     const text = container.querySelector<HTMLTextAreaElement>('textarea[id$="-description"]')!;
     expect(text.value).toBe("Always answer about tea.");
