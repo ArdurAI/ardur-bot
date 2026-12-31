@@ -855,6 +855,39 @@ describe("OpenAPI connector import", () => {
     expect(importOpenApiDocument({ ...server, paths }).operations).toHaveLength(100);
   });
 
+  it("does not read a large definition again for every call that uses it", () => {
+    const big = Object.fromEntries(
+      Array.from({ length: 50_000 }, (_, index) => [`f${index}`, { type: "string" }]),
+    );
+    const schema = { $ref: "#/components/schemas/Big" };
+    const document = (id: string, count: number) => ({
+      ...server,
+      components: { schemas: { Big: { type: "object", properties: big } } },
+      paths: Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `/${index}`,
+          {
+            post: {
+              operationId: `${id}${index}`,
+              parameters: Array.from({ length: 200 }, (_, name) => ({
+                name: `p${name} ${id.length > 200 ? "" : "x"}`,
+                in: "header",
+                schema,
+              })),
+              requestBody: json(schema),
+            },
+          },
+        ]),
+      ),
+    });
+    const start = performance.now();
+    expect(() => importOpenApiDocument(document("long".repeat(60), 1_000))).toThrow(
+      "no operations",
+    );
+    expect(() => importOpenApiDocument(document("odd header", 1_000))).toThrow("no operations");
+    expect(performance.now() - start).toBeLessThan(20_000);
+  });
+
   it("gives calls with the same id their own", () => {
     const { operations } = importOpenApiDocument({
       ...server,

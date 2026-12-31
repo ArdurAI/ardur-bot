@@ -63,12 +63,14 @@ const McpConfigSchema = z.object({
   headers: PublicHeadersSchema,
 });
 
+const MAX_ID_LENGTH = 160;
+const MAX_PATH_LENGTH = 2_048;
 const ApiOperationSchema = z.object({
-  id: z.string().min(1).max(160),
-  name: z.string().min(1).max(160).optional(),
+  id: z.string().min(1).max(MAX_ID_LENGTH),
+  name: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   description: z.string().max(2_000).optional(),
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  path: z.string().startsWith("/").max(2_048),
+  path: z.string().startsWith("/").max(MAX_PATH_LENGTH),
   inputSchema: z.record(z.string(), z.unknown()).default({
     type: "object",
     properties: {},
@@ -476,11 +478,17 @@ const NAMED_SCHEMAS = new Set([
   "properties",
 ]);
 
+/** Kept for all calls of a document, because many of them can use the same large definition. */
+interface OpenApiLookups {
+  found: Map<string, unknown>;
+  names: Map<object, string[]>;
+}
+
 /** Models cannot look up "#/components/…", so every reference is replaced by what it names. */
 function openApiResolver(
   document: Record<string, unknown>,
   values: number,
-  found: Map<string, unknown>,
+  { found, names }: OpenApiLookups,
 ) {
   let left = values;
   function target(reference: string): unknown {
@@ -546,7 +554,7 @@ function openApiResolver(
     }
     const record = asRecord(value);
     if (!record) return value;
-    const { $ref: reference, ...rest } = record;
+    const reference = record.$ref;
     if (kind !== "schema" || typeof reference !== "string") {
       return resolveEntries(record, open, kind);
     }
@@ -554,7 +562,7 @@ function openApiResolver(
     const named = open.includes(reference)
       ? {}
       : resolve(target(reference) ?? {}, [...open, reference]);
-    const beside = resolveEntries(rest, open, kind);
+    const beside = resolveEntries(record, open, kind, "$ref");
     const definition = asRecord(named);
     if (!definition || !Object.keys(beside).length) return named;
     // What stands beside a reference counts too. A text may replace the definition's, a rule not.
@@ -571,15 +579,19 @@ function openApiResolver(
     record: Record<string, unknown>,
     open: readonly string[],
     kind: "schema" | "names" | "literal",
+    except?: string,
   ) {
     const entries: Array<[string, unknown]> = [];
-    for (const [key, item] of Object.entries(record)) {
+    const keys = names.get(record) ?? Object.keys(record);
+    names.set(record, keys);
+    for (const key of keys) {
       if (left < 0) break;
+      if (key === except) continue;
       left -= key.length / 40;
       let inside: typeof kind = kind === "literal" ? "literal" : "schema";
       if (kind === "schema" && LITERAL_KEYS.has(key)) inside = "literal";
       if (kind === "schema" && NAMED_SCHEMAS.has(key)) inside = "names";
-      const resolved = resolve(item, open, inside);
+      const resolved = resolve(record[key], open, inside);
       if (resolved !== undefined) entries.push([key, resolved]);
     }
     return Object.fromEntries(entries);
@@ -669,17 +681,18 @@ function openApiOperations(
 ): ApiOperation[] {
   const operations: ApiOperation[] = [];
   const ids = new Set<string>();
-  const found = new Map<string, unknown>();
+  const lookups: OpenApiLookups = { found: new Map(), names: new Map() };
   let tried = 0;
   for (const [path, pathValue] of Object.entries(asRecord(document.paths) ?? {})) {
     const item = asRecord(pathValue);
     for (const method of API_METHODS) {
       const operation = asRecord(item?.[method]);
       if (typeof operation?.operationId !== "string" || !operation.operationId) continue;
+      if (operation.operationId.length > MAX_ID_LENGTH || path.length > MAX_PATH_LENGTH) continue;
       if (!isHere(operation.servers, item?.servers)) continue;
       tried += 1;
       if (tried > MAX_OPERATIONS * 10) return operations;
-      const { follow, resolve } = openApiResolver(document, values, found);
+      const { follow, resolve } = openApiResolver(document, values, lookups);
       const properties: Record<string, unknown> = {};
       const required = new Set<string>();
       const queryParameters = new Set<string>();
