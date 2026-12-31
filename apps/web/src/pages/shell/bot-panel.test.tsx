@@ -2369,6 +2369,47 @@ describe("what is not saved yet", () => {
     );
   });
 
+  it("leaves a field alone in which the person types while a save runs", async () => {
+    const answers: Array<() => void> = [];
+    onSave.mockImplementation((async (patch: Partial<Bot>) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return { ...bot, ...patch, modelPinRevision: 0 };
+    }) as never);
+    await act(async () => root.render(settings()));
+    const name = container.querySelector<HTMLInputElement>('input[id$="-name"]')!;
+    const title = container.querySelector<HTMLInputElement>('input[id$="-title"]')!;
+    const type = (field: HTMLInputElement, value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          field,
+          value,
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const leave = (field: HTMLInputElement) =>
+      act(async () => void field.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    // The second save waits for the first, and starts while the title is being typed again.
+    await rename(" Tea ");
+    expect(name.value).toBe("Tea");
+    await type(title, "One");
+    await leave(title);
+    await type(title, "One and ");
+    await act(async () => answers.shift()!());
+    expect(title.value).toBe("One and ");
+    await type(title, "One and only");
+    await leave(title);
+    while (answers.length > 0) await act(async () => answers.shift()!());
+    expect(title.value).toBe("One and only");
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ title: "One and only" }));
+  });
+
+  it("shows the saved name again when the field is left empty", async () => {
+    await act(async () => root.render(settings()));
+    await rename("  ");
+    expect(container.querySelector<HTMLInputElement>('input[id$="-name"]')!.value).toBe(bot.name);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("takes the message away when the name is changed back", async () => {
     await act(async () => root.render(settings()));
     onSave.mockRejectedValueOnce(new TypeError("Failed to fetch"));

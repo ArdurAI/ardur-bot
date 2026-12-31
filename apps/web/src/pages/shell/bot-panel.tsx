@@ -625,10 +625,6 @@ export function BotSettings({
     const nextNotify =
       patchOverrides?.notifyOnFinish !== undefined ? patchOverrides.notifyOnFinish : notifyOnFinish;
 
-    if (nextName) setName(nextName);
-    setTitle(nextTitle);
-    setDescription(nextDescription);
-
     // Only what changed here is sent, so a rename on another device stays.
     const patch = {
       ...(nextName && nextName !== seededBot.name ? { name: nextName } : {}),
@@ -721,6 +717,18 @@ export function BotSettings({
   }
   executeSaveRef.current = executeSave;
 
+  /**
+   * Tidies the profile and saves it. Only here: a save that starts later must not touch a field in
+   * which the person is typing by then.
+   */
+  function leaveProfile() {
+    // A bot needs a name, so an empty field shows the saved one again.
+    setName(name.trim() || seededBot.name);
+    setTitle(title.trim());
+    setDescription(description.trim());
+    void enqueueSave("profile");
+  }
+
   function enqueueSave(what: "profile" | "all", patchOverrides?: Profile) {
     // Serialize saves so an older in-flight request cannot
     // finish after a newer one and clobber fields. Always call through a ref so
@@ -755,7 +763,7 @@ export function BotSettings({
               value={name}
               maxLength={BOT_NAME_MAX_LENGTH}
               onChange={(e) => setName(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               className="mt-1.5"
             />
           </label>
@@ -766,7 +774,7 @@ export function BotSettings({
               value={title}
               maxLength={BOT_TITLE_MAX_LENGTH}
               onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               placeholder={t`e.g. Support agent, Presales, Timesheets bot`}
               className="mt-1.5"
             />
@@ -781,7 +789,7 @@ export function BotSettings({
               value={description}
               maxLength={BOT_DESCRIPTION_MAX_LENGTH}
               onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => void enqueueSave("profile")}
+              onBlur={leaveProfile}
               rows={3}
               className="mt-1.5"
             />
