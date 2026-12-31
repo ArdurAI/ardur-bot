@@ -122,7 +122,7 @@ async function renderUtterance(
     );
     if (!res.ok) {
       const body = await readVoiceError(res, deadline.signal);
-      throw new Error(body.error ?? `Voice failed (${res.status})`);
+      throw new Error(body.error ?? t("Voice failed ({status})", { status: res.status }));
     }
     return await readResponseBytes(res, MAX_VOICE_AUDIO_BYTES, deadline.signal);
   } finally {

@@ -456,6 +456,22 @@ export const RU_MESSAGES: Record<string, string> = {
   Stopping: "Остановка",
   Stopped: "Остановлено",
   Accepted: "Принято",
+  "Removed import from {tool}": "Импорт из {tool} удалён",
+  "Imported from {tool}": "Импортировано из {tool}",
+  "Open documentation": "Открыть документацию",
+  "Manage on web": "Управлять в веб-приложении",
+  "Connect on web": "Подключить в веб-приложении",
+  "Review tools before your bots can use this account.":
+    "Проверьте инструменты, прежде чем боты смогут пользоваться этим аккаунтом.",
+  "Your account is connected.": "Ваш аккаунт подключён.",
+  "Finish signing in in your browser.": "Завершите вход в браузере.",
+  "Could not load this account’s tools.": "Не удалось загрузить инструменты этого аккаунта.",
+  "The connection was cancelled.": "Подключение отменено.",
+  "This service needs client registration before you can connect.":
+    "Прежде чем подключиться, для этого сервиса нужно зарегистрировать клиент.",
+  "Connect your account.": "Подключите свой аккаунт.",
+  "Public servers need https://": "Для общедоступных серверов нужен https://",
+  "Voice failed ({status})": "Ошибка голосового сервиса ({status})",
   "Share data with {name}?": "Передавать данные в {name}?",
   "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
     "Сообщения, связанная с ними история переписки, инструкции ботов, воспоминания, вложения, снимки экрана и содержимое подключённых приложений, которые используют ваши боты, отправляются для создания ответов и выполнения задач, в том числе по расписанию.",

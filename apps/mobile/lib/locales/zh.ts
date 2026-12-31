@@ -439,6 +439,22 @@ export const ZH_MESSAGES: Record<string, string> = {
   Stopping: "正在停止",
   Stopped: "已停止",
   Accepted: "已接受",
+  "Removed import from {tool}": "已移除来自 {tool} 的导入",
+  "Imported from {tool}": "从 {tool} 导入",
+  "Open documentation": "打开文档",
+  "Manage on web": "在网页端管理",
+  "Connect on web": "在网页端连接",
+  "Review tools before your bots can use this account.":
+    "请先检查工具，然后您的机器人才能使用此账户。",
+  "Your account is connected.": "您的账户已连接。",
+  "Finish signing in in your browser.": "请在浏览器中完成登录。",
+  "Could not load this account’s tools.": "无法加载此账户的工具。",
+  "The connection was cancelled.": "连接已取消。",
+  "This service needs client registration before you can connect.":
+    "此服务需要先注册客户端才能连接。",
+  "Connect your account.": "请连接您的账户。",
+  "Public servers need https://": "公共服务器需要使用 https://",
+  "Voice failed ({status})": "语音服务出错（{status}）",
   "Share data with {name}?": "与 {name} 共享数据？",
   "Messages, relevant conversation history, bot instructions, memories, attachments, screenshots, and connected-app content used by your bots are sent to generate responses and carry out tasks, including scheduled tasks.":
     "您的机器人使用的消息、相关对话历史、机器人指令、记忆、附件、屏幕截图和已连接应用的内容会被发送，用于生成回复和执行任务，包括定时任务。",
