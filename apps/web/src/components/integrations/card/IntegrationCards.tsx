@@ -257,7 +257,8 @@ export function IntegrationCards({
       row.state !== "cancelled",
   );
   const descriptor = data.catalog.find((entry) => entry.id === active?.catalogId);
-  if (active && descriptor)
+  // Leaving the page now would lose what was typed for an API that is being added.
+  if (active && descriptor && !changingApis)
     return (
       <IntegrationDetails
         descriptor={descriptor}
@@ -477,7 +478,11 @@ export function IntegrationCards({
           const hostIdentity = data.hostSignIns?.find((row) => row.id === entry.id);
           const identity = hostIdentity?.identity;
           const manage = (row: IntegrationConnection) => (
-            <Button variant="outline" onClick={() => setSelected(row.id)}>{t`Manage`}</Button>
+            <Button
+              variant="outline"
+              disabled={changingApis}
+              onClick={() => setSelected(row.id)}
+            >{t`Manage`}</Button>
           );
           return (
             <div className="mt-2 space-y-3">

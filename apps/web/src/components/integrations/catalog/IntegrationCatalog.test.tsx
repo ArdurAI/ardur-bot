@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   consent: vi.fn(),
   oauth: vi.fn(),
   catalogSearch: vi.fn(),
+  install: vi.fn(),
   discover: vi.fn(),
   resourceTools: vi.fn(),
   searchResources: vi.fn(),
@@ -39,7 +40,11 @@ vi.mock("../../../lib/rpc", () => ({
     integrations: api,
     bots: { list: api.bots },
     computer: { list: api.computers },
-    capabilities: { catalogSearch: api.catalogSearch, list: async () => [] },
+    capabilities: {
+      catalogSearch: api.catalogSearch,
+      install: api.install,
+      list: async () => [],
+    },
     connections: { list: async () => [] },
     mcp: {
       servers: {
@@ -626,6 +631,38 @@ describe("Settings integration catalog", () => {
     });
     expect(control().getAttribute("aria-checked")).toBe("false");
   });
+  it("does not open an account while an API is being added", async () => {
+    connections = [connected];
+    let refuse: (reason: Error) => void = () => {};
+    api.install.mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    await act(async () => root.render(<IntegrationCatalog />));
+    await click(button("Add OpenAPI"));
+    const address = container.querySelector<HTMLInputElement>('[aria-label="Server URL"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        address,
+        "https://shop.example.test/openapi.json",
+      );
+      address.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      address
+        .closest("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(api.install).toHaveBeenCalledOnce();
+    expect(button("Manage").disabled).toBe(true);
+    await act(async () => refuse(new ORPCError("BAD_REQUEST", { message: "No schema here" })));
+    expect(button("Manage").disabled).toBe(false);
+    expect(address.isConnected).toBe(true);
+    expect(address.value).toBe("https://shop.example.test/openapi.json");
+    expect(container.textContent).toContain("No schema here");
+  });
+
   it("leaves bots alone that nobody changed in Manage", async () => {
     connections = [{ ...connected }];
     api.bots.mockResolvedValue([
