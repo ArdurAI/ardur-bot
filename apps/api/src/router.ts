@@ -349,6 +349,7 @@ import {
   buildMcpUpdateMaterial,
   independentMcpRedactions,
   visibleMcpCredentialFlags,
+  withOwnerCredentialFlags,
 } from "./mcp-material.js";
 import { mcpServerDto } from "./mcp-server-dto.js";
 import { changeGitMemoryLocation } from "./memory-git-location.js";
@@ -4788,13 +4789,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               }
               const stored = await deps.secrets.put(
                 JSON.stringify({
-                  ...existingMaterial,
+                  ...withOwnerCredentialFlags(
+                    existingMaterial as McpSecretMaterial,
+                    input.credentialFlags,
+                  ),
                   ...(Array.isArray(existingMaterial.redactions)
                     ? {
                         redactions: independentMcpRedactions(existingMaterial as McpSecretMaterial),
                       }
                     : {}),
-                  credentialFlags: input.credentialFlags,
                 }),
                 computerContext(context.actor, "mcp", "mcp.flags"),
               );

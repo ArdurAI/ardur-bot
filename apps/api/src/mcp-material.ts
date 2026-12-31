@@ -17,7 +17,7 @@ export type McpSecretMaterial = {
   env?: Record<string, string>;
   headers?: Record<string, string>;
   credentialFlags?: McpCredentialFlags;
-  /** Variables that are plain because the extension says so, not because the owner chose it. */
+  /** Variables that are plain because nothing marked them private, not because the owner chose it. */
   declaredPlain?: string[];
   oauth?: Record<string, unknown>;
 };
@@ -38,7 +38,7 @@ export function independentMcpRedactions(material: {
 
 /** An extension names its private settings, so its other variables are plain: a number of minutes
  * must not black out that digit in every answer. A variable that looks like a credential stays
- * private, and one that receives a private value later becomes private again. The owner's own
+ * private, and one that receives such a value later becomes private again. The owner's own
  * choice for a known variable stays. */
 export function managedMcpCredentials(
   previous: McpSecretMaterial,
@@ -54,12 +54,23 @@ export function managedMcpCredentials(
     const known = Object.hasOwn(previous.env ?? {}, name);
     const declared = previous.declaredPlain?.includes(name) ?? false;
     const holdsSecret = next.secretValues.some((secret) => secret && value.includes(secret));
-    if (holdsSecret && (!known || declared)) credentialFlags.env[name] = true;
-    else if (!known && next.managedBy === "extension")
+    if (known && !declared) continue;
+    if (holdsSecret) credentialFlags.env[name] = true;
+    else if (declared || next.managedBy === "extension")
       credentialFlags.env[name] = looksLikeCredentialVariable(name, value);
-    if (credentialFlags.env[name] === false && (!known || declared)) declaredPlain.push(name);
+    if (credentialFlags.env[name] === false) declaredPlain.push(name);
   }
   return { credentialFlags, ...(declaredPlain.length ? { declaredPlain } : {}) };
+}
+
+/** The owner's choice replaces the automatic one, also when they later change it back. */
+export function withOwnerCredentialFlags(
+  material: McpSecretMaterial,
+  credentialFlags: McpCredentialFlags,
+): McpSecretMaterial {
+  const { declaredPlain = [], ...rest } = material;
+  const kept = declaredPlain.filter((name) => credentialFlags.env[name] === false);
+  return { ...rest, credentialFlags, ...(kept.length ? { declaredPlain: kept } : {}) };
 }
 
 export type McpMaterialUpdate =

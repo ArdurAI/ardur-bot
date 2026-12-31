@@ -19,6 +19,8 @@ import { createCustomizationPlugins, resolvePluginVariables } from "./customizat
 import { createCustomizationRoutes } from "./customization-routes.js";
 import { createCustomizationSkills, customizationCatalog } from "./customization-skills.js";
 import { authorizeHostMcp } from "./host-mcp-authorization.js";
+import type { McpSecretMaterial } from "./mcp-material.js";
+import { managedMcpCredentials, withOwnerCredentialFlags } from "./mcp-material.js";
 import { configDiff, createMcpSettings, parseServerConfig } from "./mcp-settings.js";
 import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
@@ -503,6 +505,8 @@ describe("customization service boundaries", () => {
         DB_PASS: "undeclared-pass",
         STORE: "postgres://tea:undeclared-address@db/tea",
         DEBUG: "private-value",
+        CACHE: "",
+        MIRROR: "postgres://localhost/tea",
       },
       secretValues: ["private-value", ""],
       cwd: "/fixture",
@@ -528,10 +532,36 @@ describe("customization service boundaries", () => {
     // The private greeting was empty at first. Once it has a value, it is hidden.
     await f.mcp.register(actor, {
       ...input,
-      env: { ...input.env, MINUTES: "5", GREETING: "Bearer later-value" },
+      env: {
+        ...input.env,
+        MINUTES: "5",
+        GREETING: "Bearer later-value",
+        CACHE: "redis://tea:later%2Fcache@cache/0",
+        MIRROR: "postgres://tea:later-mirror@db/tea",
+      },
       secretValues: ["private-value", "later-value"],
     });
     expect(redactMcpText("5 minutes, later-value", secrets())).toBe("5 minutes, [redacted]");
+    // A plain address that gets a password later is hidden, and the password alone is too.
+    expect(redactMcpText("redis://tea:later%2Fcache@cache/0", secrets())).toBe("[redacted]");
+    expect(redactMcpText("later-mirror failed", secrets())).toBe("[redacted] failed");
+  });
+  it("leaves a variable alone once the owner has chosen, also after they change it back", () => {
+    const next = (env: Record<string, string>, secretValues: string[] = []) => ({
+      managedBy: "extension" as const,
+      env,
+      secretValues,
+    });
+    const flags = (GREETING: boolean) => ({ env: { GREETING, OTHER: false }, headers: {} });
+    let material: McpSecretMaterial = { env: { GREETING: "tea", OTHER: "cup" } };
+    material = { ...material, ...managedMcpCredentials({}, next(material.env!)) };
+    expect(material.declaredPlain).toEqual(["GREETING", "OTHER"]);
+    material = withOwnerCredentialFlags(material, flags(true));
+    material = withOwnerCredentialFlags(material, flags(false));
+    expect(material.declaredPlain).toEqual(["OTHER"]);
+    const later = managedMcpCredentials(material, next({ GREETING: "x-1", OTHER: "x-1" }, ["x-1"]));
+    expect(later.credentialFlags?.env).toEqual({ GREETING: false, OTHER: true });
+    expect(later.declaredPlain).toBeUndefined();
   });
   it("keeps a managed server's owner classification when its registration refreshes", async () => {
     const f = await fixture();

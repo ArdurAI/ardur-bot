@@ -18,6 +18,7 @@ import { deriveMcpSlug } from "@ardurbot/core";
 import type { McpServer, Prisma, PrismaClient } from "@ardurbot/db";
 import { IsolationError } from "@ardurbot/db";
 import {
+  argumentSecrets,
   mcpTextContainsSecret,
   redactMcpArguments,
   redactMcpText,
@@ -291,7 +292,11 @@ export function createMcpSettings(deps: {
           ...managedMcpCredentials(previous, input),
           cwd: input.cwd,
           redactions: independentMcpRedactions({
-            redactions: input.secretValues,
+            // The password in an address stays hidden when it stands alone.
+            redactions: [
+              ...input.secretValues,
+              ...Object.values(input.env).flatMap((entry) => argumentSecrets([entry])),
+            ],
             env: input.env,
           }),
         };
