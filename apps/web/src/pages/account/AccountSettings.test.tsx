@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { authClient } from "../../lib/auth";
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -440,4 +441,27 @@ it("asks for a new sign-in when the session has ended", async () => {
   api.sessions.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"));
   await act(async () => root.render(<AccountSettings />));
   expect(container.textContent).toContain("Sign in again to manage sessions.");
+});
+
+it("stays and says so when signing in again could not start", async () => {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  try {
+    api.sessions.mockRejectedValueOnce(new ORPCError("FORBIDDEN"));
+    vi.mocked(authClient.signOut).mockResolvedValueOnce({
+      data: null,
+      error: { status: 502, statusText: "Bad Gateway" },
+    });
+    await act(async () => root.render(<AccountSettings />));
+    await click("Sign in");
+    // Still signed in: the sign-in page would only lead straight back.
+    expect(assign).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Could not update account settings. Try again.");
+
+    vi.mocked(authClient.signOut).mockResolvedValueOnce({ data: { success: true }, error: null });
+    await click("Sign in");
+    expect(assign).toHaveBeenCalledWith("/sign-in");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

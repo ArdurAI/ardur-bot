@@ -307,7 +307,8 @@ export function AccountSettings({
                   variant="ghost"
                   onClick={() =>
                     void perform(async () => {
-                      await authClient.signOut();
+                      const { error } = await authClient.signOut();
+                      if (error) throw error;
                       window.location.assign("/sign-in");
                     })
                   }
