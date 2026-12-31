@@ -266,7 +266,9 @@ request numbers are in brackets.
 - The server log no longer reports a failure each time a bot waits for your answer (#600).
 - The chat list says so when pinning, moving, reordering, archiving, restoring or duplicating a chat
   did not work, and a new order that was not saved jumps back (#601).
-- "Sign in" under Active sessions says so when it could not start (#603).
+- "Sign in" under Active sessions says so when it could not start, and messages about a failed change
+  stay in view on long settings pages (#603).
+- A voice or default memory scope that could not be saved goes back to the saved one (#604).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
   not install the packages (#592).
 - Starting a board no longer changes your own Beads settings, and a refused change names the real
