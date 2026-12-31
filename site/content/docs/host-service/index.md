@@ -60,6 +60,9 @@ moving still requires the owner's connected host and explicit confirmation. The
 phone offers the same two choices at creation, but existing location changes and
 mismatch repair say **Change location on desktop** rather than silently migrating.
 
+These choices are the owner's. Other people on the server are offered only what works for
+them; see [Computer runtime](/docs/computer-runtime/).
+
 - One owner and one paired host per deployment. `host_registrations` stores the
   token's SHA-256 digest, registration generation and registered folders. Pairing
   cannot overwrite an existing host. Disconnect deletes the registration and closes

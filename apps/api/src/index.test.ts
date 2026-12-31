@@ -43,10 +43,10 @@ function fixture(failApi = false) {
     return server;
   });
   const signals = new Map<string, () => void>();
-  vi.spyOn(process, "once").mockImplementation(((name: string, callback: () => void) => {
+  vi.spyOn(process, "on").mockImplementation(((name: string, callback: () => void) => {
     signals.set(name, callback);
     return process;
-  }) as typeof process.once);
+  }) as typeof process.on);
   const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
   return { server, signals, exit, socket };
 }
@@ -59,7 +59,16 @@ it("starts the device listener after the local API is ready and closes it on shu
   f.signals.get("SIGINT")!();
   await vi.waitFor(() => expect(boot.stop).toHaveBeenCalledOnce());
   expect(f.server.close).toHaveBeenCalledOnce();
-  expect(f.exit).not.toHaveBeenCalled();
+  // Nothing else may hold the process, such as a request to the updater that is replacing it.
+  await vi.waitFor(() => expect(f.exit).toHaveBeenCalledWith(0));
+});
+it("ends with an error when stopping fails", async () => {
+  const f = fixture();
+  await import("./index.js");
+  boot.stop.mockRejectedValue(new Error("Fixture stop failure"));
+  f.signals.get("SIGTERM")!();
+  await vi.waitFor(() => expect(f.exit).toHaveBeenCalledWith(1));
+  expect(boot.logger.error).toHaveBeenCalledWith("api did not stop cleanly", expect.any(Error));
 });
 it("closes the API and application resources and visibly fails startup when the device bind fails", async () => {
   const f = fixture();

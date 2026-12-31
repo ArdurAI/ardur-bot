@@ -5790,6 +5790,7 @@ msgstr "Loading your tools."
 
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
+#: src/components/SoftwareUpdateSection.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
@@ -9738,6 +9739,14 @@ msgid "The sign-in did not work"
 msgstr "The sign-in did not work"
 
 #: src/components/SoftwareUpdateSection.tsx
+msgid "The update did not work. The server still runs the version it had. The updater's log says why."
+msgstr "The update did not work. The server still runs the version it had. The updater's log says why."
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed, and the server may need repair. The updater's log says why."
+msgstr "The update failed, and the server may need repair. The updater's log says why."
+
+#: src/components/SoftwareUpdateSection.tsx
 msgid "The update failed. Try again."
 msgstr "The update failed. Try again."
 
@@ -10414,10 +10423,6 @@ msgstr "Update credentials"
 #: src/components/ComputerUpdateProgress.tsx
 msgid "Update failed"
 msgstr "Update failed"
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Update finished with errors"
-msgstr "Update finished with errors"
 
 #: src/components/SoftwareUpdateSection.tsx
 msgid "Update paused because a bot is still working. Try again."

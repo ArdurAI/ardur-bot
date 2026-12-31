@@ -45,10 +45,10 @@ try {
 
   installTerminal(server);
 
-  let stopping = false;
-  const shutdown = async () => {
-    if (stopping) return;
-    stopping = true;
+  // Every caller waits for the same stop.
+  let stopping: Promise<void> | undefined;
+  const shutdown = () => (stopping ??= stopOnce());
+  const stopOnce = async () => {
     await stop();
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
     const grace = setTimeout(() => {
@@ -58,8 +58,20 @@ try {
     clearTimeout(grace);
     await logger.flush({ timeoutMs: 2_000 });
   };
-  process.once("SIGTERM", () => void shutdown());
-  process.once("SIGINT", () => void shutdown());
+  const stopAndExit = () =>
+    void shutdown().then(
+      // A call this process made can stay open for longer than anybody waits: the updater answers
+      // only after it has replaced this very server.
+      () => process.exit(0),
+      async (error) => {
+        logger.error("api did not stop cleanly", error);
+        await logger.flush({ timeoutMs: 2_000 });
+        process.exit(1);
+      },
+    );
+  // Not `once`: without a listener, a second signal would end the process in the middle of this.
+  process.on("SIGTERM", stopAndExit);
+  process.on("SIGINT", stopAndExit);
 } catch (error) {
   logger.error("api startup failed", error);
   await logger.flush({ timeoutMs: 2_000 });
