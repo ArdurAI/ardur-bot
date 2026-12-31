@@ -280,6 +280,7 @@ request numbers are in brackets.
 - A chat says so when its earlier messages could not be loaded (#610).
 - The settings of a bot show the instructions that another bot gave it, and saving them no longer
   undoes a rename made on another device (#611).
+- A button keeps the keyboard focus while its action runs (#612).
 - The default memory scope is shown only with an outside memory service, where it has an effect
   (#607).
 - A build from source asks for Node.js 24.15 or newer in the 24.x line. Older 24.x versions could
