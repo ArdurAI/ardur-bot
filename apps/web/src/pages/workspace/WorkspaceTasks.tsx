@@ -9,7 +9,7 @@ import {
 } from "@ardurbot/core";
 import { Button, Textarea } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import { statusLabel } from "../../lib/run-status-label";
 import { ChatTaskReview } from "../ChatTaskReview";
@@ -34,6 +34,7 @@ export function WorkspaceTasks({
   };
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
+  const rowsId = useId();
   const [steering, setSteering] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -105,23 +106,27 @@ export function WorkspaceTasks({
     const title = run.routineId ? routineName.get(run.routineId) : null;
     const stopTarget = workspaceStopTarget(run, botId);
     const steerThread = workspaceSteerThread(run, botId);
+    // Every row has the same buttons; a screen reader needs to hear which task they belong to.
+    const titleId = `${rowsId}-${run.runId}`;
+    const about = `${titleId} ${titleId}-when`;
     return (
       <div key={run.runId} className="border-b border-border px-3 py-2 text-sm">
         <div className="flex items-start justify-between gap-2">
-          <span className="min-w-0 truncate font-medium" title={run.promptSnippet}>
+          <span id={titleId} className="min-w-0 truncate font-medium" title={run.promptSnippet}>
             {title || run.promptSnippet || run.botName}
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">
             {stopping.has(run.runId) ? t`Stopping` : statusLabel(run.status)}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p id={`${titleId}-when`} className="text-xs text-muted-foreground">
           {run.botName} · {formatRelativeTime(run.startedAt ?? run.createdAt ?? run.updatedAt)}
         </p>
         <div className="mt-1 flex flex-wrap gap-1">
           <Button
             size="xs"
             variant="ghost"
+            aria-describedby={about}
             onClick={() => (run.externalThread ? setReview(run) : onOpenRun(run))}
           >{t`Open conversation`}</Button>
           {workspaceRunActive(run) || workspaceRunQueued(run) ? (
@@ -130,6 +135,7 @@ export function WorkspaceTasks({
                 <Button
                   size="xs"
                   variant="ghost"
+                  aria-describedby={about}
                   onClick={() => {
                     setSteering(run.runId);
                     setText("");
@@ -140,6 +146,7 @@ export function WorkspaceTasks({
                 <Button
                   size="xs"
                   variant="ghost"
+                  aria-describedby={about}
                   disabled={stopping.has(run.runId)}
                   onClick={() =>
                     void stop(run.runId, () =>
@@ -151,6 +158,7 @@ export function WorkspaceTasks({
                 <Button
                   size="xs"
                   variant="ghost"
+                  aria-describedby={about}
                   disabled={stopping.has(run.runId)}
                   onClick={() =>
                     void stop(run.runId, () => rpc.threads.stop({ threadId: stopTarget.id }))
@@ -181,6 +189,7 @@ export function WorkspaceTasks({
           >
             <Textarea
               aria-label={t`Steer work`}
+              aria-describedby={about}
               value={text}
               maxLength={2000}
               onChange={(event) => setText(event.target.value)}
@@ -235,11 +244,13 @@ export function WorkspaceTasks({
           delegated.map((item) => (
             <div key={item.id} className="border-b border-border px-3 py-2 text-sm">
               <div className="flex justify-between gap-2">
-                <span className="truncate font-medium">{item.card?.goal ?? item.actingName}</span>
+                <span id={`${rowsId}-${item.id}`} className="truncate font-medium">
+                  {item.card?.goal ?? item.actingName}
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {stopping.has(item.id) || item.status === "cancel-requested"
                     ? t`Stopping`
-                    : item.status}
+                    : statusLabel(item.status === "accepted" ? "completed" : item.status)}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">{item.actingName}</p>
@@ -247,6 +258,7 @@ export function WorkspaceTasks({
                 <Button
                   size="xs"
                   variant="ghost"
+                  aria-describedby={`${rowsId}-${item.id}`}
                   disabled={stopping.has(item.id)}
                   onClick={() =>
                     void stop(item.id, () =>
