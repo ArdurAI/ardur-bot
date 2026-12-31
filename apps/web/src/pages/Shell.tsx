@@ -4671,7 +4671,9 @@ export function ShellPage({
                       navigate(`/app/g/${id}`);
                       setPanel("group-settings");
                     }}
-                    memoryProviderConfigured={memoryProviderConfig != null}
+                    memoryProviderConfigured={
+                      memoryProviderConfig != null && memoryProviderConfig.provider !== "builtin"
+                    }
                     onSkillsChange={setAgentSkills}
                     onSave={async ({ computerMode, ...patch }) => {
                       if (computerMode !== active.computerMode) {

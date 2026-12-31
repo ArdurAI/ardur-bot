@@ -276,7 +276,7 @@ it("goes back to the saved scope when a new one could not be saved", async () =>
       embedded
       config={
         {
-          provider: "builtin",
+          provider: "mem0",
           documentStore: "builtin",
           documentSettings: {},
           defaultMemoryScope: "isolated",
@@ -301,6 +301,26 @@ it("goes back to the saved scope when a new one could not be saved", async () =>
       expect(api.setDefaultScope).toHaveBeenCalledWith({ defaultMemoryScope: "shared" });
       expect(container.textContent).toContain("Could not change the default scope. Retry.");
       expect(scope.value).toBe("isolated");
+    },
+  );
+});
+
+it("offers the default scope only for a service, which is what uses it", async () => {
+  await mounted(
+    <MemorySettingsOverlay
+      embedded
+      config={null}
+      onConfigChange={() => undefined}
+      onClose={() => undefined}
+    />,
+    async (container) => {
+      expect(container.textContent).not.toContain("Default scope");
+      const location = container.querySelector("select")!;
+      await act(async () => {
+        location.value = "service";
+        location.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(container.textContent).toContain("Default scope");
     },
   );
 });
