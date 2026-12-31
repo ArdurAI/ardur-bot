@@ -668,19 +668,22 @@ or `appdata.tgz`.
 ## Remove an installation
 
 **This deletes all chats, accounts, files and saved keys for good.** Make a [backup](#backup) first if you
-may need them. `down -v` alone is not enough: the bots' computers are not part of the Compose file, and as
-long as one exists, the volume with the bots' files stays. Run this in the folder with `.env` and
-`docker-compose.images.yml`:
+may need them, and delete the bots in the app: this also removes their computers, including those at a
+remote provider (E2B, Daytona or Box).
+
+`docker compose ls -a` shows the installations on this machine. Put the name of the one you want to remove
+into the first line, then run this in the folder with `.env` and `docker-compose.images.yml`:
 
 ```bash
-docker compose --env-file .env -f docker-compose.images.yml --profile '*' stop
-docker ps -aq --filter label=ardurbot.managed=true --filter volume=ardurbot_appdata | xargs -r docker rm -f
-docker compose --env-file .env -f docker-compose.images.yml --profile '*' down -v
+name=ardurbot
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile '*' stop
+docker ps -aq --filter label=ardurbot.managed=true --filter "volume=${name}_appdata" | xargs -r docker rm -f
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile '*' down -v
 ```
 
-`docker volume ls` then lists no `ardurbot_` volume. For the production Compose file, use its path and
-`ardurbot-prod_appdata`; with another project name, use `<name>_appdata`. Computers at a remote provider
-(E2B, Daytona or Box) are not on this machine: delete the bots in the app first.
+The third line is needed because the bots' computers are not part of the Compose file: as long as one exists,
+`down -v` leaves the volume with the bots' files behind. `docker volume ls --filter "name=${name}_"` then
+lists nothing. The production Compose file is called `ardurbot-prod` by default; use its path in both commands.
 
 ## Upgrade
 
