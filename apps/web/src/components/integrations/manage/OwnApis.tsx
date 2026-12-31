@@ -108,7 +108,7 @@ export function OwnApis() {
         />
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm break-words text-destructive">
+        <p role="alert" ref={bringIntoView} className="text-sm break-words text-destructive">
           {error}
         </p>
       ) : unread ? (
@@ -284,4 +284,9 @@ function Source({
       </Button>
     </div>
   );
+}
+
+/** On a small screen the message would be below the edge. */
+function bringIntoView(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: "nearest" });
 }
