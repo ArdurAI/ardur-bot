@@ -7048,6 +7048,10 @@ msgstr ""
 msgid "Open the desktop app to manage extensions."
 msgstr ""
 
+#: src/lib/sign-in-message.ts
+msgid "Open the link we emailed you to confirm your address."
+msgstr "Öffne den Link, den wir dir per E-Mail geschickt haben, um deine Adresse zu bestätigen."
+
 #: src/pages/settings-sections.ts
 #: src/pages/shell/OpenToSetting.tsx
 msgid "Open to"

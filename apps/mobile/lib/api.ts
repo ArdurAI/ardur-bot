@@ -95,6 +95,7 @@ const SIGN_IN_SENTENCES: Record<SignInProblem, string> = {
   "password-length": "The password needs 8 to 128 characters.",
   password: "The current password is wrong.",
   "reset-link": "This reset link is invalid or expired",
+  unconfirmed: "Open the link we emailed you to confirm your address.",
   wait: "Too many tries. Wait a moment and try again.",
 };
 

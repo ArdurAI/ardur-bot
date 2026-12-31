@@ -7048,6 +7048,10 @@ msgstr ""
 msgid "Open the desktop app to manage extensions."
 msgstr ""
 
+#: src/lib/sign-in-message.ts
+msgid "Open the link we emailed you to confirm your address."
+msgstr "अपने पते की पुष्टि करने के लिए वह लिंक खोलें जो हमने आपको ईमेल किया है।"
+
 #: src/pages/settings-sections.ts
 #: src/pages/shell/OpenToSetting.tsx
 msgid "Open to"
@@ -9634,7 +9638,7 @@ msgstr ""
 
 #: src/lib/sign-in-message.ts
 msgid "The current password is wrong."
-msgstr "मौजूदा पासवर्ड गलत है।"
+msgstr "वर्तमान पासवर्ड गलत है।"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."

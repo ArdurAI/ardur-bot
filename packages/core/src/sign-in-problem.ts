@@ -5,6 +5,7 @@ export type SignInProblem =
   | "password-length"
   | "password"
   | "reset-link"
+  | "unconfirmed"
   | "wait";
 
 const PROBLEMS = new Map<string, SignInProblem>([
@@ -17,6 +18,7 @@ const PROBLEMS = new Map<string, SignInProblem>([
   ["INVALID_PASSWORD", "password"],
   ["INVALID_TOKEN", "reset-link"],
   ["TOKEN_EXPIRED", "reset-link"],
+  ["EMAIL_NOT_VERIFIED", "unconfirmed"],
 ]);
 
 /**
@@ -26,7 +28,9 @@ const PROBLEMS = new Map<string, SignInProblem>([
 export function signInProblem(status: number, answer: unknown): SignInProblem | undefined {
   if (status === 429) return "wait";
   const { code, message } = (answer ?? {}) as { code?: unknown; message?: unknown };
-  if (code === "VALIDATION_ERROR" && typeof message === "string" && message.includes("body.email]"))
-    return "email";
+  if (code === "VALIDATION_ERROR" && typeof message === "string") {
+    if (message.includes("body.email]")) return "email";
+    if (message.includes("body.password]")) return "password-length";
+  }
   return typeof code === "string" ? PROBLEMS.get(code) : undefined;
 }

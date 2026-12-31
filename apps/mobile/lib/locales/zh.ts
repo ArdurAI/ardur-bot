@@ -616,6 +616,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "The password needs 8 to 128 characters.": "密码需要 8 到 128 个字符。",
   "The current password is wrong.": "当前密码错误。",
   "This reset link is invalid or expired": "此重置链接无效或已过期",
+  "Open the link we emailed you to confirm your address.":
+    "请打开我们发送到您邮箱的链接以确认地址。",
   "Too many tries. Wait a moment and try again.": "尝试次数过多。请稍候再试。",
   "Could not continue": "无法继续",
   "Could not disconnect": "无法断开连接",

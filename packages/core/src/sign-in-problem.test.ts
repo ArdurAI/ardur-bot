@@ -8,6 +8,8 @@ it("knows what the account service refused", () => {
   expect(refused("PASSWORD_TOO_LONG")).toBe("password-length");
   expect(refused("INVALID_TOKEN")).toBe("reset-link");
   expect(refused("VALIDATION_ERROR", "[body.email] Invalid email address")).toBe("email");
+  expect(refused("VALIDATION_ERROR", "[body.password] Too small")).toBe("password-length");
+  expect(signInProblem(403, { code: "EMAIL_NOT_VERIFIED" })).toBe("unconfirmed");
   expect(signInProblem(429, { message: "Too many requests. Please try again later." })).toBe(
     "wait",
   );

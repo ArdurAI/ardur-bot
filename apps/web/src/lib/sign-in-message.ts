@@ -1,4 +1,5 @@
-import { type SignInProblem, signInProblem } from "@ardurbot/core";
+import type { SignInProblem } from "@ardurbot/core";
+import { signInProblem } from "@ardurbot/core";
 import { t } from "@lingui/core/macro";
 
 function sentence(problem: SignInProblem): string {
@@ -15,6 +16,8 @@ function sentence(problem: SignInProblem): string {
       return t`The current password is wrong.`;
     case "reset-link":
       return t`This reset link is invalid or expired`;
+    case "unconfirmed":
+      return t`Open the link we emailed you to confirm your address.`;
     case "wait":
       return t`Too many tries. Wait a moment and try again.`;
   }

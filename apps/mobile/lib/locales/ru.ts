@@ -655,6 +655,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "The current password is wrong.": "Текущий пароль указан неверно.",
   "This reset link is invalid or expired":
     "Эта ссылка для сброса недействительна или срок ее действия истек.",
+  "Open the link we emailed you to confirm your address.":
+    "Откройте ссылку из нашего письма, чтобы подтвердить адрес.",
   "Too many tries. Wait a moment and try again.":
     "Слишком много попыток. Подождите немного и попробуйте снова.",
   "Could not continue": "Не удалось продолжить",
