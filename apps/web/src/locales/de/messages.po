@@ -5786,6 +5786,7 @@ msgstr ""
 
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
+#: src/components/SoftwareUpdateSection.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx

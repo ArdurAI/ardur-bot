@@ -14,9 +14,24 @@ vi.mock("@ardurbot/ui-web", () => ({
     <button {...props} />
   ),
 }));
-vi.mock("../lib/rpc", () => ({ rpc: {} }));
+const updaterStatus = vi.hoisted(() => vi.fn());
+vi.mock("../lib/rpc", () => ({ rpc: { updater: { status: updaterStatus } } }));
 
-import { SoftwareUpdatePanel, updateFailure } from "./SoftwareUpdateSection";
+import { SoftwareUpdatePanel, SoftwareUpdateSection, updateFailure } from "./SoftwareUpdateSection";
+
+it("says that it is loading instead of leaving the page blank", async () => {
+  updaterStatus.mockReturnValue(new Promise(() => {}));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<SoftwareUpdateSection isDeploymentOwner />));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Loading…");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 it("says whether the server still works after a failed update", () => {
   expect(

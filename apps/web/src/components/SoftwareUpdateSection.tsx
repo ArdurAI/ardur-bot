@@ -3,6 +3,7 @@ import { Button } from "@ardurbot/ui-web";
 import { t as message } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
+import { desktopBridge } from "../lib/desktop";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import {
@@ -149,8 +150,16 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
 
   if (!isDeploymentOwner) return null;
 
-  // Wait for status before deciding whether to show the section (compose/source stay hidden).
-  if (loading) return null;
+  if (loading) {
+    // Settings offers this page to a server only when it can update itself, so the section will
+    // follow. In the desktop app it may not, and the app's own updates fill the page meanwhile.
+    if (desktopBridge()?.update) return null;
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        <Trans>Loading…</Trans>
+      </p>
+    );
+  }
   if (!status) {
     if (!error) return null;
     return (
