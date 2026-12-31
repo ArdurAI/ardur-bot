@@ -4,7 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePreferences } from "../../components/PreferencesProvider";
-import { SettingsRow } from "../../components/SettingsRow";
+import { SettingsAlert, SettingsRow } from "../../components/SettingsRow";
 import { approvalPolicyCopy } from "../../lib/approval-policy-copy";
 import { requestBrowserNotificationPermission } from "../../lib/browser-notifications";
 import { desktopBridge } from "../../lib/desktop";
@@ -126,11 +126,7 @@ export default function GeneralSettings({
   return (
     <div className="space-y-5">
       <OpenToSetting />
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <SettingsAlert>{error}</SettingsAlert> : null}
       {!ready ? (
         <div role="alert" className="text-sm text-destructive">
           <Trans>Could not load settings. Try again.</Trans>

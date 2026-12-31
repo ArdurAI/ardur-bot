@@ -16,7 +16,7 @@ import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import { useEffect, useState } from "react";
-import { SettingsGroup, SettingsRow } from "../../components/SettingsRow";
+import { SettingsAlert, SettingsGroup, SettingsRow } from "../../components/SettingsRow";
 import { authClient } from "../../lib/auth";
 import { rpc } from "../../lib/rpc";
 import type { SettingsPageProps } from "../settings-types";
@@ -165,15 +165,14 @@ export function AccountSettings({
   return (
     <div className="space-y-8" data-testid="account-settings" aria-busy={busy}>
       {error ? (
-        // The page is long, and what failed can be far below: keep the message in view.
-        <div role="alert" className="sticky top-0 z-10 bg-background py-2 text-sm text-destructive">
+        <SettingsAlert>
           {error}{" "}
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => setReload((value) => value + 1)}
           >{t`Retry`}</Button>
-        </div>
+        </SettingsAlert>
       ) : null}
 
       {account ? (
