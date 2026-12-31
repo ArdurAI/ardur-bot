@@ -3033,6 +3033,7 @@ msgstr "Не удалось связать этот пункт доски."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 msgid "Could not load"
@@ -9748,6 +9749,10 @@ msgstr "Выбор модели для группы обновлён. Выбер
 #: src/pages/shell/runtime-settings.tsx
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "Установка Hermes на этом компьютере не прошла проверку безопасности."
+
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
 
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."

@@ -3033,6 +3033,7 @@ msgstr "Dieser Board-Eintrag konnte nicht verknüpft werden."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 msgid "Could not load"
@@ -9748,6 +9749,10 @@ msgstr "Die Modellauswahl der Gruppe wurde neu geladen. Bitte erneut auswählen.
 #: src/pages/shell/runtime-settings.tsx
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "Die Hermes-Installation auf diesem Computer hat die Sicherheitsprüfung nicht bestanden."
+
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
 
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."

@@ -3033,6 +3033,7 @@ msgstr "해당 보드 항목을 연결할 수 없습니다."
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/KnowledgeSection.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/Shell.tsx
 msgid "Could not load"
@@ -9748,6 +9749,10 @@ msgstr "그룹의 모델 선택을 다시 불러왔습니다. 다시 선택하�
 #: src/pages/shell/runtime-settings.tsx
 msgid "The Hermes install on this computer failed its safety check."
 msgstr "이 컴퓨터의 Hermes 설치가 안전 검사를 통과하지 못했습니다."
+
+#: src/pages/ScratchpadSection.tsx
+msgid "The item is on the board, but not in this list. Choose \"Add from board\"."
+msgstr ""
 
 #: src/components/RunEvidence.tsx
 msgid "The key changed. Reload and try again."

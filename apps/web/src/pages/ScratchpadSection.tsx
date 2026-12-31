@@ -1,5 +1,7 @@
 import type { Bot, ScratchpadItem } from "@ardurbot/contracts";
+import { boardItemPath } from "@ardurbot/contracts";
 import type { BoardWorkspace, WorkItem } from "@ardurbot/contracts/board";
+import { BoardCreateSchema } from "@ardurbot/contracts/board";
 import {
   Button,
   Checkbox,
@@ -11,8 +13,10 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ExternalLink, X } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
-
+import { Link } from "react-router-dom";
+import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ItemForm } from "./board/ItemForm";
 
@@ -23,6 +27,7 @@ function NewWorkItemDialog({
   workspaces,
   bots,
   onAdded,
+  onLinkFailed,
 }: {
   botId: string;
   open: boolean;
@@ -30,6 +35,7 @@ function NewWorkItemDialog({
   workspaces: BoardWorkspace[];
   bots: Pick<Bot, "id" | "name">[];
   onAdded: () => void;
+  onLinkFailed: (workspaceId: string, itemId: string) => void;
 }) {
   const [workspaceId, setWorkspaceId] = useState(
     workspaces.find((w) => w.isDefault)?.id ?? workspaces[0]?.id,
@@ -51,24 +57,26 @@ function NewWorkItemDialog({
     };
   }, [workspaceId, open]);
 
-  const save = async (data: any) => {
+  const save: ComponentProps<typeof ItemForm>["save"] = async (input) => {
     if (!workspaceId) return;
-    const res = await rpc.board.create({
-      workspaceId,
-      ...data,
-    });
-    await rpc.scratchpad.linkBoardItems({
-      botId,
-      boardWorkspaceId: workspaceId,
-      boardItemIds: [res.id],
-    });
-    onAdded();
+    const created = await rpc.board.create({ workspaceId, item: BoardCreateSchema.parse(input) });
+    try {
+      await rpc.scratchpad.linkBoardItems({
+        botId,
+        boardWorkspaceId: workspaceId,
+        boardItemIds: [created.id],
+      });
+      onAdded();
+    } catch {
+      // Saving the form again would create a second item.
+      onLinkFailed(workspaceId, created.id);
+    }
     onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-full overflow-auto">
         <DialogTitle className="flex items-center gap-2">
           <Trans>New work item</Trans>
         </DialogTitle>
@@ -89,7 +97,7 @@ function NewWorkItemDialog({
               ))}
             </NativeSelect>
           </label>
-          <ItemForm items={snapshotItems} bots={bots} save={save as any} />
+          <ItemForm items={snapshotItems} bots={bots} save={save} />
         </div>
       </DialogContent>
     </Dialog>
@@ -117,19 +125,23 @@ function AddFromBoardDialog({
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [existingLinkedIds, setExistingLinkedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
     if (open && workspaceId) {
       setSnapshotItems([]);
+      setError(null);
       void rpc.board
         .snapshot({ workspaceId, search })
         .then((s) => {
           if (cancelled) return;
           setSnapshotItems(s.items.filter((i) => i.status !== "closed" && i.status !== "done"));
         })
-        .catch(() => undefined);
+        .catch((cause) => {
+          if (!cancelled) setError(errorMessage(cause, t`Could not load`));
+        });
       void rpc.scratchpad
         .list({ botId })
         .then((items) => {
@@ -154,6 +166,7 @@ function AddFromBoardDialog({
   const add = async () => {
     if (!workspaceId || selectedIds.size === 0) return;
     setBusy(true);
+    setError(null);
     try {
       await rpc.scratchpad.linkBoardItems({
         botId,
@@ -163,6 +176,19 @@ function AddFromBoardDialog({
       onAdded();
       onOpenChange(false);
       setSelectedIds(new Set());
+    } catch (cause) {
+      // The items may be in the list although the answer to adding them was lost.
+      const list = await rpc.scratchpad.list({ botId }).catch(() => []);
+      const linked = new Set(
+        list.flatMap((i) =>
+          i.boardWorkspaceId === workspaceId && i.boardItemId ? [i.boardItemId] : [],
+        ),
+      );
+      if ([...selectedIds].every((id) => linked.has(id))) {
+        onAdded();
+        onOpenChange(false);
+        setSelectedIds(new Set());
+      } else setError(errorMessage(cause, t`Could not add`));
     } finally {
       setBusy(false);
     }
@@ -235,6 +261,11 @@ function AddFromBoardDialog({
             );
           })}
         </div>
+        {error ? (
+          <p role="alert" className="shrink-0 text-destructive">
+            {error}
+          </p>
+        ) : null}
         <div className="flex justify-end gap-2 shrink-0 pt-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             <Trans>Cancel</Trans>
@@ -250,10 +281,12 @@ function AddFromBoardDialog({
 
 export function ScratchpadSection({ botId }: { botId: string }) {
   const { t } = useLingui();
-  const [items, setItems] = useState<ScratchpadItem[]>([]);
+  const [items, setItems] = useState<ScratchpadItem[]>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A new board item that could not be added here. */
+  const [missing, setMissing] = useState<{ workspaceId: string; itemId: string } | null>(null);
   const listGeneration = useRef(0);
 
   const [workspaces, setWorkspaces] = useState<BoardWorkspace[]>([]);
@@ -263,7 +296,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void refresh();
+    void refresh().catch(() => {
+      if (!cancelled) setError(t`Could not load`);
+    });
     void rpc.board
       .view({})
       .then((v) => {
@@ -286,18 +321,32 @@ export function ScratchpadSection({ botId }: { botId: string }) {
 
   async function refresh() {
     const gen = ++listGeneration.current;
+    const list = await rpc.scratchpad.list({ botId, includeDone: true });
+    if (listGeneration.current === gen) setItems(list);
+  }
+
+  async function added() {
+    setError(null);
+    setMissing(null);
     try {
-      const list = await rpc.scratchpad.list({ botId, includeDone: true });
-      if (listGeneration.current === gen) setItems(list);
+      await refresh();
     } catch {
-      // ignore
+      setError(t`Saved, but list refresh failed`);
     }
+  }
+
+  async function linkFailed(workspaceId: string, itemId: string) {
+    setError(null);
+    // The item may be in the list although the answer to adding it was lost.
+    await refresh().catch(() => undefined);
+    setMissing({ workspaceId, itemId });
   }
 
   async function addItem() {
     if (!draft.trim()) return;
     setBusy(true);
     setError(null);
+    setMissing(null);
     try {
       await rpc.scratchpad.create({ botId, title: draft });
       setDraft("");
@@ -347,12 +396,23 @@ export function ScratchpadSection({ botId }: { botId: string }) {
     }
   }
 
+  const isMissing =
+    missing &&
+    !items?.some(
+      (i) => i.boardWorkspaceId === missing.workspaceId && i.boardItemId === missing.itemId,
+    );
+  const message =
+    error ??
+    (isMissing
+      ? t`The item is on the board, but not in this list. Choose "Add from board".`
+      : null);
+
   return (
     <div className="mt-6" data-testid="bot-scratchpad">
       <div className="mb-3 text-[14px] text-muted-foreground">
         <Trans>Open work</Trans>
       </div>
-      {items.length === 0 ? (
+      {!items ? null : items.length === 0 ? (
         <div className="py-1 text-[13.5px] text-muted-foreground">
           <Trans>None yet</Trans>
         </div>
@@ -389,9 +449,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 size="icon-xs"
                 aria-label={t`Open in board`}
                 className="shrink-0 text-muted-foreground"
-                onClick={() =>
-                  window.open(`/board/${item.boardWorkspaceId}/${item.boardItemId}`, "_blank")
-                }
+                nativeButton={false}
+                role="link"
+                render={<Link to={boardItemPath(item.boardWorkspaceId, item.boardItemId)} />}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </Button>
@@ -475,27 +535,33 @@ export function ScratchpadSection({ botId }: { botId: string }) {
             >
               <Trans>New work item</Trans>
             </Button>
-            <AddFromBoardDialog
-              botId={botId}
-              open={addFromBoardOpen}
-              onOpenChange={setAddFromBoardOpen}
-              workspaces={workspaces}
-              onAdded={refresh}
-            />
-            <NewWorkItemDialog
-              botId={botId}
-              open={newWorkItemOpen}
-              onOpenChange={setNewWorkItemOpen}
-              workspaces={workspaces}
-              bots={bots}
-              onAdded={refresh}
-            />
           </>
         )}
       </form>
-      {error ? (
+      {/* Outside the form above, which would take a submit in here as its own. */}
+      {workspaces.length > 0 ? (
+        <>
+          <AddFromBoardDialog
+            botId={botId}
+            open={addFromBoardOpen}
+            onOpenChange={setAddFromBoardOpen}
+            workspaces={workspaces}
+            onAdded={() => void added()}
+          />
+          <NewWorkItemDialog
+            botId={botId}
+            open={newWorkItemOpen}
+            onOpenChange={setNewWorkItemOpen}
+            workspaces={workspaces}
+            bots={bots}
+            onAdded={() => void added()}
+            onLinkFailed={(workspaceId, itemId) => void linkFailed(workspaceId, itemId)}
+          />
+        </>
+      ) : null}
+      {message ? (
         <div role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
+          {message}
         </div>
       ) : null}
     </div>
