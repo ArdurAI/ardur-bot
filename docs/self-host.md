@@ -85,16 +85,24 @@ delete the entry "Ardur Bot Safe Storage" in Keychain Access. If you added other
 certificates, delete the folder `~/.ardurbot/host` as well.
 
 If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
-Docker volumes. Open a terminal in the `stack` folder for the commands below, and use the project name
-`ardurbot-desktop`. First run `export ARDURBOT_IMAGE_TAG=v` followed by the version of the app, for example
-`v1.2.3`, because the app keeps the version out of `.env`.
+Docker volumes. Open a terminal in the `stack` folder for the commands below and run these two lines first,
+with the version of the app in place of `1.2.3`. The app keeps both values out of `.env`; without them the
+commands work on another installation on the same computer.
+
+```bash
+export COMPOSE_PROJECT_NAME=ardurbot-desktop
+export ARDURBOT_IMAGE_TAG=v1.2.3
+```
 
 - **Back up** in this order: while the app is open, run the backup for published images under
   [Backup](#backup). It writes into `stack/backups`. Then quit the app and pack the data folder, so that
   the archive contains both.
 - **Restore:** put the data folder in place before the first start, run the commands under
   [Restore](#restore) without the last `ardur up -d --wait`, and open the app.
-- **Remove everything:** see [Remove an installation](#remove-an-installation).
+- **Remove everything:** see [Remove an installation](#remove-an-installation), with
+  `name=ardurbot-desktop`.
+
+Where a command names the volume `ardurbot_appdata`, write `ardurbot-desktop_appdata`.
 
 ## Published images (no checkout)
 
