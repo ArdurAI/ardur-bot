@@ -972,6 +972,7 @@ describe("OpenAPI connector import", () => {
               parameters: [
                 query("api_key"),
                 query("appid"),
+                query("AppId"),
                 query("page_token"),
                 query("X-Shop-Id"),
                 { name: "x-shop-id", in: "header" },
@@ -984,6 +985,7 @@ describe("OpenAPI connector import", () => {
       { type: "query", name: "appid" },
     );
     expect(operations[0]?.inputSchema.properties).toEqual({
+      AppId: { type: "string" },
       page_token: { type: "string" },
       "X-Shop-Id": { type: "string" },
     });

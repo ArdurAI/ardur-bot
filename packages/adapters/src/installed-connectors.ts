@@ -662,7 +662,7 @@ export function importOpenApiDocument(
   const schemes = asRecord(asRecord(document.components)?.securitySchemes) ?? {};
   const keys = new Set(
     [{ in: auth?.type, name: auth?.name }, ...Object.values(schemes).map(asRecord)].flatMap(
-      (key) => (typeof key?.name === "string" ? [`${key.in}:${key.name.toLowerCase()}`] : []),
+      (key) => (typeof key?.name === "string" ? [keyPlace(key.in, key.name)] : []),
     ),
   );
   for (const values of SCHEMA_VALUES) {
@@ -784,10 +784,15 @@ function openApiOperations(
   return operations;
 }
 
+/** Upper and lower case differ in the names of query values, but not in those of headers. */
+function keyPlace(place: unknown, name: string): string {
+  return `${place}:${place === "header" ? name.toLowerCase() : name}`;
+}
+
 /** Whether a model may fill in a parameter. A key comes from the encrypted credential field. */
 function openToModel(name: string, place: unknown, keys: ReadonlySet<string>): boolean {
   if (place === "path") return true;
-  if (place === "cookie" || keys.has(`${place}:${name.toLowerCase()}`)) return false;
+  if (place === "cookie" || keys.has(keyPlace(place, name))) return false;
   if (place === "header") {
     return !(
       isSensitiveHeader(name) ||
