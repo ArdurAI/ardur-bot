@@ -4,7 +4,7 @@ Date: 2026-10-05
 
 Operators can update a busy team without waiting for all bots to be idle together. Builders can restart the API and worker while keeping completed model and tool work. The runtime and model pins remain the same.
 
-A planned update closes turn admission in the shared deployment settings. Every claim reads that state while holding the deployment settings row's read lock; the updater's write takes the same lock. Existing turns stop independently at their next model or tool boundary. Both services use a 60-second drain deadline. The Compose API and worker stop grace is 90 seconds.
+A planned update closes turn admission in the shared deployment settings. Every claim reads that state while holding the deployment settings row's read lock; the updater's write takes the same lock. Existing turns stop independently at their next model or tool boundary. A turn whose model has asked for no further tool has its complete answer, so it finishes instead: a saved turn would ask the model for the same answer again. Both services use a 60-second drain deadline. The Compose API and worker stop grace is 90 seconds.
 
 The executor encrypts a versioned turn checkpoint with the existing secret store. It contains the conversation, runtime state, pinned destination and effect receipts. Known secrets are redacted before encryption. The turn checkpoint has its own field so screen takeover markers remain independent. Usage, budgets, cancellation and approvals keep their existing durable records.
 

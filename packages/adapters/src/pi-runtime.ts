@@ -451,6 +451,8 @@ export class PiAgentRuntime implements AgentRuntime {
                     request.model.maxImagesPerPrompt,
                   ),
                   checkpointUsage.splice(0),
+                  event.message.role === "assistant" &&
+                    !event.message.content.some((part) => part.type === "toolCall"),
                 )
               )
                 agent.abort();

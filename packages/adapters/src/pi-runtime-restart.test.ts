@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => {
   const agents: Array<{ aborted: boolean }> = [];
+  const content: unknown[] = [{ type: "text", text: "saved response" }];
   class Agent {
     state = { messages: [] as unknown[], errorMessage: undefined };
     aborted = false;
@@ -19,7 +20,7 @@ const fake = vi.hoisted(() => {
     async prompt() {
       const message = {
         role: "assistant",
-        content: [{ type: "text", text: "saved response" }],
+        content: [...content],
         stopReason: "stop",
       };
       this.state.messages.push(message);
@@ -27,7 +28,7 @@ const fake = vi.hoisted(() => {
     }
     async waitForIdle() {}
   }
-  return { Agent, agents };
+  return { Agent, agents, content };
 });
 vi.mock("@earendil-works/pi-agent-core", () => ({ Agent: fake.Agent }));
 vi.mock("@earendil-works/pi-ai/providers/all", () => ({
@@ -42,6 +43,32 @@ vi.mock("./pi-openai-compatible-provider.js", () => ({
 
 import { PiAgentRuntime } from "./pi-runtime.js";
 
+const input: AgentRunRequest = {
+  runId: "run",
+  botId: "bot",
+  threadId: "thread",
+  prompt: "work",
+  instructions: "",
+  history: [],
+  tools: "none",
+  model: { provider: "test", id: "fake-model" },
+};
+
+it.each([
+  ["a complete answer", [], true],
+  ["a request for a tool", [{ type: "toolCall", id: "1", name: "shell", arguments: {} }], false],
+])("tells whether a saved step is %s", async (_name, calls, answered) => {
+  const saveCheckpoint = vi.fn(async (..._args: unknown[]) => false);
+  fake.content.push(...calls);
+  try {
+    for await (const _event of new PiAgentRuntime().run({ ...input, saveCheckpoint })) {
+    }
+  } finally {
+    fake.content.length = 1;
+  }
+  expect(saveCheckpoint.mock.calls[0]?.[2]).toBe(answered);
+});
+
 it("awaits a durable model boundary before stopping the runtime for restart", async () => {
   let finish!: () => void;
   const saved = new Promise<void>((resolve) => {
@@ -51,17 +78,7 @@ it("awaits a durable model boundary before stopping the runtime for restart", as
     await saved;
     return true;
   });
-  const request: AgentRunRequest = {
-    runId: "run",
-    botId: "bot",
-    threadId: "thread",
-    prompt: "work",
-    instructions: "",
-    history: [],
-    tools: "none",
-    model: { provider: "test", id: "fake-model" },
-    saveCheckpoint,
-  };
+  const request: AgentRunRequest = { ...input, saveCheckpoint };
   const events = (async () => {
     for await (const _event of new PiAgentRuntime().run(request)) {
     }
