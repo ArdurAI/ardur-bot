@@ -34,6 +34,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
+import { ServerOwnerContext } from "../../lib/server-owner";
 import { ComputerLocationPicker } from "./computer-location-picker";
 import { MoveToHost } from "./move-to-host";
 
@@ -93,6 +94,38 @@ it.each(["container", "hosted", "test", "account"] as const)(
       expect(sandbox.textContent).not.toContain(COMPUTER_BOUNDARY_MESSAGES.container);
   },
 );
+it.each([
+  ["sandbox", ["Sandbox"]],
+  // A bot that already runs there keeps showing it.
+  ["host", ["This computer", "Sandbox"]],
+] as const)("does not offer the owner's computer to others while on %s", async (value, names) => {
+  await act(async () =>
+    root.render(
+      <ServerOwnerContext value={false}>
+        <ComputerLocationPicker
+          value={value}
+          hostAvailable={false}
+          sandboxAvailable
+          onChange={vi.fn()}
+        />
+        <MoveToHost
+          botId="bot"
+          runtimeKind="codex-app-server"
+          location={{ kind: "docker" }}
+          hostAvailable={false}
+          state="stopped"
+          onChanged={vi.fn()}
+        />
+      </ServerOwnerContext>,
+    ),
+  );
+  expect(
+    [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")),
+  ).toEqual(names);
+  expect(container.textContent).toContain(
+    "Only the owner of this server can use its own computer.",
+  );
+});
 it("keeps both unavailable options visible with their reasons", async () => {
   await act(async () =>
     root.render(

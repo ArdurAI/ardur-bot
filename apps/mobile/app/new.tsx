@@ -50,6 +50,18 @@ export default function NewBot() {
         : null
     : container;
   const [hostAvailable, setHostAvailable] = useState(false);
+  const [owner, setOwner] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void rpc<{ isDeploymentOwner: boolean }>("me")
+      .then((me) => {
+        if (active) setOwner(me.isDeploymentOwner);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [locationReady, setLocationReady] = useState(false);
   const [locationRevision, setLocationRevision] = useState(0);
   useEffect(() => {
@@ -225,6 +237,7 @@ export default function NewBot() {
             teamLocation={teamComputer?.location}
             runtimeKind="pi"
             disabled={!locationReady || pending}
+            owner={owner}
           />
           <ComputerModePicker value={computerMode} onChange={setComputerMode} />
           {computerLocation === "sandbox" && locationReady && !sandboxAvailable ? (
@@ -234,7 +247,9 @@ export default function NewBot() {
                 onPress={() =>
                   Alert.alert(
                     t("Set up computer"),
-                    t("Set up a container on desktop, then try again."),
+                    owner
+                      ? t("Set up a container on desktop, then try again.")
+                      : t("Ask the owner of this server to set up a computer for bots."),
                   )
                 }
               >

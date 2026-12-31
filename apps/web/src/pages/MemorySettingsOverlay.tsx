@@ -16,6 +16,7 @@ import { XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { actionMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
+import { useServerOwner } from "../lib/server-owner";
 import { GitMemorySettings, GitMemoryStatus } from "./GitMemorySettings";
 import { SpaceMemorySection } from "./KnowledgeSection";
 import { MemoryDeliveryProgress } from "./MemoryDeliveryProgress";
@@ -50,6 +51,7 @@ export function MemorySettingsOverlay({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const locationId = useId();
   const scopeId = useId();
   const [location, setLocation] = useState<Location>(() => configuredLocation(config));
@@ -267,9 +269,12 @@ export function MemorySettingsOverlay({
           <NativeSelectOption value="postgres">
             <Trans>Built-in</Trans>
           </NativeSelectOption>
-          <NativeSelectOption value="obsidian">
-            <Trans>Obsidian vault</Trans>
-          </NativeSelectOption>
+          {/* A folder on the server: only its owner can choose one. */}
+          {owner || location === "obsidian" ? (
+            <NativeSelectOption value="obsidian">
+              <Trans>Obsidian vault</Trans>
+            </NativeSelectOption>
+          ) : null}
           <NativeSelectOption value="git">
             <Trans>Git repository</Trans>
           </NativeSelectOption>

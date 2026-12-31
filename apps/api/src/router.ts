@@ -671,6 +671,13 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
+/** Only the owner of the server can start its host service; nobody else should be told to. */
+function hostServiceMissing(actor: { isDeploymentOwner?: boolean }) {
+  return actor.isDeploymentOwner
+    ? "Host service is not running — open the desktop app."
+    : "Only the owner of this server can use this runtime. Choose another runtime.";
+}
+
 /** The settings button is only for the owner of this computer, and only when nothing is installed. */
 function hermesLocalInstallOffer(
   owner: boolean,
@@ -1419,7 +1426,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             );
             healthReason =
               !host?.connected || !health
-                ? "Host service is not running — open the desktop app."
+                ? hostServiceMissing(context.actor)
                 : health.capabilities?.providerRelay !== 1
                   ? "Update Ardur on the connected computer for the provider relay."
                   : (health?.hermes?.reason ?? "Hermes is not installed on this computer.");
@@ -1447,7 +1454,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ...(!available
               ? {
                   reason: !owner
-                    ? NATIVE_HOST_OWNER_MESSAGE
+                    ? isBridgeMode
+                      ? hostServiceMissing(context.actor)
+                      : NATIVE_HOST_OWNER_MESSAGE
                     : !desktop
                       ? "Choose a host computer for Hermes."
                       : healthReason,
@@ -1479,7 +1488,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               reason:
                 health && input.runtimeKind === "antigravity"
                   ? "Update Ardur on the connected computer to use Antigravity."
-                  : "Host service is not running — open the desktop app.",
+                  : hostServiceMissing(context.actor),
             }
           );
         }

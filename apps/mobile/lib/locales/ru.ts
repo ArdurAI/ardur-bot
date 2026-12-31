@@ -1649,6 +1649,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not start": "Не удалось запустить",
   Sharing: "Совместное использование",
   "Change location on desktop.": "Измените местоположение в настольном приложении.",
+  "Ask the owner of this server to set up a computer for bots.":
+    "Попросите владельца этого сервера настроить компьютер для ботов.",
   "Set up a container on desktop, then try again.":
     "Настройте контейнер в настольном приложении, затем попробуйте снова.",
   Sleeping: "Спит",

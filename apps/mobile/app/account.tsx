@@ -234,7 +234,7 @@ export default function Account() {
       <ScrollView contentContainerStyle={styles.content}>
         <NativeAccountSettings />
         <FleetStatus />
-        <HostComputerStatus />
+        {me?.isDeploymentOwner ? <HostComputerStatus /> : null}
         <Button
           color={mobileTokens().primary}
           title={t("AI data sharing")}

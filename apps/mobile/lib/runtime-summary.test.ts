@@ -130,6 +130,24 @@ it.each(["container", "hosted", "test", "account"] as const)(
       expect(sandbox.textContent).not.toContain(COMPUTER_BOUNDARY_MESSAGES.container);
   },
 );
+it("the phone create screen offers the server's own computer to its owner only", async () => {
+  request.mockImplementation(async (procedure) =>
+    procedure === "me"
+      ? { isDeploymentOwner: false }
+      : procedure === "computer/creationOptions"
+        ? {
+            defaultLocation: "sandbox",
+            hostAvailable: false,
+            sandboxAvailable: true,
+            container: null,
+            team: null,
+          }
+        : [],
+  );
+  await act(async () => root.render(createElement(NewBot)));
+  expect(container.querySelector('[aria-label="Sandbox"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="This computer"]')).toBeNull();
+});
 it.each(["hosted", "test"] as const)(
   "the phone create screen forwards the %s deployment boundary",
   async (sandboxBoundary) => {

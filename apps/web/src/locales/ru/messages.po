@@ -1252,6 +1252,10 @@ msgstr "Спросите перед отправкой внешнего элек
 msgid "Ask first"
 msgstr ""
 
+#: src/pages/shell/bot-panel.tsx
+msgid "Ask the owner of this server to set up a computer for bots."
+msgstr ""
+
 #: src/components/integrations/IntegrationSetup.tsx
 msgid "Ask the server owner to configure this provider."
 msgstr "Попросите владельца сервера настроить этого провайдера."
@@ -6917,6 +6921,10 @@ msgstr ""
 
 #: src/pages/GitMemorySettings.tsx
 msgid "Only space-shared documents go to this repository."
+msgstr ""
+
+#: src/pages/shell/move-to-host.tsx
+msgid "Only the owner of this server can use its own computer. Choose another runtime."
 msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
