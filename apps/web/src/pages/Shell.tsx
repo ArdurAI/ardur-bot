@@ -227,6 +227,7 @@ import { quoteDraftForSelection } from "../lib/quote-selection";
 import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-storage";
 import type {} from "../lib/scoreboard-trace";
+import { ServerOwnerContext } from "../lib/server-owner";
 import { sharedInflight } from "../lib/shared-inflight";
 import {
   activeMemberRun,
@@ -5652,34 +5653,36 @@ export function ShellPage({
   );
 
   return (
-    <AvatarStyleProvider value={bootstrapMe?.avatarStyle ?? "robot"}>
-      <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-        <header className="app-drag relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
-          <WindowChrome navigation />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="app-no-drag"
-            aria-label={t`Search`}
-            aria-keyshortcuts={shortcutAria("find")}
-            onClick={() => setCommandPaletteState(true)}
-          >
-            <Search size={17} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="app-no-drag ms-auto shrink-0"
-            aria-label={t`Settings`}
-            aria-keyshortcuts={shortcutAria("settings")}
-            onClick={() => openSettings("general")}
-          >
-            <Settings size={17} />
-          </Button>
-        </header>
-        {shell}
-      </div>
-    </AvatarStyleProvider>
+    <ServerOwnerContext value={bootstrapMe?.isDeploymentOwner !== false}>
+      <AvatarStyleProvider value={bootstrapMe?.avatarStyle ?? "robot"}>
+        <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+          <header className="app-drag relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
+            <WindowChrome navigation />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="app-no-drag"
+              aria-label={t`Search`}
+              aria-keyshortcuts={shortcutAria("find")}
+              onClick={() => setCommandPaletteState(true)}
+            >
+              <Search size={17} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="app-no-drag ms-auto shrink-0"
+              aria-label={t`Settings`}
+              aria-keyshortcuts={shortcutAria("settings")}
+              onClick={() => openSettings("general")}
+            >
+              <Settings size={17} />
+            </Button>
+          </header>
+          {shell}
+        </div>
+      </AvatarStyleProvider>
+    </ServerOwnerContext>
   );
 }
 

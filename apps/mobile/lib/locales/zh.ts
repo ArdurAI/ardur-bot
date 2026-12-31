@@ -1574,6 +1574,10 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not start": "无法启动",
   Sharing: "共享方式",
   "Change location on desktop.": "请在桌面端更改位置。",
+  "Only the owner of this server can use its own computer. Choose another runtime.":
+    "只有此服务器的所有者才能使用服务器自己的电脑。请选择其他运行时。",
+  "Ask the owner of this server to set up a computer for bots.":
+    "请让此服务器的所有者为机器人设置电脑。",
   "Set up a container on desktop, then try again.": "请在桌面端设置容器，然后重试。",
   Sleeping: "休眠中",
   "Evidence off": "证据记录已关闭",

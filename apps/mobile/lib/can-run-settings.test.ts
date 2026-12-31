@@ -27,6 +27,7 @@ const fixture = vi.hoisted(() => ({
   actions: [] as { text: string; onPress: () => void }[],
   focus: null as null | ((state: string) => void),
 }));
+vi.mock("./server-owner", () => ({ useServerOwner: () => true }));
 vi.mock("./api", () => ({ rpc: vi.fn() }));
 vi.mock("./native", () => ({
   useResolvedAppearance: () => "light",

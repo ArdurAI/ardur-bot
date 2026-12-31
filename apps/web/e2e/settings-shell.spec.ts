@@ -1,6 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import {
+  asServerOwner,
+  captureScreenshot,
+  completeOnboarding,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 
 test("settings shell is two-pane and deep-links Models Memory Voice Usage", async ({
   page,
@@ -26,6 +33,8 @@ test("settings shell is two-pane and deep-links Models Memory Voice Usage", asyn
   await loadingPanel;
   await page.mouse.up();
   await page.unroute("**/rpc/bootstrap");
+  // Only the owner of a server is offered one of its folders for memory.
+  await asServerOwner(page);
   const menu = page.locator('[data-slot="popover-content"]');
   await expect(menu.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Usage", exact: true })).toBeVisible();

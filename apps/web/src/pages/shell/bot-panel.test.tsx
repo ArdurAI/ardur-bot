@@ -116,6 +116,7 @@ vi.mock("@ardurbot/ui-web", () => ({
   ),
 }));
 
+import { ServerOwnerContext } from "../../lib/server-owner";
 import { useModelSettings } from "../../lib/use-model-settings";
 import { BotModelChip, effectiveBotModel } from "./bot-model-chip";
 import { BotSettings, CreateBotForm } from "./bot-panel";
@@ -1542,6 +1543,34 @@ it("shows a fresh native probe's version, sign-in and models after Check again",
     [...container.querySelectorAll("button")].some((button) => button.textContent === "Connect"),
   ).toBe(false);
 });
+
+it.each([
+  // The only choice is no choice.
+  ["pi", null],
+  ["hermes", ["pi", "hermes"]],
+] as const)(
+  "offers others no runtime of the owner's computer while on %s",
+  async (kind, offered) => {
+    await act(async () =>
+      root.render(
+        <ServerOwnerContext value={false}>
+          <RuntimeSettings
+            kind={kind}
+            onKind={vi.fn()}
+            modelKey=""
+            onModel={vi.fn()}
+            effort="off"
+            onEffort={vi.fn()}
+            experimental={false}
+            onExperimental={vi.fn()}
+          />
+        </ServerOwnerContext>,
+      ),
+    );
+    const runtime = container.querySelector<HTMLSelectElement>('select[id$="-runtime"]');
+    expect(runtime && [...runtime.options].map((option) => option.value)).toEqual(offered);
+  },
+);
 
 it("shows Hermes beside other runtimes while keeping the shared connection on Pi switching", async () => {
   api.availability.mockResolvedValue({ runtimeKind: "pi", available: true, models: [] });

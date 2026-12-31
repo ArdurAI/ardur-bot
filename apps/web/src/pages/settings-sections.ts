@@ -62,7 +62,7 @@ const settingsEntries: Omit<SettingsRegistration, "docsFeatureId">[] = [
   { id: "memory", group: "Settings", label: msg`Memory`, icon: Brain, component: lazy(() => import("./memory/MemorySettings")), available: always },
   { id: "models", group: "Settings", label: msg`Models`, icon: Cpu, component: lazy(() => import("./settings/ModelsSection")), available: always },
   { id: "computer", group: "Settings", label: msg`Computers`, icon: Server, component: lazy(() => import("./AccountSettingsOverlay").then((m) => ({ default: m.ComputerSettingsPanel }))), available: ownerOnly },
-  { id: "devices", group: "Settings", label: msg`Devices`, icon: Smartphone, component: lazy(() => import("./settings/DevicesSection")), available: always },
+  { id: "devices", group: "Settings", label: msg`Devices`, icon: Smartphone, component: lazy(() => import("./settings/DevicesSection")), available: ownerOnly },
   { id: "voice", group: "Settings", label: msg`Voice`, icon: Volume2, component: lazy(() => import("./settings/VoiceSection")), available: always },
   { id: "usage", group: "Settings", label: msg`Usage`, icon: Gauge, component: lazy(() => import("./AccountSettingsOverlay").then((m) => ({ default: m.UsageSettingsPanel }))), available: always },
   { id: "learning", group: "Settings", label: msg`Learning`, icon: BookOpen, component: lazy(() => import("./settings/LearningSection")), available: always },

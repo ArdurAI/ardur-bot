@@ -54,6 +54,7 @@ import { unavailableSubscriptionModel } from "../../lib/model-options";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
+import { useServerOwner } from "../../lib/server-owner";
 import { useCanRun } from "../../lib/use-can-run";
 import type { ModelSettings } from "../../lib/use-model-settings";
 import { useModelSettings } from "../../lib/use-model-settings";
@@ -126,6 +127,7 @@ export function CreateBotForm({
   onSetupComputer?: () => void;
 }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const ids = useId();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -313,9 +315,15 @@ export function CreateBotForm({
         ) : null}
         {computerLocation === "sandbox" && locationReady && !sandboxAvailable ? (
           <div className="mt-2 text-sm">
-            <Button variant="outline" onClick={onSetupComputer}>
-              <Trans>Set up computer</Trans>
-            </Button>
+            {owner ? (
+              <Button variant="outline" onClick={onSetupComputer}>
+                <Trans>Set up computer</Trans>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground">
+                <Trans>Ask the owner of this server to set up a computer for bots.</Trans>
+              </p>
+            )}
           </div>
         ) : null}
       </div>

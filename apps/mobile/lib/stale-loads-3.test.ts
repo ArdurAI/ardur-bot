@@ -13,6 +13,7 @@ import { RuntimeSettings } from "../components/runtime-settings";
 import { LearningCurator } from "./LearningCurator";
 
 const { rpc, replace } = vi.hoisted(() => ({ rpc: vi.fn(), replace: vi.fn() }));
+vi.mock("./server-owner", () => ({ useServerOwner: () => true }));
 vi.mock("./api", () => ({ rpc }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
