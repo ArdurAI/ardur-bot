@@ -139,6 +139,13 @@ export function Board({
   selection.current = { requestedWorkspace, itemId, spaceId };
   const shown = useRef({ workspaceId, snapshot, selected, followingIds, bots });
   shown.current = { workspaceId, snapshot, selected, followingIds, bots };
+  // An address without a board means the default board, which only the server knows.
+  const defaultBoard = useRef({ spaceId, workspaceId: "" });
+  const boardIsShown = () => {
+    const known = defaultBoard.current.spaceId === spaceId ? defaultBoard.current.workspaceId : "";
+    const asked = requestedWorkspace ?? known;
+    return asked !== "" && asked === shown.current.workspaceId;
+  };
   const catalog = snapshot.allItems ?? snapshot.items;
   const details = (
     [
@@ -168,17 +175,25 @@ export function Board({
     };
   }, [selected, workspaceId]);
   useEffect(() => {
+    // Opening an item only adds the name of the board that is already here to the address.
+    if (boardIsShown()) return;
     setWorkspaceId("");
     setLoaded(false);
     setSnapshot(empty);
-    setSelected(null);
     setNewItem(false);
-    setEditing(false);
     setExported(undefined);
     setProblem(null);
-    setSelectionProblem(null);
     setError("");
   }, [requestedWorkspace]);
+  useEffect(() => {
+    // A board can need seconds to answer. The list holds everything of an item but its comments.
+    const { items, allItems = items } = shown.current.snapshot;
+    setSelected((boardIsShown() && allItems.find((item) => item.id === itemId)) || null);
+    // The Back button changes the item too. What was typed belongs to the item just left.
+    setEditing(false);
+    setComment("");
+    setSelectionProblem(null);
+  }, [requestedWorkspace, itemId]);
   const refresh = useCallback(async () => {
     if (pending.current) return pending.current;
     const abort = controller.current;
@@ -195,6 +210,11 @@ export function Board({
         const result = boardViewAfter(shown.current, answer, current.itemId);
         setWorkspaces(result.workspaces);
         setWorkspaceId(result.workspaceId ?? "");
+        if (!current.requestedWorkspace)
+          defaultBoard.current = {
+            spaceId: current.spaceId,
+            workspaceId: result.workspaceId ?? "",
+          };
         setSnapshot(result.snapshot);
         setSelected(result.selected);
         setSelectionProblem(result.selectionProblem ?? null);
@@ -925,6 +945,9 @@ export function Board({
                 ))}
               </details>
               <div className="space-y-2">
+                {selected.comments.length < selected.commentCount && !error ? (
+                  <LoadingState label={t`Loading…`} />
+                ) : null}
                 {selected.comments.map((entry) => (
                   <article key={entry.id} className="rounded-lg border border-border p-2">
                     <p className="text-sm text-muted-foreground">
