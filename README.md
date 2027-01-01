@@ -30,7 +30,7 @@ Apache-2.0 attribution.
 <!-- site-facts:providers:start -->
 <!-- Generated from site/data/product.json by pnpm site:facts; edit that file. -->
 - Providers: OpenRouter, OpenAI Codex (ChatGPT account), Anthropic (API key),
-  OpenAI, Google, Vercel AI Gateway, and 37 more in the searchable model catalog.
+  OpenAI, Google, Vercel AI Gateway, and 38 more in the searchable model catalog.
   OpenAI-compatible servers cover local Ollama, LM Studio and llama.cpp.
   Planned additions include Claude Pro/Max through the CLI.
 <!-- site-facts:providers:end -->
