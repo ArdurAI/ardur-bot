@@ -189,6 +189,8 @@ request numbers are in brackets.
   when you tap a field (#536).
 - The list that opens with "@" no longer pushes the message field off the screen, and the marked
   entry stays marked while the list is refreshed (#536, #544).
+- The list that opens with "@" offers a routine as soon as it is created or renamed. Before, the page
+  had to be reloaded (#770).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
   "Open computer" button for it, and the chat says when a message waits behind such a request (#529,
   #551).

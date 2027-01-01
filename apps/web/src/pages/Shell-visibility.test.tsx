@@ -2597,3 +2597,37 @@ it("reads the apps for the @ list again after one was renamed or deleted", async
   await act(async () => void window.dispatchEvent(new Event("connections:changed")));
   await until(() => reads() === before + 1);
 });
+
+it("offers current routines after @, and keeps the known ones when a read fails", async () => {
+  const routine = (name: string) => [{ id: "routine-1", botId: "bot-1", name, crons: [] }];
+  const list = vi.spyOn(rpc.routines, "list");
+  const answer = (read: () => unknown) =>
+    list.mockImplementation((async ({ botId }: { botId: string }) =>
+      botId === "bot-1" ? read() : []) as never);
+  answer(() => routine("Morning tea"));
+  await renderShell("/app/bot-1");
+  await until(() => list.mock.calls.length > 0);
+  const type = async (value: string) => {
+    const field = host.querySelector<HTMLTextAreaElement>('[name="chat-message"]')!;
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      set.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const offered = (name: string) => host.querySelector(`[role="option"][aria-label="@${name}"]`);
+  answer(() => routine("Evening tea"));
+  await type("@");
+  await until(() => offered("Evening tea") !== null);
+  expect(offered("Morning tea")).toBeNull();
+  answer(() => {
+    throw new TypeError("Failed to fetch");
+  });
+  await type("");
+  const before = list.mock.calls.length;
+  await type("@");
+  await until(() => list.mock.calls.length > before);
+  await tick();
+  expect(offered("Evening tea")).not.toBeNull();
+  list.mockRestore();
+});

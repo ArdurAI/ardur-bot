@@ -7661,6 +7661,8 @@ function mapRoutine(row: {
 async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
   const rows = await deps.prisma.routine.findMany({
     where: { botId, spaceId: actor.spaceId },
+    // A list that is read again while it is open keeps its entries in place.
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   return rows.map(mapRoutine);
 }

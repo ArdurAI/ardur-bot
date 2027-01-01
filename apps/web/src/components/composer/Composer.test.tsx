@@ -509,6 +509,18 @@ describe("composer controls", () => {
       ),
     ).toEqual(["Remove mention Researcher", "Remove mention Research Writer"]);
   });
+  it("asks for current mentions each time the list opens", async () => {
+    const opened = vi.fn();
+    await mount({ onMentionOpen: opened });
+    await type("tea");
+    expect(opened).not.toHaveBeenCalled();
+    await type("tea @");
+    await type("tea @Mo");
+    expect(opened).toHaveBeenCalledTimes(1);
+    await type("tea");
+    await type("tea @");
+    expect(opened).toHaveBeenCalledTimes(2);
+  });
   it("keeps the marked mention when the list is loaded again", async () => {
     const extra: Partial<ComponentProps<typeof Composer>> = {
       mentionTargets: [
