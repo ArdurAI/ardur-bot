@@ -67,6 +67,12 @@ test("a call sends the whole answer and leaves an approval to the screen", async
     matchKind: "connector",
     matchValue: "destination.write",
   });
+  // Voice is pressed before the page knows whether it is set up.
+  const pressed = Promise.withResolvers<void>();
+  await page.route("**/rpc/voice/status", async (route) => {
+    await pressed.promise;
+    await route.continue();
+  });
   await page.reload({ waitUntil: "domcontentloaded" });
 
   const spoken: string[] = [];
@@ -83,6 +89,7 @@ test("a call sends the whole answer and leaves an approval to the screen", async
     .getByTestId("composer-bar")
     .getByRole("button", { name: "Voice", exact: true })
     .click();
+  pressed.resolve();
   const call = page.getByTestId("call-view");
   await expect(call).toContainText("Listening…");
 
@@ -95,7 +102,7 @@ test("a call sends the whole answer and leaves an approval to the screen", async
   await speak(page, "Write this to the destination crm as a note");
   await expect(call).toContainText("Needs you", { timeout: 45_000 });
   await expect(call).toContainText("Hang up first, then answer on screen.");
-  expect(said()).toContain("Hang up first, then answer on screen.");
+  await expect.poll(said).toContain("Hang up first, then answer on screen.");
   // The microphone is off, so nothing that is said can count as an approval.
   expect(await hear(page, "Yes")).toBe(false);
   await captureScreenshot(page, testInfo, "voice-call-approval");
