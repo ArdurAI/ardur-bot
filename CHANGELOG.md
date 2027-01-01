@@ -377,6 +377,8 @@ request numbers are in brackets.
   works (#681).
 - Connecting Codex or a model account goes on when one request is lost. Before, one lost answer ended
   the sign-in, and for Codex the app said that it had expired (#682).
+- Integrations and the board in the phone app keep the message of a failed action until the next try.
+  Before, "Enter a valid token." disappeared within seconds (#684).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
