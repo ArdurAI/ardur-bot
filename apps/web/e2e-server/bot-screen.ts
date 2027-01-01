@@ -35,7 +35,7 @@ async function typeOnScreen(page: Page, command: string) {
 }
 
 /** Watches the bot's screen, takes control and gives it back. Then the bot asks for help there. */
-export async function useScreen(page: Page, testInfo: TestInfo) {
+export async function walkScreen(page: Page, testInfo: TestInfo) {
   const terminal = "setsid -f xterm -geometry 90x30+40+40 >/dev/null 2>&1";
   await runCommand(page, `${terminal}; printf 'open-%s' 1`, "open-1");
   await look(page, testInfo);
