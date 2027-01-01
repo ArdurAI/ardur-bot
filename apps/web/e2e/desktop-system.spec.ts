@@ -145,7 +145,7 @@ test("quick access sends to the selected coordinator's normal thread", async ({
     });
   });
   await page.goto("/desktop/quick-access");
-  await page.getByLabel("Coordinator bot").selectOption("fixture-bot-1");
+  await page.getByLabel("Bot", { exact: true }).selectOption("fixture-bot-1");
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Review the task");
   await captureScreenshot(page, testInfo, "desktop-quick-access");
   await page.getByRole("textbox", { name: "Message", exact: true }).press("Enter");

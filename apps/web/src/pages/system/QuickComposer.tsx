@@ -17,6 +17,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const nonce = useRef(crypto.randomUUID());
   const text = useRef<HTMLTextAreaElement>(null);
+  const choice = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (!signedIn || !bridge?.quickBot) return;
     let active = true;
@@ -30,7 +31,9 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
         if (!active) return;
         setIdentity(me);
         setBots(available);
-        setBotId(available.some((bot) => bot.id === saved) ? saved! : "");
+        const known = available.find((bot) => bot.id === saved);
+        // With one bot there is nothing to choose.
+        setBotId((known ?? (available.length === 1 ? available[0] : undefined))?.id ?? "");
         text.current?.focus();
       })
       .catch(() => {
@@ -43,7 +46,11 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
     };
   }, [bridge, signedIn, t]);
   async function send() {
-    if (!identity || !botId || !draft.trim() || busy) return;
+    if (!identity || !draft.trim() || busy) return;
+    if (!botId) {
+      choice.current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -72,7 +79,8 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
       ) : (
         <>
           <NativeSelect
-            aria-label={t`Coordinator bot`}
+            ref={choice}
+            aria-label={t`Bot`}
             value={botId}
             disabled={busy}
             onChange={(event) => {

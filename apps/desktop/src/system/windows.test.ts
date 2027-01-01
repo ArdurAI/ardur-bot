@@ -74,6 +74,7 @@ describe("system windows", () => {
     expect(fake.options[0]).toMatchObject({
       width: 560,
       alwaysOnTop: true,
+      autoHideMenuBar: true,
       show: false,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, session },
     });

@@ -1543,6 +1543,7 @@ msgstr "bot"
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
+#: src/pages/system/QuickComposer.tsx
 msgid "Bot"
 msgstr "Bot"
 
@@ -2698,10 +2699,6 @@ msgstr "Rodada de coordenação: {asked} perguntados, {answered} respostas"
 #: src/pages/GroupPanel.tsx
 msgid "Coordinator"
 msgstr "Coordenador"
-
-#: src/pages/system/QuickComposer.tsx
-msgid "Coordinator bot"
-msgstr ""
 
 #: src/components/RunEvidence.tsx
 #: src/pages/account/AccountSettings.tsx
