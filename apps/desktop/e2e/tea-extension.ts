@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { composer } from "../../web/e2e/first-start";
-import { openUserSettings, rpc } from "../../web/e2e/helpers";
+import { openUserSettings } from "../../web/e2e/helpers";
 
 const NAME = "tea-timer";
 
@@ -166,8 +166,13 @@ export async function removeExtension(running: ElectronApplication, page: Page, 
   const question = page.getByRole("alertdialog", { name: `Uninstall ${NAME}?` });
   await question.getByRole("button", { name: "Uninstall", exact: true }).click();
   await expect(settings.getByText("Says how long tea needs")).toBeHidden();
-  const servers = await rpc<Array<{ name: string }>>(page, "mcp/servers/list", {});
-  expect(servers.map((server) => server.name)).not.toContain(NAME);
+  const servers = await page.evaluate(async () => {
+    const headers = { "content-type": "application/json" };
+    const asked = { method: "POST", headers, body: JSON.stringify({ json: {} }) };
+    const response = await fetch("/rpc/mcp/servers/list", asked);
+    return (await response.json()) as { json: Array<{ name: string }> };
+  });
+  expect(servers.json.map((server) => server.name)).not.toContain(NAME);
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
   await asOnADesktop(running, false);
