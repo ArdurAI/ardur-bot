@@ -453,6 +453,8 @@ request numbers are in brackets.
   (#729).
 - Settings → Integrations no longer shows "Could not check this computer." for half a minute because
   a command-line tool was slow on its first start (#730).
+- The self-host guide says how to upgrade an installation with the published images and one with Docker
+  Compose on a single machine (#733).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
