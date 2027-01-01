@@ -212,6 +212,18 @@ it("names the marketplace a plugin came from", async () => {
   expect(element.textContent).not.toContain("From the catalog · Tea help");
 });
 
+it("shows skills that were imported from a folder, and stays when none was chosen", async () => {
+  const importSkills = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  calls.bridge = { customization: { importSkills } };
+  await act(async () => root.render(<SkillsPage />));
+  await press("Catalog");
+  await press("From folder");
+  expect(importSkills).toHaveBeenCalledWith("space");
+  expect(element.textContent).not.toContain("Created by you");
+  await press("From folder");
+  expect(element.textContent).toContain("Created by you");
+});
+
 it("shows why a skills ZIP was refused", async () => {
   const reason = 'A skill with the name "Fold" already exists.';
   calls.importSkills.mockRejectedValue(new ORPCError("CONFLICT", { message: reason }));

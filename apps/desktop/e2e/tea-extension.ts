@@ -91,7 +91,7 @@ async function asOnADesktop(running: ElectronApplication, packaged: boolean, fil
   );
 }
 
-async function openSection(page: Page, section: "extensions" | "plugins") {
+async function openSection(page: Page, section: "extensions" | "plugins" | "skills") {
   const settings = await openUserSettings(page);
   await settings.getByTestId(`settings-nav-${section}`).click();
   return settings;
@@ -281,4 +281,48 @@ export async function usePlugin(
   await remove(page, settings, "tea-shop", "Remove marketplace");
   await closeSettings(page, settings);
   await asOnADesktop(running, false);
+}
+
+const SKILL = `---
+name: tea-brewing
+description: How to brew tea
+---
+
+Warm the pot first, then count to forty-two.
+`;
+
+/** Imports a skill from a folder, lets the bot read it, turns it off and removes it. */
+export async function useSkill(
+  running: ElectronApplication,
+  page: Page,
+  { folder, picture }: { folder: string; picture: string },
+) {
+  const skill = await mkdtemp(path.join(folder, "skill-"));
+  await writeFile(path.join(skill, "SKILL.md"), SKILL);
+  const read = async (answer: RegExp) => {
+    await askForTool(page, "skill_read", { name: "tea-brewing" });
+    await expect(chat(page).getByText(answer).last()).toBeVisible({ timeout: 60_000 });
+  };
+
+  await asOnADesktop(running, false, skill);
+  const settings = await openSection(page, "skills");
+  await settings.getByRole("tab", { name: "Catalog" }).click();
+  await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "From folder" }).click();
+  // The page shows what was imported.
+  await expect(settings.getByRole("button", { name: "tea-brewing", exact: true })).toBeVisible();
+  await page.screenshot({ path: picture });
+  await closeSettings(page, settings);
+  await read(/count to forty-two/);
+
+  await openSection(page, "skills");
+  await settings.getByRole("button", { name: "Actions for tea-brewing" }).click();
+  await page.getByRole("menuitem", { name: "Disable" }).click();
+  await expect(settings.getByText("Disabled", { exact: true })).toBeVisible();
+  await closeSettings(page, settings);
+  await read(/Skill not found/);
+
+  await openSection(page, "skills");
+  await remove(page, settings, "tea-brewing", "Remove");
+  await closeSettings(page, settings);
 }

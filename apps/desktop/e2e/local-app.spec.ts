@@ -9,7 +9,7 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
-import { installExtension, removeExtension, usePlugin } from "./tea-extension";
+import { installExtension, removeExtension, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
@@ -254,6 +254,8 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await removeExtension(second, again, { id: tool, userData });
   const picture = path.join(SCREENS, "23-local-app-marketplace.png");
   await usePlugin(second, again, { folder: userData, picture, earlier: tool });
+  const skills = path.join(SCREENS, "24-local-app-skills.png");
+  await useSkill(second, again, { folder: userData, picture: skills });
 
   await resetLocalData(second, again);
   await second.close();

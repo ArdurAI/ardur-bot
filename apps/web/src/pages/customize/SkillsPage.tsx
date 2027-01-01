@@ -107,7 +107,10 @@ export default function SkillsPage({
             ? [
                 {
                   label: t`From folder`,
-                  action: () => void action(() => native.importSkills(selectedSpaceId())),
+                  action: () =>
+                    void action(async () => {
+                      if (await native.importSkills(selectedSpaceId())) setTab("yours");
+                    }),
                 },
               ]
             : []),
@@ -131,6 +134,7 @@ export default function SkillsPage({
               for (let offset = 0; offset < bytes.length; offset += 8192)
                 binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
               await rpc.customizationSkills.import({ zip: btoa(binary) });
+              setTab("yours");
             });
         }}
       />
