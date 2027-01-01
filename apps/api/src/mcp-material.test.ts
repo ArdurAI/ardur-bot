@@ -28,7 +28,7 @@ it("keeps the settings of a plugin private, except everyday values", () => {
     env: { MINUTES: false, VERBOSE: false, WORD: false, NOTE: true, DB_PIN: true, API_KEY: true },
     headers: { "X-Page": false, "X-Session": true, "X-Auth": true },
   });
-  const codes = { CVV: "123", DOORPIN: "12", CARD_PIN_NO: "1", DOOR_CODE: "742", LOGIN: "me" };
+  const codes = { CVV2: "123", DOORPIN: "12", cardPinNo: "1", DOOR_CODE: "742", LOGIN: "me" };
   const words = { LANGUAGE_CODE: "en", SPINNER: "on", AUTHOR: "Kim" };
   const { env: flags } = pluginCredentialFlags({ env: { ...codes, ...words }, headers: {} });
   expect(Object.keys(flags).filter((name) => flags[name])).toEqual(Object.keys(codes));
