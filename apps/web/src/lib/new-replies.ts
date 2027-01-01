@@ -9,42 +9,44 @@ import { isDurableMessage } from "@ardurbot/core";
 export class NewReplies {
   private threadId: string | undefined;
   private known: Set<string> | null = null;
-  private first: string | undefined;
 
   /** The next chat state counts as old, whatever it holds. */
   forget() {
     this.known = null;
   }
 
-  /** Everything in the chat is old. Only what comes from now on is new. */
+  /** Everything in this part of the chat is old. Only what comes from now on is new. */
   skip(snapshot: ThreadSnapshot) {
-    const ids = replies(snapshot).map(({ id }) => id);
+    // A chat without messages was cleared, or is a new one.
+    const other = snapshot.threadId !== this.threadId || !snapshot.messages.length;
+    if (!this.known || other) this.known = new Set();
     this.threadId = snapshot.threadId;
-    this.known = new Set(ids);
-    this.first = ids[0];
+    for (const { id } of finished(snapshot)) this.known.add(id);
   }
 
-  /** Starts again when this is another chat, or a part of the chat that was not seen before. */
+  /** Counts another chat as old, and a part of this chat that was not seen before. */
   follow(snapshot: ThreadSnapshot) {
     const known = this.known;
-    const same = known && snapshot.threadId === this.threadId;
-    if (same && (!known.size || replies(snapshot).some(({ id }) => known.has(id)))) return;
+    const same = known && snapshot.threadId === this.threadId && snapshot.messages.length;
+    if (same && (!known.size || finished(snapshot).some(({ id }) => known.has(id)))) return;
     this.skip(snapshot);
   }
 
   /** The next new message. Each one comes only once. */
   next(snapshot: ThreadSnapshot): ThreadMessage | undefined {
     this.follow(snapshot);
-    const messages = replies(snapshot);
+    const messages = finished(snapshot);
     // An older page of the chat may have been loaded above what was there.
-    const start = messages.findIndex(({ id }) => id === this.first);
-    const message = messages.slice(Math.max(start, 0)).find(({ id }) => !this.known?.has(id));
+    const start = messages.findIndex(({ id }) => this.known?.has(id));
+    const message = messages
+      .slice(Math.max(start, 0))
+      .find(({ id, role }) => role === "bot" && !this.known?.has(id));
     if (message) this.known?.add(message.id);
     return message;
   }
 }
 
-/** A reply that is still being written is not finished. */
-function replies(snapshot: ThreadSnapshot): ThreadMessage[] {
-  return snapshot.messages.filter((message) => message.role === "bot" && isDurableMessage(message));
+/** A message that is still being written is not finished. */
+function finished(snapshot: ThreadSnapshot): ThreadMessage[] {
+  return snapshot.messages.filter(isDurableMessage);
 }

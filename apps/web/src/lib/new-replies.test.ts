@@ -42,6 +42,30 @@ it("takes older messages for old, however they come", () => {
   expect(read(news, chat(["b", "e", "f"], "other"))).toEqual(["f"]);
 });
 
+it("stays silent about what is between an old page and the newest one", () => {
+  const news = new NewReplies();
+  news.follow(chat(["b", "c"]));
+  // Opening an old message reads the newest page too, but shows only the old one.
+  news.skip(chat(["b", "c", "d"]));
+  expect(read(news, chat(["x", "y"]))).toEqual([]);
+  // The next read puts the newest page below the old one.
+  expect(read(news, chat(["x", "y", "b", "c", "d", "e"]))).toEqual(["e"]);
+  expect(read(news, chat(["w", "x", "y", "b", "c", "d", "e"]))).toEqual([]);
+});
+
+it("reads the first reply after the chat was cleared", () => {
+  const news = new NewReplies();
+  news.follow(chat(["a", "b"]));
+  expect(read(news, chat([]))).toEqual([]);
+  expect(read(news, chat(["me", "c"]))).toEqual(["c"]);
+});
+
+it("takes the person's own message for a starting line", () => {
+  const news = new NewReplies();
+  news.follow(chat(["me"]));
+  expect(read(news, chat(["a", "me", "b"]))).toEqual(["b"]);
+});
+
 it("starts again after it was told to forget or to skip", () => {
   const news = new NewReplies();
   news.follow(chat(["a"]));

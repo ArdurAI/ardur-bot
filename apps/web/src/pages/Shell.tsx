@@ -2186,6 +2186,8 @@ export function ShellPage({
       (message) => message.id === target.messageId,
     );
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
+    // The newest messages come back below the old page later. They are not new then.
+    if (targetInPage) newReplies.current.skip(snap);
     pinnedAroundRef.current = targetInPage
       ? {
           ...threadTarget,
@@ -2933,6 +2935,16 @@ export function ShellPage({
     setEditingRoutine(null);
     setPanel("routine");
   }, []);
+  /** A call reads what is new, so it starts at the end of the chat, not at an old message. */
+  async function openCall(id: string) {
+    if (expandedHistoryThread.current) {
+      invalidateHistory();
+      await refreshThread(id).catch(() => undefined);
+      if (activeBotId.current !== id) return;
+    }
+    setCallOpen(true);
+  }
+
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
   const speakMessage = useCallback((message: ThreadMessage) => {
@@ -2943,13 +2955,17 @@ export function ShellPage({
     const text = speechFromBlocks(message.blocks);
     const id = message.botId ?? activeBotId.current;
     if (!text || !id) return;
+    const chat = activeGroupId.current ?? activeBotId.current;
+    const report = (problem: string) => {
+      if (chat === (activeGroupId.current ?? activeBotId.current)) setSendError(problem);
+    };
     setSendError(null);
     void withSpeaker(
       async (speaker) => {
         await speaker.speak(text, { botId: id, messageId: message.id });
-        if (speaker.state.error) setSendError(speaker.state.error);
+        if (speaker.state.error) report(speaker.state.error);
       },
-      () => setSendError(t`Voice failed`),
+      () => report(t`Voice failed`),
     );
   }, [t]);
 
@@ -4403,7 +4419,7 @@ export function ShellPage({
                         openSettings("voice");
                         return;
                       }
-                      setCallOpen(true);
+                      void openCall(active.id);
                     }
                   : undefined
               }
