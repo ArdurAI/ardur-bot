@@ -1699,14 +1699,19 @@ export function ShellPage({
   useEffect(() => {
     if (bootstrapMe !== null) return;
     let cancelled = false;
+    let reading = false;
     const readMe = () => {
-      if (document.visibilityState !== "visible") return;
-      void rpc.me().then(
-        (me) => {
+      if (reading || document.visibilityState !== "visible") return;
+      reading = true;
+      void rpc
+        .me()
+        .then((me) => {
           if (!cancelled) setBootstrapMe((current) => current ?? me);
-        },
-        () => undefined,
-      );
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          reading = false;
+        });
     };
     readMe();
     const retry = window.setInterval(readMe, 5_000);
@@ -4118,7 +4123,6 @@ export function ShellPage({
           >
             <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
-                key={bootstrapMe?.spaceId}
                 navigation={
                   <Button
                     variant="ghost"
@@ -4203,7 +4207,6 @@ export function ShellPage({
               </button>
               {active ? (
                 <BotModelChip
-                  key={bootstrapMe?.spaceId}
                   bot={active}
                   settings={modelSettings}
                   run={activeSnapshot?.run?.botId === active.id ? activeSnapshot.run : null}
