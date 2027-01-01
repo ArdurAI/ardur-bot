@@ -443,6 +443,13 @@ request numbers are in brackets.
   mention (#726).
 - With Docker Compose on Linux, a model server on the same machine can be reached under
   `host.docker.internal`, as with the published images (#714).
+- A person who confirms their email address, or comes back before the setup is finished, gets to the
+  setup instead of an empty Dashboard. The setup has a button "Later" that leads to the Dashboard
+  (#728).
+- The Computers page lists a container engine once when two addresses on the computer lead to it
+  (#729).
+- Settings → Integrations no longer shows "Could not check this computer." for half a minute because
+  a command-line tool was slow on its first start (#730).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
