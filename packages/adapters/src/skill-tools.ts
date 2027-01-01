@@ -22,6 +22,7 @@ import {
   releaseDeletedSkillName,
   skillDocumentContext,
 } from "./skill-documents.js";
+import { listSkillFiles, readSkillFile } from "./skill-files.js";
 
 export const SKILL_TOOL_NAMES = new Set([
   "skill_read",
@@ -49,6 +50,7 @@ type AgentSkillRow = {
   origin?: string;
   botId?: string | null;
   protected?: boolean;
+  bundleId?: string | null;
 };
 
 function asSource(value: string): SkillSource {
@@ -135,11 +137,26 @@ async function findOwnedSkill(
 export async function skillReadFromTool(
   prisma: PrismaClient,
   owner: SkillOwner,
-  input: { name?: string; skillId?: string },
+  input: { name?: string; skillId?: string; file?: string; offset?: number },
   documents?: MemoryService,
+  dataDir?: string,
 ): Promise<Record<string, unknown>> {
   const skill = await findOwnedSkill(prisma, owner, input, documents);
   if (!skill) return { error: "Skill not found." };
+  if (input.file) {
+    if (!dataDir) return { error: "This skill has no such file." };
+    const read = await readSkillFile(dataDir, owner, skill, input.file);
+    if ("error" in read) return read;
+    const text = redactSecrets(read.content, [...(owner.knownSecrets ?? [])]);
+    const offset = Math.max(0, Math.trunc(input.offset ?? 0) || 0);
+    const part = (content: string) => {
+      const nextOffset = offset + content.length;
+      const more = nextOffset < text.length ? { nextOffset } : {};
+      return { name: skill.name, file: input.file, content, ...more };
+    };
+    return part(boundedKnowledgeText(text.slice(offset), part));
+  }
+  const files = dataDir ? await listSkillFiles(dataDir, owner, skill) : [];
   const content = redactSecrets(skill.content, [...(owner.knownSecrets ?? [])]);
   const result = {
     name: skill.name,
@@ -148,6 +165,7 @@ export async function skillReadFromTool(
     readOnly: skill.readOnly,
     documentId: skill.documentId,
     activeRevision: skill.activeRevision,
+    ...(files.length ? { files } : {}),
     content,
     truncated: false,
   };

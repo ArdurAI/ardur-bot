@@ -3,9 +3,11 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import {
   BUILTIN_AGENT_SKILLS,
+  filesOfSkill,
   McpConnector,
   releaseDeletedSkillName,
   skillDocumentContext,
+  skillFilesFolder,
 } from "@ardurbot/adapters";
 import type { Actor, PluginInstall, PluginSummary } from "@ardurbot/contracts";
 import { McpRemoteEndpointSchema, PluginSummarySchema } from "@ardurbot/contracts";
@@ -81,7 +83,14 @@ function installDto(row: PluginRow): PluginInstall {
 }
 function components(plan: Plan) {
   const instructions = plan.instructions.map((entry) => entry.content).join("\n\n");
-  const rows = [
+  const rows: {
+    name: string;
+    description: string;
+    body: string;
+    componentKind: string;
+    /** The SKILL.md of a skill. */
+    path?: string;
+  }[] = [
     ...plan.skills.map((entry) => {
       const skill = parseSkillMd(entry.content);
       if ("error" in skill) throw new Error(skill.error);
@@ -90,6 +99,7 @@ function components(plan: Plan) {
         description: skill.description,
         body: skill.body,
         componentKind: "skill",
+        path: entry.path,
       };
     }),
     ...plan.commands.map((entry) => ({
@@ -214,6 +224,9 @@ export function createCustomizationPlugins(deps: RouterDeps) {
     });
     await Promise.all(servers.map((server) => McpConnector.invalidateConnection(server.id, actor)));
     await rm(folder(actor, id), { recursive: true, force: true });
+    for (const { bundleId } of skills)
+      if (bundleId)
+        await rm(skillFilesFolder(deps.dataDir, actor, bundleId), { recursive: true, force: true });
     return { ok: true as const };
   }
   function previewFor(actor: Actor, id: string) {
@@ -432,9 +445,10 @@ export function createCustomizationPlugins(deps: RouterDeps) {
       });
       const writtenDocuments: string[] = [];
       try {
+        const installed = pluginInstallFiles(preview.files, preview.plan);
         if (!nativeRoot) {
           await mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
-          await writeBundleFiles(directory, pluginInstallFiles(preview.files, preview.plan));
+          await writeBundleFiles(directory, installed);
         }
         for (const component of components(preview.plan)) {
           const skillId = randomUUID();
@@ -449,9 +463,12 @@ export function createCustomizationPlugins(deps: RouterDeps) {
           );
           writtenDocuments.push(document.id);
           await releaseDeletedSkillName(deps.prisma, deps.memoryDocuments, actor, component.name);
+          const own = component.path ? filesOfSkill(installed, component.path) : [];
+          const bundleId = own.length > 1 ? randomUUID() : null;
           await deps.prisma.agentSkill.create({
             data: {
               id: skillId,
+              bundleId,
               ...scope(actor),
               name: component.name,
               description: component.description,
@@ -464,6 +481,11 @@ export function createCustomizationPlugins(deps: RouterDeps) {
               enabled: false,
             },
           });
+          if (bundleId) {
+            const kept = skillFilesFolder(deps.dataDir, actor, bundleId);
+            await mkdir(path.dirname(kept), { recursive: true, mode: 0o700 });
+            await writeBundleFiles(kept, own);
+          }
         }
         for (const [name, server] of Object.entries(preview.plan.servers)) {
           const resolve = (value: string) => resolvePluginVariables(value, directory);

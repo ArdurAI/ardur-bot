@@ -747,11 +747,19 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "skill_read",
     description:
-      "Load a Claude Agent Skill (SKILL.md recipe) by exact name. Call this when a catalog skill matches the user's request, then follow it immediately.",
+      "Load a Claude Agent Skill (SKILL.md recipe) by exact name. Call this when a catalog skill matches the user's request, then follow it immediately. The answer names the other files of the skill, if it has any; read one when the recipe refers to it.",
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string", description: "Exact skill name from the catalog." },
+        file: {
+          type: "string",
+          description: "One of the skill's other files, as named in files. Omit it for the recipe.",
+        },
+        offset: {
+          type: "number",
+          description: "Where to go on reading a long file: nextOffset of the last answer.",
+        },
       },
       required: ["name"],
     },

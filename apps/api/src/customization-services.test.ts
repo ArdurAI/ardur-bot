@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { EncryptedSecretStore, oauthMaterialSecrets } from "@ardurbot/adapters";
+import { EncryptedSecretStore, oauthMaterialSecrets, skillFilesFolder } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ManagedServerInputSchema } from "@ardurbot/contracts";
 import {
@@ -394,6 +394,24 @@ describe("customization service boundaries", () => {
     expect(f.tables.agentSkill).toHaveLength(1);
     const owners = await readdir(path.join(f.deps.dataDir, "skill-bundles"));
     expect(await readdir(path.join(f.deps.dataDir, "skill-bundles", owners[0]!))).toHaveLength(1);
+  });
+  it("keeps the files of every imported skill apart and removes them with it", async () => {
+    const f = await fixture();
+    const document = (name: string) => `---\nname: ${name}\ndescription: Recipe\n---\nDo it.`;
+    const files = [
+      { path: "tea/SKILL.md", bytes: Buffer.from(document("Tea")) },
+      { path: "tea/more.md", bytes: Buffer.from("Seventy degrees.") },
+      { path: "tea/.env", bytes: Buffer.from("WORD=oolong") },
+      { path: "cups/SKILL.md", bytes: Buffer.from(document("Cups")) },
+    ];
+    const rows = await f.skills.import(actor, files);
+    const kept = async () => {
+      const names = await readdir(path.join(f.deps.dataDir, "skill-bundles"), { recursive: true });
+      return names.map((name) => path.basename(name)).filter((name) => /\.(md|env)$/.test(name));
+    };
+    expect((await kept()).sort()).toEqual(["SKILL.md", "SKILL.md", "more.md"]);
+    await f.skills.remove(actor, { id: rows.find((row) => row.name === "Tea")!.id, kind: "file" });
+    expect(await kept()).toEqual(["SKILL.md"]);
   });
   it("installs skill-only packaged plugins without pairing a host", async () => {
     const f = await fixture();
@@ -1261,6 +1279,8 @@ describe("customization service boundaries", () => {
         }),
         file("plugins/fixture/server.js", "fixture"),
         file("plugins/fixture/commands/review.md", "Review input."),
+        file("plugins/fixture/skills/tea/SKILL.md", "---\nname: tea\ndescription: Tea\n---\nBrew."),
+        file("plugins/fixture/skills/tea/more.md", "Seventy degrees."),
         file("plugins/fixture/output-styles/brief.md", "Keep responses brief."),
       ],
     });
@@ -1287,6 +1307,10 @@ describe("customization service boundaries", () => {
       env: { TOKEN: true },
     });
     expect(JSON.stringify(f.tables)).not.toContain("fixture-private-token");
+    const skill = f.tables.agentSkill!.find((row) => row.name === "fixture:tea")!;
+    const kept = skillFilesFolder(f.deps.dataDir, actor, String(skill.bundleId));
+    expect((await readdir(kept)).sort()).toEqual(["SKILL.md", "more.md"]);
+    expect(f.tables.agentSkill!.filter((row) => row.bundleId)).toHaveLength(1);
     await expect(f.plugins.removeMarketplace(actor, marketplace.id)).rejects.toMatchObject({
       code: "CONFLICT",
       message: "Uninstall this marketplace's plugins first.",
@@ -1300,6 +1324,7 @@ describe("customization service boundaries", () => {
       message: "A plugin with that name is already installed.",
     });
     await f.plugins.uninstall(actor, plugin.id);
+    expect(await readdir(path.dirname(kept))).toEqual([]);
     expect(f.tables.mcpServer).toEqual([]);
     await f.plugins.removeMarketplace(actor, marketplace.id);
     expect(f.tables.secret).toEqual([]);

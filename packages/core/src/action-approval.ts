@@ -165,7 +165,10 @@ export function toolReadsPrivate(
   toolName: string,
   viaConnector: boolean,
   forOthers: boolean,
+  args: { file?: unknown } = {},
 ): boolean {
+  // The recipe of a skill tells nothing. A file beside it can be a list of customers.
+  if (!viaConnector && toolName === "skill_read" && args.file) return true;
   if (forOthers) return viaConnector || !NOTHING_PRIVATE_TOOLS.has(toolName);
   if (!viaConnector) return PRIVATE_READ_TOOLS.has(toolName);
   // Names do not tell whose notes an app holds, so all it answers counts. Only a call that makes

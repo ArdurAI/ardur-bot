@@ -256,6 +256,8 @@ export async function usePlugin(
   await write("tea-kit/.mcp.json", { mcpServers: PLUGIN_SERVERS });
   await write("tea-kit/server.js", SERVER);
   await write("tea-kit/commands/brew.md", "Say how long the tea needs.");
+  await write("tea-kit/skills/serving/SKILL.md", SKILL.replace("tea-brewing", "serving"));
+  await write("tea-kit/skills/serving/cups.md", "Small cups keep the tea warm.");
 
   await asOnADesktop(running, true, shop);
   const settings = await openSection(page, "plugins");
@@ -272,6 +274,7 @@ export async function usePlugin(
   await reviewTool(page);
   await closeSettings(page, settings);
   await steep(page, await findTool(page, earlier), "Darjeeling", 7, 3);
+  await readSkill(page, { name: "tea-kit:serving", file: "cups.md" }, /Small cups keep the tea/);
 
   expect(await toolServers(page)).toContain("tea-kit: kettle");
   await openSection(page, "plugins");
@@ -288,8 +291,14 @@ name: tea-brewing
 description: How to brew tea
 ---
 
-Warm the pot first, then count to forty-two.
+Warm the pot first, then count to forty-two. The warmth of the water is in warmth.md.
 `;
+
+/** The bot reads the recipe of a skill, or another file of it. */
+async function readSkill(page: Page, input: { name: string; file?: string }, answer: RegExp) {
+  await askForTool(page, "skill_read", input);
+  await expect(chat(page).getByText(answer).last()).toBeVisible({ timeout: 60_000 });
+}
 
 /** Imports a skill from a folder, lets the bot read it, turns it off and removes it. */
 export async function useSkill(
@@ -299,10 +308,8 @@ export async function useSkill(
 ) {
   const skill = await mkdtemp(path.join(folder, "skill-"));
   await writeFile(path.join(skill, "SKILL.md"), SKILL);
-  const read = async (answer: RegExp) => {
-    await askForTool(page, "skill_read", { name: "tea-brewing" });
-    await expect(chat(page).getByText(answer).last()).toBeVisible({ timeout: 60_000 });
-  };
+  await writeFile(path.join(skill, "warmth.md"), "Seventy degrees are enough.");
+  const name = "tea-brewing";
 
   await asOnADesktop(running, false, skill);
   const settings = await openSection(page, "skills");
@@ -313,14 +320,15 @@ export async function useSkill(
   await expect(settings.getByRole("button", { name: "tea-brewing", exact: true })).toBeVisible();
   await page.screenshot({ path: picture });
   await closeSettings(page, settings);
-  await read(/count to forty-two/);
+  await readSkill(page, { name }, /"files":\["warmth\.md"\].*count to forty-two/);
+  await readSkill(page, { name, file: "warmth.md" }, /Seventy degrees are enough/);
 
   await openSection(page, "skills");
   await settings.getByRole("button", { name: "Actions for tea-brewing" }).click();
   await page.getByRole("menuitem", { name: "Disable" }).click();
   await expect(settings.getByText("Disabled", { exact: true })).toBeVisible();
   await closeSettings(page, settings);
-  await read(/Skill not found/);
+  await readSkill(page, { name }, /Skill not found/);
 
   await openSection(page, "skills");
   await remove(page, settings, "tea-brewing", "Remove");

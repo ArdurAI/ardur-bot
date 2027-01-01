@@ -181,6 +181,7 @@ export * from "./secrets.js";
 export * from "./sendblue-emulator.js";
 export { SerenityMemoryProvider } from "./serenity-memory-provider.js";
 export * from "./skill-documents.js";
+export * from "./skill-files.js";
 export * from "./skill-tools.js";
 export * from "./smtp-email.js";
 export { releaseRunsOfStoppedWorkers } from "./stopped-worker-runs.js";

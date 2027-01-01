@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { hydrateAgentSkills } from "@ardurbot/adapters";
+import { filesOfSkill, hydrateAgentSkills, skillFilesFolder } from "@ardurbot/adapters";
 import type { Actor, CustomizationSkill } from "@ardurbot/contracts";
 import { CustomizationCatalogSchema } from "@ardurbot/contracts";
 import type { BundleFile } from "@ardurbot/contracts/bundles/files";
@@ -56,13 +56,7 @@ export function createCustomizationSkills(deps: RouterDeps) {
   const agents = createAgentSkillsService(deps.prisma, deps.memoryDocuments);
   const taught = createTaughtSkillsService(deps);
   const scope = (actor: Actor) => ({ spaceId: actor.spaceId, userId: actor.userId });
-  const folder = (actor: Actor, id: string) =>
-    path.join(
-      deps.dataDir,
-      "skill-bundles",
-      createHash("sha256").update(`${actor.spaceId}:${actor.userId}`).digest("hex"),
-      id,
-    );
+  const folder = (actor: Actor, id: string) => skillFilesFolder(deps.dataDir, actor, id);
   async function list(actor: Actor) {
     const [files, demonstrations] = await Promise.all([
       deps.prisma.agentSkill.findMany({ where: scope(actor), orderBy: { updatedAt: "desc" } }),
@@ -141,7 +135,7 @@ export function createCustomizationSkills(deps: RouterDeps) {
             const content = bundleDocument(files, file.path)!;
             const parsed = parseSkillMd(content);
             if ("error" in parsed) throw new Error(`${file.path}: ${parsed.error}`);
-            return { ...parsed, content };
+            return { ...parsed, content, path: file.path };
           });
         if (!documents.length || documents.length > 50)
           throw new Error("Choose a folder or ZIP containing up to 50 SKILL.md files.");
@@ -155,13 +149,15 @@ export function createCustomizationSkills(deps: RouterDeps) {
           });
         names.add(document.name.toLowerCase());
       }
-      const bundleId = randomUUID();
-      const directory = folder(actor, bundleId);
-      await mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
-      await writeBundleFiles(directory, files);
+      const directories: string[] = [];
       const created: string[] = [];
       try {
         for (const document of documents) {
+          const bundleId = randomUUID();
+          const directory = folder(actor, bundleId);
+          await mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
+          directories.push(directory);
+          await writeBundleFiles(directory, filesOfSkill(files, document.path));
           const row = await agents.create(actor, { content: document.content });
           created.push(row.id);
           await deps.prisma.agentSkill.updateMany({
@@ -172,7 +168,7 @@ export function createCustomizationSkills(deps: RouterDeps) {
         return (await list(actor)).filter((row) => created.includes(row.id));
       } catch (error) {
         for (const id of created) await agents.remove(actor, id);
-        await rm(directory, { recursive: true, force: true });
+        for (const directory of directories) await rm(directory, { recursive: true, force: true });
         throw error;
       }
     },

@@ -35,6 +35,8 @@ export type SkillRecord = SkillCatalogEntry & {
   origin?: string;
   botId?: string | null;
   protected?: boolean;
+  /** Set when the skill came with a folder, which can hold more files. */
+  bundleId?: string | null;
   content: string;
 };
 
@@ -140,8 +142,14 @@ export function formatSkillsCatalogInstruction(entries: SkillCatalogEntry[]): st
   ].join("\n");
 }
 
-export function formatForcedSkillPrompt(name: string, content: string, rest?: string): string {
+export function formatForcedSkillPrompt(
+  { name, content, bundleId }: Pick<SkillRecord, "name" | "content" | "bundleId">,
+  rest?: string,
+): string {
   const parts = [`Use skill: ${name}`, "", content.trim()];
+  // After the text: a second pass knows the skill by what follows its name.
+  if (bundleId)
+    parts.push("", "If this skill refers to other files, skill_read with its name lists them.");
   const trailing = rest?.trim();
   if (trailing) parts.push("", trailing);
   return parts.join("\n");
@@ -277,7 +285,7 @@ export function expandSkillReferencesInPrompt(
       if (restAlreadyIncludesSkillContent(forced.rest, skill.content)) {
         return prompt.trimStart();
       }
-      return formatForcedSkillPrompt(skill.name, skill.content, forced.rest);
+      return formatForcedSkillPrompt(skill, forced.rest);
     }
   }
 
@@ -292,7 +300,7 @@ export function expandSkillReferencesInPrompt(
   for (const mention of mentions) {
     const skill = findSkillByName(skills, mention);
     if (!skill) continue;
-    blocks.push(formatForcedSkillPrompt(skill.name, skill.content));
+    blocks.push(formatForcedSkillPrompt(skill));
     // Strip the @mention token so the agent is not confused by a dangling pointer.
     remaining = remaining.replace(
       new RegExp(`(^|[\\s(,])@${escapeRegExp(mention)}${MENTION_END}`, "gi"),

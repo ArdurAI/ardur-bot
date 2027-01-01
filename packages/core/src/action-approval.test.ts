@@ -468,6 +468,13 @@ describe("what a bot knows and what it sends", () => {
     expect(toolReadsPrivate(tool, false, false)).toBe(false),
   );
 
+  it("counts a file beside the recipe of a skill, not the recipe", () => {
+    for (const forOthers of [false, true]) {
+      expect(toolReadsPrivate("skill_read", false, forOthers, { file: "guests.csv" })).toBe(true);
+      expect(toolReadsPrivate("skill_read", false, forOthers, {})).toBe(false);
+    }
+  });
+
   it("does not count a connected tool that only makes something new", () => {
     expect(toolReadsPrivate("destination.write", true, false)).toBe(false);
     expect(toolReadsPrivate("crm_create_note", true, false)).toBe(false);
