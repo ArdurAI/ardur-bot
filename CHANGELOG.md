@@ -387,6 +387,8 @@ request numbers are in brackets.
   computers and integrations (#688).
 - A sent answer or a message in a voice call is no longer reported as failed when only reading the chat
   fails. In a call, people repeated what they had said and the bot got it twice (#689).
+- On a server opened over plain http from another computer, adding files, sending board items, notes,
+  the terminal and connecting your own tool server work again (#690).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
