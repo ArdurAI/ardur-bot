@@ -438,6 +438,13 @@ request numbers are in brackets.
   can be used, and the search for computers finds nothing instead of failing (#720).
 - `scripts/backup.sh` and `scripts/restore.sh` work from every account on the machine; before, they
   needed the account with the number 1000 or root (#724).
+- A public server whose bots use E2B, Daytona or Box starts without a value for the container
+  supervisor. Before, it stopped at the start with a request for one that the guide does not
+  mention (#726).
+- With Docker Compose on Linux, a model server on the same machine can be reached under
+  `host.docker.internal`, as with the published images (#714).
+- The Models page has more room between its first rows, and all its parts start at the same edge
+  (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
   search field (#721).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
