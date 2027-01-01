@@ -1,6 +1,7 @@
 import type { Locator, Page, Request } from "@playwright/test";
 
-const BROKEN = /\b(undefined|NaN|Invalid Date)\b|\[object Object\]/;
+/** The last two are sentences with a missing value, such as "Review model: ." */
+const BROKEN = /\b(undefined|NaN|Invalid Date)\b|\[object Object\]|: \.(?:\s|$)|· +·/;
 const FAILED = /^(Could not|Couldn['’]t|Can['’]t|Something went wrong|Failed to)/;
 /** Right on some servers, for example without a computer engine. Listed, but no failure. */
 const DOUBTFUL = /(is unavailable|not reachable|failed)\.?$/i;
@@ -77,7 +78,9 @@ export function watch(page: Page, picture: (name: string) => string) {
         for (const name of ["aria-label", "placeholder", "title", "alt"])
           labels.push(element.getAttribute(name) ?? "");
         if (element instanceof HTMLInputElement) labels.push(element.value);
-        const scrolls = /auto|scroll/.test(getComputedStyle(element).overflowX);
+        const style = getComputedStyle(element);
+        // An area without a scroll bar is made for swiping.
+        const scrolls = /auto|scroll/.test(style.overflowX) && style.scrollbarWidth !== "none";
         const meant = element.closest('pre, table, code, textarea, [role="tablist"]');
         if (!scrolls || meant || element.querySelector(":scope > table")) continue;
         const by = element.scrollWidth - element.clientWidth;
