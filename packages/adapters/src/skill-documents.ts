@@ -168,6 +168,10 @@ export async function releaseDeletedSkillName(
     data: { name: `${row.name.slice(0, 40)}${deletedSkillSuffix(row.id)}` },
   });
 }
+/** Whether this skill was deleted and another one may have its name now. */
+export function gaveNameAway(row: { id: string; name: string }) {
+  return row.name.endsWith(deletedSkillSuffix(row.id));
+}
 function deletedSkillSuffix(id: string) {
   return ` (deleted ${id.slice(-8)})`;
 }

@@ -37,6 +37,7 @@ import type { MemoryOperationContext, MemoryService } from "@ardurbot/memory";
 import { MemoryRedactionError } from "@ardurbot/memory";
 import { BUILTIN_AGENT_SKILLS } from "./builtin-skills.js";
 import { ownerFolders } from "./owner-folders.js";
+import { gaveNameAway, releaseDeletedSkillName } from "./skill-documents.js";
 
 export type ImportOwner = Pick<Actor, "spaceId" | "userId">;
 /** The paired host could not be reached or stopped answering. */
@@ -458,8 +459,9 @@ export class LocalImportService {
                 const existingSkill = prior
                   ? await tx.agentSkill.findFirst({ where: { id: targetId, ...owner } })
                   : null;
-                if (existingSkill) skillName = existingSkill.name;
+                if (existingSkill && !gaveNameAway(existingSkill)) skillName = existingSkill.name;
                 else {
+                  await releaseDeletedSkillName(tx, documents, owner, skillName, tx);
                   const collision = await tx.agentSkill.findFirst({
                     where: { ...owner, name: { equals: skillName, mode: "insensitive" } },
                   });
@@ -619,40 +621,44 @@ export class LocalImportService {
               id: { not: current.id },
             },
           });
+          let tombstone: number | undefined;
           if (!shared) {
             if (current.documentId) {
               const head = await this.deps.documents.read(
                 current.documentId,
                 contextFor(owner, undefined, tx),
               );
-              if (!head || head.deletedAt || head.revision !== current.targetRevision)
+              if (!head || (!head.deletedAt && head.revision !== current.targetRevision))
                 return "conflicts" as const;
-              scheduled = await this.deps.documents.delete(
-                head.id,
-                head.revision,
-                contextFor(owner, undefined, tx),
-              );
+              // The owner may have removed it already.
+              if (!head.deletedAt)
+                scheduled = await this.deps.documents.delete(
+                  head.id,
+                  head.revision,
+                  contextFor(owner, undefined, tx),
+                );
+              tombstone = (scheduled ?? head).revision;
               // All removed aliases must point at this tombstone so a later import can restore it.
               await tx.localImportRecord.updateMany({
                 where: {
                   configId,
                   documentId: current.documentId,
                   removedAt: { not: null },
-                  targetRevision: head.revision,
                 },
-                data: { targetRevision: scheduled.revision },
+                data: { targetRevision: tombstone },
               });
             } else {
               await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mcp-oauth-material'), hashtext(${current.targetId}))`;
               const server = await tx.mcpServer.findFirst({
-                where: { id: current.targetId, ...owner, revision: current.targetRevision },
+                where: { id: current.targetId, ...owner },
               });
-              if (!server) return "conflicts" as const;
-              const removed = await tx.mcpServer.deleteMany({
-                where: { id: current.targetId, ...owner, revision: current.targetRevision },
-              });
-              if (!removed.count) return "conflicts" as const;
-              if (server.secretId)
+              if (server) {
+                const removed = await tx.mcpServer.deleteMany({
+                  where: { id: current.targetId, ...owner, revision: current.targetRevision },
+                });
+                if (!removed.count) return "conflicts" as const;
+              }
+              if (server?.secretId)
                 await tx.secret.deleteMany({ where: { id: server.secretId, ...owner } });
             }
           }
@@ -660,7 +666,7 @@ export class LocalImportService {
             where: { id: current.id },
             data: {
               removedAt: new Date(),
-              ...(scheduled ? { targetRevision: scheduled.revision } : {}),
+              ...(tombstone ? { targetRevision: tombstone } : {}),
             },
           });
           return "removed" as const;

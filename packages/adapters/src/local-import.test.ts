@@ -739,6 +739,22 @@ describe("local import lifecycle", () => {
         ?.revisions.at(-1)?.content,
     ).toBe("Owner edit.");
   });
+  it("removes what the owner has removed already, and finds the skill a name again", async () => {
+    const f = await fixture();
+    await f.importAll();
+    // The owner replaces the skill with an own one of that name, and removes the server.
+    const skill = f.skills.rows[0]!;
+    await f.documents.delete(String(skill.documentId), 1, memoryContext());
+    skill.name = `review (deleted ${String(skill.id).slice(-8)})`;
+    f.skills.rows.push({ id: "own", ...owner, name: "review" });
+    f.servers.rows.length = 0;
+    expect(
+      (await f.service.run(owner, { action: "undo", tool: "claude-code" })).result,
+    ).toMatchObject({ removed: 3, conflicts: 0 });
+    expect((await f.service.status(owner)).imported).toEqual([]);
+    expect((await f.importAll()).result).toMatchObject({ created: 3, conflicts: 0 });
+    expect(f.skills.rows.map((row) => row.name)).toEqual(["claude-code-review", "review"]);
+  });
   it("deduplicates equal memory bodies and keeps other source provenance after undo", async () => {
     const f = await fixture();
     await f.file(".codex/AGENTS.md", "Remember the offline command.");
@@ -753,6 +769,31 @@ describe("local import lifecycle", () => {
     expect(
       f.journal().filter((doc) => doc.revisions[0]?.imported?.kind === "memories"),
     ).toHaveLength(1);
+  });
+  it("imports a text that two tools share again, whoever removed it last", async () => {
+    const f = await fixture();
+    await f.file(".claude/CLAUDE.md", "Always offer a second cup.");
+    await f.file(".codex/AGENTS.md", "Always offer a second cup.");
+    const bring = async (tool?: "codex") => {
+      const { scanId } = await f.scan();
+      const action = { action: "import", scanId, categories: ["instructions"], tool } as const;
+      return (await f.service.run(owner, { ...action, categories: [...action.categories] })).result;
+    };
+    const undo = async (tool: "claude-code" | "codex") =>
+      (await f.service.run(owner, { action: "undo", tool })).result;
+    const gone = { removed: 1, conflicts: 0 };
+    expect(await bring()).toMatchObject({ created: 2, conflicts: 0 });
+    expect(await undo("claude-code")).toMatchObject(gone);
+    expect(await undo("codex")).toMatchObject(gone);
+    expect(await bring("codex")).toMatchObject({ created: 1, conflicts: 0 });
+    expect(await undo("codex")).toMatchObject(gone);
+    expect(await bring()).toMatchObject({ created: 2, conflicts: 0 });
+    const document = f.journal()[0]!;
+    await f.documents.delete(document.id, document.revisions.length, memoryContext());
+    expect(await undo("claude-code")).toMatchObject(gone);
+    expect(await undo("codex")).toMatchObject(gone);
+    expect(await bring()).toMatchObject({ created: 2, conflicts: 0 });
+    expect(f.journal()).toHaveLength(1);
   });
   it("enables hourly refresh only after consent and makes repeated ticks idempotent", async () => {
     const f = await fixture();
