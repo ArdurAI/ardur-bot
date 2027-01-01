@@ -509,7 +509,15 @@ export class BoardService {
     const prefix = `space-${space.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
       .slice(0, 48)
       .replace(/-+$/, "");
-    const result = await this.run({ action: "discover", argv: [], actor, prefix }, scope);
+    let result: BoardRunResult;
+    try {
+      result = await this.run({ action: "discover", argv: [], actor, prefix }, scope);
+    } catch (error) {
+      // Without the computer of the boards, the page still offers the settings that need no board.
+      if (error instanceof BoardError && error.problem.code === "command_failed")
+        return { workspaces: [], problem: error.problem };
+      throw error;
+    }
     if (!result.ok) return { workspaces: [], problem: result.problem };
     const workspaces: BoardWorkspace[] = [];
     for (const found of result.workspaces ?? []) {
