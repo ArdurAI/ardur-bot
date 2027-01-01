@@ -428,6 +428,16 @@ request numbers are in brackets.
   (#710).
 - The desktop app lists the server's Docker engine under Settings > Computers only when it answers;
   before, a second entry stayed "Unavailable", and "Test" on "This computer" failed (#713).
+- Memory settings say that a model must be chosen while none is connected; before, the sentence had an
+  empty place where its name belongs (#715).
+- The Models page says "Not connected" while no model is connected, on the web and on the phone;
+  before, it named a model that could not answer (#719).
+- "Propose consolidation" works without a chosen reviewer (#717).
+- Two first visits to Settings > Import at the same moment no longer end in an error (#718).
+- On a server whose desktop app is not connected, Settings > Boards says so and its other settings
+  can be used, and the search for computers finds nothing instead of failing (#720).
+- "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
+  search field (#721).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
