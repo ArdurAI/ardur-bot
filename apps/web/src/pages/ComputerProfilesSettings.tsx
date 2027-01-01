@@ -32,6 +32,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
+import { useServerOwner } from "../lib/server-owner";
 import { ComputerLocationPicker } from "./shell/computer-location-picker";
 import { MoveToHost } from "./shell/move-to-host";
 import { RuntimeBoundary, RuntimeSummary } from "./shell/runtime-summary";
@@ -154,6 +155,8 @@ export function ComputerProfile({
   hostConnected?: boolean;
 }) {
   const { t } = useLingui();
+  // Only the owner of the server may look at its engines and change a computer.
+  const owner = useServerOwner();
   const savedConnectionId = status.connectionId ?? "";
   const [profile, setProfile] = useState<ComputerProfileId>(status.imageProfile ?? "base");
   const [selection, setSelection] = useState(savedConnectionId);
@@ -168,6 +171,7 @@ export function ComputerProfile({
   const choosingHost = selection === HOST_COMPUTER;
   // Local Docker and saved connections answer a probe; other engines are named by their kind.
   const probed =
+    !owner ||
     choosingHost ||
     !runtimeSupportsLocation(runtimeKind, {
       kind: status.kind,
@@ -328,7 +332,7 @@ export function ComputerProfile({
           />
         </>
       ) : null}
-      {showLocationChoices ? (
+      {owner && showLocationChoices ? (
         <ComputerLocationPicker
           value={selectedKind === "desktop" ? "host" : "sandbox"}
           hostAvailable={hostConnected}
@@ -372,10 +376,11 @@ export function ComputerProfile({
           </Button>
         </div>
       ) : null}
-      {!status.connectionId &&
-      !offerDeploymentDefault &&
-      !offerHost &&
-      eligibleConnections.length === 0 ? null : (
+      {!owner ||
+      (!status.connectionId &&
+        !offerDeploymentDefault &&
+        !offerHost &&
+        eligibleConnections.length === 0) ? null : (
         <label htmlFor={`connection-${botId}`} className="block space-y-1">
           <span>
             <Trans>Connection</Trans>
@@ -407,7 +412,7 @@ export function ComputerProfile({
         </label>
       )}
 
-      {supported && selectedKind !== "desktop" && selectionSupported ? (
+      {owner && supported && selectedKind !== "desktop" && selectionSupported ? (
         <>
           <label htmlFor={`profile-${botId}`} className="block space-y-1">
             <span>
@@ -440,18 +445,20 @@ export function ComputerProfile({
           </p>
         </>
       ) : null}
-      <Button
-        disabled={
-          pending ||
-          !selectedFacts ||
-          !selectionSupported ||
-          status.state === "booting" ||
-          (profile === (status.imageProfile ?? "base") && selection === savedConnectionId)
-        }
-        onClick={() => setConfirm(true)}
-      >
-        <Trans>Apply</Trans>
-      </Button>
+      {owner ? (
+        <Button
+          disabled={
+            pending ||
+            !selectedFacts ||
+            !selectionSupported ||
+            status.state === "booting" ||
+            (profile === (status.imageProfile ?? "base") && selection === savedConnectionId)
+          }
+          onClick={() => setConfirm(true)}
+        >
+          <Trans>Apply</Trans>
+        </Button>
+      ) : null}
       {error ? (
         <p role="alert" className="text-destructive">
           {error}

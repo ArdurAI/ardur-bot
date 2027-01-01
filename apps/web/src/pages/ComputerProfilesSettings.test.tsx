@@ -52,6 +52,7 @@ vi.mock("@ardurbot/ui-web", () => {
   };
 });
 
+import { ServerOwnerContext } from "../lib/server-owner";
 import {
   ComputerProfile,
   ComputerProfilesSettings,
@@ -183,6 +184,29 @@ it("does not request recreation until the profile confirmation is accepted", asy
     imageProfile: "developer",
     confirmed: true,
   });
+  await act(async () => root.unmount());
+});
+it("shows other people their computer without changes they may not make", async () => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  await act(async () =>
+    root.render(
+      <ServerOwnerContext value={false}>
+        <ComputerProfile
+          botId="bot"
+          name="Builder"
+          status={status}
+          connections={[]}
+          onChanged={async () => {}}
+        />
+      </ServerOwnerContext>,
+    ),
+  );
+  expect(element.textContent).toContain("Team Computer");
+  expect(element.textContent).toContain("Engine: Docker");
+  expect(element.querySelector('[role="alert"], select, button')).toBeNull();
+  expect(api.engine).not.toHaveBeenCalled();
   await act(async () => root.unmount());
 });
 it("shows unavailable controls from Kubernetes capability flags", async () => {
