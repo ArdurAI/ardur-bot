@@ -4975,11 +4975,11 @@ msgid "Hang up"
 msgstr "Auflegen"
 
 #: src/pages/CallView.tsx
-msgid "Hang up first, then enter the code on screen."
-msgstr ""
+msgid "Hang up first, then answer on screen."
+msgstr "Leg zuerst auf und antworte dann auf dem Bildschirm."
 
 #: src/pages/CallView.tsx
-msgid "Hang up, then enter the code on screen."
+msgid "Hang up first, then enter the code on screen."
 msgstr ""
 
 #: src/components/ai/CoordinationLine.tsx
@@ -6462,6 +6462,7 @@ msgid "Needs takeover"
 msgstr "Übernahme erforderlich"
 
 #: src/components/ai/CoordinationLine.tsx
+#: src/pages/CallView.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Needs you"

@@ -218,6 +218,7 @@ describe("CallView", () => {
     async function startCall() {
       let onSpeech: (state: { status: string; caption?: string }) => void = () => {};
       const spoken: string[] = [];
+      const answers: string[] = [];
       const speaker = {
         subscribe: (callback: typeof onSpeech) => {
           onSpeech = callback;
@@ -243,7 +244,9 @@ describe("CallView", () => {
               snapshot={snapshot as ThreadSnapshot}
               onSend={async () => {}}
               onFollowUp={async () => {}}
-              onAnswer={async () => {}}
+              onAnswer={async (_message, text) => {
+                answers.push(text);
+              }}
               onClose={() => {}}
             />,
           ),
@@ -257,7 +260,9 @@ describe("CallView", () => {
           buttons.find((button) => button.textContent === label)!.click();
         });
       const finishSpeaking = () => act(async () => onSpeech({ status: "idle" }));
-      return { show, spoken, press, finishSpeaking };
+      const say = (text: string) =>
+        act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal(text));
+      return { show, spoken, answers, press, say, finishSpeaking };
     }
 
     it("reads the steps and then the new answer, never the old one or a half-written one", async () => {
@@ -330,6 +335,45 @@ describe("CallView", () => {
       const older = { ...old, id: "older", blocks: [{ kind: "text", text: "Older." }] };
       await call.show({ messages: [older, old, answer], run: null });
       expect(call.spoken).toEqual(["New."]);
+    });
+
+    const asks = (ask: object) => ({
+      messages: [old, { ...answer, blocks: [{ kind: "ask", askId: "a", ...ask }] }],
+      run: { id: "r1", status: "waiting_input" },
+    });
+
+    it("sends the whole answer to a question, and the choice that was named", async () => {
+      const call = await startCall();
+      await call.show(asks({ text: "Delete both?" }));
+      await call.finishSpeaking();
+      await call.say("Yes, but not the second one");
+      expect(call.answers).toEqual(["Yes, but not the second one"]);
+
+      const actions = [
+        { id: "1", label: "Green" },
+        { id: "2", label: "Black" },
+      ];
+      const choice = asks({ text: "Which tea?", actions });
+      choice.messages[1] = { ...choice.messages[1]!, id: "choice" };
+      await call.show(choice);
+      expect(call.spoken.at(-1)).toBe("Which tea?. Green, Black");
+      await call.finishSpeaking();
+      await call.say("Black.");
+      expect(call.answers.at(-1)).toBe("2");
+    });
+
+    it("leaves an approval to the screen and does not listen for it", async () => {
+      const call = await startCall();
+      const actions = [
+        { id: "allow", label: "Allow once" },
+        { id: "deny", label: "Deny" },
+      ];
+      await call.show(asks({ text: "Run it?", approvalEffectId: "effect", actions }));
+      expect(call.spoken).toEqual(["Run it?. Hang up first, then answer on screen."]);
+      await call.finishSpeaking();
+      expect(fakeDictation.listen).not.toHaveBeenCalled();
+      expect(container.textContent).toContain("Needs you");
+      expect(container.textContent).toContain("Hang up first, then answer on screen.");
     });
 
     it("says nothing more after hanging up", async () => {

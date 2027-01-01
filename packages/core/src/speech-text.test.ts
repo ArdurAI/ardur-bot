@@ -3,6 +3,7 @@ import {
   narrateTool,
   speakable,
   speechFromBlocks,
+  spokenAnswer,
   spokenDecision,
   toUtterances,
 } from "./speech-text.js";
@@ -171,6 +172,27 @@ describe("spokenDecision", () => {
     expect(spokenDecision("No thanks")).toBe("no");
     expect(spokenDecision("I'm sure that's fine, go look at the logs")).toBeNull();
     expect(spokenDecision("")).toBeNull();
+  });
+
+  it.each([
+    "Yes, but not the second one",
+    "Okay, wait.",
+    "ok no",
+    "No problem, go ahead",
+    "Thanks.",
+  ])("does not shorten %s", (said) => {
+    expect(spokenDecision(said)).toBeNull();
+    expect(spokenAnswer(said, [{ id: "1", label: "Yes" }])).toBe(said);
+  });
+
+  it("finds the choice that was named", () => {
+    const actions = [
+      { id: "1", label: "Yes" },
+      { id: "2", label: "Green tea" },
+    ];
+    expect(spokenAnswer("Yeah, go ahead.", actions)).toBe("1");
+    expect(spokenAnswer("Green tea.", actions)).toBe("2");
+    expect(spokenAnswer("Yes.")).toBe("Yes.");
   });
 });
 
