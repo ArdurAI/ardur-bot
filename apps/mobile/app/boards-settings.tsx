@@ -165,6 +165,8 @@ export default function BoardsSettings() {
       await load().catch(() => setError("load"));
     } catch {
       setError("save");
+      // Another window may have changed the settings; trying again needs the newest ones.
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }

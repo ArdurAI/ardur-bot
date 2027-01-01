@@ -660,8 +660,7 @@ export function GroupGoalStrip({
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
       // A conflict means the delivery moved under this view; a refresh shows the truth.
-      if (reason === "revision-changed" || reason === "not-awaiting")
-        await readAgain();
+      if (reason === "revision-changed" || reason === "not-awaiting") await readAgain();
       else setError(t`Could not update the board. Try again.`);
     } finally {
       reviewPending.current = false;
