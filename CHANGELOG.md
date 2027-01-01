@@ -369,6 +369,8 @@ request numbers are in brackets.
   again" button when the sizes cannot be read (#677).
 - A loading error in Settings > System, Computers and Learning goes away once the page has loaded, and
   the list of bot computers has a "Retry" button (#678).
+- "Review tools" no longer opens on top of "Edit config" when you open the configuration again right
+  after saving it (#679).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
