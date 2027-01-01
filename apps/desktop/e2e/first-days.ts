@@ -43,7 +43,7 @@ async function shareFiles(page: Page, { folder, picture }: Days) {
 async function findMessage(page: Page) {
   const search = page.getByTestId("sidebar-search").getByPlaceholder("Search");
   await search.fill("mint tea");
-  const found = page.locator("aside").first().getByText(/mint tea/);
+  const found = page.locator("aside").first().getByText("mint tea");
   await found.first().click({ timeout: 30_000 });
   await expect(page.getByRole("main").getByText("mint tea").first()).toBeInViewport();
   await search.fill("");
