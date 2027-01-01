@@ -236,7 +236,9 @@ test("files, search, a refused key and a routine work with a real bot", async ()
 test("a person starts with Ollama, pulls a model and chats", async () => {
   test.setTimeout(300_000);
   const page = await openSignUp(await launch());
-  await chatWithOllama(page, PERSON, (name) => path.join(SCREENS, `28-local-app-ollama-${name}.png`));
+  await chatWithOllama(page, PERSON, (name) =>
+    path.join(SCREENS, `28-local-app-ollama-${name}.png`),
+  );
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
