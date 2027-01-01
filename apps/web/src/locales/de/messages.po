@@ -5718,6 +5718,10 @@ msgstr ""
 msgid "Linked items"
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr "Gib höchstens {GOAL_MAX_CONDITIONS} Bedingungen an."
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""

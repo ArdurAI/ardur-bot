@@ -1,3 +1,4 @@
+import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { memo, useCallback, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -49,10 +50,7 @@ function CodeBlock(props: React.ComponentPropsWithoutRef<"pre">) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(() => {
-    if (!navigator.clipboard) return;
-    const text = preRef.current?.textContent ?? "";
-    navigator.clipboard
-      .writeText(text)
+    copyText(preRef.current?.textContent ?? "")
       .then(() => {
         setCopied(true);
         window.clearTimeout(resetTimerRef.current);

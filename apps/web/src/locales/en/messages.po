@@ -5718,6 +5718,10 @@ msgstr "Link a chat app"
 msgid "Linked items"
 msgstr "Linked items"
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr "List at most {GOAL_MAX_CONDITIONS} conditions."
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr "Listed hosts"

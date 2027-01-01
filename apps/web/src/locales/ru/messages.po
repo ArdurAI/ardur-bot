@@ -5718,6 +5718,10 @@ msgstr "Связать приложение чата"
 msgid "Linked items"
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr "Укажите не более {GOAL_MAX_CONDITIONS} условий."
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
