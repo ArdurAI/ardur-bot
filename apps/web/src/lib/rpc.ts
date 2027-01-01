@@ -4,6 +4,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { desktopBridge } from "./desktop";
+import { liveRequest } from "./live-request";
 import type {} from "./scoreboard-trace";
 import { noteServer } from "./server-reach";
 
@@ -77,7 +78,7 @@ const link = new RPCLink<RpcClientContext>({
     typeof window === "undefined"
       ? "http://127.0.0.1:5173/rpc"
       : `${window.location.origin}${window.location.pathname === LOCAL_SETTINGS_PAGE ? LOCAL_SETTINGS_RPC : "/rpc"}`,
-  fetch: async (input, init, options) => {
+  fetch: async (input, init, options, path) => {
     const request = new Request(input, init);
     if (typeof window !== "undefined" && window.location.pathname === LOCAL_SETTINGS_PAGE) {
       const bridge = desktopBridge()?.localSettings;
@@ -91,7 +92,8 @@ const link = new RPCLink<RpcClientContext>({
     const spaceId =
       options.context.spaceId === undefined ? selectedSpaceId() : options.context.spaceId;
     try {
-      const response = await fetch(request, {
+      const send = path.at(-1) === "subscribe" ? liveRequest : fetch;
+      const response = await send(request, {
         headers: withSpaceHeaders(request.headers, spaceId),
         credentials: "include",
       });

@@ -1,9 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
   answerableAskMessageIds,
+  answeredAskBlocks,
   resolveAskChoice,
   selectedAskActionLabel,
 } from "./answerable-ask.js";
+
+describe("answeredAskBlocks", () => {
+  const text = { kind: "text" as const, text: "Before I go on:" };
+  const ask = { kind: "ask" as const, text: "Make tea?", status: "pending" as const };
+
+  it("marks the open question only", () => {
+    const earlier = { ...ask, status: "answered" as const, answer: "Yes" };
+    expect(answeredAskBlocks([text, earlier, ask], "No")).toEqual([
+      text,
+      earlier,
+      { ...ask, status: "answered", answer: "No" },
+    ]);
+  });
+
+  it("keeps a choice by its ID", () => {
+    const choice = { ...ask, actions: [{ id: "green", label: "Green tea" }] };
+    expect(answeredAskBlocks([choice], "green tea")).toEqual([
+      { ...choice, status: "answered", answer: "green" },
+    ]);
+  });
+
+  it("never keeps a typed secret", () => {
+    const secret = { ...ask, input: "secret" as const, purpose: "password" as const };
+    expect(JSON.stringify(answeredAskBlocks([secret], "kettle-1234"))).not.toContain("kettle");
+  });
+});
 
 describe("answerableAskMessageIds", () => {
   const ask = (id: string, runId: string, status = "pending") => ({

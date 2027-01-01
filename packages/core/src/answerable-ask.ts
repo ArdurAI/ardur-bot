@@ -1,3 +1,6 @@
+import type { MessageBlock } from "@ardurbot/contracts";
+import { isSecretAskBlock } from "./action-approval.js";
+
 type AskSnapshot = {
   messages: readonly {
     id: string;
@@ -36,6 +39,22 @@ export function answerableAskMessageIds(snapshot: AskSnapshot | null): ReadonlyS
     }
   }
   return answerable;
+}
+
+/** A question's blocks once the server took the answer. What was typed as a secret is left out. */
+export function answeredAskBlocks(blocks: readonly MessageBlock[], answer: string): MessageBlock[] {
+  const open = blocks.find((block) => block.kind === "ask" && block.status !== "answered");
+  return blocks.map((block) =>
+    block === open && block.kind === "ask"
+      ? {
+          ...block,
+          status: "answered" as const,
+          answer: isSecretAskBlock(block)
+            ? ""
+            : (resolveAskChoice(answer, block.actions)?.id ?? answer),
+        }
+      : block,
+  );
 }
 
 export function selectedAskActionLabel(
