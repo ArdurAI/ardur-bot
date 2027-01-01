@@ -46,7 +46,9 @@ function Row({
 export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge }) {
   const { t } = useLingui();
   const [state, setState] = useState<SystemState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const error = actionError ?? (unread ? t`Could not read system settings; try again.` : null);
   const [busy, setBusy] = useState(false);
   const [setupRetry, setSetupRetry] = useState(false);
   const [browsers, setBrowsers] = useState<ReturnType<typeof connectedBrowsers>>([]);
@@ -61,11 +63,12 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       void bridge
         .state()
         .then((value) => {
-          if (active && requestRevision === revision.current) setState(value);
+          if (!active || requestRevision !== revision.current) return;
+          setState(value);
+          setUnread(false);
         })
         .catch(() => {
-          if (active && requestRevision === revision.current)
-            setError(t`Could not read system settings; try again.`);
+          if (active && requestRevision === revision.current) setUnread(true);
         });
     };
     refresh();
@@ -76,7 +79,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [bridge, t]);
+  }, [bridge]);
 
   useEffect(() => {
     if (!bridge) return;

@@ -83,18 +83,25 @@ export function FleetSettings() {
   const [removing, setRemoving] = useState<FleetTarget | null>(null);
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const refresh = async () => setFleet(await rpc.fleet.list());
+  const [actionError, setError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const error =
+    actionError || (unread ? t`Computers are unavailable; reconnect and try again.` : "");
+  const show = (value: Fleet) => {
+    setFleet(value);
+    setUnread(false);
+  };
+  const refresh = async () => show(await rpc.fleet.list());
   useEffect(() => {
     let active = true;
     const poll = () =>
       void rpc.fleet
         .list()
         .then((value) => {
-          if (active) setFleet(value);
+          if (active) show(value);
         })
         .catch(() => {
-          if (active) setError(t`Computers are unavailable; reconnect and try again.`);
+          if (active) setUnread(true);
         });
     poll();
     void rpc.fleet

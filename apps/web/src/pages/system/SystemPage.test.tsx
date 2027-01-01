@@ -121,6 +121,16 @@ describe("desktop system rows", () => {
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("forgets a failed read once the settings can be read again", async () => {
+    const { bridge } = fixture();
+    vi.mocked(bridge.state).mockRejectedValueOnce(new Error("not ready"));
+    const page = await render(<SystemPage bridge={bridge} />);
+    expect(page.textContent).toBe("Could not read system settings; try again.");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(page.textContent).not.toContain("Could not read system settings");
+    expect(page.querySelector("#system-runOnStartup")).not.toBeNull();
+  });
+
   it("shows Run setup again only when the shell supplies the method", async () => {
     const older = fixture();
     const oldPage = await render(<SystemPage bridge={older.bridge} />);

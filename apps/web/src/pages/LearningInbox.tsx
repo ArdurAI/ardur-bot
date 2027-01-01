@@ -83,7 +83,9 @@ export function LearningInbox({ botId }: { botId?: string }) {
   const [settings, setSettings] = useState<SpaceLearningConfig | null>(null);
   const [grants, setGrants] = useState<LearningGrant[]>([]);
   const [offers, setOffers] = useState<Array<Pick<LearningGrantInput, "category" | "scope">>>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const error = actionError ?? (unread ? t`Could not load learning. Try again.` : null);
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<Record<string, Conflict | null>>({});
   const busyRef = useRef(busy);
@@ -105,11 +107,12 @@ export function LearningInbox({ botId }: { botId?: string }) {
     setSettings(config);
     setGrants(consent.grants);
     setOffers(consent.offers);
+    setUnread(false);
   }, [botId, selectedId]);
   useEffect(() => {
     let active = true;
     void load().catch(() => {
-      if (active) setError(t`Could not load learning. Try again.`);
+      if (active) setUnread(true);
     });
     const timer = window.setInterval(() => {
       if (!document.hidden && !busyRef.current) void load().catch(() => undefined);
@@ -158,6 +161,10 @@ export function LearningInbox({ botId }: { botId?: string }) {
     } finally {
       setBusy(false);
     }
+  }
+  async function retry() {
+    setError(null);
+    await load().catch(() => setUnread(true));
   }
   const renderCard = (proposal: LearningProposal) => (
     <LearningCard
@@ -231,7 +238,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
       {error ? (
         <div role="alert">
           <p>{error}</p>
-          <Button variant="ghost" onClick={() => void change(load)}>
+          <Button variant="ghost" onClick={() => void retry()}>
             <Trans>Retry</Trans>
           </Button>
         </div>

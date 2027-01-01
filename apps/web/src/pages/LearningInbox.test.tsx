@@ -155,6 +155,21 @@ it("does not show a markdown list marker at the start of an item title", async (
     "Helm chart release mechanics and gotchas",
   );
 });
+it("forgets a failed load once learning can be read again", async () => {
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => root.render(<LearningInbox />));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not load learning. Try again.",
+  );
+  await click("Retry");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not load learning. Try again.",
+  );
+  await click("Retry");
+  expect(container.textContent).not.toContain("Could not load learning.");
+  expect(container.querySelector('[data-testid="learning-item-title"]')).not.toBeNull();
+});
 it("wraps item text inside the dialog instead of clipping it", async () => {
   api.list.mockResolvedValue({
     reviews: [],
