@@ -1525,7 +1525,8 @@
           }
         ],
         "boundaries": [
-          "Continue stays disabled until the required connection details are present."
+          "Continue stays disabled until the required connection details are present.",
+          "Later closes the setup and opens the Dashboard. The start page opens the setup again until there is a bot."
         ],
         "troubleshooting": [
           {
