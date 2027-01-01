@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   argumentSecrets,
+  looksLikeCredentialVariable,
   McpLogBuffer,
   mcpTextContainsSecret,
   redactMcpArguments,
@@ -180,5 +181,22 @@ describe("MCP diagnostics", () => {
       expect(redactMcpText(value, [secret])).toBe("[redacted]");
     }
     expect(mcpTextContainsSecret("unrelated", "synthetic-credential")).toBe(false);
+  });
+
+  it("knows a credential by the name of its variable", () => {
+    const private_ = `PASSWORD API_KEY SERVICE_TOKEN TOKENS DB_PASS DB_PASS_1 DBPASS dbPass DB_PWD
+      PASSPHRASE GPG_PASSPHRASE PASSCODE ACCESS_CODE USERPWD AUTH AUTH_HEADER GITHUB_PAT PIN JWT OTP
+      TOTP_SEED MNEMONIC CREDS SENTRY_DSN SESSION SESSION_ID WEBHOOK_URL CONNECTION_STRING`;
+    for (const name of private_.split(/\s+/))
+      expect([name, looksLikeCredentialVariable(name, "x")]).toEqual([name, true]);
+    for (const name of "MINUTES PWD GREETING DEBUG COMPASS_MODE PATH SPIN AUTHOR BASE_URL".split(
+      " ",
+    ))
+      expect([name, looksLikeCredentialVariable(name, "x")]).toEqual([name, false]);
+    expect(looksLikeCredentialVariable("MAX_TOKENS", "4096")).toBe(false);
+    expect(looksLikeCredentialVariable("MAX_OUTPUT_TOKENS", "4096")).toBe(false);
+    expect(looksLikeCredentialVariable("MAX_TOKENS", "abc")).toBe(true);
+    expect(looksLikeCredentialVariable("STORE", "postgres://tea:cup@db/tea")).toBe(true);
+    expect(looksLikeCredentialVariable("STORE", "postgres://db/tea")).toBe(false);
   });
 });

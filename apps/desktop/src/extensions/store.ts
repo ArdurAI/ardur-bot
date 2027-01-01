@@ -170,7 +170,12 @@ export class ExtensionStore {
         .filter(([, field]) => field.sensitive)
         .flatMap(([key]) => {
           const value = entry.config[key];
-          return value === undefined ? [] : Array.isArray(value) ? value : [String(value)];
+          const values = value === undefined ? [] : Array.isArray(value) ? value : [String(value)];
+          // The launch fills in a default such as "${HOME}/vault", so that value is private too.
+          return values.flatMap((text) => [
+            text,
+            text.replace(/\$\{([^}]+)\}/g, (match, name) => this.variables[name] ?? match),
+          ]);
         }),
       launch: resolveMcpbLaunch(entry.manifest, {
         directory: path.join(this.directory, entry.id),

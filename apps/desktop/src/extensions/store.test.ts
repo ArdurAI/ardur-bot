@@ -99,6 +99,23 @@ describe("encrypted extension install lifecycle", () => {
     expect(await restarted.list()).toEqual([]);
     expect(await readdir(root)).toEqual(["extensions.enc"]);
   });
+  it("counts the filled-in default of a private setting as private", async () => {
+    const { root, storage, registry } = await setup();
+    const store = new ExtensionStore(root, storage, registry, { HOME: "/home/tea" }, "linux");
+    const token = { ...fixture.user_config.token, default: "${HOME}/private-vault" };
+    const manifest = { ...fixture, user_config: { token } };
+    const preview = store.prepare([
+      { path: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+      { path: "server.js", bytes: Buffer.from("fixture") },
+    ]);
+    await store.install(preview.id, {});
+    expect(registry.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        secretValues: expect.arrayContaining(["/home/tea/private-vault"]),
+        launch: expect.objectContaining({ env: { TOKEN: "/home/tea/private-vault" } }),
+      }),
+    );
+  });
   it("refuses plaintext storage and duplicate installs", async () => {
     const { root, storage, registry, store } = await setup();
     storage.getSelectedStorageBackend = () => "basic_text";

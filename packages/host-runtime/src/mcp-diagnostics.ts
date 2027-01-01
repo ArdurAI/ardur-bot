@@ -52,6 +52,20 @@ function normalizeMcpText(text: string): string {
   return createMcpTextNormalizer()(text);
 }
 
+/** The same for the end of a variable, with an optional number (DB_PASS, DB_PASS_1). */
+const sensitiveVariable =
+  /(?:pass|passphrase|passcode|access_?code|userpwd|[a-z\d]_?pwd|(?:^|_)(?:auth|auth_header|bearer|pat|pin|jwt|otp|creds?|dsn|session(?:_?id)?|mnemonic|seed)|webhook(?:_?url)?|connection_?string)(?:_?\d+)?$/i;
+/** A limit such as MAX_TOKENS counts tokens and holds none. */
+const tokenLimit = /(?:^|_)(?:max|min|limit)(?:_[a-z]+)*_tokens$/i;
+
+/** Whether a variable looks like a credential by its name or by a password inside an address. */
+export function looksLikeCredentialVariable(name: string, value: string): boolean {
+  if (tokenLimit.test(name) && /^\d*$/.test(value)) return false;
+  return (
+    sensitiveFlag.test(name) || sensitiveVariable.test(name) || argumentSecrets([value]).length > 0
+  );
+}
+
 export function environmentSecrets(env: NodeJS.ProcessEnv): string[] {
   return Object.entries(env).flatMap(([key, value]) =>
     sensitiveFlag.test(key) && value ? [value] : [],
