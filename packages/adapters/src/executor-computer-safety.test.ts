@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isProtectedComputerLifecycleCommand } from "./executor.js";
+import { isProtectedComputerLifecycleCommand } from "./desktop-guard.js";
 
 describe("computer lifecycle command guard", () => {
   it("rejects commands that can destroy a graphical bot's desktop", () => {
@@ -55,6 +55,76 @@ describe("computer lifecycle command guard", () => {
     "printf '%s' 'line one\nline two'",
   ])("allows repository paths without treating dot arguments as sourcing: %s", (command) => {
     expect(isProtectedComputerLifecycleCommand(command)).toBe(false);
+  });
+
+  it.each([
+    'echo "today is $(date +%F)"',
+    "echo kettle-$((40 + 2)) $((1 << 3))",
+    "echo `date`",
+    "(cd app && make)",
+    "for f in *.txt; do echo $f; done",
+    'for f in $(ls); do wc -l "$f"; done',
+    'while read -r line; do echo "$line"; done < <(ls)',
+    'if [ -z "$NAME" ]; then echo none; fi',
+    'case "$1" in a) echo one ;; *) echo other ;; esac',
+    'FILES=(a.txt b.txt); ls "${FILES[@]}"',
+    'VERSION=$(node -p 1); echo "${VERSION:-none}"',
+    "env STAMP=$(date +%s) node build.js",
+    'cd "$PROJECT" && npm test',
+    "$PROJECT/node_modules/.bin/tsc --noEmit",
+    "greet() { echo hello $1; }; greet you",
+    "ls # do not kill anything",
+    "# kill nothing here\nls",
+    "git log --format=%h#%s",
+    "diff <(sort a) <(sort b)",
+    "ls > $OUT 2>&1",
+    'bash -c "cd $PROJECT && ls"',
+    'bash scripts/build.sh "$TARGET"',
+    "cat > notes.md <<'EOF'\nThe habit will kill $time (really)\nEOF\nls",
+    "cat <<-EOF\n\tbuilt on $(date)\n\tEOF",
+    "python3 - <<'EOF'\nprint('it works')\nEOF",
+    'git commit -m "Do not kill the process"',
+  ])("reads the usual forms of a shell command: %s", (command) => {
+    expect(isProtectedComputerLifecycleCommand(command)).toBe(false);
+  });
+
+  it.each([
+    'echo "$(pkill chromium)"',
+    "echo `killall chrome`",
+    "echo $(( $(pkill chromium) + 1 ))",
+    'echo "${NAME:-$(pkill chromium)}"',
+    "(pkill chromium)",
+    "for f in a; do pkill chromium; done",
+    "for f in pkill; do $f chromium; done",
+    "case a in a) pkill chromium ;; esac",
+    "STOP=(pkill chromium)",
+    '"${STOP[@]}"',
+    "$(echo pkill) chromium",
+    "`echo pkill` chromium",
+    "$'pkill' chromium",
+    "${STOP:-pkill} chromium",
+    "env $STOP chromium",
+    "timeout 5 $STOP chromium",
+    "ls | xargs $STOP",
+    "find . -exec $STOP {} +",
+    'bash -c "$PROGRAM"',
+    "bash $SCRIPT",
+    "bash <(echo pkill chromium)",
+    "diff <(pkill chromium) b",
+    "stop() { pkill chromium; }",
+    "ls # note\npkill chromium",
+    "echo a#b; pkill chromium",
+    "bash <<'EOF'\npkill chromium\nEOF",
+    "cat <<'EOF' | sh\nkill 12\nEOF",
+    "cat <<EOF\n$(pkill chromium)\nEOF",
+    "cat > stop.sh <<'EOF'\npkill chromium\nEOF\nsh stop.sh",
+    "cat <<'EOF'\ntext\nEOF\npkill chromium",
+    "cat <<'EOF'\nno end\npkill chromium",
+    "echo $(ls",
+    'echo "unclosed $(ls"',
+    "DIR=.browser-profiles; rm -rf ~/$DIR",
+  ])("finds what stops the desktop inside those forms: %s", (command) => {
+    expect(isProtectedComputerLifecycleCommand(command)).toBe(true);
   });
 
   it.each([
