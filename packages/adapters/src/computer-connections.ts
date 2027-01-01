@@ -13,6 +13,7 @@ import {
   NO_COMPUTER_KIND,
 } from "@ardurbot/contracts";
 import { ENGINE_LABELS, hostLabel, unknownCapacity } from "@ardurbot/contracts/fleet";
+import { reachesHostComputer } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { ComputerDestinationError } from "./computer-destination.js";
 import { DockerSandboxProvider } from "./docker-sandbox.js";
@@ -107,8 +108,9 @@ export function ownsKind(provider: SandboxProvider, kind: string) {
   return described.kind === kind || described.id === kind;
 }
 
-/** The paired desktop names the host; without one, the server running Ardur does. */
+/** The paired desktop names the host; without one in reach, the server running Ardur does. */
 export async function deploymentHostLabel(prisma: PrismaClient): Promise<HostLabel> {
+  if (!reachesHostComputer()) return hostLabel(process.platform);
   const paired = await prisma.hostRegistration.findUnique({
     where: { id: "default" },
     select: { platform: true },
