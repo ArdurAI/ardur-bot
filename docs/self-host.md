@@ -448,8 +448,9 @@ next to the ones that are there, press **Review changes**, then **Apply**:
 }
 ```
 
-A server that is not in the list any more is removed. Then press **Review tools** on its card to
-start the program and choose what the bots may use.
+A server that is not in the list any more is removed. Then **Review tools** opens for each new server.
+It starts the program and lets you choose what the bots may use. The button on the server's card opens
+it again.
 
 On a server installation, programs are off, because they would run inside the
 API and worker, next to the server's own secrets. To allow single programs anyway, set both of
