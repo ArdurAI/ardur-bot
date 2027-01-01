@@ -68,9 +68,7 @@ test("model-first search across providers", async ({ page }, testInfo) => {
   await expect(modelOptions.getByRole("option")).toHaveCount(0);
 });
 
-test("connected models say which company they come from", async ({
-  page,
-}, testInfo) => {
+test("connected models say which company they come from", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `same-name-${stamp}@example.test`, "password12", "Same name");
   await completeOnboarding(page);
