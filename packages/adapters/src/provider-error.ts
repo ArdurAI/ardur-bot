@@ -1,4 +1,5 @@
 import type { ProviderErrorKind } from "@ardurbot/contracts";
+import { readProviderAnswer } from "@ardurbot/contracts";
 import { RuntimePinError } from "@ardurbot/contracts/runtime-pins";
 
 /**
@@ -90,28 +91,30 @@ function classify(error: unknown, depth: number): ProviderErrorKind {
   }
   if (error instanceof ProviderError) return error.providerErrorKind;
   if (typeof error === "string") {
-    try {
-      return classify(JSON.parse(error), depth + 1);
-    } catch {
-      if (
-        /\bmodel\b(?:\s+["'`][^"'`\n]+["'`]|\s+[\w./:-]+)?\s+(?:is\s+)?(?:not supported|not available|does not exist|not found|unknown)\b|\bunknown model\b/i.test(
-          error,
-        )
-      ) {
-        return "model-unavailable";
-      }
-      if (
-        /\b(rate limit|too many requests|quota exceeded|usage limit)\b|\bout of (?:extra )?usage\b/i.test(
-          error,
-        )
+    const { status, body } = readProviderAnswer(error);
+    if (status === 401) return "auth";
+    const kind = classify(body, depth + 1);
+    if (kind !== "other") return kind;
+    if (
+      /\bmodel\b(?:\s+["'`][^"'`\n]+["'`]|\s+[\w./:-]+)?\s+(?:is\s+)?(?:not supported|not available|does not exist|not found|unknown)\b|\bunknown model\b/i.test(
+        error,
       )
-        return "rate-limit";
-      if (
-        /\b(unauthorized|authentication|invalid api key|expired token|token expired)\b/i.test(error)
-      )
-        return "auth";
-      return "other";
+    ) {
+      return "model-unavailable";
     }
+    if (
+      /\b(rate limit|too many requests|quota exceeded|usage limit)\b|\bout of (?:extra )?usage\b/i.test(
+        error,
+      )
+    )
+      return "rate-limit";
+    if (
+      /\b(unauthorized|authentication|invalid api key|api key not valid|expired token|token expired)\b/i.test(
+        error,
+      )
+    )
+      return "auth";
+    return "other";
   }
   if (!error || typeof error !== "object") return "other";
   const status =

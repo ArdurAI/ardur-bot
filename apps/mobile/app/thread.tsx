@@ -16,7 +16,9 @@ import {
   type MessageReaction,
   MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
+  parseProviderError,
   RUN_STALLED_MESSAGE,
+  runtimeNames,
   runtimePinMessage,
 } from "@ardurbot/contracts";
 import type {
@@ -146,7 +148,7 @@ import type { ComposerMenuOption } from "../lib/composer-menu";
 import { COMPOSER_MENU_OPTIONS } from "../lib/composer-menu";
 import { chiefReceiptText } from "../lib/coordination";
 import { eventLineDetail, eventLineLabel } from "../lib/event-line";
-import { runtimeProblemText } from "../lib/failure-categories";
+import { failureCategoryText, runtimeProblemText } from "../lib/failure-categories";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { groupModelNoticeText } from "../lib/group-model-notice";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
@@ -1606,6 +1608,8 @@ function Thread() {
       ? (memberName(snap?.members, snap.run.botId) ?? name ?? t("This bot"))
       : null;
   const failureMessage = snap?.run?.error;
+  const failureKind = snap?.run?.runtimeProblem ? undefined : snap?.run?.providerErrorKind;
+  const keyRefused = failureKind === "auth";
   const bootBotId =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ? (snap?.run?.botId ?? botId) : null;
   const retryableError =
@@ -1633,7 +1637,11 @@ function Thread() {
               : runtimePinMessage(snap.run.runtimeProblem.pin)
         : retryableError
           ? t(failureMessage)
-          : (snap.run.error ?? null)
+          : keyRefused
+            ? failureCategoryText("provider-auth-failed", { runtime: runtimeNames.pi })
+            : failureMessage
+              ? parseProviderError(failureMessage, failureKind).message
+              : null
       : null;
   const liveMessages = useMemo(() => [...visibleMessages].reverse(), [visibleMessages]);
   const messagesById = useMemo(
@@ -2020,7 +2028,19 @@ function Thread() {
               {t("Open bot settings")}
             </Text>
           ) : null}
-          {snap?.run && (retryableError || snap.run.runtimeProblem?.actions.includes("retry")) ? (
+          {keyRefused ? (
+            <Text
+              accessibilityRole="button"
+              style={{ color: tokens.destructive, marginTop: 8 }}
+              onPress={() => router.push("/models")}
+            >
+              {t("Open Settings")}
+            </Text>
+          ) : null}
+          {snap?.run &&
+          (retryableError ||
+            (failureKind && failureKind !== "model-unavailable") ||
+            snap.run.runtimeProblem?.actions.includes("retry")) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("Retry")}

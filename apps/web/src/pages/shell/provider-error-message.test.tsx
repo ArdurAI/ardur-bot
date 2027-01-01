@@ -565,3 +565,35 @@ it.each([MODEL_UNREACHABLE_MESSAGE, MODEL_CONNECTION_LOST_MESSAGE])(
     await act(async () => root.unmount());
   },
 );
+
+it.each([
+  ["auth", "Ardur's model provider rejected the connection key", ["Open Settings", "Retry"]],
+  ["rate-limit", "Incorrect API key provided", ["Retry"]],
+  ["other", "Incorrect API key provided", ["Retry"]],
+  ["model-unavailable", "Incorrect API key provided", ["Change model"]],
+  [undefined, "Incorrect API key provided", []],
+] as const)("says what to do after a failed answer of kind %s", async (kind, sentence, actions) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const pressed = { "Open Settings": vi.fn(), Retry: vi.fn(), "Change model": vi.fn() };
+  await act(async () =>
+    root.render(
+      <ProviderErrorMessage
+        text={'401: {"message":"Incorrect API key provided","code":"invalid_api_key"}'}
+        providerErrorKind={kind}
+        onRetry={pressed.Retry}
+        onChangeModel={pressed["Change model"]}
+        onOpenSpaceModels={pressed["Open Settings"]}
+      />,
+    ),
+  );
+  expect(container.querySelector("span")?.textContent).toContain(sentence);
+  const buttons = Array.from(container.querySelectorAll("button"));
+  expect(buttons.map((button) => button.textContent)).toEqual(actions);
+  await act(async () => {
+    for (const button of buttons) button.click();
+  });
+  for (const action of actions) expect(pressed[action]).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+});

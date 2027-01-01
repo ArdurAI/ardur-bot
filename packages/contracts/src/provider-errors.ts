@@ -19,3 +19,60 @@ export const MODEL_UNREACHABLE_MESSAGE =
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.";
 export const MODEL_CONNECTION_LOST_MESSAGE =
   "The connection to the model was lost before the answer was complete. Retry the run.";
+
+// Only messages that talk about the model itself offer "Change model"; an unrelated
+// "not supported" (an image input, a tool) must not send the user to the model picker.
+const MODEL_UNAVAILABLE =
+  /\bmodel\b(?:\s+["'`][^"'`\n]+["'`]|\s+[\w./:-]+)?\s+(?:is\s+)?(?:not supported|not available|does not exist|not found|unknown)\b|\bunknown model\b/i;
+
+const HTTP_STATUS = /^(?:[\w .-]{1,60} error \()?(\d{3})\)?(?::\s*|\s+)/i;
+
+/**
+ * Takes a provider's refusal apart. The model library writes the HTTP status in front of the
+ * answer, as "401: {…}", "401 {…}" or "OpenAI API error (401): {…}". A second line can follow.
+ */
+export function readProviderAnswer(text: string): { status?: number; body?: unknown } {
+  const found = HTTP_STATUS.exec(text);
+  const status = found ? Number(found[1]) : undefined;
+  const answer = text.slice(found?.[0].length ?? 0);
+  for (const candidate of [answer, answer.split("\n", 1)[0]!]) {
+    try {
+      return { status, body: JSON.parse(candidate) };
+    } catch {
+      // Plain text has no body to read.
+    }
+  }
+  return { status };
+}
+
+/** The sentence inside a provider's answer, and what kind of failure it is. */
+export function parseProviderError(
+  text: string,
+  providerErrorKind?: ProviderErrorKind,
+): {
+  message: string;
+  kind: ProviderErrorKind;
+} {
+  // Plain text and malformed JSON remain readable as received.
+  let message = text;
+  const { body } = readProviderAnswer(text);
+  if (body && typeof body === "object") {
+    if ("detail" in body && typeof body.detail === "string") {
+      message = body.detail;
+    } else if (
+      "error" in body &&
+      body.error &&
+      typeof body.error === "object" &&
+      "message" in body.error &&
+      typeof body.error.message === "string"
+    ) {
+      message = body.error.message;
+    } else if ("message" in body && typeof body.message === "string") {
+      message = body.message;
+    }
+  }
+  return {
+    message,
+    kind: providerErrorKind ?? (MODEL_UNAVAILABLE.test(message) ? "model-unavailable" : "other"),
+  };
+}

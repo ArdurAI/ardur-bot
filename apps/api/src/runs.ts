@@ -11,6 +11,7 @@ import {
 import { ACTIVE_RUN_STATUSES, botMessageContext, runNotificationCategory } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { delegationView, getUserPreferences } from "@ardurbot/db";
+import { storedRunFailures } from "./run-failure-kind.js";
 
 const RECENT_LIMIT = 20;
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
@@ -77,8 +78,12 @@ export function activityRunFailure(row: {
   }
   if (row.providerErrorKind === "rate-limit")
     return { failureCategory: "usage-limit", failureRuntime: pinRuntime };
-  if (row.providerErrorKind === "auth")
-    return { failureCategory: "signed-out", failureRuntime: pinRuntime };
+  if (row.providerErrorKind === "auth") {
+    // The built-in runtime has no sign-in of its own, only the keys under Models.
+    const builtIn = pin.success && pin.data.runtimeKind === "pi";
+    const failureCategory = builtIn ? "provider-auth-failed" : "signed-out";
+    return { failureCategory, failureRuntime: pinRuntime };
+  }
   if (row.providerErrorKind === "model-unavailable")
     return { failureCategory: "model-unavailable", failureRuntime: pinRuntime };
   // Older records hold the English sentence; map it back so the row translates it too.
@@ -138,6 +143,7 @@ export async function listSpaceRuns(
     take: filter === "recent" ? RECENT_LIMIT : undefined,
   });
 
+  const failures = await storedRunFailures(prisma, rows);
   const roots = [...new Set(rows.map((row) => row.delegationRootTaskId ?? row.taskId))];
   const delegations = await prisma.delegation.findMany({
     where: { rootTaskId: { in: roots }, spaceId: actor.spaceId, userId: actor.userId },
@@ -211,7 +217,7 @@ export async function listSpaceRuns(
       : null,
     externalThread: Boolean(row.thread.externalConversationId),
     status: row.status as RunActivityRow["status"],
-    ...activityRunFailure(row),
+    ...activityRunFailure({ ...row, ...failures.get(row.id) }),
     trigger: RunTriggerSchema.parse(row.trigger),
     routineId: row.routineId,
     notificationsEnabled:

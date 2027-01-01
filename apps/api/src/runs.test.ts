@@ -125,8 +125,15 @@ describe("run activity failure cause", () => {
     credentialId: "native:claude",
     revision: 1,
   };
-  function prismaWith(run: Record<string, unknown>) {
+  // The run keeps only the error. Its kind stands in the event that ended the run.
+  function prismaWith({
+    runtimeProblem,
+    providerErrorKind,
+    ...run
+  }: Record<string, unknown> & { runtimeProblem?: unknown }) {
+    const payload = { error: run.error, runtimeProblem, providerErrorKind };
     return {
+      event: { findMany: vi.fn(async () => [{ runId: "run", payload }]) },
       userPreferences: { findUnique: vi.fn(async () => null) },
       run: {
         findMany: vi.fn(async () => [
@@ -181,7 +188,6 @@ describe("run activity failure cause", () => {
     const [row] = await listSpaceRuns(
       prismaWith({
         runtimePin: { ...pin, runtimeKind: "pi" },
-        runtimeProblem: null,
         providerErrorKind: "rate-limit",
         error: "429 too many requests",
       }),
@@ -191,11 +197,25 @@ describe("run activity failure cause", () => {
     expect(row).toMatchObject({ failureCategory: "usage-limit", failureRuntime: "Ardur" });
   });
 
+  it("says on the activity row that the provider refused the key", async () => {
+    const prisma = prismaWith({
+      runtimePin: { ...pin, runtimeKind: "pi" },
+      providerErrorKind: "auth",
+      error: '401: {"message":"Incorrect API key provided"}',
+    });
+    const [row] = await listSpaceRuns(prisma, actor, "recent");
+    expect(row).toMatchObject({ failureCategory: "provider-auth-failed", failureRuntime: "Ardur" });
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { type: "run.failed", OR: [{ runId: "run", threadId: "thread" }] },
+      }),
+    );
+  });
+
   it("maps an older record's stored English sentence back to its category", async () => {
     const [row] = await listSpaceRuns(
       prismaWith({
         runtimePin: pin,
-        runtimeProblem: null,
         providerErrorKind: "other",
         error: "Sign in to Codex on this computer, then try again.",
       }),
@@ -209,7 +229,6 @@ describe("run activity failure cause", () => {
     const [row] = await listSpaceRuns(
       prismaWith({
         runtimePin: pin,
-        runtimeProblem: null,
         providerErrorKind: "other",
         error: "something unusual happened",
       }),
@@ -289,6 +308,24 @@ it.each([false, true])(
     });
   },
 );
+
+it.each([
+  ["pi", "provider-auth-failed", "Ardur"],
+  ["codex-app-server", "signed-out", "Codex"],
+])("says what to repair after %s was refused by its provider", (runtimeKind, category, name) => {
+  const runtimePin = {
+    runtimeKind,
+    provider: "fixture",
+    modelId: "fixture",
+    effort: "high",
+    credentialId: null,
+    revision: 1,
+  };
+  expect(activityRunFailure({ status: "failed", runtimePin, providerErrorKind: "auth" })).toEqual({
+    failureCategory: category,
+    failureRuntime: name,
+  });
+});
 
 it("keeps the public provider name in activity and reliability projections", () => {
   const pin = {

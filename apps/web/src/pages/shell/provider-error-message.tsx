@@ -12,13 +12,13 @@ import {
   failureCategoryFromText,
   MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
+  parseProviderError,
   RUN_STALLED_MESSAGE,
   runtimeNames,
 } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { failureCategoryMessages } from "../../lib/failure-category-copy";
-import { parseProviderError } from "../../lib/provider-error";
 
 /**
  * The refusal categories whose fix the banner can offer directly: each names the setting
@@ -306,9 +306,28 @@ export function ProviderErrorMessage({
     );
   }
   const error = parseProviderError(text, providerErrorKind);
+  const keyRefused = error.kind === "auth";
   return (
     <>
-      <span className="min-w-0 flex-1">{error.message}</span>
+      <span className="min-w-0 flex-1">
+        {keyRefused
+          ? i18n._({
+              ...failureCategoryMessages["provider-auth-failed"],
+              values: { runtime: runtimeNames.pi },
+            })
+          : error.message}
+      </span>
+      {keyRefused && onOpenSpaceModels ? (
+        <Button variant="link" size="xs" className="text-destructive" onClick={onOpenSpaceModels}>
+          <Trans>Open Settings</Trans>
+        </Button>
+      ) : null}
+      {/* Only a failed run has a kind; an unsent message is still in the composer. */}
+      {providerErrorKind && error.kind !== "model-unavailable" && onRetry ? (
+        <Button variant="link" size="xs" className="text-destructive" onClick={onRetry}>
+          <Trans>Retry</Trans>
+        </Button>
+      ) : null}
       {error.kind === "model-unavailable" && onChangeModel ? (
         <Button variant="link" size="xs" className="text-destructive" onClick={onChangeModel}>
           <Trans>Change model</Trans>

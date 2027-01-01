@@ -16,6 +16,7 @@ import { activateUiLocale, resetI18nForTests, t } from "./i18n";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), setOptions: vi.fn() }));
 let error: string;
+let providerErrorKind: string | undefined;
 
 // Keep the subscription open until unmount and drive the banner from the initial snapshot.
 vi.mock("./api", () => ({
@@ -25,7 +26,7 @@ vi.mock("./api", () => ({
           threadId: "thread",
           messages: [],
           olderCursor: null,
-          run: { id: "run", botId: "failed", status: "failed", error },
+          run: { id: "run", botId: "failed", status: "failed", error, providerErrorKind },
         }
       : [],
   mergeMobileSnapshot: (_prev: unknown, next: unknown) => next,
@@ -121,6 +122,34 @@ it.each([
     composerDrafts.clear();
     router.push.mockClear();
     resetI18nForTests();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  ["auth", "Ardur's model provider rejected the connection key", ["Open Settings", "Retry"]],
+  ["other", "Incorrect API key provided", ["Retry"]],
+  ["model-unavailable", "Incorrect API key provided", []],
+] as const)("says what to do after a failed answer of kind %s", async (kind, sentence, actions) => {
+  error = '401: {"message":"Incorrect API key provided","code":"invalid_api_key"}';
+  providerErrorKind = kind;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  try {
+    await act(async () => root.render(createElement(ThreadRoute)));
+    expect(element.textContent).toContain(sentence);
+    expect(element.textContent).not.toContain("invalid_api_key");
+    const offered = Array.from(element.querySelectorAll("button"));
+    const named = (label: string) => offered.find((button) => button.textContent === label);
+    expect(["Open Settings", "Retry"].filter(named)).toEqual(actions);
+    await act(async () => named("Open Settings")?.click());
+    expect(router.push.mock.calls).toEqual(kind === "auth" ? [["/models"]] : []);
+  } finally {
+    await act(async () => root.unmount());
+    providerErrorKind = undefined;
+    composerDrafts.clear();
+    router.push.mockClear();
     vi.unstubAllGlobals();
   }
 });
