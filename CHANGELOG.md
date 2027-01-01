@@ -441,6 +441,9 @@ request numbers are in brackets.
 - A public server whose bots use E2B, Daytona or Box starts without a value for the container
   supervisor. Before, it stopped at the start with a request for one that the guide does not
   mention (#726).
+- The self-host guide for a public server names the email settings that the list of invited people
+  needs and the key of the computer provider, and its first start downloads Postgres and Caddy
+  (#725).
 - With Docker Compose on Linux, a model server on the same machine can be reached under
   `host.docker.internal`, as with the published images (#714).
 - A person who confirms their email address, or comes back before the setup is finished, gets to the
