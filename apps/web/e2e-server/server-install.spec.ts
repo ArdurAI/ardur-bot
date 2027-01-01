@@ -5,7 +5,7 @@ import { captureScreenshot, openUserSettings } from "../e2e/helpers";
 import { settingsSections, watch } from "../e2e/page-watch";
 import { startStandInModel } from "../e2e/stand-in-model";
 
-const { INSTALL = "", REPLACE_CONTAINERS = "" } = process.env;
+const { INSTALL = "", MODEL_PORT = "0", REPLACE_CONTAINERS = "" } = process.env;
 
 /** What pages rightly say on a server without a desktop app and without a board program. */
 const RIGHT: Record<string, string[]> = {
@@ -28,7 +28,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
 }, testInfo) => {
   expect(Object.keys(RIGHT)).toContain(INSTALL);
   // The containers reach this machine only when the model listens on every address.
-  const model = await startStandInModel("0.0.0.0");
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
   try {
     await page.goto("/sign-up");
     const address = `http://host.docker.internal:${model.port}/v1`;
