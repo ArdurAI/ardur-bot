@@ -9,6 +9,7 @@ import {
   ensureComputerWorkspaceLayout,
   isHostAbsolutePath,
   restoreComputerWorkspace,
+  savedHomeIsNewer,
 } from "./computer-workspace.js";
 import { FakeSandboxProvider } from "./fake-sandbox.js";
 import { LocalAgentHomeStore } from "./home.js";
@@ -75,6 +76,20 @@ describe("provider-neutral computer workspace", () => {
     await checkpointAndRecordComputerWorkspace({ home, sandbox, prisma }, row, computer, context);
     await expect(home.readFile("home", "plan.md", context)).resolves.toBe("by the bot");
   });
+  it.each([
+    ["docker", "stopped", [], true],
+    ["docker", "suspended", [], true],
+    ["docker", "running", [], false],
+    ["docker", "error", [], false],
+    ["docker", "error", ["notes/tea.txt"], true],
+    ["desktop", "suspended", [], false],
+    ["desktop", "stopped", [], false],
+  ])(
+    "knows whether the saved files are newer: %s, %s, %j",
+    (kind, state, homeEditedPaths, newer) => {
+      expect(savedHomeIsNewer({ kind, connectionId: null, state, homeEditedPaths })).toBe(newer);
+    },
+  );
   it("prepares shared and bot folders for a Team Computer", async () => {
     const provider = new FakeSandboxProvider();
     const computer = await provider.provision(

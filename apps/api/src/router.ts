@@ -108,6 +108,7 @@ import {
   revokeScreenControl,
   runtimeComputerLocation,
   sanitizeComposioError,
+  savedHomeIsNewer,
   savePushToken,
   scheduleComputerControlExpiry,
   scheduleComputerSleep,
@@ -3015,11 +3016,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (bot.computer.providerRef) {
             const ctx = computerContext(context.actor, bot.id, "stop");
             const ref = toComputerRef(bot.computer);
-            // The files of a sleeping computer are saved. A person can have changed them since.
-            const saved =
-              ["stopped", "suspended"].includes(bot.computer.state) ||
-              bot.computer.homeEditedPaths.length > 0;
-            if (!saved) await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+            if (!savedHomeIsNewer(bot.computer))
+              await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
             await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
             await deps.sandbox.stop(ref, ctx);
           }

@@ -8,7 +8,7 @@ import type {
   PortableFile,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import type { ComputerMode } from "@ardurbot/contracts";
+import type { ComputerMode, RuntimeComputerLocation } from "@ardurbot/contracts";
 import { ComputerWorkspaceSaveError, computerRunsOnHost } from "@ardurbot/contracts";
 import { parseScreenLeaseId } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
@@ -138,6 +138,17 @@ export async function restoreEditedFiles(
   const edited = new Set(computerRecord.homeEditedPaths);
   const files = portableHome(home, computerRecord.homeKey, context, edited);
   await sandbox.importWorkspace(computer, files, context);
+}
+
+/**
+ * The files of a sleeping computer are saved, and a person can have changed them since. A
+ * computer that is the person's own machine keeps its files there and stays readable.
+ */
+export function savedHomeIsNewer(
+  computer: RuntimeComputerLocation & { state: string; homeEditedPaths: string[] },
+): boolean {
+  if (computer.homeEditedPaths.length > 0) return true;
+  return !computerRunsOnHost(computer) && ["stopped", "suspended"].includes(computer.state);
 }
 
 export async function checkpointComputerWorkspace(
