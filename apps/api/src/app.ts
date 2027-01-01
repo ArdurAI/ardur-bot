@@ -621,11 +621,7 @@ export async function createApp(
         grant.computerId,
         grant.context.leaseId,
         new Date(),
-        {
-          fence: grant.context.fence,
-          providerRef: grant.context.generation,
-          screenGeneration: grant.computerGeneration,
-        },
+        { fence: grant.context.fence, providerRef: grant.context.generation },
       );
     },
   });

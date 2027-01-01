@@ -81,9 +81,11 @@ export async function walkScreen(page: Page, testInfo: TestInfo) {
   await openWorkspaceView(page, "Terminal");
   await pane.getByRole("button", { name: "Take control" }).click();
   await typeInTerminal(page, "cat ~/sign.txt", "signed in by hand");
-  // A message starts a turn of the bot. The person keeps control, and the terminal stays.
+  await typeInTerminal(page, "KEPT=here; expr 40 + 1", "41");
+  // A message starts a turn of the bot. The person keeps control, and the terminal stays. A new
+  // terminal would not know the word.
   await runCommand(page, "printf 'while-%s' 4", "A person has control of this computer");
-  await typeInTerminal(page, "expr 40 + 2", "42");
+  await typeInTerminal(page, "echo $KEPT-still", "here-still");
   await captureScreenshot(page, testInfo, "server-bot-terminal");
   page.once("dialog", (dialog) => void dialog.accept());
   await pane.getByRole("button", { name: "Release", exact: true }).click();

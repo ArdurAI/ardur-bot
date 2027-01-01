@@ -332,8 +332,8 @@ describe("teaching control lease extension", () => {
   });
   it("allows cleaned-up terminal grace to expire only its exact control generation", async () => {
     const now = new Date("2026-01-01T00:00:00.000Z");
-    const ended = { fence: 7, providerRef: "computer", screenGeneration: 2 };
-    for (const change of [{ fence: 8 }, { providerRef: "replacement" }, { screenGeneration: 3 }]) {
+    const ended = { fence: 7, providerRef: "computer" };
+    for (const change of [{ fence: 8 }, { providerRef: "replacement" }]) {
       const f = controlHarness({ controlLeaseExpiresAt: new Date("2026-01-01T00:10:00.000Z") });
       await expect(
         expireComputerControl(f.deps, "computer-id", "lease-1", now, { ...ended, ...change }),
@@ -351,7 +351,6 @@ describe("teaching control lease extension", () => {
         controlLeaseId: "lease-1",
         controlFence: 7,
         providerRef: "computer",
-        screenGeneration: 2,
       },
       data: { controlHolder: "none" },
     });

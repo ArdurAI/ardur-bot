@@ -24,7 +24,6 @@ export type TerminalGrant = {
   actor: Actor;
   botId: string;
   computerId: string;
-  computerGeneration: number;
   authSessionId: string;
   releaseOnDisconnect?: boolean;
   computer: ComputerRef;
@@ -536,7 +535,6 @@ function sameGrant(a: TerminalGrant, b: TerminalGrant) {
     a.actor.spaceId === b.actor.spaceId &&
     a.botId === b.botId &&
     a.computerId === b.computerId &&
-    a.computerGeneration === b.computerGeneration &&
     a.authSessionId === b.authSessionId &&
     a.context.leaseId === b.context.leaseId &&
     a.context.fence === b.context.fence &&

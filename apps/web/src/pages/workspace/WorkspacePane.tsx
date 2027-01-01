@@ -94,14 +94,12 @@ export function WorkspacePane({
   const canRestoreTerminal = Boolean(
     terminal?.userId &&
       computer?.computerId &&
-      computer.computerGeneration !== undefined &&
       readTerminalCollection(
         terminalCollectionKey({
           userId: terminal.userId,
           spaceId: bot.spaceId,
           botId: bot.id,
           computerId: computer.computerId,
-          generation: computer.computerGeneration,
         }),
       ),
   );

@@ -85,7 +85,6 @@ export function createTerminalRoutes(deps: {
           ]);
           if (
             !session ||
-            computer.screenGeneration !== grant.computerGeneration ||
             !(await availableOn(computer, grant.actor)) ||
             computer.maintenanceId ||
             !runsForPersonInControl(computer) ||
@@ -170,7 +169,6 @@ export function createTerminalRoutes(deps: {
               actor,
               botId: input.botId,
               computerId: computer.id,
-              computerGeneration: computer.screenGeneration,
               authSessionId,
               releaseOnDisconnect: input.releaseOnDisconnect === true && !input.sessionId,
               computer: toComputerRef(computer),
