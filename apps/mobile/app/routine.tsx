@@ -1,7 +1,7 @@
 import type { Routine } from "@ardurbot/contracts";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Button, Pressable, ScrollView, Text, View } from "react-native";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
@@ -19,10 +19,13 @@ export default function RoutineDetail() {
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useLayoutEffect(() => {
     setRoutine(null);
     setError(null);
+    setUnread(false);
     if (!botId || !routineId) {
       setError(t("Routine link is incomplete"));
       setLoading(false);
@@ -40,6 +43,7 @@ export default function RoutineDetail() {
       .catch((loadError) => {
         if (!cancelled) {
           setError(errorMessage(loadError, t("Could not load routine")));
+          setUnread(true);
         }
       })
       .finally(() => {
@@ -48,7 +52,7 @@ export default function RoutineDetail() {
     return () => {
       cancelled = true;
     };
-  }, [botId, routineId]);
+  }, [botId, routineId, attempt]);
 
   return (
     <ScrollView
@@ -58,6 +62,9 @@ export default function RoutineDetail() {
       <Stack.Screen options={{ title: routine?.name ?? t("Routine") }} />
       {loading ? <ActivityIndicator color={tokens.mutedForeground} /> : null}
       {error ? <Text style={{ color: tokens.destructive, fontSize: 15 }}>{error}</Text> : null}
+      {unread ? (
+        <Button title={t("Retry")} onPress={() => setAttempt((count) => count + 1)} />
+      ) : null}
       {routine ? (
         <>
           <View
