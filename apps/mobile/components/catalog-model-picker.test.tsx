@@ -128,7 +128,7 @@ it("searches across providers and explicitly selects a compatible connection", a
     }),
   );
 });
-it("names the connection of ready models that share a name", async () => {
+it("names the connection of ready models when several are in use", async () => {
   const catalog = [
     { provider: "first", id: "tea-5", label: "Tea 5", billing: "", auth: "api-key" as const },
     { provider: "second", id: "x.tea-5", label: "Tea 5", billing: "", auth: "api-key" as const },
@@ -144,7 +144,7 @@ it("names the connection of ready models that share a name", async () => {
     ),
   );
   const rows = [...container.querySelectorAll("button")].map((row) => row.textContent);
-  expect(rows).toEqual(["Tea 5First · Ready", "Tea 5Second · Ready", "Cup 1Ready"]);
+  expect(rows).toEqual(["Tea 5First · Ready", "Tea 5Second · Ready", "Cup 1First · Ready"]);
 });
 it("keeps selection empty when the native connection sheet is cancelled", async () => {
   const onChange = vi.fn();

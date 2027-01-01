@@ -3,9 +3,10 @@ import type { CatalogModelChoice, ModelConnectionChoice } from "@ardurbot/core";
 import {
   availableCatalogModels,
   catalogModelChoices,
-  namedConnections,
+  hasSeveralReadyConnections,
+  modelConnectionLabel,
+  readyConnectionLabels,
   searchCatalogModels,
-  sharedModelNames,
   unavailableSubscriptionModel,
 } from "@ardurbot/core";
 import { Input, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
@@ -15,10 +16,6 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { CheckIcon, ChevronDown } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-
-function connectionLabel(choice: ModelConnectionChoice) {
-  return choice.credential?.label ?? choice.entry.providerName ?? choice.entry.provider;
-}
 
 export default function CatalogModelPicker({
   catalog,
@@ -118,7 +115,7 @@ export default function CatalogModelPicker({
               value={choice.key}
               disabled={choice.requirement === "unavailable"}
             >
-              {connectionLabel(choice)} ·{" "}
+              {modelConnectionLabel(choice)} ·{" "}
               {choice.requirement === "ready"
                 ? t`Ready`
                 : choice.requirement === "local-server"
@@ -157,7 +154,7 @@ function ModelListPicker({
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
   const filteredOptions = useMemo(() => searchCatalogModels(options, query), [options, query]);
-  const sharedNames = useMemo(() => sharedModelNames(options), [options]);
+  const severalReady = useMemo(() => hasSeveralReadyConnections(options), [options]);
 
   useEffect(() => {
     setHighlightedIndex(selectedIndex);
@@ -337,7 +334,7 @@ function ModelListPicker({
               <ModelOption
                 key={option.key}
                 option={option}
-                sharedName={sharedNames.has(option.label)}
+                nameConnection={severalReady}
                 optionDomId={optionDomId(index)}
                 index={index}
                 value={value}
@@ -361,7 +358,7 @@ function ModelListPicker({
 
 function ModelOption({
   option,
-  sharedName,
+  nameConnection,
   optionDomId,
   index,
   value,
@@ -371,8 +368,7 @@ function ModelOption({
   onOptionKeyDown,
 }: {
   option: CatalogModelChoice;
-  /** Another listed model has the same name. */
-  sharedName: boolean;
+  nameConnection: boolean;
   optionDomId: string;
   index: number;
   value: string;
@@ -410,12 +406,14 @@ function ModelOption({
           </span>
         ) : null}
         <span className="block text-[12px] text-muted-foreground">
-          {option.ready && !sharedName
-            ? t`Ready`
-            : namedConnections(option)
+          {option.ready
+            ? nameConnection
+              ? `${readyConnectionLabels(option).join(", ")} · ${t`Ready`}`
+              : t`Ready`
+            : option.connections
                 .map(
                   (choice) =>
-                    `${connectionLabel(choice)} · ${choice.requirement === "ready" ? t`Ready` : choice.requirement === "local-server" ? t`Local server` : choice.requirement === "sign-in" ? t`Sign in` : choice.requirement === "unavailable" ? t`Unavailable` : t`API key`}`,
+                    `${modelConnectionLabel(choice)} · ${choice.requirement === "local-server" ? t`Local server` : choice.requirement === "sign-in" ? t`Sign in` : choice.requirement === "unavailable" ? t`Unavailable` : t`API key`}`,
                 )
                 .join(" · ")}
         </span>

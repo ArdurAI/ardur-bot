@@ -2,6 +2,9 @@ import type { ModelCatalogEntry, ModelCredential } from "@ardurbot/contracts";
 import {
   availableCatalogModels,
   catalogModelChoices,
+  hasSeveralReadyConnections,
+  modelConnectionLabel,
+  readyConnectionLabels,
   recommendedDefaultModelId,
 } from "@ardurbot/core";
 import type { Page } from "@playwright/test";
@@ -58,21 +61,26 @@ export async function selectCatalogModel(
     showAll = true;
   }
   const search = page.getByRole("combobox", { name: "Search models" });
-  // Two companies can offer models of the same name. A row names them until one is connected.
+  // Two companies can offer models of the same name, so look for the company's row.
   const target = model.connections.find(
     (choice) => choice.entry.provider === provider && choice.entry.id === id,
-  );
-  const company = target?.credential?.label ?? target?.entry.providerName ?? provider;
-  const option = page
-    .getByRole("listbox", { name: "Model options", exact: true })
-    .getByRole("option")
-    .filter({
-      has: page.getByText(model.label, { exact: true }),
-      ...(model.ready ? {} : { hasText: company }),
-    });
+  )!;
+  const option = () => {
+    const listed = availableCatalogModels(allModels, showAll);
+    const row = listed.find((candidate) => candidate.key === model.key);
+    const company = row?.ready
+      ? hasSeveralReadyConnections(listed)
+        ? readyConnectionLabels(row)[0]
+        : "Ready"
+      : modelConnectionLabel(target);
+    return page
+      .getByRole("listbox", { name: "Model options", exact: true })
+      .getByRole("option")
+      .filter({ has: page.getByText(model.label, { exact: true }), hasText: company });
+  };
   await picker.click();
   await search.fill(model.label);
-  if (!(await option.isVisible()) && !showAll && (await showAllToggle.isVisible())) {
+  if (!(await option().isVisible()) && !showAll && (await showAllToggle.isVisible())) {
     // Close search before reaching the checkbox, then search the expanded list.
     await search.press("Escape");
     await showAllToggle.check();
@@ -90,8 +98,8 @@ export async function selectCatalogModel(
   );
   if (connections.length !== 1) throw new Error("Choose an explicit connection for this fixture.");
   const connection = connections[0]!;
-  await expect(option).toBeVisible();
-  await option.click();
+  await expect(option()).toBeVisible();
+  await option().click();
   if (shownModel.connections.length > 1) {
     const chooser = page.getByRole("combobox", { name: "Choose connection" });
     await expect(chooser).toBeVisible();

@@ -2,9 +2,9 @@ import type { ModelCatalogEntry, ModelCredential } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
 import {
   catalogModelChoices,
-  namedConnections,
+  hasSeveralReadyConnections,
+  readyConnectionLabels,
   searchCatalogModels,
-  sharedModelNames,
 } from "./catalog-selection.js";
 
 const model = (
@@ -138,21 +138,18 @@ describe("catalogModelChoices", () => {
   });
 });
 
-it("finds the names that several models have, and the ready connections behind a row", () => {
-  const choices = catalogModelChoices(
-    [
-      model("first"),
-      model("gateway", "shared-model"),
-      model("second", "other-id"),
-      model("second", "alone", { label: "Alone" }),
-    ],
-    [connection("saved")],
-  );
-  expect([...sharedModelNames(choices)]).toEqual(["Shared model"]);
-  const names = choices.map((choice) =>
-    namedConnections(choice).map((named) => named.entry.provider),
-  );
-  expect(names).toEqual([["first"], ["second"], ["second"]]);
+it("names the ready connections once several are in use", () => {
+  const catalog = [model("first"), model("second", "other-id"), model("third", "third-id")];
+  const one = catalogModelChoices(catalog, [connection("Work")]);
+  expect(hasSeveralReadyConnections(one)).toBe(false);
+  const two = catalogModelChoices(catalog, [
+    connection("a", "first", { label: "Work" }),
+    connection("b", "first", { label: "Work" }),
+    connection("c", "second", { label: "Home" }),
+    connection("d", "third", { label: "Old", hasKey: false }),
+  ]);
+  expect(hasSeveralReadyConnections(two)).toBe(true);
+  expect(two.map(readyConnectionLabels)).toEqual([["Work"], ["Home"], []]);
 });
 
 it("preserves full namespaces when unrelated model ids share a suffix", () => {

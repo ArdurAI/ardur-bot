@@ -112,7 +112,7 @@ it("shows one Nova 2 Lite row and requires its exact connection", async () => {
   );
 });
 
-it("names the connection of ready models that share a name", async () => {
+it("names the connection of ready models when several are in use", async () => {
   const entry = (provider: string, id: string, label: string): ModelCatalogEntry => ({
     provider,
     id,
@@ -139,7 +139,7 @@ it("names the connection of ready models that share a name", async () => {
   expect(options().map((option) => option.textContent)).toEqual([
     "Tea 5Anthropic · Ready",
     "Tea 5Amazon Bedrock · Ready",
-    "Cup 1Ready",
+    "Cup 1Anthropic · Ready",
   ]);
 });
 

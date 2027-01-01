@@ -68,16 +68,17 @@ test("model-first search across providers", async ({ page }, testInfo) => {
   await expect(modelOptions.getByRole("option")).toHaveCount(0);
 });
 
-test("connected models of one name say which company they come from", async ({
+test("connected models say which company they come from", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `same-name-${stamp}@example.test`, "password12", "Same name");
   await completeOnboarding(page);
-  type Entry = { provider: string; id: string; label: string };
+  type Entry = { provider: string; id: string; label: string; catalogId?: string };
   const catalog = await rpc<Entry[]>(page, "models/list", {});
   const from = (provider: string) => catalog.filter((entry) => entry.provider === provider);
-  const gateway = from("vercel-ai-gateway");
+  // A gateway's model with a catalog id shares one row with the original.
+  const gateway = from("vercel-ai-gateway").filter((entry) => !entry.catalogId);
   const direct = from("anthropic").find((entry) =>
     gateway.some((other) => other.label === entry.label),
   );
