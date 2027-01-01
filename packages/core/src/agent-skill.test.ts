@@ -50,6 +50,20 @@ describe("built-in skill merging", () => {
     expect(once).toBe("Use skill: Use\n\nUse instructions\n\nthis for tea");
     expect(expandSkillReferencesInPrompt(once, [skill])).toBe(once);
   });
+
+  it("says how to find the other files of a skill, and only once", () => {
+    const skill = {
+      name: "Tea",
+      description: "Brew it",
+      content: "See more.md",
+      source: "user" as const,
+      readOnly: false,
+      bundleId: "one",
+    };
+    const once = expandSkillReferencesInPrompt("/Tea for two", [skill]);
+    expect(once).toMatch(/^Use skill: Tea\n\nSee more.md\n\nIf this .+ lists them\.\n\nfor two$/);
+    expect(expandSkillReferencesInPrompt(once, [skill])).toBe(once);
+  });
 });
 
 const SAMPLE = `---

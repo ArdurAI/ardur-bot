@@ -4665,7 +4665,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
           // Saved before the bot sees the result, so no pause or crash can lose it.
-          const readsPrivate = toolReadsPrivate(name, viaConnector, forOthers);
+          const readsPrivate = toolReadsPrivate(name, viaConnector, forOthers, args);
           if (readsPrivate && (forOthers || !isCatalogLookupRoute(connectorCall.route)))
             await markReadPrivate();
           // One approval allows one execution, claimed atomically just before dispatch.
@@ -5359,8 +5359,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               {
                 name: args.name ? String(args.name) : undefined,
                 skillId: args.skillId ? String(args.skillId) : undefined,
+                file: args.file ? String(args.file) : undefined,
+                offset: args.offset ? Number(args.offset) : undefined,
               },
               deps.memoryDocuments,
+              deps.dataDir ?? "./data",
             );
           }
           if (name === "skill_create") {

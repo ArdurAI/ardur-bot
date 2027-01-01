@@ -77,6 +77,11 @@ request numbers are in brackets.
 - After a marketplace was added from a folder in the desktop app, the page shows it. Before, it looked
   as if nothing had happened (#750).
 - After an import, Settings > Skills shows the new skills, also when the catalog was open (#753).
+- A bot can read the other files of an imported skill or of a plugin's skill, such as a page the
+  recipe refers to. Before, they were stored but out of its reach. A long recipe or file can be read
+  to its end. Hidden files such as `.env` and private keys such as `.pem` are left out and no longer
+  stored; those of an earlier import stay on the server until the skill is removed. Install a plugin
+  again to get this for its skills (#754).
 - When a marketplace, a plugin or a skill is refused, the page says why (#463).
 - When a folder, a repository or a service for memory is refused, the reason stands next to the
   button. Only the person who runs the server sees where a memory folder lies (#464).
