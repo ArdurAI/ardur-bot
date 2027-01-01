@@ -275,7 +275,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
           }}
         />
         <Text style={{ color: tokens.mutedForeground, fontSize: 14, marginTop: 20 }}>
-          {t("Members")}
+          {t("Members ({min}–{max})", { min: GROUP_MEMBER_MIN, max: GROUP_MEMBER_MAX })}
         </Text>
         <BotMemberPicker
           bots={bots}

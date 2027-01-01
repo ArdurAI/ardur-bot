@@ -345,6 +345,7 @@ it("saves how many bots answer at once, defaulting to four", async () => {
     )!;
   // A room without a stored policy reads the shared default.
   expect(row().textContent).toBe("Bots answering at once: 4");
+  expect(node.textContent).toContain("Members (2–6)");
 
   await act(async () => row().click());
   const sheet = vi.mocked(presentMessageActionSheet).mock.calls.at(-1)![0] as unknown as {

@@ -813,7 +813,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Long press to pin, move, or silence notifications": "长按可置顶、移动或静音通知",
   "Enter your Ardur server address.": "输入你的 Ardur 服务器地址。",
   "Show less": "收起",
-  Members: "成员",
   Max: "最高",
   Minimal: "最低",
   Medium: "中",
