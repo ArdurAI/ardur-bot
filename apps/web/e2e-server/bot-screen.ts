@@ -9,8 +9,10 @@ async function look(page: Page, testInfo: TestInfo) {
   const lost: string[] = [];
   const note = (request: Request) => {
     const reason = request.failure()?.errorText;
-    // The page itself gives up a request that it no longer needs.
-    if (reason !== "net::ERR_ABORTED") lost.push(`${request.url()} ${reason}`);
+    // The page itself gives up a request that it no longer needs. And this browser runs beside
+    // Docker, so it notices each new network there; a browser on another computer does not.
+    if (reason === "net::ERR_ABORTED" || reason === "net::ERR_NETWORK_CHANGED") return;
+    lost.push(`${request.url()} ${reason}`);
   };
   page.on("requestfailed", note);
   await openWorkspaceView(page, "Screen");
@@ -19,11 +21,15 @@ async function look(page: Page, testInfo: TestInfo) {
   await captureScreenshot(page, testInfo, "server-bot-screen");
   page.off("requestfailed", note);
   expect(lost).toEqual([]);
+  // That notice comes a few seconds late and would stop the next screen while it loads.
+  await page.waitForTimeout(5_000);
 }
 
 /** Types a command into the terminal window on the bot's screen, like a person at the computer. */
 async function typeOnScreen(page: Page, command: string) {
-  const screen = page.frameLocator('iframe[title="Bot screen"]').locator("canvas");
+  // The screen to look at is replaced by one that takes the mouse and the keyboard.
+  const frame = page.frameLocator('iframe[title="Bot screen"][src*="/session/control/"]');
+  const screen = frame.locator("canvas");
   await expect(screen).toBeVisible({ timeout: 60_000 });
   const box = (await screen.boundingBox())!;
   // The browser of the bot can be in front. The bar below brings the other window forward.
@@ -49,8 +55,7 @@ export async function walkScreen(page: Page, testInfo: TestInfo) {
   await typeOnScreen(page, "echo written by hand > ~/hand.txt");
   await captureScreenshot(page, testInfo, "server-bot-screen-control");
   await chrome.getByRole("button", { name: "Release", exact: true }).click();
-  await expect(chrome.getByText("You have control")).toBeHidden();
-  await page.getByRole("button", { name: "Close computer" }).click();
+  await expect(chrome).toBeHidden();
   await runCommand(page, "cat ~/hand.txt; printf 'read-%s' 2", "written by hand");
 
   await composer(page).fill('tool: request_takeover {"reason":"Please sign in"}');
