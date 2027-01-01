@@ -111,7 +111,7 @@ jobs:
   build:
     name: Production builds
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
@@ -131,7 +131,14 @@ jobs:
         run: node apps/desktop/scripts/service-bundle-smoke.mjs
         env:
           ARDURBOT_SMOKE_EMBEDDED: "1"
+      # The installer of Beads has no time limit, and it downloads nothing when CI is set.
+      - name: Install Beads for the Board
+        run: |
+          install() { timeout 60 env -u CI npm install --prefix "$RUNNER_TEMP/beads" @beads/bd@1.2.2; }
+          install || install
       - name: Electron smoke
+        env:
+          ARDURBOT_TEST_BEADS_FOLDER: ${{ runner.temp }}/beads/node_modules/.bin
         run: xvfb-run --auto-servernum pnpm --filter @ardurbot/desktop exec playwright test --config e2e/playwright.config.ts
       - name: Upload desktop setup screenshots
         if: always()

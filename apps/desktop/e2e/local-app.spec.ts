@@ -9,6 +9,7 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
+import { useBoard } from "./board";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
@@ -62,8 +63,8 @@ test.afterEach(async () => {
   await rm(userData, { recursive: true, force: true });
 });
 
-async function launch() {
-  const env = { ...process.env, ARDURBOT_PERFORMANCE_USER_DATA: userData };
+async function launch(extra: NodeJS.ProcessEnv = {}) {
+  const env = { ...process.env, ...extra, ARDURBOT_PERFORMANCE_USER_DATA: userData };
   // A stale ARDURBOT_WEB_URL from the developer's shell would bypass setup entirely.
   delete env.ARDURBOT_WEB_URL;
   app = await electron.launch({ args: ["."], cwd: desktopDir, env });
@@ -191,17 +192,36 @@ async function undoReset() {
   }
 }
 
-test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
-  test.setTimeout(540_000);
-  const first = await launch();
-  const setup = await first.firstWindow();
+/** Waits for the first setup, creates the account, connects the model and opens the first bot. */
+async function setUp(running: ElectronApplication) {
+  const setup = await running.firstWindow();
   const ready = setup.locator("#stack-phase");
   await expect(ready).toHaveText("Ardur is ready.", { timeout: 330_000 });
   await setup.getByRole("button", { name: "Continue" }).click();
-  const page = await readyWindow(first);
+  const page = await readyWindow(running);
 
   await page.goto(new URL("/sign-up", page.url()).href);
   await firstStart(page, PERSON, model.url);
+  return page;
+}
+
+/** The folder of Beads, which the Board runs. The other test needs a machine without it. */
+const BEADS = process.env.ARDURBOT_TEST_BEADS_FOLDER;
+
+test("a person and a bot share the Board", async () => {
+  // CI always brings Beads along, so a renamed variable must not skip this test in silence.
+  test.skip(!BEADS && !process.env.CI, "ARDURBOT_TEST_BEADS_FOLDER names no folder.");
+  expect(BEADS).toBeTruthy();
+  test.setTimeout(300_000);
+  const running = await launch({ PATH: `${BEADS}${path.delimiter}${process.env.PATH}` });
+  const page = await setUp(running);
+  await useBoard(page, path.join(SCREENS, "26-local-app-board.png"));
+});
+
+test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
+  test.setTimeout(540_000);
+  const first = await launch();
+  const page = await setUp(first);
   await page.screenshot({ path: path.join(SCREENS, "14-local-app-first-bot.png") });
 
   await runCommand(page, "echo kettle-$((40+2))", "kettle-42");
