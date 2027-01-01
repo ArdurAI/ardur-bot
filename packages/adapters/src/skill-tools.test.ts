@@ -225,31 +225,34 @@ describe("skill tools", () => {
     expect(catalog).toContain("skill_read");
   });
 
-  it("rejects update/delete for plugin and builtin skills", async () => {
+  it.each(["plugin", "imported"])("rejects update/delete for %s skills", async (source) => {
     prisma = makePrisma([
       {
         id: "plugin-1",
         spaceId: owner.spaceId,
         userId: owner.userId,
-        name: "Plugin recipe",
-        description: "From a plugin",
+        name: "Tea recipe",
+        description: "From somewhere else",
         content: buildSkillMd({
-          name: "Plugin recipe",
-          description: "From a plugin",
+          name: "Tea recipe",
+          description: "From somewhere else",
           body: "do not edit",
         }),
-        source: "plugin",
+        source,
       },
     ]);
     expect(
       await skillUpdateFromTool(prisma as never, owner, {
-        name: "Plugin recipe",
+        name: "Tea recipe",
         description: "hijack",
       }),
     ).toEqual({ error: "Builtin and plugin skills are read-only." });
-    expect(await skillDeleteFromTool(prisma as never, owner, { name: "Plugin recipe" })).toEqual({
+    expect(await skillDeleteFromTool(prisma as never, owner, { name: "Tea recipe" })).toEqual({
       error: "Builtin and plugin skills are read-only.",
     });
+    expect((await listAgentSkillRecords(prisma as never, owner)).map((row) => row.name)).toContain(
+      "Tea recipe",
+    );
   });
 
   it("ships builtin skills as valid, readable, read-only SKILL.md records", async () => {
