@@ -144,6 +144,14 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
       await page.screenshot({ path: path.join(SCREENS, `16-local-app-${section}.png`) });
     });
   }
+  await seen.visit("clear caches", async () => {
+    await settings.getByTestId("settings-nav-storage").click();
+    const clear = settings.getByRole("button", { name: "Clear caches", exact: true });
+    await clear.click();
+    await expect(clear).toBeEnabled();
+    await seen.settle(settings);
+    await seen.inspect(settings, width);
+  });
   console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
   // What was said is still there after the app was closed and opened again.
@@ -152,6 +160,11 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await again.goto(new URL(chat, again.url()).href);
   await expect(again.locator('textarea[name="chat-message"]')).toBeVisible({ timeout: 60_000 });
   await expect(again.getByRole("main").getByText("kettle-42").last()).toBeVisible();
+  // The bot works after the restart too.
+  await again.locator('textarea[name="chat-message"]').fill("run: echo teapot-$((50+5))");
+  await again.locator('textarea[name="chat-message"]').press("Enter");
+  const answer = again.getByRole("main").getByText("teapot-55").last();
+  await expect(answer).toBeVisible({ timeout: 90_000 });
   await again.screenshot({ path: path.join(SCREENS, "17-local-app-reopened.png") });
   const open = seen.problems.filter((line) => !EXPECTED.some((text) => line.includes(text)));
   expect(open).toEqual([]);
