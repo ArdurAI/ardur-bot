@@ -42,7 +42,7 @@ export function CallView({
   const phaseRef = useRef<Phase>("listening");
   /** The bot's messages that were there when the person spoke, and those read since. */
   const known = useRef<Set<string> | null>(null);
-  const firstSeq = useRef(0);
+  const firstKnown = useRef<string | undefined>(undefined);
   const narrated = useRef(new Set<string>());
   /** What was given to the voice and is not said yet. */
   const voice = useRef<"step" | "answer" | null>(null);
@@ -95,8 +95,9 @@ export function CallView({
   function skipToNow() {
     const current = snapshotRef.current;
     if (!current) return;
-    known.current = new Set(replies(current).map(({ id }) => id));
-    firstSeq.current = current.messages[0]?.seq ?? 0;
+    const ids = replies(current).map(({ id }) => id);
+    known.current = new Set(ids);
+    firstKnown.current = ids[0];
   }
 
   /**
@@ -106,9 +107,11 @@ export function CallView({
   function readNext(): boolean {
     if (!known.current) skipToNow();
     if (!known.current || voice.current === "answer" || dictation.hearsSpeech) return false;
-    for (const message of replies(snapshotRef.current)) {
-      // An older page of the chat may have been loaded since.
-      if (known.current.has(message.id) || message.seq < firstSeq.current) continue;
+    const messages = replies(snapshotRef.current);
+    // An older page of the chat may have been loaded above it since.
+    const start = messages.findIndex(({ id }) => id === firstKnown.current);
+    for (const message of messages.slice(Math.max(start, 0))) {
+      if (known.current.has(message.id)) continue;
       known.current.add(message.id);
       const text = speechFromBlocks(message.blocks);
       if (!text) continue;
@@ -126,6 +129,7 @@ export function CallView({
   }
 
   function afterSpeech() {
+    if (closing.current) return;
     voice.current = null;
     setCaption("");
     if (readNext()) return;

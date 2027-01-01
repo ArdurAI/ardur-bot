@@ -223,7 +223,7 @@ describe("CallView", () => {
           onSpeech = callback;
           return () => {};
         },
-        stop: () => {},
+        stop: () => onSpeech({ status: "idle" }),
         speak: (text: string) => {
           spoken.push(text);
           onSpeech({ status: "preparing" });
@@ -251,7 +251,13 @@ describe("CallView", () => {
       await show(before);
       await act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal("Hello"));
       fakeDictation.listen.mockClear();
-      return { show, spoken, finishSpeaking: () => act(async () => onSpeech({ status: "idle" })) };
+      const press = (label: string) =>
+        act(async () => {
+          const buttons = [...container.querySelectorAll("button")];
+          buttons.find((button) => button.textContent === label)!.click();
+        });
+      const finishSpeaking = () => act(async () => onSpeech({ status: "idle" }));
+      return { show, spoken, press, finishSpeaking };
     }
 
     it("reads the steps and then the new answer, never the old one or a half-written one", async () => {
@@ -314,6 +320,23 @@ describe("CallView", () => {
       fakeDictation.hearsSpeech = false;
       await act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal(""));
       expect(call.spoken).toEqual(["New.", "Two.", "Late."]);
+    });
+
+    it("still reads an answer that comes after Interrupt, and nothing from an older page", async () => {
+      const call = await startCall();
+      await call.show(working());
+      await call.press("Interrupt");
+      expect(container.textContent).toContain("Listening…");
+      const older = { ...old, id: "older", blocks: [{ kind: "text", text: "Older." }] };
+      await call.show({ messages: [older, old, answer], run: null });
+      expect(call.spoken).toEqual(["New."]);
+    });
+
+    it("says nothing more after hanging up", async () => {
+      const call = await startCall();
+      await call.show({ messages: [old, answer, { ...answer, id: "second" }], run: null });
+      await call.press("Hang up");
+      expect(call.spoken).toEqual(["New."]);
     });
 
     it("listens again when the bot stops without an answer", async () => {
