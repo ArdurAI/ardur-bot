@@ -25,7 +25,7 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Continue with email" }).click();
 }
 
-/** Sends a message and waits for one more answer. Without a provider key bots have no computer. */
+/** Sends a message and waits for one more answer. Bots have only a stand-in for a computer. */
 async function say(page: Page, text: string) {
   const answers = page.getByRole("main").getByText(ANSWER);
   const before = await answers.count();

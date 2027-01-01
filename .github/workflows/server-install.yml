@@ -4,8 +4,8 @@ name: Server install
 # the bot's own container, every settings page, and new containers for all services as in an update.
 #   images:  install-images.sh with docker-compose.images.yml
 #   compose: "Docker Compose (single machine)" in the guide, docker-compose.yml
-#   production: "Public single-VM deployment" with HTTPS and the nightly backup, without a key for a
-#     computer provider, so its bots have no computer
+#   production: "Public single-VM deployment" with HTTPS and the nightly backup. Its bots have
+#     only the built-in stand-in for a computer provider
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # The images are built here. So this does not show that the published files and images can be
@@ -116,6 +116,8 @@ jobs:
           put ARDURBOT_HOST app.localhost
           for name in BETTER_AUTH_URL WEB_ORIGIN API_URL; do put "$name" https://app.localhost; done
           put SIGNUP_ALLOWLIST owner@example.test
+          # There is no key for a computer provider here. Without one, nobody can make a bot.
+          put SANDBOX_PROVIDER fake
           # The test receives the mail on this machine, with a certificate that the API has to trust.
           machine=$(hostname -I | awk '{ print $1 }')
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail \
@@ -218,6 +220,7 @@ jobs:
         if: failure()
         run: |
           docker ps -a
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
           ${SERVER_COMPOSE:-docker compose -f infra/compose/docker-compose.yml} logs --tail 200 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
