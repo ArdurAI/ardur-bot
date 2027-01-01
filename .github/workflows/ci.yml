@@ -212,7 +212,7 @@ jobs:
   test-web-e2e:
     name: Web e2e (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # green runs take 10 to 16 min; a slow browser download needed 5 more
     continue-on-error: true
     strategy:
       fail-fast: false
