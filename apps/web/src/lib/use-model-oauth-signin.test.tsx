@@ -25,10 +25,11 @@ let node: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 const persistenceChange = vi.fn();
+const signInError = vi.fn();
 function Pairing() {
   const { cancelOAuthAttempt, startSubscriptionSignIn } = useModelOAuthSignIn({
     onFinished: api.refresh,
-    onError: () => undefined,
+    onError: signInError,
     onPersistenceChange: persistenceChange,
   });
   return (
@@ -93,6 +94,26 @@ it("reports OAuth persistence until finish completes", async () => {
   expect(persistenceChange).not.toHaveBeenCalledWith(false);
   await act(async () => finish());
   expect(persistenceChange).toHaveBeenLastCalledWith(false);
+});
+
+it("asks again when the answer to the last step is lost", async () => {
+  vi.useFakeTimers();
+  try {
+    api.waitForModelOAuth.mockResolvedValue(undefined);
+    api.finishOAuth
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(undefined);
+    await act(async () => root.render(<Pairing />));
+    await act(async () => node.querySelector("button")?.click());
+    expect(api.finishOAuth).toHaveBeenCalledOnce();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(api.finishOAuth).toHaveBeenCalledTimes(2);
+    expect(api.refresh).toHaveBeenCalledOnce();
+    expect(signInError).not.toHaveBeenCalled();
+    expect(api.cancelOAuth).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("keeps persistence pending when an older refresh settles during a retry", async () => {
