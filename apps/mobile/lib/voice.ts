@@ -12,7 +12,30 @@ export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
 export const MAX_VOICE_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_VOICE_ERROR_BYTES = 64 * 1024;
 
+/** Only the newest session may speak. Starting another one, or stopping, ends the one before. */
+let speechSession = 0;
+let endSpeech: (() => void) | null = null;
+
+function startSpeechSession(): number {
+  const end = endSpeech;
+  endSpeech = null;
+  speechSession += 1;
+  end?.();
+  return speechSession;
+}
+
+function isCurrentSpeechSession(session: number): boolean {
+  return session === speechSession;
+}
+
+/** Ends what is being read aloud. */
+export function stopSpeaking(): void {
+  startSpeechSession();
+}
+
+/** Resolves true when the text was read, or when something newer or a stop ended it. */
 export async function speakText(text: string, opts: SpeechOptions = {}): Promise<boolean> {
+  const session = startSpeechSession();
   let useDeviceVoice = false;
   try {
     useDeviceVoice = await loadDeviceVoiceEnabled();
@@ -21,42 +44,57 @@ export async function speakText(text: string, opts: SpeechOptions = {}): Promise
     // through hosted voice after the user opted for on-device only.
     useDeviceVoice = true;
   }
-  if (useDeviceVoice) return speakWithDeviceVoice(text);
+  if (!isCurrentSpeechSession(session)) return true;
+  if (useDeviceVoice) return speakWithDeviceVoice(text, session);
+  try {
+    return await speakWithProvider(text, opts, session);
+  } catch (error) {
+    // Nobody waits for this text any more, so its failure is no news.
+    if (!isCurrentSpeechSession(session)) return true;
+    throw error;
+  }
+}
+
+async function speakWithProvider(
+  text: string,
+  opts: SpeechOptions,
+  session: number,
+): Promise<boolean> {
   const requestContext = await captureApiRequestContext();
   const prepared = await rpc<{ ready: boolean; utterances: string[] }>(
     "voice/prepare",
     { text, voiceId: opts.voiceId, botId: opts.botId },
     { requestContext },
   );
+  if (!isCurrentSpeechSession(session)) return true;
   if (!prepared.ready) return false;
   for (const utterance of prepared.utterances) {
-    await playMpeg(await renderUtterance(utterance, opts, requestContext));
+    const clip = await renderUtterance(utterance, opts, requestContext);
+    if (!isCurrentSpeechSession(session)) return true;
+    await playMpeg(clip, (stop) => {
+      if (isCurrentSpeechSession(session)) endSpeech = stop;
+      else stop();
+    });
+    if (!isCurrentSpeechSession(session)) return true;
   }
   return true;
 }
 
-let deviceSpeechSession = 0;
-
-function startDeviceSpeechSession(): number {
-  return ++deviceSpeechSession;
-}
-
-function isCurrentDeviceSpeechSession(session: number): boolean {
-  return session === deviceSpeechSession;
-}
-
-export async function speakWithDeviceVoice(text: string): Promise<boolean> {
+// The session is claimed before the import so a newer call cannot start during
+// that await and then overlap this call's remaining chunks.
+export async function speakWithDeviceVoice(
+  text: string,
+  session = startSpeechSession(),
+): Promise<boolean> {
   const utterances = toUtterances(text);
   if (utterances.length === 0) return false;
-  // Claim the session before importing so a newer call cannot start during
-  // that await and then overlap this call's remaining chunks.
-  const session = startDeviceSpeechSession();
   const Speech = await loadExpoSpeech();
-  if (!isCurrentDeviceSpeechSession(session)) return true;
+  if (!isCurrentSpeechSession(session)) return true;
   await Speech.stop();
-  if (!isCurrentDeviceSpeechSession(session)) return true;
+  if (!isCurrentSpeechSession(session)) return true;
+  endSpeech = () => void Speech.stop();
   for (const utterance of utterances) {
-    if (!isCurrentDeviceSpeechSession(session)) return true;
+    if (!isCurrentSpeechSession(session)) return true;
     await speakOneUtterance(Speech, utterance);
   }
   return true;
@@ -130,16 +168,23 @@ async function renderUtterance(
   }
 }
 
-export async function playMpeg(bytes: Uint8Array): Promise<void> {
+/** `onStart` gets a function that ends the clip early; the clip then counts as played. */
+type OnStart = (stop: () => void) => void;
+
+export async function playMpeg(bytes: Uint8Array, onStart?: OnStart): Promise<void> {
   const AudioCtor = (globalThis as { Audio?: typeof Audio }).Audio;
   if (typeof AudioCtor === "function") {
-    await playWithHtmlAudio(AudioCtor, bytes);
+    await playWithHtmlAudio(AudioCtor, bytes, onStart);
     return;
   }
-  await playWithNativeAudio(bytes);
+  await playWithNativeAudio(bytes, onStart);
 }
 
-async function playWithHtmlAudio(AudioCtor: typeof Audio, bytes: Uint8Array): Promise<void> {
+async function playWithHtmlAudio(
+  AudioCtor: typeof Audio,
+  bytes: Uint8Array,
+  onStart?: OnStart,
+): Promise<void> {
   const blob = new Blob([new Uint8Array(bytes)], { type: "audio/mpeg" });
   const url = URL.createObjectURL(blob);
   try {
@@ -156,6 +201,10 @@ async function playWithHtmlAudio(AudioCtor: typeof Audio, bytes: Uint8Array): Pr
       };
       audio.onended = () => finish();
       audio.onerror = () => finish(new Error(t("Could not play that clip.")));
+      onStart?.(() => {
+        audio.pause();
+        finish();
+      });
       try {
         void audio
           .play()
@@ -171,7 +220,7 @@ async function playWithHtmlAudio(AudioCtor: typeof Audio, bytes: Uint8Array): Pr
   }
 }
 
-async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
+async function playWithNativeAudio(bytes: Uint8Array, onStart?: OnStart): Promise<void> {
   const { createAudioPlayer, setAudioModeAsync } = await import("expo-audio");
   await setAudioModeAsync({
     playsInSilentMode: true,
@@ -215,8 +264,10 @@ async function playWithNativeAudio(bytes: Uint8Array): Promise<void> {
           );
         }
       });
+      // The player is released below, which also ends the sound.
+      onStart?.(() => finish());
       try {
-        player.play();
+        if (!settled) player.play();
       } catch (error) {
         finish(error instanceof Error ? error : new Error(t("Could not play that clip.")));
       }

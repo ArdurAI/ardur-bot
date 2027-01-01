@@ -181,7 +181,7 @@ import {
   ThreadScrollBehavior,
   type ThreadScrollState,
 } from "../lib/thread-scroll";
-import { speakText } from "../lib/voice";
+import { speakText, stopSpeaking } from "../lib/voice";
 
 const ComposerSheet = lazy(() =>
   import("../components/composer-sheet").then((module) => ({ default: module.ComposerSheet })),
@@ -1460,13 +1460,18 @@ function Thread() {
     [router],
   );
 
+  const [spokenId, setSpokenId] = useState<string | null>(null);
   const speak = useCallback(
-    (message: MobileMessage) =>
-      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message).catch(
-        (err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))),
-      ),
+    (message: MobileMessage) => {
+      setSpokenId(message.id);
+      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message)
+        .catch((err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))))
+        .finally(() => setSpokenId((current) => (current === message.id ? null : current)));
+    },
     [botId, snap?.members],
   );
+  // Nothing outside this chat can stop the voice, so it ends with the chat.
+  useEffect(() => stopSpeaking, [botId, groupId]);
 
   function selectComposerAction(option: ComposerMenuOption) {
     setComposerSheet(null);
@@ -1692,7 +1697,11 @@ function Thread() {
           ]
         : []),
       ...(message.role === "bot" && blockText(message)
-        ? [{ name: "speak", text: t("Speak message"), onPress: () => void speak(message) }]
+        ? [
+            message.id === spokenId
+              ? { name: "speak", text: t("Stop reading aloud"), onPress: stopSpeaking }
+              : { name: "speak", text: t("Speak message"), onPress: () => speak(message) },
+          ]
         : []),
       {
         name: "copy",

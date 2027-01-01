@@ -1516,6 +1516,7 @@ export const ZH_MESSAGES: Record<string, string> = {
     "模型、思考、连接、工具和权限均来自 Ardur。",
   "When context is full": "当上下文已满时",
   "Trim older context": "修剪较早的上下文",
+  "Stop reading aloud": "停止朗读",
   "Stop the run": "停止运行",
   "API attempts": "API 尝试次数",
   "Child agents": "子代理",
