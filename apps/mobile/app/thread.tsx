@@ -1441,7 +1441,8 @@ function Thread() {
         messageId: message.id,
         answer,
       });
-      if (isCurrentTarget(targetBotId, targetGroupId)) await refresh();
+      // The answer is sent. A failure reported now would make people answer twice.
+      if (isCurrentTarget(targetBotId, targetGroupId)) await refresh().catch(() => undefined);
     },
     [botId, groupId],
   );
