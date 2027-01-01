@@ -421,3 +421,13 @@ it.each([
   expect(button("Retry")).toBeUndefined();
   expect(button(loaded)).toBeDefined();
 });
+
+it("offers Retry when only the list of voices cannot be loaded", async () => {
+  voices.mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValue([]);
+  await act(async () => root.render(createElement(VoiceSettings)));
+  expect(node.textContent).toContain("Could not load voice settings");
+  await act(async () => button("Retry")!.click());
+  expect(node.textContent).not.toContain("Could not load voice settings");
+  expect(voices).toHaveBeenCalledTimes(2);
+  expect(button("Retry")).toBeUndefined();
+});
