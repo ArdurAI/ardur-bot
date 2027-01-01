@@ -372,6 +372,7 @@ export class LocalModeController {
   /**
    * For the main process's `exit` event, when nothing can be awaited: after a SIGTERM the
    * database library stops Postgres and exits, and the API and worker must not outlive it.
+   * After any other exit the library leaves Postgres running, so it is told to stop here.
    */
   signalServicesNow(): void {
     for (const child of this.children.values()) {
@@ -383,6 +384,9 @@ export class LocalModeController {
         // Already gone.
       }
     }
+    // On Windows this signal would end the database without an orderly stop.
+    if (this.postgres && this.deps.platform !== "win32")
+      postgresProcess(this.postgres)?.kill("SIGINT");
   }
 
   /**

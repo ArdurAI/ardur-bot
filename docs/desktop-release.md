@@ -288,7 +288,8 @@ cleanup. A timeout names the current stage, including a stalled quit. The script
 180 seconds. This is stricter
 than merely surviving 15 seconds. Crash lines in either output stream fail acceptance.
 On a Mac, a promise rejection that nothing handled fails acceptance too. The original stderr is
-retained.
+retained. A line with `SYNCHRONOUS TERMINATION NOTICE` there is normal: the database library prints it at
+every exit, also after the app has stopped the database.
 Normal startup is unchanged; no hosted service or model credentials are needed.
 
 Successful jobs upload hash-bound `install-approved-*` receipts. Before performance gating,

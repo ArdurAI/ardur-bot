@@ -275,4 +275,65 @@ describe("scripts/dev.ts", () => {
       await fs.rm(testRoot, { recursive: true, force: true });
     }
   });
+
+  describe("with its own database", () => {
+    async function embedded(ensureDatabase: () => Promise<void>) {
+      const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "dev-test-stop-"));
+      class FakeEmbeddedPostgres implements EmbeddedPostgresLike {
+        start = async () => undefined;
+        stop = async () => undefined;
+        initialise = async () => undefined;
+      }
+      const child = new MockChildProcess();
+      const spawn = vi.fn(() => child as unknown as ChildProcess);
+      const stopOwnedPostgres = vi.fn(async () => undefined);
+      const run = () =>
+        runDev({
+          env: { ARDURBOT_DEV_POSTGRES: "embedded" },
+          rootDir,
+          spawn,
+          loadPostgres: async () => ({ EmbeddedPostgres: FakeEmbeddedPostgres, pgCtl: "" }),
+          allocatePort: async () => 5437,
+          postgresServesFolder: async () => false,
+          initialisePrivately: async () => undefined,
+          ensureDatabase,
+          stopOwnedPostgres,
+          writePersistedPort: async () => undefined,
+          exitOnChildExit: false,
+        });
+      const clean = () => fs.rm(rootDir, { recursive: true, force: true });
+      return { child, spawn, stopOwnedPostgres, run, clean };
+    }
+
+    it("stops it when the start fails afterwards", async () => {
+      const dev = await embedded(async () => {
+        throw new Error("no database");
+      });
+      try {
+        await expect(dev.run()).rejects.toThrow("no database");
+        expect(dev.stopOwnedPostgres).toHaveBeenCalledOnce();
+        expect(dev.spawn).not.toHaveBeenCalled();
+      } finally {
+        await dev.clean();
+      }
+    });
+
+    it("stops it when the terminal window closes", async () => {
+      const dev = await embedded(async () => undefined);
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+      try {
+        await dev.run();
+        const closed = process.listeners("SIGHUP").at(-1) as () => void;
+        closed();
+        dev.child.emit("exit", 0);
+        await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+        expect(dev.child.killed).toBe(true);
+        expect(dev.stopOwnedPostgres).toHaveBeenCalledOnce();
+        expect(process.listeners("SIGHUP")).not.toContain(closed);
+      } finally {
+        exit.mockRestore();
+        await dev.clean();
+      }
+    });
+  });
 });

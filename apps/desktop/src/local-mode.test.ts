@@ -1720,6 +1720,25 @@ describe("stopping", () => {
     ]);
   });
 
+  it("tells its own database to stop when the app exits without a normal quit", async () => {
+    const root = await userData();
+    const database = Object.assign(new EventEmitter(), {
+      exitCode: null,
+      signalCode: null,
+      kill: vi.fn(() => true),
+    });
+    const controller = new LocalModeController(
+      harness(root, {
+        allocatePort: async () => 23456,
+        portAvailable: async () => true,
+        postgresFactory: () => Object.assign(runningPostgres(), { process: database }),
+      }),
+    );
+    await controller.start();
+    controller.signalServicesNow();
+    expect(database.kill).toHaveBeenCalledExactlyOnceWith("SIGINT");
+  });
+
   it("reports the stack idle once it has stopped", async () => {
     const root = await userData();
     const phases: string[] = [];
