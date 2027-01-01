@@ -1721,6 +1721,11 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
       bots: [],
     },
   ]);
+  vi.spyOn(DockerSandboxProvider.prototype, "engineInfo").mockResolvedValue({
+    name: "docker",
+    rootless: false,
+    capacity: unknownCapacity(),
+  });
   const onLinux = await list(provider("e2b"), "linux");
   expect(onLinux.hostLabel).toBe("This computer");
   expect(rows(onLinux).map(({ id, builtin, name }) => ({ id, builtin, name }))).toEqual([
@@ -1733,7 +1738,7 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   );
 });
 
-it("leaves out the Docker row where bots run on the host and no supervisor answers", async () => {
+it("leaves out the Docker row where bots run elsewhere and no supervisor answers", async () => {
   vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
   const engine = vi.spyOn(DockerSandboxProvider.prototype, "engineInfo");
   engine.mockRejectedValue(new TypeError("fetch failed"));
@@ -1746,11 +1751,13 @@ it("leaves out the Docker row where bots run on the host and no supervisor answe
     rows(await catalog(kind).list(runContext)).map(({ id }) => id);
   expect(await ids("desktop")).toEqual(["host"]);
   expect(await ids("docker")).toEqual(["host", "default"]);
+  expect(await ids("e2b")).toEqual(["host", "default"]);
   // Test on "This computer" does not fail because of an engine that is not there.
   await expect(catalog("desktop").testDefault(runContext)).resolves.toBeUndefined();
   await expect(catalog("docker").testDefault(runContext)).rejects.toThrow("fetch failed");
   engine.mockResolvedValue({ name: "docker", rootless: false, capacity: unknownCapacity() });
   expect(await ids("desktop")).toEqual(["host", "default"]);
+  expect(await ids("e2b")).toEqual(["host", "default", "docker"]);
   // A supervisor that reports a stopped engine is there, and Test gives its reason.
   const stopped = new ComputerEngineUnavailableError({
     error: "engine-unavailable",
@@ -1760,6 +1767,21 @@ it("leaves out the Docker row where bots run on the host and no supervisor answe
   engine.mockRejectedValue(stopped);
   expect(await ids("desktop")).toEqual(["host", "default"]);
   await expect(catalog("desktop").testDefault(runContext)).rejects.toBe(stopped);
+});
+
+it("starts and lists computers on a public server that has no supervisor token", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("VITEST", "");
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("SANDBOX_SUPERVISOR_TOKEN", "");
+  expect(() => new DockerSandboxProvider("http://127.0.0.1:7091")).toThrow(
+    /SANDBOX_SUPERVISOR_TOKEN/,
+  );
+  const prisma = listingPrisma([]);
+  const fallback = createRunSandbox("none", { prisma, secrets: { load: () => "" } });
+  const catalog = new FleetCatalog(prisma, { load: () => "" }, {}, fallback);
+  const fleet = await catalog.list(runContext);
+  expect(rows(fleet).map(({ id }) => id)).toEqual(["host", "default"]);
 });
 
 it("clarifies old generated engine names without changing owner names", () => {
