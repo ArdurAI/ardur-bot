@@ -763,6 +763,72 @@ For the production deployment, run the commands in the repository root with `nam
 
 ## Upgrade
 
+Update when no bot is busy: work that is running is interrupted. Make a [backup](#backup) first,
+because the new version changes the database at its first start. Keep the `ENCRYPTION_KEY` in `.env`:
+with another one, saved keys and sign-ins have to be entered again.
+
+Bots can get a new computer with the update. Their files stay. Programs that a bot installed outside
+its home folder are gone.
+
+An older version does not work with a database that a newer one has changed. To go back,
+[remove the installation](#remove-an-installation) and [restore](#restore) the backup with the version
+that was running before. What happened after the backup is lost. If you run from a checkout, note that
+version before the update: `git rev-parse HEAD` prints it.
+
+Images of the old version stay on the disk until you remove them with `docker image rm`.
+
+### Upgrade published images
+
+Run this in the folder with `.env`:
+
+1. Set `ARDURBOT_IMAGE_TAG` in `.env` to the tag of the new release with its `v`, for example `v1.2.3`,
+   and leave `ARDURBOT_COMPUTER_IMAGE_REF` empty. With `edge`, leave the tag as it is. If you set
+   `ARDURBOT_COMPUTER_IMAGE`, for example to a mirror, change it to the new version too.
+2. Run the install script again:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/ardurai/ardur-bot/main/infra/compose/install-images.sh &&
+bash install-images.sh
+```
+
+The script keeps your `.env`. It downloads the new `docker-compose.images.yml`, so changes you made in
+that file are lost. Then it pulls the images and starts the new version in place of the old one. The
+bots' computers get their new image at the next message, which can take some minutes. The backup has
+the old `.env` and the old `docker-compose.images.yml`: use both to go back.
+
+### Upgrade Docker Compose on a single machine
+
+Get the new version first, because its backup script also works where an older one did not:
+
+```bash
+git pull &&
+./scripts/backup.sh &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
+```
+
+If you checked out a release tag, use `git fetch --tags && git checkout <new tag>` in place of
+`git pull`.
+
+To go back, run this in the checkout. **It deletes everything that came after the backup.** It also
+removes the bots' computers of other Ardur installations on this machine; they get new ones with their
+files on the next message.
+
+```bash
+test -s backups/<stamp>/ardurbot.sql &&
+git checkout <old version> &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml build &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop &&
+docker ps -aq --filter label=ardurbot.managed=true | xargs -r docker rm -f &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml down -v &&
+sudo rm -rf data &&
+./scripts/restore.sh backups/<stamp>
+```
+
+If the last line stops with a database error, run that line again: an old version can start to restore
+before the new database is ready. Before the next update, go back to your branch with `git checkout`.
+
+### Upgrade a public single-VM deployment
+
 A Compose deployment on a published release tag upgrades by moving that tag:
 
 ```bash
@@ -782,8 +848,9 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env -f infra/compose/do
 
 `up --wait` does not report success until the new API is healthy and the worker and web containers
 are running. The API's start command runs `prisma migrate deploy` before it serves, so migration
-failure keeps health red. A failed CLI recreate does not auto-roll back; recover with the previous
-`ARDURBOT_IMAGE_TAG` (or rebuild `local`) and `up -d --wait --pull never`.
+failure keeps health red. A failed CLI recreate does not auto-roll back. If it failed before the
+database was changed, recover with the previous `ARDURBOT_IMAGE_TAG` (or rebuild `local`) and
+`up -d --wait --pull never`; otherwise go back as described [above](#upgrade).
 
 The updater sidecar has its own image and tag so an update never recreates the process performing
 it. Move it deliberately by setting `ARDURBOT_UPDATER_IMAGE_TAG` to the full `sha-<commit>` tag, then

@@ -7,9 +7,11 @@ name: Server install
 #   production: "Public single-VM deployment" with HTTPS and the nightly backup. Its bots have
 #     only the built-in stand-in for a computer provider
 #   source:  "Run from source" in the README, pnpm dev
+#   update:  the last published release, updated to this version after it was used
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # "source" is only stopped and started again.
+# "update" ends after the update. At the end "compose" is opened by a name of the home network over plain http.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded.
 on:
@@ -55,6 +57,10 @@ env:
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
   MAIL_PORT: '18465'
+  # The newest release with published images. Change both after each release: the app tags after
+  # 0.1.0-alpha.2 start with a "v", the computer tags do not.
+  LAST_RELEASE: 0.1.0-alpha.2
+  LAST_RELEASE_TAG: 0.1.0-alpha.2
 
 jobs:
   install:
@@ -64,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        install: [images, compose, production]
+        install: [images, compose, production, update]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -143,6 +149,38 @@ jobs:
             echo "SERVER_URL=https://app.localhost"
             echo "MODEL_HOST=$machine"
           } >> "$GITHUB_ENV"
+      - name: Install the last release and prepare its update
+        if: matrix.install == 'update'
+        run: |
+          set -euo pipefail
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -f infra/compose/Dockerfile -t ardurbot-install/app:test .
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -t ardurbot-install/computer:test infra/sandboxes/computer
+          server="$RUNNER_TEMP/server"
+          mkdir "$server"
+          cat > "$RUNNER_TEMP/update.sh" <<EOF
+          set -euo pipefail
+          cp "$PWD/infra/compose/docker-compose.images.yml" "$PWD/infra/compose/install-images.sh" \
+            "$PWD/infra/compose/.env.images.example" "$server/"
+          cd "$server"
+          sed -i -e 's|^ARDURBOT_IMAGE=.*|ARDURBOT_IMAGE=ardurbot-install/app|' \
+            -e 's|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=test|' \
+            -e 's|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=ardurbot-install/computer:test|' .env
+          bash install-images.sh --offline
+          EOF
+          cd "$server"
+          ARDURBOT_DOWNLOAD_BASE="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$LAST_RELEASE/infra/compose"
+          export ARDURBOT_DOWNLOAD_BASE
+          curl -fsSLO "$ARDURBOT_DOWNLOAD_BASE/install-images.sh"
+          bash install-images.sh --prepare-only
+          computer="ghcr.io/ardurai/ardur-bot/computer:$LAST_RELEASE"
+          sed -i -e "s|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=$LAST_RELEASE_TAG|" \
+            -e "s|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=$computer|" .env
+          docker pull "$computer"
+          bash install-images.sh --local
+          compose="docker compose --env-file $server/.env -f $server/docker-compose.images.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
       - name: Wait for the server
         if: matrix.install != 'production'
         run: |
@@ -190,8 +228,14 @@ jobs:
         run: |
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/restored public-server --grep "restored public server"
+      - name: Use the last release, update it and use it again
+        if: matrix.install == 'update'
+        run: |
+          export UPDATE="bash $RUNNER_TEMP/update.sh"
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            server-update
       - name: Use the server
-        if: matrix.install != 'production'
+        if: matrix.install == 'images' || matrix.install == 'compose'
         env:
           INSTALL: ${{ matrix.install }}
         run: |
@@ -216,10 +260,28 @@ jobs:
           sudo rm -rf data
           ./scripts/restore.sh backups/*
       - name: Use the restored server
-        if: matrix.install != 'production'
+        if: matrix.install == 'images' || matrix.install == 'compose'
         run: |
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/restored server-restored
+      - name: Use the server at a name of the home network, without https
+        if: matrix.install == 'compose'
+        env:
+          HOME_URL: http://server.home.arpa:5173
+          INSTALL: compose
+        run: |
+          set -euo pipefail
+          echo "127.0.0.1 server.home.arpa" | sudo tee -a /etc/hosts > /dev/null
+          for name in BETTER_AUTH_URL WEB_ORIGIN API_URL; do
+            sed -i "/^$name=/d" .env
+            echo "$name=$HOME_URL" >> .env
+          done
+          $SERVER_COMPOSE up -d --pull never
+          for address in http://127.0.0.1:3100/health "$HOME_URL/"; do
+            curl -fsS --retry 60 --retry-delay 3 --retry-all-errors -o /dev/null "$address"
+          done
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/plain-http plain-http
       - name: Show the server's logs
         if: failure()
         run: |
