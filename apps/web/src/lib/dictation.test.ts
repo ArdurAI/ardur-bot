@@ -630,6 +630,44 @@ describe("Dictation web speech", () => {
     expect(instances).toHaveLength(1);
   });
 
+  it("waits for the end of the sentence when the recorder takes over in a call", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ text: "water" }));
+    stubRecorderFallback(fetchMock);
+    const instances = stubWebSpeech();
+    const sound = { level: 255 };
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        createMediaStreamSource = () => ({ connect() {} });
+        createAnalyser = () => ({
+          getByteTimeDomainData: (data: Uint8Array) => data.fill(sound.level),
+        });
+        close = async () => undefined;
+      },
+    );
+    const start = async () => {
+      const onFinal = vi.fn();
+      const dictation = new Dictation();
+      await dictation.listen({ mode: "endpoint", transcribe: true, endpointMs: 40, onFinal });
+      instances.at(-1)?.onresult?.({ results: [[{ transcript: "boil" }]] });
+      instances.at(-1)?.onerror?.({ error: "network" });
+      return onFinal;
+    };
+
+    const speaking = await start();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(speaking).not.toHaveBeenCalled();
+    sound.level = 128;
+    await vi.waitFor(() => expect(speaking).toHaveBeenCalledWith("boil water"));
+
+    // Nothing more was said. Silence is not sent to the provider.
+    fetchMock.mockClear();
+    const silent = await start();
+    await vi.waitFor(() => expect(silent).toHaveBeenCalledWith("boil"));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("says what is missing when there is no voice provider either", async () => {
     vi.stubGlobal("navigator", { language: "en-US" });
     const instances = stubWebSpeech();

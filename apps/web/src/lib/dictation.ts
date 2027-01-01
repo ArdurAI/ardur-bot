@@ -200,6 +200,8 @@ export class Dictation {
         rec.onresult = null;
         rec.onerror = null;
         rec.onend = null;
+        // From here the recorder notices when the person stops speaking.
+        clearTimeout(this.silenceTimer);
         void record();
         return;
       }
@@ -273,6 +275,10 @@ export class Dictation {
       if (this.token !== mine) return;
       this.stopVad();
       if (mode === "endpoint" && !this.soundHeard) {
+        if (this.snapshot.transcript) {
+          this.finish(this.snapshot.transcript, mine);
+          return;
+        }
         // The microphone went away by itself. Listening again at once could repeat without end.
         this.media = null;
         this.set({ ...IDLE, error: microphoneMessage(undefined) });
@@ -318,7 +324,8 @@ export class Dictation {
           silentFor = 0;
           return;
         }
-        if (!this.soundHeard) return;
+        // Words that the browser understood before it failed also wait for the end of the sentence.
+        if (!this.soundHeard && !this.snapshot.transcript) return;
         silentFor += ENDPOINT_TICK_MS;
         if (silentFor < endpointMs) return;
         this.stopVad();
