@@ -4,7 +4,7 @@
 # operator's schedule: `docker compose pull updater && docker compose up -d updater`.
 # #199: CI supplies a public mirror prefix; local builds keep Docker Hub defaults.
 ARG DOCKERHUB_LIBRARY_PREFIX=
-FROM ${DOCKERHUB_LIBRARY_PREFIX}docker:27-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c AS dockercli
+FROM ${DOCKERHUB_LIBRARY_PREFIX}docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS dockercli
 
 FROM ${DOCKERHUB_LIBRARY_PREFIX}node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
