@@ -481,6 +481,8 @@ request numbers are in brackets.
 - When a database change of an update fails, a server keeps nothing of it, and the version from before
   starts again. Before, the first part stayed in the database and no version started (#745). An
   existing install needs the new Compose file for this.
+- The page with the **Update** button asks for a backup first. Changes to the database cannot be taken
+  back without one (#748).
 - While a server with the **Update** button starts a new version for more than three minutes, the page
   says what happens and keeps asking. Before, it said that the server did not come back (#742).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers

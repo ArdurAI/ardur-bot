@@ -343,9 +343,17 @@ function CheckSummary({ check }: { check: ServerUpdateCheck }) {
   }
   if (check.status === "available") {
     return (
-      <p className="text-[12.5px] text-foreground/75">
-        <Trans>Update available</Trans>
-      </p>
+      <>
+        <p className="text-[12.5px] text-foreground/75">
+          <Trans>Update available</Trans>
+        </p>
+        <p className="text-[12.5px] text-muted-foreground">
+          <Trans>
+            Make a backup before you update. Without one, changes to the database cannot be taken
+            back.
+          </Trans>
+        </p>
+      </>
     );
   }
   if (check.status === "dirty") {
