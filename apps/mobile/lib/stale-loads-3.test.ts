@@ -188,6 +188,20 @@ it("accepts a slow sign-in check while the next one is still in flight", async (
   expect(node.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("keeps the sign-in when a status check is lost, and ends it when the server refuses", async () => {
+  const login = await startConnect();
+  await act(async () => login.resolve({ loginId: "current" }));
+  rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await tick(1_000);
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(rpc).not.toHaveBeenCalledWith("runtimes/cancelConnect", { loginId: "current" });
+  rpc.mockRejectedValueOnce(Object.assign(new Error("Sign-in expired."), { code: "NOT_FOUND" }));
+  await tick(1_000);
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
+    "Sign-in expired. Connect Codex again.",
+  );
+});
+
 it("does not expire a sign-in when an older status check fails after a newer one", async () => {
   const login = await startConnect();
   await act(async () => login.resolve({ loginId: "current" }));
