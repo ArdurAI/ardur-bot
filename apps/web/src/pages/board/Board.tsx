@@ -36,6 +36,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { LoadingState } from "../../components/ai/primitives";
 import { errorMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
+import { BeadsHelp } from "./BeadsHelp";
 import { BoardColumns } from "./BoardColumns";
 import { FiledBy } from "./FiledBy";
 import { DependencyGraph } from "./Graph";
@@ -460,20 +461,7 @@ export function Board({
       {problem ? (
         <div role="alert" className="space-y-2">
           <p>{problem.message}</p>
-          {problem.code === "not_installed" ? (
-            <>
-              <a
-                href="https://github.com/gastownhall/beads#installation"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                <Trans>Install Beads</Trans>
-              </a>
-              <pre className="rounded-lg bg-muted p-2">brew install beads</pre>
-              <pre className="rounded-lg bg-muted p-2">npm install -g @beads/bd</pre>
-            </>
-          ) : null}
+          <BeadsHelp problem={problem} />
           <Button variant="outline" onClick={() => void act(loadWorkspaces)}>
             <Trans>Retry</Trans>
           </Button>

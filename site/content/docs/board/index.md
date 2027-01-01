@@ -114,12 +114,16 @@ The tested embedded workspace works without a separate `dolt` executable on
 PATH. Discovery reports whether it is installed, and command failures identify
 a missing Dolt executable if the installed Beads build requires one. Server-mode,
 redirected, symlinked and escaping databases are outside this implementation's
-scope. The supported version gate is 1.2.x.
+scope. The Board needs Beads 1.2.2 or a later 1.2 version. Versions 1.2.0 and 1.2.1 were
+withdrawn by their authors. From 1.3 on, Beads keeps a board in another format, and 1.2.2 cannot
+open such a board.
 
 When `bd` is missing, the page shows `Beads is not installed on this computer`
-and links to the [official installation instructions](https://github.com/gastownhall/beads/blob/v1.2.2/README.md#installation),
-including `brew install beads` and `npm install -g @beads/bd`. Installation is a
-human action.
+with the command `npm install -g @beads/bd@1.2.2` and a link to the
+[downloads of that version](https://github.com/gastownhall/beads/releases/tag/v1.2.2).
+`brew install beads` installs a newer version. With another version the page says which one the
+Board needs. If no other project uses that version, remove it first, with `brew uninstall beads`
+or `npm uninstall -g @beads/bd`. Installation is a human action.
 
 ## Board and bot behavior
 

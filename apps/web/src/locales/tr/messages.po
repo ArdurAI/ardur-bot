@@ -5304,8 +5304,7 @@ msgstr ""
 msgid "Install {name}"
 msgstr ""
 
-#: src/pages/board/Board.tsx
-#: src/pages/board/BoardsSettings.tsx
+#: src/pages/board/BeadsHelp.tsx
 msgid "Install Beads"
 msgstr ""
 
@@ -9698,6 +9697,10 @@ msgstr ""
 #: src/components/integrations/DirectMcpSearch.tsx
 #: src/lib/mcp-sign-in.ts
 msgid "That token was not accepted. Check it and try again."
+msgstr ""
+
+#: src/pages/board/BeadsHelp.tsx
+msgid "The Board needs Beads {BEADS_VERSION}. Replace your version only if no other project uses it: their boards may not open with {BEADS_VERSION}."
 msgstr ""
 
 #: src/pages/workspace/terminal-controller.ts

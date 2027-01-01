@@ -26,6 +26,7 @@ import {
   View,
 } from "react-native";
 import { rpc } from "../lib/api";
+import { boardProblemText } from "../lib/board";
 import { hasPairedDevice } from "../lib/dispatch";
 import { useI18n } from "../lib/i18n";
 import {
@@ -418,8 +419,8 @@ export default function BoardsSettings() {
           })()}
           <Text style={[styles.heading, foreground]}>{t("Beads")}</Text>
           <Text style={foreground}>
-            {problem?.code === "not_installed"
-              ? t("Beads is not installed on this computer")
+            {problem?.code === "not_installed" || problem?.code === "unsupported_version"
+              ? boardProblemText(problem, t)
               : problem
                 ? t("Not connected")
                 : t("Connected")}

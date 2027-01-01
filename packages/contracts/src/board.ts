@@ -5,6 +5,11 @@ import { BoardLabelSchema } from "./board-label.js";
 
 export { BoardItemIdSchema } from "./board-id.js";
 
+/**
+ * The version of Beads that the Board is tested with. Newer ones keep their boards in another
+ * format, which this one cannot open.
+ */
+export const BEADS_VERSION = "1.2.2";
 export const BOARD_TYPES = [
   "task",
   "bug",

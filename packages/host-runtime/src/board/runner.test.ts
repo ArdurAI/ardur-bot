@@ -154,7 +154,8 @@ it.each([
 });
 it("returns structured missing-binary, unsupported-version, timeout and external-lock problems", async () => {
   expect(supportedBeadsVersion("bd version 1.2.2")).toBe("1.2.2");
-  for (const version of ["0.59.0", "1.1.9", "2.0.0", "unknown"])
+  expect(supportedBeadsVersion("bd version 1.2.10")).toBe("1.2.10");
+  for (const version of ["0.59.0", "1.1.9", "1.2.1", "1.5.1", "2.0.0", "unknown"])
     expect(() => supportedBeadsVersion(version)).toThrow("not supported yet");
   const missing = await fixture({ PATH: "" });
   await expect(missing.command(["ready"])).rejects.toMatchObject({
@@ -338,6 +339,24 @@ it.each([
     "bare error line",
     "Error:\ndatabase not found: board",
     "Beads reported: database not found: board.",
+  ],
+  [
+    "JSON",
+    `Warning: no repository\n${JSON.stringify({ error: "no such board", hint: "Look" }, null, 2)}\n`,
+    "Beads reported: no such board.",
+  ],
+  [
+    "newer board",
+    JSON.stringify(
+      {
+        error:
+          "schema version mismatch: database is at v75, binary knows up to v53 (22 migrations ahead)",
+        schema_version: 1,
+      },
+      null,
+      2,
+    ),
+    "This board was used with a newer version of Beads. The Board cannot open it.",
   ],
 ])("reports the Beads error from %s stderr", async (_shape, stderr, message) => {
   expect(await failedInit(stderr)).toMatchObject({
