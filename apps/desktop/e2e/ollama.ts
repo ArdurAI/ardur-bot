@@ -6,7 +6,7 @@ import { startStandInModel } from "../../web/e2e/stand-in-model";
 import { OLLAMA_MODEL } from "../../web/e2e/stand-in-ollama";
 
 /** A first start with Ollama: connect it, pull a model, and chat. Then Ollama stops for a while. */
-export async function useOllama(page: Page, email: string, picture: (name: string) => string) {
+export async function chatWithOllama(page: Page, email: string, picture: (name: string) => string) {
   let ollama = await startStandInModel();
   const { port } = ollama;
   try {

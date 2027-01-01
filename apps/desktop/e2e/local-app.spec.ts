@@ -11,7 +11,7 @@ import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
 import { useBoard } from "./board";
 import { useFirstDays } from "./first-days";
-import { useOllama } from "./ollama";
+import { chatWithOllama } from "./ollama";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
@@ -236,7 +236,7 @@ test("files, search, a refused key and a routine work with a real bot", async ()
 test("a person starts with Ollama, pulls a model and chats", async () => {
   test.setTimeout(300_000);
   const page = await openSignUp(await launch());
-  await useOllama(page, PERSON, (name) => path.join(SCREENS, `28-local-app-ollama-${name}.png`));
+  await chatWithOllama(page, PERSON, (name) => path.join(SCREENS, `28-local-app-ollama-${name}.png`));
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
