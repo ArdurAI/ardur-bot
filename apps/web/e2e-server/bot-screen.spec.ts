@@ -25,6 +25,8 @@ test("bot screen", async ({ page }, testInfo) => {
   page.on("response", (answer) => {
     if (answer.status() >= 400) console.log("HTTP", answer.status(), answer.url().slice(0, 160));
   });
+  page.setDefaultTimeout(30_000);
+  page.on("requestfailed", (r) => console.log("LOST", r.method(), r.url().slice(0, 120), r.failure()?.errorText));
   try {
     await page.goto("/sign-up");
     await firstStart(page, "owner@example.test", `http://${MODEL_HOST}:${model.port}/v1`);
