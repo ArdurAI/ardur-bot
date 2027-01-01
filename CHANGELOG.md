@@ -348,9 +348,14 @@ request numbers are in brackets.
 - The libraries for live connections, YAML files and file search have their latest security fixes (#661).
 - With an extension that has a number as a setting, that number was blanked out in every answer. Now only
   private settings are hidden. Extensions that are installed already keep all settings private; change it
-  under Settings, MCP, Credential fields (#662).
-- After installing an extension or a plugin with a tool server, the app shows its tools right away. Before,
-  no bot could use them until somebody opened Review tools on the MCP page (#664).
+  under Settings, MCP, Credential fields (#662, #667).
+- After installing an extension or a plugin with a tool server, or after adding a tool server by hand, the
+  app shows its tools right away. Before, no bot could use them until somebody opened Review tools on the
+  MCP page (#664, #666).
+- When a tool server is a local program that is not allowed to run, the app says so and where to allow it.
+  Before, it asked to check the configuration, which did not help (#668).
+- Settings ask before they remove an extension, a plugin, a marketplace or a skill. Before, one press was
+  enough (#669).
 - When the password store of the computer is locked, the desktop app says to unlock it and to reopen the
   app, because trying again did not help (#665).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
