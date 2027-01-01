@@ -7,7 +7,7 @@ import type {
   TraceOutcome,
   TracePoint,
 } from "@ardurbot/contracts";
-import { chiefActivityKey } from "@ardurbot/core";
+import { chiefActivityKey, newClientNonce } from "@ardurbot/core";
 
 interface PendingPaint {
   traceId: string;
@@ -42,7 +42,7 @@ function state() {
     trace.capacity > 8192
   )
     return;
-  trace.processId ??= crypto.randomUUID();
+  trace.processId ??= newClientNonce();
   trace.points ??= [];
   trace.seen ??= new Set();
   trace.text ??= new Map();

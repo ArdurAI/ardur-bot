@@ -1,3 +1,4 @@
+import { newClientNonce } from "@ardurbot/core";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -27,7 +28,7 @@ function MemorySettingsContent(props: SettingsPageProps & { spaceId: string | nu
     setBusy(true);
     try {
       return await rpc.memory.propose(
-        { intent, text, requestId: crypto.randomUUID() },
+        { intent, text, requestId: newClientNonce() },
         { context: { spaceId } },
       );
     } finally {

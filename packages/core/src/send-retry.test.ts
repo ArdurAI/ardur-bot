@@ -1,7 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { forgetChangedSend, sendAttempt } from "./send-retry.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetChangedSend, newClientNonce, sendAttempt } from "./send-retry.js";
 
 const routine = { kind: "routine", id: "tea" };
+
+describe("a new ID", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is random on a page opened over plain http", () => {
+    const { crypto } = globalThis;
+    vi.stubGlobal("crypto", {
+      getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes),
+    });
+    const ids = Array.from({ length: 100 }, newClientNonce);
+    expect(ids.every((id) => /^[0-9a-f]{32}$/.test(id))).toBe(true);
+    // A server's short name takes only the first eight characters.
+    expect(new Set(ids.map((id) => id.slice(0, 8))).size).toBe(100);
+  });
+  it("exists without any web crypto", () => {
+    vi.stubGlobal("crypto", undefined);
+    expect(newClientNonce()).toMatch(/^m-[a-z0-9]+-[a-z0-9]+$/);
+  });
+});
 
 describe("sending a message again", () => {
   it("keeps the ID of an unchanged message and gives every other message a new one", () => {

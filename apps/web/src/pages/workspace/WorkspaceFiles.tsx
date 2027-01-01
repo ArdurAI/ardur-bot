@@ -4,6 +4,7 @@ import {
   COMPUTER_CHANGED_MESSAGE,
   WorkspaceReadCancelled,
   WorkspaceReads,
+  newClientNonce,
   workspaceBindingKey,
 } from "@ardurbot/core";
 import { Button } from "@ardurbot/ui-web";
@@ -566,7 +567,7 @@ export function WorkspaceFiles({
                 selection: ask.selection.text,
                 instruction,
               }),
-              clientNonce: crypto.randomUUID(),
+              clientNonce: newClientNonce(),
             });
           }}
         />
