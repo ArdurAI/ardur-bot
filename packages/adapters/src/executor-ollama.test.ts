@@ -182,6 +182,16 @@ describe("Ollama run pins", () => {
       http.fetch.mock.calls.every(([url]) => new URL(String(url)).hostname === "127.0.0.1"),
     ).toBe(true);
   });
+  it("offers another try when the server is away", async () => {
+    const f = fixture();
+    const refused = Object.assign(new Error("connect failed"), { code: "ECONNREFUSED" });
+    http.fetch.mockRejectedValue(new TypeError("fetch failed", { cause: refused }));
+    expect(await resolveRunModelPin(f.input)).toMatchObject({
+      kind: "problem",
+      reason: "Ollama is not running. Start it and try again.",
+      actions: ["retry", "change-pin"],
+    });
+  });
   it("preserves not-applicable effort as null", async () => {
     const f = fixture(false);
     expect(await resolveRunModelPin(f.input)).toMatchObject({

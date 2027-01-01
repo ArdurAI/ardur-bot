@@ -306,10 +306,9 @@ installed models. **Save** stores a keyless connection. Choose an installed mode
 the space default, or select it under **Local** in a bot's model settings to pin that bot.
 No Ardur environment variables or hand-entered model list are required.
 
-Source deployments default to `http://127.0.0.1:11434`. Packaged **This computer** deployments
-use `http://host.docker.internal:11434`, because the API and worker run in containers. The
-published Compose file sets the generic deployment kind. That file and the source file
-`infra/compose/docker-compose.yml` add
+The desktop app and a source checkout without containers suggest `http://127.0.0.1:11434`. The
+published Compose file and the source file `infra/compose/docker-compose.yml` suggest
+`http://host.docker.internal:11434`, because the API and worker run in containers. Both files add
 `extra_hosts: ["host.docker.internal:host-gateway"]` to both services. Docker Desktop resolves
 that host name on macOS and Windows; Docker Engine uses the gateway mapping on Linux. On Linux,
 Ollama must listen on an interface reachable from the container gateway, with access restricted

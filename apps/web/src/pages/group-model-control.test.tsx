@@ -823,7 +823,7 @@ describe("group model control", () => {
         ),
       );
       expect(container.querySelector('[role="status"]')?.textContent).toBe(
-        "Ardur · Ollama · Local model · not applicable",
+        "Ardur · Ollama · Local model",
       );
       expect(container.querySelector("details")).toBeNull();
     },

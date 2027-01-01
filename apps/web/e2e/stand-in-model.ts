@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { standInOllama } from "./stand-in-ollama";
 
 type Message = { role: string; content?: unknown };
 type Tool = { function: { name: string; parameters?: { properties?: Record<string, unknown> } } };
@@ -44,7 +45,13 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
  */
 export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
   const keys = { refused: false };
+  const ollama = standInOllama();
   const server = createServer(async (request, response) => {
+    const path = request.url ?? "";
+    if (request.method === "GET" && path.startsWith("/api/")) {
+      ollama.answer(path, {}, response);
+      return;
+    }
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ object: "list", data: [{ id: STAND_IN_MODEL }] }));
@@ -53,6 +60,10 @@ export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Body;
+    if (path.startsWith("/api/")) {
+      ollama.answer(path, body as { model?: string }, response);
+      return;
+    }
     if (keys.refused) {
       const error = { message: "Incorrect API key provided", code: "invalid_api_key" };
       response.writeHead(401, { "content-type": "application/json" });
@@ -89,6 +100,7 @@ export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
     url: `http://127.0.0.1:${port}/v1`,
     /** Set "refused" to answer like a provider that no longer accepts the key. */
     keys,
+    ollama,
     close() {
       server.closeAllConnections();
       server.close();

@@ -1394,7 +1394,7 @@ describe("Ollama pin visibility", () => {
       ),
     ).toMatchObject({ unavailable: true });
   });
-  it("labels null effort as not applicable for non-thinking Ollama models", () => {
+  it("leaves the effort out for Ollama models that do not think", () => {
     const settings = {
       me: { defaultProvider: "ollama", defaultModel: "llama3.2:1b" },
       catalog: [
@@ -1430,7 +1430,7 @@ describe("Ollama pin visibility", () => {
         },
         settings,
       ),
-    ).toMatchObject({ unavailable: false, effortLabel: "not applicable" });
+    ).toMatchObject({ unavailable: false, effortLabel: "" });
   });
 });
 

@@ -45,6 +45,14 @@ it("lets packaged API and worker reach host model servers on every Docker platfo
   }
 });
 
+it("suggests an Ollama address that a container built from the source can reach", () => {
+  const { services } = parse(
+    readFileSync(path.resolve(repoRoot, "infra/compose/docker-compose.yml"), "utf8"),
+  ) as typeof compose;
+  expect(services.api?.extra_hosts).toContain("host.docker.internal:host-gateway");
+  expect(services.api?.environment?.ARDURBOT_DEPLOYMENT_KIND).toBe("packaged");
+});
+
 it.each([
   "docker-compose.yml",
   "docker-compose.images.yml",

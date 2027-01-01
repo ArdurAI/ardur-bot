@@ -11,6 +11,7 @@ import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
 import { useBoard } from "./board";
 import { useFirstDays } from "./first-days";
+import { chatWithOllama } from "./ollama";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
@@ -193,8 +194,8 @@ async function undoReset() {
   }
 }
 
-/** Waits for the first setup, creates the account, connects the model and opens the first bot. */
-async function setUp(running: ElectronApplication) {
+/** Waits for the first setup and opens the page for the first account. */
+async function openSignUp(running: ElectronApplication) {
   const setup = await running.firstWindow();
   const ready = setup.locator("#stack-phase");
   await expect(ready).toHaveText("Ardur is ready.", { timeout: 330_000 });
@@ -202,6 +203,12 @@ async function setUp(running: ElectronApplication) {
   const page = await readyWindow(running);
 
   await page.goto(new URL("/sign-up", page.url()).href);
+  return page;
+}
+
+/** Creates the account, connects the model and opens the first bot. */
+async function setUp(running: ElectronApplication) {
+  const page = await openSignUp(running);
   await firstStart(page, PERSON, model.url);
   return page;
 }
@@ -224,6 +231,14 @@ test("files, search, a refused key and a routine work with a real bot", async ()
   const page = await setUp(await launch());
   const picture = (name: string) => path.join(SCREENS, `27-local-app-${name}.png`);
   await useFirstDays(page, { folder: userData, model, picture });
+});
+
+test("a person starts with Ollama, pulls a model and chats", async () => {
+  test.setTimeout(300_000);
+  const page = await openSignUp(await launch());
+  await chatWithOllama(page, PERSON, (name) =>
+    path.join(SCREENS, `28-local-app-ollama-${name}.png`),
+  );
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
