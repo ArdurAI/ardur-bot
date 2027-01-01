@@ -7,12 +7,13 @@ const SENTENCE = "cannot work on your computer";
 test("the server offers the owner's computer only where it can reach it", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(120_000);
   // The published images reach it through the connected app. The source Compose file cannot.
   const reachable = process.env.INSTALL === "images";
   await page.goto("/sign-in");
   await page.getByPlaceholder("Your email address").fill("owner@example.test");
   await page.getByPlaceholder("Password").fill("password12");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Continue with email" }).click();
   await expect(page.getByTestId("create-menu-trigger")).toBeVisible();
 
   type Options = { hostSupported?: boolean };

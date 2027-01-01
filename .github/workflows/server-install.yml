@@ -120,7 +120,7 @@ jobs:
         run: |
           export REPLACE_CONTAINERS="$SERVER_COMPOSE up -d --force-recreate --pull never"
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
-            server-install
+            server-install where-bots-run
       - name: Back up, remove and restore with the commands of the guide
         if: matrix.install == 'images'
         run: |
