@@ -1025,7 +1025,8 @@ manual `--build` cannot deploy the rejected or unintended revision. Database mig
 reversed. The sidecar never recreates itself, never touches Postgres or Caddy, and never runs
 migrations — that ordering belongs to the API start command.
 
-Only `https://` and `ssh://` git remotes are accepted. Merges are fast-forward only. A dirty or
+Use an `https://` address for the checkout's `origin`: the updater has no SSH key and no password, so
+it reads only a repository that is open to everybody. Merges are fast-forward only. A dirty or
 untracked source tree fails closed before anything runs (the application Dockerfile uses `COPY . .`).
 
 ### The deploy directory must be one path

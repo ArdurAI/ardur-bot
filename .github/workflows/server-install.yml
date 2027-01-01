@@ -11,6 +11,7 @@ name: Server install
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # "source" is only stopped and started again.
+# "production" then updates itself with the button in its settings, to a version of somebody's own.
 # "update" ends after the update. At the end "compose" is opened by a name of the home network over plain http.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded.
@@ -37,6 +38,7 @@ on:
       - 'infra/compose/**'
       - 'infra/sandboxes/**'
       - 'infra/systemd/**'
+      - 'infra/updater/**'
       - 'packages/*/src/**'
       - 'packages/db/prisma/**'
       - 'pnpm-lock.yaml'
@@ -57,6 +59,7 @@ env:
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
   MAIL_PORT: '18465'
+  GIT_PORT: '18443'
   # The newest release with published images. Change both after each release: the app tags after
   # 0.1.0-alpha.2 start with a "v", the computer tags do not.
   LAST_RELEASE: 0.1.0-alpha.2
@@ -232,6 +235,52 @@ jobs:
         run: |
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/restored public-server --grep "restored public server"
+      - name: Publish a next version and start the updater
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          # Somebody's own version, because a server builds only such a version itself. It is in a
+          # folder of its own: the updater refuses a checkout with changes.
+          fork="$RUNNER_TEMP/fork"
+          published="$RUNNER_TEMP/git/person/ardur-bot.git"
+          mkdir "$fork"
+          git archive HEAD | tar -x -C "$fork"
+          sudo install -m 600 -o "$(id -u)" -g "$(id -g)" .env "$fork/.env"
+          cd "$fork"
+          sed -i -E 's/^( +- ")(80:80|443:443)/\1127.0.0.1:\2/' infra/compose/docker-compose.prod.yml
+          sed -i "s|^ARG DOCKERHUB_LIBRARY_PREFIX=$|&$DOCKERHUB_LIBRARY_PREFIX|" \
+            infra/compose/Dockerfile infra/updater/Dockerfile
+          git init -q -b main
+          git config user.name "Test person"
+          git config user.email person@example.test
+          git remote add origin "https://$MODEL_HOST:$GIT_PORT/person/ardur-bot.git"
+          git add -A
+          git commit -qm "This version"
+          echo "The next version" > apps/web/public/next-version.txt
+          git add -A
+          git commit -qm "The next version"
+          git init -q --bare -b main "$published"
+          git push -q "$published" main
+          git -C "$published" update-server-info
+          git reset -q --hard HEAD~1
+          sed -i -e "s|^ARDURBOT_DEPLOY_DIR=.*|ARDURBOT_DEPLOY_DIR=$fork|" \
+            -e '/^ARDURBOT_UPDATER_TOKEN=/d' .env
+          echo "ARDURBOT_UPDATER_TOKEN=$(openssl rand -hex 32)" >> .env
+          compose="docker compose --env-file $fork/.env -f $fork/infra/compose/docker-compose.prod.yml"
+          echo "SERVER_COMPOSE=$compose --profile updater" >> "$GITHUB_ENV"
+          # The two commands of the guide.
+          $compose --profile updater up -d --build updater
+          $compose up -d --wait --no-build --pull never api
+          # The stand-in for a Git server has the same certificate as the one for mail.
+          $compose --profile updater cp "$RUNNER_TEMP/mail.pem" updater:/srv/git.pem
+          $compose --profile updater exec -T updater \
+            git config --system http.sslCAInfo /srv/git.pem
+      - name: Update the public server with its button
+        if: matrix.install == 'production'
+        run: |
+          export MAIL_FILES="$RUNNER_TEMP" GIT_FOLDER="$RUNNER_TEMP/git"
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/updated public-server --grep "with the button"
       - name: Use the last release, update it and use it again
         if: matrix.install == 'update'
         run: |

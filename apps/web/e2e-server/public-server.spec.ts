@@ -3,12 +3,15 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { composer, connectModel, signUp } from "../e2e/first-start";
-import { captureScreenshot, rpc } from "../e2e/helpers";
+import { captureScreenshot, openUserSettings, rpc } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 import { walkSettings } from "./settings-walk";
+import { startStandInGit } from "./stand-in-git";
 import { startStandInMail } from "./stand-in-mail";
 
 const {
+  GIT_FOLDER = "",
+  GIT_PORT = "0",
   INSTALL = "",
   MAIL_FILES = "",
   MAIL_PORT = "0",
@@ -92,5 +95,59 @@ test("a restored public server still has the account and the chat", async ({ pag
     await captureScreenshot(page, testInfo, "server-restored");
   } finally {
     model.close();
+  }
+});
+
+test("the owner updates the public server with the button", async ({ page, context }, testInfo) => {
+  test.setTimeout(1_200_000);
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  const git = await startStandInGit(
+    GIT_FOLDER,
+    readFileSync(`${MAIL_FILES}/mail.key`),
+    readFileSync(`${MAIL_FILES}/mail.pem`),
+    Number(GIT_PORT),
+  );
+  const nextVersion = async () => (await page.request.get("/next-version.txt")).text();
+  const running = () => rpc<{ imageTag: string; commit: string }>(page, "updater/status", {});
+  try {
+    await page.goto("/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    expect((await nextVersion()).trim()).not.toBe("The next version");
+    const before = await running();
+
+    await page.goto("/app/bots");
+    const settings = await openUserSettings(page, "updates");
+    await settings.getByRole("button", { name: "Check for updates" }).click();
+    await expect(settings.getByText("Update available")).toBeVisible({ timeout: 60_000 });
+    await captureScreenshot(page, testInfo, "server-update-available");
+    await settings.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(settings.getByText(/^Updating — your bots will continue/)).toBeVisible();
+
+    // The guide says that bots keep working while the new version is built.
+    const chat = await context.newPage();
+    await chat.goto(`/app/${bot!.id}`);
+    await say(chat, "tea during the update");
+    await chat.close();
+
+    const done = settings.getByText("Updated", { exact: true });
+    await expect(done.or(settings.getByRole("alert")).first()).toBeVisible({ timeout: 1_000_000 });
+    await captureScreenshot(page, testInfo, "server-updated");
+    await expect(done).toBeVisible();
+
+    await page.goto(`/app/${bot!.id}`);
+    expect((await nextVersion()).trim()).toBe("The next version");
+    const after = await running();
+    expect(after.commit).not.toBe(before.commit);
+    expect(after.imageTag).not.toBe(before.imageTag);
+    await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
+    await say(page, "tea after the update");
+    await openUserSettings(page, "updates");
+    await settings.getByRole("button", { name: "Check for updates" }).click();
+    await expect(settings.getByText("Up to date")).toBeVisible({ timeout: 60_000 });
+  } finally {
+    model.close();
+    git.close();
   }
 });

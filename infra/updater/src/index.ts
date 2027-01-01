@@ -448,7 +448,10 @@ export function createUpdaterApp(
       { cwd: config.deployDir, timeoutMs: STEP_TIMEOUT_MS.fetch ?? DEFAULT_TIMEOUT_MS },
     );
     if (!listed.ok) {
-      throw new UpdateRefused(`Could not read ${request.branch} from ${request.repoUrl}.`);
+      const advice = request.repoUrl.startsWith("https://")
+        ? ""
+        : " The updater has no SSH key. Give the checkout's origin the https:// address.";
+      throw new UpdateRefused(`Could not read ${request.branch} from ${request.repoUrl}.${advice}`);
     }
     const commit = listed.output.trim().split(/\s/)[0] ?? "";
     if (!isGitCommit(commit)) {
