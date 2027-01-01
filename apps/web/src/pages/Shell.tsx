@@ -1354,7 +1354,8 @@ export function ShellPage({
         botsRefreshApplied.current = request;
         // Deleting the last bot on the start page must not open the setup, which makes a new one.
         const opensSetup = chatListRead.current ? !teamView.current : startsSetup.current;
-        chatListRead.current = true;
+        // An empty list without the archived ones does not decide yet.
+        if (includeArchived || list.length + groupList.length > 0) chatListRead.current = true;
         if (
           opensSetup &&
           includeArchived &&
@@ -1609,8 +1610,8 @@ export function ShellPage({
           setGroups(groupList);
           setSpaces(bootstrap.spaces);
           setInitialBotsLoaded(true);
-          chatListRead.current = true;
         }
+        chatListRead.current = true;
         // Bootstrap may finish after navigation or a newer snapshot/SSE update.
         // Seed only the selected DM, and use the same cursor guard as refreshes.
         const currentGroupId = routeGroupId.current;

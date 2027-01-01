@@ -1191,7 +1191,12 @@ it.each([
   }
 });
 
-it.each(["first", "late", "removal"])("opens the setup on a first read only: %s", async (when) => {
+it.each([
+  ["first", true],
+  ["late", true],
+  ["late and failed", true],
+  ["removal", false],
+])("opens the setup on a first read only: %s", async (when, opens) => {
   const bots = state.bots;
   const archived = { listArchived: async () => [] };
   Object.assign(rpc.bots, archived);
@@ -1199,14 +1204,14 @@ it.each(["first", "late", "removal"])("opens the setup on a first read only: %s"
   function Address() {
     return <output data-testid="route">{useLocation().pathname}</output>;
   }
-  const late = when === "late";
+  const late = when.startsWith("late");
   const first = when === "first";
   let answer = () => {};
   if (late) {
     state.bots = [];
     state.threads = {};
-    state.bootstrapGate = new Promise((resolve) => {
-      answer = resolve;
+    state.bootstrapGate = new Promise((resolve, reject) => {
+      answer = when === "late" ? resolve : () => reject(new TypeError("Failed to fetch"));
     });
   }
   if (first) {
@@ -1243,7 +1248,7 @@ it.each(["first", "late", "removal"])("opens the setup on a first read only: %s"
     await tick(150);
     // The setup makes a bot by itself, so it must not follow the removal of the last one.
     expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(
-      when === "removal" ? "/app" : "/onboarding",
+      opens ? "/onboarding" : "/app",
     );
   } finally {
     state.bots = bots;
