@@ -25,7 +25,7 @@ const IDLE: SpeechSnapshot = { status: "idle" };
 export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
 export const MAX_VOICE_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_VOICE_ERROR_BYTES = 64 * 1024;
-/** The server takes no longer text. Of a longer one the voice reads the beginning. */
+/** The server takes no longer text. Of a longer message the voice reads the beginning. */
 const MAX_SPOKEN_TEXT = 20_000;
 
 export class Speaker {
@@ -85,7 +85,8 @@ export class Speaker {
     }
   }
 
-  async speak(text: string, opts: SpeakOptions = {}): Promise<void> {
+  /** Reads one message, or several one after the other. */
+  async speak(text: string | string[], opts: SpeakOptions = {}): Promise<void> {
     this.halt();
     const mine = this.token;
     const controller = new AbortController();
@@ -94,11 +95,14 @@ export class Speaker {
     const spaceId = selectedSpaceId();
 
     this.set({ status: "preparing", botId: opts.botId, messageId: opts.messageId });
-    let utterances: string[];
+    const utterances: string[] = [];
     try {
-      utterances = await withAbort(controller.signal, () =>
-        this.prepare(text, opts, controller.signal, spaceId),
-      );
+      for (const message of [text].flat()) {
+        const parts = await withAbort(controller.signal, () =>
+          this.prepare(message, opts, controller.signal, spaceId),
+        );
+        utterances.push(...parts);
+      }
     } catch (error) {
       if (live()) {
         this.set({ ...IDLE, error: errorMessage(error, t`Could not read this aloud`) });

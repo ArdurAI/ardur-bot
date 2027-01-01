@@ -1737,7 +1737,7 @@ export function ShellPage({
       messageId = message.id;
     }
     if (!messageId) return;
-    withSpeaker((speaker) => speaker.speak(texts.join("\n"), { botId: active.id, messageId }));
+    withSpeaker((speaker) => speaker.speak(texts, { botId: active.id, messageId }));
   }, [
     snapshot?.messages,
     snapshot?.run?.status,
