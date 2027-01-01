@@ -58,12 +58,18 @@ it("goes back to the saved voice when a new one could not be saved", async () =>
   expect(voice().value).toBe("new");
 });
 
-it("lets a person use the voice shown, in a space where none is in use yet", async () => {
-  Object.assign(state, { voiceId: "", isDefault: false });
+it.each([
+  ["in a space where none is in use yet", false],
+  ["of a provider that had no voices when it was connected", true],
+])("lets a person use the voice shown, %s", async (_name, isDefault) => {
+  Object.assign(state, { voiceId: "", isDefault });
   state.setVoice.mockReset().mockImplementationOnce(async () => {
     Object.assign(state, { voiceId: "old", isDefault: true });
   });
-  state.status.mockResolvedValue({ provider: "first", ready: true });
+  state.status.mockImplementation(async () => ({
+    provider: "first",
+    ready: Boolean(state.voiceId),
+  }));
   const { container } = await renderSettings(<VoiceSettingsOverlay embedded onClose={() => {}} />);
   const button = (text: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === text);

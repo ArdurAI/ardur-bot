@@ -341,7 +341,7 @@ export function VoiceSettingsOverlay({
                     </NativeSelect>
                   </Field>
                   {/* A list does not report the choice of the voice that it already shows. */}
-                  {!credential.isDefault && voiceId ? (
+                  {voiceId && !(credential.isDefault && credential.voiceId) ? (
                     <Button
                       type="button"
                       className="me-2 mt-4 rounded-full"
