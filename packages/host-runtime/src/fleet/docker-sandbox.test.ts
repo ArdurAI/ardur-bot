@@ -322,7 +322,8 @@ it.each([
     { run, start: vi.fn() } as FleetProcess,
   );
   const computer = await provider.provision({ botId: "bot", homePath: "/ignored" }, context);
-  expect(computer.fresh).toBe(true);
+  // Fresh would mean an empty home: a failure after this would then delete it.
+  expect(computer.fresh).toBe(false);
   const rmCall = run.mock.calls.find(([, args]) => args.includes("rm") && args.includes("-f"));
   expect(rmCall?.[1]).toContain(name);
   const createCall = run.mock.calls.find(
@@ -336,6 +337,26 @@ it.each([
   expect(run.mock.calls.some(([, args]) => args.includes("volume") && args.includes("rm"))).toBe(
     false,
   );
+});
+
+it("leaves no empty home behind when the computer cannot be created", async () => {
+  const run = vi.fn(async (_name: string, args: string[]) => ({
+    code: args.includes("--cap-drop") ? 1 : 0,
+    stdout: Buffer.alloc(0),
+    stderr: Buffer.alloc(0),
+  }));
+  const provider = new FleetDockerSandboxProvider(
+    ComputerConnectionSettingsSchema.parse({
+      engine: "docker",
+      endpoint: "unix:///fixture/engine.sock",
+    }),
+    { run, start: vi.fn() } as FleetProcess,
+  );
+  await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, context)).rejects.toThrow(
+    "Engine command failed.",
+  );
+  const volumes = run.mock.calls.filter(([, args]) => args.includes("volume"));
+  expect(volumes.at(-1)?.[1].slice(-3, -1)).toEqual(["volume", "rm"]);
 });
 
 it("does not replace a computer by another profile or by an image of unknown profile", () => {

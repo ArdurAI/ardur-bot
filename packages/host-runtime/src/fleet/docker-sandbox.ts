@@ -325,8 +325,10 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
         );
       }
     }
+    let madeHome = false;
     if (!existing) {
-      if (!(await this.ownedVolume(name, context)))
+      madeHome = !(await this.ownedVolume(name, context));
+      if (madeHome)
         await this.engine(
           [
             "volume",
@@ -339,33 +341,40 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
           ],
           context,
         );
-      await this.engine(
-        [
-          "create",
-          "--name",
-          name,
-          "--label",
-          `ardurbot.com/computer=${name}`,
-          "--label",
-          `ardurbot.com/space=${context.spaceId}`,
-          "--cap-drop",
-          "ALL",
-          "--security-opt",
-          "no-new-privileges",
-          "--user",
-          "1000:1000",
-          ...engineLimits(this.settings),
-          ...(!networkEgress ? ["--network", "none"] : []),
-          "--mount",
-          `type=volume,src=${name}-home,dst=/home/ardurbot`,
-          "--workdir",
-          "/home/ardurbot",
-          image,
-          "sleep",
-          "infinity",
-        ],
-        context,
-      );
+      try {
+        await this.engine(
+          [
+            "create",
+            "--name",
+            name,
+            "--label",
+            `ardurbot.com/computer=${name}`,
+            "--label",
+            `ardurbot.com/space=${context.spaceId}`,
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            "1000:1000",
+            ...engineLimits(this.settings),
+            ...(!networkEgress ? ["--network", "none"] : []),
+            "--mount",
+            `type=volume,src=${name}-home,dst=/home/ardurbot`,
+            "--workdir",
+            "/home/ardurbot",
+            image,
+            "sleep",
+            "infinity",
+          ],
+          context,
+        );
+      } catch (error) {
+        // An empty home left behind would count as the bot's own home the next time.
+        if (madeHome)
+          await this.engine(["volume", "rm", `${name}-home`], context).catch(() => undefined);
+        throw error;
+      }
     }
     if (!existing?.State?.Running) await this.engine(["start", name], context);
     return {
@@ -376,7 +385,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
       connectionId: request.connectionId,
       imageProfile: request.imageProfile,
       networkEgress,
-      fresh: !existing,
+      // A computer made again around its old home is not empty.
+      fresh: madeHome,
     };
   }
   async root(computer: ComputerRef, context: AdapterContext) {
