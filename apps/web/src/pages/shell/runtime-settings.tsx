@@ -295,7 +295,10 @@ export function RuntimeSettings({
                       ? t`Hermes is not installed on this computer.`
                       : kind === "antigravity" && availability.signInStatus === "signed-out"
                         ? t`Sign in to Antigravity on this computer, then check again.`
-                        : availability.reason}
+                        : availability.reason ===
+                            "Bots on this server cannot work on your computer."
+                          ? t`Bots on this server cannot work on your computer.`
+                          : availability.reason}
             </p>
           ) : null}
           {showProgress ? (

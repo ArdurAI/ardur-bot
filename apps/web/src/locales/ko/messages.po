@@ -1619,6 +1619,7 @@ msgstr "이 컴퓨터의 봇: {0}"
 
 #: src/pages/shell/computer-location-picker.tsx
 #: src/pages/shell/move-to-host.tsx
+#: src/pages/shell/runtime-settings.tsx
 msgid "Bots on this server cannot work on your computer."
 msgstr "이 서버의 봇은 사용자의 컴퓨터에서 작업할 수 없습니다."
 

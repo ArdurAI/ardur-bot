@@ -1619,6 +1619,7 @@ msgstr "Боты на этом компьютере: {0}"
 
 #: src/pages/shell/computer-location-picker.tsx
 #: src/pages/shell/move-to-host.tsx
+#: src/pages/shell/runtime-settings.tsx
 msgid "Bots on this server cannot work on your computer."
 msgstr "Боты на этом сервере не могут работать на вашем компьютере."
 

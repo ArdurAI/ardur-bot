@@ -1619,6 +1619,7 @@ msgstr "此计算机上的机器人：{0}"
 
 #: src/pages/shell/computer-location-picker.tsx
 #: src/pages/shell/move-to-host.tsx
+#: src/pages/shell/runtime-settings.tsx
 msgid "Bots on this server cannot work on your computer."
 msgstr "此服务器上的机器人无法在您的电脑上工作。"
 

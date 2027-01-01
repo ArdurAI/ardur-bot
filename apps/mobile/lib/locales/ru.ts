@@ -196,6 +196,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Hermes is not installed on this computer.": "Hermes не установлен на этом компьютере.",
   "The Hermes install on this computer failed its safety check.":
     "Установка Hermes на этом компьютере не прошла проверку безопасности.",
+  "Bots on this server cannot work on your computer.": "Боты на этом сервере не могут работать на вашем компьютере.",
   "Hermes isn't available on Windows yet.": "Hermes пока недоступен в Windows.",
   "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes.":
     "Подписки Claude работают только в собственных приложениях Anthropic; добавьте API-ключ Anthropic, чтобы использовать Claude с Hermes.",

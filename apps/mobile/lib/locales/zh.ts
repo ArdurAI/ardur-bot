@@ -192,6 +192,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Hermes is not installed on this computer.": "此计算机上未安装 Hermes。",
   "The Hermes install on this computer failed its safety check.":
     "此计算机上的 Hermes 安装未通过安全检查。",
+  "Bots on this server cannot work on your computer.": "此服务器上的机器人无法在您的电脑上工作。",
   "Hermes isn't available on Windows yet.": "Hermes 暂不支持 Windows。",
   "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes.":
     "Claude 订阅只能在 Anthropic 自家的应用中使用；添加 Anthropic API 密钥即可在 Hermes 中使用 Claude。",
