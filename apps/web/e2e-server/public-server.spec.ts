@@ -53,10 +53,14 @@ function image(service: string) {
   return execSync(`docker inspect --format '{{.Config.Image}}' ${container}`).toString().trim();
 }
 
-/** The browser gives up a page while Docker changes the networks of this machine. */
+/**
+ * The browser gives up a page while Docker changes the networks of this machine. When it gives up
+ * only some of the files, the page opens and stays blank.
+ */
 async function openPage(page: Page, address: string) {
   await expect(async () => {
     await page.goto(address);
+    await expect(page.locator("#root > *").first()).toBeVisible({ timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
 }
 
@@ -166,7 +170,7 @@ test("the owner updates the public server with the button", async ({ page, conte
     await captureScreenshot(page, testInfo, "server-updated");
     await expect(done).toBeVisible();
 
-    await page.goto(`/app/${bot!.id}`);
+    await openPage(page, `/app/${bot!.id}`);
     expect((await nextVersion()).trim()).toBe("The next version");
     expectRunning(NEXT_COMMIT);
     await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
@@ -213,7 +217,7 @@ test("the old version comes back when the new one cannot start", async ({ page }
     const tables = execSync(`${SERVER_COMPOSE} exec -T postgres sh -c '${list}'`).toString();
     expect(tables.split("\n")).toContain("Cup");
     expect(tables.split("\n")).not.toContain("Plate");
-    await page.goto(`/app/${bot!.id}`);
+    await openPage(page, `/app/${bot!.id}`);
     await expect(page.getByRole("main").getByText("tea after the update").last()).toBeVisible();
     await say(page, "tea after the failed update");
   } finally {
@@ -272,7 +276,7 @@ test("an older image starts with the new Compose file", async ({ page }) => {
     await signIn(page);
     await page.waitForURL((url) => url.pathname.startsWith("/app"));
     const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
-    await page.goto(`/app/${bot!.id}`);
+    await openPage(page, `/app/${bot!.id}`);
     await expect(page.getByRole("main").getByText("tea after the refusal").last()).toBeVisible();
     await say(page, "tea with the older image");
   } finally {
