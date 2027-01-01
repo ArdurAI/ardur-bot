@@ -96,10 +96,10 @@ async function hasBoardData(beads: string) {
     (await exists(path.join(beads, "beads.db"))) || (await exists(path.join(beads, "embeddeddolt")))
   );
 }
-/** Several commands print their error as JSON on stdout, with only warnings on stderr. */
-function boardErrorFromOutput(stdout: string) {
+/** Beads prints an error as JSON to either stream, over several lines and after any warnings. */
+function boardErrorFromOutput(output: string) {
   try {
-    const value: unknown = JSON.parse(stdout);
+    const value: unknown = JSON.parse(output.slice(Math.max(0, output.search(/^\{/m))));
     if (value && typeof value === "object" && "error" in value && typeof value.error === "string")
       return value.error;
   } catch {
@@ -267,8 +267,8 @@ export class BoardRunner {
             },
             (error, stdout, stderr) => {
               if (!error) return resolve(stdout);
-              const reported = boardErrorFromOutput(stdout);
-              const diagnostic = boardFailureDetail(stderr) || boardFailureDetail(reported);
+              const reported = boardErrorFromOutput(stdout) || boardErrorFromOutput(stderr);
+              const diagnostic = boardFailureDetail(reported) || boardFailureDetail(stderr);
               // Node also marks a command it stopped for its size as killed, so look at this first.
               if ((error as NodeJS.ErrnoException).code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
                 return reject(
@@ -292,9 +292,11 @@ export class BoardRunner {
                     ? "Another write is in progress"
                     : code === "dolt_missing"
                       ? "Dolt is not installed on this computer."
-                      : diagnostic
-                        ? `Beads reported: ${diagnostic.replace(/[.!?]$/, "")}.`
-                        : "Beads could not finish this change. Check the item and its dependencies.";
+                      : /schema version mismatch: .* binary knows up to/.test(reported)
+                        ? "This board was used with a newer version of Beads. The Board cannot open it."
+                        : diagnostic
+                          ? `Beads reported: ${diagnostic.replace(/[.!?]$/, "")}.`
+                          : "Beads could not finish this change. Check the item and its dependencies.";
               reject(new BoardError({ code, message }));
             },
           );

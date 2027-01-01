@@ -254,7 +254,8 @@ request numbers are in brackets.
   claims a saved credential only when there is one (#582).
 - The Board page shows the command for the version of Beads that the Board works with. The commands
   before installed a newer one, which the Board then refused. The withdrawn versions 1.2.0 and
-  1.2.1 are refused too (#758).
+  1.2.1 are refused too. A board that a newer Beads has changed says so, where it said "Beads
+  reported: }." (#758).
 - When the Board's search and filters leave nothing to see, it says so and offers to clear them
   (#584).
 - A local tool server can be added in the desktop app by pasting the entry from its README. A

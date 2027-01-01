@@ -340,6 +340,24 @@ it.each([
     "Error:\ndatabase not found: board",
     "Beads reported: database not found: board.",
   ],
+  [
+    "JSON",
+    `Warning: no repository\n${JSON.stringify({ error: "no such board", hint: "Look" }, null, 2)}\n`,
+    "Beads reported: no such board.",
+  ],
+  [
+    "newer board",
+    JSON.stringify(
+      {
+        error:
+          "schema version mismatch: database is at v75, binary knows up to v53 (22 migrations ahead)",
+        schema_version: 1,
+      },
+      null,
+      2,
+    ),
+    "This board was used with a newer version of Beads. The Board cannot open it.",
+  ],
 ])("reports the Beads error from %s stderr", async (_shape, stderr, message) => {
   expect(await failedInit(stderr)).toMatchObject({
     ok: false,
