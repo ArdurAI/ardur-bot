@@ -1750,7 +1750,10 @@ const startup = app.whenReady().then(async () => {
     )
       throw new Error("Invalid sign-in request.");
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password)
+    // A tool server on this computer may use plain HTTP, and so may its sign-in page.
+    const local =
+      url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if ((url.protocol !== "https:" && !local) || url.username || url.password)
       throw new Error("Invalid sign-in address.");
     await shell.openExternal(url.href);
   });

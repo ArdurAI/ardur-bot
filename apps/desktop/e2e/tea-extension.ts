@@ -92,13 +92,15 @@ async function asOnADesktop(running: ElectronApplication, packaged: boolean, fil
   );
 }
 
-async function openSection(page: Page, section: "extensions" | "import" | "plugins" | "skills") {
+type Section = "extensions" | "import" | "mcp" | "plugins" | "skills";
+
+export async function openSection(page: Page, section: Section) {
   const settings = await openUserSettings(page);
   await settings.getByTestId(`settings-nav-${section}`).click();
   return settings;
 }
 
-async function closeSettings(page: Page, settings: Locator) {
+export async function closeSettings(page: Page, settings: Locator) {
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
 }
@@ -121,7 +123,7 @@ function filesWith(text: string, folder: string) {
 
 const chat = (page: Page) => page.getByRole("main");
 
-async function askForTool(page: Page, name: string, input: unknown) {
+export async function askForTool(page: Page, name: string, input: unknown) {
   await composer(page).fill(`tool: ${name} ${JSON.stringify(input)}`);
   await composer(page).press("Enter");
 }
@@ -135,7 +137,7 @@ async function steep(page: Page, id: string, tea: string, minutes: number, lette
 }
 
 /** The id of the tool that the bot finds now. */
-async function findTool(page: Page, earlier = "") {
+export async function findTool(page: Page, earlier = "") {
   await askForTool(page, "connectors_search_tools", { query: "steep" });
   let id = "";
   const look = async () => {
@@ -148,7 +150,7 @@ async function findTool(page: Page, earlier = "") {
 }
 
 /** Bots get the tools once the person has seen them. */
-async function reviewTool(page: Page) {
+export async function reviewTool(page: Page) {
   const review = page.getByRole("dialog", { name: "Review tools" });
   const permission = review.getByLabel("Permission for get_steep_time");
   await expect(permission).toBeVisible({ timeout: 60_000 });
