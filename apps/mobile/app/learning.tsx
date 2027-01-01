@@ -68,16 +68,26 @@ function LearningInbox({ botId }: { botId?: string }) {
   const [evidence, setEvidence] = useState<ProposalEvidence | null>(null);
   const [conflict, setConflict] =
     useState<Awaited<ReturnType<typeof learningAction>>["conflict"]>();
+  const [unread, setUnread] = useState(false);
   const loadRevision = useRef(0);
+  const answered = useRef(0);
   const load = useCallback(async () => {
     const revision = ++loadRevision.current;
-    const [inbox, config, proposal, found] = await Promise.all([
+    const answer = await Promise.all([
       loadLearning(botId),
       loadLearningSettings(),
       selectedId ? loadLearningProposal(selectedId) : null,
       loadLearningInsights(botId).catch(() => []),
-    ]);
+    ]).catch(() => null);
+    if (!answer) {
+      // A failure counts unless a newer request was answered.
+      if (revision > answered.current) setUnread(true);
+      return;
+    }
     if (revision !== loadRevision.current) return;
+    answered.current = revision;
+    setUnread(false);
+    const [inbox, config, proposal, found] = answer;
     setInsights(found);
     setItems(inbox.proposals);
     setSelected(proposal);
@@ -87,16 +97,12 @@ function LearningInbox({ botId }: { botId?: string }) {
   }, [botId, selectedId]);
   useFocusEffect(
     useCallback(() => {
-      const request = load();
-      const revision = loadRevision.current;
-      void request.catch(() => {
-        if (revision === loadRevision.current) setError(t("Could not update learning. Try again."));
-      });
+      void load();
       const timer = setInterval(() => {
-        if (!busyRef.current) void load().catch(() => undefined);
+        if (!busyRef.current) void load();
       }, 15000);
       return () => {
-        loadRevision.current++;
+        answered.current = ++loadRevision.current;
         clearInterval(timer);
       };
     }, [load]),
@@ -122,6 +128,7 @@ function LearningInbox({ botId }: { botId?: string }) {
       setBusy(false);
     }
   }
+  const problem = error ?? (unread ? t("Could not load data") : null);
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -193,10 +200,10 @@ function LearningInbox({ botId }: { botId?: string }) {
             {t("learned")} {counts.appliedThisWeek} {t("things this week")}
           </Text>
         ) : null}
-        {error ? (
+        {problem ? (
           <View>
             <Text accessibilityRole="alert" style={styles.error}>
-              {error}
+              {problem}
             </Text>
             <Button title={t("Retry")} onPress={() => void change(load)} />
           </View>

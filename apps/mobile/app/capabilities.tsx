@@ -28,6 +28,8 @@ export default function Capabilities() {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadCapabilitySettings>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const ticket = useRef(0);
   const saving = useRef<Promise<unknown> | null>(null);
   useFocusEffect(
@@ -40,15 +42,16 @@ export default function Capabilities() {
         if (ticket.current === current) {
           setData(value);
           setError(null);
+          setUnread(false);
         }
       };
       void load().catch(() => {
-        if (ticket.current === current) setError(t("Could not save capabilities. Try again."));
+        if (ticket.current === current) setUnread(true);
       });
       return () => {
         ticket.current++;
       };
-    }, [t]),
+    }, [attempt]),
   );
   async function change(work: () => Promise<unknown>) {
     if (saving.current || !data?.canConfigure) return;
@@ -59,8 +62,11 @@ export default function Capabilities() {
       saving.current = work();
       await saving.current;
       if (ticket.current !== current) return;
-      const value = await loadCapabilitySettings();
-      if (ticket.current === current) setData(value);
+      // The change is saved here, so a failed read must not say otherwise.
+      const value = await loadCapabilitySettings().catch(() => null);
+      if (ticket.current !== current) return;
+      if (value) setData(value);
+      setUnread(!value);
     } catch (caught) {
       if (ticket.current === current)
         setError(computerRefusalMessage(caught, t("Could not save capabilities. Try again.")));
@@ -82,9 +88,23 @@ export default function Capabilities() {
             {error}
           </Text>
         ) : null}
-        {!data ? (
-          <ActivityIndicator />
-        ) : (
+        {unread ? (
+          <View>
+            <Text accessibilityRole="alert" style={styles.error}>
+              {t("Could not load data")}
+            </Text>
+            <Button
+              title={t("Retry")}
+              disabled={busy}
+              onPress={() => {
+                setUnread(false);
+                setAttempt((value) => value + 1);
+              }}
+            />
+          </View>
+        ) : null}
+        {!data && !unread ? <ActivityIndicator /> : null}
+        {data ? (
           <>
             <Text style={styles.title}>{t("Tool access mode")}</Text>
             <Text style={styles.secondary}>
@@ -196,7 +216,7 @@ export default function Capabilities() {
             ))}
             <Text style={styles.secondary}>{t("Skills have moved to Customize")}</Text>
           </>
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
