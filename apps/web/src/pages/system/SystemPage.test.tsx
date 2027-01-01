@@ -121,6 +121,36 @@ describe("desktop system rows", () => {
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("forgets a failed read once the settings can be read again", async () => {
+    const { bridge } = fixture();
+    vi.mocked(bridge.state).mockRejectedValueOnce(new Error("not ready"));
+    const page = await render(<SystemPage bridge={bridge} />);
+    expect(page.textContent).toBe("Could not read system settings; try again.");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(page.textContent).not.toContain("Could not read system settings");
+    expect(page.querySelector("#system-runOnStartup")).not.toBeNull();
+  });
+
+  it("reads the settings again on Retry and keeps saying what failed", async () => {
+    const { bridge } = fixture();
+    const page = await render(<SystemPage bridge={bridge} />);
+    const retry = async () => {
+      const button = [...page.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent === "Retry",
+      )!;
+      await act(async () => button.click());
+    };
+    vi.mocked(bridge.state).mockRejectedValueOnce(new Error("not ready"));
+    vi.mocked(bridge.state).mockRejectedValueOnce(new Error("not ready"));
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await retry();
+    expect(page.querySelector('[role="alert"]')?.textContent).toBe(
+      "Could not read system settings; try again.",
+    );
+    await retry();
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it("shows Run setup again only when the shell supplies the method", async () => {
     const older = fixture();
     const oldPage = await render(<SystemPage bridge={older.bridge} />);

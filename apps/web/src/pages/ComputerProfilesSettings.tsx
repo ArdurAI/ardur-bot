@@ -49,14 +49,13 @@ const DEPLOYMENT_DEFAULT = "deployment-default";
 const HOST_COMPUTER = "host-computer";
 
 export function ComputerProfilesSettings() {
-  const { t } = useLingui();
   const [computers, setComputers] = useState<
     { botId: string; name: string; runtimeKind?: RuntimeKind; status: ComputerStatus }[]
   >([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [deploymentDefault, setDeploymentDefault] = useState<string | null>("docker");
   const [hostConnected, setHostConnected] = useState(false);
-  const [error, setError] = useState("");
+  const [unread, setUnread] = useState(false);
   const revision = useRef(0);
   async function refresh() {
     const current = ++revision.current;
@@ -72,13 +71,13 @@ export function ComputerProfilesSettings() {
       setConnections(connections);
       setDeploymentDefault(deploymentDefaultEngine(me));
       setHostConnected(host.connected && me.isDeploymentOwner);
+      setUnread(false);
     } catch (error) {
       if (current === revision.current) throw error;
     }
   }
+  const reload = () => void refresh().catch(() => setUnread(true));
   useEffect(() => {
-    const reload = () =>
-      void refresh().catch(() => setError(t`Computers are unavailable; reconnect and try again.`));
     reload();
     window.addEventListener("fleet:changed", reload);
     return () => {
@@ -111,10 +110,13 @@ export function ComputerProfilesSettings() {
   }, [changing]);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
+      {unread ? (
+        <div role="alert" className="text-destructive">
+          <Trans>Computers are unavailable; reconnect and try again.</Trans>{" "}
+          <Button variant="outline" onClick={reload}>
+            <Trans>Retry</Trans>
+          </Button>
+        </div>
       ) : null}
       {computers.map((computer) => (
         <ComputerProfile

@@ -20,7 +20,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
 import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -83,19 +83,30 @@ export function FleetSettings() {
   const [removing, setRemoving] = useState<FleetTarget | null>(null);
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const refresh = async () => setFleet(await rpc.fleet.list());
+  const [actionError, setError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const error =
+    actionError || (unread ? t`Computers are unavailable; reconnect and try again.` : "");
+  const request = useRef(0);
+  const answered = useRef(0);
+  const refresh = async () => {
+    const current = ++request.current;
+    try {
+      const value = await rpc.fleet.list();
+      // Slow computers can take longer than the time between two requests, so a newer request
+      // that only started does not make this answer old.
+      if (current < answered.current) return;
+      answered.current = current;
+      setFleet(value);
+      setUnread(false);
+    } catch (cause) {
+      // A failure counts unless a newer request was answered; one that only started may hang too.
+      if (current > answered.current) throw cause;
+    }
+  };
   useEffect(() => {
     let active = true;
-    const poll = () =>
-      void rpc.fleet
-        .list()
-        .then((value) => {
-          if (active) setFleet(value);
-        })
-        .catch(() => {
-          if (active) setError(t`Computers are unavailable; reconnect and try again.`);
-        });
+    const poll = () => void refresh().catch(() => setUnread(true));
     poll();
     void rpc.fleet
       .discover()
@@ -106,9 +117,10 @@ export function FleetSettings() {
     const timer = setInterval(poll, 30000);
     return () => {
       active = false;
+      answered.current = ++request.current;
       clearInterval(timer);
     };
-  }, [t]);
+  }, []);
   /** False when the action failed; its reason is then on the page. */
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);

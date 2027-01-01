@@ -83,40 +83,50 @@ export function LearningInbox({ botId }: { botId?: string }) {
   const [settings, setSettings] = useState<SpaceLearningConfig | null>(null);
   const [grants, setGrants] = useState<LearningGrant[]>([]);
   const [offers, setOffers] = useState<Array<Pick<LearningGrantInput, "category" | "scope">>>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const error = actionError ?? (unread ? t`Could not load learning. Try again.` : null);
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<Record<string, Conflict | null>>({});
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const request = useRef(0);
+  const answered = useRef(0);
   // Set when a person opens a proposal, cleared once that open chooses the tab.
   const openedProposalId = useRef<string | null>(null);
   const load = useCallback(async () => {
     const current = ++request.current;
-    const [list, config, consent, proposal] = await Promise.all([
-      rpc.learning.list({ botId }),
-      rpc.learning.settings(),
-      rpc.learning.grants(),
-      selectedId ? rpc.learning.proposal({ proposalId: selectedId }) : null,
-    ]);
-    if (current !== request.current) return;
-    setInbox(list);
-    setSelected(proposal);
-    setSettings(config);
-    setGrants(consent.grants);
-    setOffers(consent.offers);
+    try {
+      const [list, config, consent, proposal] = await Promise.all([
+        rpc.learning.list({ botId }),
+        rpc.learning.settings(),
+        rpc.learning.grants(),
+        selectedId ? rpc.learning.proposal({ proposalId: selectedId }) : null,
+      ]);
+      if (current !== request.current) return;
+      answered.current = current;
+      setInbox(list);
+      setSelected(proposal);
+      setSettings(config);
+      setGrants(consent.grants);
+      setOffers(consent.offers);
+      setUnread(false);
+    } catch (error) {
+      // A failure counts unless a newer request was answered; one that only started may hang too.
+      if (current > answered.current) throw error;
+    }
   }, [botId, selectedId]);
   useEffect(() => {
     let active = true;
     void load().catch(() => {
-      if (active) setError(t`Could not load learning. Try again.`);
+      if (active) setUnread(true);
     });
     const timer = window.setInterval(() => {
       if (!document.hidden && !busyRef.current) void load().catch(() => undefined);
     }, 15000);
     return () => {
       active = false;
-      request.current++;
+      answered.current = ++request.current;
       window.clearInterval(timer);
     };
   }, [load]);
@@ -157,6 +167,15 @@ export function LearningInbox({ botId }: { botId?: string }) {
       setError(actionMessage(error, t`Could not update learning. Try again.`));
     } finally {
       setBusy(false);
+    }
+  }
+  async function retry() {
+    setError(null);
+    try {
+      await load();
+      window.dispatchEvent(new Event("learning-changed"));
+    } catch {
+      setUnread(true);
     }
   }
   const renderCard = (proposal: LearningProposal) => (
@@ -231,7 +250,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
       {error ? (
         <div role="alert">
           <p>{error}</p>
-          <Button variant="ghost" onClick={() => void change(load)}>
+          <Button variant="ghost" onClick={() => void retry()}>
             <Trans>Retry</Trans>
           </Button>
         </div>

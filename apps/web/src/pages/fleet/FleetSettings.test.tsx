@@ -656,6 +656,50 @@ it("names built-in rows by their key and the API's host label, and saved connect
     await act(async () => root.unmount());
   }
 });
+it("forgets a failed load once the computers can be listed again", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  api.list.mockReset();
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  api.list.mockResolvedValue({
+    targets: [],
+    placement: { mode: "manual", preferredTargetId: "host", minimumFreeGb: 4 },
+    bots: [],
+  });
+  const element = document.createElement("div"),
+    root = createRoot(element);
+  try {
+    await act(async () => root.render(<FleetSettings />));
+    expect(element.textContent).toContain("Computers are unavailable; reconnect and try again.");
+    const poll = intervals.mock.calls.find(([, delay]) => delay === 30000)![0] as () => void;
+    // Slow computers: the next request starts before this one is answered.
+    const fleet = await api.list();
+    let answer!: (value: unknown) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    api.list.mockReturnValueOnce(new Promise(() => undefined));
+    await act(async () => poll());
+    await act(async () => poll());
+    await act(async () => answer(fleet));
+    expect(element.textContent).not.toContain("Computers are unavailable");
+    // A request that fails after a newer one was answered says nothing about the list on the page.
+    let fail!: (error: Error) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    await act(async () => poll());
+    await act(async () => poll());
+    await act(async () => fail(new Error("too late")));
+    expect(element.textContent).not.toContain("Computers are unavailable");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 it("saves a new memory limit once, and puts back what was not saved", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const intervals = vi.spyOn(globalThis, "setInterval");
