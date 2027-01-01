@@ -34,21 +34,35 @@ export function useSpaceSearch(query: string) {
       window.clearTimeout(timer);
     };
   }, [query, attempt]);
-  return { hits, status, retry: () => setAttempt((count) => count + 1) };
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((count) => count + 1);
+  };
+  return { hits, status, retry };
 }
 
 export function SpaceSearchResults({
   search: { hits, status, retry },
+  onRetry,
   onSelect,
 }: {
   search: ReturnType<typeof useSpaceSearch>;
+  /** The button goes away, so the focus needs another place. */
+  onRetry: () => void;
   onSelect: (hit: SearchHit) => void;
 }) {
   if (status === "failed") {
     return (
       <div role="alert" className="px-3 py-4 text-[14px] text-muted-foreground">
         <Trans>Could not search</Trans>{" "}
-        <Button size="sm" variant="ghost" onClick={retry}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            retry();
+            onRetry();
+          }}
+        >
           <Trans>Retry</Trans>
         </Button>
       </div>

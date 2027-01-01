@@ -19,8 +19,10 @@ vi.mock("@ardurbot/ui-web", () => ({
 
 import { SpaceSearchResults, useSpaceSearch } from "./SpaceSearch";
 
+const onRetry = vi.fn();
 function Search({ text }: { text: string }) {
-  return <SpaceSearchResults search={useSpaceSearch(text)} onSelect={() => undefined} />;
+  const search = useSpaceSearch(text);
+  return <SpaceSearchResults search={search} onRetry={onRetry} onSelect={() => undefined} />;
 }
 
 let node: HTMLDivElement;
@@ -51,6 +53,8 @@ it("says that the search failed instead of No results, and searches again on Ret
   expect(node.textContent).not.toContain("No results");
   query.mockResolvedValueOnce({ hits: [] });
   await act(async () => node.querySelector("button")!.click());
+  expect(onRetry).toHaveBeenCalledOnce();
+  expect(node.textContent).toBe("Searching…");
   await wait();
   expect(query).toHaveBeenCalledTimes(2);
   expect(node.textContent).toBe("No results");

@@ -3581,6 +3581,7 @@ export function ShellPage({
           {showSpaceSearch ? (
             <SpaceSearchResults
               search={spaceSearch}
+              onRetry={() => sidebarSearchRef.current?.focus()}
               onSelect={(hit) => void jumpToSearchHit(hit)}
             />
           ) : (
