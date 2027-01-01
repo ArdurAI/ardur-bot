@@ -215,6 +215,7 @@ import {
   workingBotsWithoutVisibleActivity,
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
+import { NewReplies } from "../lib/new-replies";
 import { actionMessage, errorMessage } from "../lib/orpc-action-message";
 import { pageConnectionSignal } from "../lib/page-connection";
 import {
@@ -1019,8 +1020,7 @@ export function ShellPage({
   useNotifications();
   const computerVisible = useRef(false);
 
-  const autoSpoken = useRef<string | null>(null);
-  const autoSpokenBotId = useRef<string | null>(null);
+  const newReplies = useRef(new NewReplies());
 
   const inGroup = Boolean(groupId);
   // The live strip for this group; also the fallback when a result link is stale.
@@ -1721,26 +1721,28 @@ export function ShellPage({
 
   useEffect(() => {
     if (!active || !snapshot || snapshot.botId !== active.id) return;
-    const lastBot = [...snapshot.messages].reverse().find((message) => message.role === "bot");
-    if (autoSpokenBotId.current !== active.id) {
-      autoSpokenBotId.current = active.id;
-      autoSpoken.current = lastBot?.id ?? null;
-      return;
-    }
+    const news = newReplies.current;
     if (callOpen || !active.autoSpeak) {
-      autoSpoken.current = lastBot?.id ?? null;
+      news.forget();
       return;
     }
+    news.follow(snapshot);
     if (snapshot.run && ["running", "queued", "leased"].includes(snapshot.run.status)) return;
-    if (!lastBot || lastBot.id === autoSpoken.current) return;
-    const text = speechFromBlocks(lastBot.blocks);
-    if (!text) return;
-    autoSpoken.current = lastBot.id;
-    withSpeaker((speaker) => speaker.speak(text, { botId: active.id, messageId: lastBot.id }));
+    const texts: string[] = [];
+    let messageId: string | undefined;
+    for (let message = news.next(snapshot); message; message = news.next(snapshot)) {
+      const text = speechFromBlocks(message.blocks);
+      if (!text) continue;
+      texts.push(text);
+      messageId = message.id;
+    }
+    if (!messageId) return;
+    withSpeaker((speaker) => speaker.speak(texts, { botId: active.id, messageId }));
   }, [
     snapshot?.messages,
     snapshot?.run?.status,
     snapshot?.botId,
+    snapshot?.threadId,
     active?.autoSpeak,
     active?.id,
     callOpen,
@@ -2184,6 +2186,12 @@ export function ShellPage({
       (message) => message.id === target.messageId,
     );
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
+    // The newest messages come back below the old page later. They are not new then. The old page
+    // may overlap with one from an earlier jump, so it does not count as old by itself.
+    if (targetInPage) {
+      newReplies.current.skip(snap);
+      newReplies.current.skip({ ...snap, messages: page.messages });
+    }
     pinnedAroundRef.current = targetInPage
       ? {
           ...threadTarget,
@@ -2931,18 +2939,42 @@ export function ShellPage({
     setEditingRoutine(null);
     setPanel("routine");
   }, []);
+  /** A call reads what is new, so it starts at the end of the chat, not at an old message. */
+  async function openCall(id: string) {
+    if (expandedHistoryThread.current) {
+      invalidateHistory();
+      await refreshThread(id).catch(() => undefined);
+      if (activeBotId.current !== id) return;
+    }
+    setCallOpen(true);
+  }
+
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
-  const speakMessage = useCallback((message: ThreadMessage) => {
-    if (speakingMessageIdRef.current === message.id) {
-      withSpeaker((speaker) => speaker.stop());
-      return;
-    }
-    const text = speechFromBlocks(message.blocks);
-    const id = message.botId ?? activeBotId.current;
-    if (text && id)
-      withSpeaker((speaker) => speaker.speak(text, { botId: id, messageId: message.id }));
-  }, []);
+  const speakMessage = useCallback(
+    (message: ThreadMessage) => {
+      if (speakingMessageIdRef.current === message.id) {
+        withSpeaker((speaker) => speaker.stop());
+        return;
+      }
+      const text = speechFromBlocks(message.blocks);
+      const id = message.botId ?? activeBotId.current;
+      if (!text || !id) return;
+      const chat = activeGroupId.current ?? activeBotId.current;
+      const report = (problem: string) => {
+        if (chat === (activeGroupId.current ?? activeBotId.current)) setSendError(problem);
+      };
+      setSendError(null);
+      void withSpeaker(
+        async (speaker) => {
+          await speaker.speak(text, { botId: id, messageId: message.id });
+          if (speaker.state.error) report(speaker.state.error);
+        },
+        () => report(t`Voice failed`),
+      );
+    },
+    [t],
+  );
 
   async function createGroup(input: { name: string; botIds: string[] }) {
     const group = await rpc.groups.create(input);
@@ -4394,7 +4426,7 @@ export function ShellPage({
                         openSettings("voice");
                         return;
                       }
-                      setCallOpen(true);
+                      void openCall(active.id);
                     }
                   : undefined
               }

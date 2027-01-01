@@ -1,15 +1,10 @@
 import type { ThreadMessage, ThreadSnapshot } from "@ardurbot/contracts";
-import {
-  isDurableMessage,
-  isSecretAskBlock,
-  narrateTool,
-  speechFromBlocks,
-  spokenDecision,
-} from "@ardurbot/core";
+import { isSecretAskBlock, narrateTool, speechFromBlocks, spokenDecision } from "@ardurbot/core";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { dictation } from "../lib/dictation";
+import { NewReplies } from "../lib/new-replies";
 import { errorMessage } from "../lib/orpc-action-message";
 import { withSpeaker } from "../lib/tts-lazy";
 
@@ -40,9 +35,8 @@ export function CallView({
   const [heard, setHeard] = useState("");
   const [error, setError] = useState<string | null>(null);
   const phaseRef = useRef<Phase>("listening");
-  /** The bot's messages that were there when the person spoke, and those read since. */
-  const known = useRef<Set<string> | null>(null);
-  const firstKnown = useRef<string | undefined>(undefined);
+  /** What the bot said since the person spoke. */
+  const news = useRef(new NewReplies());
   const narrated = useRef(new Set<string>());
   /** What was given to the voice and is not said yet. */
   const voice = useRef<"step" | "answer" | null>(null);
@@ -72,7 +66,7 @@ export function CallView({
   function interrupt() {
     setCaption("");
     // The person does not want to hear what is here. What comes later is still read.
-    skipToNow();
+    if (snapshotRef.current) news.current.skip(snapshotRef.current);
     if (phaseRef.current === "speaking") void withSpeaker((speaker) => speaker.stop());
     else dictation.stop("cancel");
     void listen();
@@ -91,28 +85,13 @@ export function CallView({
     );
   }
 
-  /** From now on only what the bot says next is news. The chat may hold older replies. */
-  function skipToNow() {
-    const current = snapshotRef.current;
-    if (!current) return;
-    const ids = replies(current).map(({ id }) => id);
-    known.current = new Set(ids);
-    firstKnown.current = ids[0];
-  }
-
-  /**
-   * Reads the next message that came after the person spoke. It need not be the last one: a
-   * reply keeps the place where its text began, above a card that was saved later.
-   */
+  /** Reads the next message that came after the person spoke. */
   function readNext(): boolean {
-    if (!known.current) skipToNow();
-    if (!known.current || voice.current === "answer" || dictation.hearsSpeech) return false;
-    const messages = replies(snapshotRef.current);
-    // An older page of the chat may have been loaded above it since.
-    const start = messages.findIndex(({ id }) => id === firstKnown.current);
-    for (const message of messages.slice(Math.max(start, 0))) {
-      if (known.current.has(message.id)) continue;
-      known.current.add(message.id);
+    const current = snapshotRef.current;
+    if (!current) return false;
+    news.current.follow(current);
+    if (voice.current === "answer" || dictation.hearsSpeech) return false;
+    for (let message = news.current.next(current); message; message = news.current.next(current)) {
       const text = speechFromBlocks(message.blocks);
       if (!text) continue;
       const ask = message.blocks.find(
@@ -171,7 +150,8 @@ export function CallView({
     dictation.stop("submit");
     setError(null);
     const current = snapshotRef.current;
-    skipToNow();
+    // Only what the bot says from now on is news. The chat may hold older replies.
+    if (current) news.current.skip(current);
     runBefore.current = current?.run?.id;
     sawRun.current = false;
     if (pendingSecretAsk(current)) {
@@ -201,7 +181,7 @@ export function CallView({
 
   useEffect(() => {
     closing.current = false;
-    known.current = null;
+    news.current.forget();
     narrated.current.clear();
     let unsubSpeech: (() => void) | undefined;
     let cancelled = false;
@@ -375,12 +355,6 @@ function latestAskId(snapshot: ThreadSnapshot | null): string | null {
 function runActive(snapshot: ThreadSnapshot | null): boolean {
   const status = snapshot?.run?.status;
   return status === "running" || status === "queued" || status === "leased";
-}
-
-/** The bot's finished messages. A reply that is still being written is not one yet. */
-function replies(snapshot: ThreadSnapshot | null): ThreadMessage[] {
-  const messages = snapshot?.messages ?? [];
-  return messages.filter((message) => message.role === "bot" && isDurableMessage(message));
 }
 
 function speakableProgress(text: string): string | null {

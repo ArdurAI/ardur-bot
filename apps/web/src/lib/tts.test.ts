@@ -101,6 +101,27 @@ describe("Speaker", () => {
     expect(prepare.mock.calls[0]?.[3]).toBe("space-support");
   });
 
+  it("prepares each of several messages by itself, so a long one leaves room for the next", async () => {
+    const said: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        said.push(JSON.parse(String(init.body)).text);
+        return new Response("audio");
+      }),
+    );
+    const speaker = new Speaker();
+    const parts = speaker as unknown as {
+      prepare: (text: string) => Promise<string[]>;
+      play: () => Promise<boolean>;
+    };
+    vi.spyOn(parts, "prepare").mockImplementation(async (text) => [text.slice(0, 5)]);
+    vi.spyOn(parts, "play").mockResolvedValue(true);
+    await speaker.speak(["A very long reply.", "Short."]);
+    expect(said).toEqual(["A ver", "Short"]);
+    expect(speaker.state).toEqual({ status: "idle" });
+  });
+
   it("says so when the audio cannot be played, and goes from one text to the next without a stop", async () => {
     vi.stubGlobal(
       "fetch",

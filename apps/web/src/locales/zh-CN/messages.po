@@ -10754,6 +10754,7 @@ msgid "Voice"
 msgstr "语音"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Voice failed"
 msgstr "语音失败"
 
