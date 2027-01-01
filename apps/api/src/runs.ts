@@ -77,8 +77,12 @@ export function activityRunFailure(row: {
   }
   if (row.providerErrorKind === "rate-limit")
     return { failureCategory: "usage-limit", failureRuntime: pinRuntime };
-  if (row.providerErrorKind === "auth")
-    return { failureCategory: "signed-out", failureRuntime: pinRuntime };
+  if (row.providerErrorKind === "auth") {
+    // The built-in runtime has no sign-in of its own, only the keys under Models.
+    const builtIn = pin.success && pin.data.runtimeKind === "pi";
+    const failureCategory = builtIn ? "provider-auth-failed" : "signed-out";
+    return { failureCategory, failureRuntime: pinRuntime };
+  }
   if (row.providerErrorKind === "model-unavailable")
     return { failureCategory: "model-unavailable", failureRuntime: pinRuntime };
   // Older records hold the English sentence; map it back so the row translates it too.

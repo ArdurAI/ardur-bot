@@ -290,6 +290,24 @@ it.each([false, true])(
   },
 );
 
+it.each([
+  ["pi", "provider-auth-failed", "Ardur"],
+  ["codex-app-server", "signed-out", "Codex"],
+])("says what to repair after %s was refused by its provider", (runtimeKind, category, name) => {
+  const runtimePin = {
+    runtimeKind,
+    provider: "fixture",
+    modelId: "fixture",
+    effort: "high",
+    credentialId: null,
+    revision: 1,
+  };
+  expect(activityRunFailure({ status: "failed", runtimePin, providerErrorKind: "auth" })).toEqual({
+    failureCategory: category,
+    failureRuntime: name,
+  });
+});
+
 it("keeps the public provider name in activity and reliability projections", () => {
   const pin = {
     runtimeKind: "hermes",

@@ -37,7 +37,7 @@ async function detail(
     activityRunFailure({ ...run, ...(await storedRunFailure(prisma, run)) }).failureCategory ??
     "other";
   const message =
-    category === "signed-out"
+    category === "signed-out" || category === "provider-auth-failed"
       ? "Sign in to the saved model connection at home, then try again."
       : category === "usage-limit"
         ? "The saved model usage limit was reached; try again after it resets."
