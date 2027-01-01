@@ -29,9 +29,9 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
 
 /**
  * A model server on this computer that speaks the OpenAI protocol and needs no key. Containers
- * reach it only when it listens on every address.
+ * reach it only when it listens on every address. Without a port the system picks a free one.
  */
-export async function startStandInModel(address = "127.0.0.1") {
+export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
   const server = createServer(async (request, response) => {
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -64,7 +64,7 @@ export async function startStandInModel(address = "127.0.0.1") {
     send({}, reason);
     response.end("data: [DONE]\n\n");
   });
-  await new Promise<void>((resolve) => server.listen(0, address, resolve));
+  await new Promise<void>((resolve) => server.listen(wantedPort, address, resolve));
   const { port } = server.address() as AddressInfo;
   return {
     port,
