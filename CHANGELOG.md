@@ -400,6 +400,7 @@ request numbers are in brackets.
 - A voice call says why the microphone does not work: no https, blocked, or none found. Before, it said
   "Dictation failed: not-allowed" (#696).
 - `ardur send` with a wrong bot name says so and lists your bots (#697).
+- The phone app says that a group needs two to six bots (#698).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
