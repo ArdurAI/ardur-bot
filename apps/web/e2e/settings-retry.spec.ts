@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 import { captureScreenshot } from "./helpers";
 import { installPerformanceFixture } from "./performance-fixture";
 
+test("the Models page names no model while none is connected", async ({ page }, testInfo) => {
+  await installPerformanceFixture(page, false, false, { needsModel: true });
+  await page.goto("/app/fixture-bot-0");
+  await page.getByRole("banner").getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByTestId("settings-nav-models").click();
+  const settings = page.getByTestId("user-settings");
+  await expect(settings.getByText("Active model", { exact: true })).toBeVisible();
+  await expect(settings.getByText("Not connected", { exact: true }).first()).toBeVisible();
+  await expect(settings.getByText("fixture-model", { exact: true })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "models-not-connected");
+});
+
 test("model settings that cannot be loaded offer Retry", async ({ page }, testInfo) => {
   await installPerformanceFixture(page);
   let online = false;
