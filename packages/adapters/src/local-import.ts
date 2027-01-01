@@ -644,7 +644,6 @@ export class LocalImportService {
                   configId,
                   documentId: current.documentId,
                   removedAt: { not: null },
-                  targetRevision: current.targetRevision,
                 },
                 data: { targetRevision: tombstone },
               });

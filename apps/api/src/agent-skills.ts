@@ -363,10 +363,14 @@ export function createAgentSkillsService(prisma: PrismaClient, documents?: Memor
 
     async remove(actor: Actor, skillId: string): Promise<{ ok: true }> {
       const existing = await owned(actor, skillId);
-      if (isSkillReadOnly(asSource(existing.source) as SkillSource)) {
-        throw new ORPCError("BAD_REQUEST", { message: "Builtin and plugin skills are read-only." });
+      // An imported skill keeps the text of its source, but its owner can remove it.
+      if (existing.source !== "imported") {
+        if (isSkillReadOnly(asSource(existing.source) as SkillSource))
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Builtin and plugin skills are read-only.",
+          });
+        assertSkillWritable(existing, actor);
       }
-      assertSkillWritable(existing, actor);
       if (!documents || !existing.documentId || !existing.activeRevision)
         throw new IsolationError();
       await documents.delete(

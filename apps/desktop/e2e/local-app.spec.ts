@@ -9,13 +9,7 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
-import {
-  installExtension,
-  removeExtension,
-  useImport,
-  usePlugin,
-  useSkill,
-} from "./tea-extension";
+import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");

@@ -130,6 +130,15 @@ describe("built-in skill precedence in the API", () => {
     },
   );
 
+  it("removes an imported skill, but does not change its text", async () => {
+    const { service } = setup([savedSkill("Tea", "imported")]);
+    await expect(
+      service.update(actor, { skillId: "saved-1", expectedRevision: 1, body: "Changed" }),
+    ).rejects.toThrow("read-only");
+    await expect(service.remove(actor, "saved-1")).resolves.toEqual({ ok: true });
+    await expect(service.get(actor, { skillId: "saved-1" })).rejects.toThrow();
+  });
+
   it("preserves plugin precedence and read-only enforcement", async () => {
     const { service, agentSkill } = setup([savedSkill(" Interrogate ", "plugin")]);
     await expect(service.get(actor, { name: "interrogate" })).resolves.toMatchObject({
