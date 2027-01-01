@@ -6051,7 +6051,7 @@ const Transcript = memo(function Transcript({
             following.current = false;
           }
         }}
-        className="rk-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7 md:py-6"
+        className="@container/transcript rk-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-5 md:px-7 md:py-6"
       >
         {olderCursor != null ? (
           <button
@@ -7242,6 +7242,8 @@ function MessageHoverActions({
   const { t } = useLingui();
   const [moreOpen, setMoreOpen] = useState(false);
   const [reactionsOpen, setReactionsOpen] = useState(false);
+  const feedback = useRef<HTMLDivElement>(null);
+  const [feedbackShown, setFeedbackShown] = useState(false);
 
   // Streaming progress bubbles keep hover free for selection / stop clicks.
   if (message.id.startsWith("progress:")) return null;
@@ -7259,12 +7261,21 @@ function MessageHoverActions({
     <MessageHoverMetadata pinned={moreOpen || reactionsOpen} side={side}>
       <div data-testid="message-hover-actions" className="flex items-center gap-0.5">
         {message.role === "bot" && message.runId && canReactToThreadMessage(message) ? (
-          <Suspense fallback={null}>
-            <MessageFeedback onFeedback={(reaction, edit) => onReact(message, reaction, edit)} />
-          </Suspense>
+          // A narrow chat has no room for them beside the bubble. Then "React" offers both.
+          <div ref={feedback} className="hidden gap-0.5 @2xl/transcript:flex">
+            <Suspense fallback={null}>
+              <MessageFeedback onFeedback={(reaction, edit) => onReact(message, reaction, edit)} />
+            </Suspense>
+          </div>
         ) : null}
         {canReactToThreadMessage(message) ? (
-          <Popover open={reactionsOpen} onOpenChange={setReactionsOpen}>
+          <Popover
+            open={reactionsOpen}
+            onOpenChange={(open) => {
+              if (open) setFeedbackShown(Boolean(feedback.current?.offsetWidth));
+              setReactionsOpen(open);
+            }}
+          >
             <PopoverTrigger
               aria-label={t`React`}
               className={cn(
@@ -7280,8 +7291,7 @@ function MessageHoverActions({
               aria-label={t`Reactions`}
             >
               {MESSAGE_REACTIONS.filter(
-                (emoji) =>
-                  !(message.role === "bot" && message.runId && (emoji === "👍" || emoji === "👎")),
+                (emoji) => !(feedbackShown && (emoji === "👍" || emoji === "👎")),
               ).map((emoji) => (
                 <button
                   key={emoji}

@@ -198,6 +198,8 @@ request numbers are in brackets.
   entry stays marked while the list is refreshed (#536, #544).
 - The list that opens with "@" offers a routine as soon as it is created or renamed. Before, the page
   had to be reloaded (#770).
+- A narrow chat, for example beside an open side panel, no longer scrolls sideways. There, "React"
+  offers 👍 and 👎 (#786).
 - An open chat shows a routine that was added, changed or deleted on another device: in the list of
   routines and after "/". Before, the page had to be reloaded (#774).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an

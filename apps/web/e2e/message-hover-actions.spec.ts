@@ -296,6 +296,16 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
   await parentRow.scrollIntoViewIfNeeded();
   await revealHoverRail(parentRow);
   await captureScreenshot(page, testInfo, "message-user-actions-mobile");
+
+  // Nothing beside a bubble makes the narrow chat scroll sideways. 👎 moves into "React".
+  const sideways = () => transcript.evaluate((chat) => chat.scrollWidth - chat.clientWidth);
+  await expect.poll(sideways).toBe(0);
+  await feedbackRow.scrollIntoViewIfNeeded();
+  const narrowRail = await revealHoverRail(feedbackRow);
+  await expect(narrowRail.getByRole("button", { name: "👎", exact: true })).toBeHidden();
+  await narrowRail.getByRole("button", { name: "React", exact: true }).click();
+  await expect(reactionPicker.getByRole("button", { name: "👎", exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "message-reactions-narrow");
 });
 
 test("reply preview jumps to parent outside the loaded page", async ({ page }) => {
