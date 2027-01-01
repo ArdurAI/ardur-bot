@@ -355,8 +355,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Mean elapsed time (ms)": "Среднее время (мс)",
   "Mean tokens": "Среднее число токенов",
   Memory: "Память",
-  "Memory is read-only here. Edit it in Settings on desktop or web.":
-    "Здесь память доступна только для чтения. Измените её в настройках настольного или веб-приложения.",
   "Needs reconnection": "Нужно подключить заново",
   "No checks yet.": "Проверок пока нет.",
   "Not available on this computer": "Недоступно на этом компьютере",
