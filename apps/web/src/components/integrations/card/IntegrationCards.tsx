@@ -249,12 +249,13 @@ export function IntegrationCards({
     }
   }
   async function cancel(connection: IntegrationConnection) {
+    setError(null);
     try {
       await rpc.integrations.cancel({ connectionId: connection.id });
       popup.current?.close();
       await refresh();
     } catch {
-      setError("load");
+      setError("failed");
     } finally {
       setBusy(null);
     }
