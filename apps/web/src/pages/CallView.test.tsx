@@ -404,14 +404,34 @@ describe("CallView", () => {
 
     it("goes on when the approval was given somewhere else", async () => {
       const call = await startCall();
+      await call.press("Interrupt");
       await call.show(asks(approval));
       await call.finishSpeaking();
+      await call.say("Yes");
+      expect(container.querySelector("[role=alert]")).not.toBeNull();
+      fakeDictation.listen.mockClear();
       const given = asks({ ...approval, status: "answered" });
       await call.show({ ...given, run: { id: "r1", status: "running" } });
       expect(container.textContent).toContain("Working…");
+      expect(container.querySelector("[role=alert]")).toBeNull();
       await call.show({ ...given, run: { id: "r1", status: "completed" } });
       expect(container.textContent).toContain("Listening…");
       expect(fakeDictation.listen).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["the computer", { status: "waiting_takeover" }],
+      ["a choice of computer", { status: "waiting_input", placement: { status: "pending" } }],
+    ])("says once that the bot needs the person for %s", async (_name, run) => {
+      const call = await startCall();
+      await call.show(working());
+      await call.show({ messages: [old], run: { id: "r1", ...run } });
+      expect(call.spoken).toEqual(["Hang up first, then answer on screen."]);
+      await call.finishSpeaking();
+      await call.show({ messages: [old], run: { id: "r1", ...run } });
+      expect(call.spoken).toHaveLength(1);
+      expect(container.textContent).toContain("Needs you");
+      expect(fakeDictation.listen).not.toHaveBeenCalled();
     });
 
     it("says nothing more after hanging up", async () => {

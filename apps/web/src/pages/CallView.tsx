@@ -301,7 +301,10 @@ export function CallView({
       dictation.stop("cancel");
       setHeard("");
       // It was held back if the microphone heard something.
-      readNext();
+      if (readNext() || waited || voice.current === "answer") return;
+      // Taking over the computer, or choosing one, is no message that could be read.
+      setCallPhase("thinking");
+      say("answer", screenPromptsRef.current[onScreen], `screen:${snapshot?.run?.id}`);
       return;
     }
     // Answered somewhere else, for example on the phone. The microphone was off until now.
@@ -380,6 +383,9 @@ function screenOnly(ask: AskBlock): "code" | "approval" | null {
 }
 
 function screenAsk(snapshot: ThreadSnapshot | null): "code" | "approval" | null {
+  const run = snapshot?.run;
+  if (run?.status === "waiting_takeover") return "approval";
+  if (run?.status === "waiting_input" && run.placement?.status === "pending") return "approval";
   const askId = latestAskId(snapshot);
   const ask = snapshot?.messages.find((message) => message.id === askId)?.blocks.find(isOpenAsk);
   return ask ? screenOnly(ask) : null;
