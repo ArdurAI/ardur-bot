@@ -340,11 +340,22 @@ export function VoiceSettingsOverlay({
                       ))}
                     </NativeSelect>
                   </Field>
+                  {/* A list does not report the choice of the voice that it already shows. */}
+                  {!credential.isDefault && voiceId ? (
+                    <Button
+                      type="button"
+                      className="me-2 mt-4 rounded-full"
+                      disabled={busy}
+                      onClick={() => void chooseVoice(voiceId)}
+                    >
+                      <Trans>Use this voice</Trans>
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="secondary"
                     className="mt-4 rounded-full"
-                    disabled={busy || !status?.ready}
+                    disabled={busy || !credential.isDefault || !status?.ready}
                     onClick={() => void testVoice()}
                   >
                     {pending === "test" ? <Trans>Playing…</Trans> : <Trans>Hear a sample</Trans>}

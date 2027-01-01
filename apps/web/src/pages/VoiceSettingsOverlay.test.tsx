@@ -6,15 +6,18 @@ import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 
 const state = vi.hoisted(() => ({
   voiceId: "old",
+  isDefault: true,
   setVoice: vi.fn(),
   disconnect: vi.fn(async () => ({})),
-  status: vi.fn(async () => ({ provider: "first" })),
+  status: vi.fn(async (): Promise<object> => ({ provider: "first" })),
 }));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     voice: {
       catalog: async () => [{ id: "first", name: "First" }],
-      credentials: async () => [{ provider: "first", voiceId: state.voiceId }],
+      credentials: async () => [
+        { provider: "first", voiceId: state.voiceId, isDefault: state.isDefault },
+      ],
       status: state.status,
       voices: async () => [
         { id: "old", label: "Old voice" },
@@ -53,6 +56,24 @@ it("goes back to the saved voice when a new one could not be saved", async () =>
   await choose("new");
   expect(container.textContent).toContain("Could not load voice settings");
   expect(voice().value).toBe("new");
+});
+
+it("lets a person use the voice shown, in a space where none is in use yet", async () => {
+  Object.assign(state, { voiceId: "", isDefault: false });
+  state.setVoice.mockReset().mockImplementationOnce(async () => {
+    Object.assign(state, { voiceId: "old", isDefault: true });
+  });
+  state.status.mockResolvedValue({ provider: "first", ready: true });
+  const { container } = await renderSettings(<VoiceSettingsOverlay embedded onClose={() => {}} />);
+  const button = (text: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === text);
+  expect(container.querySelector("select")!.value).toBe("old");
+  // A sample now would play the voice of another provider, or none.
+  expect(button("Hear a sample")!.disabled).toBe(true);
+  await act(async () => button("Use this voice")!.click());
+  expect(state.setVoice).toHaveBeenCalledWith({ voiceId: "old", provider: "first" });
+  expect(button("Use this voice")).toBeUndefined();
+  expect(button("Hear a sample")!.disabled).toBe(false);
 });
 
 it("does not call a disconnect failed when only reading the settings back fails", async () => {
