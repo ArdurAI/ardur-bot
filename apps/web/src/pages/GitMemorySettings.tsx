@@ -9,7 +9,9 @@ import { rpc } from "../lib/rpc";
 export function GitMemoryStatus() {
   const { t } = useLingui();
   const [state, setState] = useState<MemorySyncState | null>(null);
-  const [error, setError] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const error = failed || unread;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
@@ -17,10 +19,12 @@ export function GitMemoryStatus() {
       rpc.memory
         .syncState()
         .then((value) => {
-          if (active) setState(value);
+          if (!active) return;
+          setState(value);
+          setUnread(false);
         })
         .catch(() => {
-          if (active) setError(true);
+          if (active) setUnread(true);
         });
     void load();
     const timer = setInterval(() => void load(), 5000);
@@ -33,10 +37,11 @@ export function GitMemoryStatus() {
     setBusy(true);
     try {
       await rpc.memory.retrySync();
-      setError(false);
+      setFailed(false);
+      setUnread(false);
       setState((current) => (current ? { ...current, status: "pending" } : null));
     } catch {
-      setError(true);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -51,7 +56,7 @@ export function GitMemoryStatus() {
         new TextEncoder().encode(JSON.stringify(bundle, null, 2)),
       );
     } catch {
-      setError(true);
+      setFailed(true);
     } finally {
       setBusy(false);
     }

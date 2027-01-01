@@ -28,6 +28,8 @@ import { Changes, useChanges } from "./changes";
 import { IdeTerminal } from "./terminal";
 
 const SideBySideDiff = lazy(() => import("./diff"));
+/** `list` keeps its own failures, so the parts that call it have nothing to add. */
+const shownByList = () => {};
 
 export default function IdePage() {
   const { t } = useLingui();
@@ -57,6 +59,9 @@ export default function IdePage() {
   const savingRef = useRef(false);
   const requests = useRef(new Map<string, Promise<void>>());
   const directories = useRef(new Map<string, Promise<IdeEntry[]>>());
+  // Open folders are read again every few seconds. A failure stays until its folder can be read.
+  const [unlisted, setUnlisted] = useState(new Map<string, { error: unknown; round: number }>());
+  const round = useRef(0);
   const onError = useCallback(
     (error: unknown) => setError(errorMessage(error, t`This action could not finish; try again.`)),
     [t],
@@ -92,10 +97,18 @@ export default function IdePage() {
           .then(({ entries, hiddenCount }) => {
             if (latest.current.rootId === rootId && hiddenCount)
               setStatus(t`Some entries have unsupported names and are hidden (${hiddenCount}).`);
+            setUnlisted((current) => {
+              if (!current.has(key)) return current;
+              const next = new Map(current);
+              next.delete(key);
+              return next;
+            });
             return entries;
           })
           .catch((error) => {
             directories.current.delete(key);
+            if (latest.current.rootId === rootId)
+              setUnlisted((current) => new Map(current).set(key, { error, round: round.current }));
             throw error;
           });
         directories.current.set(key, promise);
@@ -215,9 +228,17 @@ export default function IdePage() {
   }, [save, askBot, toggleTerminal]);
   const filesChanged = useCallback(() => {
     directories.current.clear();
+    // A folder that was closed or deleted is not read again, so its failure ends after one round.
+    const last = round.current++;
+    setUnlisted((current) => {
+      const kept = [...current].filter(([, failure]) => failure.round >= last);
+      return kept.length === current.size ? current : new Map(kept);
+    });
     setTreeRevision((value) => value + 1);
   }, []);
-  const changes = useChanges(root?.id, drawer && drawerTab === "changes", onError, filesChanged);
+  const changes = useChanges(root?.id, drawer && drawerTab === "changes", filesChanged);
+  const failure = [...unlisted.values()][0] ?? changes.failure;
+  const problem = error ?? (failure ? errorMessage(failure.error, t`Could not load data`) : null);
   const close = (closing: EditorTab) => {
     if (savingRef.current) return;
     if (modified(closing) && !window.confirm(t`Unsaved changes`)) return;
@@ -256,12 +277,12 @@ export default function IdePage() {
           >{t`Ask a bot`}</Button>
         </div>
       </header>
-      {error || status ? (
+      {problem || status ? (
         <div
-          className={`shrink-0 px-3 py-1 text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}
-          role={error ? "alert" : "status"}
+          className={`shrink-0 px-3 py-1 text-xs ${problem ? "text-destructive" : "text-muted-foreground"}`}
+          role={problem ? "alert" : "status"}
         >
-          {error ?? status}
+          {problem ?? status}
         </div>
       ) : null}
       {/* In a phone-size window the files are above the editor, so their names can be read. */}
@@ -289,6 +310,7 @@ export default function IdePage() {
                 setAsk(null);
                 setError(null);
                 setStatus(null);
+                setUnlisted(new Map());
                 directories.current.clear();
               }}
             >
@@ -305,7 +327,7 @@ export default function IdePage() {
               key={root.id}
               list={list}
               onOpen={open}
-              onError={onError}
+              onError={shownByList}
               selected={tab?.path}
             />
           ) : null}
@@ -458,7 +480,12 @@ export default function IdePage() {
         </main>
       </div>
       {quick && root ? (
-        <QuickOpen list={list} onOpen={open} onClose={() => setQuick(false)} onError={onError} />
+        <QuickOpen
+          list={list}
+          onOpen={open}
+          onClose={() => setQuick(false)}
+          onError={shownByList}
+        />
       ) : null}
       {ask ? (
         <AskBot

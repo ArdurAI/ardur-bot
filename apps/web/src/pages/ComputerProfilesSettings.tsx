@@ -49,7 +49,6 @@ const DEPLOYMENT_DEFAULT = "deployment-default";
 const HOST_COMPUTER = "host-computer";
 
 export function ComputerProfilesSettings() {
-  const { t } = useLingui();
   const [computers, setComputers] = useState<
     { botId: string; name: string; runtimeKind?: RuntimeKind; status: ComputerStatus }[]
   >([]);
@@ -57,7 +56,7 @@ export function ComputerProfilesSettings() {
   const [deploymentDefault, setDeploymentDefault] = useState<string | null>("docker");
   const [hostConnected, setHostConnected] = useState(false);
   const [hostSupported, setHostSupported] = useState(true);
-  const [error, setError] = useState("");
+  const [unread, setUnread] = useState(false);
   const revision = useRef(0);
   async function refresh() {
     const current = ++revision.current;
@@ -75,13 +74,13 @@ export function ComputerProfilesSettings() {
       const supported = me.hostSupported !== false;
       setHostSupported(supported);
       setHostConnected(host.connected && me.isDeploymentOwner && supported);
+      setUnread(false);
     } catch (error) {
       if (current === revision.current) throw error;
     }
   }
+  const reload = () => void refresh().catch(() => setUnread(true));
   useEffect(() => {
-    const reload = () =>
-      void refresh().catch(() => setError(t`Computers are unavailable; reconnect and try again.`));
     reload();
     window.addEventListener("fleet:changed", reload);
     return () => {
@@ -114,10 +113,13 @@ export function ComputerProfilesSettings() {
   }, [changing]);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
+      {unread ? (
+        <div role="alert" className="text-destructive">
+          <Trans>Computers are unavailable; reconnect and try again.</Trans>{" "}
+          <Button variant="outline" onClick={reload}>
+            <Trans>Retry</Trans>
+          </Button>
+        </div>
       ) : null}
       {computers.map((computer) => (
         <ComputerProfile

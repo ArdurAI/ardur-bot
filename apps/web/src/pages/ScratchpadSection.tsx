@@ -1,7 +1,7 @@
 import type { Bot, ScratchpadItem } from "@ardurbot/contracts";
 import { boardItemPath } from "@ardurbot/contracts";
 import type { BoardWorkspace, WorkItem } from "@ardurbot/contracts/board";
-import { BoardCreateSchema } from "@ardurbot/contracts/board";
+import { BoardCreateSchema, boardColumn } from "@ardurbot/contracts/board";
 import {
   Button,
   Checkbox,
@@ -19,6 +19,32 @@ import { Link } from "react-router-dom";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ItemForm } from "./board/ItemForm";
+
+/** The board's words for a status, so one item reads the same in both places. */
+function StatusName({
+  status,
+}: {
+  status: ScratchpadItem["status"] | ReturnType<typeof boardColumn>;
+}) {
+  switch (status) {
+    case "open":
+    case "ready":
+      return <Trans>Ready</Trans>;
+    case "in_progress":
+      return <Trans>In progress</Trans>;
+    case "blocked":
+      return <Trans>Blocked</Trans>;
+    case "deferred":
+      return <Trans>Deferred</Trans>;
+    case "parked":
+      return <Trans>Parked</Trans>;
+    case "done":
+    case "closed":
+      return <Trans>Done</Trans>;
+    default:
+      return null;
+  }
+}
 
 function NewWorkItemDialog({
   botId,
@@ -121,7 +147,9 @@ function AddFromBoardDialog({
   const [workspaceId, setWorkspaceId] = useState(
     workspaces.find((w) => w.isDefault)?.id ?? workspaces[0]?.id,
   );
-  const [snapshotItems, setSnapshotItems] = useState<WorkItem[]>([]);
+  const [snapshotItems, setSnapshotItems] = useState<
+    (WorkItem & { column: ReturnType<typeof boardColumn> })[]
+  >([]);
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -137,7 +165,11 @@ function AddFromBoardDialog({
         .snapshot({ workspaceId, search })
         .then((s) => {
           if (cancelled) return;
-          setSnapshotItems(s.items.filter((i) => i.status !== "closed" && i.status !== "done"));
+          setSnapshotItems(
+            s.items
+              .filter((i) => i.status !== "closed" && i.status !== "done")
+              .map((i) => ({ ...i, column: boardColumn(i, s) })),
+          );
         })
         .catch((cause) => {
           if (!cancelled) setError(errorMessage(cause, t`Could not load`));
@@ -254,8 +286,8 @@ function AddFromBoardDialog({
                   </div>
                 </div>
                 <span className="shrink-0 text-[12px] text-muted-foreground">{item.type}</span>
-                <span className="shrink-0 text-[12px] text-muted-foreground shrink-0">
-                  {item.status}
+                <span className="shrink-0 text-[12px] text-muted-foreground">
+                  <StatusName status={item.column} />
                 </span>
               </label>
             );
@@ -442,7 +474,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 </div>
               ) : null}
             </div>
-            <span className="shrink-0 text-[12px] text-muted-foreground">{item.status}</span>
+            <span className="shrink-0 text-[12px] text-muted-foreground">
+              <StatusName status={item.status} />
+            </span>
             {item.boardWorkspaceId && item.boardItemId ? (
               <Button
                 variant="ghost"

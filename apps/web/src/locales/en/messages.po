@@ -1471,6 +1471,7 @@ msgstr "Block link copied."
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "Blocked"
 
@@ -3059,6 +3060,8 @@ msgid "Could not load computers."
 msgstr "Could not load computers."
 
 #: src/components/Context.tsx
+#: src/pages/ide/IdePage.tsx
+#: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "Could not load data"
 
@@ -3851,6 +3854,7 @@ msgstr "Defer until"
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
 msgstr "Deferred"
 
@@ -4189,6 +4193,7 @@ msgstr "Don’t have an account?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "Done"
@@ -5198,6 +5203,7 @@ msgstr "Imported from {0}"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
 msgstr "In progress"
 
@@ -7240,6 +7246,10 @@ msgstr "Parent page"
 msgid "Park"
 msgstr "Park"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "Parked"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr "Part of"
@@ -7645,6 +7655,7 @@ msgstr "Reads can run without asking once you allow them. Writes always ask."
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "Ready"
 
@@ -10305,6 +10316,7 @@ msgstr "Trusted folders are added and removed in the desktop app."
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "Try again"
 

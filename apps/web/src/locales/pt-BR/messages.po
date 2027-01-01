@@ -1471,6 +1471,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "Bloqueado"
 
@@ -3059,6 +3060,8 @@ msgid "Could not load computers."
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/ide/IdePage.tsx
+#: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "Não foi possível carregar os dados"
 
@@ -3851,8 +3854,9 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
-msgstr ""
+msgstr "Adiado"
 
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Delegated"
@@ -4189,6 +4193,7 @@ msgstr "Não tem uma conta?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "Concluído"
@@ -5198,8 +5203,9 @@ msgstr ""
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
-msgstr ""
+msgstr "Em andamento"
 
 #: src/pages/ChannelPairingSettings.tsx
 msgid "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
@@ -7240,6 +7246,10 @@ msgstr ""
 msgid "Park"
 msgstr "Suspender"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "Suspenso"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr ""
@@ -7645,6 +7655,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "Pronto"
 
@@ -10305,6 +10316,7 @@ msgstr ""
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "Tentar novamente"
 

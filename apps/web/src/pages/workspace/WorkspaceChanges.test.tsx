@@ -8,10 +8,11 @@ import { WorkspaceChanges } from "./WorkspaceChanges";
 
 const read = vi.hoisted(() => vi.fn());
 const changes = vi.hoisted(() => vi.fn());
+const history = vi.hoisted(() => ({ failure: null as { error: unknown } | null }));
 vi.mock("../../lib/rpc", () => ({ rpc: { ide: { changes } } }));
 vi.mock("./change-target", () => ({ readWorkspaceChange: read }));
 vi.mock("../ide/changes", () => ({
-  useChanges: () => ({ items: [], more: undefined, loaded: true }),
+  useChanges: () => ({ items: [], more: undefined, loaded: true, failure: history.failure }),
   Changes: () => <div data-history />,
 }));
 vi.mock("../ide/diff", () => ({
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   read.mockReset();
   changes.mockReset();
+  history.failure = null;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -75,6 +77,14 @@ it("clears a cancelled location's loading state and ignores its late diff", asyn
   expect(host.querySelector("[data-history]")).not.toBeNull();
   await act(async () => resolve({ path: "stale.md" }));
   expect(host.querySelector("[data-diff]")).toBeNull();
+});
+it("does not call a list that could not be read a file that could not be opened", async () => {
+  history.failure = { error: new Error("offline") };
+  await act(async () => root.render(<WorkspaceChanges context={context} visible />));
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not load data");
+  history.failure = null;
+  await act(async () => root.render(<WorkspaceChanges context={{ ...context }} visible />));
+  expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 it("refuses a failed checked target without showing its old diff", async () => {
   read.mockRejectedValue(new Error("Resource not found"));

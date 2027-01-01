@@ -36,8 +36,14 @@ vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
   ),
 }));
 vi.mock("./McpConfigEditor", () => ({
-  McpConfigEditor: ({ onApplied }: { onApplied(): void }) => (
-    <button type="button" onClick={onApplied}>
+  McpConfigEditor: ({ onApplied, onClose }: { onApplied(): void; onClose(): void }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onApplied();
+        onClose();
+      }}
+    >
       Configuration review
     </button>
   ),
@@ -207,6 +213,34 @@ it("reviews the servers a configuration adds, one after the other", async () => 
   expect(reviewed()).toBe("two");
   await press("Close review");
   expect(reviewed()).toBeUndefined();
+});
+
+it("keeps the review waiting while the configuration is open again", async () => {
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  const reviewed = () => host.querySelector("[data-review]")?.getAttribute("data-review");
+  api.list.mockResolvedValue([server({ id: "old" })]);
+  window.ardurbotDesktop = { customization: {} } as NonNullable<Window["ardurbotDesktop"]>;
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  await press("Edit config");
+  let answer!: (servers: McpServer[]) => void;
+  api.list.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await press("Configuration review");
+  await press("Edit config");
+  await act(async () => answer(["old", "one"].map((id) => server({ id }))));
+  expect(reviewed()).toBeUndefined();
+  // The list is sorted by name, so the newer server can come first.
+  api.list.mockResolvedValue(["old", "two", "one"].map((id) => server({ id })));
+  await press("Configuration review");
+  expect(reviewed()).toBe("one");
+  await press("Close review");
+  expect(reviewed()).toBe("two");
 });
 
 it("reviews nothing after a configuration when the list was never loaded", async () => {

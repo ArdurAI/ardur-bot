@@ -1471,6 +1471,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "차단됨"
 
@@ -3059,6 +3060,8 @@ msgid "Could not load computers."
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/ide/IdePage.tsx
+#: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "데이터를 불러올 수 없습니다"
 
@@ -3851,8 +3854,9 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
-msgstr ""
+msgstr "연기됨"
 
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Delegated"
@@ -4189,6 +4193,7 @@ msgstr "계정이 없나요?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "완료"
@@ -5198,8 +5203,9 @@ msgstr ""
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
-msgstr ""
+msgstr "진행 중"
 
 #: src/pages/ChannelPairingSettings.tsx
 msgid "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
@@ -7240,6 +7246,10 @@ msgstr ""
 msgid "Park"
 msgstr "보류"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "보류됨"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr ""
@@ -7645,6 +7655,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "준비됨"
 
@@ -10305,6 +10316,7 @@ msgstr ""
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "다시 시도"
 

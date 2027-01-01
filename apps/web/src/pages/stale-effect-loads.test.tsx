@@ -77,7 +77,11 @@ it.each([
   const second = deferred<void>();
   rpc.board.snapshot.mockImplementation(async ({ workspaceId }) => {
     await (workspaceId === "first" ? first.promise : second.promise);
-    return { items: [{ id: workspaceId, title: `Task on ${workspaceId}`, status: "open" }] };
+    return {
+      items: [{ id: workspaceId, title: `Task on ${workspaceId}`, status: "open" }],
+      readyIds: [workspaceId],
+      blockedIds: [],
+    };
   });
   const { container } = await renderSettings(<ScratchpadSection botId="bot" />);
   const open = [...container.querySelectorAll("button")].find((b) => b.textContent === title)!;
@@ -99,6 +103,8 @@ it("keeps current search results and linked items after an earlier search settle
   rpc.board.view.mockResolvedValue(boards);
   rpc.board.snapshot.mockReturnValueOnce(snapshot.promise).mockResolvedValueOnce({
     items: [{ id: "linked", title: "Linked task", status: "open" }],
+    readyIds: ["linked"],
+    blockedIds: [],
   });
   const { container } = await renderSettings(<ScratchpadSection botId="bot" />);
   rpc.scratchpad.list

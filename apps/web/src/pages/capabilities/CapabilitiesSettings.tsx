@@ -38,7 +38,9 @@ function Settings({
     void rpc.capabilities
       .settings(undefined, { context: { spaceId } })
       .then((result) => {
-        if (active) setData(result);
+        if (!active) return;
+        setData(result);
+        setError(false);
       })
       .catch(() => {
         if (active) setError(true);
@@ -60,15 +62,15 @@ function Settings({
       clearInterval(timer);
     };
   }, [data, refresh]);
-  if (error && !data)
-    return (
-      <div role="alert">
-        <Trans>Could not load capabilities.</Trans>
-        <Button onClick={() => void refresh().catch(() => setError(true))}>
-          <Trans>Retry</Trans>
-        </Button>
-      </div>
-    );
+  const unread = error ? (
+    <div role="alert">
+      <Trans>Could not load capabilities.</Trans>
+      <Button onClick={() => void refresh().catch(() => setError(true))}>
+        <Trans>Retry</Trans>
+      </Button>
+    </div>
+  ) : null;
+  if (unread && !data) return unread;
   if (!data) return <Skeleton className="h-40 w-full" />;
   if (showComputers)
     return (
@@ -80,22 +82,26 @@ function Settings({
       </div>
     );
   return (
-    <CapabilitiesPage
-      {...data}
-      onBusyChange={onBusyChange}
-      onChange={async (patch: Partial<CapabilityPreferences>) => {
-        const settings = await rpc.capabilities.configure(patch, { context: { spaceId } });
-        setData((current) => (current ? { ...current, settings } : current));
-      }}
-      onNetworkChange={async (computerId, networkEgress, confirmed) => {
-        await rpc.capabilities.network(
-          { computerId, networkEgress, confirmed },
-          { context: { spaceId } },
-        );
-        await refresh();
-      }}
-      onOpenComputers={() => (isDeploymentOwner ? navigate("computer") : setShowComputers(true))}
-      onOpenCustomize={() => navigate("skills")}
-    />
+    <>
+      {unread}
+      <CapabilitiesPage
+        {...data}
+        onBusyChange={onBusyChange}
+        onChange={async (patch: Partial<CapabilityPreferences>) => {
+          const settings = await rpc.capabilities.configure(patch, { context: { spaceId } });
+          setData((current) => (current ? { ...current, settings } : current));
+        }}
+        onNetworkChange={async (computerId, networkEgress, confirmed) => {
+          await rpc.capabilities.network(
+            { computerId, networkEgress, confirmed },
+            { context: { spaceId } },
+          );
+          // The change is made here, so a failed read must not say otherwise.
+          await refresh().catch(() => setError(true));
+        }}
+        onOpenComputers={() => (isDeploymentOwner ? navigate("computer") : setShowComputers(true))}
+        onOpenCustomize={() => navigate("skills")}
+      />
+    </>
   );
 }

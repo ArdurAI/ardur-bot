@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Comparison, ComparisonParticipant, ComparisonResult } from "@ardurbot/contracts";
+import { TEAM_REFRESH_MS } from "@ardurbot/core";
 import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -153,6 +154,34 @@ it.each([false, true, undefined])(
     await act(async () => root.unmount());
   },
 );
+
+it("forgets a failed check once the comparison can be read again", async () => {
+  vi.useFakeTimers();
+  calls.get.mockResolvedValue(comparison);
+  calls.list.mockResolvedValue([]);
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  try {
+    await act(async () => root.render(<ComparePanel id="comparison" onClose={() => {}} />));
+    calls.get.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_REFRESH_MS));
+    expect(node.textContent).toContain("Could not load comparison; retry.");
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_REFRESH_MS));
+    expect(node.textContent).toContain("Waiting for approval");
+    expect(node.textContent).not.toContain("Could not load comparison; retry.");
+    calls.get.mockRejectedValueOnce(new Error("offline"));
+    await act(async () =>
+      [...node.querySelectorAll("button")]
+        .find((button) => button.textContent === "Allow participant")!
+        .click(),
+    );
+    expect(node.textContent).toContain("Could not load comparison; retry.");
+    expect(node.textContent).not.toContain("Could not update comparison");
+  } finally {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+  }
+});
 
 it("keeps participant order, renders unknown provenance, answers one card, and merges only the selected run", async () => {
   calls.get.mockResolvedValue(comparison);

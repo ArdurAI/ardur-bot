@@ -30,14 +30,22 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
   const [mergePreview, setMergePreview] = useState<ComparisonParticipant | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const problem = error || (unread ? t`Could not load comparison; retry.` : "");
   const settled =
     comparison !== null &&
     comparison.status !== "running" &&
     !["queued", "running"].includes(comparison.merge?.result.status ?? "");
+  // Runs after actions that are done, so a failed read must not make them look failed.
   const refresh = useCallback(async () => {
-    const next = await rpc.comparisons.get({ id });
-    setComparison(next);
-    setMergeBotId((value) => value || next.coordinatorBotId);
+    try {
+      const next = await rpc.comparisons.get({ id });
+      setComparison(next);
+      setUnread(false);
+      setMergeBotId((value) => value || next.coordinatorBotId);
+    } catch {
+      setUnread(true);
+    }
   }, [id]);
   useEffect(() => {
     let active = true;
@@ -46,10 +54,11 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
         const next = await rpc.comparisons.get({ id });
         if (active) {
           setComparison(next);
+          setUnread(false);
           setMergeBotId((value) => value || next.coordinatorBotId);
         }
       } catch {
-        if (active) setError(t`Could not load comparison; retry.`);
+        if (active) setUnread(true);
       }
     };
     void load();
@@ -64,7 +73,7 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
       active = false;
       clearInterval(timer);
     };
-  }, [id, settled, t]);
+  }, [id, settled]);
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -92,9 +101,9 @@ export function ComparePanel({ id, onClose }: { id: string; onClose: () => void 
         <DialogTitle>
           <Trans>Same task, {count} bots</Trans>
         </DialogTitle>
-        {error ? (
+        {problem ? (
           <Button variant="ghost" onClick={() => void act(refresh)}>
-            {error}
+            {problem}
           </Button>
         ) : null}
         {comparison ? (

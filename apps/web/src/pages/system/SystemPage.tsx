@@ -46,11 +46,14 @@ function Row({
 export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge }) {
   const { t } = useLingui();
   const [state, setState] = useState<SystemState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const error = actionError ?? (unread ? t`Could not read system settings; try again.` : null);
   const [busy, setBusy] = useState(false);
   const [setupRetry, setSetupRetry] = useState(false);
   const [browsers, setBrowsers] = useState<ReturnType<typeof connectedBrowsers>>([]);
   const [browserError, setBrowserError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const revision = useRef(0);
 
   useEffect(() => {
@@ -61,11 +64,12 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       void bridge
         .state()
         .then((value) => {
-          if (active && requestRevision === revision.current) setState(value);
+          if (!active || requestRevision !== revision.current) return;
+          setState(value);
+          setUnread(false);
         })
         .catch(() => {
-          if (active && requestRevision === revision.current)
-            setError(t`Could not read system settings; try again.`);
+          if (active && requestRevision === revision.current) setUnread(true);
         });
     };
     refresh();
@@ -76,7 +80,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [bridge, t]);
+  }, [bridge, attempt]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -101,7 +105,10 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
     setSetupRetry(false);
     try {
       const next = await work();
-      if (next) setState(next);
+      if (next) {
+        setState(next);
+        setUnread(false);
+      }
     } catch (error) {
       setError(
         error instanceof Error && error.message.includes("That shortcut is already in use")
@@ -112,6 +119,10 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       revision.current += 1;
       setBusy(false);
     }
+  }
+  function readAgain() {
+    setError(null);
+    setAttempt((value) => value + 1);
   }
   async function openSetupAgain() {
     if (!bridge?.runSetupAgain || busy) return;
@@ -190,7 +201,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() => void (setupRetry ? openSetupAgain() : act(() => bridge.state()))}
+            onClick={() => (setupRetry ? void openSetupAgain() : readAgain())}
           >{t`Retry`}</Button>
         </div>
       ) : null}

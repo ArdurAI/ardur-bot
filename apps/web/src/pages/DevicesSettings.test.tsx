@@ -141,6 +141,20 @@ it("shows the fingerprint, pairing and per-device revoke and confirmation contro
   );
   expect(api.rename).toHaveBeenCalledWith({ id: "phone", deviceName: "Phone" });
 });
+it("forgets a failed load once the devices can be listed again", async () => {
+  vi.useFakeTimers();
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  try {
+    await act(async () => root.render(<DevicesSettings owner />));
+    const alert = () => container.querySelector('[role="alert"]');
+    expect(alert()?.textContent).toBe("Devices are unavailable; reconnect to your home.");
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(container.textContent).toContain("Pending phone");
+    expect(alert()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("keeps device management with the owner", async () => {
   await act(async () => root.render(<DevicesSettings owner={false} />));
   expect(api.list).not.toHaveBeenCalled();
@@ -358,6 +372,38 @@ it("asks for a desktop update when an older bridge cannot report pairing capabil
   await act(async () => root.render(<DevicesSettings owner />));
   expect(container.querySelector("#lan-listener")).toBeNull();
   expect(container.textContent).toContain("Restart the desktop app to update it.");
+});
+
+it("forgets the update hint once the app answers again", async () => {
+  vi.useFakeTimers();
+  const devices = await api.list();
+  api.list.mockResolvedValue({ ...devices, listener: { enabled: false, hints: [] } });
+  const state = vi.fn().mockResolvedValue({ enabled: false, hints: [], available: true });
+  state.mockRejectedValueOnce(new Error("busy"));
+  window.ardurbotDesktop = {
+    devices: { state, setEnabled: vi.fn() },
+  } as unknown as ArdurBotDesktop;
+  try {
+    await act(async () => root.render(<DevicesSettings owner />));
+    const hint = "Restart the desktop app to update it.";
+    expect(container.textContent?.split(hint)).toHaveLength(2);
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(container.textContent).not.toContain(hint);
+    expect(container.querySelector("#lan-listener")).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not call a finished action failed when the list cannot be read after it", async () => {
+  api.revoke.mockResolvedValue({ ok: true });
+  await act(async () => root.render(<DevicesSettings owner />));
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  await click("Revoke");
+  expect(api.revoke).toHaveBeenCalledWith({ id: "phone" });
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Devices are unavailable; reconnect to your home.",
+  );
 });
 
 it("copies the exact QR payload and labels and revokes a CLI device", async () => {
