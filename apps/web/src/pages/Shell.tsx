@@ -2951,27 +2951,30 @@ export function ShellPage({
 
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
-  const speakMessage = useCallback((message: ThreadMessage) => {
-    if (speakingMessageIdRef.current === message.id) {
-      withSpeaker((speaker) => speaker.stop());
-      return;
-    }
-    const text = speechFromBlocks(message.blocks);
-    const id = message.botId ?? activeBotId.current;
-    if (!text || !id) return;
-    const chat = activeGroupId.current ?? activeBotId.current;
-    const report = (problem: string) => {
-      if (chat === (activeGroupId.current ?? activeBotId.current)) setSendError(problem);
-    };
-    setSendError(null);
-    void withSpeaker(
-      async (speaker) => {
-        await speaker.speak(text, { botId: id, messageId: message.id });
-        if (speaker.state.error) report(speaker.state.error);
-      },
-      () => report(t`Voice failed`),
-    );
-  }, [t]);
+  const speakMessage = useCallback(
+    (message: ThreadMessage) => {
+      if (speakingMessageIdRef.current === message.id) {
+        withSpeaker((speaker) => speaker.stop());
+        return;
+      }
+      const text = speechFromBlocks(message.blocks);
+      const id = message.botId ?? activeBotId.current;
+      if (!text || !id) return;
+      const chat = activeGroupId.current ?? activeBotId.current;
+      const report = (problem: string) => {
+        if (chat === (activeGroupId.current ?? activeBotId.current)) setSendError(problem);
+      };
+      setSendError(null);
+      void withSpeaker(
+        async (speaker) => {
+          await speaker.speak(text, { botId: id, messageId: message.id });
+          if (speaker.state.error) report(speaker.state.error);
+        },
+        () => report(t`Voice failed`),
+      );
+    },
+    [t],
+  );
 
   async function createGroup(input: { name: string; botIds: string[] }) {
     const group = await rpc.groups.create(input);
