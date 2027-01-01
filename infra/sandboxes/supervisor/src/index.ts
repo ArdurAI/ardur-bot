@@ -1403,6 +1403,11 @@ function computerNetworkName(botId: string, info: Docker.ContainerInspectInfo | 
   return computerNetworkNameFor(botId);
 }
 
+// Docker makes the network that sorts first by name the main one of a container. This one would
+// win, and Docker would then close the published port of the web page and open it again: everybody
+// on the server would lose the connection. Engines before version 28 ignore the priority.
+const SCREEN_PEER_ENDPOINT: Docker.EndpointSettings & { GwPriority: number } = { GwPriority: -1 };
+
 async function connectComposeScreenPeers(networkName: string, info: Docker.ContainerInspectInfo) {
   const peerIds = new Set([info.Id]);
   const project = info.Config.Labels?.["com.docker.compose.project"];
@@ -1422,9 +1427,11 @@ async function connectComposeScreenPeers(networkName: string, info: Docker.Conta
     [...peerIds]
       .filter((containerId) => !connectedIds.has(containerId))
       .map((containerId) =>
-        network.connect({ Container: containerId }).catch((error) => {
-          if (!/already exists|already connected/i.test(String(error))) throw error;
-        }),
+        network
+          .connect({ Container: containerId, EndpointConfig: SCREEN_PEER_ENDPOINT })
+          .catch((error) => {
+            if (!/already exists|already connected/i.test(String(error))) throw error;
+          }),
       ),
   );
 }

@@ -5,6 +5,8 @@ export interface ComputerScreenResult {
   error: string | null;
 }
 
+const LOST_REQUEST_RETRY_MS = 1_000;
+
 /** Only the latest request for the visible computer may replace its screen or error. */
 export async function loadComputerScreen(options: {
   load: () => Promise<{ url: string | null }>;
@@ -16,7 +18,13 @@ export async function loadComputerScreen(options: {
 }): Promise<string | null> {
   let result: ComputerScreenResult;
   try {
-    const screen = await options.load();
+    const screen = await options.load().catch(async (error: unknown) => {
+      // The request got no answer. On an older Docker engine the first look at a screen cuts the
+      // connection to the server for a moment.
+      if (!(error instanceof TypeError) || !options.isCurrent()) throw error;
+      await new Promise((resolve) => setTimeout(resolve, LOST_REQUEST_RETRY_MS));
+      return options.load();
+    });
     result = { url: screen.url, error: null };
   } catch (error) {
     result = {

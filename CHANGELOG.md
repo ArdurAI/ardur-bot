@@ -58,6 +58,8 @@ request numbers are in brackets.
 - A pause for the group or the space also holds handovers between bots (#436) and the first task
   of a new bot that another bot creates (#441). A pause of the whole space also holds messages
   between bots in private chats (#445).
+- On a Docker server, the first look at the screen of a bot no longer fails, and no longer cuts the
+  connection of everybody who uses the server at that moment (#788).
 - With six or more bots, the Team page no longer blocks the rest of the app (#443), and it stays
   quick after many runs (#449).
 - A bot that another bot created with a first task shows its answer in its own chat (#446).
