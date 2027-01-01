@@ -12,7 +12,8 @@ const PATIENCE_MS = 10_000;
 export function watch(page: Page, picture: (name: string) => string) {
   const problems: string[] = [];
   const doubts: string[] = [];
-  const open = new Map<Request, string>();
+  const open = new Set<Request>();
+  const askedFrom = new WeakMap<Request, string>();
   let place = "start";
   const add = (list: string[], text: string, where = place) => {
     const line = `${where}: ${text}`;
@@ -23,21 +24,22 @@ export function watch(page: Page, picture: (name: string) => string) {
   // A click on something that is not there must not use up the time of the whole test.
   page.setDefaultTimeout(PATIENCE_MS);
   page.on("request", (request) => {
-    // A late answer belongs to the page that asked. The live connection of a chat never ends.
-    if (!request.url().includes("threads/subscribe")) open.set(request, place);
+    // A late answer belongs to the page that asked.
+    askedFrom.set(request, place);
+    // The live connection of a chat never ends.
+    if (!request.url().includes("threads/subscribe")) open.add(request);
   });
   page.on("requestfinished", (request) => open.delete(request));
   page.on("requestfailed", (request) => {
     const reason = request.failure()?.errorText ?? "";
     const path = new URL(request.url()).pathname;
-    if (open.has(request) && !reason.includes("ERR_ABORTED"))
-      note(`${reason} for ${path}`, open.get(request));
+    if (!reason.includes("ERR_ABORTED")) note(`${reason} for ${path}`, askedFrom.get(request));
     open.delete(request);
   });
   page.on("response", (response) => {
     if (response.status() < 400) return;
     const path = new URL(response.url()).pathname;
-    note(`${response.status()} from ${path}`, open.get(response.request()));
+    note(`${response.status()} from ${path}`, askedFrom.get(response.request()));
   });
   page.on("pageerror", (error) => note(`page error ${error.message}`));
   page.on("console", (message) => {
@@ -56,7 +58,7 @@ export function watch(page: Page, picture: (name: string) => string) {
       if (open.size || busy) quietSince = Date.now();
       if (Date.now() - quietSince >= QUIET_MS) return;
       if (Date.now() > end) {
-        const waiting = [...open.keys()].map((request) => new URL(request.url()).pathname);
+        const waiting = [...open].map((request) => new URL(request.url()).pathname);
         note(`still loading after 10 seconds: ${[busy, ...waiting].filter(Boolean).join(", ")}`);
         return;
       }

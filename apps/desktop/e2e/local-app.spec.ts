@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
@@ -10,6 +11,21 @@ import { STAND_IN_MODEL, startStandInModel } from "./stand-in-model";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
+
+/** The app's own database program. CI on Linux installs it with the workspace. */
+function hasDatabase() {
+  try {
+    const app = createRequire(path.join(desktopDir, "package.json"));
+    const own = createRequire(app.resolve("embedded-postgres"));
+    const platform = process.platform === "win32" ? "windows" : process.platform;
+    own.resolve(`@embedded-postgres/${platform}-${process.arch}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test.skip(!hasDatabase(), "The app's database program is not installed for this platform.");
 
 let userData: string;
 let app: ElectronApplication | undefined;
@@ -29,6 +45,10 @@ test.afterEach(async () => {
   await app?.close();
   app = undefined;
   model.close();
+  if (failed) {
+    const logs = test.info().outputPath("logs");
+    await cp(path.join(userData, "logs"), logs, { recursive: true }).catch(() => undefined);
+  }
   await rm(userData, { recursive: true, force: true });
 });
 
@@ -41,11 +61,22 @@ async function launch() {
 }
 
 async function readyWindow(running: ElectronApplication): Promise<Page> {
-  const find = () => running.windows().find((window) => window.url().startsWith("http"));
-  await expect.poll(() => Boolean(find()), { timeout: 120_000 }).toBe(true);
-  const window = find()!;
-  await expect(window.locator('[data-ardur-app-state="ready"]')).toBeVisible({ timeout: 60_000 });
-  return window;
+  let ready: Page | undefined;
+  // At the start a hidden window can look for old data on the same address and close again.
+  const look = async () => {
+    for (const window of running.windows()) {
+      if (!window.url().startsWith("http")) continue;
+      const shown = await running
+        .browserWindow(window)
+        .then((handle) => handle.evaluate((own) => own.isVisible()))
+        .catch(() => false);
+      const state = window.locator('[data-ardur-app-state="ready"]');
+      if (shown && (await state.isVisible().catch(() => false))) ready = window;
+    }
+    return Boolean(ready);
+  };
+  await expect.poll(look, { timeout: 180_000 }).toBe(true);
+  return ready!;
 }
 
 async function signUp(page: Page) {
@@ -89,6 +120,7 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await composer.press("Enter");
   await expect(page.getByText("kettle-42").last()).toBeVisible({ timeout: 90_000 });
   await page.screenshot({ path: path.join(SCREENS, "15-local-app-command.png") });
+  const chat = new URL(page.url()).pathname;
 
   const seen = watch(page, (name) => path.join(SCREENS, `local-app-${name}.png`));
   const settings = await openUserSettings(page);
@@ -111,7 +143,9 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   // What was said is still there after the app was closed and opened again.
   await first.close();
   const again = await readyWindow(await launch());
-  await expect(again.getByText("kettle-42").last()).toBeVisible({ timeout: 60_000 });
+  await again.goto(new URL(chat, again.url()).href);
+  await expect(again.locator('textarea[name="chat-message"]')).toBeVisible({ timeout: 60_000 });
+  await expect(again.getByRole("main").getByText("kettle-42").last()).toBeVisible();
   await again.screenshot({ path: path.join(SCREENS, "17-local-app-reopened.png") });
   expect(seen.problems).toEqual([]);
 });

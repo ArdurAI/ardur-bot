@@ -60,22 +60,26 @@ async function openViews(walk: Walk) {
   const { page, seen, botId } = walk;
   const trigger = page.locator("[data-workspace-trigger]").first();
   const entries = page.getByRole("menuitemcheckbox");
+  const body = page.locator("body");
   await page.goto(`/app/${botId}`);
+  // Some views are offered only once the state of the computer is known.
+  await seen.settle(body);
   await trigger.click();
   await expect(entries.first()).toBeVisible();
-  const names = await entries.allInnerTexts();
-  for (const [index, name] of names.entries()) {
-    await seen.visit(`view ${name.trim()}`, async () => {
+  const names = (await entries.allInnerTexts()).map((name) => name.trim());
+  for (const name of names) {
+    const entry = page.getByRole("menuitemcheckbox", { name, exact: true });
+    await seen.visit(`view ${name}`, async () => {
       await page.goto(`/app/${botId}`);
+      await seen.settle(body);
       await trigger.click();
       // The entry of a view that is already open would close it.
-      if ((await entries.nth(index).getAttribute("aria-checked")) === "true")
-        await page.keyboard.press("Escape");
-      else await entries.nth(index).click();
+      const shown = (await entry.getAttribute("aria-checked")) === "true";
+      await (shown ? page.keyboard.press("Escape") : entry.click());
       await expect(entries.first()).toBeHidden();
-      await look(walk, page.locator("body"));
+      await look(walk, body);
       await trigger.click();
-      await expect(entries.nth(index)).toHaveAttribute("aria-checked", "true");
+      await expect(entry).toHaveAttribute("aria-checked", "true");
     });
   }
 }
