@@ -150,7 +150,9 @@ Runtime memory writes cannot overwrite imported source documents.
 Skills use the existing file-backed agent skill catalog and memory journal. Names
 remain unchanged unless they collide, when the tool name is prefixed. Supporting
 scripts, references and assets are reported separately and are not installed; a
-skill that depends on them needs those resources before it can run fully.
+skill that depends on them needs those resources before it can run fully. To have
+them too, remove the imported skill under **Settings > Skills** and add its folder,
+or a ZIP of it, there.
 
 Reimport skips matching hashes and creates revisions only for changed source
 content. Equal memory bodies in the same category share a document while retaining
