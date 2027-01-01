@@ -19,11 +19,13 @@ export async function signUp(page: Page, email: string) {
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+const chooseOwnServer = (page: Page) => selectCatalogModel(page, "openai-compatible");
+
 /** Connects the model on the page after the first sign-in, and waits for the first bot. */
-export async function connectModel(page: Page, modelUrl: string) {
+export async function connectModel(page: Page, modelUrl: string, choose = chooseOwnServer) {
   const heading = page.getByRole("heading", { name: "Connect a model" });
   await expect(heading).toBeVisible({ timeout: 30_000 });
-  await selectCatalogModel(page, "openai-compatible");
+  await choose(page);
   await page.getByLabel("OpenAI-compatible server URL").fill(modelUrl);
   await page.getByRole("button", { name: "Find models" }).click();
   const found = page.getByRole("combobox", { name: "Models from server" });

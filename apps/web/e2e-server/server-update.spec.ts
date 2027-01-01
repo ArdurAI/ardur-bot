@@ -1,11 +1,18 @@
 import { execSync } from "node:child_process";
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { composer, firstStart, runCommand } from "../e2e/first-start";
+import { composer, connectModel, runCommand, signUp } from "../e2e/first-start";
 import { captureScreenshot } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 import { walkSettings } from "./settings-walk";
 
 const { MODEL_PORT = "0", UPDATE = "" } = process.env;
+
+/** 0.1.0-alpha.2 lists the providers first. A later release does not: leave this out then. */
+async function chooseOwnServer(page: Page) {
+  await page.getByRole("combobox", { name: "Provider" }).click();
+  await page.getByRole("option", { name: "OpenAI-compatible" }).click();
+}
 
 /** Starts on the last published release. UPDATE puts this version in its place. */
 test("an update keeps the account, the chat and the bot's files", async ({ page }, testInfo) => {
@@ -13,7 +20,8 @@ test("an update keeps the account, the chat and the bot's files", async ({ page 
   try {
     await page.goto("/sign-up");
     const address = `http://host.docker.internal:${model.port}/v1`;
-    await firstStart(page, "owner@example.test", address);
+    await signUp(page, "owner@example.test");
+    await connectModel(page, address, chooseOwnServer);
     await runCommand(page, "printf 'kettle-%s' 42 | tee ~/tea.txt", "kettle-42", 240_000);
     await captureScreenshot(page, testInfo, "server-before-update");
 
