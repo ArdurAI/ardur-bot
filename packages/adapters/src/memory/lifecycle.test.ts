@@ -1,6 +1,7 @@
 import { memoryDatabaseFake } from "@ardurbot/testkit/memory-fakes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryLifecycle, reconcileMemoryDelivery } from "./lifecycle.js";
+import { forgetRunMemory } from "./run-memory.js";
 
 function fixture() {
   const database = memoryDatabaseFake();
@@ -162,6 +163,29 @@ describe("document store factory and queue composition", () => {
     ).rejects.toMatchObject({ code: "MEMORY_ACCESS" });
     await expect(f.service.delete(doc.id, 1, run)).rejects.toMatchObject({ code: "MEMORY_ACCESS" });
     expect((await f.service.read(doc.id, context))?.revision).toBe(1);
+  });
+  it("lets the person delete an imported skill, but not a bot", async () => {
+    const f = fixture();
+    const imported = {
+      tool: "codex",
+      relativePath: "skills/tea/SKILL.md",
+      sourcePathHash: "a".repeat(64),
+      contentHash: "b".repeat(64),
+      modifiedAt: "2026-09-23T12:00:00.000Z",
+      importedAt: "2026-09-23T12:00:00.000Z",
+      kind: "skills",
+      authorizesIntent: false,
+    } as const;
+    const doc = await f.service.save(
+      { scope: "user", path: "skills/agent-tea.md", content: "Boil the water first" },
+      { ...context, imported },
+    );
+    await expect(
+      forgetRunMemory(f.service, doc.id, { ...context, runId: "run" }),
+    ).rejects.toMatchObject({ code: "MEMORY_ACCESS" });
+    expect((await f.service.read(doc.id, context))?.content).toBe("Boil the water first");
+    await f.service.delete(doc.id, doc.revision, context);
+    expect((await f.service.read(doc.id, context))?.deletedAt).toEqual(expect.any(String));
   });
   it("recovers a committed but unqueued revision through reconciliation", async () => {
     const f = fixture();
