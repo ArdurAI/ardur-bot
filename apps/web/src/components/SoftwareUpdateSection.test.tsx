@@ -183,9 +183,11 @@ it("keeps asking and says what happens when the server stays away", async () => 
         const button = [...host.querySelectorAll("button")].find(
           (item) => item.textContent === label,
         );
+        expect(host.textContent?.includes("Make a backup")).toBe(label === "Update");
         await act(async () => button?.click());
       }
       expect(host.querySelector('[role="status"]')?.textContent).toContain("Updating");
+      expect(host.textContent).not.toContain("Make a backup");
     });
   } finally {
     vi.useRealTimers();

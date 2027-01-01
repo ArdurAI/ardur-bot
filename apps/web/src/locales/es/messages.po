@@ -5921,6 +5921,10 @@ msgstr ""
 msgid "macOS will not ask for extra permission if you let bots run on this Mac. They run as you."
 msgstr "MacOS no pedirá permisos extra si dejas que los bots se ejecuten en esta Mac: se ejecutan como tú."
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "Make a backup before you update. Without one, you may not be able to go back to this version."
+msgstr ""
+
 #: src/pages/board/BoardsSettings.tsx
 msgid "Make default"
 msgstr "Usar como predeterminado"
