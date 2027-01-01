@@ -757,6 +757,34 @@ For the production deployment, run the commands in the repository root with `nam
 
 ## Upgrade
 
+Make a [backup](#backup) first. The new version changes the database at its first start. To go back
+to the version before, restore the backup.
+
+### Upgrade published images
+
+Run this in the folder with `.env`:
+
+1. Set `ARDURBOT_IMAGE_TAG` in `.env` to the tag of the new release, for example `v1.2.3`. With
+   `edge`, leave it as it is. If you set `ARDURBOT_COMPUTER_IMAGE_REF`, set the same version there.
+2. Run the install script again:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/ardurai/ardur-bot/main/infra/compose/install-images.sh &&
+bash install-images.sh
+```
+
+The script keeps your `.env`. It downloads the new `docker-compose.images.yml`, so changes you made in
+that file are lost. Then it pulls the images and starts them in place of the old ones.
+
+### Upgrade Docker Compose on a single machine
+
+```bash
+git pull
+docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
+```
+
+### Upgrade a public single-VM deployment
+
 A Compose deployment on a published release tag upgrades by moving that tag:
 
 ```bash

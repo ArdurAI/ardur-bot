@@ -1,0 +1,34 @@
+import { execSync } from "node:child_process";
+import { expect, test } from "@playwright/test";
+import { composer, firstStart, runCommand } from "../e2e/first-start";
+import { captureScreenshot } from "../e2e/helpers";
+import { startStandInModel } from "../e2e/stand-in-model";
+import { walkSettings } from "./settings-walk";
+
+const { MODEL_PORT = "0", UPDATE = "" } = process.env;
+
+/** Starts on the last published release. UPDATE puts this version in its place. */
+test("an update keeps the account, the chat and the bot's files", async ({ page }, testInfo) => {
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  try {
+    await page.goto("/sign-up");
+    const address = `http://host.docker.internal:${model.port}/v1`;
+    await firstStart(page, "owner@example.test", address);
+    await runCommand(page, "printf 'kettle-%s' 42 | tee ~/tea.txt", "kettle-42", 240_000);
+    await captureScreenshot(page, testInfo, "server-before-update");
+
+    const chat = new URL(page.url()).pathname;
+    await page.goto("about:blank");
+    execSync(UPDATE, { stdio: "inherit" });
+    await expect(async () => {
+      await page.goto(chat);
+      await expect(composer(page)).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 180_000 });
+    await expect(page.getByRole("main").getByText("kettle-42").last()).toBeVisible();
+    await runCommand(page, "sed s/^/teapot-/ ~/tea.txt", "teapot-kettle-42", 240_000);
+    await captureScreenshot(page, testInfo, "server-after-update");
+    expect(await walkSettings(page, testInfo, "images")).toEqual([]);
+  } finally {
+    model.close();
+  }
+});
