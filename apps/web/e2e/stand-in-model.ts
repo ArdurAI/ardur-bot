@@ -13,12 +13,19 @@ function textOf(content: unknown): string {
   return content.map((part: { text?: string }) => part.text ?? "").join("");
 }
 
-/** "run: <command>" asks for one shell command. Everything else gets a short answer. */
+/**
+ * "run: <command>" asks for one shell command, "tool: <name> <JSON>" for one use of that tool.
+ * Everything else gets a short answer.
+ */
 function decide(body: Body): { text: string } | { name: string; arguments: string } {
   const messages = body.messages ?? [];
   const last = messages.at(-1);
   if (last?.role === "tool") return { text: `The command said: ${textOf(last.content)}` };
   const said = textOf(messages.findLast((message) => message.role === "user")?.content);
+  const tool = /tool:\s*(\w+)\s+(\{[^\n]*\})/.exec(said);
+  if (tool && body.tools?.some((offered) => offered.function.name === tool[1])) {
+    return { name: tool[1]!, arguments: tool[2]! };
+  }
   const command = /run:\s*([^"\n]+)/.exec(said)?.[1]?.trim();
   const shell = body.tools?.find((tool) => /bash|shell|exec|command/i.test(tool.function.name));
   if (!command || !shell) return { text: "Hello from the stand-in model." };
