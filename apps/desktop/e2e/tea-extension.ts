@@ -1,8 +1,8 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: Bundle fixtures contain literal protocol placeholders.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { composer } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
@@ -91,10 +91,15 @@ async function asOnADesktop(running: ElectronApplication, packaged: boolean, fil
   );
 }
 
-async function openExtensions(page: Page) {
+async function openSection(page: Page, section: "extensions" | "plugins") {
   const settings = await openUserSettings(page);
-  await settings.getByTestId("settings-nav-extensions").click();
+  await settings.getByTestId(`settings-nav-${section}`).click();
   return settings;
+}
+
+async function closeSettings(page: Page, settings: Locator) {
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
 }
 
 /** The names of the tool servers that this person's space has now. */
@@ -121,11 +126,41 @@ async function askForTool(page: Page, name: string, input: unknown) {
 }
 
 /** The bot asks before it uses the tool, and the answer has the settings of the extension. */
-async function steep(page: Page, id: string, tea: string, minutes: number) {
+async function steep(page: Page, id: string, tea: string, minutes: number, letters = 11) {
   await askForTool(page, "connectors_execute_tool", { id, arguments: { tea } });
   await page.getByRole("button", { name: "Allow once", exact: true }).click({ timeout: 60_000 });
-  const answer = `${tea} needs ${minutes} minutes, word of 11`;
+  const answer = `${tea} needs ${minutes} minutes, word of ${letters}`;
   await expect(chat(page).getByText(answer).last()).toBeVisible({ timeout: 60_000 });
+}
+
+/** The id of the tool that the bot finds now. */
+async function findTool(page: Page, earlier = "") {
+  await askForTool(page, "connectors_search_tools", { query: "steep" });
+  let id = "";
+  const look = async () => {
+    const found = (await chat(page).innerText()).matchAll(/"id":\s*"([^"]+:get_steep_time)"/g);
+    id = [...found].at(-1)?.[1] ?? "";
+    return id !== "" && id !== earlier;
+  };
+  await expect.poll(look, { timeout: 60_000 }).toBe(true);
+  return id;
+}
+
+/** Bots get the tools once the person has seen them. */
+async function reviewTool(page: Page) {
+  const review = page.getByRole("dialog", { name: "Review tools" });
+  const permission = review.getByLabel("Permission for get_steep_time");
+  await expect(permission).toBeVisible({ timeout: 60_000 });
+  await review.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(review).toBeHidden();
+}
+
+async function remove(page: Page, settings: Locator, name: string, label: string) {
+  await settings.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: label }).click();
+  const question = page.getByRole("alertdialog", { name: `${label.split(" ")[0]} ${name}?` });
+  await question.getByRole("button", { name: label, exact: true }).click();
+  await expect(settings.getByRole("button", { name: `Actions for ${name}` })).toBeHidden();
 }
 
 /** Installs an extension from a file and lets the bot use it. Returns the id of its tool. */
@@ -137,26 +172,18 @@ export async function installExtension(running: ElectronApplication, page: Page,
   execFileSync("zip", ["-q", bundle, "manifest.json", "server.js"], { cwd: files });
 
   await asOnADesktop(running, true, bundle);
-  const settings = await openExtensions(page);
+  const settings = await openSection(page, "extensions");
   await settings.getByRole("button", { name: "Add", exact: true }).click();
   const form = page.getByRole("dialog", { name: `Install ${NAME}` });
   await expect(form.getByLabel("Minutes")).toHaveValue("3");
   await form.getByLabel("Minutes").fill("4");
   await form.getByLabel("Secret word").fill("oolong-word");
   await form.getByRole("button", { name: "Install", exact: true }).click();
-  const review = page.getByRole("dialog", { name: "Review tools" });
-  const permission = review.getByLabel("Permission for get_steep_time");
-  await expect(permission).toBeVisible({ timeout: 60_000 });
-  await review.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(review).toBeHidden();
+  await reviewTool(page);
   await expect(settings.getByText("Says how long tea needs")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await closeSettings(page, settings);
 
-  await askForTool(page, "connectors_search_tools", { query: "steep" });
-  const found = /"id":\s*"([^"]+:get_steep_time)"/;
-  await expect(chat(page).getByText(found).last()).toBeVisible({ timeout: 60_000 });
-  const id = found.exec(await chat(page).innerText())![1]!;
+  const id = await findTool(page);
   await steep(page, id, "Oolong", 4);
   await asOnADesktop(running, false);
   return id;
@@ -171,7 +198,7 @@ export async function removeExtension(
   await steep(page, id, "Sencha", 4);
 
   await asOnADesktop(running, true);
-  const settings = await openExtensions(page);
+  const settings = await openSection(page, "extensions");
   await settings.getByRole("button", { name: "Configure", exact: true }).click();
   const form = page.getByRole("dialog", { name: `Configure ${NAME}` });
   await expect(form.getByLabel("Minutes")).toHaveValue("4");
@@ -179,8 +206,7 @@ export async function removeExtension(
   await form.getByLabel("Minutes").fill("5");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toBeHidden();
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await closeSettings(page, settings);
   await steep(page, id, "Assam", 5);
 
   // The private word is nowhere in a form that somebody could read.
@@ -191,15 +217,68 @@ export async function removeExtension(
   expect(await toolServers(page)).toContain(NAME);
   expect(await readdir(installed, { recursive: true })).toContainEqual(program);
 
-  await openExtensions(page);
-  await settings.getByRole("button", { name: `Actions for ${NAME}` }).click();
-  await page.getByRole("menuitem", { name: "Uninstall" }).click();
-  const question = page.getByRole("alertdialog", { name: `Uninstall ${NAME}?` });
-  await question.getByRole("button", { name: "Uninstall", exact: true }).click();
-  await expect(settings.getByText("Says how long tea needs")).toBeHidden();
+  await openSection(page, "extensions");
+  await remove(page, settings, NAME, "Uninstall");
   expect(await toolServers(page)).not.toContain(NAME);
   expect(await readdir(installed, { recursive: true })).not.toContainEqual(program);
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
+  await closeSettings(page, settings);
+  await asOnADesktop(running, false);
+}
+
+const MARKETPLACE = {
+  name: "tea-shop",
+  owner: { name: "Test" },
+  plugins: [{ name: "tea-kit", source: "./tea-kit", description: "Tools for tea" }],
+};
+
+const PLUGIN_SERVERS = {
+  kettle: {
+    command: "node",
+    args: ["${CLAUDE_PLUGIN_ROOT}/server.js"],
+    env: { MINUTES: "7", WORD: "tea" },
+  },
+};
+
+/** Adds a marketplace from a folder, uses a plugin of it, and removes both. */
+export async function usePlugin(
+  running: ElectronApplication,
+  page: Page,
+  { folder, picture, earlier }: { folder: string; picture: string; earlier: string },
+) {
+  const shop = await mkdtemp(path.join(folder, "shop-"));
+  const write = async (file: string, value: unknown) => {
+    await mkdir(path.dirname(path.join(shop, file)), { recursive: true });
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+    await writeFile(path.join(shop, file), text);
+  };
+  await write(".claude-plugin/marketplace.json", MARKETPLACE);
+  await write("tea-kit/.claude-plugin/plugin.json", { name: "tea-kit" });
+  await write("tea-kit/.mcp.json", { mcpServers: PLUGIN_SERVERS });
+  await write("tea-kit/server.js", SERVER);
+  await write("tea-kit/commands/brew.md", "Say how long the tea needs.");
+
+  await asOnADesktop(running, true, shop);
+  const settings = await openSection(page, "plugins");
+  await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "From folder" }).click();
+  // The page shows what was added.
+  const entry = settings.getByText("tea-kit", { exact: true }).locator("../..");
+  await expect(entry).toBeVisible();
+  await page.screenshot({ path: picture });
+  await entry.getByRole("button", { name: "Install", exact: true }).click();
+  const install = page.getByRole("dialog", { name: "Install tea-kit" });
+  await expect(install.getByText("kettle")).toBeVisible();
+  await install.getByRole("button", { name: "Install", exact: true }).click();
+  await reviewTool(page);
+  await closeSettings(page, settings);
+  await steep(page, await findTool(page, earlier), "Darjeeling", 7, 3);
+
+  expect(await toolServers(page)).toContain("tea-kit: kettle");
+  await openSection(page, "plugins");
+  await remove(page, settings, "tea-kit", "Uninstall");
+  expect(await toolServers(page)).not.toContain("tea-kit: kettle");
+  await settings.getByRole("tab", { name: "Catalog" }).click();
+  await remove(page, settings, "tea-shop", "Remove marketplace");
+  await closeSettings(page, settings);
   await asOnADesktop(running, false);
 }

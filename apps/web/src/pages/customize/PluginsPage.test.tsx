@@ -156,6 +156,22 @@ it("shows why a marketplace was refused inside the open dialog, and forgets it a
   expect(alerts()).toEqual([]);
 });
 
+it("shows a marketplace that was added from a folder, and stays when none was chosen", async () => {
+  const addMarketplace = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const recoverPlugins = vi.fn().mockResolvedValue(undefined);
+  calls.bridge = { customization: { addMarketplace, recoverPlugins } };
+  await act(async () => root.render(<PluginsPage />));
+  await press("From folder");
+  expect(addMarketplace).toHaveBeenCalledWith("space");
+  expect(element.textContent).toContain("In this space");
+
+  const marketplace = { id: "m1", name: "tea-shop", source: "local", plugins: [] };
+  calls.list.mockResolvedValue({ installs: [], marketplaces: [marketplace] });
+  await press("From folder");
+  expect(element.textContent).toContain("tea-shop");
+  expect(element.textContent).not.toContain("In this space");
+});
+
 it("still lists the plugins when this computer's storage is locked, and says why", async () => {
   const reason = "Unlock this computer's password store, then quit and reopen the app.";
   const recoverPlugins = vi
