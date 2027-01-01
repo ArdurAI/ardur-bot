@@ -129,7 +129,7 @@ export function ComputerProfilesSettings() {
           deploymentDefault={deploymentDefault}
           hostConnected={hostConnected}
           hostSupported={hostSupported}
-          onChanged={refresh}
+          onChanged={() => refresh().catch(() => setUnread(true))}
         />
       ))}
     </div>

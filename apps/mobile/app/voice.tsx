@@ -81,6 +81,18 @@ export default function VoiceSettings() {
     if (revision === loadRevision.current) setVoices(list);
   }, []);
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain(nextProvider?: string) {
+    const request = load(nextProvider);
+    const revision = loadRevision.current;
+    try {
+      await request;
+    } catch (err) {
+      if (revision === loadRevision.current)
+        setError(errorMessage(err, t("Could not load voice settings")));
+    }
+  }
+
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -150,7 +162,7 @@ export default function VoiceSettings() {
         voiceId: voiceId || undefined,
       });
       setApiKey("");
-      await load(selected.id);
+      await readAgain(selected.id);
       setNotice(t("Connected {name}.", { name: selected.name }));
     } catch (err) {
       setError(errorMessage(err, t("Could not connect")));
@@ -167,7 +179,7 @@ export default function VoiceSettings() {
     try {
       await rpc("voice/disconnect", { provider: credential.provider });
       setApiKey("");
-      await load(credential.provider);
+      await readAgain(credential.provider);
     } catch (err) {
       setError(errorMessage(err, t("Could not disconnect")));
     } finally {
@@ -180,19 +192,12 @@ export default function VoiceSettings() {
     setVoiceId(nextVoiceId);
     setPending("voice");
     setError(null);
-    let saved = false;
     try {
       await rpc("voice/setVoice", { voiceId: nextVoiceId, provider: selected?.id });
-      saved = true;
-      await load(selected?.id);
+      await readAgain(selected?.id);
     } catch (err) {
-      if (!saved) setVoiceId(previous);
-      setError(
-        errorMessage(
-          err,
-          saved ? t("Could not load voice settings") : t("Could not save that voice"),
-        ),
-      );
+      setVoiceId(previous);
+      setError(errorMessage(err, t("Could not save that voice")));
     } finally {
       setPending(null);
     }

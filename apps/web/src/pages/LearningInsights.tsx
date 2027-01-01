@@ -330,12 +330,16 @@ export default function LearningInsights({ botId }: { botId?: string }) {
   const { t } = useLingui();
   const [insights, setInsights] = useState<LearningInsight[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const error = actionError ?? (unread ? t`Could not load learning. Try again.` : null);
   const request = useRef(0);
   const load = useCallback(async () => {
     const current = ++request.current;
     const result = await rpc.learning.insights({ botId });
-    if (current === request.current) setInsights(result.insights);
+    if (current !== request.current) return;
+    setInsights(result.insights);
+    setUnread(false);
   }, [botId]);
   useEffect(() => {
     setInsights([]);
@@ -354,7 +358,8 @@ export default function LearningInsights({ botId }: { botId?: string }) {
     setError(null);
     try {
       await action();
-      if (current === request.current) await load();
+      // The change is saved now, so a failed read is not a failed change.
+      if (current === request.current) await load().catch(() => setUnread(true));
       window.dispatchEvent(new Event("learning-changed"));
     } catch (failure) {
       setError(actionMessage(failure, t`Could not update learning. Try again.`));

@@ -84,9 +84,15 @@ export function FleetSettings() {
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setError] = useState("");
-  const [unread, setUnread] = useState(false);
+  // Set when the last read failed: a plain check, or the read that follows a saved change.
+  const [unread, setUnread] = useState<"poll" | "saved" | null>(null);
   const error =
-    actionError || (unread ? t`Computers are unavailable; reconnect and try again.` : "");
+    actionError ||
+    (unread === "saved"
+      ? t`Saved, but the list could not be refreshed. Reopen Settings to see it.`
+      : unread
+        ? t`Computers are unavailable; reconnect and try again.`
+        : "");
   const request = useRef(0);
   const answered = useRef(0);
   const refresh = async () => {
@@ -95,18 +101,24 @@ export function FleetSettings() {
       const value = await rpc.fleet.list();
       // Slow computers can take longer than the time between two requests, so a newer request
       // that only started does not make this answer old.
-      if (current < answered.current) return;
+      if (current <= answered.current) return;
       answered.current = current;
       setFleet(value);
-      setUnread(false);
+      setUnread(null);
     } catch (cause) {
       // A failure counts unless a newer request was answered; one that only started may hang too.
       if (current > answered.current) throw cause;
     }
   };
+  /** Reads the list after a saved change. A failed read is not a failed change. */
+  const readAgain = async () => {
+    // A list that was asked for before the change must not bring the old state back.
+    answered.current = request.current;
+    await refresh().catch(() => setUnread("saved"));
+  };
   useEffect(() => {
     let active = true;
-    const poll = () => void refresh().catch(() => setUnread(true));
+    const poll = () => void refresh().catch(() => setUnread((now) => now ?? "poll"));
     poll();
     void rpc.fleet
       .discover()
@@ -134,13 +146,8 @@ export function FleetSettings() {
       setBusy(false);
       return false;
     }
-    try {
-      await refresh();
-    } catch {
-      setError(t`Saved, but the list could not be refreshed. Reopen Settings to see it.`);
-    } finally {
-      setBusy(false);
-    }
+    await readAgain();
+    setBusy(false);
     return true;
   }
   const targets = [
@@ -359,11 +366,11 @@ export function FleetSettings() {
           key={adding.target?.id ?? "new"}
           target={adding.target}
           details={adding.details}
-          onRefresh={refresh}
+          onRefresh={readAgain}
           onCancel={() => setAdding(null)}
           onSaved={async () => {
             setAdding(null);
-            await refresh();
+            await readAgain();
             window.dispatchEvent(new Event("fleet:changed"));
           }}
         />
@@ -409,7 +416,7 @@ export function FleetSettings() {
                     .remove({ connectionId: removing.connectionId! })
                     .then(async () => {
                       setRemoving(null);
-                      await refresh();
+                      await readAgain();
                       window.dispatchEvent(new Event("fleet:changed"));
                     })
                     .catch((cause: unknown) => {

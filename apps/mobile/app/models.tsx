@@ -192,6 +192,19 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
     }
   }, []);
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain(preferred: ModelSelection) {
+    const request = load(preferred);
+    const revision = loadRevision.current;
+    try {
+      await request;
+    } catch (err) {
+      // Somebody may have left the page or chosen another provider meanwhile.
+      if (revision === loadRevision.current)
+        setError(errorMessage(err, t("Could not load model settings")));
+    }
+  }
+
   useFocusEffect(
     useCallback(() => {
       const request = load({ provider: requestedProvider });
@@ -328,7 +341,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         modelId: activeModelId,
         credentialId: credential.id,
       });
-      await load({ provider, modelId: activeModelId });
+      await readAgain({ provider, modelId: activeModelId });
       setNotice(
         isOpenAiCompatible
           ? t("Model updated.")
@@ -411,7 +424,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
             },
       );
       setApiKey("");
-      await load({ provider, modelId });
+      await readAgain({ provider, modelId });
       setNotice(
         isOpenAiCompatible
           ? t("Saved.")
@@ -431,7 +444,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
-    await load({ provider, modelId });
+    await readAgain({ provider, modelId });
     if (controller.signal.aborted) return;
     setNotice(t("Connected and using {label}.", { label: selected?.label ?? t("this model") }));
   }

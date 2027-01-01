@@ -7,6 +7,7 @@ import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 const state = vi.hoisted(() => ({
   voiceId: "old",
   setVoice: vi.fn(),
+  disconnect: vi.fn(async () => ({})),
   status: vi.fn(async () => ({ provider: "first" })),
 }));
 vi.mock("../lib/rpc", () => ({
@@ -20,6 +21,7 @@ vi.mock("../lib/rpc", () => ({
         { id: "new", label: "New voice" },
       ],
       setVoice: state.setVoice,
+      disconnect: state.disconnect,
     },
   },
 }));
@@ -51,4 +53,16 @@ it("goes back to the saved voice when a new one could not be saved", async () =>
   await choose("new");
   expect(container.textContent).toContain("Could not load voice settings");
   expect(voice().value).toBe("new");
+});
+
+it("does not call a disconnect failed when only reading the settings back fails", async () => {
+  const { container } = await renderSettings(<VoiceSettingsOverlay embedded onClose={() => {}} />);
+  const disconnect = [...container.querySelectorAll("button")].find((item) =>
+    item.textContent?.includes("Disconnect"),
+  )!;
+  state.status.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(async () => disconnect.click());
+  expect(state.disconnect).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain("Could not load voice settings");
+  expect(container.textContent).not.toContain("Could not disconnect");
 });

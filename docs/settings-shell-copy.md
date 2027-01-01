@@ -8,7 +8,6 @@ These source messages support navigation, accessible controls, permission choice
 - "Allow notifications in your browser settings, then try again."
 - "App version"
 - "Approvals needed"
-- "Bots may read and write here; consequential actions still ask"
 - "Capabilities"
 - "Chat font"
 - "Confirm delete {0}"
@@ -31,7 +30,6 @@ These source messages support navigation, accessible controls, permission choice
 - "Motion"
 - "No settings found."
 - "No uploaded files"
-- "Nothing installed yet"
 - "Platform"
 - "Privacy"
 - "Push notifications on your phone."
@@ -53,13 +51,11 @@ These source messages support navigation, accessible controls, permission choice
 
 ## Restored terminology and relocated actions
 
-The sidebar and composer share the Integrations destination. Existing legacy component wording is restored too, although that dialog is no longer reachable from the sidebar. MCP exposes its form only after the add action.
+The sidebar and composer share the Integrations destination. MCP exposes its form only after the add action.
 
 - "Integrations"
 - "Server integrations"
 - "Other integrations"
-- "Close integrations"
-- "Loading integrations…"
 - "Could not connect or load integrations."
 - "Could not load integrations"
 - "Could not load integrations."
@@ -107,7 +103,7 @@ These identify completed work or a downloaded file. The notification title inclu
 - "Bot"
 - "Finished."
 - "Failed."
-- "account-v1.json"
+- "account-v2.tar.gz"
 - "memory-v1.json"
 
 ## Mobile translations
@@ -173,7 +169,6 @@ The notification controls use these catalogs. This also closes the existing Lear
 | "Mean elapsed time (ms)" | "Среднее время (мс)" | "平均耗时（毫秒）" |
 | "Mean tokens" | "Среднее число токенов" | "平均 token 数" |
 | "Memory" | "Память" | "记忆" |
-| "Memory is read-only here. Edit it in Settings on desktop or web." | "Здесь память доступна только для чтения. Измените её в настройках настольного или веб-приложения." | "此处的记忆为只读。请在桌面或网页设置中编辑。" |
 | "Needs reconnection" | "Нужно подключить заново" | "需要重新连接" |
 | "No checks yet." | "Проверок пока нет." | "尚无检查记录。" |
 | "Not available on this computer" | "Недоступно на этом компьютере" | "此电脑不支持" |

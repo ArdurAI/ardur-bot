@@ -1,6 +1,6 @@
 import type { ModelOAuthBegin, RuntimeAvailability, RuntimeKind } from "@ardurbot/contracts";
 import { nativeRuntimeProviders, runtimeLabels } from "@ardurbot/contracts";
-import { modelPinOptionKey, parseModelPinOptionKey } from "@ardurbot/core";
+import { modelPinOptionKey, parseModelPinOptionKey, refusedByServer } from "@ardurbot/core";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, Switch, Text, View } from "react-native";
 import { rpc } from "../lib/api";
@@ -106,8 +106,9 @@ export function RuntimeSettings({
             setLogin(null);
           }
         })
-        .catch(() => {
-          if (!active || check < received) return;
+        .catch((error: unknown) => {
+          // A lost check must not end the sign-in: ending it here also cancels it on the server.
+          if (!active || check < received || !refusedByServer(error)) return;
           received = check;
           setError(t("Sign-in expired. Connect Codex again."));
           setLogin(null);

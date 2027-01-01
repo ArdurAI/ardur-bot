@@ -167,6 +167,23 @@ it("reveals the numbers in Details, dismisses, and opens the exact place to act"
   expect(container.innerHTML).toBe("");
 });
 
+it("does not call a dismissal failed when only reading the insights back fails", async () => {
+  api.insights.mockResolvedValue({
+    insights: [insight("choice", choice, { kind: "bot-model", botId: "coder" })],
+  });
+  await act(async () => root.render(<LearningInsights />));
+  api.insights.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => button("Dismiss").click());
+  expect(api.dismissInsight).toHaveBeenCalledWith({ insightId: "choice" });
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not load learning. Try again.",
+  );
+  // The next good read removes the message and the dismissed insight.
+  api.insights.mockResolvedValue({ insights: [] });
+  await act(async () => window.dispatchEvent(new Event("learning-changed")));
+  expect(container.innerHTML).toBe("");
+});
+
 it("asks the server to allow a read tool only after the person confirms it", async () => {
   api.insights.mockResolvedValue({
     insights: [

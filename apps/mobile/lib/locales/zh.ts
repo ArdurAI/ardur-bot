@@ -344,8 +344,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Mean elapsed time (ms)": "平均耗时（毫秒）",
   "Mean tokens": "平均 token 数",
   Memory: "记忆",
-  "Memory is read-only here. Edit it in Settings on desktop or web.":
-    "此处的记忆为只读。请在桌面或网页设置中编辑。",
   "Needs reconnection": "需要重新连接",
   "No checks yet.": "尚无检查记录。",
   "Not available on this computer": "此电脑不支持",
