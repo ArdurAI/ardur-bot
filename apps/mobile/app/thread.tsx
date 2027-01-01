@@ -3101,6 +3101,7 @@ const MessageBubble = memo(function MessageBubble({
     return (
       <Pressable
         {...actionProps}
+        accessibilityRole={removed ? undefined : "button"}
         onPress={
           removed ? undefined : () => onOpenBot(special.botId ?? "", special.name ?? t("Bot"))
         }
@@ -3326,6 +3327,7 @@ const MessageBubble = memo(function MessageBubble({
             <Pressable
               {...actionProps}
               key={`${attachment.artifactId ?? attachment.name ?? "image"}-${index}`}
+              accessibilityRole={attachment.artifactId ? "button" : undefined}
               onPress={() =>
                 attachment.artifactId
                   ? void openMobileArtifact(
@@ -3352,6 +3354,7 @@ const MessageBubble = memo(function MessageBubble({
             <Pressable
               {...actionProps}
               key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
+              accessibilityRole={attachment.artifactId ? "button" : undefined}
               onPress={() =>
                 attachment.artifactId
                   ? attachment.mimeType === "text/markdown"

@@ -21,7 +21,7 @@ function tags(component: string) {
 test("every text field has a name for screen readers", () => {
   const fields = tags("TextInput");
   expect(fields.length).toBeGreaterThan(40);
-  const unnamed = fields.filter(({ text }) => !/accessibilityLabel=|\{\.\.\./.test(text));
+  const unnamed = fields.filter(({ text }) => !text.includes("accessibilityLabel="));
   expect(unnamed.map(({ file }) => file)).toEqual([]);
 });
 
@@ -29,7 +29,7 @@ test("every text field has a name for screen readers", () => {
 test("everything that can be pressed says what it is", () => {
   const pressables = tags("Pressable").filter(({ text }) => text.includes("onPress="));
   expect(pressables.length).toBeGreaterThan(100);
-  const said = /accessibilityRole=|accessible=\{false\}|\{\.\.\./;
+  const said = /accessibilityRole=|accessible=\{false\}/;
   const unsaid = pressables.filter(({ text }) => !said.test(text));
   expect(unsaid.map(({ file }) => file)).toEqual([]);
 });
