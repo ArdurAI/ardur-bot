@@ -421,7 +421,8 @@ request numbers are in brackets.
 - "This computer", the Git sync status and the list of devices forget a failed check once the next one
   works (#681).
 - A chat shows its model again when the model list was lost while the page loaded, and the IDE has a
-  Retry button when its folders could not be read (#769).
+  Retry button when its folders could not be read (#769). The same goes for "Speak" on replies, the
+  chat apps entry in the account settings and a bot's memory scope (#771).
 - Connecting Codex or a model account goes on when one request is lost. Before, one lost answer ended
   the sign-in, and for Codex the app said that it had expired (#682).
 - The Integrations page on the web and the board in the phone app keep the message of a failed action until the next try.

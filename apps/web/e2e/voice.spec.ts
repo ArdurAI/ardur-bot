@@ -72,6 +72,21 @@ test("voice settings connect a key, speak a reply, and open a call", async ({ pa
   await speakReply.click();
   await replySpoken;
 
+  // The network drops the first answer that says whether voice is ready.
+  const network = { down: true, lost: 0 };
+  await page.route("**/rpc/voice/status", async (route) => {
+    if (!network.down) return route.fallback();
+    network.lost += 1;
+    await route.abort("connectionreset");
+  });
+  await page.reload();
+  await expect(page.getByTestId("transcript")).toContainText("say hello");
+  await expect.poll(() => network.lost).toBeGreaterThan(0);
+  await expect(speakReply).toBeHidden();
+  network.down = false;
+  await expect(speakReply).toBeVisible({ timeout: 30_000 });
+  await captureScreenshot(page, testInfo, "voice-speak-after-a-lost-answer");
+
   await openUserSettings(page, "voice");
   await expect(page.getByRole("button", { name: "Replace key" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
