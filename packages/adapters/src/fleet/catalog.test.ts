@@ -1729,6 +1729,26 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   );
 });
 
+it("leaves out the server's Docker engine where bots run on the host and it does not answer", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  const engine = vi.spyOn(DockerSandboxProvider.prototype, "engineInfo");
+  engine.mockRejectedValue(new TypeError("fetch failed"));
+  const catalog = (kind: string) =>
+    new FleetCatalog(listingPrisma([], "linux"), { load: () => "" }, {}, {
+      describe: () => ({ id: kind, kind }),
+      capacity: async () => unknownCapacity(),
+    } as unknown as SandboxProvider);
+  const ids = async (kind: string) =>
+    rows(await catalog(kind).list(runContext)).map(({ id }) => id);
+  expect(await ids("desktop")).toEqual(["host"]);
+  expect(await ids("docker")).toEqual(["host", "default"]);
+  // Test on "This computer" does not fail because of an engine that is not there.
+  await expect(catalog("desktop").testDefault(runContext)).resolves.toBeUndefined();
+  await expect(catalog("docker").testDefault(runContext)).rejects.toThrow("fetch failed");
+  engine.mockResolvedValue({ name: "docker", rootless: false, capacity: unknownCapacity() });
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+});
+
 it("clarifies old generated engine names without changing owner names", () => {
   const settings = (endpoint: string) =>
     ComputerConnectionSettingsSchema.parse({ engine: "docker", endpoint });
