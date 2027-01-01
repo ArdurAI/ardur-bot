@@ -185,17 +185,21 @@ describe("MCP diagnostics", () => {
 
   it("knows a credential by the name of its variable", () => {
     const private_ = `PASSWORD API_KEY SERVICE_TOKEN TOKENS DB_PASS DB_PASS_1 DBPASS dbPass DB_PWD
-      PASSPHRASE GPG_PASSPHRASE PASSCODE ACCESS_CODE USERPWD AUTH AUTH_HEADER GITHUB_PAT PIN JWT OTP
+      PASSPHRASE PASS_PHRASE GPG_PASSPHRASE PASSCODE PASS_CODE SEED_PHRASE RECOVERY_PHRASE DB_PW OAUTH githubPat ACCESS_CODE USERPWD AUTH AUTH_HEADER GITHUB_PAT PIN JWT OTP
       TOTP_SEED MNEMONIC CREDS SENTRY_DSN SESSION SESSION_ID WEBHOOK_URL CONNECTION_STRING`;
     for (const name of private_.split(/\s+/))
       expect([name, looksLikeCredentialVariable(name, "x")]).toEqual([name, true]);
-    for (const name of "MINUTES PWD GREETING DEBUG COMPASS_MODE PATH SPIN AUTHOR BASE_URL".split(
+    for (const name of "MINUTES PWD GREETING DEBUG COMPASS_MODE PATH SPIN spinPath AUTHOR BASE_URL".split(
       " ",
     ))
       expect([name, looksLikeCredentialVariable(name, "x")]).toEqual([name, false]);
     expect(looksLikeCredentialVariable("MAX_TOKENS", "4096")).toBe(false);
     expect(looksLikeCredentialVariable("MAX_OUTPUT_TOKENS", "4096")).toBe(false);
     expect(looksLikeCredentialVariable("MAX_TOKENS", "abc")).toBe(true);
+    expect(looksLikeCredentialVariable("SEED", "42")).toBe(false);
+    expect(looksLikeCredentialVariable("SEED", "JBSWY3DPEHPK3PXP")).toBe(true);
+    expect(argumentSecrets(["postgres://tea:cup%2Fpot@db/tea"])).toEqual(["cup%2Fpot", "cup/pot"]);
+    expect(argumentSecrets(["postgres://tea:50%@db/tea"])).toContain("50%");
     expect(looksLikeCredentialVariable("STORE", "postgres://tea:cup@db/tea")).toBe(true);
     expect(looksLikeCredentialVariable("STORE", "postgres://db/tea")).toBe(false);
   });
