@@ -397,6 +397,8 @@ request numbers are in brackets.
 - After sleep or a change of network, an open chat connects again within about 20 seconds, and an
   answered card closes at once (#694).
 - Changing your password says how long the new one must be. Before, the button just stayed grey (#695).
+- A voice call says why the microphone does not work: no https, blocked, or none found. Before, it said
+  "Dictation failed: not-allowed" (#696).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
