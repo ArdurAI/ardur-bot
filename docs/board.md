@@ -120,7 +120,8 @@ Board needs. If no other project uses that version, remove it first, with `brew 
 or `npm uninstall -g @beads/bd`. Installation is a human action.
 
 The server image contains Beads. A public server, or one that Compose builds from a checkout, needs
-no installation.
+no installation. There the Board is for you alone: bots work on the server's engine and cannot reach
+it.
 
 ## Board and bot behavior
 
