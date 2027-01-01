@@ -454,9 +454,11 @@ request numbers are in brackets.
 - Settings → Integrations no longer shows "Could not check this computer." for half a minute because
   a command-line tool was slow on its first start (#730).
 - The self-host guide says how to upgrade an installation with the published images and one with Docker
-  Compose on a single machine (#733).
+  Compose on a single machine, and how to go back (#733).
 - Running the install script again for an update also fetches the newer image for the bots' computers.
   Before, bots kept the image from the first installation (#733).
+- A prerelease now uses the computer image published with it. Before, its bots took the newest
+  development image, so an installed release could change later (#734).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
