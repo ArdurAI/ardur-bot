@@ -700,6 +700,7 @@ export function ShellPage({
   } | null>(null);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [routinesBotId, setRoutinesBotId] = useState<string | null>(null);
+  const routineReads = useRef({ started: 0, taken: 0 });
   const [taughtSkills, setTaughtSkills] = useState<TaughtSkill[]>([]);
   const [taughtSkillsBotId, setTaughtSkillsBotId] = useState<string | null>(null);
   const [agentSkills, setAgentSkills] = useState<AgentSkillCatalogEntry[]>([]);
@@ -1433,6 +1434,16 @@ export function ShellPage({
     return snap;
   }
 
+  async function refreshRoutines(id: string) {
+    const read = ++routineReads.current.started;
+    const rows = await rpc.routines.list({ botId: id }).catch(() => null);
+    // An answer that was overtaken by a newer one is old.
+    if (!rows || activeBotId.current !== id || read < routineReads.current.taken) return;
+    routineReads.current.taken = read;
+    setRoutines(rows);
+    setRoutinesBotId(id);
+  }
+
   async function refreshThread(id: string, signal?: AbortSignal) {
     const scrollElement = messageScroll.current;
     const stickToEnd = !scrollElement || transcriptIsNearEnd(scrollElement);
@@ -1467,21 +1478,17 @@ export function ShellPage({
     ) {
       snapTranscriptToEndAfterFrame();
     }
+    void refreshRoutines(id);
     void Promise.all([
-      rpc.routines.list({ botId: id }).catch(() => null),
       rpc.skills.list({ botId: id }).catch(() => null),
       refreshComputerScreen(id).catch(() => null),
-    ]).then(([routines, skills]) => {
+    ]).then(([skills]) => {
       if (
         activeBotId.current !== id ||
         epoch !== historyEpoch.current ||
         request !== threadRefreshEpoch.current
       ) {
         return;
-      }
-      if (routines) {
-        setRoutines(routines);
-        setRoutinesBotId(id);
       }
       if (skills) {
         setTaughtSkills(skills);
@@ -1854,6 +1861,10 @@ export function ShellPage({
           }
           if (event.payload.role === "bot") markBotReadIfVisible(active.id);
         }
+        // From another device or from the bot itself. A deleted one is told as updated.
+        if (event.type === "routine.created" || event.type === "routine.updated") {
+          void refreshRoutines(active.id);
+        }
         if (
           isRunTerminalEvent(event) ||
           event.type === "run.waiting_input" ||
@@ -2203,15 +2214,7 @@ export function ShellPage({
     if (threadTarget.botId) {
       commitComputer(snap.computer ?? null);
       // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
-      void rpc.routines
-        .list({ botId: threadTarget.botId })
-        .then((routines) => {
-          if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-          if (activeBotId.current !== threadTarget.botId) return;
-          setRoutines(routines);
-          setRoutinesBotId(threadTarget.botId);
-        })
-        .catch(() => undefined);
+      void refreshRoutines(threadTarget.botId);
     } else {
       commitComputer(null);
       setRoutines([]);

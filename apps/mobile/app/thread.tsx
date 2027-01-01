@@ -1042,7 +1042,11 @@ function Thread() {
                 }
                 setSnap((prev) => applyMobileThreadEvent(prev, event));
               }
-              if (event.type === "bot.updated") {
+              if (
+                event.type === "bot.updated" ||
+                event.type === "routine.created" ||
+                event.type === "routine.updated"
+              ) {
                 void refreshMentionBots();
               }
               if (event.type === "thread.message.created" && event.payload?.role === "bot") {

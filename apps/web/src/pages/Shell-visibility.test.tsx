@@ -2631,3 +2631,21 @@ it("offers current routines after @, and keeps the known ones when a read fails"
   expect(offered("Evening tea")).not.toBeNull();
   list.mockRestore();
 });
+
+it.each(["routine.created", "routine.updated"])(
+  "reads the routines again when the chat tells %s",
+  async (type) => {
+    const list = vi.spyOn(rpc.routines, "list").mockResolvedValue([]);
+    try {
+      await renderShell("/app/bot-1");
+      await until(() => count("threads.subscribe") > 0);
+      await tick();
+      const before = list.mock.calls.length;
+      await act(async () => bus.push("bot-1", type));
+      await until(() => list.mock.calls.length === before + 1);
+      expect(list).toHaveBeenLastCalledWith({ botId: "bot-1" });
+    } finally {
+      list.mockRestore();
+    }
+  },
+);
