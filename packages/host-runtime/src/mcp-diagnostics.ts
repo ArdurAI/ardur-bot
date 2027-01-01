@@ -54,14 +54,15 @@ function normalizeMcpText(text: string): string {
 
 /** The same for the end of a variable, with an optional number (DB_PASS, DB_PASS_1). */
 const sensitiveVariable =
-  /(?:pass(?:_?(?:phrase|code))?|(?:seed|recovery)_?phrase|access_?code|userpwd|[a-z\d]_?pwd|(?:^|_)(?:o?auth|auth_header|bearer|pat|pin|pw|jwt|otp|creds?|dsn|session(?:_?id)?|mnemonic|seed)|webhook(?:_?url)?|connection_?string)(?:_?\d+)?$/i;
+  /(?:pass(?:_?(?:phrase|code))?|(?:seed|recovery)_?phrase|access_?code|userpwd|[a-z\d]_?pwd|(?:^|_)(?:o?auth|auth_header|bearer|pat|pin(?:_?code)?|pw|jwt|otp|creds?|dsn|session(?:_?id)?|mnemonic|seed)|webhook(?:_?url)?|connection_?string)(?:_?\d+)?$/i;
 /** A number here is a limit (MAX_TOKENS) or the start of a random row (SEED), not a credential. */
-const plainNumber = /(?:(?:^|_)(?:max|min|limit)(?:_[a-z]+)*_tokens|^(?:(?:random|rng)_)?seed)$/i;
+const plainNumber =
+  /(?:(?:^|_)(?:max|min|limit)(?:_[a-z]+)*_tokens|^(?:(?:random|rng|noise)_)?seed)$/i;
 
 /** Whether a variable looks like a credential by its name or by a password inside an address. */
 export function looksLikeCredentialVariable(name: string, value: string): boolean {
   const words = name.replace(/([a-z\d])([A-Z])/g, "$1_$2");
-  if (plainNumber.test(words) && /^\d{0,10}$/.test(value)) return false;
+  if (plainNumber.test(words) && /^-?\d{0,10}$/.test(value)) return false;
   return (
     sensitiveFlag.test(name) || sensitiveVariable.test(words) || argumentSecrets([value]).length > 0
   );
