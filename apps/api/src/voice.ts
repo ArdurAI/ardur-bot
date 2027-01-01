@@ -94,6 +94,24 @@ export async function loadVoiceCredential(deps: VoiceDeps, actor: Actor, provide
   return { cred, apiKey: deps.secrets.load(secret.ciphertext, secret.id) };
 }
 
+/**
+ * The providers' own errors say what to do, such as to check the key. A lost connection or a
+ * timeout has another name and only technical words.
+ */
+async function askProvider<T>(provider: string, request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    const name = catalogEntry(provider)?.name ?? provider;
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : `Could not reach ${name}. Try again.`,
+    });
+  }
+}
+
 /** The voices of a connected provider, also in a space without a voice in use. */
 export async function listConnectedVoices(
   deps: VoiceDeps,
@@ -103,22 +121,9 @@ export async function listConnectedVoices(
 ): Promise<VoiceInfo[]> {
   const row = await loadVoiceCredential(deps, actor, provider);
   if (!row) return [];
-  try {
-    return await createVoiceProvider(row.cred.provider).listVoices(
-      row.apiKey,
-      voiceContext(actor, signal),
-    );
-  } catch (error) {
-    // The providers' own errors say what to do, such as to check the key. A lost connection or a
-    // timeout has another name and only technical words.
-    const name = catalogEntry(row.cred.provider)?.name ?? row.cred.provider;
-    throw new ORPCError("PRECONDITION_FAILED", {
-      message:
-        error instanceof Error && error.name === "Error"
-          ? error.message
-          : `Could not reach ${name}. Try again.`,
-    });
-  }
+  const provider = createVoiceProvider(row.cred.provider);
+  const voices = provider.listVoices(row.apiKey, voiceContext(actor, signal));
+  return askProvider(row.cred.provider, voices);
 }
 
 export async function resolveVoiceTarget(
@@ -162,7 +167,8 @@ export async function persistVoiceCredential(
   }
   let voiceId = input.voiceId?.trim() ?? "";
   if (!voiceId) {
-    const voices = await provider.listVoices(input.plaintext, voiceContext(actor, input.signal));
+    const listed = provider.listVoices(input.plaintext, voiceContext(actor, input.signal));
+    const voices = await askProvider(input.provider, listed);
     voiceId = voices[0]?.id ?? "";
   }
   const stored = await deps.secrets.put(input.plaintext, voiceContext(actor, input.signal));
@@ -287,7 +293,7 @@ export async function synthesizeVoice(
     throw new ORPCError("BAD_REQUEST", { message: "That utterance is too long to speak." });
   }
   const provider = createVoiceProvider(target.cred.provider);
-  return provider.synthesize(
+  const clip = provider.synthesize(
     {
       text,
       voiceId: target.voiceId,
@@ -296,6 +302,7 @@ export async function synthesizeVoice(
     },
     voiceContext(actor, input.signal),
   );
+  return askProvider(target.cred.provider, clip);
 }
 
 export async function transcribeVoice(
@@ -314,7 +321,7 @@ export async function transcribeVoice(
   if (input.audio.byteLength === 0 || input.audio.byteLength > MAX_TRANSCRIBE_BYTES) {
     throw new ORPCError("BAD_REQUEST", { message: "That recording is empty or too large." });
   }
-  return provider.transcribe(
+  const transcript = provider.transcribe(
     {
       audio: input.audio,
       mimeType: input.mimeType || "audio/webm",
@@ -323,6 +330,7 @@ export async function transcribeVoice(
     },
     voiceContext(actor, input.signal),
   );
+  return askProvider(loaded.cred.provider, transcript);
 }
 
 export function mountVoiceHttpRoutes(
@@ -414,6 +422,8 @@ function voiceHttpError(c: Context, error: unknown) {
   }
   if (error instanceof ORPCError) {
     const code = String(error.code ?? "BAD_REQUEST");
+    // The voice provider refused, or could not be reached.
+    if (code === "PRECONDITION_FAILED") return c.json({ error: error.message }, 502);
     const status =
       code === "UNAUTHORIZED" ? 401 : code === "NOT_FOUND" ? 404 : code === "CONFLICT" ? 409 : 400;
     return c.json({ error: error.message }, status);

@@ -195,6 +195,20 @@ describe("listConnectedVoices", () => {
       message: "Could not reach ElevenLabs. Try again.",
     });
   });
+
+  it("says so too when it cannot read aloud", async () => {
+    const inUse = { credential, voiceId: "v1", isDefault: true };
+    const spaceVoicePreference = { findFirst: async () => inUse };
+    const app = new Hono();
+    const withVoice = { ...deps, prisma: { ...deps.prisma, spaceVoicePreference } };
+    mountVoiceHttpRoutes(app, withVoice as unknown as VoiceDeps, async () => actor);
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
+    const body = JSON.stringify({ text: "Hello." });
+    const response = await app.request("/api/voice/speak", { method: "POST", body });
+    vi.unstubAllGlobals();
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Could not reach ElevenLabs. Try again." });
+  });
 });
 
 describe("disconnectVoiceCredential", () => {
