@@ -12,6 +12,7 @@ import { startStandInMail } from "./stand-in-mail";
 const {
   GIT_FOLDER = "",
   GIT_PORT = "0",
+  GO_BACK = "",
   INSTALL = "",
   MAIL_FILES = "",
   MAIL_PORT = "0",
@@ -201,5 +202,27 @@ test("the old version comes back when the new one cannot start", async ({ page }
   } finally {
     model.close();
     git.close();
+  }
+});
+
+test("the command of the guide goes back to the version before", async ({ page }, testInfo) => {
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  try {
+    await page.goto("/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    await page.goto("about:blank");
+
+    expect(execSync(GO_BACK, { shell: "/bin/bash" }).toString()).toMatch(/^Rolled back to /);
+    expectRunning(NEXT_COMMIT);
+    await page.goto(`/app/${bot!.id}`);
+    await expect(
+      page.getByRole("main").getByText("tea after the failed update").last(),
+    ).toBeVisible();
+    await say(page, "tea after going back");
+    await captureScreenshot(page, testInfo, "server-went-back");
+  } finally {
+    model.close();
   }
 });
