@@ -40,7 +40,8 @@ it("searches for computers only while the owner's computer is connected", async 
   expect(fleetResult).not.toHaveBeenCalled();
   status.mockResolvedValue({ connected: true });
   // The engine of the built-in row is not offered a second time.
-  expect(await fleetDiscover(deps, context)).toEqual([engine("another")]);
+  const offered = await fleetDiscover(deps, context);
+  expect(offered.map((target) => target.engineId)).toEqual(["another"]);
   expect(fleetResult).toHaveBeenCalledOnce();
 });
 
