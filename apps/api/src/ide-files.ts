@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import type { AdapterContext, ComputerFileEntry } from "@ardurbot/adapter-kit";
-import { DesktopSandboxProvider, toComputerRef } from "@ardurbot/adapters";
+import { DesktopSandboxProvider, noteSavedHomeEdit, toComputerRef } from "@ardurbot/adapters";
 import type { Actor, IdeFile, IdeRoot, WorkspaceRootBinding } from "@ardurbot/contracts";
 import {
   computerRunsOnHost,
@@ -16,6 +16,7 @@ import { ORPCError } from "@orpc/server";
 import { onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import { sourceHostStatus } from "./host-status.js";
 import type { RouterDeps } from "./router.js";
+import { whenSettled } from "./settled-computer.js";
 import { createWorkspaceFiles, workspaceFileSource } from "./workspace-files.js";
 
 type Deps = Pick<RouterDeps, "prisma" | "sandbox" | "home" | "hostBridge"> & {
@@ -322,7 +323,10 @@ export function createIdeFiles(deps: Deps) {
         approvalRequired: false,
         reason: "Read only: file is larger than 2 MB",
       };
-    const target = await resolve(actor, input.rootId, input.path, signal);
+    const target = await whenSettled(
+      () => resolve(actor, input.rootId, input.path, signal),
+      signal,
+    );
     if (target.computer && computerRunsOnHost(target.computer))
       return workspaceFiles.save(
         actor,
@@ -394,8 +398,11 @@ export function createIdeFiles(deps: Deps) {
           where: { id: computer.id },
           data: { updatedAt: new Date() },
         });
-      } else
+      } else {
         await deps.home.writeFile(computer.homeKey, target.path, input.content, target.context);
+        if (!(await noteSavedHomeEdit(deps, computer)))
+          throw new ORPCError("CONFLICT", { message: "Computer is busy" });
+      }
     }
     return { saved: true, approvalRequired: false, version: digest(bytes) };
   }

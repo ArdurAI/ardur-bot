@@ -218,6 +218,8 @@ request numbers are in brackets.
   keychain is locked. The list of plugins stays there (#543).
 - "Open screen" says why a bot that works directly on your computer has no screen of its own, and
   "Take control" is offered only when there is something to control (#550).
+- A file you save in the IDE stays saved on a hosted, Kubernetes or remote computer, also while the
+  computer sleeps or a turn starts. Before, the older file could come back (#790).
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
 - The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
   a Mac, Command+W closes the window, and a window closed in full screen leaves full screen first

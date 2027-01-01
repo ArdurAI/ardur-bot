@@ -46,6 +46,7 @@ import {
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   restoreComputerWorkspace,
+  savedHomeIsNewer,
 } from "./computer-workspace.js";
 import { resolveAgentHomePath } from "./home.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
@@ -329,6 +330,8 @@ export async function provisionComputer(
       : {
           state: existing.state,
           ...previousRef,
+          // A file that was changed since the row was read must not be missed.
+          ...(reconnecting ? {} : { homeRevision: existing.homeRevision }),
         };
   // Choose the claim token before writing so a concurrent reclaim cannot make us adopt its
   // identity on a follow-up read. updatedAt still guards stale-claim admission, but ordinary
@@ -435,7 +438,8 @@ export async function provisionComputer(
       !existing.providerRef ||
       existing.providerRef !== ref.providerRef ||
       existing.kind !== ref.kind;
-    if (replacement) {
+    const edited = savedHomeIsNewer(existing.homeRevision);
+    if (replacement || edited) {
       await onProgress?.("restoring");
       await restoreComputerWorkspace(
         deps.home,
@@ -470,6 +474,7 @@ export async function provisionComputer(
         provisioningId: null,
         providerRef: ref.providerRef,
         kind: ref.kind,
+        ...(edited ? { homeRevision: `restored-${randomUUID()}` } : {}),
         sleepFailureReason: null,
         updatedAt: activationStamp,
       },
@@ -1075,6 +1080,8 @@ export async function replaceComputer(
         ["kubernetes", "remote-docker"].includes(existing.kind) &&
         ["stopped", "suspended"].includes(existing.state)
       ) &&
+      // Its own files are older than the saved ones.
+      !savedHomeIsNewer(existing.homeRevision) &&
       (mode === "update" ||
         (computerRunsOnHost(existing) && mode === "reset") ||
         (existing.state === "running" && mode === "recover"))

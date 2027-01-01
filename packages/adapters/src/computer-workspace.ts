@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,7 +14,11 @@ import { ComputerWorkspaceSaveError, computerRunsOnHost } from "@ardurbot/contra
 import { parseScreenLeaseId } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { shouldSkipPortableWorkspaceFile } from "@ardurbot/host-runtime/fleet/portable-files";
-import { normalizeWorkspacePath, teamBotWorkspaceDirectory } from "./computer-support.js";
+import {
+  normalizeWorkspacePath,
+  teamBotWorkspaceDirectory,
+  toComputerRef,
+} from "./computer-support.js";
 import { LocalAgentHomeStore } from "./home.js";
 
 export { shouldSkipPortableWorkspaceFile };
@@ -97,6 +102,30 @@ export function worksInSavedHome(
     (computer.kind === "docker" ||
       (computerRunsOnHost(computer) && computer.providerRef.startsWith("host:")))
   );
+}
+
+const EDITED = "edited-";
+
+/** True when a person changed the saved files while the computer slept. */
+export function savedHomeIsNewer(homeRevision: string | undefined): boolean {
+  return homeRevision?.startsWith(EDITED) ?? false;
+}
+
+/**
+ * Notes that the saved files of a sleeping computer were changed. One that keeps its own disk
+ * takes them over when it wakes; without the note its older files would win at the next save.
+ * False when the computer started to wake in the meantime.
+ */
+export async function noteSavedHomeEdit(
+  deps: { home: AgentHomeStore; prisma: PrismaClient },
+  computer: Parameters<typeof toComputerRef>[0] & { state: string },
+): Promise<boolean> {
+  if (!computer.providerRef || worksInSavedHome(deps.home, toComputerRef(computer))) return true;
+  const noted = await deps.prisma.computer.updateMany({
+    where: { id: computer.id, state: computer.state, providerRef: computer.providerRef },
+    data: { homeRevision: `${EDITED}${randomUUID()}` },
+  });
+  return noted.count === 1;
 }
 
 export async function checkpointComputerWorkspace(

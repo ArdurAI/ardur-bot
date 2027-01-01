@@ -1203,9 +1203,10 @@ describe("computer provisioning", () => {
       providerRef: string | null,
       importWorkspace: () => Promise<void>,
       fresh = true,
+      change = {},
     ) {
       const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-new-home-"));
-      const found = { ...row, providerRef };
+      const found = { ...row, providerRef, ...change };
       const prisma = {
         computer: { findUniqueOrThrow: vi.fn().mockResolvedValue(found), updateMany },
       } as unknown as PrismaClient;
@@ -1259,6 +1260,22 @@ describe("computer provisioning", () => {
       await expect(start(null, async () => undefined, false)).rejects.toThrow();
       expect(stop).toHaveBeenCalledOnce();
       expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it("takes over files that a person changed while it slept", async () => {
+      const copied = vi.fn(async () => undefined);
+      await start("named-1", copied, false, { state: "suspended", homeRevision: "rev-1" });
+      expect(copied).not.toHaveBeenCalled();
+      await start("named-1", copied, false, { state: "suspended", homeRevision: "edited-1" });
+      expect(copied).toHaveBeenCalledOnce();
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: "running",
+            homeRevision: expect.stringMatching(/^restored-/),
+          }),
+        }),
+      );
     });
 
     it("gets the reference back once its files are there", async () => {
