@@ -75,7 +75,7 @@ export function LearningCurator({
               rpc.learning.configure({
                 enabled: settings.enabled,
                 consolidationEnabled,
-                reviewerPin: settings.reviewerPin ?? settings.destination,
+                reviewerPin: settings.reviewerPin,
                 budgets: settings.budgets,
               }),
             )
