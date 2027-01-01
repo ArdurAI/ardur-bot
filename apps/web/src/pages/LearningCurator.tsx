@@ -118,9 +118,7 @@ export function LearningCurator({
             </p>
           </div>
         ) : (
-          <p>
-            <Trans>No checks yet.</Trans>
-          </p>
+          <p>{data ? <Trans>No checks yet.</Trans> : <Trans>Loading…</Trans>}</p>
         )}
       </details>
       {data?.skills.map((skill) => (
