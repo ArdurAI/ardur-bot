@@ -224,6 +224,7 @@ import {
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { lazy, unsent } from "../lib/preload-recovery";
 import { quoteDraftForSelection } from "../lib/quote-selection";
+import { readUntilAnswered } from "../lib/read-until-answered";
 import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace } from "../lib/rpc";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../lib/run-error-storage";
 import type {} from "../lib/scoreboard-trace";
@@ -944,19 +945,13 @@ export function ShellPage({
   }, [computerOpen]);
   useEffect(() => {
     if (!userId) return;
-    let cancelled = false;
-    void rpc.messaging
-      .status()
-      .then((status) => {
-        if (!cancelled) {
-          setMessagingSurfaceEnabled(status.enabled);
-          setMessagingProviders(status.providers);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    return readUntilAnswered(
+      () => rpc.messaging.status(),
+      (status) => {
+        setMessagingSurfaceEnabled(status.enabled);
+        setMessagingProviders(status.providers);
+      },
+    );
   }, [userId]);
   const [usage, setUsage] = useState<{
     inputTokens: number;
@@ -1579,20 +1574,19 @@ export function ShellPage({
   }
 
   useEffect(() => {
+    const revision = memoryProviderConfigRevision.current;
+    const apply = (config: SpaceMemoryConfig | null) => {
+      if (memoryProviderConfigRevision.current === revision) setMemoryProviderConfig(config);
+    };
+    return readUntilAnswered(
+      () => rpc.memory.providerConfig(),
+      apply,
+      () => apply(null),
+    );
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
-    const providerConfigRevision = memoryProviderConfigRevision.current;
-    void rpc.memory
-      .providerConfig()
-      .then((providerConfig) => {
-        if (!cancelled && memoryProviderConfigRevision.current === providerConfigRevision) {
-          setMemoryProviderConfig(providerConfig);
-        }
-      })
-      .catch(() => {
-        if (!cancelled && memoryProviderConfigRevision.current === providerConfigRevision) {
-          setMemoryProviderConfig(null);
-        }
-      });
     const appliedAtStart = botsRefreshApplied.current;
     void takeInitialBootstrap(botId)
       .then((bootstrap) => {
@@ -1696,27 +1690,10 @@ export function ShellPage({
   // so ask for that part again until it is known.
   useEffect(() => {
     if (bootstrapMe !== null) return;
-    let cancelled = false;
-    let reading = false;
-    const readMe = () => {
-      if (reading || document.visibilityState !== "visible") return;
-      reading = true;
-      void rpc
-        .me()
-        .then((me) => {
-          if (!cancelled) setBootstrapMe((current) => current ?? me);
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          reading = false;
-        });
-    };
-    readMe();
-    const retry = window.setInterval(readMe, 5_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(retry);
-    };
+    return readUntilAnswered(
+      () => rpc.me(),
+      (me) => setBootstrapMe((current) => current ?? me),
+    );
   }, [bootstrapMe]);
 
   useEffect(() => {
@@ -1741,24 +1718,24 @@ export function ShellPage({
       .catch(() => undefined);
   }, []);
 
+  // Replies offer "Speak" only when this is known.
+  const voiceUnknown = voiceStatus === null;
   useEffect(() => {
-    let cancelled = false;
-    void rpc.voice
-      .status()
-      .then((status) => {
-        if (!cancelled) setVoiceStatus(status);
-      })
-      .catch(() => undefined);
+    if (!voiceUnknown) return;
+    return readUntilAnswered(
+      () => rpc.voice.status(),
+      (status) => setVoiceStatus((current) => current ?? status),
+    );
+  }, [voiceUnknown]);
+
+  useEffect(() => {
     // Mirrors playback state for message rows without loading the speaker module.
     const unsubscribe = whenSpeakerReady((speaker) =>
       speaker.subscribe((state) => {
         setSpeakingMessageId(state.status === "idle" ? null : (state.messageId ?? null));
       }),
     );
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
