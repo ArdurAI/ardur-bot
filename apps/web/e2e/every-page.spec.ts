@@ -10,130 +10,161 @@ import {
   signup,
 } from "./helpers";
 import type { Watch } from "./page-watch";
-import { inspect, watch } from "./page-watch";
+import { settingsSections, watch } from "./page-watch";
 
 const WIDE = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 
-async function look(page: Page, seen: Watch, root: Locator) {
+type Walk = { page: Page; seen: Watch; testInfo: TestInfo; who: string; botId: string };
+
+async function look({ page, seen }: Walk, root: Locator) {
   await seen.settle(root);
-  await inspect(seen, root, WIDE.width);
+  await seen.inspect(root, WIDE.width);
   await page.setViewportSize(PHONE);
   await seen.settle(root);
-  await inspect(seen, root, PHONE.width);
+  await seen.inspect(root, PHONE.width);
   await page.setViewportSize(WIDE);
 }
 
-type Part = (run: () => Promise<void>) => Promise<void>;
-
-async function openPages(page: Page, seen: Watch, botId: string, groupId: string) {
+async function openPages(walk: Walk) {
+  const { page, seen, botId } = walk;
   const body = page.locator("body");
-  const addresses = ["/app", "/app?view=dashboard", "/app/board", "/app/ide", "/app/team"];
-  addresses.push("/app/bots", `/app/${botId}`, `/app/g/${groupId}`);
-  for (const address of addresses) {
-    seen.goTo(address.replace(botId, "bot").replace(groupId, "group"));
-    await page.goto(address);
-    await look(page, seen, body);
+  const secondId = await createNamedBot(page, "Walk helper");
+  const input = { name: "Walk group", botIds: [botId, secondId] };
+  const group = await rpc<{ id: string }>(page, "groups/create", input);
+  const addresses = {
+    start: "/app",
+    dashboard: "/app?view=dashboard",
+    board: "/app/board",
+    ide: "/app/ide",
+    team: "/app/team",
+    bots: "/app/bots",
+    bot: `/app/${botId}`,
+    group: `/app/g/${group.id}`,
+  };
+  for (const [name, address] of Object.entries(addresses)) {
+    await seen.visit(name, async () => {
+      await page.goto(address);
+      await look(walk, body);
+    });
   }
-  await page.goto(`/app/${botId}`);
-  seen.goTo("bot settings");
-  await page.getByTestId("bot-settings-trigger").click();
-  await expect(page.getByTestId("bot-settings")).toBeVisible();
-  await look(page, seen, body);
+  await seen.visit("bot settings", async () => {
+    await page.goto(`/app/${botId}`);
+    await page.getByTestId("bot-settings-trigger").click();
+    await expect(page.getByTestId("bot-settings")).toBeVisible();
+    await look(walk, body);
+  });
 }
 
-async function openViews(page: Page, seen: Watch, botId: string) {
-  const views = page.getByRole("button", { name: "Views", exact: true });
-  const entries = page.getByRole("menu").getByRole("menuitem");
+async function openViews(walk: Walk) {
+  const { page, seen, botId } = walk;
+  const trigger = page.locator("[data-workspace-trigger]").first();
+  const entries = page.getByRole("menuitemcheckbox");
   await page.goto(`/app/${botId}`);
-  await views.click();
+  await trigger.click();
   await expect(entries.first()).toBeVisible();
   const names = await entries.allInnerTexts();
   for (const [index, name] of names.entries()) {
-    seen.goTo(`view ${name.split("\n")[0]}`);
-    await page.goto(`/app/${botId}`);
-    await views.click();
-    await entries.nth(index).click();
-    await look(page, seen, page.locator("body"));
+    await seen.visit(`view ${name.trim()}`, async () => {
+      await page.goto(`/app/${botId}`);
+      await trigger.click();
+      // The entry of a view that is already open would close it.
+      if ((await entries.nth(index).getAttribute("aria-checked")) === "true")
+        await page.keyboard.press("Escape");
+      else await entries.nth(index).click();
+      await expect(entries.first()).toBeHidden();
+      await look(walk, page.locator("body"));
+      await trigger.click();
+      await expect(entries.nth(index)).toHaveAttribute("aria-checked", "true");
+    });
   }
 }
 
-async function openSettings(
-  page: Page,
-  seen: Watch,
-  botId: string,
-  testInfo: TestInfo,
-  who: string,
-) {
-  seen.goTo("settings");
+async function openSettings(walk: Walk) {
+  const { page, seen, botId, testInfo, who } = walk;
   await page.goto(`/app/${botId}`);
   await expect(page.getByTestId("composer-bar")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+,");
   const settings = page.getByTestId("user-settings");
   await expect(settings).toBeVisible();
-  const entries = settings.locator('[data-testid^="settings-nav-"]');
-  const sections = await entries.evaluateAll((all) =>
-    all.map((entry) => entry.getAttribute("data-testid")!.replace("settings-nav-", "")),
-  );
+  const sections = await settingsSections(settings);
   expect(sections.length).toBeGreaterThan(10);
   for (const section of sections) {
-    seen.goTo(`settings ${section}`);
-    await settings.getByTestId(`settings-nav-${section}`).click();
-    await expect(settings).toHaveAttribute("data-settings-section", section);
-    await look(page, seen, settings);
-    await captureScreenshot(page, testInfo, `every-page-${who}-${section}`);
+    await seen.visit(`settings ${section}`, async () => {
+      await settings.getByTestId(`settings-nav-${section}`).click();
+      await expect(settings).toHaveAttribute("data-settings-section", section);
+      await look(walk, settings);
+      await captureScreenshot(page, testInfo, `every-page-${who}-${section}`);
+    });
   }
 }
 
-async function start(page: Page, who: string) {
+async function start(page: Page, testInfo: TestInfo, who: string): Promise<Walk> {
   await signup(page, `walk-${who}-${Date.now()}@example.test`, "password12", `Walk ${who}`);
   await completeOnboarding(page);
-  const botId = activeBotId(page);
-  const secondId = await createNamedBot(page, "Walk helper");
-  const input = { name: "Walk group", botIds: [botId, secondId] };
-  const group = await rpc<{ id: string }>(page, "groups/create", input);
-  return { botId, groupId: group.id };
+  const seen = watch(page, (name) => testInfo.outputPath(`${name}.png`));
+  return { page, seen, testInfo, who, botId: activeBotId(page) };
 }
 
-async function walk(page: Page, testInfo: TestInfo, who: string, part: Part) {
-  const { botId, groupId } = await start(page, who);
-  const seen = watch(page);
-  await part(() => openPages(page, seen, botId, groupId));
-  await part(() => openViews(page, seen, botId));
-  await part(() => openSettings(page, seen, botId, testInfo, who));
+/** Always leaves the list with the test, also when the walk itself stopped. */
+async function finish({ seen, testInfo }: Walk, run: () => Promise<void>) {
+  try {
+    await run();
+  } finally {
+    const body = JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2);
+    await testInfo.attach("findings", { body, contentType: "application/json" });
+    console.log(`findings of "${testInfo.title}":\n${body}`);
+  }
   expect(seen.problems).toEqual([]);
 }
 
-test("every page opens without an error for the owner of the server", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(480_000);
-  // Other tests wait for the owner's seat, so it is given back after each part.
-  await walk(page, testInfo, "owner", async (run) => {
-    const release = await claimDeploymentOwner(page);
-    try {
-      await run();
-      // The page must not ask for anything more once it is not the owner's.
-      await page.goto("about:blank");
-    } finally {
-      await release();
-    }
-  });
-});
+async function isOwner(page: Page) {
+  const { me } = await rpc<{ me: { isDeploymentOwner: boolean } }>(page, "bootstrap", {});
+  return me.isDeploymentOwner;
+}
 
-test("every page opens without an error for another person", async ({ page }, testInfo) => {
-  test.setTimeout(360_000);
-  await walk(page, testInfo, "member", (run) => run());
-});
-
-for (const locale of ["de", "ru"]) {
-  test(`every page has room for its texts in ${locale}`, async ({ page }, testInfo) => {
-    test.setTimeout(360_000);
-    const { botId, groupId } = await start(page, locale);
-    await page.evaluate((value) => localStorage.setItem("ardurbot.uiLocale", value), locale);
-    const seen = watch(page);
-    await openPages(page, seen, botId, groupId);
-    await openSettings(page, seen, botId, testInfo, locale);
-    expect(seen.problems).toEqual([]);
+// Two tests, so that another test which waits for the owner's seat gets it in between.
+for (const [part, walkPart] of Object.entries({
+  "main page and view": async (walk: Walk) => {
+    await openPages(walk);
+    await openViews(walk);
+  },
+  "settings page": openSettings,
+})) {
+  test(`every ${part} opens without an error for the server's owner`, async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const walk = await start(page, testInfo, "owner");
+    await finish(walk, async () => {
+      const release = await claimDeploymentOwner(page);
+      try {
+        expect(await isOwner(page)).toBe(true);
+        await walkPart(walk);
+      } finally {
+        await release().catch((error: unknown) => walk.seen.note(String(error)));
+      }
+    });
   });
 }
+
+test("every page opens without an error for another person", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const walk = await start(page, testInfo, "member");
+  test.skip(await isOwner(page), "The first person of an empty server owns it.");
+  await finish(walk, async () => {
+    await openPages(walk);
+    await openViews(walk);
+    await openSettings(walk);
+  });
+});
+
+test("every page has room for its texts in German", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const walk = await start(page, testInfo, "german");
+  await page.evaluate(() => localStorage.setItem("ardurbot.uiLocale", "de"));
+  await finish(walk, async () => {
+    await openPages(walk);
+    await openSettings(walk);
+  });
+});

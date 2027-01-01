@@ -5,7 +5,7 @@ import type { ElectronApplication, Page } from "@playwright/test";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { selectCatalogModel } from "../../web/e2e/catalog-model-picker";
 import { openUserSettings } from "../../web/e2e/helpers";
-import { inspect, watch } from "../../web/e2e/page-watch";
+import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { STAND_IN_MODEL, startStandInModel } from "./stand-in-model";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
@@ -90,23 +90,23 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await expect(page.getByText("kettle-42").last()).toBeVisible({ timeout: 90_000 });
   await page.screenshot({ path: path.join(SCREENS, "15-local-app-command.png") });
 
-  const seen = watch(page);
+  const seen = watch(page, (name) => path.join(SCREENS, `local-app-${name}.png`));
   const settings = await openUserSettings(page);
-  const entries = settings.locator('[data-testid^="settings-nav-"]');
-  const sections = await entries.evaluateAll((all) =>
-    all.map((entry) => entry.getAttribute("data-testid")!.replace("settings-nav-", "")),
-  );
+  const sections = await settingsSections(settings);
   for (const own of ["system", "storage", "extensions", "developer"]) {
     expect(sections).toContain(own);
   }
+  const width = await page.evaluate(() => window.innerWidth);
   for (const section of sections) {
-    seen.goTo(`settings ${section}`);
-    await settings.getByTestId(`settings-nav-${section}`).click();
-    await expect(settings).toHaveAttribute("data-settings-section", section);
-    await seen.settle(settings);
-    await inspect(seen, settings, await page.evaluate(() => window.innerWidth));
-    await page.screenshot({ path: path.join(SCREENS, `16-local-app-${section}.png`) });
+    await seen.visit(`settings ${section}`, async () => {
+      await settings.getByTestId(`settings-nav-${section}`).click();
+      await expect(settings).toHaveAttribute("data-settings-section", section);
+      await seen.settle(settings);
+      await seen.inspect(settings, width);
+      await page.screenshot({ path: path.join(SCREENS, `16-local-app-${section}.png`) });
+    });
   }
+  console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
   // What was said is still there after the app was closed and opened again.
   await first.close();
