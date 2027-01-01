@@ -38,3 +38,22 @@ it("loads read-only metadata only after disclosure without probing or connecting
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
 });
+
+it("does not say that nothing was tested when the answer is missing", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let refuse!: (error: Error) => void;
+  const answer = new Promise((_resolve, reject) => {
+    refuse = reject;
+  });
+  vi.mocked(rpc).mockReset().mockReturnValue(answer);
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () => root.render(createElement(RuntimeCapabilityChecks, { kind: "pi" })));
+  await act(async () => node.querySelector("button")!.click());
+  expect(node.textContent).toContain("Loading…");
+  await act(async () => refuse(new TypeError("Network request failed")));
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("Not tested");
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+});

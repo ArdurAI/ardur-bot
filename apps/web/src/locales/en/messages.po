@@ -3056,6 +3056,7 @@ msgstr "Could not load computers."
 #: src/components/Context.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/ide/IdePage.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
@@ -5841,6 +5842,7 @@ msgstr "Loading your tools."
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
