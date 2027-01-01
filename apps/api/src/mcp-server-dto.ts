@@ -3,7 +3,7 @@ import { SpaceToolPoliciesSchema } from "@ardurbot/contracts";
 import { ImportedProvenanceSchema } from "@ardurbot/contracts/local-import";
 import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
 
-/** After a first sign-in that did not work out, nothing can have expired. */
+/** A sign-in that never worked out leaves only the registration of this app, and no access. */
 const NEVER_SIGNED_IN = ["not-connected", "cancelled", "discovery-failed"];
 
 export function mcpServerDto(
@@ -52,6 +52,8 @@ export function mcpServerDto(
           .map(([key]) => key)
       : [];
   const connectionState = row.connectionState ?? "not-connected";
+  const leftover = oauthStatus === "reconnect" && NEVER_SIGNED_IN.includes(connectionState);
+  const ownCredential = credentialConflict || envKeys.length > 0 || headerKeys.length > 0;
   return {
     needsReview: row.needsReview ?? false,
     spaceAllowedTools: Array.isArray(row.spaceAllowedTools)
@@ -77,13 +79,10 @@ export function mcpServerDto(
     envKeys,
     headerKeys,
     ...(credentialFlags ? { credentialFlags } : {}),
-    hasSecret: row.secretId !== null,
+    hasSecret: row.secretId !== null && (!leftover || ownCredential),
     ...(credentialConflict ? { credentialConflict } : {}),
     ...(row.imported ? { imported: ImportedProvenanceSchema.parse(row.imported) } : {}),
-    oauthStatus:
-      oauthStatus === "reconnect" && NEVER_SIGNED_IN.includes(connectionState)
-        ? "none"
-        : oauthStatus,
+    oauthStatus: leftover ? "none" : oauthStatus,
     enabled: row.enabled,
     revision: row.revision,
     createdAt: row.createdAt.toISOString(),

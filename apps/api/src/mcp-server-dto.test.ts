@@ -53,10 +53,15 @@ it.each([
   const row = {
     ...localImportServerFixture,
     connectionState,
+    env: {},
+    headers: {},
     secretId: "secret",
     createdAt: new Date(localImportServerFixture.createdAt),
     updatedAt: new Date(localImportServerFixture.updatedAt),
   };
-  expect(mcpServerDto(row, "reconnect").oauthStatus).toBe(shown);
+  const failed = mcpServerDto(row, "reconnect");
+  expect(failed.oauthStatus).toBe(shown);
+  expect(failed.hasSecret).toBe(shown === "reconnect");
+  expect(mcpServerDto(row, "reconnect", true).hasSecret).toBe(true);
   expect(mcpServerDto(row, "connected").oauthStatus).toBe("connected");
 });
