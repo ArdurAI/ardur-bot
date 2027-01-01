@@ -2,6 +2,7 @@ import type { Bot, IdeEntry, WorkspaceContext } from "@ardurbot/contracts";
 import { ideHandoffText } from "@ardurbot/contracts";
 import {
   COMPUTER_CHANGED_MESSAGE,
+  newClientNonce,
   WorkspaceReadCancelled,
   WorkspaceReads,
   workspaceBindingKey,
@@ -566,7 +567,7 @@ export function WorkspaceFiles({
                 selection: ask.selection.text,
                 instruction,
               }),
-              clientNonce: crypto.randomUUID(),
+              clientNonce: newClientNonce(),
             });
           }}
         />

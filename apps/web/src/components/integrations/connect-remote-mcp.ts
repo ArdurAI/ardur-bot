@@ -1,3 +1,4 @@
+import { newClientNonce } from "@ardurbot/core";
 import type { McpOauthWait } from "../../lib/mcp-connect";
 import { connectMcpOauth } from "../../lib/mcp-connect";
 import { rpc } from "../../lib/rpc";
@@ -60,7 +61,7 @@ export async function connectRemoteMcp(input: {
   const server =
     existing ??
     (await rpc.mcp.servers.create({
-      slug: `integration-${crypto.randomUUID().slice(0, 8)}`,
+      slug: `integration-${newClientNonce().slice(0, 8)}`,
       name: input.name,
       transport: "streamable_http",
       endpoint,

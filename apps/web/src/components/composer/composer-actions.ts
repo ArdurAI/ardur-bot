@@ -1,4 +1,5 @@
 import type { ComposerActionId } from "@ardurbot/core";
+import { newClientNonce } from "@ardurbot/core";
 import { t } from "@lingui/core/macro";
 import { rpc } from "../../lib/rpc";
 
@@ -38,7 +39,7 @@ export async function runComposerAction(
           await rpc.memory.remember({
             botId: context.botId,
             text: argument,
-            nonce: crypto.randomUUID(),
+            nonce: newClientNonce(),
           });
         return true;
       case "routine":

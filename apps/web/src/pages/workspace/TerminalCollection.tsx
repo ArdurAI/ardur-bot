@@ -1,6 +1,6 @@
 import type { TerminalSessionCollection } from "@ardurbot/contracts";
 import { TERMINAL_SESSION_LIMIT } from "@ardurbot/contracts";
-import { addTerminalSession, removeTerminalSession } from "@ardurbot/core";
+import { addTerminalSession, newClientNonce, removeTerminalSession } from "@ardurbot/core";
 import { Button, WorkspaceTabs } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +30,7 @@ export default function TerminalCollection({
   const { t } = useLingui();
   const [restored] = useState(() => readTerminalCollection(storageKey));
   const [collection, setCollection] = useState<TerminalSessionCollection>(
-    () => restored ?? addTerminalSession({ sessions: [], activeId: "" }, crypto.randomUUID()),
+    () => restored ?? addTerminalSession({ sessions: [], activeId: "" }, newClientNonce()),
   );
   const [serverIds, setServerIds] = useState<Record<string, string>>(() =>
     Object.fromEntries(restored?.sessions.map((session) => [session.id, session.id]) ?? []),
@@ -106,7 +106,7 @@ export default function TerminalCollection({
           onClick={() =>
             setCollection((current) =>
               current.sessions.length < TERMINAL_SESSION_LIMIT
-                ? addTerminalSession(current, crypto.randomUUID())
+                ? addTerminalSession(current, newClientNonce())
                 : current,
             )
           }
