@@ -1,8 +1,9 @@
-import type { HostIntegrationId } from "@ardurbot/contracts/host-integrations";
+import type { HostIntegration, HostIntegrationId } from "@ardurbot/contracts/host-integrations";
 import { HOST_INTEGRATIONS, hostIntegrationCommand } from "@ardurbot/contracts/host-integrations";
 import { describe, expect, it, vi } from "vitest";
 import {
   detectHostIntegrations,
+  inspectHostIntegrations,
   parseHostIdentity,
   verifyHostIntegration,
 } from "./host-integrations.js";
@@ -55,6 +56,24 @@ const fixtures: [HostIntegrationId, string, string, string | null][] = [
   ["kubernetes", "test-context\n", "test-context", "test-context"],
   ["jenkins", "Authenticated as: test-user\nAuthorities:\n  authenticated\n", "test-user", null],
 ];
+
+it("asks again at once after one failed check, and keeps later answers", async () => {
+  const row = (state: HostIntegration["state"]): HostIntegration[] => [
+    { id: "azure", command: "az", identity: null, workspace: null, checkedAt: "", state },
+  ];
+  const detect = vi.fn(async () => row("needs-sign-in"));
+  detect.mockResolvedValueOnce(row("unavailable"));
+  expect(await inspectHostIntegrations(true, detect)).toEqual(row("unavailable"));
+  expect(await inspectHostIntegrations(false, detect)).toEqual(row("needs-sign-in"));
+  await inspectHostIntegrations(false, detect);
+  expect(detect).toHaveBeenCalledTimes(2);
+
+  // A program that never answers is not started again by every look at the page.
+  const broken = vi.fn(async () => row("unavailable"));
+  await inspectHostIntegrations(true, broken);
+  for (let look = 0; look < 3; look += 1) await inspectHostIntegrations(false, broken);
+  expect(broken).toHaveBeenCalledTimes(2);
+});
 
 describe("host sign-in identity boundary", () => {
   it.each(fixtures)("selects only identity fields for %s", (id, output, identity, workspace) => {
