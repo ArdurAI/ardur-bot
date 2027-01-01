@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakeDictation = vi.hoisted(() => ({
+  hearsSpeech: false,
   listen: vi.fn().mockResolvedValue(undefined),
   stop: vi.fn(),
   subscribe: vi
@@ -272,6 +273,47 @@ describe("CallView", () => {
       await call.finishSpeaking();
       expect(container.textContent).toContain("Listening…");
       expect(fakeDictation.listen).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["an answer", answer, "New."],
+      [
+        "a question",
+        { ...answer, blocks: [{ kind: "ask", askId: "a", text: "Which tea?" }] },
+        "Which tea?. Say yes or no, or answer in a sentence.",
+      ],
+    ])("reads %s that lands above a card", async (_name, message, words) => {
+      const call = await startCall();
+      const card = { ...answer, id: "card", blocks: [{ kind: "chart", title: "Tea", series: [] }] };
+      await call.show(working(card));
+      await call.show(working(message, card));
+      const status = message === answer ? "completed" : "waiting_input";
+      await call.show({ messages: [old, message, card], run: { id: "r1", status } });
+      expect(call.spoken).toEqual([words]);
+      await call.finishSpeaking();
+      expect(call.spoken).toEqual([words]);
+      expect(container.textContent).toContain("Listening…");
+    });
+
+    it("reads two messages one after the other, and one that comes while it listens", async () => {
+      const call = await startCall();
+      const second = { ...answer, id: "second", blocks: [{ kind: "text", text: "Two." }] };
+      await call.show({ messages: [old, answer, second], run: null });
+      expect(call.spoken).toEqual(["New."]);
+      await call.finishSpeaking();
+      expect(call.spoken).toEqual(["New.", "Two."]);
+      await call.finishSpeaking();
+      expect(container.textContent).toContain("Listening…");
+
+      const late = { ...answer, id: "late", blocks: [{ kind: "text", text: "Late." }] };
+      const all = { messages: [old, answer, second, late], run: null };
+      fakeDictation.hearsSpeech = true;
+      await call.show(all);
+      expect(call.spoken).toHaveLength(2);
+      // It was only a noise.
+      fakeDictation.hearsSpeech = false;
+      await act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal(""));
+      expect(call.spoken).toEqual(["New.", "Two.", "Late."]);
     });
 
     it("listens again when the bot stops without an answer", async () => {

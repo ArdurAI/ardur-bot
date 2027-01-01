@@ -560,6 +560,37 @@ describe("Dictation recorder problems", () => {
     expect(dictation.state).toMatchObject({ status: "idle", error: "Microphone failed" });
   });
 
+  it("does not listen again by itself when the microphone goes away", async () => {
+    stubRecorderFallback(vi.fn());
+    const source = { connect() {} };
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        createMediaStreamSource = () => source;
+        createAnalyser = () => ({ getByteTimeDomainData() {} });
+        close = async () => undefined;
+      },
+    );
+    const recorders: Array<{ stop: () => void }> = [];
+    const Recorder = globalThis.MediaRecorder as unknown as new () => { stop: () => void };
+    vi.stubGlobal(
+      "MediaRecorder",
+      class extends Recorder {
+        constructor() {
+          super();
+          recorders.push(this);
+        }
+      },
+    );
+    const dictation = new Dictation();
+    const onFinal = vi.fn();
+    await dictation.listen({ mode: "endpoint", transcribe: true, onFinal });
+    recorders[0]?.stop();
+    expect(onFinal).not.toHaveBeenCalled();
+    expect(dictation.state).toMatchObject({ status: "idle", error: "Microphone failed" });
+  });
+
   it("does not throw a recording away when the shortcut is pressed while it is sent", async () => {
     let answer: (response: Response) => void = () => undefined;
     stubRecorderFallback(vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));

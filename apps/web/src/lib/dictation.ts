@@ -66,6 +66,8 @@ export class Dictation {
   private vadTimer: ReturnType<typeof setInterval> | undefined;
   private onFinal: ((text: string) => void) | null = null;
   private mode: DictationMode = "hold";
+  /** The silence detector of a recording has heard something louder than silence. */
+  private soundHeard = false;
   /** The browser has speech recognition, but the service behind it did not work on this page. */
   private webSpeechFailed = false;
 
@@ -81,7 +83,14 @@ export class Dictation {
     return this.snapshot;
   }
 
+  /** True while there are words, or sounds that may be words, which a stop would throw away. */
+  get hearsSpeech(): boolean {
+    const { status, transcript } = this.snapshot;
+    return this.soundHeard || status === "transcribing" || Boolean(transcript);
+  }
+
   private set(next: DictationSnapshot) {
+    if (next.status === "idle") this.soundHeard = false;
     this.snapshot = next;
     for (const watcher of [...this.watchers]) watcher(next);
   }
@@ -263,6 +272,12 @@ export class Dictation {
       release();
       if (this.token !== mine) return;
       this.stopVad();
+      if (mode === "endpoint" && !this.soundHeard) {
+        // The microphone went away by itself. Listening again at once could repeat without end.
+        this.media = null;
+        this.set({ ...IDLE, error: microphoneMessage(undefined) });
+        return;
+      }
       void this.transcribeChunks(mine, spaceId);
     };
     try {
@@ -287,7 +302,6 @@ export class Dictation {
       this.audioContext = ctx;
       if (ctx.state === "suspended") void ctx.resume();
       const data = new Uint8Array(analyser.fftSize);
-      let heardSpeech = false;
       let silentFor = 0;
       this.vadTimer = setInterval(() => {
         const media = this.media;
@@ -300,11 +314,11 @@ export class Dictation {
         }
         const rms = Math.sqrt(sum / data.length);
         if (rms > SILENCE_RMS) {
-          heardSpeech = true;
+          this.soundHeard = true;
           silentFor = 0;
           return;
         }
-        if (!heardSpeech) return;
+        if (!this.soundHeard) return;
         silentFor += ENDPOINT_TICK_MS;
         if (silentFor < endpointMs) return;
         this.stopVad();
