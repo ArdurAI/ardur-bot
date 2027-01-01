@@ -413,7 +413,7 @@ describe("IDE file operations", () => {
       vi.spyOn(f.sandbox, call).mockRejectedValue(gone);
     f.db.computer.updateMany.mockImplementation(async () => {
       Object.assign(f.computer, { state: "stopped", providerRef: null });
-      return {};
+      return { count: 1 };
     });
     f.home.list.mockResolvedValue([{ path: "src/main.ts", kind: "file", size: 6 }] as never);
     f.home.readFile.mockResolvedValue("saved\n");

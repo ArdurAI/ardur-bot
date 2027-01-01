@@ -445,7 +445,7 @@ describe("bot workspace files", () => {
         expect.anything(),
       );
       expect(f.db.computer.updateMany).toHaveBeenCalledWith({
-        where: { id: "computer" },
+        where: { id: "computer", state: "running" },
         data: { updatedAt: expect.any(Date) },
       });
 

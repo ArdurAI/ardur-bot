@@ -1045,6 +1045,9 @@ export async function replaceComputer(
       ...(previousState === "booting" || previousState === "suspending"
         ? { updatedAt: existing.updatedAt }
         : {}),
+      ...(previousState === "running" || !existing.homeEditedPaths
+        ? {}
+        : { homeEditedPaths: { equals: existing.homeEditedPaths } }),
       executionLeases: { none: { botId: { not: botId }, expiresAt: { gt: now } } },
       OR: [
         { controlHolder: { not: "user" } },

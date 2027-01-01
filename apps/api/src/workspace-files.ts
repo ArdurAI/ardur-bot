@@ -296,7 +296,7 @@ export function createWorkspaceFiles(deps: Deps) {
         ),
       );
       await deps.prisma.computer.updateMany({
-        where: { id: target.computer.id },
+        where: { id: target.computer.id, state: "running" },
         data: { updatedAt: new Date() },
       });
     } else if (deps.home instanceof LocalAgentHomeStore) {

@@ -395,7 +395,7 @@ export function createIdeFiles(deps: Deps) {
           ),
         );
         await deps.prisma.computer.updateMany({
-          where: { id: computer.id },
+          where: { id: computer.id, state: "running" },
           data: { updatedAt: new Date() },
         });
       } else {

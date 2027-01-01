@@ -2212,7 +2212,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             await deps.prisma.computer.update({
               where: { id: bot.computer.id },
               data: {
-                state: "stopped",
+                // After a failure its own files can be newer than the saved ones.
+                state: bot.computer.state === "error" ? "error" : "stopped",
                 controlHolder: "none",
                 controlLeaseId: null,
                 controlLeaseExpiresAt: null,

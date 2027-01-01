@@ -113,7 +113,7 @@ export async function noteSavedHomeEdit(
   computer: Parameters<typeof toComputerRef>[0] & { id: string; state: string },
   filePath: string,
 ): Promise<boolean> {
-  if (!computer.providerRef || worksInSavedHome(deps.home, toComputerRef(computer))) return true;
+  if (computer.providerRef && worksInSavedHome(deps.home, toComputerRef(computer))) return true;
   const noted = await deps.prisma.computer.updateMany({
     where: { id: computer.id, state: computer.state, providerRef: computer.providerRef },
     data: { homeEditedPaths: { push: normalizeWorkspacePath(filePath) } },
