@@ -3729,30 +3729,50 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const computedNextRunAt = nextRoutineDate(input.crons, input.timezone);
           nextRunAt = input.active ? computedNextRunAt : null;
         }
-        const row = await deps.prisma.routine.create({
-          data: {
-            spaceId: context.actor.spaceId,
-            botId: input.botId,
-            userId: context.actor.userId,
-            name: input.name,
-            prompt: input.prompt,
-            crons: input.crons,
-            timezone: input.timezone,
-            notify: input.notify,
-            active: input.active,
-            webhookEnabled: input.webhookEnabled,
-            githubEnabled: input.githubEnabled,
-            messageProvider: input.messageProvider,
-            nextRunAt,
-          },
-        });
+        const data = {
+          name: input.name,
+          prompt: input.prompt,
+          crons: input.crons,
+          timezone: input.timezone,
+          notify: input.notify,
+          active: input.active,
+          webhookEnabled: input.webhookEnabled,
+          githubEnabled: input.githubEnabled,
+          messageProvider: input.messageProvider,
+          nextRunAt,
+        };
+        const owner = { spaceId: context.actor.spaceId, userId: context.actor.userId };
+        const id = input.clientNonce
+          ? `routine-${createHash("sha256")
+              .update(JSON.stringify([owner.spaceId, owner.userId, bot.id, input.clientNonce]))
+              .digest("hex")}`
+          : undefined;
+        let repeated = false;
+        const row = await deps.prisma.routine
+          .create({ data: { ...data, ...owner, id, botId: bot.id } })
+          .catch(async (error: unknown) => {
+            if (!id || !isUniqueViolation(error)) throw error;
+            // Saved before, but the answer got lost. The form may have changed since.
+            repeated = true;
+            const where = { id, ...owner };
+            const saved = await deps.prisma.routine.findUniqueOrThrow({ where });
+            const sameTimes =
+              saved.active === data.active &&
+              saved.timezone === data.timezone &&
+              JSON.stringify(saved.crons) === JSON.stringify(data.crons);
+            // A run that is due but has not started yet must not move to the next time.
+            return deps.prisma.routine.update({
+              where,
+              data: sameTimes ? { ...data, nextRunAt: undefined } : data,
+            });
+          });
         if (bot.thread) {
           await deps.events.append({
             spaceId: context.actor.spaceId,
             threadId: bot.thread.id,
             botId: bot.id,
-            type: "routine.created",
-            payload: { name: row.name },
+            type: repeated ? "routine.updated" : "routine.created",
+            payload: repeated ? { routineId: row.id, active: row.active } : { name: row.name },
           });
         }
         if (row.active && row.nextRunAt) {

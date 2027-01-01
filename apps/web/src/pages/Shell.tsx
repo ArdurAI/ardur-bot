@@ -4942,6 +4942,7 @@ export function ShellPage({
                       } else {
                         saved = await rpc.routines.create({
                           botId: targetBotId,
+                          clientNonce: routineDraft.clientNonce,
                           name: routineDraft.name || t`Routine`,
                           prompt: routineDraft.prompt || t`Check in.`,
                           crons,

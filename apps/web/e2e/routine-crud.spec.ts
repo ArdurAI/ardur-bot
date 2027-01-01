@@ -352,3 +352,34 @@ function localSchedule(iso: string, timezone: string) {
     minute: Number(value("minute")),
   };
 }
+
+test("saving again after a lost answer makes no second routine", async ({ page }) => {
+  await signup(page, `routine-once-${Date.now()}@example.test`, "password12", "Routine Once");
+  await completeOnboarding(page);
+  const botId = activeBotId(page);
+  await openAgentComputer(page);
+  await openWorkspaceView(page, "Routines");
+  await page.getByRole("button", { name: "Create Routine" }).click();
+  await page.locator("label:has-text('Name') input").fill("Morning tea");
+  await page.locator("label:has-text('Instruction') textarea").fill("Remind me of the tea");
+  await addScheduleTrigger(page, "Every day");
+
+  // The server saves the routine, but its answer never reaches the page.
+  await page.route(
+    "**/rpc/routines/create",
+    async (route) => {
+      await route.fetch();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(await rpc<Routine[]>(page, "routines/list", { botId })).toHaveLength(1);
+
+  await page.locator("label:has-text('Name') input").fill("Evening tea");
+  await saveAndReturn(page, "routines/create");
+  await expect(page.getByRole("button", { name: /Evening tea/ })).toBeVisible();
+  const saved = await rpc<Routine[]>(page, "routines/list", { botId });
+  expect(saved.map(({ name }) => name)).toEqual(["Evening tea"]);
+});

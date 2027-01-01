@@ -6899,6 +6899,36 @@ describeJourneys("required product journeys", () => {
     expect(connector.records.length).toBeGreaterThan(recordsBefore);
   });
 
+  it("saves a new routine once when its first answer got lost", async () => {
+    const cookie = await signup(app, `routine-once-${stamp}@example.test`, "Routine Once");
+    const bot = await rpc<Bot>(app, cookie, "bots/create", {
+      name: "Scheduler",
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: true,
+    });
+    const save = (name: string, clientNonce: string) =>
+      rpc<{ id: string }>(app, cookie, "routines/create", {
+        botId: bot.id,
+        name,
+        prompt: "Remind me of the tea",
+        crons: ["0 9 * * *"],
+        active: true,
+        clientNonce,
+      });
+    const first = await save("Morning tea", "form-1");
+    // A run that still waits. The second try must not move it.
+    const nextRunAt = new Date(Date.now() + 60 * 60_000);
+    await prisma.routine.update({ where: { id: first.id }, data: { nextRunAt } });
+    const again = await save("Evening tea", "form-1");
+    expect(again).toMatchObject({ id: first.id, nextRunAt: nextRunAt.toISOString() });
+    await save("Morning tea", "form-2");
+    const input = { botId: bot.id };
+    const saved = await rpc<{ name: string }[]>(app, cookie, "routines/list", input);
+    expect(saved.map(({ name }) => name).sort()).toEqual(["Evening tea", "Morning tea"]);
+  });
+
   it("22: a routine schedule with any malformed or mixed one-shot cron is rejected", async () => {
     const cookie = await signup(app, `routine-crons-j-${stamp}@example.test`, "Routine Crons");
     const bot = await rpc<Bot>(app, cookie, "bots/create", {

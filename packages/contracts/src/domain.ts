@@ -494,6 +494,8 @@ export type Routine = z.infer<typeof RoutineSchema>;
 export const CreateRoutineInput = z
   .object({
     botId: Id,
+    /** The same one for each try to save one new routine, so a lost answer makes no second one. */
+    clientNonce: z.string().min(1).max(200).optional(),
     name: z.string().min(1).max(80),
     prompt: z.string().min(1),
     crons: z.array(z.string().min(1)).default([]),

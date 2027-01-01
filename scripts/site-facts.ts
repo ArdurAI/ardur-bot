@@ -156,7 +156,15 @@ const triggerDetails: Record<string, { id: string; name: string; detail: string 
     detail: "Run when a connected message provider receives a message.",
   },
 };
-const nonTriggerInputKeys = new Set(["botId", "name", "prompt", "timezone", "notify", "active"]);
+const nonTriggerInputKeys = new Set([
+  "botId",
+  "clientNonce",
+  "name",
+  "prompt",
+  "timezone",
+  "notify",
+  "active",
+]);
 
 const MEMORY_DENIED_PHRASES = [
   "every memory",

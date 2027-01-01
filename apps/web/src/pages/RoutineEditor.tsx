@@ -6,6 +6,7 @@ import {
   defaultCronPreset,
   formatCron,
   isOneShotRoutineCrons,
+  newClientNonce,
   presetFromCron,
 } from "@ardurbot/core";
 import {
@@ -71,6 +72,8 @@ const COMING_SOON = [
 ] as const;
 
 export type RoutineDraftState = {
+  /** Names a new routine, so that saving it again after a lost answer makes no second one. */
+  clientNonce?: string;
   name: string;
   prompt: string;
   schedules: CronPreset[];
@@ -83,6 +86,7 @@ export type RoutineDraftState = {
 
 export function emptyRoutineDraft(): RoutineDraftState {
   return {
+    clientNonce: newClientNonce(),
     name: "",
     prompt: "",
     schedules: [],
