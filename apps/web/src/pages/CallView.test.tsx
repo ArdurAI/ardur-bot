@@ -382,7 +382,7 @@ describe("CallView", () => {
     ])("leaves %s to the screen and does not listen for it", async (_name, ask) => {
       const call = await startCall();
       await call.show(asks(ask));
-      expect(call.spoken).toEqual([`${ask.text}. Hang up first, then answer on screen.`]);
+      expect(call.spoken).toEqual([`${ask.text} Hang up first, then answer on screen.`]);
       await call.finishSpeaking();
       expect(fakeDictation.listen).not.toHaveBeenCalled();
       expect(container.textContent).toContain("Needs you");
