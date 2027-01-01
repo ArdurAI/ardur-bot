@@ -15,13 +15,14 @@ type ChangeHistory = {
 export function useChanges(
   rootId: string | undefined,
   enabled: boolean,
-  onError: (error: unknown) => void,
   onFilesChanged: () => void,
   target?: WorkspaceRootBinding,
 ) {
   const targetKey = JSON.stringify(target);
   const history = useRef<ChangeHistory>({ items: [], retained: [], cursor: null });
   const [state, setState] = useState(history.current);
+  // Why the last read failed. The next one that works clears it, and so does closing the list.
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const generation = useRef(0);
   const loadingMore = useRef(false);
   const day = useRef(todayRange().since);
@@ -67,6 +68,7 @@ export function useChanges(
           { signal: abort.signal },
         );
         if (abort.signal.aborted) return;
+        setFailure(null);
         const previous = history.current;
         const ids = new Set(previous.items.map((item) => item.id));
         const continuous =
@@ -87,7 +89,7 @@ export function useChanges(
         };
         setState(history.current);
       } catch (error) {
-        if (!abort.signal.aborted) onError(error);
+        if (!abort.signal.aborted) setFailure({ error });
       } finally {
         pending = false;
         if (!abort.signal.aborted && document.visibilityState === "visible")
@@ -104,10 +106,11 @@ export function useChanges(
       generation.current++;
       loadingMore.current = false;
       abort.abort();
+      setFailure(null);
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [rootId, enabled, onError, targetKey]);
+  }, [rootId, enabled, targetKey]);
   const more = useCallback(async () => {
     const cursor = history.current.cursor;
     if (!enabled || !rootId || !cursor || loadingMore.current) return;
@@ -137,6 +140,7 @@ export function useChanges(
     items: mergeChanges(state.items, state.retained),
     more: state.cursor ? more : undefined,
     loaded: state.headCursor !== undefined,
+    failure,
   };
 }
 

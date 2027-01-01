@@ -1471,6 +1471,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "Bloqueado"
 
@@ -1616,6 +1617,12 @@ msgstr ""
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Bots on this computer: {0}"
 msgstr "Bots neste computador: {0}"
+
+#: src/pages/shell/computer-location-picker.tsx
+#: src/pages/shell/move-to-host.tsx
+#: src/pages/shell/runtime-settings.tsx
+msgid "Bots on this server cannot work on your computer."
+msgstr "Os bots deste servidor não podem trabalhar no seu computador."
 
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
@@ -2483,6 +2490,7 @@ msgstr ""
 
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/GuidedOnboarding.tsx
+#: src/pages/LearningInbox.tsx
 #: src/pages/Onboarding.tsx
 msgid "Connect a model"
 msgstr "Conectar um modelo"
@@ -3053,14 +3061,16 @@ msgid "Could not load computers."
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/GroupPanel.tsx
+#: src/pages/ide/IdePage.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
+#: src/pages/SharedCommand.tsx
+#: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "Não foi possível carregar os dados"
 
-#: src/pages/ModelDestinations.tsx
-msgid "Could not load destinations; reload the page."
-msgstr ""
-
 #: src/components/integrations/catalog/ResourcePicker.tsx
+#: src/pages/ModelDestinations.tsx
 msgid "Could not load destinations."
 msgstr ""
 
@@ -3088,6 +3098,7 @@ msgid "Could not load integrations"
 msgstr "Não foi possível carregar as integrações"
 
 #: src/pages/LearningInbox.tsx
+#: src/pages/LearningInsights.tsx
 msgid "Could not load learning. Try again."
 msgstr ""
 
@@ -3182,6 +3193,7 @@ msgstr ""
 msgid "Could not load this account’s tools."
 msgstr ""
 
+#: src/components/composer/composer-actions.ts
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "Could not load this chat."
 msgstr "Não foi possível carregar este chat."
@@ -3427,6 +3439,10 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Could not save. Try again."
 msgstr "Não foi possível salvar. Tente novamente."
+
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr ""
 
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
@@ -3845,8 +3861,9 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
-msgstr ""
+msgstr "Adiado"
 
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Delegated"
@@ -4183,6 +4200,7 @@ msgstr "Não tem uma conta?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "Concluído"
@@ -4966,11 +4984,15 @@ msgid "Hang up"
 msgstr "Desligar"
 
 #: src/pages/CallView.tsx
-msgid "Hang up first, then enter the code on screen."
+msgid "Hang up first to use its screen, or say what to do instead."
 msgstr ""
 
 #: src/pages/CallView.tsx
-msgid "Hang up, then enter the code on screen."
+msgid "Hang up first, then answer on screen."
+msgstr ""
+
+#: src/pages/CallView.tsx
+msgid "Hang up first, then enter the code on screen."
 msgstr ""
 
 #: src/components/ai/CoordinationLine.tsx
@@ -5192,8 +5214,9 @@ msgstr ""
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
-msgstr ""
+msgstr "Em andamento"
 
 #: src/pages/ChannelPairingSettings.tsx
 msgid "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
@@ -5592,8 +5615,9 @@ msgid "Late usage arrived after acceptance."
 msgstr "Uso tardio chegou após a aceitação."
 
 #: src/components/DesktopUpdates.tsx
+#: src/pages/Onboarding.tsx
 msgid "Later"
-msgstr ""
+msgstr "Mais tarde"
 
 #: src/pages/LearningInbox.tsx
 msgid "Later edits overlap this change. Review both versions in History."
@@ -5712,6 +5736,10 @@ msgstr ""
 msgid "Linked items"
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr ""
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -5813,10 +5841,16 @@ msgstr ""
 #: src/components/SoftwareUpdateSection.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/CustomizeControls.tsx
+#: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/IntegrationSetup.tsx
+#: src/pages/LearningCurator.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
@@ -6155,6 +6189,7 @@ msgstr "Mensagem enviada para {name}"
 msgid "Messaging"
 msgstr ""
 
+#: src/lib/microphone-message.ts
 #: src/pages/CallView.tsx
 msgid "Microphone failed"
 msgstr "Falha no microfone"
@@ -6445,6 +6480,7 @@ msgid "Needs takeover"
 msgstr "Requer assumir o controle"
 
 #: src/components/ai/CoordinationLine.tsx
+#: src/pages/CallView.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Needs you"
@@ -6639,6 +6675,10 @@ msgstr "Ainda não há servidores MCP."
 msgid "No messages with {peerBotName} yet."
 msgstr "Ainda sem mensagens com {peerBotName}."
 
+#: src/lib/microphone-message.ts
+msgid "No microphone was found. Connect one, then try again."
+msgstr ""
+
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "No model catalog is available."
 msgstr "Nenhum catálogo de modelos está disponível."
@@ -6720,6 +6760,7 @@ msgid "No usage"
 msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
+#: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
 msgid "None"
 msgstr "Nenhum"
@@ -7231,6 +7272,10 @@ msgstr ""
 msgid "Park"
 msgstr "Suspender"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "Suspenso"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr ""
@@ -7636,6 +7681,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "Pronto"
 
@@ -8179,8 +8225,10 @@ msgstr "Retomar mensagens do grupo"
 msgid "Resume team messages"
 msgstr "Retomar mensagens da equipe"
 
+#: src/components/ApprovalRulesSettings.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/OllamaSettings.tsx
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/board/Board.tsx
@@ -8197,14 +8245,20 @@ msgstr "Retomar mensagens da equipe"
 #: src/pages/LearningTimeline.tsx
 #: src/pages/memory/MemoryPage.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
+#: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Retry"
@@ -9241,6 +9295,10 @@ msgstr "Fale esta resposta"
 msgid "Speaking…"
 msgstr "Falando…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr ""
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "Divida esta importação em no máximo três seções."
@@ -9734,7 +9792,16 @@ msgstr "A última atualização foi interrompida."
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
 
+#: src/lib/microphone-message.ts
+msgid "The microphone is blocked. Allow it for this page, then try again."
+msgstr ""
+
+#: src/lib/microphone-message.ts
+msgid "The microphone only works when the server is opened over https."
+msgstr ""
+
 #: src/lib/sign-in-message.ts
+#: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
 msgstr "A senha precisa ter de 8 a 128 caracteres."
 
@@ -10296,6 +10363,7 @@ msgstr ""
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "Tentar novamente"
 
@@ -10628,6 +10696,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "Use este modelo"
 
+#: src/pages/VoiceSettingsOverlay.tsx
+msgid "Use this voice"
+msgstr ""
+
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Use whole KiB."
@@ -10709,6 +10781,7 @@ msgid "Voice"
 msgstr "Voz"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Voice failed"
 msgstr "Falha na voz"
 

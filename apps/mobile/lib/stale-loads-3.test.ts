@@ -31,7 +31,16 @@ vi.mock("./native", () => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   StyleSheet: { create: (styles: unknown) => styles },
-  Switch: () => null,
+  Switch: (props: {
+    accessibilityLabel?: string;
+    value: boolean;
+    onValueChange: (value: boolean) => void;
+  }) =>
+    createElement("button", {
+      type: "button",
+      "aria-label": props.accessibilityLabel,
+      onClick: () => props.onValueChange(!props.value),
+    }),
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children, accessibilityRole }: { children: ReactNode; accessibilityRole?: string }) =>
     createElement("span", { role: accessibilityRole }, children),
@@ -106,6 +115,9 @@ const runtime = {
   experimental: true,
   onExperimental: vi.fn(),
 } as const;
+
+/** What the server answers about a sign-in that it no longer knows. */
+const expired = () => Object.assign(new Error("Sign-in expired."), { code: "NOT_FOUND" });
 
 async function startConnect() {
   rpc.mockResolvedValue({ models: [], signedIn: false });
@@ -183,9 +195,23 @@ it("accepts a slow sign-in check while the next one is still in flight", async (
   await tick(2_000);
   rpc.mockResolvedValue({ models: [], signedIn: true });
   await act(async () => first.resolve({ status: "ready" }));
-  await act(async () => second.reject(new Error("offline")));
+  await act(async () => second.reject(expired()));
   expect(node.textContent).toContain("Signed in");
   expect(node.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("keeps the sign-in when a status check is lost, and ends it when the server refuses", async () => {
+  const login = await startConnect();
+  await act(async () => login.resolve({ loginId: "current" }));
+  rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await tick(1_000);
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(rpc).not.toHaveBeenCalledWith("runtimes/cancelConnect", { loginId: "current" });
+  rpc.mockRejectedValueOnce(expired());
+  await tick(1_000);
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
+    "Sign-in expired. Connect Codex again.",
+  );
 });
 
 it("does not expire a sign-in when an older status check fails after a newer one", async () => {
@@ -198,7 +224,7 @@ it("does not expire a sign-in when an older status check fails after a newer one
     ["runtimes/connectStatus", { loginId: "current" }],
     ["runtimes/connectStatus", { loginId: "current" }],
   ]);
-  await act(async () => first.reject(new Error("offline")));
+  await act(async () => first.reject(expired()));
   expect(node.querySelector('[role="alert"]')).toBeNull();
   expect(rpc).not.toHaveBeenCalledWith("runtimes/cancelConnect", { loginId: "current" });
 });
@@ -310,4 +336,34 @@ it("shows a requested learning check soon, in words and without internal ids", a
   expect(node.textContent).toContain("Completed");
   expect(node.textContent).toContain(new Date(done.startedAt).toLocaleString("en"));
   expect(node.textContent).not.toContain("internal-skill-id");
+});
+
+it("saves the consolidation choice while no model is connected", async () => {
+  rpc.mockImplementation(async (path: string) =>
+    path === "learning/curator" ? { reports: [] } : {},
+  );
+  const destination = {
+    runtimeKind: "pi" as const,
+    provider: null,
+    modelId: null,
+    effort: "medium",
+    credentialId: null,
+    revision: 0,
+  };
+  await act(async () =>
+    root.render(
+      createElement(LearningCurator, {
+        settings: SpaceLearningConfigSchema.parse({ destination }),
+        busy: false,
+        change: async (action: () => Promise<unknown>) => void (await action()),
+      }),
+    ),
+  );
+  await press("Curator");
+  const choice = node.querySelector<HTMLElement>('[aria-label="Propose consolidation"]');
+  await act(async () => choice!.click());
+  expect(rpc).toHaveBeenCalledWith(
+    "learning/configure",
+    expect.objectContaining({ enabled: false, consolidationEnabled: true, reviewerPin: null }),
+  );
 });

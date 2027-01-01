@@ -4,6 +4,8 @@ import type { DispatchReceipt, PairingPayload } from "@ardurbot/contracts";
 import { DispatchInputSchema, DispatchReceiptSchema } from "@ardurbot/contracts";
 import type { Command } from "./args.js";
 import { CLI_VERSION, parseArgs, USAGE } from "./args.js";
+import type { Bot } from "./bots.js";
+import { listBots, pickBot } from "./bots.js";
 import { createClient, nonce, pairDevice } from "./client.js";
 import type { PairedHome } from "./config.js";
 import { loadHome, saveHome } from "./config.js";
@@ -13,7 +15,6 @@ import type { Transcript } from "./transcript.js";
 import { prepareTranscript } from "./transcript.js";
 import { CliError } from "./transport.js";
 export type DeviceClient = Pick<ReturnType<typeof createClient>, "request">;
-type Bot = { id: string; name: string };
 type Summary = { taskId: string; state: string; messageId?: string | null };
 export interface CommandDependencies {
   load: () => Promise<PairedHome>;
@@ -39,15 +40,6 @@ async function readBrief(filePath: string) {
   } finally {
     await file.close();
   }
-}
-async function listBots(client: DeviceClient): Promise<Bot[]> {
-  const result = await client.request<Bot[]>("rpc", { procedure: "bots/list", input: {} });
-  if (
-    !Array.isArray(result) ||
-    result.some((bot) => !bot || typeof bot.id !== "string" || typeof bot.name !== "string")
-  )
-    throw new CliError("Home returned an incomplete bot list.");
-  return result.map(({ id, name }) => ({ id, name }));
 }
 async function waitForReply(
   client: DeviceClient,
@@ -269,19 +261,7 @@ async function runBotTest(command: Extract<Command, { kind: "test" }>, deps: Com
       request: <T>(operation: string, body?: unknown) =>
         bounded(() => rawClient.request<T>(operation, body)),
     };
-    const bots = await listBots(client);
-    const exact = bots.find((bot) => bot.id === command.bot);
-    const matches = exact ? [exact] : bots.filter((bot) => bot.name === command.bot);
-    if (matches.length !== 1) {
-      const candidates = (matches.length ? matches : bots)
-        .map((bot) => `${bot.id}\t${bot.name}`)
-        .join("\n");
-      throw new CliError(
-        `Choose a bot id from ardur bots.${candidates ? `\n${candidates}` : ""}`,
-        3,
-      );
-    }
-    result.bot = matches[0]!;
+    result.bot = pickBot(await listBots(client), command.bot);
     if (transcript) await transcript.write({ ...result, prompt: command.prompt });
     const receipt = DispatchReceiptSchema.parse(
       await client.request(

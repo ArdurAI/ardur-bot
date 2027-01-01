@@ -188,7 +188,7 @@ supervisor at startup naming the variable, rather than surfacing later as a fail
 
 On Windows, if an older clone with `core.autocrlf=true` leaves the computer pane hung on boot (`bash\r` in sandbox logs): from a clean worktree, set `git config core.autocrlf false`, run `git add --renormalize . && git checkout -- .`, then rebuild with `pnpm sandbox:build`.
 
-Compose runs Postgres, the sandbox supervisor (Docker socket), API, worker, and a Vite preview of the web app. Bot computers are sibling containers on separate per-bot networks; only the supervisor and screen proxy join each one. A local `pnpm build:computers` build provides `ardurbot/computer:local`; otherwise the supervisor pulls `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease app or the matching version tag for a release app on first use. The API process does not get an unrestricted Docker socket; the supervisor owns the lifecycle.
+Compose runs Postgres, the sandbox supervisor (Docker socket), API, worker, and a Vite preview of the web app. Bot computers are sibling containers on separate per-bot networks; only the supervisor and screen proxy join each one. A local `pnpm build:computers` build provides `ardurbot/computer:local`; otherwise the supervisor pulls `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease version or the matching version tag for a stable version on first use. The API process does not get an unrestricted Docker socket; the supervisor owns the lifecycle.
 
 Postgres stays on the Compose network only (not published on the host), matching the images
 compose. Credentials come from `.env` (`POSTGRES_PASSWORD` is required). Prefer a URI-safe value
@@ -306,7 +306,8 @@ No Ardur environment variables or hand-entered model list are required.
 
 Source deployments default to `http://127.0.0.1:11434`. Packaged **This computer** deployments
 use `http://host.docker.internal:11434`, because the API and worker run in containers. The
-published Compose file sets the generic deployment kind and adds
+published Compose file sets the generic deployment kind. That file and the source file
+`infra/compose/docker-compose.yml` add
 `extra_hosts: ["host.docker.internal:host-gateway"]` to both services. Docker Desktop resolves
 that host name on macOS and Windows; Docker Engine uses the gateway mapping on Linux. On Linux,
 Ollama must listen on an interface reachable from the container gateway, with access restricted
@@ -428,7 +429,11 @@ computer starts depends on how Ardur was installed:
 - **A server** (published images, production Compose, or a source checkout) keeps Docker as the
   default, because a shared server is not your own computer. An Electron app connected to it
   asks the owner once whether to keep Docker or run bots on the host, with a warning against the
-  host on shared or public servers.
+  host on shared or public servers. The services of a Compose stack run in containers and reach your
+  computer only through the connected app, which the published images support. The production and
+  source Compose files do not: there the app does not ask, and bots always use the server's engine.
+  Claude Code, Codex, Antigravity and Hermes need your computer, so they are not available there.
+  Tool programs on the connected computer still work.
 
 The Board runs the [Beads](https://github.com/gastownhall/beads) program (`bd`), and where it runs
 depends on the server. With the published images it runs on the owner's own computer, through the
@@ -592,12 +597,15 @@ container logs, default no-new-privileges, and the kernel NAT path instead of Do
 2. Clone the repository on the VM and create a root `.env` with production-only values. At minimum set
    `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`,
    `OPENROUTER_API_KEY`, the API key for your selected sandbox provider,
-   `ARDURBOT_HOST`, and the three public origins. Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
+   `ARDURBOT_HOST`, the three public origins, and `SMTP_URL` and `EMAIL_FROM` for
+   [email](#verification-and-password-recovery-email). Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
    the supported Linux default, `/srv/ardurbot`. Use URL-safe random values for database credentials.
    If you enable the `updater` profile, also set a dedicated `ARDURBOT_UPDATER_TOKEN` (at least 32
    characters) that differs from `BETTER_AUTH_SECRET`, `SANDBOX_SUPERVISOR_TOKEN`, and
    `SCREEN_PROXY_SECRET`.
-3. Keep registration allowlisted while the service is private:
+3. Keep registration allowlisted while the service is private. With this list everyone confirms their
+   address by email before the first sign-in, you too, so without the two email values nobody can
+   register:
 
 ```env
 NODE_ENV=production
@@ -609,8 +617,12 @@ WEB_ORIGIN=https://app.example.com
 API_URL=https://app.example.com
 SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=owner@example.com,reviewer@example.com
-# e2b, daytona, or box
+SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
+EMAIL_FROM=Ardur <no-reply@example.com>
+# e2b, daytona, or box, and its key. Without the key nobody can create a bot. The other two names
+# are DAYTONA_API_KEY and BOX_API_KEY.
 SANDBOX_PROVIDER=e2b
+E2B_API_KEY=replace-with-the-key
 AGENT_RUNTIME=pi
 WAKEUP_DRIVER=graphile
 DATA_DIR=/data
@@ -627,14 +639,14 @@ ARDURBOT_IMAGE_TAG=local
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   build --build-arg GIT_SHA=$(git rev-parse HEAD)
-docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --pull never
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d --wait
 curl --fail https://app.example.com/health
 ```
 
 **Build, do not pull, for a first deployment.** `ARDURBOT_IMAGE_TAG` ships as `local`, a tag no
 registry serves, so the commands above build `api`, `worker`, and `web` from the checkout you just
-cloned. The opt-in command under [Updater sidecar](#updater-sidecar) builds `updater` when needed.
+cloned. The first start downloads only Postgres and Caddy. The opt-in command under
+[Updater sidecar](#updater-sidecar) builds `updater` when needed.
 
 Passing `GIT_SHA` is what makes `GET /health` report a `"revision"`; a locally built image has no
 other way to know its commit. Prebuilt images from the registry bake it in at publish time, so when
@@ -751,6 +763,72 @@ For the production deployment, run the commands in the repository root with `nam
 
 ## Upgrade
 
+Update when no bot is busy: work that is running is interrupted. Make a [backup](#backup) first,
+because the new version changes the database at its first start. Keep the `ENCRYPTION_KEY` in `.env`:
+with another one, saved keys and sign-ins have to be entered again.
+
+Bots can get a new computer with the update. Their files stay. Programs that a bot installed outside
+its home folder are gone.
+
+An older version does not work with a database that a newer one has changed. To go back,
+[remove the installation](#remove-an-installation) and [restore](#restore) the backup with the version
+that was running before. What happened after the backup is lost. If you run from a checkout, note that
+version before the update: `git rev-parse HEAD` prints it.
+
+Images of the old version stay on the disk until you remove them with `docker image rm`.
+
+### Upgrade published images
+
+Run this in the folder with `.env`:
+
+1. Set `ARDURBOT_IMAGE_TAG` in `.env` to the tag of the new release with its `v`, for example `v1.2.3`,
+   and leave `ARDURBOT_COMPUTER_IMAGE_REF` empty. With `edge`, leave the tag as it is. If you set
+   `ARDURBOT_COMPUTER_IMAGE`, for example to a mirror, change it to the new version too.
+2. Run the install script again:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/ardurai/ardur-bot/main/infra/compose/install-images.sh &&
+bash install-images.sh
+```
+
+The script keeps your `.env`. It downloads the new `docker-compose.images.yml`, so changes you made in
+that file are lost. Then it pulls the images and starts the new version in place of the old one. The
+bots' computers get their new image at the next message, which can take some minutes. The backup has
+the old `.env` and the old `docker-compose.images.yml`: use both to go back.
+
+### Upgrade Docker Compose on a single machine
+
+Get the new version first, because its backup script also works where an older one did not:
+
+```bash
+git pull &&
+./scripts/backup.sh &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
+```
+
+If you checked out a release tag, use `git fetch --tags && git checkout <new tag>` in place of
+`git pull`.
+
+To go back, run this in the checkout. **It deletes everything that came after the backup.** It also
+removes the bots' computers of other Ardur installations on this machine; they get new ones with their
+files on the next message.
+
+```bash
+test -s backups/<stamp>/ardurbot.sql &&
+git checkout <old version> &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml build &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop &&
+docker ps -aq --filter label=ardurbot.managed=true | xargs -r docker rm -f &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml down -v &&
+sudo rm -rf data &&
+./scripts/restore.sh backups/<stamp>
+```
+
+If the last line stops with a database error, run that line again: an old version can start to restore
+before the new database is ready. Before the next update, go back to your branch with `git checkout`.
+
+### Upgrade a public single-VM deployment
+
 A Compose deployment on a published release tag upgrades by moving that tag:
 
 ```bash
@@ -770,8 +848,9 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env -f infra/compose/do
 
 `up --wait` does not report success until the new API is healthy and the worker and web containers
 are running. The API's start command runs `prisma migrate deploy` before it serves, so migration
-failure keeps health red. A failed CLI recreate does not auto-roll back; recover with the previous
-`ARDURBOT_IMAGE_TAG` (or rebuild `local`) and `up -d --wait --pull never`.
+failure keeps health red. A failed CLI recreate does not auto-roll back. If it failed before the
+database was changed, recover with the previous `ARDURBOT_IMAGE_TAG` (or rebuild `local`) and
+`up -d --wait --pull never`; otherwise go back as described [above](#upgrade).
 
 The updater sidecar has its own image and tag so an update never recreates the process performing
 it. Move it deliberately by setting `ARDURBOT_UPDATER_IMAGE_TAG` to the full `sha-<commit>` tag, then
@@ -831,17 +910,18 @@ also pull the same app tags once `ARDURBOT_IMAGE_TAG` is set to a published valu
 The installer and desktop launcher render `docker compose config` to resolve the selected computer
 image from the app version and stack settings before startup. For a direct `docker compose`
 invocation, set `ARDURBOT_COMPUTER_IMAGE_REF` to the image selected for the
-running app: `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease, or the exact version
-tag (for example, `ghcr.io/ardurai/ardur-bot/computer:1.2.3`) for a release. If you set
+running app: the exact version tag for a published release (for example,
+`ghcr.io/ardurai/ardur-bot/computer:1.2.3`), or `ghcr.io/ardurai/ardur-bot/computer:dev` for
+`edge` while the app has a prerelease version. If you set
 `ARDURBOT_COMPUTER_IMAGE` to an explicit image reference, Compose uses that instead; the optional
 legacy `ARDURBOT_COMPUTER_IMAGE_TAG` appends a tag to an untagged image name.
 
 The organization owner must set the `computer` GHCR package visibility to **public** after its first
 publish so Docker can pull it anonymously. The workflow cannot make that org setting. The Docker
 supervisor prefers `ARDURBOT_COMPUTER_IMAGE` when set, then a locally built
-`ardurbot/computer:local`, then `ghcr.io/ardurai/ardur-bot/computer:<app version>` for a release
-or `:dev` for a prerelease. Set `ARDURBOT_COMPUTER_CHANNEL=dev|release` to select the channel
-explicitly. On a missing image, the first bot waits for one shared pull and shows download progress.
+`ardurbot/computer:local`, then `ghcr.io/ardurai/ardur-bot/computer:<app version>` for a release,
+also a prerelease if `ARDURBOT_IMAGE_TAG` is its tag, or `:dev` for other prerelease builds. Set
+`ARDURBOT_COMPUTER_CHANNEL=dev|release` to select the channel explicitly. On a missing image, the first bot waits for one shared pull and shows download progress.
 You can pre-pull the resolved name into Docker or Podman. Developer computers use the same tag
 with `-developer`, and Kubernetes pods and added engines resolve names the same way; see
 [compute profiles](/docs/compute-profiles/#decisions-and-boundaries).

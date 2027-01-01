@@ -19,7 +19,7 @@ import {
   parseModelMaxTokens,
 } from "@ardurbot/contracts";
 import type { ModelConnectionChoice } from "@ardurbot/core";
-import { createModelProbe, initialModelProbeState } from "@ardurbot/core";
+import { createModelProbe, initialModelProbeState, saveModelOAuth } from "@ardurbot/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -114,6 +114,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const [oauth, setOauth] = useState<ModelOAuthBegin | null>(null);
   const [pasteCode, setPasteCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "default" | null>(null);
   const [oauthPending, setOauthPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -192,6 +193,19 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
     }
   }, []);
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain(preferred: ModelSelection) {
+    const request = load(preferred);
+    const revision = loadRevision.current;
+    try {
+      await request;
+    } catch (err) {
+      // Somebody may have left the page or chosen another provider meanwhile.
+      if (revision === loadRevision.current)
+        setError(errorMessage(err, t("Could not load model settings")));
+    }
+  }
+
   useFocusEffect(
     useCallback(() => {
       const request = load({ provider: requestedProvider });
@@ -209,7 +223,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         modelProbe.invalidate();
         cancelOAuth();
       };
-    }, [cancelOAuth, load, requestedProvider]),
+    }, [attempt, cancelOAuth, load, requestedProvider]),
   );
 
   const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
@@ -225,6 +239,15 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t("Deployment default"),
+          provider:
+            currentEntry?.providerName ?? me.defaultProvider ?? t("Configured by deployment"),
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -328,7 +351,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         modelId: activeModelId,
         credentialId: credential.id,
       });
-      await load({ provider, modelId: activeModelId });
+      await readAgain({ provider, modelId: activeModelId });
       setNotice(
         isOpenAiCompatible
           ? t("Model updated.")
@@ -411,7 +434,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
             },
       );
       setApiKey("");
-      await load({ provider, modelId });
+      await readAgain({ provider, modelId });
       setNotice(
         isOpenAiCompatible
           ? t("Saved.")
@@ -427,11 +450,12 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const { signal } = controller;
+    await saveModelOAuth(() => rpc("models/finishOAuth", { loginId }, { signal }), { signal });
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
-    await load({ provider, modelId });
+    await readAgain({ provider, modelId });
     if (controller.signal.aborted) return;
     setNotice(t("Connected and using {label}.", { label: selected?.label ?? t("this model") }));
   }
@@ -527,18 +551,26 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.activeCard}>
           <Text style={styles.eyebrow}>{t("Active model")}</Text>
-          <Text style={styles.activeModel}>
-            {currentEntry?.label ?? me?.defaultModel ?? t("Deployment default")}
-          </Text>
-          <Text style={styles.secondary}>
-            {currentEntry?.providerName ?? me?.defaultProvider ?? t("Configured by deployment")}
-          </Text>
+          <Text style={styles.activeModel}>{active?.model ?? (me ? t("Not connected") : "—")}</Text>
+          {active ? <Text style={styles.secondary}>{active.provider}</Text> : null}
         </View>
 
         <NativeRuntimeSettings />
         <RuntimeReliability />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && !me ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoading(true);
+              setAttempt((count) => count + 1);
+            }}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel}>{t("Retry")}</Text>
+          </Pressable>
+        ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         <CatalogModelPicker
@@ -851,7 +883,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                       <Text style={styles.secondary}>
                         {t("Finish signing in in your browser:")}
                       </Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.secondary}>
@@ -884,7 +919,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                   ) : (
                     <>
                       <Text style={styles.secondary}>{t("Enter this code in your browser:")}</Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.code}>{oauth.userCode}</Text>
@@ -1026,6 +1064,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
 function createModelsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+    retryLabel: { color: native.label, fontSize: 15, fontWeight: "600" },
     screen: {
       flex: 1,
       backgroundColor: native.page,

@@ -1,4 +1,5 @@
 import type { ComposerActionId } from "@ardurbot/core";
+import { newClientNonce } from "@ardurbot/core";
 import { t } from "@lingui/core/macro";
 import { rpc } from "../../lib/rpc";
 
@@ -22,7 +23,12 @@ export async function runComposerAction(
       case "new":
         if (context.botId) {
           await rpc.threads.restart({ botId: context.botId });
-          await context.onRefresh(context.botId);
+          try {
+            await context.onRefresh(context.botId);
+          } catch {
+            // The new chat exists. Starting another one would not help.
+            context.onError(t`Could not load this chat.`);
+          }
         }
         return true;
       case "stop":
@@ -33,7 +39,7 @@ export async function runComposerAction(
           await rpc.memory.remember({
             botId: context.botId,
             text: argument,
-            nonce: crypto.randomUUID(),
+            nonce: newClientNonce(),
           });
         return true;
       case "routine":

@@ -138,6 +138,16 @@ type Session = {
   expiresTimer?: ReturnType<typeof setTimeout>;
 };
 
+type FinishedLogin = {
+  userId: string;
+  spaceId: string;
+  value: unknown;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+/** How long the answer of a finished sign-in is kept for an app that did not receive it. */
+const FINISHED_LOGIN_MS = 5 * 60_000;
+
 function isOAuthCredential(value: Credential): value is OAuthCredential {
   return value.type === "oauth";
 }
@@ -334,6 +344,7 @@ export class PiOAuthLogins {
   private readonly pending = new Map<string, Session>();
   private readonly activeByScope = new Map<string, Session>();
   private readonly replacementTails = new Map<string, Promise<void>>();
+  private readonly finished = new Map<string, FinishedLogin>();
 
   constructor(private readonly loginFn: LoginFn = defaultLogin) {}
 
@@ -537,6 +548,11 @@ export class PiOAuthLogins {
     actor: { userId: string; spaceId: string },
     persist: (result: PiOAuthConnected) => Promise<T>,
   ): Promise<PiOAuthFinish<T>> {
+    // The app asks again when the answer was lost. The account is saved already.
+    const finished = this.finished.get(loginId);
+    if (finished && finished.userId === actor.userId && finished.spaceId === actor.spaceId) {
+      return { status: "connected", value: finished.value as T };
+    }
     const session = this.pending.get(loginId);
     if (!session || session.userId !== actor.userId || session.spaceId !== actor.spaceId) {
       return { status: "error", error: "Sign-in session not found. Start sign-in again." };
@@ -554,6 +570,7 @@ export class PiOAuthLogins {
       const value = await persist({ ...result, signal: new AbortController().signal });
       session.state = "consumed";
       this.removeSession(session);
+      this.remember(loginId, actor, value);
       session.abort.abort();
       return { status: "connected", value };
     } catch (error) {
@@ -626,6 +643,12 @@ export class PiOAuthLogins {
     }
   }
 
+  private remember(loginId: string, actor: { userId: string; spaceId: string }, value: unknown) {
+    const timer = setTimeout(() => this.finished.delete(loginId), FINISHED_LOGIN_MS);
+    timer.unref?.();
+    this.finished.set(loginId, { userId: actor.userId, spaceId: actor.spaceId, value, timer });
+  }
+
   private removeSession(session: Session): void {
     if (session.expiresTimer) clearTimeout(session.expiresTimer);
     session.expiresTimer = undefined;
@@ -637,8 +660,10 @@ export class PiOAuthLogins {
 
   abortAll(): void {
     for (const session of this.pending.values()) session.abort.abort();
+    for (const login of this.finished.values()) clearTimeout(login.timer);
     this.pending.clear();
     this.activeByScope.clear();
+    this.finished.clear();
   }
 }
 

@@ -95,6 +95,22 @@ it("keeps the disconnected status when a pre-disconnect poll finishes late", asy
   }
 });
 
+it("forgets a failed check once this computer can be checked again", async () => {
+  vi.useFakeTimers();
+  fake.status.mockRejectedValueOnce(new Error("offline"));
+  fake.status.mockResolvedValue({ configured: true, connected: true, health: null, roots: [] });
+  try {
+    const container = await render();
+    const alert = () => container.querySelector('[role="alert"]');
+    expect(alert()?.textContent).toBe("Could not check this computer.");
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(container.textContent).toContain("Host service: Connected");
+    expect(alert()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it.each([
   [false, "Not set up"],
   [true, "Not running — open the desktop app"],

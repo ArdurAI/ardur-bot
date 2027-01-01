@@ -76,8 +76,10 @@ vi.mock("react-native", () => ({
     data,
     renderItem,
     refreshControl,
+    ListEmptyComponent,
   }: {
     data: unknown[];
+    ListEmptyComponent: ReactNode;
     renderItem: (row: { item: unknown }) => ReactNode;
     refreshControl: ReactNode;
   }) =>
@@ -85,6 +87,7 @@ vi.mock("react-native", () => ({
       "div",
       null,
       refreshControl,
+      data.length ? null : ListEmptyComponent,
       data.map((item, i) => h("div", { key: i }, renderItem({ item }))),
     ),
 }));
@@ -177,6 +180,21 @@ it("removes the previous action as soon as the search query changes", async () =
     pathname: "/thread",
     params: { botId: "second", name: "Next hit" },
   });
+});
+
+it("says that the search failed instead of No results, and searches again on Retry", async () => {
+  const type = await openSearch();
+  api.rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await type("tea");
+  await act(async () => vi.advanceTimersByTimeAsync(200));
+  expect(node.textContent).toContain("Could not search");
+  expect(node.textContent).not.toContain("No results");
+  const retry = [...node.querySelectorAll("button")].find((b) => b.textContent === "Retry");
+  api.rpc.mockResolvedValueOnce({ hits: [] });
+  await act(async () => retry!.click());
+  await act(async () => vi.advanceTimersByTimeAsync(200));
+  expect(node.textContent).toContain("No results");
+  expect(node.textContent).not.toContain("Could not search");
 });
 
 it("discards a search that resolves while the inbox is blurred", async () => {

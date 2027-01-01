@@ -55,6 +55,36 @@ it("opens the goal form with the owner controls and a bounded default", async ()
   await act(async () => root.unmount());
 });
 
+it("says that it takes ten conditions, and sends nothing", async () => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const onStart = vi.fn().mockResolvedValue(undefined);
+  await act(async () => root.render(<StartGoalForm groupId="group" onStart={onStart} />));
+  await typeObjective(element, "Make tea");
+  const start = [...element.querySelectorAll("button")].find(
+    (button) => button.textContent === "Start goal",
+  )!;
+  const type = async (lines: number) => {
+    const field = element.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        field,
+        "The cup is warm\n\n".repeat(lines),
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => start.click());
+  };
+  await type(11);
+  expect(onStart).not.toHaveBeenCalled();
+  expect(element.querySelector('[role="alert"]')?.textContent).toBe("List at most 10 conditions.");
+  await type(10);
+  expect(onStart.mock.calls[0]![0].doneWhen).toHaveLength(10);
+  expect(element.querySelector('[role="alert"]')).toBeNull();
+  await act(async () => root.unmount());
+});
+
 async function typeObjective(element: HTMLElement, value: string) {
   const objective = element.querySelector<HTMLInputElement>("input:not([type])")!;
   await act(async () => {
@@ -84,6 +114,13 @@ it.each([
     "active-goal",
     new ORPCError("CONFLICT", { data: { reason: "active-goal" } }),
     "This group already has a goal. Stop it, or accept its result when it is done.",
+  ],
+  [
+    "too long",
+    new ORPCError("BAD_REQUEST", {
+      data: { issues: [{ code: "too_big", origin: "string", maximum: 4000 }] },
+    }),
+    "A text is too long. The limit is 4000 characters.",
   ],
   [
     "generic",

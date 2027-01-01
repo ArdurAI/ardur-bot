@@ -50,7 +50,6 @@ import {
   clearInactiveUserComputerControl,
   computerSupportsUpdate,
   computerUpdateView,
-  createVoiceProvider,
   defaultCatalogModelId,
   deletePushToken,
   deliverPendingGoalBoardUpdates,
@@ -167,6 +166,7 @@ import {
   isDesktopComposeStack,
   isOneShotRoutineCrons,
   nextCronDateAcrossStrict,
+  reachesHostComputer,
   sandboxKindForBot,
 } from "@ardurbot/core";
 import { decodeHistoricalHermesRuntimeConfig } from "@ardurbot/core/runtime-config";
@@ -279,6 +279,8 @@ import { createComparisons } from "./comparisons.js";
 import { refuseIfEngineMissing, releaseMaintenanceControl } from "./computer-maintenance.js";
 import {
   computerEngineInfo,
+  HOST_UNSUPPORTED_MESSAGE,
+  hostSupported,
   listComputerConnections,
   newBotComputerOptions,
   newBotHostAvailable,
@@ -330,7 +332,7 @@ import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import { guidedSetupStatus } from "./guided-setup.js";
 import { hermesAvailabilityConnectionSupported } from "./hermes-availability.js";
 import type { HostBridge } from "./host-bridge.js";
-import { sourceHostStatus } from "./host-status.js";
+import { sourceHostIntegrations, sourceHostStatus } from "./host-status.js";
 import { createIdeChanges } from "./ide-changes.js";
 import { createIdeFiles } from "./ide-files.js";
 import { searchIntegrationCatalog } from "./integration-catalog.js";
@@ -413,14 +415,12 @@ import {
 import { deleteUploadedFile, listUploadedFiles } from "./uploaded-files.js";
 import {
   disconnectVoiceCredential,
+  listConnectedVoices,
   listVoiceCatalog,
-  loadDefaultVoiceCredential,
-  loadVoiceCredential,
   persistVoiceCredential,
   prepareVoice,
   toVoiceCredential,
   toVoiceStatus,
-  voiceContext,
 } from "./voice.js";
 import { createWorkspaceFiles } from "./workspace-files.js";
 import { createWorkspaceGit } from "./workspace-git.js";
@@ -824,10 +824,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         hostMcp: deps.hostBridge,
       },
       async (actor) =>
-        (
-          (await sourceHostStatus(deps.prisma, actor.userId, deps.env.sandboxProvider)) ??
-          (await deps.hostBridge?.status(actor.userId))
-        )?.health?.integrations ?? [],
+        (await sourceHostIntegrations(deps.prisma, actor.userId, deps.env.sandboxProvider)) ??
+        (await deps.hostBridge?.status(actor.userId))?.health?.integrations ??
+        [],
     );
   const groupRepos = createGroupRepos(deps.prisma);
   const taughtSkills = createTaughtSkillsService({
@@ -1289,6 +1288,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               "This Mac mode is only available when SANDBOX_PROVIDER=docker on a personal local app.",
           });
         }
+        if (input.computerHost === "this-mac" && !reachesHostComputer())
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         await deps.prisma.deploymentSettings.upsert({
           where: { id: "default" },
           create: {
@@ -1356,6 +1357,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         registeredRuntimeCapabilityReport(input.runtimeKind),
       ),
       availability: authed.runtimes.availability.handler(async ({ context, input }) => {
+        // These runtimes work on the owner's computer, never in the container of this service.
+        if (input.runtimeKind !== "pi" && !hostSupported(deps.env.sandboxProvider))
+          return {
+            runtimeKind: input.runtimeKind,
+            available: false,
+            models: [],
+            reason: context.actor.isDeploymentOwner
+              ? HOST_UNSUPPORTED_MESSAGE
+              : NATIVE_HOST_OWNER_MESSAGE,
+          };
         if (input.runtimeKind === "hermes") {
           const bot = input.botId ? await repos.getBot(context.actor, input.botId) : null;
           const host = await deps.hostBridge?.status(context.actor.userId);
@@ -1509,6 +1520,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       connectCodex: authed.runtimes.connectCodex.handler(async ({ context }) => {
         if (!(await nativeHostOwner(deps.prisma, context.actor.userId)))
           throw new ORPCError("FORBIDDEN", { message: NATIVE_HOST_OWNER_MESSAGE });
+        if (!hostSupported(deps.env.sandboxProvider))
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         return nativeConnections.begin(context.actor.userId);
       }),
       installHermes: authed.runtimes.installHermes.handler(async ({ context }) => {
@@ -1516,6 +1529,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw new ORPCError("FORBIDDEN", { message: HERMES_INSTALL_BRIDGE });
         if (!(await nativeHostOwner(deps.prisma, context.actor.userId)))
           throw new ORPCError("FORBIDDEN", { message: NATIVE_HOST_OWNER_MESSAGE });
+        if (!hostSupported(deps.env.sandboxProvider))
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         const current = await nativeRuntimeAvailability("hermes");
         if (current.reason === HERMES_HOST_UNAVAILABLE)
           throw new ORPCError("BAD_REQUEST", { message: HERMES_HOST_UNAVAILABLE });
@@ -6975,20 +6990,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         );
         return toVoiceStatus(cred);
       }),
-      voices: authed.voice.voices.handler(async ({ context, input }) => {
-        const loaded = await loadDefaultVoiceCredential(deps, context.actor);
-        if (!loaded) return [];
-        const providerId = input.provider ?? loaded.cred.provider;
-        const row =
-          providerId === loaded.cred.provider
-            ? loaded
-            : await loadVoiceCredential(deps, context.actor, providerId);
-        if (!row) return [];
-        return createVoiceProvider(row.cred.provider).listVoices(
-          row.apiKey,
-          voiceContext(context.actor, context.signal),
-        );
-      }),
+      voices: authed.voice.voices.handler(async ({ context, input }) =>
+        listConnectedVoices(deps, context.actor, input.provider, context.signal),
+      ),
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, input),
       ),
@@ -7214,6 +7218,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     computerHost: computerHostFor(setup.settings?.computerHost, deps.env.sandboxProvider),
     canChooseHostComputer:
       actor.isDeploymentOwner && canChooseHostComputer(deps.env.sandboxProvider),
+    hostSupported: hostSupported(deps.env.sandboxProvider),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "organic" ? "organic" : "robot",
   };
@@ -7475,11 +7480,11 @@ async function deploymentDto(prisma: PrismaClient, sandboxProvider: string) {
 }
 
 /**
- * Only a Docker server asks its owner. The desktop app already runs work on the computer it is
- * installed on, so it never asks.
+ * Only a Docker server that can reach its owner's computer asks. The desktop app already runs
+ * work on the computer it is installed on, so it never asks.
  */
 function canChooseHostComputer(sandboxProvider: string) {
-  return sandboxProvider === "docker" && !isDesktopComposeStack();
+  return sandboxProvider === "docker" && !isDesktopComposeStack() && reachesHostComputer();
 }
 
 /** Where new computers start; null while a Docker server's owner has not chosen. */

@@ -154,6 +154,8 @@ export interface DesktopSetup {
 export interface DesktopSetupState {
   defaultLocalUrl: string;
   saved: DesktopSetup | null;
+  /** A connected app waits behind setup, so it can be left without choosing anything. */
+  canGoBack?: boolean;
   /** Present when a saved or newly selected server could not be reopened. */
   error?: string;
 }
@@ -221,6 +223,8 @@ export interface ArdurBotSetup {
   state: () => Promise<DesktopSetupState>;
   test: (url: string) => Promise<DesktopReachability>;
   save: (setup: DesktopSetup) => Promise<{ ok: boolean; error?: string }>;
+  /** Closes setup without saving and shows the connected app again. */
+  back: () => Promise<void>;
   quit: () => Promise<void>;
   /** Opens one of the Docker install pages in the system browser. */
   openLink: (link: DesktopSetupLink) => Promise<void>;

@@ -288,7 +288,7 @@ export default function Integrations() {
         if (row?.status === "connected") {
           if (controller.signal.aborted) return;
           void notifyAppConnected(item);
-          await refresh();
+          await readAgain();
           setToolsTick((tick) => tick + 1);
           return;
         }
@@ -310,8 +310,8 @@ export default function Integrations() {
     }
   }
 
-  /** The account is gone by now, so a list that cannot be read is not a failed removal. */
-  async function refreshAfterRemoval() {
+  /** Reads the list after a saved change. A failed read is not a failed change. */
+  async function readAgain() {
     await refresh().catch(() => setCatalogError(t("Could not load integrations")));
   }
 
@@ -321,7 +321,7 @@ export default function Integrations() {
     try {
       await rpc("connections/revoke", { connectionId: row.id });
       setConnections((current) => current.filter((entry) => entry.id !== row.id));
-      await refreshAfterRemoval();
+      await readAgain();
       setToolsTick((tick) => tick + 1);
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
@@ -373,7 +373,7 @@ export default function Integrations() {
         await rpc("connections/revoke", { connectionId: row.id });
         setConnections((current) => current.filter((entry) => entry.id !== row.id));
       }
-      await refreshAfterRemoval();
+      await readAgain();
       closeDetail();
     } catch (reason) {
       setCatalogError(errorMessage(reason, t("Could not revoke connection")));
@@ -424,7 +424,7 @@ export default function Integrations() {
       });
       setCredential("");
       setSourceKind(null);
-      await refresh();
+      await readAgain();
     } catch (reason) {
       setSourceError(errorMessage(reason, t("Could not add source")));
     } finally {
@@ -505,6 +505,13 @@ export default function Integrations() {
       </View>
     );
   }
+
+  const credentialLabel =
+    sourceKind === "treg"
+      ? t("Treg token")
+      : sourceKind === "executor"
+        ? t("Executor token")
+        : t("Bearer token");
 
   function renderDetail(item: ConnectionCatalogItem) {
     const accounts = accountsFor(item);
@@ -764,6 +771,7 @@ export default function Integrations() {
                         <TextInput
                           value={name}
                           onChangeText={setName}
+                          accessibilityLabel={t("Display name")}
                           placeholder={t("Display name")}
                           placeholderTextColor={native.tertiaryLabel}
                           style={styles.input}
@@ -774,6 +782,7 @@ export default function Integrations() {
                             onChangeText={setUrl}
                             autoCapitalize="none"
                             autoCorrect={false}
+                            accessibilityLabel={t("Server URL")}
                             placeholder={
                               sourceKind === "mcp"
                                 ? t("https://example.com/mcp")
@@ -805,13 +814,8 @@ export default function Integrations() {
                             secureTextEntry
                             autoCapitalize="none"
                             autoCorrect={false}
-                            placeholder={
-                              sourceKind === "treg"
-                                ? t("Treg token")
-                                : sourceKind === "executor"
-                                  ? t("Executor token")
-                                  : t("Bearer token")
-                            }
+                            accessibilityLabel={credentialLabel}
+                            placeholder={credentialLabel}
                             placeholderTextColor={native.tertiaryLabel}
                             style={styles.input}
                           />

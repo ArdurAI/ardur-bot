@@ -769,3 +769,28 @@ it("opens the credential control already focused when Reconnect needs a credenti
   await mount(undefined, { serverId: "reports", request: 1 });
   expect(document.querySelector('[aria-label="New access token"]')).not.toBeNull();
 });
+
+it("does not call a change failed when only reading the list back fails", async () => {
+  fake.list.mockResolvedValue([
+    {
+      id: "reports",
+      name: "Reports",
+      transport: "streamable_http",
+      oauthStatus: "none",
+      connectionState: "connected",
+      endpoint: "https://tools.example.test/mcp",
+      enabled: true,
+      catalogId: null,
+      hasSecret: false,
+      headerKeys: [] as string[],
+      lastError: null,
+    } as unknown as McpServer,
+  ]);
+  fake.update.mockResolvedValue({});
+  const container = await mount();
+  fake.list.mockRejectedValue(new Error("offline"));
+  await click("Disable");
+  expect(fake.update).toHaveBeenCalledExactlyOnceWith({ id: "reports", enabled: false });
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(container.textContent).not.toContain("Could not update MCP server.");
+});

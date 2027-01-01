@@ -273,6 +273,70 @@ describe("guided setup service handoff", () => {
     expect(loadFile).toHaveBeenCalledWith(path.join("/fixture", document));
   });
 
+  it("offers the way back from setup until a reset moved the shown data away", async () => {
+    const source = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+    const part = (from: string, to: string) => {
+      const start = source.indexOf(from);
+      const end = source.indexOf(to, start);
+      expect(start).toBeGreaterThan(0);
+      expect(end).toBeGreaterThan(start);
+      return source.slice(start, end);
+    };
+    const localMode = { resetData: vi.fn(async () => "/backup"), stop: vi.fn(async () => {}) };
+    const context = {
+      dialog: { showMessageBox: vi.fn(async () => ({ response: 1 })) },
+      localMode,
+      mainWindow: new WindowFake(),
+      setupWindow: null,
+      currentTargetUrl: "http://127.0.0.1:4000",
+      currentSetup: { mode: "new" },
+      pendingPreviousWindow: null,
+      appShowsResetData: false,
+      legacyCompose: false,
+      setupSaveInProgress: false,
+      quitting: false,
+      warmWindowTimer: undefined,
+      clearTimeout: vi.fn(),
+    };
+    vm.runInNewContext(
+      stripTypeScriptTypes(
+        [
+          part("async function confirmLocalReset(", "/**\n * A failed reset"),
+          part("function hasAppBehindSetup(", "async function showLocalSettings("),
+          part("function commitPendingAppSwitch(", "/**\n * Undo an open"),
+        ].join("\n"),
+      ),
+      context,
+    );
+    const main = context as typeof context & {
+      canLeaveSetup: () => boolean;
+      commitPendingAppSwitch: () => void;
+      confirmLocalReset: (parent: unknown) => Promise<boolean>;
+      restoreAppWindowAfterSetup: () => void;
+    };
+    expect(main.canLeaveSetup()).toBe(true);
+    // Closing setup keeps the services that the local app behind it uses.
+    main.restoreAppWindowAfterSetup();
+    expect(localMode.stop).not.toHaveBeenCalled();
+
+    expect(await main.confirmLocalReset({})).toBe(true);
+    expect(main.canLeaveSetup()).toBe(false);
+    main.commitPendingAppSwitch();
+    expect(main.canLeaveSetup()).toBe(true);
+
+    // An app on another server shows none of that data, and needs no local services.
+    main.currentSetup = { mode: "existing" };
+    expect(await main.confirmLocalReset({})).toBe(true);
+    expect(main.canLeaveSetup()).toBe(true);
+    // Closing the window during a save leaves the services to that save.
+    main.setupSaveInProgress = true;
+    main.restoreAppWindowAfterSetup();
+    expect(localMode.stop).not.toHaveBeenCalled();
+    main.setupSaveInProgress = false;
+    main.restoreAppWindowAfterSetup();
+    expect(localMode.stop).toHaveBeenCalledOnce();
+  });
+
   it("starts local services only after fresh pilot verification", () => {
     const source = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
     const start = source.indexOf('ipcMain.handle("desktop.setup.stack.start"');

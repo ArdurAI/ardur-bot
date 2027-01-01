@@ -85,6 +85,51 @@ it("lets a bot that stayed out of a group join later", async () => {
   });
 });
 
+it("does not call an answer failed when only reading the settings back fails", async () => {
+  rpc.messaging.channels.list.mockResolvedValue([
+    {
+      id: "one",
+      identityId: "i",
+      provider: "slack",
+      name: "Tea",
+      memberCount: 2,
+      status: "declined",
+    },
+  ]);
+  const { container } = await renderSettings(<MessagingSettingsOverlay onClose={vi.fn()} />);
+  const join = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Join",
+  )!;
+  rpc.messaging.channels.list.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => join.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Couldn't load messaging settings",
+  );
+});
+
+it("does not say that nothing is linked before the settings are loaded", async () => {
+  let refuse!: (error: Error) => void;
+  const answer = new Promise((_resolve, reject) => {
+    refuse = reject;
+  });
+  rpc.messaging.channels.list.mockReturnValueOnce(answer);
+  const { container } = await renderSettings(<MessagingSettingsOverlay onClose={vi.fn()} />);
+  expect(container.textContent).toContain("Loading…");
+  expect(container.textContent).not.toMatch(/No (chat|group|agent|team)/);
+  await act(async () => refuse(new TypeError("Failed to fetch")));
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Couldn't load messaging settings",
+  );
+  expect(container.textContent).not.toMatch(/No (chat|group|agent|team)/);
+  const retry = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Retry",
+  )!;
+  await act(async () => retry.click());
+  expect(container.textContent).toContain("No chat apps linked yet.");
+  expect(container.textContent).toContain("No group chats yet.");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("lets the hours of a group update be emptied and typed again", async () => {
   const onSave = vi.fn(async () => {});
   const { container } = await renderSettings(

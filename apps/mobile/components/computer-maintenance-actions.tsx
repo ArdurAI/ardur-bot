@@ -34,7 +34,8 @@ export function ComputerMaintenanceActions({
       if (action === "recover") await computerUpdates.start(botId, "recover");
       else if (action === "reset") await rpc("computer/reset", { botId });
       else await computerUpdates.start(botId);
-      await onChanged();
+      // The page reads the computer again by itself, so a failed read is not a failed change.
+      await onChanged().catch(() => undefined);
     } catch (err) {
       setError(errorMessage(err, t("Could not update computer")));
     } finally {
@@ -56,6 +57,7 @@ export function ComputerMaintenanceActions({
   return (
     <View style={{ marginTop: 16, gap: 10 }}>
       <Pressable
+        accessibilityRole="button"
         disabled={busy || pending !== null}
         onPress={() => void run("recover")}
         style={{ opacity: busy || pending !== null ? 0.4 : 1 }}
@@ -65,6 +67,7 @@ export function ComputerMaintenanceActions({
         </Text>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
         disabled={busy || pending !== null}
         onPress={confirmReset}
         style={{ opacity: busy || pending !== null ? 0.4 : 1 }}
@@ -75,6 +78,7 @@ export function ComputerMaintenanceActions({
       </Pressable>
       {computer.canUpdate ? (
         <Pressable
+          accessibilityRole="button"
           disabled={busy || pending !== null}
           onPress={() => void run("update")}
           style={{ opacity: busy || pending !== null ? 0.4 : 1 }}

@@ -247,6 +247,28 @@ describe("memory generation consent", () => {
       },
     );
   });
+  it("asks for a model while the server has none for the reviews", async () => {
+    const destination = {
+      runtimeKind: "pi" as const,
+      provider: null,
+      modelId: null,
+      credentialId: null,
+      effort: "medium" as const,
+      revision: 0,
+    };
+    await mounted(
+      <MemoryGeneration
+        settings={{ ...settings, enabled: false, destination }}
+        onChange={vi.fn()}
+      />,
+      async (container) => {
+        expect(container.textContent).toContain("Choose a model in Models");
+        expect(container.textContent).not.toContain("Review model");
+        const toggle = container.querySelector('[role="switch"]') as HTMLButtonElement;
+        expect(toggle.disabled).toBe(true);
+      },
+    );
+  });
   it("keeps the switch read-only for other space members", async () => {
     await mounted(
       <MemoryGeneration settings={{ ...settings, canConfigure: false }} onChange={vi.fn()} />,

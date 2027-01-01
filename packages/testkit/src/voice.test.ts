@@ -133,6 +133,25 @@ describeVoice("voice credentials and speech HTTP", () => {
     expect(unauth.status).toBe(401);
   });
 
+  it("offers the voices of a connected provider in a space where none is in use", async () => {
+    const cookie = await signup(app, `voice-space-${stamp}@example.test`, "Voice Space");
+    const other = await signup(app, `voice-space-other-${stamp}@example.test`, "Other Voice Space");
+    const { userId } = await rpc<{ userId: string }>(app, cookie, "me");
+    await rpc(app, cookie, "voice/connect", {
+      provider: "scripted",
+      apiKey: "fake-scripted-voice-key",
+    });
+    // The choice belongs to one space. Another space has the key, but no choice yet.
+    await prisma.spaceVoicePreference.deleteMany({ where: { userId } });
+
+    const voices = (who: string) =>
+      rpc<Array<{ id: string }>>(app, who, "voice/voices", { provider: "scripted" });
+    expect(await voices(cookie)).toEqual([expect.objectContaining({ id: SCRIPTED_VOICE_ID })]);
+    expect(await voices(other)).toEqual([]);
+    await rpc(app, cookie, "voice/setVoice", { voiceId: SCRIPTED_VOICE_ID, provider: "scripted" });
+    await expect(rpc(app, cookie, "voice/status")).resolves.toMatchObject({ ready: true });
+  });
+
   it("disconnects the actor credential and leaves another user's key in place", async () => {
     const cookie = await signup(app, `voice-disconnect-${stamp}@example.test`, "Voice Disconnect");
     const other = await signup(

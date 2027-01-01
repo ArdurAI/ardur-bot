@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
+import { installPerformanceFixture } from "./performance-fixture";
 
 test("Team opens as a board with one row per bot", async ({ page }, testInfo) => {
   await signup(page, `team-${Date.now()}@example.test`, "password12", "Team");
@@ -98,4 +99,27 @@ test("Team with many bots leaves room for other requests", async ({ page }) => {
   expect(status).toBe(200);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.getByTestId("dashboard")).toBeVisible();
+});
+
+test("the buttons above the chats stay in place when the bots arrive", async ({
+  page,
+}, testInfo) => {
+  await installPerformanceFixture(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/rpc/bootstrap**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/app/fixture-bot-0");
+  const create = page.getByTestId("create-menu-trigger");
+  await expect(create).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const before = await create.boundingBox();
+  release();
+  await expect(page.getByRole("button", { name: "Team", exact: true })).toBeVisible();
+  expect(await create.boundingBox()).toEqual(before);
+  await captureScreenshot(page, testInfo, "sidebar-team-button");
 });

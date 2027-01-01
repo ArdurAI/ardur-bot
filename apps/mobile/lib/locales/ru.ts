@@ -196,6 +196,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Hermes is not installed on this computer.": "Hermes не установлен на этом компьютере.",
   "The Hermes install on this computer failed its safety check.":
     "Установка Hermes на этом компьютере не прошла проверку безопасности.",
+  "Bots on this server cannot work on your computer.":
+    "Боты на этом сервере не могут работать на вашем компьютере.",
   "Hermes isn't available on Windows yet.": "Hermes пока недоступен в Windows.",
   "Claude subscriptions only work in Anthropic's own apps; add an Anthropic API key to use Claude with Hermes.":
     "Подписки Claude работают только в собственных приложениях Anthropic; добавьте API-ключ Anthropic, чтобы использовать Claude с Hermes.",
@@ -355,8 +357,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Mean elapsed time (ms)": "Среднее время (мс)",
   "Mean tokens": "Среднее число токенов",
   Memory: "Память",
-  "Memory is read-only here. Edit it in Settings on desktop or web.":
-    "Здесь память доступна только для чтения. Измените её в настройках настольного или веб-приложения.",
   "Needs reconnection": "Нужно подключить заново",
   "No checks yet.": "Проверок пока нет.",
   "Not available on this computer": "Недоступно на этом компьютере",
@@ -867,7 +867,6 @@ export const RU_MESSAGES: Record<string, string> = {
     "Длительное нажатие, чтобы закрепить, переместить или отключить уведомления",
   "Enter your Ardur server address.": "Введите адрес вашего сервера Ardur.",
   "Show less": "Свернуть",
-  Members: "Участники",
   "Members ({min}–{max})": "Участники ({min}–{max})",
   "Message…": "Сообщение…",
   Message: "Сообщение",
@@ -1279,6 +1278,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Model or memory unavailable": "Модель или память недоступна",
   "Owner edited recently": "Владелец недавно изменил сводку",
   "Could not load data": "Не удалось загрузить данные",
+  "Could not search": "Не удалось выполнить поиск",
   "7 days": "7 дней",
   "This bot may only use local models. Change its model or the space policy.":
     "Этот бот может использовать только локальные модели. Измените его модель или политику пространства.",
@@ -1588,6 +1588,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "Модель, размышления, подключения, инструменты и разрешения задаются Ardur.",
   "When context is full": "Когда контекст заполнен",
   "Trim older context": "Сокращать старый контекст",
+  "Stop reading aloud": "Остановить озвучивание",
   "Stop the run": "Остановить запуск",
   "API attempts": "Попытки API",
   "Child agents": "Вложенные агенты",

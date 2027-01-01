@@ -21,6 +21,7 @@ export function HostComputerSettings() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [unread, setUnread] = useState(false);
   const desktop = window.ardurbotDesktop;
   const revision = useRef(0);
   async function refresh(current: number) {
@@ -33,12 +34,13 @@ export function HostComputerSettings() {
     setLocal(owned);
     setLocalMode(!!host?.local);
     setLoaded(true);
+    setUnread(false);
   }
   useEffect(() => {
     const poll = () => {
       const current = revision.current;
       void refresh(current).catch(() => {
-        if (current === revision.current) setError(t`Could not check this computer.`);
+        if (current === revision.current) setUnread(true);
       });
     };
     poll();
@@ -47,19 +49,21 @@ export function HostComputerSettings() {
       revision.current++;
       clearInterval(timer);
     };
-  }, [t]);
+  }, []);
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
     try {
       await action();
-      await refresh(++revision.current);
+      // The action is done here, so a failed check must not say otherwise.
+      await refresh(++revision.current).catch(() => setUnread(true));
     } catch {
       setError(t`Could not update this computer. Try again.`);
     } finally {
       setBusy(false);
     }
   }
+  const problem = error || (unread ? t`Could not check this computer.` : "");
   const mac = (status.health?.platform ?? desktop?.platform) === "darwin";
   const versions = [
     status.health?.claude.version ? `claude ${status.health.claude.version}` : "",
@@ -124,9 +128,9 @@ export function HostComputerSettings() {
           <Trans>Trusted folders are added and removed in the desktop app.</Trans>
         </p>
       ) : null}
-      {error ? (
+      {problem ? (
         <p className="text-sm text-destructive" role="alert">
-          {error}
+          {problem}
         </p>
       ) : null}
       <div className="flex gap-2">

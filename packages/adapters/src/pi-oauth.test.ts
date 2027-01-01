@@ -579,6 +579,45 @@ describe("PiOAuthLogins", () => {
     ).toBe("error");
   });
 
+  it("answers the same again when the app did not receive the first answer", async () => {
+    let finishLogin!: (credential: OAuthCredential) => void;
+    const logins = new PiOAuthLogins(async (_provider, _type, interaction) => {
+      interaction.notify({
+        type: "device_code",
+        userCode: "AGAIN",
+        verificationUri: "https://auth.openai.com/codex/device",
+      });
+      return new Promise<Credential>((resolve) => {
+        finishLogin = resolve;
+      });
+    });
+    const owner = { userId: "owner", spaceId: "workspace" };
+    const started = await logins.begin({ ...owner, provider: CHATGPT_OAUTH_PROVIDER });
+    finishLogin(oauthCred());
+    await flushMicrotasks();
+    await expect(logins.finish(started.loginId, owner, async () => "saved")).resolves.toEqual({
+      status: "connected",
+      value: "saved",
+    });
+
+    let savedTwice = false;
+    const saveAgain = async () => {
+      savedTwice = true;
+      return "saved twice";
+    };
+    await expect(logins.finish(started.loginId, owner, saveAgain)).resolves.toEqual({
+      status: "connected",
+      value: "saved",
+    });
+    await expect(
+      logins.finish(started.loginId, { ...owner, userId: "other" }, saveAgain),
+    ).resolves.toMatchObject({ status: "error" });
+    await expect(
+      logins.finish(started.loginId, { ...owner, spaceId: "other-workspace" }, saveAgain),
+    ).resolves.toMatchObject({ status: "error" });
+    expect(savedTwice).toBe(false);
+  });
+
   it("does not allow another actor to finish or persist a login", async () => {
     let finishLogin!: (credential: OAuthCredential) => void;
     const logins = new PiOAuthLogins(async (_provider, _type, interaction) => {

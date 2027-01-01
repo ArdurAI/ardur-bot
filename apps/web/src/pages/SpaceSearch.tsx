@@ -1,16 +1,74 @@
 import type { SearchHit } from "@ardurbot/contracts";
+import { Button } from "@ardurbot/ui-web";
 import { Trans } from "@lingui/react/macro";
+import { useEffect, useState } from "react";
+import { rpc } from "../lib/rpc";
+
+/** Searches the space while the person types. */
+export function useSpaceSearch(query: string) {
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!query) {
+      setHits([]);
+      setStatus("loading");
+      return;
+    }
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => {
+      setStatus("loading");
+      void rpc.search.query({ q: query }).then(
+        (result) => {
+          if (abort.signal.aborted) return;
+          setHits(result.hits);
+          setStatus("ready");
+        },
+        () => {
+          if (!abort.signal.aborted) setStatus("failed");
+        },
+      );
+    }, 200);
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, attempt]);
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((count) => count + 1);
+  };
+  return { hits, status, retry };
+}
 
 export function SpaceSearchResults({
-  hits,
-  loading,
+  search: { hits, status, retry },
+  onRetry,
   onSelect,
 }: {
-  hits: SearchHit[];
-  loading: boolean;
+  search: ReturnType<typeof useSpaceSearch>;
+  /** The button goes away, so the focus needs another place. */
+  onRetry: () => void;
   onSelect: (hit: SearchHit) => void;
 }) {
-  if (loading) {
+  if (status === "failed") {
+    return (
+      <div role="alert" className="px-3 py-4 text-[14px] text-muted-foreground">
+        <Trans>Could not search</Trans>{" "}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            retry();
+            onRetry();
+          }}
+        >
+          <Trans>Retry</Trans>
+        </Button>
+      </div>
+    );
+  }
+  if (status === "loading") {
     return (
       <div className="px-3 py-4 text-[14px] text-muted-foreground">
         <Trans>Searching…</Trans>

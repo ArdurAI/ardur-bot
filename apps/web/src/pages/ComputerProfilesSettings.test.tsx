@@ -107,6 +107,23 @@ it("looks again until a computer has finished its change", async () => {
     vi.useRealTimers();
   }
 });
+it("loads the computers on Retry after the first try failed", async () => {
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  api.list.mockResolvedValue([{ botId: "bot", name: "Builder", status }]);
+  try {
+    await act(async () => root.render(<ComputerProfilesSettings />));
+    const alert = element.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain("Computers are unavailable; reconnect and try again.");
+    await act(async () => alert.querySelector("button")!.click());
+    expect(element.textContent).not.toContain("Computers are unavailable");
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(element.textContent).toContain("Stopped");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 it("waits for a slow answer before it looks again", async () => {
   vi.useFakeTimers();
   const element = document.createElement("div");

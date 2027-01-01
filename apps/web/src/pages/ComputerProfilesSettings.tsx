@@ -49,14 +49,14 @@ const DEPLOYMENT_DEFAULT = "deployment-default";
 const HOST_COMPUTER = "host-computer";
 
 export function ComputerProfilesSettings() {
-  const { t } = useLingui();
   const [computers, setComputers] = useState<
     { botId: string; name: string; runtimeKind?: RuntimeKind; status: ComputerStatus }[]
   >([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [deploymentDefault, setDeploymentDefault] = useState<string | null>("docker");
   const [hostConnected, setHostConnected] = useState(false);
-  const [error, setError] = useState("");
+  const [hostSupported, setHostSupported] = useState(true);
+  const [unread, setUnread] = useState(false);
   const revision = useRef(0);
   async function refresh() {
     const current = ++revision.current;
@@ -71,14 +71,16 @@ export function ComputerProfilesSettings() {
       setComputers(computers);
       setConnections(connections);
       setDeploymentDefault(deploymentDefaultEngine(me));
-      setHostConnected(host.connected && me.isDeploymentOwner);
+      const supported = me.hostSupported !== false;
+      setHostSupported(supported);
+      setHostConnected(host.connected && me.isDeploymentOwner && supported);
+      setUnread(false);
     } catch (error) {
       if (current === revision.current) throw error;
     }
   }
+  const reload = () => void refresh().catch(() => setUnread(true));
   useEffect(() => {
-    const reload = () =>
-      void refresh().catch(() => setError(t`Computers are unavailable; reconnect and try again.`));
     reload();
     window.addEventListener("fleet:changed", reload);
     return () => {
@@ -111,10 +113,13 @@ export function ComputerProfilesSettings() {
   }, [changing]);
   return (
     <div className="space-y-4" data-testid="computer-profiles-settings">
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
+      {unread ? (
+        <div role="alert" className="text-destructive">
+          <Trans>Computers are unavailable; reconnect and try again.</Trans>{" "}
+          <Button variant="outline" onClick={reload}>
+            <Trans>Retry</Trans>
+          </Button>
+        </div>
       ) : null}
       {computers.map((computer) => (
         <ComputerProfile
@@ -123,7 +128,8 @@ export function ComputerProfilesSettings() {
           connections={connections}
           deploymentDefault={deploymentDefault}
           hostConnected={hostConnected}
-          onChanged={refresh}
+          hostSupported={hostSupported}
+          onChanged={() => refresh().catch(() => setUnread(true))}
         />
       ))}
     </div>
@@ -140,6 +146,7 @@ export function ComputerProfile({
   choicesOnly = false,
   runtimeKind = "pi",
   hostConnected = false,
+  hostSupported = true,
 }: {
   botId: string;
   name: string;
@@ -150,6 +157,7 @@ export function ComputerProfile({
   choicesOnly?: boolean;
   runtimeKind?: RuntimeKind;
   hostConnected?: boolean;
+  hostSupported?: boolean;
 }) {
   const { t } = useLingui();
   const savedConnectionId = status.connectionId ?? "";
@@ -309,6 +317,7 @@ export function ComputerProfile({
           runtimeKind={runtimeKind}
           location={{ ...status, connectionSettings: savedConnection?.settings }}
           hostAvailable={hostConnected}
+          hostSupported={hostSupported}
           state={status.state}
           onChanged={onChanged}
         />
@@ -330,6 +339,7 @@ export function ComputerProfile({
         <ComputerLocationPicker
           value={selectedKind === "desktop" ? "host" : "sandbox"}
           hostAvailable={hostConnected}
+          hostSupported={hostSupported}
           sandboxAvailable={newBotSandboxAvailable(
             computerExecutionKind({ kind: deploymentDefault }) ?? "desktop",
             sandbox,

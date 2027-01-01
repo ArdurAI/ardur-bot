@@ -1,5 +1,5 @@
 import type { Bot, ComparisonParticipant, ComparisonStart } from "@ardurbot/contracts";
-import { inferAttachmentMimeType } from "@ardurbot/core";
+import { inferAttachmentMimeType, newClientNonce } from "@ardurbot/core";
 import { Button, Checkbox, Dialog, DialogContent, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
@@ -215,7 +215,7 @@ export function CompareStart({
                   ...(delegationId ? { delegationId } : { text: text!.trim() }),
                   artifactIds,
                   reserveMerge,
-                  clientNonce: crypto.randomUUID(),
+                  clientNonce: newClientNonce(),
                 };
                 setRequest(input);
                 setPreview(await rpc.comparisons.preview(input));

@@ -9,7 +9,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { ComputerImageDownloadError } from "@ardurbot/contracts";
 import { clearThread, type PrismaClient, type ThreadEvents } from "@ardurbot/db";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertCanProvision, MissingComputerProviderError } from "./computer-connections.js";
 import { expireComputerControl, extendActiveComputerControl } from "./computer-control.js";
 import {
@@ -1171,6 +1171,104 @@ describe("computer provisioning", () => {
       }
     },
   );
+
+  describe("a new home under the old reference", () => {
+    const row = {
+      id: "computer-1",
+      homeKey: "bot-1",
+      kind: "kubernetes",
+      scope: "dedicated",
+      state: "running",
+      controlLeaseId: null,
+      updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+    };
+    const ref = {
+      id: "named-1",
+      botId: "bot-1",
+      kind: "kubernetes" as const,
+      providerRef: "named-1",
+      fresh: true,
+    };
+    const updateMany = vi.fn();
+    const stop = vi.fn();
+    const destroy = vi.fn();
+
+    beforeEach(() => {
+      stop.mockReset().mockRejectedValue(new Error("run stopped"));
+      updateMany.mockReset().mockResolvedValue({ count: 1 });
+      destroy.mockReset().mockRejectedValue(new Error("run stopped"));
+    });
+
+    async function start(
+      providerRef: string | null,
+      importWorkspace: () => Promise<void>,
+      fresh = true,
+    ) {
+      const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-new-home-"));
+      const found = { ...row, providerRef };
+      const prisma = {
+        computer: { findUniqueOrThrow: vi.fn().mockResolvedValue(found), updateMany },
+      } as unknown as PrismaClient;
+      const sandbox = {
+        provision: vi.fn().mockResolvedValue({ ...ref, fresh }),
+        prepare: vi.fn(),
+        importWorkspace: vi.fn(importWorkspace),
+        stop,
+        destroy,
+      } as unknown as SandboxProvider;
+      try {
+        return await provisionComputer(
+          {
+            prisma,
+            sandbox,
+            home: new LocalAgentHomeStore(dataDir),
+            jobs: {} as JobPublisher,
+            events: {} as ThreadEvents,
+            dataDir,
+          },
+          "computer-1",
+          context,
+        );
+      } finally {
+        await rm(dataDir, { recursive: true, force: true });
+      }
+    }
+
+    it.each(["named-1", null])("is filled again after a broken start (row had %s)", async (had) => {
+      let written: unknown[] = [];
+      const result = start(had, async () => {
+        written = updateMany.mock.calls.slice(1).map(([call]) => call.data);
+        throw new Error("stopped");
+      });
+      await expect(result).rejects.toBeInstanceOf(AggregateError);
+      // What a crash during the copy would have left in the row.
+      expect(written).toEqual(had ? [{ providerRef: null }] : []);
+      expect(updateMany.mock.lastCall?.[0].where.providerRef).toBeNull();
+      expect(updateMany.mock.lastCall?.[0].data).toEqual({ state: "error", provisioningId: null });
+    });
+
+    it("is not deleted when another start has taken over", async () => {
+      updateMany.mockResolvedValue({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+      const result = start("named-1", async () => undefined);
+      await expect(result).rejects.toBeInstanceOf(ComputerBusyError);
+      expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it("is not deleted when it was there before and cannot be stopped", async () => {
+      updateMany.mockResolvedValue({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+      await expect(start(null, async () => undefined, false)).rejects.toThrow();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it("gets the reference back once its files are there", async () => {
+      await expect(start("named-1", async () => undefined)).resolves.toEqual(ref);
+      expect(updateMany.mock.lastCall?.[0]).toMatchObject({
+        where: { providerRef: null },
+        data: { state: "running", providerRef: "named-1" },
+      });
+    });
+  });
 
   it("retains a fresh provider reference when rollback also fails", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-prepare-rollback-failure-"));

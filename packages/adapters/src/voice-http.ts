@@ -4,6 +4,7 @@ import { readBodyCapped } from "./web-ssrf.js";
 /** A 2,000-character utterance should stay far below this, even at high MP3 bitrates. */
 export const MAX_SYNTHESIZED_AUDIO_BYTES = 16 * 1024 * 1024;
 export const MAX_VOICE_JSON_BYTES = 1024 * 1024;
+const MAX_PROVIDER_WORDS = 300;
 
 /** Client disconnect plus a hard deadline — `context.signal` is always set. */
 export function voiceDeadline(signal: AbortSignal, ms: number): AbortSignal {
@@ -72,7 +73,13 @@ export async function readVoiceJson(
   }
 }
 
+/** The provider's own words, short enough for a message on screen. */
 function detail(body: unknown): string {
+  const words = providerWords(body);
+  return words.length > MAX_PROVIDER_WORDS ? `${words.slice(0, MAX_PROVIDER_WORDS)}…` : words;
+}
+
+function providerWords(body: unknown): string {
   if (!body || typeof body !== "object") return "";
   const record = body as Record<string, unknown>;
   if (typeof record.detail === "string" && record.detail.trim()) return record.detail.trim();

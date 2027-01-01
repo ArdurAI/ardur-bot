@@ -23,6 +23,7 @@ vi.mock("../lib/rpc", () => ({ rpc }));
 
 import * as ui from "@ardurbot/ui-web";
 import { IntegrationManage } from "../components/integrations/catalog/IntegrationManage";
+import { ServerOwnerContext } from "../lib/server-owner";
 import { ChannelPairingSettings } from "./ChannelPairingSettings";
 import { ScratchpadSection } from "./ScratchpadSection";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
@@ -68,6 +69,20 @@ it("ignores a previous bot's available boards while the new bot loads", async ()
   expect(container.textContent).toContain("Add from board");
 });
 
+it("asks for the boards only when the person owns the server", async () => {
+  rpc.board.view.mockReset().mockResolvedValue(boards);
+  const section = (owner: boolean) => (
+    <ServerOwnerContext value={owner}>
+      <ScratchpadSection botId="bot" />
+    </ServerOwnerContext>
+  );
+  const { root, container } = await renderSettings(section(false));
+  expect(rpc.board.view).not.toHaveBeenCalled();
+  expect(container.textContent).not.toContain("Add from board");
+  await act(async () => root.render(section(true)));
+  expect(container.textContent).toContain("Add from board");
+});
+
 it.each([
   ["Add from board", "add-item-board-select"],
   ["New work item", "new-item-board-select"],
@@ -77,7 +92,11 @@ it.each([
   const second = deferred<void>();
   rpc.board.snapshot.mockImplementation(async ({ workspaceId }) => {
     await (workspaceId === "first" ? first.promise : second.promise);
-    return { items: [{ id: workspaceId, title: `Task on ${workspaceId}`, status: "open" }] };
+    return {
+      items: [{ id: workspaceId, title: `Task on ${workspaceId}`, status: "open" }],
+      readyIds: [workspaceId],
+      blockedIds: [],
+    };
   });
   const { container } = await renderSettings(<ScratchpadSection botId="bot" />);
   const open = [...container.querySelectorAll("button")].find((b) => b.textContent === title)!;
@@ -99,6 +118,8 @@ it("keeps current search results and linked items after an earlier search settle
   rpc.board.view.mockResolvedValue(boards);
   rpc.board.snapshot.mockReturnValueOnce(snapshot.promise).mockResolvedValueOnce({
     items: [{ id: "linked", title: "Linked task", status: "open" }],
+    readyIds: ["linked"],
+    blockedIds: [],
   });
   const { container } = await renderSettings(<ScratchpadSection botId="bot" />);
   rpc.scratchpad.list

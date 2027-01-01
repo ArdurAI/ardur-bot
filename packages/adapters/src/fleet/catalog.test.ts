@@ -9,7 +9,11 @@ import type {
   ProcessEvent,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import { ComputerConnectionSettingsSchema, HostMoveUnavailableError } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  HostMoveUnavailableError,
+} from "@ardurbot/contracts";
 import { choosePlacement, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1397,7 +1401,7 @@ it("resets a host computer onto Docker once This Mac is off", async () => {
   );
   try {
     await expect(provisionComputer(deps, "computer", runContext, "bot")).rejects.toThrow(
-      /^This computer runs on This (Mac|computer), which is not configured here\./,
+      /^This server is not set up to use your (Mac|own computer), so this bot cannot work there\./,
     );
     await replaceComputer(deps, "computer", "reset", runContext);
     expect(docker.provision).toHaveBeenCalledOnce();
@@ -1717,6 +1721,11 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
       bots: [],
     },
   ]);
+  vi.spyOn(DockerSandboxProvider.prototype, "engineInfo").mockResolvedValue({
+    name: "docker",
+    rootless: false,
+    capacity: unknownCapacity(),
+  });
   const onLinux = await list(provider("e2b"), "linux");
   expect(onLinux.hostLabel).toBe("This computer");
   expect(rows(onLinux).map(({ id, builtin, name }) => ({ id, builtin, name }))).toEqual([
@@ -1727,6 +1736,72 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   expect((await list(provider("docker"), null)).hostLabel).toBe(
     process.platform === "darwin" ? "This Mac" : "This computer",
   );
+});
+
+it("lists no host row on a server that cannot reach the owner's computer", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("ARDURBOT_CONTAINER", "1");
+  vi.spyOn(DockerSandboxProvider.prototype, "engineInfo").mockRejectedValue(new Error("offline"));
+  const fleet = (kind: string, paired: string) =>
+    new FleetCatalog(listingPrisma([], paired), { load: () => "" }, {}, {
+      describe: () => ({ id: kind, kind }),
+      capacity: async () => unknownCapacity(),
+    } as unknown as SandboxProvider).list(runContext);
+  const list = async (kind: string) => rows(await fleet(kind, "darwin")).map(({ id }) => id);
+  expect(await list("docker")).toEqual(["default"]);
+  expect(await list("e2b")).toEqual(["default"]);
+  // Here the bots run where the server runs, so the row is the server itself.
+  expect(await list("desktop")).toEqual(["host"]);
+  // The server's own engine is not named after the computer that is connected to it.
+  const own = process.platform === "darwin" ? "This Mac" : "This computer";
+  expect((await fleet("docker", "darwin")).hostLabel).toBe(own);
+  expect((await fleet("docker", "linux")).hostLabel).toBe(own);
+});
+
+it("leaves out the Docker row where bots run elsewhere and no supervisor answers", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  const engine = vi.spyOn(DockerSandboxProvider.prototype, "engineInfo");
+  engine.mockRejectedValue(new TypeError("fetch failed"));
+  const catalog = (kind: string) =>
+    new FleetCatalog(listingPrisma([], "linux"), { load: () => "" }, {}, {
+      describe: () => ({ id: kind, kind }),
+      capacity: async () => unknownCapacity(),
+    } as unknown as SandboxProvider);
+  const ids = async (kind: string) =>
+    rows(await catalog(kind).list(runContext)).map(({ id }) => id);
+  expect(await ids("desktop")).toEqual(["host"]);
+  expect(await ids("docker")).toEqual(["host", "default"]);
+  expect(await ids("e2b")).toEqual(["host", "default"]);
+  // Test on "This computer" does not fail because of an engine that is not there.
+  await expect(catalog("desktop").testDefault(runContext)).resolves.toBeUndefined();
+  await expect(catalog("docker").testDefault(runContext)).rejects.toThrow("fetch failed");
+  engine.mockResolvedValue({ name: "docker", rootless: false, capacity: unknownCapacity() });
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+  expect(await ids("e2b")).toEqual(["host", "default", "docker"]);
+  // A supervisor that reports a stopped engine is there, and Test gives its reason.
+  const stopped = new ComputerEngineUnavailableError({
+    error: "engine-unavailable",
+    engine: "docker",
+    socket: "/var/run/docker.sock",
+  });
+  engine.mockRejectedValue(stopped);
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+  await expect(catalog("desktop").testDefault(runContext)).rejects.toBe(stopped);
+});
+
+it("starts and lists computers on a public server that has no supervisor token", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("VITEST", "");
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("SANDBOX_SUPERVISOR_TOKEN", "");
+  expect(() => new DockerSandboxProvider("http://127.0.0.1:7091")).toThrow(
+    /SANDBOX_SUPERVISOR_TOKEN/,
+  );
+  const prisma = listingPrisma([]);
+  const fallback = createRunSandbox("none", { prisma, secrets: { load: () => "" } });
+  const catalog = new FleetCatalog(prisma, { load: () => "" }, {}, fallback);
+  const fleet = await catalog.list(runContext);
+  expect(rows(fleet).map(({ id }) => id)).toEqual(["host", "default"]);
 });
 
 it("clarifies old generated engine names without changing owner names", () => {

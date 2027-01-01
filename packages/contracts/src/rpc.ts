@@ -786,6 +786,7 @@ export const appContract = {
       z.object({
         defaultLocation: z.enum(["host", "sandbox"]),
         hostAvailable: z.boolean(),
+        hostSupported: z.boolean().optional(),
         sandboxAvailable: z.boolean(),
         sandboxBoundary: z.enum(["container", "account", "hosted", "test"]).optional(),
         container: z.object({ connectionId: Id.nullable() }).nullable(),

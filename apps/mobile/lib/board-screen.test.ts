@@ -457,7 +457,7 @@ it("rolls back a failed status change and posts comments through the shared serv
     (button) => button.textContent === "Blocked",
   )!;
   await act(async () => blocked.click());
-  expect(node.textContent).toContain("Could not load Board; retry.");
+  expect(node.textContent).toContain("Could not update the board. Try again.");
   expect(node.textContent).not.toContain("Undo");
   expect(button("Ready work")).toBeDefined();
   await type("Comment", "Checked the work");
@@ -498,7 +498,7 @@ it("clears a created quick-add even if its subsequent status change fails", asyn
   await act(async () => button("Add").click());
   expect(node.querySelector<HTMLInputElement>('[aria-label="New item"]')!.value).toBe("");
   expect(button("Add").disabled).toBe(true);
-  expect(node.textContent).toContain("Could not load Board; retry.");
+  expect(node.textContent).toContain("Could not update the board. Try again.");
   expect(
     vi.mocked(rpc).mock.calls.filter(([procedure]) => procedure === "board/create"),
   ).toHaveLength(1);
@@ -532,20 +532,40 @@ it.each(["Blocked", "Follow", "Comment", "Builder"])(
     )!;
     await act(async () => target.click());
     const sheet = node.querySelector('[role="dialog"]')!;
-    expect(sheet.textContent).toContain("Could not load Board; retry.");
-    const retry = [...sheet.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "Retry",
+    expect(sheet.textContent).toContain("Could not update the board. Try again.");
+    const dismiss = [...sheet.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Dismiss",
     );
-    expect(retry).toBeDefined();
+    expect(dismiss).toBeDefined();
     const before = vi
       .mocked(rpc)
       .mock.calls.filter(([procedure]) => procedure === "board/view").length;
-    await act(async () => retry!.click());
+    await act(async () => dismiss!.click());
     expect(
       vi.mocked(rpc).mock.calls.filter(([procedure]) => procedure === "board/view"),
     ).toHaveLength(before + 1);
+    expect(sheet.textContent).not.toContain("Could not update the board. Try again.");
   },
 );
+it("keeps a failed action's message when the board reads itself again", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(rpc).mockImplementation(async (procedure) => {
+      if (procedure === "board/view") return { ...board, selected: item };
+      throw new Error("offline");
+    });
+    await act(async () => root.render(h(MobileBoard)));
+    await act(async () => button("Follow").click());
+    const views = () =>
+      vi.mocked(rpc).mock.calls.filter(([procedure]) => procedure === "board/view").length;
+    const before = views();
+    await act(async () => vi.advanceTimersByTimeAsync(15_000));
+    expect(views()).toBeGreaterThan(before);
+    expect(node.textContent).toContain("Could not update the board. Try again.");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("drops unavailable bot IDs when editing the mobile board allowlist", async () => {
   vi.mocked(rpc).mockImplementation(async (procedure) => {
     if (procedure === "me") return { isDeploymentOwner: true };

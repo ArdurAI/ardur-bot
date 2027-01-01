@@ -19,6 +19,7 @@
   const continueButton = document.getElementById("continue");
   const resetButton = document.getElementById("reset");
   const quitButton = document.getElementById("quit");
+  const backButton = document.getElementById("back");
 
   const STACK_POLL_MS = 1000;
   const PHASE_LABELS = {
@@ -96,6 +97,7 @@
   /** A save in flight cannot be cancelled, so the choice it commits must not change under it. */
   function lockMode(locked) {
     for (const input of form.querySelectorAll('input[name="mode"]')) input.disabled = locked;
+    backButton.disabled = locked;
   }
 
   function syncPanels() {
@@ -334,6 +336,7 @@
    */
   async function resetLocalData() {
     resetting = true;
+    backButton.disabled = true;
     setBusy(true);
     setStatus("");
     const reset = await bridge.stack
@@ -341,12 +344,15 @@
       .catch(() => "Could not reset local data. Try again.")
       .finally(() => {
         resetting = false;
+        backButton.disabled = false;
       });
     if (reset !== true) {
       if (typeof reset === "string") setStatus(reset, "error");
       setBusy(false);
       return;
     }
+    // The app behind this window may still show the data that was just moved away.
+    backButton.hidden = true;
     await runStack();
   }
 
@@ -367,6 +373,10 @@
       return;
     }
     void bridge.quit();
+  });
+
+  backButton.addEventListener("click", () => {
+    void bridge.back();
   });
 
   form.addEventListener("submit", (event) => {
@@ -400,6 +410,7 @@
       const state = await bridge.state();
       if (state === null) throw new Error("Setup is not active");
       defaultLocalUrl = state.defaultLocalUrl;
+      backButton.hidden = state.canGoBack !== true;
       if (state.saved !== null) {
         const modeInput = document.querySelector(`input[name="mode"][value="${state.saved.mode}"]`);
         if (modeInput !== null) modeInput.checked = true;

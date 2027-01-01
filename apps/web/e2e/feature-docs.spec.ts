@@ -207,6 +207,7 @@ test("onboarding: prepare a required connection", async ({ page }) => {
   const key = page.getByLabel("API key", { exact: true });
   await expect(key).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Later", exact: true })).toBeVisible();
   await capture(page, "docs-onboarding-open");
   await key.fill("fixture-key");
   const next = page.getByRole("button", { name: "Continue", exact: true });

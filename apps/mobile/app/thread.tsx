@@ -181,7 +181,7 @@ import {
   ThreadScrollBehavior,
   type ThreadScrollState,
 } from "../lib/thread-scroll";
-import { speakText } from "../lib/voice";
+import { speakText, stopSpeaking } from "../lib/voice";
 
 const ComposerSheet = lazy(() =>
   import("../components/composer-sheet").then((module) => ({ default: module.ComposerSheet })),
@@ -678,6 +678,7 @@ function Thread() {
       headerRight: () =>
         inGroup ? (
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Group settings")}
             hitSlop={8}
             onPress={() =>
@@ -695,7 +696,12 @@ function Thread() {
             />
           </Pressable>
         ) : (
-          <Pressable accessibilityLabel={t("Bot actions")} hitSlop={8} onPress={showBotActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Bot actions")}
+            hitSlop={8}
+            onPress={showBotActions}
+          >
             <NativeSymbol
               ios="ellipsis"
               android="ellipsis-horizontal"
@@ -1172,7 +1178,8 @@ function Thread() {
     if (action === "new" && botId && !inGroup) {
       try {
         await rpc("threads/restart", { botId });
-        await refresh();
+        // The new chat exists, so a failed load is not a failed start.
+        await refresh().catch(() => setError(t("Could not load this chat.")));
       } catch {
         setError(t("Could not start a new chat"));
       }
@@ -1441,7 +1448,8 @@ function Thread() {
         messageId: message.id,
         answer,
       });
-      if (isCurrentTarget(targetBotId, targetGroupId)) await refresh();
+      // The answer is sent. A failure reported now would make people answer twice.
+      if (isCurrentTarget(targetBotId, targetGroupId)) await refresh().catch(() => undefined);
     },
     [botId, groupId],
   );
@@ -1452,13 +1460,25 @@ function Thread() {
     [router],
   );
 
+  // A new object per start, so that the end of an earlier start does not clear a later one.
+  const [spoken, setSpoken] = useState<{ id: string } | null>(null);
   const speak = useCallback(
-    (message: MobileMessage) =>
-      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message).catch(
-        (err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))),
-      ),
+    (message: MobileMessage) => {
+      const started = { id: message.id };
+      setSpoken(started);
+      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message)
+        .catch((err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))))
+        .finally(() => setSpoken((current) => (current === started ? null : current)));
+    },
     [botId, snap?.members],
   );
+  const stopReading = useCallback(() => {
+    stopSpeaking();
+    setSpoken(null);
+  }, []);
+  // Nothing outside this chat can stop the voice, so it ends when the person leaves the chat,
+  // also when another chat opens on top and this one stays mounted.
+  useFocusEffect(useCallback(() => stopReading, [stopReading, botId, groupId]));
 
   function selectComposerAction(option: ComposerMenuOption) {
     setComposerSheet(null);
@@ -1684,7 +1704,11 @@ function Thread() {
           ]
         : []),
       ...(message.role === "bot" && blockText(message)
-        ? [{ name: "speak", text: t("Speak message"), onPress: () => void speak(message) }]
+        ? [
+            message.id === spoken?.id
+              ? { name: "speak", text: t("Stop reading aloud"), onPress: stopReading }
+              : { name: "speak", text: t("Speak message"), onPress: () => speak(message) },
+          ]
         : []),
       {
         name: "copy",
@@ -1953,6 +1977,7 @@ function Thread() {
   const loadEarlierControl =
     snap?.olderCursor != null ? (
       <Pressable
+        accessibilityRole="button"
         disabled={loadingOlder}
         onPress={() => void loadOlderMessages()}
         style={{
@@ -2188,7 +2213,11 @@ function Thread() {
                 {previewMessageText(replyTarget)}
               </Text>
             </View>
-            <Pressable accessibilityLabel={t("Cancel reply")} onPress={() => setReplyTarget(null)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Cancel reply")}
+              onPress={() => setReplyTarget(null)}
+            >
               <Text style={{ color: tokens.mutedForeground }}>✕</Text>
             </Pressable>
           </View>
@@ -2234,6 +2263,7 @@ function Thread() {
                   {attachment.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove {name}", { name: attachment.name })}
                   onPress={() =>
                     setPendingAttachments((current) =>
@@ -2267,6 +2297,7 @@ function Thread() {
             {mentionOptions.map((mention) => (
               <Pressable
                 key={mentionChipKey(mention)}
+                accessibilityRole="button"
                 accessibilityLabel={t("@{name}", { name: mention.name })}
                 onPress={() => insertMention(mention)}
                 style={{
@@ -2346,6 +2377,7 @@ function Thread() {
           }}
         >
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Add files or photos")}
             onPress={showAttachMenu}
             style={{
@@ -2401,6 +2433,7 @@ function Thread() {
                   {selectedSkill.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove skill {name}", { name: selectedSkill.name })}
                   hitSlop={8}
                   onPress={() => setSelectedSkill(null)}
@@ -2437,6 +2470,7 @@ function Thread() {
                   {mention.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove mention {name}", { name: mention.name })}
                   hitSlop={8}
                   onPress={() =>
@@ -2495,6 +2529,7 @@ function Thread() {
             />
           </View>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Send")}
             disabled={sending || !canSend}
             onPress={() => void send()}
@@ -2517,6 +2552,7 @@ function Thread() {
           </Pressable>
           {working ? (
             <Pressable
+              accessibilityRole="button"
               accessibilityLabel={t("Stop")}
               disabled={sending}
               onPress={() => void stop()}
@@ -2551,6 +2587,7 @@ function Thread() {
           }}
         >
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Cancel")}
             onPress={() => setBotActionsOpen(false)}
             style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
@@ -3082,6 +3119,7 @@ const MessageBubble = memo(function MessageBubble({
     return (
       <Pressable
         {...actionProps}
+        accessibilityRole={removed ? undefined : "button"}
         onPress={
           removed ? undefined : () => onOpenBot(special.botId ?? "", special.name ?? t("Bot"))
         }
@@ -3307,6 +3345,7 @@ const MessageBubble = memo(function MessageBubble({
             <Pressable
               {...actionProps}
               key={`${attachment.artifactId ?? attachment.name ?? "image"}-${index}`}
+              accessibilityRole={attachment.artifactId ? "button" : undefined}
               onPress={() =>
                 attachment.artifactId
                   ? void openMobileArtifact(
@@ -3333,6 +3372,7 @@ const MessageBubble = memo(function MessageBubble({
             <Pressable
               {...actionProps}
               key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
+              accessibilityRole={attachment.artifactId ? "button" : undefined}
               onPress={() =>
                 attachment.artifactId
                   ? attachment.mimeType === "text/markdown"

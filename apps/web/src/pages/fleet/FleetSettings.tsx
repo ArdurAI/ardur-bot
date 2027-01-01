@@ -20,7 +20,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
 import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -83,19 +83,42 @@ export function FleetSettings() {
   const [removing, setRemoving] = useState<FleetTarget | null>(null);
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const refresh = async () => setFleet(await rpc.fleet.list());
+  const [actionError, setError] = useState("");
+  // Set when the last read failed: a plain check, or the read that follows a saved change.
+  const [unread, setUnread] = useState<"poll" | "saved" | null>(null);
+  const error =
+    actionError ||
+    (unread === "saved"
+      ? t`Saved, but the list could not be refreshed. Reopen Settings to see it.`
+      : unread
+        ? t`Computers are unavailable; reconnect and try again.`
+        : "");
+  const request = useRef(0);
+  const answered = useRef(0);
+  const refresh = async () => {
+    const current = ++request.current;
+    try {
+      const value = await rpc.fleet.list();
+      // Slow computers can take longer than the time between two requests, so a newer request
+      // that only started does not make this answer old.
+      if (current <= answered.current) return;
+      answered.current = current;
+      setFleet(value);
+      setUnread(null);
+    } catch (cause) {
+      // A failure counts unless a newer request was answered; one that only started may hang too.
+      if (current > answered.current) throw cause;
+    }
+  };
+  /** Reads the list after a saved change. A failed read is not a failed change. */
+  const readAgain = async () => {
+    // A list that was asked for before the change must not bring the old state back.
+    answered.current = request.current;
+    await refresh().catch(() => setUnread("saved"));
+  };
   useEffect(() => {
     let active = true;
-    const poll = () =>
-      void rpc.fleet
-        .list()
-        .then((value) => {
-          if (active) setFleet(value);
-        })
-        .catch(() => {
-          if (active) setError(t`Computers are unavailable; reconnect and try again.`);
-        });
+    const poll = () => void refresh().catch(() => setUnread((now) => now ?? "poll"));
     poll();
     void rpc.fleet
       .discover()
@@ -106,9 +129,10 @@ export function FleetSettings() {
     const timer = setInterval(poll, 30000);
     return () => {
       active = false;
+      answered.current = ++request.current;
       clearInterval(timer);
     };
-  }, [t]);
+  }, []);
   /** False when the action failed; its reason is then on the page. */
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);
@@ -122,13 +146,8 @@ export function FleetSettings() {
       setBusy(false);
       return false;
     }
-    try {
-      await refresh();
-    } catch {
-      setError(t`Saved, but the list could not be refreshed. Reopen Settings to see it.`);
-    } finally {
-      setBusy(false);
-    }
+    await readAgain();
+    setBusy(false);
     return true;
   }
   const targets = [
@@ -347,11 +366,11 @@ export function FleetSettings() {
           key={adding.target?.id ?? "new"}
           target={adding.target}
           details={adding.details}
-          onRefresh={refresh}
+          onRefresh={readAgain}
           onCancel={() => setAdding(null)}
           onSaved={async () => {
             setAdding(null);
-            await refresh();
+            await readAgain();
             window.dispatchEvent(new Event("fleet:changed"));
           }}
         />
@@ -397,7 +416,7 @@ export function FleetSettings() {
                     .remove({ connectionId: removing.connectionId! })
                     .then(async () => {
                       setRemoving(null);
-                      await refresh();
+                      await readAgain();
                       window.dispatchEvent(new Event("fleet:changed"));
                     })
                     .catch((cause: unknown) => {
@@ -527,6 +546,11 @@ function PlacementControls({
               value={value.preferredTargetId}
               onChange={(event) => void save({ ...value, preferredTargetId: event.target.value })}
             >
+              {targets.some((target) => target.id === value.preferredTargetId) ? null : (
+                <NativeSelectOption value={value.preferredTargetId}>
+                  <Trans>None</Trans>
+                </NativeSelectOption>
+              )}
               {targets
                 .filter(
                   (target) => target.state === "connected" || target.id === value.preferredTargetId,

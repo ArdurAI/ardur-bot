@@ -20,7 +20,7 @@ import {
   normalizeEngineInfo,
   parseLinuxCapacity,
 } from "./capacity.js";
-import { connectionComputerImage } from "./computer-image.js";
+import { connectionComputerImage, publishedVersionsOfOneProfile } from "./computer-image.js";
 import { FLEET_LINUX_CAPABILITIES, fleetComputerKey, LinuxFleetSandbox } from "./linux-sandbox.js";
 import { engineFailureReason } from "./probe.js";
 import type { FleetProcess } from "./process.js";
@@ -312,7 +312,11 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
     if (existing && existing.Config.Image !== image) {
       const legacyTag = COMPUTER_IMAGE_PINS[profile].tag;
       const defaultImage = connectionComputerImage(profile, {});
-      if (existing.Config.Image === legacyTag && image === defaultImage) {
+      // The owner already pulled the new image into this engine. The home is a volume and stays.
+      if (
+        (existing.Config.Image === legacyTag && image === defaultImage) ||
+        publishedVersionsOfOneProfile(existing.Config.Image, image)
+      ) {
         await this.engine(["rm", "-f", name], context);
         existing = null;
       } else {
@@ -321,8 +325,9 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
         );
       }
     }
-    if (!existing) {
-      if (!(await this.ownedVolume(name, context)))
+    const madeHome = !existing && !(await this.ownedVolume(name, context));
+    try {
+      if (madeHome)
         await this.engine(
           [
             "volume",
@@ -335,35 +340,45 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
           ],
           context,
         );
-      await this.engine(
-        [
-          "create",
-          "--name",
-          name,
-          "--label",
-          `ardurbot.com/computer=${name}`,
-          "--label",
-          `ardurbot.com/space=${context.spaceId}`,
-          "--cap-drop",
-          "ALL",
-          "--security-opt",
-          "no-new-privileges",
-          "--user",
-          "1000:1000",
-          ...engineLimits(this.settings),
-          ...(!networkEgress ? ["--network", "none"] : []),
-          "--mount",
-          `type=volume,src=${name}-home,dst=/home/ardurbot`,
-          "--workdir",
-          "/home/ardurbot",
-          image,
-          "sleep",
-          "infinity",
-        ],
-        context,
-      );
+      if (!existing)
+        await this.engine(
+          [
+            "create",
+            "--name",
+            name,
+            "--label",
+            `ardurbot.com/computer=${name}`,
+            "--label",
+            `ardurbot.com/space=${context.spaceId}`,
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            "1000:1000",
+            ...engineLimits(this.settings),
+            ...(!networkEgress ? ["--network", "none"] : []),
+            "--mount",
+            `type=volume,src=${name}-home,dst=/home/ardurbot`,
+            "--workdir",
+            "/home/ardurbot",
+            image,
+            "sleep",
+            "infinity",
+          ],
+          context,
+        );
+      if (!existing?.State?.Running) await this.engine(["start", name], context);
+    } catch (error) {
+      // An empty home left behind would count as the bot's own home the next time. Both commands
+      // refuse if the computer runs after all. They need their own time when the run was stopped.
+      if (madeHome) {
+        const cleanup = { ...context, signal: AbortSignal.timeout(10_000) };
+        await this.engine(["rm", name], cleanup).catch(() => undefined);
+        await this.engine(["volume", "rm", `${name}-home`], cleanup).catch(() => undefined);
+      }
+      throw error;
     }
-    if (!existing?.State?.Running) await this.engine(["start", name], context);
     return {
       id: name,
       providerRef: name,
@@ -372,7 +387,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
       connectionId: request.connectionId,
       imageProfile: request.imageProfile,
       networkEgress,
-      fresh: !existing,
+      // A computer made again around its old home is not empty.
+      fresh: madeHome,
     };
   }
   async root(computer: ComputerRef, context: AdapterContext) {

@@ -346,6 +346,43 @@ describe("IDE page", () => {
     expect(api.changes).not.toHaveBeenCalled();
     expect(api.subscribe).not.toHaveBeenCalled();
   });
+  it("forgets a folder that could not be read once it can be read again", async () => {
+    const again = async () => {
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+      await tick();
+    };
+    const alert = () => host.querySelector('[role="alert"]')?.textContent;
+    await click("src");
+    const answer = api.list.getMockImplementation()!;
+    api.list.mockImplementation(async (input) => {
+      if (input.path === "src") throw new TypeError("Failed to fetch");
+      return answer(input);
+    });
+    await again();
+    expect(alert()).toBe("Could not load data");
+    await again();
+    expect(alert()).toBe("Could not load data");
+    api.list.mockImplementation(answer);
+    await again();
+    expect(alert()).toBeUndefined();
+  });
+  it("forgets a folder that could not be read after it is closed", async () => {
+    const again = async () => {
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+      await tick();
+    };
+    const answer = api.list.getMockImplementation()!;
+    api.list.mockImplementation(async (input) => {
+      if (input.path === "src") throw new TypeError("Failed to fetch");
+      return answer(input);
+    });
+    await click("src");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not load data");
+    await click("src");
+    await again();
+    await again();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
   it("shows the hidden entry count and keeps supported siblings usable", async () => {
     api.list.mockResolvedValueOnce({
       entries: [{ path: "src/main.ts", kind: "file", size: 20 }],

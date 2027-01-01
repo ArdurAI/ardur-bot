@@ -280,6 +280,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     }
     return readSandboxJson<{
       name: "docker" | "podman";
+      id?: string;
       rootless: boolean;
       version?: string;
       os?: string;

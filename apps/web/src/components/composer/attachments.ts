@@ -1,5 +1,5 @@
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_COUNT } from "@ardurbot/contracts";
-import { inferAttachmentMimeType } from "@ardurbot/core";
+import { inferAttachmentMimeType, newClientNonce } from "@ardurbot/core";
 
 export type PendingAttachment = { id: string; threadKey: string; file: File; previewUrl?: string };
 
@@ -26,7 +26,7 @@ export function prepareComposerAttachments(
       continue;
     }
     attachments.push({
-      id: crypto.randomUUID(),
+      id: newClientNonce(),
       threadKey,
       file,
       previewUrl: mimeType.startsWith("image/") ? URL.createObjectURL(file) : undefined,

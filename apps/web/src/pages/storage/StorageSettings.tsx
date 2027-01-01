@@ -2,7 +2,7 @@ import { Button } from "@ardurbot/ui-web";
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import { SettingsRow } from "../../components/SettingsRow";
+import { SettingsAlert, SettingsRow } from "../../components/SettingsRow";
 import type { DesktopStorageRow, StorageBridge } from "./bridge";
 import { storageBridge } from "./bridge";
 
@@ -24,10 +24,12 @@ export function StorageSettings({ bridge = storageBridge() }: { bridge?: Storage
   const [rows, setRows] = useState<DesktopStorageRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!bridge) return;
     let active = true;
+    setError(null);
     bridge
       .usage()
       .then((value) => {
@@ -39,7 +41,7 @@ export function StorageSettings({ bridge = storageBridge() }: { bridge?: Storage
     return () => {
       active = false;
     };
-  }, [bridge, t]);
+  }, [bridge, t, attempt]);
 
   async function clearCaches() {
     if (!bridge) return;
@@ -79,16 +81,21 @@ export function StorageSettings({ bridge = storageBridge() }: { bridge?: Storage
     return (
       <p className="text-sm text-muted-foreground">{t`Restart the desktop app to see storage usage.`}</p>
     );
-  if (error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {error}
-      </p>
+  if (!rows)
+    return error ? (
+      <div role="alert" className="space-y-2">
+        <p className="text-sm text-destructive">{error}</p>
+        <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+          {t`Try again`}
+        </Button>
+      </div>
+    ) : (
+      <div role="status">{t`Reading storage usage…`}</div>
     );
-  if (!rows) return <div role="status">{t`Reading storage usage…`}</div>;
 
   return (
     <>
+      {error ? <SettingsAlert>{error}</SettingsAlert> : null}
       {rows.map((row) => (
         <SettingsRow key={row.id} label={rowLabel[row.id]} description={rowDescription(row)}>
           <div className="flex items-center gap-2">

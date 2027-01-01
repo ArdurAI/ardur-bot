@@ -199,6 +199,30 @@ it("unlocks capabilities after a save spans a focus change", async () => {
   expect(button("Connector search").getAttribute("aria-checked")).toBe("false");
 });
 
+it("says that capabilities could not be loaded, and loads them on Retry", async () => {
+  api.rpc.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(capabilities(true));
+  await render(h(Capabilities));
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("Could not save");
+  await act(async () => button("Retry").click());
+  expect(button("Connector search").getAttribute("aria-checked")).toBe("true");
+  expect(node.textContent).not.toContain("Could not load data");
+});
+
+it("does not call a saved capability unsaved when reading it back fails", async () => {
+  api.rpc.mockResolvedValueOnce(capabilities(true));
+  api.rpc.mockResolvedValueOnce({ connectorSearch: false });
+  api.rpc.mockRejectedValueOnce(new Error("offline"));
+  api.rpc.mockResolvedValue(capabilities(false));
+  await render(h(Capabilities));
+  await act(async () => button("Connector search").click());
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("Could not save");
+  await act(async () => button("Retry").click());
+  expect(button("Connector search").getAttribute("aria-checked")).toBe("false");
+  expect(node.textContent).not.toContain("Could not load data");
+});
+
 it("does not offer the previous routine's conversation for a new link", async () => {
   const next = pending();
   api.params = { botId: "first", routineId: "daily" };
@@ -358,3 +382,24 @@ it.each(["Mark done", "Mark board update handled"])(
     expect(button("Reopen")).toBeDefined();
   },
 );
+
+it("offers Retry when the AI permissions cannot be loaded", async () => {
+  api.rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  api.rpc.mockResolvedValueOnce({ recipients: [] });
+  await render(h(AiDataSharing));
+  expect(node.textContent).toContain("Could not load permissions.");
+  await act(async () => button("Retry").click());
+  expect(node.textContent).not.toContain("Could not load permissions.");
+  expect(node.textContent).toContain("No AI services configured.");
+});
+
+it("offers Retry when a routine cannot be loaded, but not when it is gone", async () => {
+  api.params = { botId: "bot", routineId: "one" };
+  api.rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  api.rpc.mockResolvedValueOnce([]);
+  await render(h(RoutineDetail));
+  expect(node.textContent).toContain("Could not load routine");
+  await act(async () => button("Retry").click());
+  expect(node.textContent).toContain("This routine no longer exists");
+  expect(button("Retry")).toBeUndefined();
+});

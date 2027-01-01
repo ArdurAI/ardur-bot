@@ -133,15 +133,33 @@ describe("StorageSettings", () => {
     expect(c.textContent).not.toContain("Database");
   });
 
-  it("shows an error and stops rendering rows when usage cannot be read", async () => {
+  it("offers another try when usage cannot be read", async () => {
     const bridge: StorageBridge = {
-      usage: vi.fn(async () => {
-        throw new Error("boom");
-      }),
+      usage: vi.fn(async () => baseRows).mockRejectedValueOnce(new Error("boom")),
       clearCaches: vi.fn(async () => baseRows),
     };
     const c = await render(<StorageSettings bridge={bridge} />);
     await act(async () => undefined);
-    expect(c.textContent).toBe("Could not read storage usage; try again.");
+    expect(c.querySelector("p")?.textContent).toBe("Could not read storage usage; try again.");
+    expect(c.textContent).not.toContain("Database");
+    await act(async () => c.querySelector("button")!.click());
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+    expect(c.textContent).toContain("Database");
+  });
+
+  it("keeps the list and the button when the caches cannot be cleared", async () => {
+    const bridge: StorageBridge = {
+      usage: vi.fn(async () => baseRows),
+      clearCaches: vi.fn(async () => baseRows).mockRejectedValueOnce(new Error("boom")),
+    };
+    const c = await render(<StorageSettings bridge={bridge} />);
+    await act(async () => c.querySelector("button")!.click());
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(
+      "Could not clear caches; try again.",
+    );
+    expect(c.textContent).toContain("Database");
+    await act(async () => c.querySelector("button")!.click());
+    expect(bridge.clearCaches).toHaveBeenCalledTimes(2);
+    expect(c.querySelector('[role="alert"]')).toBeNull();
   });
 });

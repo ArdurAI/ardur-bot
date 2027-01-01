@@ -153,6 +153,7 @@ async function resolvedComputerImage(
     override,
     localPresent,
     appVersion,
+    imageTag: process.env.ARDURBOT_IMAGE_TAG,
     channel: process.env.ARDURBOT_COMPUTER_CHANNEL,
   });
   if (profile === "base") lastResolvedComputerImage = image;
@@ -233,9 +234,15 @@ app.use("/computers*", async (c, next) => {
 app.get("/computers/engine", async (c) => {
   try {
     const [version, info] = await Promise.all([docker.version(), docker.info()]);
-    const details = info as { NCPU?: number; MemTotal?: number; OperatingSystem?: string };
+    const details = info as {
+      ID?: string;
+      NCPU?: number;
+      MemTotal?: number;
+      OperatingSystem?: string;
+    };
     return c.json({
       ...engineFromResponses(version, info),
+      id: details.ID,
       version: version.Version,
       os: details.OperatingSystem ?? "",
       capacity: {

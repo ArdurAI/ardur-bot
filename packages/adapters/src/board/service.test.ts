@@ -1,3 +1,4 @@
+import { BoardError } from "@ardurbot/contracts/board";
 import type { PrismaClient } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseBeadsItem } from "./beads.js";
@@ -365,6 +366,20 @@ it("discovers uninitialized boards without creating their Beads files", async ()
   });
   expect(run).toHaveBeenCalledTimes(1);
   expect(run.mock.calls[0]?.[0].action).toBe("discover");
+});
+it("names the problem when the boards' computer is not connected", async () => {
+  const { prisma, service } = fixture();
+  Object.assign(prisma, { space: { findUniqueOrThrow: vi.fn(async () => ({ name: "Space" })) } });
+  const problem = {
+    code: "command_failed" as const,
+    message: "Open the desktop app to use this board.",
+  };
+  const run = vi.spyOn(service, "run").mockRejectedValueOnce(new BoardError(problem));
+  const scope = { userId: "owner", spaceId: "space" };
+  expect(await service.workspaces(scope)).toEqual({ workspaces: [], problem });
+  const lost = new BoardError({ code: "access_lost", message: "Not yours." });
+  run.mockRejectedValueOnce(lost);
+  await expect(service.workspaces(scope)).rejects.toBe(lost);
 });
 it("requires owner and scope for configuration, and serializes default changes", async () => {
   const { prisma, service, workspace } = fixture();

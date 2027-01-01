@@ -113,6 +113,10 @@ describePostgres("local import receipts, journal and credentials (PostgreSQL)", 
     if (home) await rm(home, { recursive: true, force: true });
   });
   it("commits provenance atomically, encrypts supplied values, deduplicates changes and undoes through tombstones", async () => {
+    // Several windows can open the page for the first time at once.
+    const first = await Promise.all(Array.from({ length: 8 }, () => service.status(owner)));
+    expect(first.map(({ manifest }) => manifest)).toEqual(Array(8).fill(null));
+    expect(await db.prisma.localImportConfig.count({ where: owner })).toBe(1);
     const manifest = (await service.run(owner, { action: "scan" })).manifest!;
     expect(JSON.stringify(manifest)).not.toContain("discard-this-source-value");
     expect(

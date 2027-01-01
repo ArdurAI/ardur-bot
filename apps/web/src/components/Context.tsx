@@ -266,9 +266,9 @@ export function BotContext({
                 ) : null}
               </p>
             ))
-          ) : (
+          ) : metrics ? (
             <p className="text-muted-foreground">{t`None available`}</p>
-          )}
+          ) : null}
         </div>
         {reviewId ? (
           <BotToolReview

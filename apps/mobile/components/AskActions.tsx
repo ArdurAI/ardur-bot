@@ -53,6 +53,7 @@ export function AskActions({
         return (
           <Pressable
             key={action.id}
+            accessibilityRole="button"
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={onAccessibilityAction}
             disabled={disabled || submitting}

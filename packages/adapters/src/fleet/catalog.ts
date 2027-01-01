@@ -5,7 +5,11 @@ import type {
   FleetTarget,
   HostLabel,
 } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  computerRunsOnHost,
+} from "@ardurbot/contracts";
 import {
   ENGINE_LABELS,
   FLEET_KINDS,
@@ -13,7 +17,7 @@ import {
   unknownCapacity,
   unreachableStatus,
 } from "@ardurbot/contracts/fleet";
-import { sandboxKindForBot } from "@ardurbot/core";
+import { reachesHostComputer, sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import type { ComputerIdentity, ComputerSecretLoader } from "../computer-connections.js";
@@ -115,7 +119,7 @@ export class FleetCatalog {
   ) {
     this.diagnostics.set(id, details);
   }
-  private readonly docker: DockerSandboxProvider;
+  private dockerProvider?: DockerSandboxProvider;
   private readonly routing: ComputerRouter;
   constructor(
     private readonly prisma: PrismaClient,
@@ -124,14 +128,17 @@ export class FleetCatalog {
     private readonly fallback: SandboxProvider,
   ) {
     this.connections = new ComputerConnections(prisma, secrets, options);
-    const docker = new DockerSandboxProvider(
-      options.supervisorUrl ?? "http://127.0.0.1:7091",
-      options.supervisorToken,
-    );
-    this.docker = docker;
     this.routing = isComputerRouter(fallback)
       ? fallback
-      : new ConnectedSandboxProvider(fallback, this.connections, { docker: () => docker });
+      : new ConnectedSandboxProvider(fallback, this.connections, { docker: () => this.docker });
+  }
+  /** Built on first use: a server whose bots run elsewhere may have no supervisor token. */
+  private get docker(): DockerSandboxProvider {
+    this.dockerProvider ??= new DockerSandboxProvider(
+      this.options.supervisorUrl ?? "http://127.0.0.1:7091",
+      this.options.supervisorToken,
+    );
+    return this.dockerProvider;
   }
   /** Same owner the run sandbox uses for every operation on this computer. */
   resolveComputer(computer: ComputerIdentity, context: AdapterContext): Promise<SandboxProvider> {
@@ -186,6 +193,7 @@ export class FleetCatalog {
       await this.fallback.capacity(context);
       return;
     }
+    if (!(await this.hasDockerSupervisor(context))) return;
     const info = await this.docker.engineInfo({
       ...context,
       signal: AbortSignal.any([context.signal, AbortSignal.timeout(10000)]),
@@ -195,6 +203,30 @@ export class FleetCatalog {
       os: info.os,
       reachability: { status: "running", checkedAt: new Date().toISOString() },
     });
+  }
+  /**
+   * Where bots run elsewhere, as on the host with the desktop app's own services or with a hosted
+   * provider, the supervisor for containers is an extra that may not exist. One that reports a
+   * stopped engine does exist.
+   */
+  private async hasDockerSupervisor(context: AdapterContext) {
+    if (this.fallback.describe().kind === "docker") return true;
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(3000)]);
+    try {
+      await this.docker.engineInfo({ ...context, signal });
+      return true;
+    } catch (error) {
+      return error instanceof ComputerEngineUnavailableError;
+    }
+  }
+  /** The id of the engine behind the built-in Docker row, when there is one and it answers. */
+  async builtinEngineId(context: AdapterContext) {
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(3000)]);
+    try {
+      return (await this.docker.engineInfo({ ...context, signal })).id;
+    } catch {
+      return undefined;
+    }
   }
   /** A row for connectionless computers of a kind this deployment runs beside its default. */
   private async kindTarget(
@@ -253,8 +285,10 @@ export class FleetCatalog {
         : usesHostBridge()
           ? (host?.capacity ?? unknownCapacity())
           : await hostCapacity();
-    const targets: FleetTarget[] = [
-      {
+    const targets: FleetTarget[] = [];
+    // A server that cannot reach the owner's computer only knows its own container's numbers.
+    if (defaultTargetId === "host" || reachesHostComputer())
+      targets.push({
         id: "host",
         name: hostLabel,
         kind: "host",
@@ -263,20 +297,24 @@ export class FleetCatalog {
         state: usesHostBridge() && !host ? "unavailable" : "connected",
         capacity: hostSnapshot,
         bots: [],
-      },
-    ];
+      });
     // Keep the deployment default visible even when the owner has selected a host computer.
     // Desktop already has a separate Docker row. Any other non-Docker default needs one too,
     // so a local Docker computer is not listed on the fallback's capacity.
     const defaultRowIsDocker = defaultTargetId === "host" || defaultKind === "docker";
+    // Without a supervisor the Docker row would stay "Unavailable" for good, next to the running
+    // engine that the search on this computer finds.
+    const hasDocker = await this.hasDockerSupervisor(context);
     let dockerState: FleetTarget["state"] = "connected";
     const dockerSnapshot =
       defaultRowIsDocker && defaultTargetId === "default"
         ? defaultCapacity
-        : await this.docker.capacity().catch(() => {
-            dockerState = "unavailable";
-            return unknownCapacity();
-          });
+        : hasDocker
+          ? await this.docker.capacity().catch(() => {
+              dockerState = "unavailable";
+              return unknownCapacity();
+            })
+          : unknownCapacity();
     const previousDockerDiagnostic = this.diagnostics.get("default");
     const dockerDiagnostic =
       previousDockerDiagnostic?.reachability &&
@@ -304,7 +342,7 @@ export class FleetCatalog {
       bots: [],
     };
     if (defaultRowIsDocker) {
-      targets.push({ ...this.diagnostics.get("default"), ...dockerRow });
+      if (hasDocker) targets.push({ ...this.diagnostics.get("default"), ...dockerRow });
     } else {
       const kind = fleetKind(this.fallback.describe().kind);
       targets.push({
@@ -318,7 +356,7 @@ export class FleetCatalog {
         capacity: defaultCapacity,
         bots: [],
       });
-      targets.push(dockerRow);
+      if (hasDocker) targets.push(dockerRow);
     }
     targets.push(
       ...(await probeInBatches(rows, async (row): Promise<FleetTarget> => {

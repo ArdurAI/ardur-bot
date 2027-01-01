@@ -5,11 +5,20 @@ import { RuntimeSettings } from "../shell/runtime-settings";
 
 const unchanged = () => undefined;
 
-export function NativeRuntimeSettings({ canConnect }: { canConnect: boolean }) {
+export function NativeRuntimeSettings({
+  canConnect,
+  embedded = false,
+}: {
+  canConnect: boolean;
+  embedded?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [runtime, setRuntime] = useState<keyof typeof nativeRuntimeProviders | null>(null);
   return (
-    <details className="mx-6 mt-4 sm:mx-8" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className={`mx-6 mt-4 ${embedded ? "" : "sm:mx-8"}`}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="cursor-pointer text-sm">
         <Trans>Native runtimes</Trans>
       </summary>

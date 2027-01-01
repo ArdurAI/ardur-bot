@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isDesktopComposeStack, sandboxKindForBot } from "./computer-host.js";
+import { isDesktopComposeStack, reachesHostComputer, sandboxKindForBot } from "./computer-host.js";
 
 it("starts new computers on the host only on a desktop deployment or once the owner chose it", () => {
   expect(sandboxKindForBot("desktop", null)).toBe("desktop");
@@ -8,6 +8,17 @@ it("starts new computers on the host only on a desktop deployment or once the ow
   expect(sandboxKindForBot("docker", "docker")).toBe("docker");
   expect(sandboxKindForBot("e2b", "this-mac")).toBe("e2b");
   expect(sandboxKindForBot("fake", "this-mac")).toBe("fake");
+});
+
+it("never takes a container for the owner's own computer", () => {
+  const container = { ARDURBOT_CONTAINER: "1" };
+  expect(reachesHostComputer(container)).toBe(false);
+  expect(sandboxKindForBot("docker", "this-mac", container)).toBe("docker");
+  // The published images reach it through the paired desktop app.
+  const bridged = { ...container, ARDURBOT_HOST_BRIDGE: "api" };
+  expect(reachesHostComputer(bridged)).toBe(true);
+  expect(sandboxKindForBot("docker", "this-mac", bridged)).toBe("desktop");
+  expect(reachesHostComputer({})).toBe(true);
 });
 
 it("recognises the desktop app's own Compose stack only with its host bridge", () => {

@@ -159,6 +159,27 @@ describe("Hermes install action", () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it("offers no runtime of the owner's computer on a server in a container", async () => {
+    vi.stubEnv("ARDURBOT_CONTAINER", "1");
+    // Installed there before: still not usable by any bot.
+    await writeQualified();
+    const { enqueue, rpc } = harness();
+    const message = "Bots on this server cannot work on your computer.";
+    for (const runtimeKind of ["hermes", "claude-code", "codex-app-server", "antigravity"])
+      expect((await body(await rpc("availability", { runtimeKind }))).json).toEqual({
+        runtimeKind,
+        available: false,
+        models: [],
+        reason: message,
+      });
+    for (const method of ["installHermes", "connectCodex"]) {
+      const response = await rpc(method, {});
+      expect(response.status).toBe(400);
+      expect((await body(response)).json.message).toBe(message);
+    }
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it("refuses install when Hermes is already ready", async () => {
     await writeQualified();
     const { enqueue, rpc } = harness();

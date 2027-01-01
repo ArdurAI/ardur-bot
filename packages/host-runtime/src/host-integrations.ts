@@ -67,11 +67,28 @@ const SIGNED_OUT: Partial<Record<HostIntegrationId, RegExp>> = {
 };
 
 let cached: { at: number; result: Promise<HostIntegration[]> } | undefined;
-export function inspectHostIntegrations(force = false): Promise<HostIntegration[]> {
+let failedBefore = false;
+/**
+ * An answer is kept for 30 seconds. The first start of a program after a restart of the computer
+ * can take longer than it gets here, and the second is quick. So the first failed check is not
+ * kept, and the next call asks again.
+ */
+export function inspectHostIntegrations(
+  force = false,
+  detect: () => Promise<HostIntegration[]> = detectHostIntegrations,
+): Promise<HostIntegration[]> {
   if (!force && cached && Date.now() - cached.at < 30_000) return cached.result;
-  const result = detectHostIntegrations();
-  cached = { at: Date.now(), result };
-  return result;
+  const entry = { at: Date.now(), result: detect() };
+  cached = entry;
+  const settle = (failed: boolean) => {
+    if (failed && !failedBefore && cached === entry) cached = undefined;
+    failedBefore = failed;
+  };
+  entry.result.then(
+    (rows) => settle(rows.some((row) => row.state === "unavailable")),
+    () => settle(true),
+  );
+  return entry.result;
 }
 
 export async function detectHostIntegrations(

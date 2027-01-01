@@ -10,15 +10,19 @@ export function RuntimeCapabilityChecks({ kind }: { kind: RuntimeKind }) {
   const tokens = useMobileTokens();
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<RuntimeCapabilityReport | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     setReport(null);
+    setFailed(false);
     if (!open) return;
     let active = true;
     void rpc<RuntimeCapabilityReport>("runtimes/capabilities", { runtimeKind: kind })
       .then((value) => {
         if (active) setReport(value);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
     };
@@ -64,7 +68,9 @@ export function RuntimeCapabilityChecks({ kind }: { kind: RuntimeKind }) {
             ))}
           </View>
         ) : (
-          <Text style={{ color: tokens.mutedForeground }}>{t("Not tested")}</Text>
+          <Text style={{ color: tokens.mutedForeground }}>
+            {failed ? t("Could not load data") : t("Loading…")}
+          </Text>
         )
       ) : null}
     </View>

@@ -19,8 +19,10 @@ test("computer profiles require confirmation before replacement", async ({ page 
   await signup(page, `profiles-${Date.now()}@example.test`, "password12", "Builder");
   await completeOnboarding(page);
   const botId = activeBotId(page);
-  await page.route("**/rpc/computer/list", (route) =>
-    route.fulfill({
+  let reachable = false;
+  await page.route("**/rpc/computer/list", (route) => {
+    if (!reachable) return route.abort();
+    return route.fulfill({
       json: {
         json: [
           {
@@ -47,9 +49,13 @@ test("computer profiles require confirmation before replacement", async ({ page 
           },
         ],
       },
-    }),
-  );
+    });
+  });
   await page.route("**/rpc/computer/connections", (route) => route.fulfill({ json: { json: [] } }));
+  // The server refuses this to the test's account, and that shows an alert of its own.
+  await page.route("**/rpc/computer/engine", (route) =>
+    route.fulfill({ json: { json: { name: "docker", rootless: false } } }),
+  );
   let configured = 0;
   await page.route("**/rpc/computer/configure", (route) => {
     configured++;
@@ -69,6 +75,12 @@ test("computer profiles require confirmation before replacement", async ({ page 
   });
   const settings = await openUserSettings(page);
   await settings.getByRole("button", { name: "Computers", exact: true }).click();
+  const computers = settings.getByTestId("computer-profiles-settings");
+  await expect(computers.getByRole("alert")).toContainText("Computers are unavailable");
+  await captureScreenshot(page, testInfo, "computers-unavailable");
+  reachable = true;
+  await computers.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(computers.getByRole("alert")).toHaveCount(0);
   await expect(settings.getByRole("heading", { name: "Team Computer" })).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "Image profile" })).toHaveValue("base");
 

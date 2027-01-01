@@ -174,6 +174,7 @@ it("saves only a changed number of runs, and says so when that fails", async () 
   });
   // Without the saved number there is nothing to show, and nothing to save by accident.
   expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("None available");
   expect(node.querySelector("input")).toBeNull();
   await act(async () => node.querySelector<HTMLButtonElement>('[role="alert"] button')!.click());
   const input = node.querySelector("input")!;

@@ -248,6 +248,17 @@ describe("local import lifecycle", () => {
     traceId: "fixture",
     signal: AbortSignal.timeout(60_000),
   });
+  it("uses the settings another request created at the same moment", async () => {
+    const f = await fixture();
+    f.config.upsert.mockImplementationOnce(async ({ create }) => {
+      await f.config.create({ data: { ...create, autoImport: true } });
+      throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+    });
+    expect((await f.service.status(owner)).autoImport).toBe(true);
+    expect(f.config.rows).toHaveLength(1);
+    f.config.upsert.mockRejectedValueOnce(new Error("offline"));
+    await expect(f.service.status(owner)).rejects.toThrow("offline");
+  });
   it.each([
     ["receipt", "memories"],
     ["commit", "memories"],

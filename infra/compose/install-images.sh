@@ -338,7 +338,7 @@ YAML
 }
 
 resolve_computer_image_ref() {
-  local config explicit image tag channel version reference
+  local config explicit image tag channel version reference released=false
   config=$(render_computer_config) || fail "Docker Compose could not render the settings. Check .env."
   explicit=$(printf '%s\n' "$config" | compose_field selection explicit_ref) \
     || fail "Docker Compose omitted the computer image settings."
@@ -358,6 +358,7 @@ resolve_computer_image_ref() {
       || fail "Docker Compose omitted the app version."
     if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
       version="${BASH_REMATCH[1]}"
+      released=true
     elif [[ "$tag" != "" && "$tag" != "edge" ]]; then
       fail "set ARDURBOT_COMPUTER_IMAGE_REF for this app image tag."
     elif [[ -z "$version" ]]; then
@@ -372,7 +373,8 @@ resolve_computer_image_ref() {
       release) tag="$version" ;;
       *) fail "ARDURBOT_COMPUTER_CHANNEL must be dev or release." ;;
     esac
-    if [[ "$channel" == "" && "$version" != *-* ]]; then
+    # Same rule as resolveComputerImage: a published release uses the computer of its own version.
+    if [[ "$channel" == "" && ( "$released" == true || "$version" != *-* ) ]]; then
       tag="$version"
     fi
     reference="ghcr.io/ardurai/ardur-bot/computer:$tag"
@@ -386,6 +388,20 @@ resolve_computer_image_ref() {
   [[ -n "$reference" && "$reference" != *$'\n'* ]] \
     || fail "the computer image reference is invalid."
   export ARDURBOT_COMPUTER_IMAGE_REF="$reference"
+}
+
+# The app downloads a computer image only when it is missing. This fetches what is new behind the
+# moving tags that bots here already use; the app then renews their computers.
+refresh_computer_images() {
+  local image
+  # Any other tag stays the same image, and a new one is downloaded when a bot first needs it.
+  [[ "$ARDURBOT_COMPUTER_IMAGE_REF" == *:dev ]] || return 0
+  for image in ghcr.io/ardurai/ardur-bot/computer:dev ghcr.io/ardurai/ardur-bot/computer:dev-developer; do
+    docker image inspect "$image" >/dev/null 2>&1 || continue
+    echo "Checking for a newer ${image}."
+    docker pull "$image" \
+      || echo "Could not check ${image}. The bots keep the computer image they have." >&2
+  done
 }
 
 download "$COMPOSE_FILE"
@@ -412,6 +428,7 @@ else
   if ! docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull; then
     fail "could not pull images. Shell HTTP_PROXY often does not reach the Docker daemon. Configure daemon proxy/registry-mirrors, set image env vars to a reachable registry, or preload images then compose up with --pull never."
   fi
+  refresh_computer_images
 fi
 # `--wait` without `--wait-timeout` can hang on one-shot services (Compose < 2.7)
 # or never return if a healthcheck stays red (Compose < 2.17). Prefer both flags.

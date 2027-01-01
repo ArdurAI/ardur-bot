@@ -19,6 +19,7 @@ vi.mock("dockerode", () => ({
     }
     async info() {
       return {
+        ID: `id of ${this.options.socketPath}`,
         SecurityOptions: this.options.socketPath?.includes("podman") ? ["name=rootless"] : [],
       };
     }
@@ -49,6 +50,7 @@ describe("engine connection routing", () => {
     });
     expect(docker).toMatchObject({
       name: "docker",
+      id: "id of /tmp/docker-route.sock",
       rootless: false,
       capacity: { source: "docker" },
     });

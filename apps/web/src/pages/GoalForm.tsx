@@ -1,9 +1,11 @@
-import { GOAL_DEFAULT_TOKEN_LIMIT } from "@ardurbot/contracts";
+import { GOAL_DEFAULT_TOKEN_LIMIT, GOAL_MAX_CONDITIONS } from "@ardurbot/contracts";
+import { refusedInput } from "@ardurbot/core";
 import { Button, Input, Textarea } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import { useId, useState } from "react";
 import { FeatureDocsLink } from "../components/FeatureDocsLink";
+import { actionMessage } from "../lib/orpc-action-message";
 
 export function StartGoalForm({
   groupId,
@@ -38,16 +40,21 @@ export function StartGoalForm({
 
   async function start() {
     if (!objective.trim() || submitting) return;
+    const conditions = doneWhen
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (conditions.length > GOAL_MAX_CONDITIONS) {
+      setError(t`List at most ${GOAL_MAX_CONDITIONS} conditions.`);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       await onStart({
         groupId,
         objective: objective.trim(),
-        doneWhen: doneWhen
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean),
+        doneWhen: conditions,
         untilAt: until ? new Date(until).toISOString() : undefined,
         tokenLimit: tokens,
         ...(itemId.trim() && workspaceId.trim()
@@ -56,12 +63,15 @@ export function StartGoalForm({
       });
     } catch (error) {
       const reason = error instanceof ORPCError ? error.data?.reason : undefined;
+      const failed = t`Could not start goal. Check the deadline and try again.`;
       setError(
         reason === "board-link"
           ? t`Could not link that board item.`
           : reason === "active-goal"
             ? t`This group already has a goal. Stop it, or accept its result when it is done.`
-            : t`Could not start goal. Check the deadline and try again.`,
+            : refusedInput(error)?.textLimit
+              ? actionMessage(error, failed)
+              : failed,
       );
     } finally {
       setSubmitting(false);
@@ -143,7 +153,6 @@ export function StartGoalForm({
         disabled={
           submitting ||
           !objective.trim() ||
-          doneWhen.split("\n").filter(Boolean).length > 10 ||
           tokens < 1 ||
           tokens > 5000000 ||
           Boolean(itemId.trim()) !== Boolean(workspaceId.trim())

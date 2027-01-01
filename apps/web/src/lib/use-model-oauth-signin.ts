@@ -1,5 +1,5 @@
 import type { ModelOAuthBegin } from "@ardurbot/contracts";
-import { cancelModelOAuthAttempt, finishModelOAuthAttempt } from "@ardurbot/core";
+import { cancelModelOAuthAttempt, finishModelOAuthAttempt, saveModelOAuth } from "@ardurbot/core";
 import { useEffect, useRef, useState } from "react";
 import { desktopBridge, oauthStateOf, onDesktopOAuthCallback } from "./desktop";
 import { waitForModelOAuth } from "./model-auth";
@@ -67,7 +67,8 @@ export function useModelOAuthSignIn(options: {
     persistenceCountRef.current += 1;
     onPersistenceChangeRef.current?.(true);
     try {
-      await rpc.models.finishOAuth({ loginId }, { signal: controller.signal });
+      const { signal } = controller;
+      await saveModelOAuth(() => rpc.models.finishOAuth({ loginId }, { signal }), { signal });
       if (controller.signal.aborted) return;
       oauthLoginIdRef.current = null;
       setOauth(null);

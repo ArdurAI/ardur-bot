@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { nativeHostOwner } from "@ardurbot/adapters";
 import type { HostHealth, HostStatus } from "@ardurbot/contracts/host-bridge";
+import type { HostIntegration } from "@ardurbot/contracts/host-integrations";
 import { sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { readRegisteredFolders } from "@ardurbot/host-runtime/desktop-sandbox";
@@ -64,14 +65,12 @@ export async function sourceHostStatus(
       probeClaude(),
       probeCodex(),
       probeAntigravity(),
-      inspectHostIntegrations(),
     ])
-      .then(([environment, claude, codex, antigravity, integrations]) => ({
+      .then(([environment, claude, codex, antigravity]) => ({
         platform: process.platform as HostHealth["platform"],
         roots: [],
         load: 0,
         environment,
-        integrations,
         claude,
         codex,
         antigravity,
@@ -88,4 +87,16 @@ export async function sourceHostStatus(
   ]);
   // There is no paired registration to disconnect in source mode.
   return { configured: false, connected: true, roots, health: { ...current, roots } };
+}
+
+/**
+ * The sign-ins of the command-line tools on this computer. They are asked for on their own,
+ * because one slow tool takes up to eight seconds and most pages need only the status above.
+ */
+export async function sourceHostIntegrations(
+  prisma: PrismaClient,
+  userId: string,
+  sandboxKind: string,
+): Promise<HostIntegration[] | null> {
+  return (await ownsSourceHost(prisma, userId, sandboxKind)) ? inspectHostIntegrations() : null;
 }

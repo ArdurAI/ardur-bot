@@ -21,5 +21,5 @@ export function localFleetService() {
   return service;
 }
 export { hostCapacity } from "@ardurbot/host-runtime/fleet/capacity";
-export { discoverFleet } from "@ardurbot/host-runtime/fleet/discovery";
+export { discoverFleet, withoutEngines } from "@ardurbot/host-runtime/fleet/discovery";
 export { SshSandboxProvider } from "@ardurbot/host-runtime/fleet/ssh-sandbox";

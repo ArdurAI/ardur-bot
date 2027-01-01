@@ -86,6 +86,7 @@ export function ModelSettingsOverlay({
   const [modelProbe] = useState(() => createModelProbe(setProbe));
   const resetOpenAiCompatibleProbe = modelProbe.reset;
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "default" | null>(null);
   const [oauthSaving, setOauthSaving] = useState(false);
   const [ollamaSaving, setOllamaSaving] = useState(false);
@@ -181,8 +182,19 @@ export function ModelSettingsOverlay({
     }
   }
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain() {
+    try {
+      await refresh();
+    } catch (err) {
+      setError(errorMessage(err, t`Could not load model settings`));
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     void refresh()
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -196,7 +208,7 @@ export function ModelSettingsOverlay({
       refreshRevisionRef.current += 1;
       modelProbe.invalidate();
     };
-  }, []);
+  }, [attempt]);
 
   const modelsForProvider = availableProviderModels(catalog, provider);
   const recommendedId = recommendedDefaultModelId(
@@ -216,6 +228,14 @@ export function ModelSettingsOverlay({
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t`Deployment default`,
+          provider: currentEntry?.providerName ?? me.defaultProvider ?? t`Configured by deployment`,
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -315,7 +335,7 @@ export function ModelSettingsOverlay({
         modelId: activeModelId,
         credentialId: credential.id,
       });
-      await refresh();
+      await readAgain();
       setNotice(isOpenAiCompatible ? t`Model updated.` : t`Now using ${selected.label}.`);
     } catch (err) {
       setError(modelSelectionErrorMessage(err, t`Could not change the default model`));
@@ -389,7 +409,7 @@ export function ModelSettingsOverlay({
             },
       );
       setApiKey("");
-      await refresh();
+      await readAgain();
       detailScrollRef.current?.scrollTo({ top: 0 });
       setNotice(isOpenAiCompatible ? t`Saved.` : t`Connected and using ${selected.label}.`);
     } catch (err) {
@@ -441,28 +461,38 @@ export function ModelSettingsOverlay({
           </DialogClose>
         </DialogHeader>
       ) : (
-        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground sm:px-8">{description}</p>
+        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground">{description}</p>
       )}
 
       <div
-        className={`mx-6 rounded-xl border border-border px-4 py-3 sm:mx-8 ${embedded ? "mt-4" : "mt-5"}`}
+        className={`mx-6 rounded-xl border border-border px-4 py-3 ${embedded ? "mt-4" : "mt-5 sm:mx-8"}`}
       >
         <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground">
           <Trans>Active model</Trans>
         </div>
-        <div className="mt-1 break-all text-[16px] text-foreground">
-          {currentEntry?.label ?? me?.defaultModel ?? t`Deployment default`}
-        </div>
-        <div className="mt-1 text-[13px] text-muted-foreground">
-          {currentEntry?.providerName ?? me?.defaultProvider ?? (
-            <Trans>Configured by deployment</Trans>
-          )}
-        </div>
+        {me ? (
+          <>
+            <div className="mt-1 break-all text-[16px] text-foreground">
+              {active?.model ?? t`Not connected`}
+            </div>
+            {active ? (
+              <div className="mt-1 text-[13px] text-muted-foreground">{active.provider}</div>
+            ) : null}
+          </>
+        ) : (
+          <div className="mt-1 text-[13px] text-muted-foreground">
+            {loading ? <Trans>Loading…</Trans> : "—"}
+          </div>
+        )}
       </div>
 
-      {me ? <NativeRuntimeSettings canConnect={me.isDeploymentOwner === true} /> : null}
+      {me ? (
+        <NativeRuntimeSettings canConnect={me.isDeploymentOwner === true} embedded={embedded} />
+      ) : null}
 
-      <div className="flex min-w-0 flex-col gap-6 px-6 py-6 sm:px-8 @min-[44rem]:flex-row">
+      <div
+        className={`flex min-w-0 flex-col gap-6 p-6 @min-[44rem]:flex-row ${embedded ? "" : "sm:px-8"}`}
+      >
         <div className="min-w-0 flex-1">
           <CatalogModelPicker
             catalog={catalog}
@@ -480,6 +510,16 @@ export function ModelSettingsOverlay({
             <p role="alert" className="mb-4 text-sm text-destructive">
               {error}
             </p>
+          ) : null}
+          {error && !me && !loading ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mb-4"
+              onClick={() => setAttempt((count) => count + 1)}
+            >
+              <Trans>Retry</Trans>
+            </Button>
           ) : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {connectionReady && !editingConnection ? (

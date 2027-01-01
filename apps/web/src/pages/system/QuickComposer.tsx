@@ -1,4 +1,5 @@
 import type { Bot, Me } from "@ardurbot/contracts";
+import { newClientNonce } from "@ardurbot/core";
 import { Button, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +16,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nonce = useRef(crypto.randomUUID());
+  const nonce = useRef(newClientNonce());
   const text = useRef<HTMLTextAreaElement>(null);
   const choice = useRef<HTMLSelectElement>(null);
   useEffect(() => {
@@ -60,7 +61,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
         { context: { spaceId: identity.spaceId } },
       );
       setDraft("");
-      nonce.current = crypto.randomUUID();
+      nonce.current = newClientNonce();
       await bridge?.closeQuick?.();
     } catch {
       setError(t`Could not send your message; try again.`);
@@ -85,7 +86,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
             disabled={busy}
             onChange={(event) => {
               setBotId(event.target.value);
-              nonce.current = crypto.randomUUID();
+              nonce.current = newClientNonce();
             }}
           >
             <NativeSelectOption value="">{t`Choose a bot`}</NativeSelectOption>
@@ -104,7 +105,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
             className="min-h-16 flex-1 resize-none rounded-md border border-border bg-background p-2 text-sm"
             onChange={(event) => {
               setDraft(event.target.value);
-              nonce.current = crypto.randomUUID();
+              nonce.current = newClientNonce();
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

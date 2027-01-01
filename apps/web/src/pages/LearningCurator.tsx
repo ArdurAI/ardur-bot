@@ -75,7 +75,7 @@ export function LearningCurator({
               rpc.learning.configure({
                 enabled: settings.enabled,
                 consolidationEnabled,
-                reviewerPin: settings.reviewerPin ?? settings.destination,
+                reviewerPin: settings.reviewerPin,
                 budgets: settings.budgets,
               }),
             )
@@ -91,10 +91,12 @@ export function LearningCurator({
           required.
         </Trans>
       </p>
-      <p className="text-xs">
-        {settings.destination?.provider} · {settings.destination?.modelId} ·{" "}
-        {settings.destination?.effort}
-      </p>
+      {settings.destination?.modelId ? (
+        <p className="text-xs">
+          {settings.destination.provider} · {settings.destination.modelId} ·{" "}
+          {settings.destination.effort}
+        </p>
+      ) : null}
       <details>
         <summary>
           <Trans>Last check</Trans>
@@ -118,9 +120,7 @@ export function LearningCurator({
             </p>
           </div>
         ) : (
-          <p>
-            <Trans>No checks yet.</Trans>
-          </p>
+          <p>{data ? <Trans>No checks yet.</Trans> : <Trans>Loading…</Trans>}</p>
         )}
       </details>
       {data?.skills.map((skill) => (

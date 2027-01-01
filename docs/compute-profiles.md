@@ -19,22 +19,26 @@ SHA-256 there; every computer then prefers that digest over its tag.
 
 `pnpm build:computers` (also `pnpm sandbox:build`) builds both profile tags and a `:local` alias for Standard.
 `pnpm sandbox:build --podman` uses Podman. CI builds both profiles in an advisory job. The publish
-workflow pushes both to `ghcr.io/ardurai/ardur-bot/computer`: Standard as `:dev` for prerelease app
-versions and the exact version tag for releases, and Developer as the same tags with a
-`-developer` suffix (`:dev-developer`, `:1.2.3-developer`). The organization owner must make the
+workflow pushes both to `ghcr.io/ardurai/ardur-bot/computer`: Standard as the exact
+version tag for releases and prereleases and as `:dev` for the newest dev build, and Developer as
+the same tags with a `-developer` suffix (`:dev-developer`, `:1.2.3-developer`). The organization owner must make the
 GHCR `computer` package public after its first publish for anonymous pulls; Developer shares it.
 
 Every computer resolves its image in one order (`resolveComputerImage` in
 `packages/contracts/src/computer-image.js`): the image set on its connection, then
 `ARDURBOT_COMPUTER_IMAGE` for Standard (with the legacy `ARDURBOT_COMPUTER_IMAGE_TAG` appended as
 Compose does), then, on local Docker only, a local build, then a recorded digest, then the
-published channel tag. `ARDURBOT_COMPUTER_CHANNEL=dev|release` overrides the channel. Local Docker
-downloads a missing published image, Standard or Developer, once for concurrent bots, and never
+published channel tag: the exact version for a release, also for a prerelease that runs as its
+published app image, and `:dev` for other prerelease builds. `ARDURBOT_COMPUTER_CHANNEL=dev|release`
+overrides the channel. Local Docker downloads a missing published image, Standard or Developer, once for concurrent bots, and never
 silently replaces a locally built image. Kubernetes pods use `imagePullPolicy: IfNotPresent`, so
 nodes pull the resolved name once and an image loaded into kind or minikube under that name works
 offline. Docker and Podman engines added in Computers never pull during placement: pull the
 resolved image into the engine first, or a computer stops with **Pull {image} into this engine,
 then try again.**
+After an update of Ardur, pull the new image into each of these engines. The bots' computers there
+are then made again from it with their next message, and their home folders stay. The connection test
+in Computers names an image that is missing.
 
 When the desktop's host service reaches a cluster or engine for a server or Compose stack, it
 cannot see the server's environment. It resolves the channel from its own app version and starts

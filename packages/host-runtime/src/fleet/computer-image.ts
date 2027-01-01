@@ -22,8 +22,21 @@ export function connectionComputerImage(
     override:
       (profile === "developer" ? settings.developerImage : settings.standardImage) ?? deployment,
     appVersion: APP_VERSION,
+    imageTag: env.ARDURBOT_IMAGE_TAG,
     channel: env.ARDURBOT_COMPUTER_CHANNEL,
   });
+}
+
+/**
+ * Whether two images are published versions of the same profile, as before and after an update.
+ * A digest does not tell its profile.
+ */
+export function publishedVersionsOfOneProfile(before: string, after: string) {
+  const developer = (image: string) => image.endsWith("-developer");
+  return (
+    [before, after].every((image) => isPublishedComputerImage(image) && !image.includes("@")) &&
+    developer(before) === developer(after)
+  );
 }
 
 /**

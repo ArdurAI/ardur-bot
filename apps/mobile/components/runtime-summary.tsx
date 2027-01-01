@@ -79,6 +79,37 @@ export function RuntimeSummary({
     </View>
   );
 }
+/** Shown to the owner for a bot whose runtime needs the owner's computer but is not on it. */
+function MoveToHost() {
+  const { t } = useI18n();
+  const tokens = useMobileTokens();
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void rpc<{ hostSupported?: boolean }>("me")
+      .then((me) => {
+        if (active) setSupported(me.hostSupported !== false);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!supported)
+    return (
+      <Text style={{ color: tokens.mutedForeground }}>
+        {t("Bots on this server cannot work on your computer.")}
+      </Text>
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => Alert.alert(t("Move to This computer"), t("Change location on desktop."))}
+    >
+      <Text style={{ color: tokens.foreground }}>{t("Move to This computer")}</Text>
+    </Pressable>
+  );
+}
 export function BotRuntimeSettings({
   botId,
   mode,
@@ -138,14 +169,7 @@ export function BotRuntimeSettings({
           ?.settings,
       }) ? (
         owner ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              Alert.alert(t("Move to This computer"), t("Change location on desktop."))
-            }
-          >
-            <Text style={{ color: tokens.foreground }}>{t("Move to This computer")}</Text>
-          </Pressable>
+          <MoveToHost />
         ) : (
           <Text style={{ color: tokens.mutedForeground }}>
             {t("Only the owner of this server can use its own computer. Choose another runtime.")}

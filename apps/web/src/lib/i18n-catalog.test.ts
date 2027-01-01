@@ -136,6 +136,7 @@ describe("lingui catalogs", () => {
         "Runs as you; can use your files and signed-in tools",
         "Separate home; can reach allowed network services and granted credentials.",
         "Connect the host service to choose This computer.",
+        "Bots on this server cannot work on your computer.",
         "Other locations are unavailable for {runtime}. Choose This computer.",
         "Set up a container for isolated work.",
         "Choose Only this bot to use a different location from the Team computer.",
@@ -994,8 +995,30 @@ describe("lingui catalogs", () => {
     }
   });
 
+  it("names every work status with a different word in every shipped catalog", () => {
+    const words = ["Ready", "In progress", "Blocked", "Deferred", "Parked", "Done"];
+    for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {
+      const catalog = readFileSync(
+        fileURLToPath(new URL(`../locales/${locale}/messages.po`, import.meta.url)),
+        "utf8",
+      );
+      const names = words.map(
+        (word) => catalog.split(`\nmsgid "${word}"\nmsgstr "`)[1]?.split('"')[0],
+      );
+      expect(names.every(Boolean), locale).toBe(true);
+      expect(new Set(names).size, `${locale}: ${names.join(", ")}`).toBe(words.length);
+    }
+  });
+
   it("translates open-work board links in every shipped catalog", () => {
-    const sentences = ["Add from board", "New work item", "Open in board"];
+    const sentences = [
+      "Add from board",
+      "New work item",
+      "Open in board",
+      "In progress",
+      "Deferred",
+      "Parked",
+    ];
     for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {
       const catalog = readFileSync(
         fileURLToPath(new URL(`../locales/${locale}/messages.po`, import.meta.url)),
