@@ -145,10 +145,19 @@ async function resetLocalData(running: ElectronApplication, page: Page) {
   await answerQuestions(running, 0);
   await reset.click();
   const question = () => running.evaluate(() => Reflect.get(globalThis, "lastQuestion"));
-  await expect.poll(question).toMatchObject({ message: "Reset local data?" });
+  await expect.poll(question).toMatchObject({
+    message: "Reset local data?",
+    buttons: ["Cancel", "Reset"],
+    defaultId: 0,
+    cancelId: 0,
+  });
   await expect(reset).toBeEnabled();
   expect(existsSync(path.join(userData, "backups"))).toBe(false);
+  await page.keyboard.press("Escape");
+  await runCommand(page, "echo ladle-$((80+8))", "ladle-88");
 
+  await openUserSettings(page);
+  await settings.getByTestId("settings-nav-system").click();
   await answerQuestions(running, 1);
   const opened = running.waitForEvent("window");
   await reset.click();
