@@ -2549,6 +2549,45 @@ describe("bounded run finalization without a database", () => {
     }
   });
 
+  const away = Object.assign(new Error("Can't reach database server"), { code: "P1001" });
+  it.each([
+    ["in a query", away],
+    ["while something else fails", new Error("socket closed")],
+  ])("gives back a turn that lost the database %s", async (_when, failure) => {
+    vi.useFakeTimers();
+    const f = fixture("lost-database");
+    const findRun = f.prisma.run.findUnique.getMockImplementation()!;
+    const answer = f.prisma.$queryRaw.getMockImplementation()!;
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      f.prisma.run.findUnique.mockRejectedValue(away);
+      f.prisma.$queryRaw.mockRejectedValue(away);
+      throw failure;
+    });
+    const freed = expect.objectContaining({
+      data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+    });
+    const running = f.executor.continueRun(f.runRecord.id, "worker");
+    try {
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(f.prisma.run.updateMany).not.toHaveBeenCalledWith(freed);
+
+      f.prisma.run.findUnique.mockImplementation(findRun);
+      f.prisma.$queryRaw.mockImplementation(answer);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await running;
+
+      expect(f.prisma.run.updateMany).toHaveBeenCalledWith(freed);
+      expect(f.jobs.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "run.continue", payload: { runId: f.runRecord.id } }),
+      );
+      expect(f.runRecord.status).toBe("running");
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("fails a stale runtime with a plain Retry sentence instead of renewing it forever", async () => {
     vi.useFakeTimers();
     const f = fixture("inactive-runtime");

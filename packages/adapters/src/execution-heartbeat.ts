@@ -1,6 +1,10 @@
+import { isLostDatabaseQuery } from "@ardurbot/db";
+
 /** Stop latency is bounded by this interval plus the database round trip. */
 export const EXECUTION_TICK_MS = 5_000;
 export const LEASE_RENEWAL_MS = 60_000;
+/** A turn survives a database that is away for less than this. The hold itself lasts 5 minutes. */
+export const LEASE_WITHOUT_RENEWAL_MS = 4 * 60_000;
 
 /** One non-overlapping timer per active run; no timer exists once execution ends. */
 export function startExecutionHeartbeat({
@@ -10,7 +14,7 @@ export function startExecutionHeartbeat({
 }: {
   checkStop: () => Promise<void>;
   renew: () => Promise<void>;
-  onFailure: () => void;
+  onFailure: (error: unknown) => void;
 }): () => void {
   let lastRenewal = Date.now();
   let pending = false;
@@ -23,11 +27,13 @@ export function startExecutionHeartbeat({
       .then(() => {
         if (renewalDue) lastRenewal = Date.now();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        const keep = Date.now() - lastRenewal < LEASE_WITHOUT_RENEWAL_MS;
+        if (keep && isLostDatabaseQuery(error)) return;
         if (!stopped) {
           stopped = true;
           clearInterval(timer);
-          onFailure();
+          onFailure(error);
         }
       })
       .finally(() => {

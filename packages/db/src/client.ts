@@ -79,7 +79,10 @@ export function createFilingLockPool(
 }
 
 /** Looks through causes and aggregate members, because drivers and callers wrap the first error. */
-function someCause(error: unknown, matches: (code: unknown, message: string) => boolean): boolean {
+function someCause(
+  error: unknown,
+  matches: (code: unknown, message: string, name: string) => boolean,
+): boolean {
   const seen = new Set<unknown>();
   const pending = [error];
   while (pending.length) {
@@ -87,7 +90,9 @@ function someCause(error: unknown, matches: (code: unknown, message: string) => 
     if (!current || typeof current !== "object" || seen.has(current)) continue;
     seen.add(current);
     const code = "code" in current ? current.code : undefined;
-    if (matches(code, current instanceof Error ? current.message : String(current))) return true;
+    const [message, name] =
+      current instanceof Error ? [current.message, current.name] : [String(current), ""];
+    if (matches(code, message, name)) return true;
     if (current instanceof Error) pending.push(current.cause);
     if (current instanceof AggregateError) {
       for (const member of current.errors) pending.push(member);
@@ -107,8 +112,8 @@ export function isTooManyDatabaseConnections(error: unknown): boolean {
   );
 }
 
-const UNREACHABLE_CODES: ReadonlySet<unknown> = new Set([
-  // The network between this process and the server.
+/** Any server behind the network can be the one that does not answer. */
+const NETWORK_CODES: ReadonlySet<unknown> = new Set([
   "ECONNREFUSED",
   "ECONNRESET",
   "EAI_AGAIN",
@@ -117,6 +122,9 @@ const UNREACHABLE_CODES: ReadonlySet<unknown> = new Set([
   "ENOTFOUND",
   "EPIPE",
   "ETIMEDOUT",
+]);
+
+const DATABASE_AWAY_CODES: ReadonlySet<unknown> = new Set([
   // Postgres stops, crashed or still starts, and its connection failures.
   "57P01",
   "57P02",
@@ -132,17 +140,38 @@ const UNREACHABLE_CODES: ReadonlySet<unknown> = new Set([
   "P1017",
 ]);
 
-/** True while the database is stopped, restarting or cut off. It can be back at any moment. */
-export function isDatabaseUnreachable(error: unknown): boolean {
+const DATABASE_AWAY_MESSAGES = [
+  // pg and pg-pool give these no code.
+  "Connection terminated",
+  "timeout exceeded when trying to connect",
+  "Client has encountered a connection error and is not queryable",
+  // Prisma can keep the text and drop the code.
+  "Can't reach database server",
+  "terminating connection due to administrator command",
+  "the database system is shutting down",
+  "the database system is starting up",
+];
+
+/**
+ * True when the database itself is stopped, restarting or cut off. A model or computer that
+ * refuses a connection does not count.
+ */
+export function isLostDatabaseQuery(error: unknown): boolean {
   return someCause(
     error,
-    (code, message) =>
-      UNREACHABLE_CODES.has(code) ||
-      // These come from pg and pg-pool without a code.
-      message.startsWith("Connection terminated") ||
-      message.includes("timeout exceeded when trying to connect") ||
-      message.includes("Client has encountered a connection error and is not queryable"),
+    (code, message, name) =>
+      DATABASE_AWAY_CODES.has(code) ||
+      DATABASE_AWAY_MESSAGES.some((text) => message.includes(text)) ||
+      (name.startsWith("PrismaClient") && NETWORK_CODES.has(code)),
   );
+}
+
+/**
+ * For an error that can only come from the database: true while it is stopped, restarting or cut
+ * off. It can be back at any moment.
+ */
+export function isDatabaseUnreachable(error: unknown): boolean {
+  return someCause(error, (code) => NETWORK_CODES.has(code)) || isLostDatabaseQuery(error);
 }
 
 export async function retryOnTooManyConnections<T>(

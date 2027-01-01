@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EXECUTION_TICK_MS, startExecutionHeartbeat } from "./execution-heartbeat.js";
+import {
+  EXECUTION_TICK_MS,
+  LEASE_WITHOUT_RENEWAL_MS,
+  startExecutionHeartbeat,
+} from "./execution-heartbeat.js";
 
 afterEach(() => vi.useRealTimers());
 describe("execution heartbeat", () => {
@@ -34,6 +38,29 @@ describe("execution heartbeat", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(onFailure).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+  it("keeps a turn through a short outage and ends it before its hold runs out", async () => {
+    vi.useFakeTimers();
+    const away = Object.assign(new Error("Can't reach database server"), { code: "P1001" });
+    let reachable = false;
+    const query = async () => {
+      if (!reachable) throw away;
+    };
+    const renew = vi.fn(query);
+    const onFailure = vi.fn();
+    const stop = startExecutionHeartbeat({ checkStop: query, renew, onFailure });
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(onFailure).not.toHaveBeenCalled();
+    reachable = true;
+    await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+    expect(await renew.mock.results.at(-1)!.value).toBeUndefined();
+
+    reachable = false;
+    await vi.advanceTimersByTimeAsync(LEASE_WITHOUT_RENEWAL_MS - EXECUTION_TICK_MS);
+    expect(onFailure).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(away);
     stop();
   });
   it("checks cancellation within one tick and suppresses callbacks after cleanup", async () => {

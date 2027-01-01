@@ -39,6 +39,8 @@ request numbers are in brackets.
   answered until somebody started it again (#779).
 - The services of a server built from source start again after a crash or a reboot, as they already
   do with the published images (#781).
+- A bot that was busy while the database was away continues within seconds once it is back, instead
+  of after up to five minutes. A command that still runs then keeps running (#780).
 - After a server restart, a bot that was busy with something long continues at the next check
   instead of about five minutes later (#418).
 - After a restart with several bots on one computer, a bot continues its saved task. Before, it
