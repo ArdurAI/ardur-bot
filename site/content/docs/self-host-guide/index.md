@@ -619,8 +619,10 @@ SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=owner@example.com,reviewer@example.com
 SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
 EMAIL_FROM=Ardur <no-reply@example.com>
-# e2b, daytona, or box
+# e2b, daytona, or box, and its key. Without the key nobody can create a bot. The other two names
+# are DAYTONA_API_KEY and BOX_API_KEY.
 SANDBOX_PROVIDER=e2b
+E2B_API_KEY=replace-with-the-key
 AGENT_RUNTIME=pi
 WAKEUP_DRIVER=graphile
 DATA_DIR=/data
