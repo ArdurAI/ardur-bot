@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MemorySyncState } from "@ardurbot/contracts";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,6 +22,12 @@ vi.mock("@ardurbot/ui-web", () => ({
 import { GitMemoryStatus } from "./GitMemorySettings";
 
 const sentence = "Could not load sync status. Retry.";
+const sync = (status: MemorySyncState["status"]): MemorySyncState => ({
+  host: "git.example.test",
+  status,
+  branch: "main",
+  proposalBranch: null,
+});
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
@@ -39,7 +46,7 @@ const poll = () => act(async () => vi.advanceTimersByTimeAsync(5000));
 
 it("forgets a failed load once the sync status can be read again", async () => {
   api.syncState.mockRejectedValueOnce(new Error("offline"));
-  api.syncState.mockResolvedValue({ status: "current" });
+  api.syncState.mockResolvedValue(sync("ready"));
   await act(async () => root.render(<GitMemoryStatus />));
   expect(container.textContent).toContain(sentence);
   await poll();
@@ -47,7 +54,7 @@ it("forgets a failed load once the sync status can be read again", async () => {
 });
 
 it("keeps saying that a retry failed when only the status can be read", async () => {
-  api.syncState.mockResolvedValue({ status: "failed" });
+  api.syncState.mockResolvedValue(sync("failed"));
   api.retrySync.mockRejectedValue(new Error("offline"));
   await act(async () => root.render(<GitMemoryStatus />));
   await act(async () => container.querySelector("button")!.click());
