@@ -572,6 +572,8 @@ request numbers are in brackets.
 - Lists of memory documents show what a document is and whose it is instead of a file name, and
   the dashboard calls the shared computer "Team Computer" (#459).
 - The internet switch says when a computer is shared, and how many bots use it (#457).
+- Settings can be closed right after the space ID was copied. For a moment, Escape and the close button
+  did nothing (#765).
 - The copy buttons work on a server that is opened without https, and the page behind a command
   link shows the output at once (#458).
 - The recorded times of a run are saved in order, so an older copy no longer replaces a newer

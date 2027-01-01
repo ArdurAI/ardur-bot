@@ -425,6 +425,21 @@ it("shows a follow-up failure with a Retry that reruns only the follow-up", asyn
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("copies the space ID without keeping the settings window from closing", async () => {
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  const busy = vi.fn();
+  try {
+    await act(async () => root.render(<AccountSettings onBusyChange={busy} />));
+    await click("Copy");
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain("Copied");
+    expect(busy).not.toHaveBeenCalledWith(true);
+  } finally {
+    Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
 it("asks for a new sign-in only when the server says so", async () => {
   api.sessions.mockRejectedValueOnce(new ORPCError("BAD_GATEWAY", { status: 502 }));
   await act(async () => root.render(<AccountSettings />));
