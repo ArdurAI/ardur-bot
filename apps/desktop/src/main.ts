@@ -54,6 +54,7 @@ import { SetupJournalStore } from "./guided-setup/store.js";
 import { installHostService } from "./host-service-ipc.js";
 import { installSmokeEnabled, runInstallSmoke } from "./install-smoke.js";
 import {
+  bringForward,
   focusIntegration,
   integrationReturnId,
   registerIntegrationProtocol,
@@ -1759,7 +1760,7 @@ const startup = app.whenReady().then(async () => {
   });
   ipcMain.handle("desktop.integrations.focus", (event) => {
     if (fromMainWindow(event) && event.senderFrame === event.sender.mainFrame)
-      focusIntegration(mainWindow, "");
+      bringForward(mainWindow);
   });
   ipcMain.handle("desktop.integrations.ready", (event) => {
     if (!fromMainWindow(event) || event.senderFrame !== event.sender.mainFrame) return;
