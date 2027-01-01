@@ -2,7 +2,7 @@ import { cp, mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
@@ -85,6 +85,44 @@ async function readyWindow(running: ElectronApplication): Promise<Page> {
   return ready!;
 }
 
+const SHORTCUT = "Control+Space";
+
+const hasShortcut = (running: ElectronApplication) =>
+  running.evaluate(({ globalShortcut }, key) => globalShortcut.isRegistered(key), SHORTCUT);
+
+/**
+ * Chooses the quick access shortcut in the settings and sends a message from its small window.
+ * The key press itself is left out: a CI machine has no desktop that passes it on.
+ */
+async function useQuickAccess(running: ElectronApplication, page: Page, settings: Locator) {
+  await running.evaluate(({ globalShortcut }, key) => {
+    const register = globalShortcut.register.bind(globalShortcut);
+    globalShortcut.register = (shortcut, pressed) => {
+      if (shortcut === key) Object.assign(globalThis, { pressQuickAccess: pressed });
+      return register(shortcut, pressed);
+    };
+  }, SHORTCUT);
+  await settings.getByTestId("settings-nav-system").click();
+  await settings.getByLabel("Quick access shortcut").selectOption(SHORTCUT);
+  await expect.poll(() => hasShortcut(running)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+
+  const answers = page.getByRole("main").getByText("Hello from the stand-in model.");
+  const before = await answers.count();
+  const opened = running.waitForEvent("window");
+  await running.evaluate(() => Reflect.get(globalThis, "pressQuickAccess")());
+  const quick = await opened;
+  await expect(quick.getByLabel("Bot", { exact: true })).not.toHaveValue("");
+  await quick.getByLabel("Message", { exact: true }).fill("quick tea");
+  await quick.screenshot({ path: path.join(SCREENS, "17-local-app-quick-access.png") });
+  const closed = quick.waitForEvent("close");
+  await quick.getByRole("button", { name: "Send" }).click();
+  await closed;
+  await expect(page.getByRole("main").getByText("quick tea").last()).toBeVisible();
+  await expect(answers).toHaveCount(before + 1, { timeout: 60_000 });
+}
+
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
   test.setTimeout(420_000);
   const first = await launch();
@@ -129,17 +167,20 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
     await seen.settle(settings);
     await seen.inspect(settings, width);
   });
+  await useQuickAccess(first, page, settings);
   console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
   // What was said is still there after the app was closed and opened again.
   await first.close();
-  const again = await readyWindow(await launch());
+  const second = await launch();
+  const again = await readyWindow(second);
+  await expect.poll(() => hasShortcut(second)).toBe(true);
   await again.goto(new URL(chat, again.url()).href);
   await expect(composer(again)).toBeVisible({ timeout: 60_000 });
   await expect(again.getByRole("main").getByText("kettle-42").last()).toBeVisible();
   // The bot works after the restart too.
   await runCommand(again, "echo teapot-$((50+5))", "teapot-55");
-  await again.screenshot({ path: path.join(SCREENS, "17-local-app-reopened.png") });
+  await again.screenshot({ path: path.join(SCREENS, "18-local-app-reopened.png") });
   const open = seen.problems.filter((line) => !EXPECTED.some((text) => line.includes(text)));
   expect(open).toEqual([]);
 });
