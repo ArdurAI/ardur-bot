@@ -494,10 +494,15 @@ export default function Account() {
                 <Text numberOfLines={1} style={styles.archivedName}>
                   {bot.name}
                 </Text>
-                <Pressable onPress={() => void restoreBot(bot.id)} hitSlop={8}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void restoreBot(bot.id)}
+                  hitSlop={8}
+                >
                   <Text style={styles.restoreLabel}>{t("Restore")}</Text>
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() =>
                     confirmDeleteBot(bot, () =>
                       setArchivedBots((bots) => bots.filter((item) => item.id !== bot.id)),

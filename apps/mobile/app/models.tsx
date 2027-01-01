@@ -864,7 +864,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                       <Text style={styles.secondary}>
                         {t("Finish signing in in your browser:")}
                       </Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.secondary}>
@@ -897,7 +900,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                   ) : (
                     <>
                       <Text style={styles.secondary}>{t("Enter this code in your browser:")}</Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.code}>{oauth.userCode}</Text>
