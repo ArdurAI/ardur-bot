@@ -381,24 +381,25 @@ export function McpServersOverlay({
               const known = new Set(servers.map((server) => server.id));
               void refresh()
                 .then((listed) =>
-                  // Without a loaded list, nobody can tell which servers are new.
-                  setReviewing(
-                    loaded
-                      ? listed.filter(
-                          (server) =>
-                            server.enabled &&
+                  setReviewing((waiting) =>
+                    listed.filter(
+                      (server) =>
+                        server.enabled &&
+                        (waiting.some(({ id }) => id === server.id) ||
+                          // Without a loaded list, nobody can tell which servers are new.
+                          (loaded &&
                             !server.catalogId &&
                             !server.managedBy &&
-                            !known.has(server.id),
-                        )
-                      : [],
+                            !known.has(server.id))),
+                    ),
                   ),
                 )
                 .catch(() => undefined);
             }}
           />
         ) : null}
-        {reviewing[0] ? (
+        {/* The review waits while somebody edits the configuration. */}
+        {reviewing[0] && !editing ? (
           <McpToolReview
             key={reviewing[0].id}
             server={reviewing[0]}
