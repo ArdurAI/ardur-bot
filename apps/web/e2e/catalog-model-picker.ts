@@ -66,8 +66,10 @@ export async function selectCatalogModel(
   const option = page
     .getByRole("listbox", { name: "Model options", exact: true })
     .getByRole("option")
-    .filter({ has: page.getByText(model.label, { exact: true }) })
-    .filter(model.ready ? {} : { hasText: company });
+    .filter({
+      has: page.getByText(model.label, { exact: true }),
+      ...(model.ready ? {} : { hasText: company }),
+    });
   await picker.click();
   await search.fill(model.label);
   if (!(await option.isVisible()) && !showAll && (await showAllToggle.isVisible())) {
