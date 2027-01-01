@@ -322,7 +322,7 @@ export function ProviderErrorMessage({
           <Trans>Open Settings</Trans>
         </Button>
       ) : null}
-      {/* Only a failed run has a kind. A message that could not be sent is still in the composer. */}
+      {/* Only a failed run has a kind; an unsent message is still in the composer. */}
       {providerErrorKind && error.kind !== "model-unavailable" && onRetry ? (
         <Button variant="link" size="xs" className="text-destructive" onClick={onRetry}>
           <Trans>Retry</Trans>
