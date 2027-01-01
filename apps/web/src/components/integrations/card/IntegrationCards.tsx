@@ -269,22 +269,43 @@ export function IntegrationCards({
       row.state !== "cancelled",
   );
   const descriptor = data.catalog.find((entry) => entry.id === active?.catalogId);
+  const problem =
+    error || unread ? (
+      <div role="alert">
+        <p className="text-sm text-destructive">
+          {error === "token" ? t`Enter a valid token.` : t`Could not connect or load integrations.`}
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setError(null);
+            void refresh();
+          }}
+        >{t`Try again`}</Button>
+      </div>
+    ) : null;
   // Leaving the page now would lose what was typed for an API that is being added.
   if (active && descriptor && !changingApis)
     return (
-      <IntegrationDetails
-        descriptor={descriptor}
-        connection={active}
-        onBack={() => setSelected(null)}
-        onChanged={refresh}
-        onReconnect={() => {
-          if (active.transport === "host-cli") void connect(descriptor, active, "host");
-          else if (descriptor.authKind === "token") {
-            setSelected(null);
-            setTokenFor(descriptor.id);
-          } else void connect(descriptor, active);
-        }}
-      />
+      <div className="space-y-4">
+        {problem}
+        <IntegrationDetails
+          descriptor={descriptor}
+          connection={active}
+          onBack={() => setSelected(null)}
+          onChanged={() => {
+            setError(null);
+            return refresh();
+          }}
+          onReconnect={() => {
+            if (active.transport === "host-cli") void connect(descriptor, active, "host");
+            else if (descriptor.authKind === "token") {
+              setSelected(null);
+              setTokenFor(descriptor.id);
+            } else void connect(descriptor, active);
+          }}
+        />
+      </div>
     );
 
   function status(connection?: IntegrationConnection) {
@@ -395,22 +416,7 @@ export function IntegrationCards({
           {notice}
         </p>
       ) : null}
-      {error || unread ? (
-        <div role="alert">
-          <p className="text-sm text-destructive">
-            {error === "token"
-              ? t`Enter a valid token.`
-              : t`Could not connect or load integrations.`}
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setError(null);
-              void refresh();
-            }}
-          >{t`Try again`}</Button>
-        </div>
-      ) : null}
+      {problem}
       <IntegrationTable
         rows={rows}
         waiting={loaded ? undefined : unread ? "failed" : "loading"}

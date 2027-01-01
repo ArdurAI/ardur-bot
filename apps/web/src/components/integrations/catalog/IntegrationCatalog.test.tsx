@@ -362,6 +362,18 @@ describe("Settings integration catalog", () => {
       expect.objectContaining({ connectionId: remote.id, authKind: "oauth" }),
     );
   });
+  it("shows a failed reconnect on the connection's page, and forgets it after the next change", async () => {
+    connections = [connected];
+    api.connect.mockRejectedValueOnce(new Error("offline"));
+    await mount();
+    await click(button("Manage"));
+    await click(button("Reconnect"));
+    expect(button("Disconnect")).toBeDefined();
+    expect(container.textContent).toContain("Could not connect or load integrations.");
+    await click(button("Disconnect"));
+    expect(container.querySelector("table")).not.toBeNull();
+    expect(container.textContent).not.toContain("Could not connect or load integrations.");
+  });
   it("filters Yours and Catalog without mixing custom MCP servers into product accounts", async () => {
     connections = [connected];
     await mount();
