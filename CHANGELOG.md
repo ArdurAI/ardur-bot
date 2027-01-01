@@ -407,6 +407,8 @@ request numbers are in brackets.
   the connected voice provider (#701).
 - A connected voice can be used in every space. Before, the list of voices was empty in a space
   without a voice in use (#700).
+- When a voice provider rejected your key, or cannot be reached, the app says so. Before, it said only
+  that the voice settings could not load (#702).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
