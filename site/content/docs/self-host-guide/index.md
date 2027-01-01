@@ -772,7 +772,10 @@ its home folder are gone.
 
 An older version does not work with a database that a newer one has changed. To go back,
 [remove the installation](#remove-an-installation) and [restore](#restore) the backup with the version
-it was made with. What happened after the backup is lost.
+that was running before. What happened after the backup is lost. If you run from a checkout, note that
+version before the update: `git rev-parse HEAD` prints it.
+
+Images of the old version stay on the disk until you remove them with `docker image rm`.
 
 ### Upgrade published images
 
@@ -798,13 +801,27 @@ new version in place of the old one. The backup has the old `.env` and the old
 Get the new version first, because its backup script also works where an older one did not:
 
 ```bash
-git pull
-./scripts/backup.sh
+git pull &&
+./scripts/backup.sh &&
 docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
 ```
 
-If you checked out a release tag, use `git fetch --tags` and `git checkout <new tag>` in place of
+If you checked out a release tag, use `git fetch --tags && git checkout <new tag>` in place of
 `git pull`.
+
+To go back, run this in the checkout. **It deletes everything that came after the backup.** The second
+line also removes the bots' computers of other Ardur installations on this machine; they get new ones
+with their files on the next message.
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop &&
+docker ps -aq --filter label=ardurbot.managed=true | xargs -r docker rm -f &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml down -v &&
+sudo rm -rf data &&
+git checkout <old version> &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml build &&
+./scripts/restore.sh backups/<stamp>
+```
 
 ### Upgrade a public single-VM deployment
 

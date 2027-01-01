@@ -14,6 +14,11 @@ async function chooseOwnServer(page: Page) {
   await page.getByRole("option", { name: "OpenAI-compatible" }).click();
 }
 
+const ASK_IMAGE =
+  "docker ps -q --filter label=ardurbot.managed=true | xargs docker inspect -f '{{.Config.Image}}'";
+/** The image of the bot's computer. */
+const computerImage = () => execSync(ASK_IMAGE).toString().trim();
+
 /** Starts on the last published release. UPDATE puts this version in its place. */
 test("an update keeps the account, the chat and the bot's files", async ({ page }, testInfo) => {
   const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
@@ -24,6 +29,7 @@ test("an update keeps the account, the chat and the bot's files", async ({ page 
     await connectModel(page, address, chooseOwnServer);
     await runCommand(page, "printf 'kettle-%s' 42 | tee ~/tea.txt", "kettle-42", 240_000);
     await captureScreenshot(page, testInfo, "server-before-update");
+    expect(computerImage()).toMatch(/^ghcr\.io\//);
 
     const chat = new URL(page.url()).pathname;
     await page.goto("about:blank");
@@ -34,6 +40,7 @@ test("an update keeps the account, the chat and the bot's files", async ({ page 
     }).toPass({ timeout: 180_000 });
     await expect(page.getByRole("main").getByText("kettle-42").last()).toBeVisible();
     await runCommand(page, "sed s/^/teapot-/ ~/tea.txt", "teapot-kettle-42", 240_000);
+    expect(computerImage()).toBe("ardurbot-install/computer:test");
     await captureScreenshot(page, testInfo, "server-after-update");
     expect(await walkSettings(page, testInfo, "images")).toEqual([]);
   } finally {
