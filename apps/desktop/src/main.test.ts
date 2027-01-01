@@ -293,6 +293,7 @@ describe("guided setup service handoff", () => {
       pendingPreviousWindow: null,
       appShowsResetData: false,
       legacyCompose: false,
+      setupSaveInProgress: false,
       quitting: false,
       warmWindowTimer: undefined,
       clearTimeout: vi.fn(),
@@ -327,6 +328,11 @@ describe("guided setup service handoff", () => {
     main.currentSetup = { mode: "existing" };
     expect(await main.confirmLocalReset({})).toBe(true);
     expect(main.canLeaveSetup()).toBe(true);
+    // Closing the window during a save leaves the services to that save.
+    main.setupSaveInProgress = true;
+    main.restoreAppWindowAfterSetup();
+    expect(localMode.stop).not.toHaveBeenCalled();
+    main.setupSaveInProgress = false;
     main.restoreAppWindowAfterSetup();
     expect(localMode.stop).toHaveBeenCalledOnce();
   });

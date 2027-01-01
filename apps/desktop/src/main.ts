@@ -940,7 +940,9 @@ function restoreAppWindowAfterSetup() {
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
   if (mainWindow === null || !hasAppBehindSetup()) return;
   // Setup may have started this computer's services; an app on another server does not use them.
-  if (currentSetup?.mode === "existing" && !legacyCompose) void localMode.stop();
+  // A save that still runs decides about them itself, and may need them again if it fails.
+  if (currentSetup?.mode === "existing" && !legacyCompose && !setupSaveInProgress)
+    void localMode.stop();
   clearTimeout(warmWindowTimer);
   mainWindow.show();
   mainWindow.focus();
