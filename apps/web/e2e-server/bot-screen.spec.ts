@@ -56,7 +56,12 @@ test("bot screen", async ({ page }, testInfo) => {
       await page.waitForTimeout(3_000);
     });
     await step("type", async () => {
-      await screen.click({ position: { x: 300, y: 200 } });
+      // The browser of the bot is in front. The bar below brings the other window forward.
+      const box = (await screen.boundingBox())!;
+      await screen.click({ position: { x: box.width * 0.33, y: box.height * 0.98 } });
+      await page.waitForTimeout(1_000);
+      await shot("window-in-front");
+      await screen.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
       await page.keyboard.type("echo written by hand > ~/hand.txt", { delay: 40 });
       await page.keyboard.press("Enter");
       await page.waitForTimeout(2_000);
@@ -84,7 +89,12 @@ test("bot screen", async ({ page }, testInfo) => {
       await page.waitForTimeout(3_000);
     });
     await step("type for the bot", async () => {
-      await screen.click({ position: { x: 300, y: 200 } });
+      // The browser of the bot is in front. The bar below brings the other window forward.
+      const box = (await screen.boundingBox())!;
+      await screen.click({ position: { x: box.width * 0.33, y: box.height * 0.98 } });
+      await page.waitForTimeout(1_000);
+      await shot("window-in-front");
+      await screen.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
       await page.keyboard.type("echo signed in by hand > ~/sign.txt", { delay: 40 });
       await page.keyboard.press("Enter");
       await page.waitForTimeout(1_000);
@@ -92,7 +102,7 @@ test("bot screen", async ({ page }, testInfo) => {
     await step("done", async () => {
       await page.getByRole("button", { name: "I’m done", exact: true }).last().click();
       await expect(page.getByTestId("computer-viewport")).toBeHidden();
-      await expect(page.getByRole("main").getByText("The command said:").last()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("main").getByText("Thank you for signing in.").last()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(4_000);
       return (await page.getByRole("main").innerText()).slice(-400);
     });

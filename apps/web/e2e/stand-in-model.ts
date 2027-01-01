@@ -22,6 +22,10 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   const last = messages.at(-1);
   if (last?.role === "tool") return { text: `The command said: ${textOf(last.content)}` };
   const said = textOf(messages.findLast((message) => message.role === "user")?.content);
+  // The bot hears that the person is done. A real model does not ask for the same again.
+  if (JSON.stringify(messages).includes("The user finished the login")) {
+    return { text: "Thank you for signing in." };
+  }
   const tool = /tool:\s*(\w+)\s+(\{[^\n]*\})/.exec(said);
   if (tool && body.tools?.some((offered) => offered.function.name === tool[1])) {
     return { name: tool[1]!, arguments: tool[2]! };
