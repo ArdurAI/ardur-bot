@@ -310,6 +310,10 @@ export default function PluginsPage({
                           : []),
                         {
                           label: t`Uninstall`,
+                          confirm: {
+                            title: t`Uninstall ${row.name}?`,
+                            description: t`Bots can no longer use its skills, commands, and tools.`,
+                          },
                           action: () =>
                             void action(() =>
                               native
@@ -376,6 +380,10 @@ export default function PluginsPage({
                   actions={[
                     {
                       label: t`Remove marketplace`,
+                      confirm: {
+                        title: t`Remove ${marketplace.name}?`,
+                        description: t`Its plugins leave this list. You can add the marketplace again later.`,
+                      },
                       disabled: data.installs.some((row) => row.marketplaceId === marketplace.id),
                       action: () =>
                         void action(() => rpc.plugins.removeMarketplace({ id: marketplace.id })),

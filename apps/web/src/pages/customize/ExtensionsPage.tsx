@@ -152,6 +152,7 @@ export default function ExtensionsPage({
           <AlertDialogFooter>
             <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!startingOver}
               onClick={() => {
                 setStartingOver(false);
                 void action(() => bridge.startOver(selectedSpaceId()));
@@ -187,6 +188,10 @@ export default function ExtensionsPage({
                     },
                     {
                       label: t`Uninstall`,
+                      confirm: {
+                        title: t`Uninstall ${item.name}?`,
+                        description: t`Its settings are deleted, and bots can no longer use its tools.`,
+                      },
                       action: () => void action(() => bridge.uninstall(selectedSpaceId(), item.id)),
                     },
                   ]}

@@ -1598,6 +1598,14 @@ msgstr "Bots respondendo ao mesmo tempo"
 msgid "Bots are working"
 msgstr "Bots estão trabalhando"
 
+#: src/pages/customize/PluginsPage.tsx
+msgid "Bots can no longer use its skills, commands, and tools."
+msgstr ""
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "Bots can no longer use this skill."
+msgstr ""
+
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
 msgid "Bots keep the board and memory current"
@@ -1701,6 +1709,7 @@ msgstr "Não é possível acessar o servidor."
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/customize/ConfigureExtension.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/McpCredentialFix.tsx
@@ -5418,6 +5427,14 @@ msgstr ""
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Suas conversas, arquivos e rotinas serão excluídos permanentemente. Os bots criados ficam na sua lista."
 
+#: src/pages/customize/PluginsPage.tsx
+msgid "Its plugins leave this list. You can add the marketplace again later."
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Its settings are deleted, and bots can no longer use its tools."
+msgstr ""
+
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Jev needs a TypeSafe API key."
 msgstr ""
@@ -7843,6 +7860,13 @@ msgstr "Remover"
 #: src/pages/Shell.tsx
 msgid "Remove {0}"
 msgstr "Remover {0}"
+
+#. placeholder {0}: marketplace.name
+#. placeholder {0}: skill.name
+#: src/pages/customize/PluginsPage.tsx
+#: src/pages/customize/SkillsPage.tsx
+msgid "Remove {0}?"
+msgstr ""
 
 #. placeholder {0}: targetName(removing)
 #: src/pages/fleet/FleetSettings.tsx
@@ -10337,6 +10361,13 @@ msgstr "Deixar de seguir"
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/PluginsPage.tsx
 msgid "Uninstall"
+msgstr ""
+
+#. placeholder {0}: item.name
+#. placeholder {0}: row.name
+#: src/pages/customize/ExtensionsPage.tsx
+#: src/pages/customize/PluginsPage.tsx
+msgid "Uninstall {0}?"
 msgstr ""
 
 #: src/components/ai/CompactWorkRecord.tsx
