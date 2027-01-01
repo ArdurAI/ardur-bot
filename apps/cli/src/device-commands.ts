@@ -14,6 +14,7 @@ import {
   wellFormedUnicode,
 } from "@ardurbot/contracts";
 import type { Command } from "./args.js";
+import { listBots, pickBot } from "./bots.js";
 import { nonce } from "./client.js";
 import type { CommandDependencies, DeviceClient } from "./commands.js";
 import { safeDiagnostic } from "./text.js";
@@ -108,20 +109,8 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
         throw new CliError("Write a task within 32,000 characters.", 3);
       let botId: string | undefined;
       if (command.bot) {
-        const bots = await client.request<Array<{ id: string; name: string }>>("rpc", {
-          procedure: "bots/list",
-          input: {},
-        });
-        if (
-          !Array.isArray(bots) ||
-          bots.some((bot) => typeof bot.id !== "string" || typeof bot.name !== "string")
-        )
-          throw new CliError("Home returned an incomplete bot list.");
-        const exact = bots.find((bot) => bot.id === command.bot);
-        const matches = exact ? [exact] : bots.filter((bot) => bot.name === command.bot);
-        if (matches.length !== 1) throw new CliError("Choose a bot id from ardur bots.", 3);
         // The list holds the whole bot, its instructions too; the result names it only.
-        result.bot = { id: matches[0]!.id, name: matches[0]!.name };
+        result.bot = pickBot(await listBots(client), command.bot);
         botId = result.bot.id;
       }
       // clientNonce already is the durable per-device request id. No new wire field is needed.
