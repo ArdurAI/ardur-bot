@@ -22,6 +22,7 @@ export function connectionComputerImage(
     override:
       (profile === "developer" ? settings.developerImage : settings.standardImage) ?? deployment,
     appVersion: APP_VERSION,
+    imageTag: env.ARDURBOT_IMAGE_TAG,
     channel: env.ARDURBOT_COMPUTER_CHANNEL,
   });
 }

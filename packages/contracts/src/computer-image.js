@@ -43,7 +43,9 @@ export function localComputerImage(profile = "base") {
 /**
  * One order for every computer: an explicit image, a local build the caller found, the recorded
  * digest, then the published channel tag. Developer adds `-developer` to the published tag.
- * @param {{ profile?: "base" | "developer"; override?: string; localPresent?: boolean; appVersion: string; channel?: string }} input
+ * A release, also a prerelease that runs as its published app image `v<version>`, uses the computer
+ * published with it. Other prerelease builds follow the moving `dev` tag.
+ * @param {{ profile?: "base" | "developer"; override?: string; localPresent?: boolean; appVersion: string; imageTag?: string; channel?: string }} input
  */
 export function resolveComputerImage(input) {
   const profile = input.profile ?? "base";
@@ -61,7 +63,8 @@ export function resolveComputerImage(input) {
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
     throw new Error("The application version cannot select a computer image");
   }
-  const channel = selectedChannel ?? (version.includes("-") ? "dev" : "release");
+  const released = !version.includes("-") || input.imageTag?.trim() === `v${version}`;
+  const channel = selectedChannel ?? (released ? "release" : "dev");
   const tag = channel === "dev" ? "dev" : version;
   return `${PUBLISHED_COMPUTER_IMAGE}:${tag}${profile === "developer" ? "-developer" : ""}`;
 }

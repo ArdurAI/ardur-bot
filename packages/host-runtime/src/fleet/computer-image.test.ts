@@ -20,6 +20,9 @@ it("prefers the connection's image, then the deployment image for Standard, then
     `${published}:${tag}-developer`,
   );
   expect(connectionComputerImage("base", {}, {})).toBe(`${published}:${tag}`);
+  expect(connectionComputerImage("base", {}, { ARDURBOT_IMAGE_TAG: `v${version}` })).toBe(
+    `${published}:${version}`,
+  );
   expect(connectionComputerImage("developer", {}, { ARDURBOT_COMPUTER_CHANNEL: "release" })).toBe(
     `${published}:${version}-developer`,
   );
