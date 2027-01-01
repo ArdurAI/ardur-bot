@@ -391,7 +391,9 @@ describe("terminal authorization", () => {
     const origin = "https://app.example";
     const first = await open();
     f.computer.state = "booting";
-    await f.routes.gateway!.attach(first.ticket, origin, 0, socket);
+    const connection = await f.routes.gateway!.attach(first.ticket, origin, 0, socket);
+    f.computer.state = "suspending";
+    await connection.receive(JSON.stringify({ type: "ping" }));
     expect(f.provider.close).not.toHaveBeenCalled();
     const second = await open();
     f.computer.controlHolder = "none";

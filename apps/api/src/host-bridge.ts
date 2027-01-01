@@ -3,7 +3,7 @@ import type { IncomingMessage } from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
-import { McpComputerNotConnectedError } from "@ardurbot/adapters";
+import { McpComputerNotConnectedError, runsForPersonInControl } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
@@ -502,8 +502,7 @@ export class HostBridge {
       // Cleanup must remain possible after lease loss, sleep, or a changed control fence.
       if (action.type === "close" || action.type === "revoke") return true;
       return (
-        computer.controlHolder === "user" &&
-        computer.state === "running" &&
+        runsForPersonInControl(computer) &&
         !computer.maintenanceId &&
         computer.controlBotId === bot.id &&
         computer.controlLeaseId === action.leaseId &&

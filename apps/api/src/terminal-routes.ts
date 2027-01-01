@@ -87,9 +87,8 @@ export function createTerminalRoutes(deps: {
             !session ||
             computer.screenGeneration !== grant.computerGeneration ||
             !(await availableOn(computer, grant.actor)) ||
-            (computer.state !== "running" && !runsForPersonInControl(computer)) ||
             computer.maintenanceId ||
-            !hasActiveComputerControl(computer) ||
+            !runsForPersonInControl(computer) ||
             computer.controlBotId !== grant.botId ||
             computer.controlLeaseId !== grant.context.leaseId ||
             computer.controlFence !== grant.context.fence ||

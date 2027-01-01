@@ -56,8 +56,8 @@ export function hasActiveComputerControl(
 }
 
 /**
- * Every turn of a bot claims its running computer as "booting" for a moment. A person who has
- * control at that time keeps it, so for that person the computer still runs.
+ * A turn of a bot claims its running computer as "booting" for a moment, and as "suspending" while
+ * it saves the files. A person who has control keeps it, so for that person the computer runs.
  */
 export function runsForPersonInControl(
   computer: NonNullable<Parameters<typeof hasActiveComputerControl>[0]> & {
@@ -66,7 +66,7 @@ export function runsForPersonInControl(
   },
 ): boolean {
   return (
-    computer.state === "booting" &&
+    ["running", "booting", "suspending"].includes(computer.state) &&
     Boolean(computer.providerRef) &&
     hasActiveComputerControl(computer)
   );

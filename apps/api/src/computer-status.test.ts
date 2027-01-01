@@ -119,6 +119,8 @@ describe("toComputerStatus", () => {
       homeRevision: "revision-1",
     };
     expect(toComputerStatus("bot-1", computer).state).toBe("running");
+    expect(toComputerStatus("bot-1", { ...computer, state: "suspending" }).state).toBe("running");
+    expect(toComputerStatus("bot-1", { ...computer, state: "stopped" }).state).toBe("stopped");
     const released = { ...computer, controlHolder: "none" };
     expect(toComputerStatus("bot-1", released).state).toBe("booting");
     expect(toComputerStatus("bot-1", { ...computer, providerRef: null }).state).toBe("booting");
