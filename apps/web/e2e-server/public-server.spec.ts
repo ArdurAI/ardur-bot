@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { composer, connectModel, signUp } from "../e2e/first-start";
 import { captureScreenshot, openUserSettings, rpc } from "../e2e/helpers";
@@ -38,6 +38,28 @@ async function say(page: Page, text: string) {
   await composer(page).fill(text);
   await composer(page).press("Enter");
   await expect(answers).toHaveCount(before + 1, { timeout: 90_000 });
+}
+
+/** Starts the board in the settings and adds an item. */
+async function startBoard(page: Page, testInfo: TestInfo) {
+  await page.goto("/app/bots");
+  const settings = await openUserSettings(page, "boards");
+  await settings.getByRole("button", { name: "Start board" }).click({ timeout: 60_000 });
+  await page.getByRole("dialog").last().getByRole("button", { name: "Confirm" }).click();
+  await expect(settings.getByText("Ready", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.goto("/app/board");
+  await page.getByRole("button", { name: "New item" }).click();
+  const form = page.getByRole("dialog", { name: "New item" });
+  await form.getByLabel("Title").fill("Boil water");
+  await form.getByRole("button", { name: "New item" }).click();
+  await expect(form).toBeHidden({ timeout: 60_000 });
+  await expectItem(page);
+  await captureScreenshot(page, testInfo, "server-board");
+}
+
+async function expectItem(page: Page) {
+  const ready = page.locator('[data-board-column="ready"]');
+  await expect(ready).toContainText("Boil water", { timeout: 60_000 });
 }
 
 /** Asked inside the containers, because the page reads its version from the checkout. */
@@ -92,6 +114,7 @@ test("a new public server lets only invited people in, answers, and keeps the ch
 
     const chat = new URL(page.url()).pathname;
     const problems = await walkSettings(page, testInfo, INSTALL);
+    await startBoard(page, testInfo);
 
     await page.goto("about:blank");
     execSync(REPLACE_CONTAINERS, { stdio: "inherit" });
@@ -101,6 +124,8 @@ test("a new public server lets only invited people in, answers, and keeps the ch
     }).toPass({ timeout: 180_000 });
     await expect(page.getByRole("main").getByText("first tea").last()).toBeVisible();
     await say(page, "second tea");
+    await page.goto("/app/board");
+    await expectItem(page);
     expect(problems).toEqual([]);
   } finally {
     model.close();
@@ -120,6 +145,8 @@ test("a restored public server still has the account and the chat", async ({ pag
     await expect(page.getByRole("main").getByText("second tea").last()).toBeVisible();
     await say(page, "third tea");
     await captureScreenshot(page, testInfo, "server-restored");
+    await page.goto("/app/board");
+    await expectItem(page);
   } finally {
     model.close();
   }
