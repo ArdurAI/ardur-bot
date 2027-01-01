@@ -68,7 +68,14 @@ export class GraphileJobPublisher implements JobPublisher {
 
   private getUtils(): Promise<WorkerUtils> {
     if (this.closed) throw new Error("Background job publisher is closed");
-    this.utils ??= makeWorkerUtils({ pgPool: this.pgPool });
+    if (!this.utils) {
+      const utils = makeWorkerUtils({ pgPool: this.pgPool });
+      this.utils = utils;
+      // It connects at once. A failure must not stay, or no job could be queued ever again.
+      utils.catch(() => {
+        if (this.utils === utils) this.utils = undefined;
+      });
+    }
     return this.utils;
   }
 }

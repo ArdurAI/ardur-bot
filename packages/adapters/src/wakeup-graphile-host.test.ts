@@ -38,6 +38,24 @@ it("puts all revisions and generations of one document in the same Graphile queu
   await publisher.close();
 });
 
+it("queues jobs again after the first connection failed", async () => {
+  const addJob = vi.fn();
+  makeWorkerUtils.mockReset();
+  makeWorkerUtils
+    .mockRejectedValueOnce(new Error("database is away"))
+    .mockResolvedValueOnce({ addJob, release: vi.fn() });
+  const publisher = new GraphileJobPublisher({} as Pool);
+  const job = { name: "run.continue" as const, payload: { runId: "run" } };
+
+  await expect(publisher.enqueue(job)).rejects.toThrow("database is away");
+  await publisher.enqueue(job);
+  await publisher.enqueue(job);
+
+  expect(addJob).toHaveBeenCalledTimes(2);
+  expect(makeWorkerUtils).toHaveBeenCalledTimes(2);
+  await publisher.close();
+});
+
 it("replaces waiting Git pushes per space and serializes their execution", async () => {
   const addJob = vi.fn(async () => undefined);
   makeWorkerUtils.mockResolvedValueOnce({ addJob, release: vi.fn() });
