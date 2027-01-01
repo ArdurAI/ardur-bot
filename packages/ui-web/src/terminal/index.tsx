@@ -222,9 +222,11 @@ export default function ComputerTerminal({
       lostAt ||= Date.now();
       if (Date.now() - lostAt >= TERMINAL_GRACE_MS) return false;
       setState("connecting");
+      // Several terminals lose the connection together and would keep meeting each other.
+      const wait = 1_000 + Math.random() * 500;
       retry = setTimeout(() => {
         void connect();
-      }, 1_000);
+      }, wait);
       return true;
     };
     const connect = async () => {

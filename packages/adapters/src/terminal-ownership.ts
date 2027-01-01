@@ -5,6 +5,16 @@ import type { PrismaClient } from "@ardurbot/db";
 export const HUMAN_TERMINAL_CONTROL =
   "A person has control of this computer; wait until they release it.";
 export class ComputerAdmissionError extends Error {}
+const RELEASE_AGAIN_MS = 5_000;
+/** A reservation that stays behind would keep the computer busy for an hour. */
+async function release(prisma: PrismaClient, id: string, until: number): Promise<void> {
+  try {
+    await prisma.computerAdmission.deleteMany({ where: { id } });
+  } catch {
+    if (Date.now() >= until) return;
+    setTimeout(() => void release(prisma, id, until), RELEASE_AGAIN_MS).unref?.();
+  }
+}
 /** Short DB transactions reserve admission; a long command never holds a connection. */
 export async function withComputerAdmission<T>(
   prisma: PrismaClient,
@@ -13,6 +23,7 @@ export async function withComputerAdmission<T>(
   human = false,
 ): Promise<T> {
   const id = randomUUID();
+  const until = Date.now() + MAX_SANDBOX_COMMAND_TIMEOUT_MS + 60_000;
   await prisma.$transaction(async (tx) => {
     const [lock] = await tx.$queryRaw<
       Array<{ acquired: boolean }>
@@ -33,13 +44,13 @@ export async function withComputerAdmission<T>(
         id,
         computerId,
         kind: human ? "human" : "command",
-        expiresAt: new Date(Date.now() + MAX_SANDBOX_COMMAND_TIMEOUT_MS + 60_000),
+        expiresAt: new Date(until),
       },
     });
   });
   try {
     return await work();
   } finally {
-    await prisma.computerAdmission.deleteMany({ where: { id } });
+    await release(prisma, id, until);
   }
 }

@@ -423,6 +423,7 @@ it.each(["comes back", "is refused", "stays away"])(
   "asks for its open terminal again until it %s",
   async (end) => {
     vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal(
       "ResizeObserver",
@@ -459,7 +460,10 @@ it.each(["comes back", "is refused", "stays away"])(
       await ready();
       ticket.mockRejectedValue(new TypeError("Failed to fetch"));
       await act(async () => socket.onclose());
-      await pass(5_500);
+      await pass(2_500);
+      const busy = Object.assign(new Error("Busy."), { code: "TOO_MANY_REQUESTS" });
+      ticket.mockRejectedValue(busy);
+      await pass(3_000);
       expect(ticket).toHaveBeenCalledTimes(6);
       expect(ticket).toHaveBeenLastCalledWith("open");
       expect(host.textContent).toContain("Connecting");
@@ -474,6 +478,7 @@ it.each(["comes back", "is refused", "stays away"])(
         await pass(1_000);
         expect(host.textContent).toContain("It ended.");
       } else {
+        ticket.mockRejectedValue(new TypeError("Failed to fetch"));
         await pass(30_000);
         expect(host.textContent).toContain("Session ended");
       }
@@ -483,6 +488,7 @@ it.each(["comes back", "is refused", "stays away"])(
     } finally {
       await act(async () => root.unmount());
       host.remove();
+      random.mockRestore();
       vi.useRealTimers();
     }
   },

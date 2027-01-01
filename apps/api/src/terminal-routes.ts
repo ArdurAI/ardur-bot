@@ -230,7 +230,10 @@ export function createTerminalRoutes(deps: {
           });
         }
         if (error instanceof ComputerAdmissionError)
-          throw new ORPCError("CONFLICT", { message: error.message });
+          // For an open terminal this only means busy: several ask again at the same moment.
+          throw new ORPCError(input.sessionId ? "TOO_MANY_REQUESTS" : "CONFLICT", {
+            message: error.message,
+          });
         if (error instanceof Error && error.message === TERMINAL_UNAVAILABLE)
           throw new ORPCError("BAD_REQUEST", { message: TERMINAL_UNAVAILABLE });
         if (error instanceof Error && error.message === TERMINAL_ENDED)

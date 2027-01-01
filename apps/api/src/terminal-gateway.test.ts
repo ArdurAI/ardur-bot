@@ -22,7 +22,7 @@ function setup(fleet?: TerminalProvider) {
     sequence = 0;
   const output: TerminalOutput[] = [];
   let wake: (() => void) | undefined;
-  let auditFails: boolean | "hangs" = false;
+  let auditFails: boolean | string = false;
   const audit: string[] = [],
     order: string[] = [];
   const provider: TerminalProvider = {
@@ -81,7 +81,7 @@ function setup(fleet?: TerminalProvider) {
     now: () => now,
     audit: async (type) => {
       if (auditFails === "hangs") await new Promise(() => {});
-      if (auditFails) throw new Error("Connection closed");
+      if (auditFails === true || auditFails === type) throw new Error("Connection closed");
       audit.push(type);
       order.push(type);
     },
@@ -103,7 +103,7 @@ function setup(fleet?: TerminalProvider) {
     sent,
     disconnected,
     socket,
-    failAudit: (fails: boolean | "hangs") => {
+    failAudit: (fails: boolean | string) => {
       auditFails = fails;
     },
     setNow: (time: number) => {
@@ -515,7 +515,7 @@ describe("human terminal gateway", () => {
     await attached.receive('{"type":"resize","cols":90,"rows":24}');
     f.authorize.mockRejectedValue(new Error("Connection closed"));
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(f.socket.close).toHaveBeenCalledOnce();
+    expect(f.socket.close).toHaveBeenCalled();
     expect(f.provider.resize).not.toHaveBeenCalled();
     await expect(attached.receive(encodeTerminalFrame(1, Uint8Array.of(1)))).rejects.toThrow();
     attached.detach();
@@ -526,6 +526,12 @@ describe("human terminal gateway", () => {
     expect(f.provider.close).not.toHaveBeenCalled();
 
     f.authorize.mockResolvedValue(undefined);
+    f.failAudit("reconnected");
+    const early = await f.gateway.request(f.grant, "https://app.example", issued.sessionId);
+    await expect(
+      f.gateway.attach(early.ticket, "https://app.example", 0, f.socket),
+    ).rejects.toThrow("Connection closed");
+    f.failAudit(false);
     const again = await f.gateway.request(f.grant, "https://app.example", issued.sessionId);
     const back = await f.gateway.attach(again.ticket, "https://app.example", 0, f.socket);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -561,9 +567,14 @@ describe("human terminal gateway", () => {
     expect(f.provider.close).toHaveBeenCalledOnce();
     expect(f.gateway.sessions.size).toBe(1);
 
+    // "Open a new terminal" closes the old one first. That must not hide why it ended.
+    const { actor, botId, computerId } = f.grant;
+    await expect(f.gateway.closeOwned(actor, botId, computerId, issued.sessionId)).rejects.toThrow(
+      "Connection closed",
+    );
     f.failAudit(false);
     f.authorize.mockResolvedValue(undefined);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(5_100);
     expect(f.gateway.sessions.size).toBe(0);
     expect(f.audit.filter((type) => type === "revoked" || type === "closed")).toEqual([
       "revoked",
