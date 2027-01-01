@@ -153,11 +153,8 @@ async function resetLocalData(running: ElectronApplication, page: Page) {
   const opened = running.waitForEvent("window");
   await reset.click();
   const setup = await opened;
-  const ready = setup.locator("#stack-phase");
-  await expect(ready).toHaveText("Ardur is ready.", { timeout: 120_000 });
-  const closed = setup.waitForEvent("close");
-  await setup.getByRole("button", { name: "Continue" }).click();
-  await closed;
+  // The setup window shows the new start and then opens the app by itself.
+  if (!setup.isClosed()) await setup.waitForEvent("close", { timeout: 120_000 });
   const fresh = await readyWindow(running);
   await fresh.screenshot({ path: path.join(SCREENS, "19-local-app-after-reset.png") });
   // The same person again: the new database does not know them.
