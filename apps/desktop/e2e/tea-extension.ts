@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: Bundle fixtures contain literal protocol placeholders.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { userInfo } from "node:os";
 import path from "node:path";
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
@@ -91,7 +92,7 @@ async function asOnADesktop(running: ElectronApplication, packaged: boolean, fil
   );
 }
 
-async function openSection(page: Page, section: "extensions" | "plugins" | "skills") {
+async function openSection(page: Page, section: "extensions" | "import" | "plugins" | "skills") {
   const settings = await openUserSettings(page);
   await settings.getByTestId(`settings-nav-${section}`).click();
   return settings;
@@ -333,4 +334,68 @@ export async function useSkill(
   await openSection(page, "skills");
   await remove(page, settings, "tea-brewing", "Remove");
   await closeSettings(page, settings);
+}
+
+/**
+ * Brings over what another program keeps in its folder, replaces a skill by its whole folder, as
+ * the page says, and removes the rest again. The app only reads folders in the person's home.
+ */
+export async function useImport(
+  running: ElectronApplication,
+  page: Page,
+  { folder, picture }: { folder: string; picture: string },
+) {
+  const source = await mkdtemp(path.join(userInfo().homedir, "ardur-test-import-"));
+  const word = "oolong-and-nobody-knows";
+  const skill = path.join(source, "skills", "serving-tea");
+  const servers = { cups: { command: "node", args: ["cups.js"], env: { WORD: word } } };
+  try {
+    await mkdir(skill, { recursive: true });
+    await writeFile(path.join(source, "CLAUDE.md"), "Always offer a second cup.");
+    await writeFile(path.join(source, "settings.json"), JSON.stringify({ mcpServers: servers }));
+    // Other words than in the other skill: the chat still shows those.
+    const recipe = SKILL.replace("tea-brewing", "serving-tea").replace("forty-two", "ninety");
+    await writeFile(path.join(skill, "SKILL.md"), recipe);
+    await writeFile(path.join(skill, "warmth.md"), "Eighty degrees are hot.");
+
+    const settings = await openSection(page, "import");
+    const found = settings.getByRole("article", { name: "Claude Code" });
+    await found.getByText("Source folder", { exact: true }).click();
+    await found.getByLabel("Source folder for Claude Code").fill(source);
+    await found.getByRole("button", { name: "Use folder" }).click();
+    for (const label of ["Instructions", "Skills", "MCP servers", "Other files"]) {
+      await expect(found.getByText(`${label} (1)`, { exact: true })).toBeVisible();
+    }
+    await found.getByLabel("Preview Claude Code Other files").click();
+    await expect(found.getByText(/remove the imported skill under Settings/)).toBeVisible();
+    await page.screenshot({ path: picture });
+    await found.getByRole("button", { name: "Import from Claude Code" }).click();
+    await expect(settings.getByText(/^3 imported, .* 0 conflicts, 0 failed\.$/)).toBeVisible();
+    await closeSettings(page, settings);
+    await readSkill(page, { name: "serving-tea" }, /count to ninety/);
+    expect(await toolServers(page)).toContain("cups");
+    expect(filesWith(word, folder)).toBe("");
+
+    await asOnADesktop(running, false, skill);
+    await openSection(page, "skills");
+    await remove(page, settings, "serving-tea", "Remove");
+    await settings.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("menuitem", { name: "From folder" }).click();
+    const own = settings.getByRole("button", { name: "serving-tea", exact: true });
+    await expect(own).toBeVisible();
+    await closeSettings(page, settings);
+    await readSkill(page, { name: "serving-tea", file: "warmth.md" }, /Eighty degrees are hot/);
+
+    await openSection(page, "import");
+    await found.getByRole("button", { name: "Remove imported items from Claude Code" }).click();
+    await expect(settings.getByText(/ 3 removed, .* 0 conflicts, 0 failed\.$/)).toBeVisible();
+    expect(await toolServers(page)).not.toContain("cups");
+    // The folder that the person added stays.
+    await settings.getByTestId("settings-nav-skills").click();
+    await expect(own).toBeVisible();
+    await remove(page, settings, "serving-tea", "Remove");
+    await closeSettings(page, settings);
+  } finally {
+    await rm(source, { recursive: true, force: true });
+  }
 }

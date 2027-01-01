@@ -739,6 +739,22 @@ describe("local import lifecycle", () => {
         ?.revisions.at(-1)?.content,
     ).toBe("Owner edit.");
   });
+  it("removes what the owner has removed already, and finds the skill a name again", async () => {
+    const f = await fixture();
+    await f.importAll();
+    // The owner replaces the skill with an own one of that name, and removes the server.
+    const skill = f.skills.rows[0]!;
+    await f.documents.delete(String(skill.documentId), 1, memoryContext());
+    skill.name = `review (deleted ${String(skill.id).slice(-8)})`;
+    f.skills.rows.push({ id: "own", ...owner, name: "review" });
+    f.servers.rows.length = 0;
+    expect(
+      (await f.service.run(owner, { action: "undo", tool: "claude-code" })).result,
+    ).toMatchObject({ removed: 3, conflicts: 0 });
+    expect((await f.service.status(owner)).imported).toEqual([]);
+    expect((await f.importAll()).result).toMatchObject({ created: 3, conflicts: 0 });
+    expect(f.skills.rows.map((row) => row.name)).toEqual(["claude-code-review", "review"]);
+  });
   it("deduplicates equal memory bodies and keeps other source provenance after undo", async () => {
     const f = await fixture();
     await f.file(".codex/AGENTS.md", "Remember the offline command.");

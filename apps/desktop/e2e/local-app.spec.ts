@@ -9,7 +9,13 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
-import { installExtension, removeExtension, usePlugin, useSkill } from "./tea-extension";
+import {
+  installExtension,
+  removeExtension,
+  useImport,
+  usePlugin,
+  useSkill,
+} from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
@@ -256,6 +262,9 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await usePlugin(second, again, { folder: userData, picture, earlier: tool });
   const skills = path.join(SCREENS, "24-local-app-skills.png");
   await useSkill(second, again, { folder: userData, picture: skills });
+  // It needs a folder in the real home, where a developer has data of these programs.
+  const imported = path.join(SCREENS, "25-local-app-import.png");
+  if (process.env.CI) await useImport(second, again, { folder: userData, picture: imported });
 
   await resetLocalData(second, again);
   await second.close();
