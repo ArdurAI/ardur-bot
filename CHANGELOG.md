@@ -358,6 +358,11 @@ request numbers are in brackets.
   enough (#669).
 - When the password store of the computer is locked, the desktop app says to unlock it and to reopen the
   app, because trying again did not help (#665).
+- Quick access in the desktop app sends to the only bot without asking for one. With several bots and
+  none chosen, Enter moves to the list; before, it did nothing (#670).
+- The desktop app says when an address is not an Ardur server, instead of showing "HTTP 405" (#671).
+- For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
+  is not connected; before, it blamed the configuration (#672).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
   status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
