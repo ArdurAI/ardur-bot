@@ -392,6 +392,11 @@ request numbers are in brackets.
 - The phone app names its buttons and text fields for screen readers (#691).
 - The goal form says when there are more than ten conditions or a text is too long. Before, the
   button was grey without a reason, or the form blamed the deadline (#692).
+- The last step of connecting a model account is asked for again when its answer gets lost. Before, the
+  app reported an error although the account was connected (#693).
+- After sleep or a change of network, an open chat connects again within about 20 seconds, and an
+  answered card closes at once (#694).
+- Changing your password says how long the new one must be. Before, the button just stayed grey (#695).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
