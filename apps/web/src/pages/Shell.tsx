@@ -2186,8 +2186,12 @@ export function ShellPage({
       (message) => message.id === target.messageId,
     );
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
-    // The newest messages come back below the old page later. They are not new then.
-    if (targetInPage) newReplies.current.skip(snap);
+    // The newest messages come back below the old page later. They are not new then. The old page
+    // may overlap with one from an earlier jump, so it does not count as old by itself.
+    if (targetInPage) {
+      newReplies.current.skip(snap);
+      newReplies.current.skip({ ...snap, messages: page.messages });
+    }
     pinnedAroundRef.current = targetInPage
       ? {
           ...threadTarget,

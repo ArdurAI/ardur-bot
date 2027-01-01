@@ -53,6 +53,13 @@ it("stays silent about what is between an old page and the newest one", () => {
   expect(read(news, chat(["w", "x", "y", "b", "c", "d", "e"]))).toEqual([]);
 });
 
+it("stays silent about an old page that overlaps with another one", () => {
+  const news = new NewReplies();
+  news.follow(chat(["m", "n", "o"]));
+  news.skip(chat(["n", "o", "p", "q"]));
+  expect(read(news, chat(["n", "o", "p", "q"]))).toEqual([]);
+});
+
 it("reads the first reply after the chat was cleared", () => {
   const news = new NewReplies();
   news.follow(chat(["a", "b"]));
