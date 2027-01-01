@@ -30,6 +30,10 @@ export function AccountSignIn({
 
   async function changePassword() {
     if (pending) return;
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setError(t`The password needs 8 to 128 characters.`);
+      return;
+    }
     if (newPassword !== confirmation) {
       setError(t`Passwords do not match`);
       return;
@@ -64,6 +68,7 @@ export function AccountSignIn({
       label={t`Password`}
       content={
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void changePassword();
@@ -106,7 +111,7 @@ export function AccountSignIn({
           ) : null}
           <div className="mt-4 flex items-center gap-3">
             <Button
-              disabled={pending || currentPassword.length < 8 || newPassword.length < 8}
+              disabled={pending || !currentPassword || !newPassword || !confirmation}
               type="submit"
             >
               {pending ? <Trans>Changing…</Trans> : <Trans>Change password</Trans>}
