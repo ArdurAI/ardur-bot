@@ -197,6 +197,9 @@ describe("MCP diagnostics", () => {
     expect(looksLikeCredentialVariable("MAX_OUTPUT_TOKENS", "4096")).toBe(false);
     expect(looksLikeCredentialVariable("MAX_TOKENS", "abc")).toBe(true);
     expect(looksLikeCredentialVariable("SEED", "42")).toBe(false);
+    expect(looksLikeCredentialVariable("RANDOM_SEED", "42")).toBe(false);
+    expect(looksLikeCredentialVariable("TOTP_SEED", "42")).toBe(true);
+    expect(looksLikeCredentialVariable("SECRET_SEED", "42")).toBe(true);
     expect(looksLikeCredentialVariable("SEED", "JBSWY3DPEHPK3PXP")).toBe(true);
     expect(argumentSecrets(["postgres://tea:cup%2Fpot@db/tea"])).toEqual(["cup%2Fpot", "cup/pot"]);
     expect(argumentSecrets(["postgres://tea:50%@db/tea"])).toContain("50%");

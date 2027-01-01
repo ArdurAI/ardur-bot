@@ -56,7 +56,7 @@ function normalizeMcpText(text: string): string {
 const sensitiveVariable =
   /(?:pass(?:_?(?:phrase|code))?|(?:seed|recovery)_?phrase|access_?code|userpwd|[a-z\d]_?pwd|(?:^|_)(?:o?auth|auth_header|bearer|pat|pin|pw|jwt|otp|creds?|dsn|session(?:_?id)?|mnemonic|seed)|webhook(?:_?url)?|connection_?string)(?:_?\d+)?$/i;
 /** A number here is a limit (MAX_TOKENS) or the start of a random row (SEED), not a credential. */
-const plainNumber = /(?:^|_)(?:(?:max|min|limit)(?:_[a-z]+)*_tokens|seed)$/i;
+const plainNumber = /(?:(?:^|_)(?:max|min|limit)(?:_[a-z]+)*_tokens|^(?:(?:random|rng)_)?seed)$/i;
 
 /** Whether a variable looks like a credential by its name or by a password inside an address. */
 export function looksLikeCredentialVariable(name: string, value: string): boolean {
