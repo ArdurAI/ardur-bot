@@ -40,6 +40,7 @@ import {
 import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
+  answeredAskBlocks,
   applyChiefReceipt,
   attachmentsForThread,
   buildComposerMentionOptions,
@@ -2573,6 +2574,19 @@ export function ShellPage({
       messageId: message.id,
       answer: text,
     });
+    // The card closes now, also when the news from the server is late.
+    updateSnapshot((current) =>
+      current
+        ? {
+            ...current,
+            messages: current.messages.map((item) =>
+              item.id === message.id
+                ? { ...item, blocks: answeredAskBlocks(item.blocks, text) }
+                : item,
+            ),
+          }
+        : current,
+    );
     // The answer is sent. A failure reported now would make people answer twice.
     if (groupId && activeGroupId.current === groupId) {
       await refreshGroupThreadRef.current(groupId).catch(() => undefined);
