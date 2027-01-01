@@ -418,6 +418,12 @@ request numbers are in brackets.
   "No results" (#706).
 - The messaging settings no longer say "No chat apps linked yet" while they load. After a failure they
   offer "Retry" (#707).
+- Settings that cannot be loaded offer "Retry": models, allowed model destinations, Ollama, voice and
+  approval rules. Models no longer says "Deployment default" before the setting is read (#708).
+- In the phone app, models, voice, group settings, a routine and AI data sharing offer "Retry" when
+  they cannot be loaded (#709).
+- In a voice call the bot gets everything that was said. Before, "Yes, but not the second one" arrived
+  as "yes". Approvals stay on the screen, and the call says so (#710).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
