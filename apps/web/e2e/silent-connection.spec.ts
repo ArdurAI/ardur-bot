@@ -64,6 +64,7 @@ test("a chat catches up by itself after its connection went silent", async ({
 
   await expect(message(page, "Black tea during the silence")).toBeVisible({ timeout: 40_000 });
   await send(other, "White tea after the silence");
-  await expect(message(page, "White tea after the silence")).toBeVisible();
+  // Shorter than the silence after which the page would read the chat again.
+  await expect(message(page, "White tea after the silence")).toBeVisible({ timeout: 10_000 });
   await captureScreenshot(page, testInfo, "silent-connection");
 });
