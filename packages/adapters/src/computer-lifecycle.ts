@@ -498,7 +498,6 @@ export async function provisionComputer(
     // Activation already committed. The failure write below only matches "booting",
     // so rolling the sandbox back would destroy a computer the row still calls running.
     if (bootActivated) throw error;
-    // A failed reconnect never owns an existing workspace, even if setup failed.
     const stillOurs = async () => {
       const held = await deps.prisma.computer.updateMany({
         where: { id: computerId, state: "booting", provisioningId },
@@ -506,11 +505,16 @@ export async function provisionComputer(
       });
       return held.count === 1;
     };
+    // A failed reconnect never owns an existing workspace, even if setup failed.
     const rollbackError =
       provisioned && (!reconnecting || provisioned.fresh === true)
         ? await rollbackProvisionedComputer(deps.sandbox, provisioned, context, error, stillOurs)
         : undefined;
     const failedState = reconnecting && previousRef.providerRef ? "running" : "error";
+    // Without its files such a computer must not count as the bot's own. The next start finds it by
+    // the bot, unless its engine gave it a reference of its own.
+    const known =
+      provisioned && (filesReady || hasOwnReference(provisioned)) ? provisioned : undefined;
     let failed: { count: number };
     try {
       failed = await deps.prisma.computer.updateMany({
@@ -524,13 +528,8 @@ export async function provisionComputer(
         data: {
           state: failedState,
           provisioningId: null,
-          // Without its files such a computer must not count as the bot's own. The next start finds
-          // it by the bot, unless its engine gave it a reference of its own.
-          ...(!reconnecting &&
-          rollbackError &&
-          provisioned &&
-          (filesReady || hasOwnReference(provisioned))
-            ? { providerRef: provisioned.providerRef, kind: provisioned.kind }
+          ...(!reconnecting && rollbackError && known
+            ? { providerRef: known.providerRef, kind: known.kind }
             : {}),
         },
       });
