@@ -50,6 +50,7 @@ env:
   BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
+  MAIL_PORT: '18465'
 
 jobs:
   install:
@@ -115,6 +116,13 @@ jobs:
           put ARDURBOT_HOST app.localhost
           for name in BETTER_AUTH_URL WEB_ORIGIN API_URL; do put "$name" https://app.localhost; done
           put SIGNUP_ALLOWLIST owner@example.test
+          # The test receives the mail on this machine, with a certificate that the API has to trust.
+          machine=$(hostname -I | awk '{ print $1 }')
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail \
+            -addext "subjectAltName=IP:$machine" \
+            -keyout "$RUNNER_TEMP/mail.key" -out "$RUNNER_TEMP/mail.pem"
+          put SMTP_URL "smtps://$machine:$MAIL_PORT"
+          put NODE_EXTRA_CA_CERTS /data/mail.pem
           put ARDURBOT_DEPLOY_DIR "$PWD"
           put POSTGRES_IMAGE "$POSTGRES_IMAGE"
           put CADDY_IMAGE mirror.gcr.io/library/caddy:2
@@ -122,11 +130,12 @@ jobs:
           echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
           $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX --build-arg "GIT_SHA=$(git rev-parse HEAD)"
           $compose up -d --wait
+          $compose cp "$RUNNER_TEMP/mail.pem" api:/data/mail.pem
+          $compose restart api
           curl -fsSk --retry 20 --retry-delay 3 --retry-all-errors https://app.localhost/health
-          network=$(docker network inspect ardurbot-prod_app -f '{{(index .IPAM.Config 0).Gateway}}')
           {
             echo "SERVER_URL=https://app.localhost"
-            echo "MODEL_HOST=$network"
+            echo "MODEL_HOST=$machine"
           } >> "$GITHUB_ENV"
       - name: Wait for the server
         if: matrix.install != 'production'
@@ -148,6 +157,7 @@ jobs:
         if: matrix.install == 'production'
         run: |
           export REPLACE_CONTAINERS="$SERVER_COMPOSE up -d --wait --force-recreate --pull never"
+          export INSTALL=production MAIL_FILES="$RUNNER_TEMP"
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             public-server --grep "new public server"
       - name: Back up with the nightly service, remove and restore

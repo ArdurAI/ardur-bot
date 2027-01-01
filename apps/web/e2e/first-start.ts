@@ -8,11 +8,19 @@ export const composer = (page: Page) => page.locator('textarea[name="chat-messag
 
 /** Goes through the first start with a real server: account, model, and the first bot. */
 export async function firstStart(page: Page, email: string, modelUrl: string) {
+  await signUp(page, email);
+  await connectModel(page, modelUrl);
+}
+
+export async function signUp(page: Page, email: string) {
   await page.getByPlaceholder("Your name").fill("First Person");
   await page.getByPlaceholder("Your email address").fill(email);
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Create account" }).click();
+}
 
+/** Connects the model on the page after the first sign-in, and waits for the first bot. */
+export async function connectModel(page: Page, modelUrl: string) {
   const heading = page.getByRole("heading", { name: "Connect a model" });
   await expect(heading).toBeVisible({ timeout: 30_000 });
   await selectCatalogModel(page, "openai-compatible");

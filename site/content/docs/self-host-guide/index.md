@@ -597,12 +597,15 @@ container logs, default no-new-privileges, and the kernel NAT path instead of Do
 2. Clone the repository on the VM and create a root `.env` with production-only values. At minimum set
    `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`,
    `OPENROUTER_API_KEY`, the API key for your selected sandbox provider,
-   `ARDURBOT_HOST`, and the three public origins. Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
+   `ARDURBOT_HOST`, the three public origins, and `SMTP_URL` and `EMAIL_FROM` for
+   [email](#verification-and-password-recovery-email). Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
    the supported Linux default, `/srv/ardurbot`. Use URL-safe random values for database credentials.
    If you enable the `updater` profile, also set a dedicated `ARDURBOT_UPDATER_TOKEN` (at least 32
    characters) that differs from `BETTER_AUTH_SECRET`, `SANDBOX_SUPERVISOR_TOKEN`, and
    `SCREEN_PROXY_SECRET`.
-3. Keep registration allowlisted while the service is private:
+3. Keep registration allowlisted while the service is private. With this list everyone confirms their
+   address by email before the first sign-in, you too, so without the two email values nobody can
+   register:
 
 ```env
 NODE_ENV=production
@@ -614,6 +617,8 @@ WEB_ORIGIN=https://app.example.com
 API_URL=https://app.example.com
 SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=owner@example.com,reviewer@example.com
+SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
+EMAIL_FROM=Ardur <no-reply@example.com>
 # e2b, daytona, or box
 SANDBOX_PROVIDER=e2b
 AGENT_RUNTIME=pi

@@ -27,7 +27,7 @@ run() { printf '%s\n' "==> $1" "$2"; bash -euo pipefail -c "$2"; }
 # Changes a command as the guide tells its reader to. Fails when there is nothing to change.
 change() {
   [[ "$1" == *"$2"* ]] || { echo "The guide has no: $2" >&2; exit 1; }
-  printf '%s\n' "${1//"$2"/$3}"
+  printf '%s\n' "${1//"$2"/"$3"}"
 }
 # Checks that the installation is gone, with the computers of its bots.
 gone() {
