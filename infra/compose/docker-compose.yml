@@ -62,6 +62,8 @@ services:
 
   api:
     stop_grace_period: 90s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Without it, a stop during startup is ignored until the grace period is over.
     init: true
     build:
@@ -106,6 +108,8 @@ services:
 
   worker:
     stop_grace_period: 90s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Without it, a stop during startup is ignored until the grace period is over.
     init: true
     build:
