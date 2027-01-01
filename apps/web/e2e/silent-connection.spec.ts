@@ -47,6 +47,8 @@ test("a chat catches up by itself after its connection went silent", async ({
   await other.goto(`/app/${botId}`);
   await send(other, "Green tea from the other window");
   await expect(message(page, "Green tea from the other window")).toBeVisible();
+  // At the end of an answer the page reads the chat once more, which must not bring the next one.
+  await expect(page.getByRole("main").getByText(/done\. i handled:.*Green tea/)).toBeVisible();
 
   const silenced = await page.evaluate(() => {
     const { lines } = window as unknown as Lines;
