@@ -56,7 +56,6 @@ concurrency:
 env:
   # #199: Avoid anonymous Docker Hub pulls.
   DOCKERHUB_LIBRARY_PREFIX: mirror.gcr.io/library/
-  POSTGRES_IMAGE: mirror.gcr.io/library/postgres:16
   BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
@@ -80,6 +79,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      - name: Use the images that the server pins
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: |
+          set -euo pipefail
+          for name in postgres caddy; do
+            image="$(grep -oE "$name:[0-9]+@sha256:[0-9a-f]{64}" infra/compose/docker-compose.prod.yml)"
+            echo "PINNED_${name^^}=mirror.gcr.io/library/$image" | tee -a "$GITHUB_ENV"
+            # A variable here wins over the .env of a server. The public server uses its .env.
+            if [ "$INSTALL" != production ]; then
+              echo "${name^^}_IMAGE=mirror.gcr.io/library/$image" >> "$GITHUB_ENV"
+            fi
+          done
       - name: Check the installer script
         if: matrix.install == 'images'
         run: bash infra/compose/run-smokes.sh
@@ -141,8 +153,13 @@ jobs:
           put SMTP_URL "smtps://$machine:$MAIL_PORT"
           put NODE_EXTRA_CA_CERTS /data/mail.pem
           put ARDURBOT_DEPLOY_DIR "$PWD"
-          put POSTGRES_IMAGE "$POSTGRES_IMAGE"
-          put CADDY_IMAGE mirror.gcr.io/library/caddy:2
+          # It starts with the database and the proxy of the last release. They are renewed later.
+          curl -fsSL -o "$RUNNER_TEMP/last.yml" \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$LAST_RELEASE/infra/compose/docker-compose.prod.yml"
+          for name in postgres caddy; do
+            image="$(grep -oE "$name:[0-9]+@sha256:[0-9a-f]{64}" "$RUNNER_TEMP/last.yml")"
+            put "${name^^}_IMAGE" "mirror.gcr.io/library/$image"
+          done
           # Some of these machines run a program of their own on 127.0.0.2:443. The test needs the
           # ports on 127.0.0.1 only.
           sed -i -E 's/^( +- ")(80:80|443:443)/\1127.0.0.1:\2/' infra/compose/docker-compose.prod.yml
@@ -187,7 +204,10 @@ jobs:
           sed -i -e "s|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=$LAST_RELEASE_TAG|" \
             -e "s|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=$computer|" .env
           docker pull "$computer"
-          bash install-images.sh --local
+          # The last release starts with its own database image, the update brings the next one.
+          docker pull "$POSTGRES_IMAGE"
+          database="$(grep -oE "postgres:[0-9]+@sha256:[0-9a-f]{64}" docker-compose.images.yml)"
+          POSTGRES_IMAGE="mirror.gcr.io/library/$database" bash install-images.sh --local
           compose="docker compose --env-file $server/.env -f $server/docker-compose.images.yml"
           echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
       - name: Wait for the server
@@ -232,6 +252,26 @@ jobs:
           docker pull "$BUSYBOX_IMAGE"
           docker tag "$BUSYBOX_IMAGE" busybox:1
           sudo CI=true bash infra/compose/restore-from-guide.sh production
+      - name: Renew the database and the proxy
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          sed -i -e "s|^POSTGRES_IMAGE=.*|POSTGRES_IMAGE=$PINNED_POSTGRES|" \
+            -e "s|^CADDY_IMAGE=.*|CADDY_IMAGE=$PINNED_CADDY|" .env
+          versions() {
+            $SERVER_COMPOSE exec -T postgres postgres --version
+            $SERVER_COMPOSE exec -T caddy caddy version
+          }
+          versions
+          # The commands of the guide. Nobody published the images of this commit.
+          $SERVER_COMPOSE pull postgres caddy
+          $SERVER_COMPOSE up -d --wait --pull never postgres caddy api worker web
+          versions
+          for service in postgres caddy; do
+            name="PINNED_${service^^}"
+            container="$($SERVER_COMPOSE ps -q "$service")"
+            test "$(docker inspect --format '{{ .Config.Image }}' "$container")" = "${!name}"
+          done
       - name: Use the restored public server
         if: matrix.install == 'production'
         run: |
@@ -275,7 +315,7 @@ jobs:
           echo "SERVER_COMPOSE=$compose --profile updater" >> "$GITHUB_ENV"
           # The two commands of the guide.
           $compose --profile updater up -d --build updater
-          $compose up -d --wait --no-build --pull never api
+          $compose up -d --wait --no-deps --no-build --pull never api
           # The stand-in for a Git server has the same certificate as the one for mail.
           $compose --profile updater cp "$RUNNER_TEMP/mail.pem" updater:/srv/git.pem
           $compose --profile updater exec -T updater \

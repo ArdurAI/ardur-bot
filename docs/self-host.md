@@ -813,6 +813,7 @@ Get the new version first, because its backup script also works where an older o
 ```bash
 git pull &&
 ./scripts/backup.sh &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml pull postgres &&
 docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
 ```
 
@@ -842,21 +843,24 @@ before the new database is ready. Before the next update, go back to your branch
 A Compose deployment on a published release tag upgrades by moving that tag:
 
 ```bash
-docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull api worker web
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --pull never api worker web
+  pull postgres caddy api worker web
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  up -d --wait --pull never postgres caddy api worker web
 ```
 
-These commands and the **Update** button for official releases keep your Compose file. When the release
-notes ask for the new one, get it with `git fetch --tags && git checkout <new tag>` first.
+These commands and the **Update** button for official releases keep your Compose file, and with it the
+versions of Postgres and Caddy. When the release notes ask for the new one, get it with
+`git fetch --tags && git checkout <new tag>` first.
 
 A deployment on the default `local` tag has no registry to pull from, so it upgrades by rebuilding
 the checkout instead:
 
 ```bash
 git pull
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull postgres caddy
 GIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --pull never --build api worker web
+  up -d --wait --pull never --build postgres caddy api worker web
 ```
 
 `up --wait` does not report success until the new API is healthy and the worker and web containers
@@ -1000,7 +1004,7 @@ If the server is already running, restart its API as well, because it reads the 
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --no-build --pull never api
+  up -d --wait --no-deps --no-build --pull never api
 ```
 
 The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. Make a
@@ -1012,6 +1016,17 @@ When an update that started fails, the reason is in the updater's log:
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater logs updater
 ```
+
+The button renews only Ardur's own services. For security updates of Postgres and Caddy, make a backup,
+wait until no bot is working, get the new Compose file with `git fetch --tags && git checkout <new tag>`
+(with `git pull` for a repository of your own) and run this. The server is away for a moment:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  up -d --wait --no-deps postgres caddy
+```
+
+If your `.env` sets `POSTGRES_IMAGE` or `CADDY_IMAGE`, change them to the new versions first.
 
 ### Go back with the updater
 
