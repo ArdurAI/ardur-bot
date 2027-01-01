@@ -77,6 +77,22 @@ describe("ScratchpadSection", () => {
 
   const text = (node: Element) => node.textContent || "";
 
+  it("keeps the buttons in place when an empty list arrives", async () => {
+    let answer!: (items: never[]) => void;
+    vi.mocked(rpc.scratchpad.list).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.mocked(rpc.board.view).mockResolvedValue({ bots: [], workspaces: [] } as any);
+    await act(async () => root.render(<ScratchpadSection botId="bot1" />));
+    const line = container.querySelector("form")!.previousElementSibling!;
+    expect(line.textContent).toBe("\u00a0");
+    await act(async () => answer([]));
+    expect(container.querySelector("form")!.previousElementSibling).toBe(line);
+    expect(line.textContent).toBe("None yet");
+  });
+
   it("lists only allowed boards, searches, and multi-select adds items", async () => {
     vi.mocked(rpc.scratchpad.list).mockResolvedValue([
       { id: "1", title: "Free text", status: "open", botId: "bot1", createdAt: "", updatedAt: "" },
