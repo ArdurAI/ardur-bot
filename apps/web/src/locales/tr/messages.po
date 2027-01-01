@@ -1471,6 +1471,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "Engellendi"
 
@@ -3845,8 +3846,9 @@ msgstr ""
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
-msgstr ""
+msgstr "Ertelendi"
 
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Delegated"
@@ -4183,6 +4185,7 @@ msgstr "Hesabın yok mu?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "Bitti"
@@ -5192,8 +5195,9 @@ msgstr ""
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
-msgstr ""
+msgstr "Devam ediyor"
 
 #: src/pages/ChannelPairingSettings.tsx
 msgid "In Slack, create an app and turn on Socket Mode. Then paste the team ID, the bot token and an app token with connections:write here."
@@ -7233,6 +7237,10 @@ msgstr ""
 msgid "Park"
 msgstr "Beklet"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "Bekletiliyor"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr ""
@@ -7638,6 +7646,7 @@ msgstr ""
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "Hazır"
 
@@ -10298,6 +10307,7 @@ msgstr ""
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "Tekrar dene"
 

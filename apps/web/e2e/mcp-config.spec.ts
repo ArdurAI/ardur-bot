@@ -53,12 +53,32 @@ test("a pasted tool server is checked and shown in full before it is saved", asy
   await expect(sides).toHaveCount(1);
   await expect(sides).toContainText(argument);
   expect(await cutOff()).toBe(0);
+  // Hold the new list back, so that it arrives while the configuration is open again.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/rpc/mcp/servers/list", async (route) => {
+    await held;
+    await route.continue();
+  });
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(dialog).toHaveCount(0);
 
   await settings.getByRole("button", { name: "Edit config" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit config" })).toBeVisible();
+  const listed = page.waitForResponse("**/rpc/mcp/servers/list");
+  release();
+  await listed;
   await review({ "tea-pot": { ...entry, name: "Tea Pot", args: [argument] }, cup: entry });
   await expect(sides).toHaveCount(3);
   expect(await cutOff()).toBe(0);
   await captureScreenshot(page, testInfo, "mcp-config-review");
+
+  // The tools of the server saved first are reviewed once the configuration is closed.
+  const tools = page.getByRole("dialog", { name: "Review tools" });
+  await expect(tools).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(tools).toBeVisible();
 });
