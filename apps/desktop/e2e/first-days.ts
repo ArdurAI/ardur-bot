@@ -85,6 +85,8 @@ async function waitForRoutine(page: Page, { picture }: Days) {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const answer = page.getByRole("main").getByText("steeped-8").first();
   await expect(answer).toBeVisible({ timeout: 120_000 });
+  // The run history on the open page knows about it too.
+  await expect(page.getByTestId("side-panel").getByText("Done", { exact: true })).toBeVisible();
   await page.screenshot({ path: picture("routine") });
 }
 

@@ -4867,6 +4867,11 @@ export function ShellPage({
                   messageProviders={messagingProviders}
                   saving={savingRoutine}
                   running={runningRoutine}
+                  latestRun={
+                    snapshot?.run && snapshot.run.routineId === editingRoutine?.id
+                      ? `${snapshot.run.id} ${snapshot.run.status}`
+                      : undefined
+                  }
                   error={routineError}
                   onBack={() => {
                     setWorkspaceTab("routines");
