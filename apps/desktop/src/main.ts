@@ -182,6 +182,8 @@ let desktopSystem: Awaited<ReturnType<typeof installSystemRuntime>> | undefined;
 let setupError: string | null = null;
 /** True while setup follows a saved local instance or the guided service handoff. */
 let setupResumesLocal = false;
+/** The open app still shows local data that a reset moved away; a newly opened app clears it. */
+let appShowsResetData = false;
 let serviceFailurePrompt = false;
 let setupSaveInProgress = false;
 let openAppPromise: Promise<boolean> | null = null;
@@ -874,6 +876,7 @@ async function confirmLocalReset(parent: BrowserWindow): Promise<boolean> {
   });
   if (response !== 1) return false;
   await localMode.resetData();
+  if (currentSetup?.mode === "new") appShowsResetData = true;
   return true;
 }
 
@@ -929,13 +932,15 @@ function hasAppBehindSetup() {
 
 /** Not after a reset: the page behind setup still shows data that has been moved away. */
 function canLeaveSetup() {
-  return hasAppBehindSetup() && !setupResumesLocal;
+  return hasAppBehindSetup() && !appShowsResetData;
 }
 
 function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
   if (mainWindow === null || !hasAppBehindSetup()) return;
+  // Setup may have started this computer's services; an app on another server does not use them.
+  if (currentSetup?.mode === "existing" && !legacyCompose) void localMode.stop();
   clearTimeout(warmWindowTimer);
   mainWindow.show();
   mainWindow.focus();
@@ -1222,6 +1227,7 @@ async function openAppOnce(targetUrl: string, resolved?: ResolvedSessionTarget) 
 
 /** Drop the previous app window after the new server is opened and persisted. */
 function commitPendingAppSwitch() {
+  appShowsResetData = false;
   const previous = pendingPreviousWindow;
   pendingPreviousWindow = null;
   if (previous !== null && !previous.isDestroyed() && previous !== mainWindow) previous.destroy();
