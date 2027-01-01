@@ -409,6 +409,9 @@ request numbers are in brackets.
   without a voice in use (#700).
 - When a voice provider rejected your key, or cannot be reached, the app says so. Before, it said only
   that the voice settings could not load (#702).
+- On the phone, "Reload" in the settings of a bot stays until it worked. The page of a shared command
+  no longer calls a lost connection a missing permission (#703).
+- Reading replies aloud reads all new replies, in order, and no old ones (#704).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
