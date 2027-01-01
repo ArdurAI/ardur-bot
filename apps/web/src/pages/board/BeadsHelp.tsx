@@ -20,7 +20,7 @@ export function BeadsHelp({ problem }: { problem: BoardProblem }) {
         href={`https://github.com/gastownhall/beads/releases/tag/v${BEADS_VERSION}`}
         target="_blank"
         rel="noreferrer"
-        className="underline"
+        className="block w-fit underline"
       >
         <Trans>Install Beads</Trans>
       </a>
