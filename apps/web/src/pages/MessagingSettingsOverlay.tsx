@@ -34,6 +34,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
   const [linkBotId, setLinkBotId] = useState("");
   const [linkCode, setLinkCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   async function refresh(isActive = () => true) {
     const [nextStatus, nextChannels, nextConnections, nextBots, navigation] = await Promise.all([
@@ -53,6 +54,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let active = true;
+    setError(null);
     void refresh(() => active).catch((cause) => {
       if (active) setError(errorMessage(cause, t`Couldn't load messaging settings`));
     });
@@ -60,7 +62,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   async function act(action: () => Promise<unknown>) {
     setError(null);
@@ -133,6 +135,20 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
             {error}
           </p>
         ) : null}
+        {status ? null : error ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => setAttempt((count) => count + 1)}
+          >
+            <Trans>Retry</Trans>
+          </Button>
+        ) : (
+          <p role="status" className="mt-4 text-[13px] text-muted-foreground">
+            <Trans>Loading…</Trans>
+          </p>
+        )}
 
         <section className="mt-8 rounded-xl border border-border px-4 py-4">
           <h3 className="text-[15px] font-medium text-foreground">
@@ -143,7 +159,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
               {status.providers.map(providerLabel).join(" · ")}
             </p>
           ) : null}
-          {status?.identities.length ? (
+          {!status ? null : status.identities.length ? (
             <ul className="mt-3 space-y-3">
               {status.identities.map((identity) => (
                 <li
@@ -214,7 +230,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
           <h3 className="text-[15px] font-medium text-foreground">
             <Trans>Channels</Trans>
           </h3>
-          {channels.length === 0 ? (
+          {!status ? null : channels.length === 0 ? (
             <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No group chats yet.</Trans>
             </p>
@@ -301,7 +317,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
           <h3 className="text-[15px] font-medium text-foreground">
             <Trans>Agent connections</Trans>
           </h3>
-          {connections.length === 0 ? (
+          {!status ? null : connections.length === 0 ? (
             <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No agent connections yet.</Trans>
             </p>
@@ -379,7 +395,7 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
           <h3 className="text-[15px] font-medium text-foreground">
             <Trans>Team conversations</Trans>
           </h3>
-          {externalConversations.length === 0 ? (
+          {!status ? null : externalConversations.length === 0 ? (
             <p className="mt-3 text-[13px] text-muted-foreground">
               <Trans>No team conversations yet.</Trans>
             </p>
