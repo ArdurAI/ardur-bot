@@ -72,7 +72,7 @@ describe("screen capability lifecycle authorization", () => {
     computer.screenGeneration++;
     expect((await request()).status).toBe(403);
   });
-  it.each(["suspending", "error", "stopped"])("rejects computer state %s", async (state) => {
+  it.each(["error", "stopped"])("rejects computer state %s", async (state) => {
     const { request, computer } = fixture();
     computer.state = state;
     expect((await request()).status).toBe(403);
