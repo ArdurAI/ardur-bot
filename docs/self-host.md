@@ -997,10 +997,9 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
 
 ### Go back with the updater
 
-The updater can start the version from before the last update again, from the image that is still on
-this machine. It does not take back changes of the database, so use it only when the update had none.
-Otherwise, or when you are not sure, restore a backup as described [above](#upgrade). Run this in the
-checkout:
+The updater can start the version from before the last update with the button again, from the image that
+is still on this machine. When the update changed the database, it refuses: then restore a backup, as
+described [above](#upgrade). Do not use it after an update by hand. Run this in the checkout:
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
@@ -1008,11 +1007,12 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
     const headers = { authorization: `Bearer ${process.env.ARDURBOT_UPDATER_TOKEN}` };
     fetch("http://127.0.0.1:7092/rollback", { method: "POST", headers })
       .then((answer) => answer.json())
-      .then((run) => console.log(run.error ?? run.restartAdvice));'
+      .then((run) => console.log([run.error, run.restartAdvice].filter(Boolean).join(" ")));'
 ```
 
-It prints which version runs now, or why it did not go back. The checkout stays at the newer version, and
-**Check for updates** offers that version again.
+It prints which version runs now, or why it did not go back. Run it only once: a second time starts the
+newer version again. If you update from a repository of your own, the checkout stays at the newer
+version.
 
 ### How the updater works
 

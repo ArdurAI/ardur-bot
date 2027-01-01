@@ -471,6 +471,8 @@ request numbers are in brackets.
   development image, so an installed release could change later (#734).
 - On a Docker or Podman engine added in Computers, bots go on after an update once the owner has
   downloaded the new image there. A computer that is made again there keeps its home folder (#735).
+- Going back to the version before an update with the updater now refuses when the update changed the
+  database. The guide has the command for it (#744).
 - **Check for updates** no longer ends a server's updater when no stable release is out yet or the
   releases cannot be read, and the page says what to change when the address is an SSH address. Update
   the updater by hand once to get this (#740).

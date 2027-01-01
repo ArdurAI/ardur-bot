@@ -214,7 +214,10 @@ test("the command of the guide goes back to the version before", async ({ page }
     const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
     await page.goto("about:blank");
 
-    expect(execSync(GO_BACK, { shell: "/bin/bash" }).toString()).toMatch(/^Rolled back to /);
+    const goBack = () => execSync(GO_BACK, { shell: "/bin/bash" }).toString();
+    const api = execSync(`${SERVER_COMPOSE} ps -q api`).toString().trim();
+    const left = execSync(`docker inspect --format '{{.Config.Image}}' ${api}`).toString().trim();
+    expect(goBack()).toMatch(/^Rolled back to /);
     expectRunning(NEXT_COMMIT);
     await page.goto(`/app/${bot!.id}`);
     await expect(
@@ -222,6 +225,14 @@ test("the command of the guide goes back to the version before", async ({ page }
     ).toBeVisible();
     await say(page, "tea after going back");
     await captureScreenshot(page, testInfo, "server-went-back");
+
+    // Now the other image is the one to go to. Without its newest migrations it is an older version.
+    const remove = "rm -r packages/db/prisma/migrations/2*";
+    execSync(`docker run --name older --user root --entrypoint sh ${left} -c '${remove}'`);
+    execSync(`docker commit older ${left} && docker rm older`);
+    expect(goBack()).toMatch(/^The update changed the database, /);
+    expectRunning(NEXT_COMMIT);
+    await say(page, "tea after the refusal");
   } finally {
     model.close();
   }

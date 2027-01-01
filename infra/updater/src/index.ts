@@ -70,7 +70,13 @@ export interface CommandResult {
 export type UpdaterCommandRunner = (
   command: string,
   args: string[],
-  options: { cwd: string; timeoutMs: number; env?: Record<string, string> },
+  options: {
+    cwd: string;
+    timeoutMs: number;
+    env?: Record<string, string>;
+    /** For a list that has to be complete. Other output is cut to its end. */
+    wholeOutput?: boolean;
+  },
 ) => Promise<CommandResult>;
 
 const PASSTHROUGH_ENV = [
@@ -137,7 +143,7 @@ export function commandEnvironment(
 const runCommand: UpdaterCommandRunner = (
   command: string,
   args: string[],
-  options: { cwd: string; timeoutMs: number; env?: Record<string, string> },
+  options: Parameters<UpdaterCommandRunner>[2],
 ): Promise<CommandResult> =>
   new Promise((resolve) => {
     execFile(
@@ -152,7 +158,8 @@ const runCommand: UpdaterCommandRunner = (
         env: commandEnvironment(process.env, options.env),
       },
       (error, stdout, stderr) => {
-        const output = truncateOutput(`${stdout}${stderr}`);
+        const printed = `${stdout}${stderr}`;
+        const output = options.wholeOutput ? printed : truncateOutput(printed);
         if (!error) {
           resolve({ ok: true, exitCode: 0, output });
           return;
@@ -555,6 +562,7 @@ export function createUpdaterApp(
     const tags = readTagState(await readEnvFile());
     const decision = rollbackTarget(tags);
     if ("error" in decision) throw new UpdateRefused(decision.error);
+    await refuseChangedDatabase(tags.currentTag, decision.tag);
     const checkout = await readCheckout();
     // Never re-pull a rollback tag: registry tags can move. Reuse the exact image cached when it ran.
     const steps = composeUpdatePlan({ strategy: "pull", target: composeTarget }).filter(
@@ -572,8 +580,34 @@ export function createUpdaterApp(
         toCommit: null,
         restoreRemoteUrl: null,
         steps,
-        restartAdvice: `Rolled back to ${decision.tag}. Database migrations are not reversed: if the newer version added a migration, roll forward again or restore a database backup.`,
+        restartAdvice: `Rolled back to ${decision.tag}. Running this again starts ${tags.currentTag}.`,
       }),
+    );
+  }
+
+  /** Nothing else warns: a version starts on a database with migrations it does not know. */
+  async function refuseChangedDatabase(currentTag: string, targetTag: string) {
+    const known = new Set(await readMigrations(targetTag));
+    if ((await readMigrations(currentTag)).every((name) => known.has(name))) return;
+    throw new UpdateRefused(
+      `The update changed the database, and ${targetTag} may not work with it. Restore a backup instead.`,
+    );
+  }
+
+  async function readMigrations(tag: string): Promise<string[]> {
+    const image = imageRef(config.image, tag);
+    const listed = await run(
+      "docker",
+      [
+        ...["run", "--rm", "--pull", "never", "--network", "none", "--entrypoint", "ls"],
+        ...[image, "packages/db/prisma/migrations"],
+      ],
+      { cwd: config.deployDir, timeoutMs: DEFAULT_TIMEOUT_MS, wholeOutput: true },
+    );
+    const names = listed.output.split(/\s+/).filter((name) => /^\d+[a-z]?_\w+$/.test(name));
+    if (listed.ok && names.length > 0) return names;
+    throw new UpdateRefused(
+      `Could not read which database changes ${image} has, so nothing was changed. ${listed.output}`.trim(),
     );
   }
 
