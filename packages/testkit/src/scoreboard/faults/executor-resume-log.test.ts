@@ -279,13 +279,22 @@ function harness(mode: Mode, encryptionKey = "resume-log-encryption-key") {
       Object.assign(effects.find((effect) => effect.id === where.id)!, data);
     }),
     updateMany: vi.fn(
-      async ({ where, data }: { where: { id: string; status: string }; data: Partial<Effect> }) => {
-        const effect = effects.find(
-          (effect) => effect.id === where.id && effect.status === where.status,
+      async ({
+        where,
+        data,
+      }: {
+        where: { id?: string; runId?: string; kind?: string; status: string };
+        data: Partial<Effect>;
+      }) => {
+        const found = effects.filter(
+          (effect) =>
+            effect.status === where.status &&
+            (where.id === undefined || effect.id === where.id) &&
+            (where.runId === undefined || effect.runId === where.runId) &&
+            (where.kind === undefined || effect.kind === where.kind),
         );
-        if (!effect) return { count: 0 };
-        Object.assign(effect, data);
-        return { count: 1 };
+        for (const effect of found) Object.assign(effect, data);
+        return { count: found.length };
       },
     ),
   };
@@ -888,6 +897,11 @@ it("leaves the killed start interrupted when the resumed call is a different cal
     outcome: "interrupted",
     duration: { reason: "interrupted" },
   });
+  // The bot did not ask for the interrupted command again. Its outcome is unknown all the same.
+  expect(h.effects.map((effect) => [effect.request, effect.status])).toEqual([
+    [ARGS_A, "uncertain"],
+    [ARGS_B, "completed"],
+  ]);
   // The unlinked card stays unknown, exactly as before links existed.
   expect(projectedCommands(h.log).map((block) => [block.executionId, block.outcome])).toEqual([
     [A, "unknown"],
