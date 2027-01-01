@@ -19,7 +19,8 @@ done
   'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" --set=ON_ERROR_STOP=on --single-transaction --file=-' \
   < "$SRC/ardurbot.sql"
 if [[ -f "$SRC/homes.tgz" ]]; then
-  tar -xzf "$SRC/homes.tgz" -C "$ROOT"
+  # In a container, because data/ can belong to another user. See backup.sh.
+  "${compose[@]}" run --rm -T --no-deps data-init tar -xzf - -C / < "$SRC/homes.tgz"
 fi
 "${compose[@]}" up -d
 echo "Restore complete from $SRC"
