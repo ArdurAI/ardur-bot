@@ -162,6 +162,15 @@ describe("sql migration runner", () => {
     expect(client.rows).toHaveLength(expected.length);
   });
 
+  it("gets no migration that ends the transaction around it, apart from two old ones", async () => {
+    const ends = /^\s*(BEGIN|COMMIT|ROLLBACK|START TRANSACTION)( TRANSACTION| WORK)?\s*;/im;
+    const migrations = await listSqlMigrations(migrationsDir);
+    expect(migrations.filter(({ sql }) => ends.test(sql)).map(({ name }) => name)).toEqual([
+      "20260830150000_organization_spaces",
+      "20260830200000_space_scope_names_and_user_credentials",
+    ]);
+  });
+
   it("refuses a database whose recorded checksum does not match the file", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "migrate-sql-"));
     directories.push(root);
@@ -381,6 +390,42 @@ describe("sql migration runner", () => {
       reason: "unfinished",
     });
     expect(client.scripts).toEqual([]);
+  });
+
+  it("lets a server start on a database with other migrations, but not with half of its own", async () => {
+    const migrations = await fixtureMigrations({
+      "20260101000000_one": "SELECT 1;\n",
+      "20260102000000_two": "SELECT 2;\n",
+    });
+    const client = new MemoryMigrations();
+    let unknown: string[] = [];
+    const onUnknownHistory = (names: string[]) => {
+      unknown = names;
+    };
+    const start = () => applySqlMigrations({ client, migrationsDir: migrations, onUnknownHistory });
+    const record = (migrationName: string, finishedAt: string | null) =>
+      client.rows.push({
+        id: migrationName,
+        checksum: "0".repeat(64),
+        migrationName,
+        finishedAt,
+        rolledBackAt: null,
+        logs: null,
+        appliedStepsCount: 1,
+      });
+    record("20260101000000_one", "finished");
+    record("20990101000000_newer", "finished");
+    record("20990102000000_newer_and_cut_off", null);
+    await expect(start()).resolves.toEqual({ applied: ["20260102000000_two"] });
+    await expect(start()).resolves.toEqual({ applied: [] });
+    expect(unknown).toEqual([
+      "20260101000000_one",
+      "20990101000000_newer",
+      "20990102000000_newer_and_cut_off",
+    ]);
+
+    client.rows[0]!.finishedAt = null;
+    await expect(start()).rejects.toMatchObject({ reason: "unfinished" });
   });
 
   it("stops between migrations once aborted, and names why the history is refused", async () => {

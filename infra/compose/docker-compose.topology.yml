@@ -70,8 +70,7 @@ services:
     image: ${TOPOLOGY_APP_IMAGE:-ardurbot/app:topology}
     command:
       - bash
-      - -lc
-      - pnpm --filter @ardurbot/db exec prisma migrate deploy && cd apps/api && exec node --import tsx src/index.ts
+      - infra/compose/start-api.sh
     environment: &app-environment
       NODE_ENV: production
       DATABASE_URL: postgres://ardurbot:topology-only-password@postgres:5432/ardurbot

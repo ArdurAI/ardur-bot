@@ -295,9 +295,15 @@ jobs:
           cd "$RUNNER_TEMP/next"
           NEXT_COMMIT="$(git rev-parse HEAD)"
           export NEXT_COMMIT
-          echo 'throw new Error("This version cannot start");' >> apps/api/src/app-env.ts
+          # One database change works. The next one fails after its first statement.
+          changes=packages/db/prisma/migrations
+          mkdir "$changes/29990101000000_cup" "$changes/29990102000000_plate"
+          echo 'CREATE TABLE "Cup" ("id" TEXT);' > "$changes/29990101000000_cup/migration.sql"
+          printf '%s\n' 'CREATE TABLE "Plate" ("id" TEXT);' 'SELECT "This version cannot start";' \
+            > "$changes/29990102000000_plate/migration.sql"
+          git add -A
           git -c user.name="Test person" -c user.email=person@example.test \
-            commit -qam "A version that cannot start"
+            commit -qm "A version that cannot start"
           git push -q origin main
           git -C "$GIT_FOLDER/person/ardur-bot.git" update-server-info
           cd "$GITHUB_WORKSPACE"

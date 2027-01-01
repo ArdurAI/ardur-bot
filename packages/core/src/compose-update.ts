@@ -589,7 +589,7 @@ export interface ComposeUpdatePlanInput {
 /**
  * Ordered work for one Compose update.
  *
- * Migrations are absent on purpose. The `api` service runs `prisma migrate deploy` as the first
+ * Migrations are absent on purpose. The `api` service applies them as the first
  * thing in its own start command, so a recreate already orders them correctly: Compose stops the
  * old container, the new one migrates with the new code, then serves. Running migrations from here
  * would instead apply the new schema while the old process is still answering requests, which is

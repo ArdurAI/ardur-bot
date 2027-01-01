@@ -58,8 +58,13 @@ it.each([
   // that stop_grace_period leaves time for.
   expect(services.worker?.command).toEqual(["node", "--import", "tsx", "src/index.ts"]);
   expect(services.worker?.working_dir).toBe("/app/apps/worker");
-  const apiCommand = (services.api?.command ?? []) as string[];
-  expect(apiCommand.at(-1)).toMatch(/ && cd apps\/api && exec node --import tsx src\/index\.ts$/);
+  const command = (services.api?.command ?? []) as string[];
+  const start = command.join(" ");
+  expect(start).toMatch(/^bash (-lc if .+ then exec bash )?infra\/compose\/start-api\.sh/);
+  // The published images can be older than the script.
+  if (command.includes("-lc")) expect(start).toMatch(/ && exec node --import tsx src\/index\.ts$/);
+  const script = readFileSync(path.resolve(repoRoot, "infra/compose/start-api.sh"), "utf8");
+  expect(script).toMatch(/\nexec node --import tsx src\/index\.ts\n$/);
   for (const service of ["api", "worker"]) {
     expect(services[service]?.stop_grace_period).toBe("90s");
     expect(services[service]?.init).toBe(true);
