@@ -38,6 +38,24 @@ it("puts all revisions and generations of one document in the same Graphile queu
   await publisher.close();
 });
 
+it("queues jobs again after the first connection failed", async () => {
+  const addJob = vi.fn();
+  makeWorkerUtils.mockReset();
+  makeWorkerUtils
+    .mockRejectedValueOnce(new Error("database is away"))
+    .mockResolvedValueOnce({ addJob, release: vi.fn() });
+  const publisher = new GraphileJobPublisher({} as Pool);
+  const job = { name: "run.continue" as const, payload: { runId: "run" } };
+
+  await expect(publisher.enqueue(job)).rejects.toThrow("database is away");
+  await publisher.enqueue(job);
+  await publisher.enqueue(job);
+
+  expect(addJob).toHaveBeenCalledTimes(2);
+  expect(makeWorkerUtils).toHaveBeenCalledTimes(2);
+  await publisher.close();
+});
+
 it("replaces waiting Git pushes per space and serializes their execution", async () => {
   const addJob = vi.fn(async () => undefined);
   makeWorkerUtils.mockResolvedValueOnce({ addJob, release: vi.fn() });
@@ -200,6 +218,7 @@ function mockRunner() {
 }
 
 const tooMany = Object.assign(new Error("sorry, too many clients already"), { code: "53300" });
+const away = Object.assign(new Error("getaddrinfo ENOTFOUND postgres"), { code: "ENOTFOUND" });
 
 describe("databaseCapacityBackoffMs", () => {
   it("matches the worker startup backoff curve", () => {
@@ -320,6 +339,85 @@ describe("GraphileJobWorkerHost runner lifecycle", () => {
 
     await host.stop();
     expect(recovered.runner.stop).toHaveBeenCalled();
+  });
+
+  it("starts the runner again when the database was away", async () => {
+    const first = mockRunner();
+    const recovered = mockRunner();
+    run
+      .mockResolvedValueOnce(first.runner)
+      .mockRejectedValueOnce(away)
+      .mockResolvedValueOnce(recovered.runner);
+    const host = new GraphileJobWorkerHost({} as Pool, { sleep: async () => undefined });
+
+    await host.start(handlers());
+    first.rejectLife(away);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
+
+    await host.stop();
+    expect(recovered.runner.stop).toHaveBeenCalled();
+  });
+
+  /** The pool as the library gets it. */
+  async function runnerPool(pool: object, sleep: (ms: number) => Promise<void>) {
+    run.mockResolvedValueOnce(mockRunner().runner);
+    const host = new GraphileJobWorkerHost(pool as Pool, { sleep });
+    await host.start(handlers());
+    return { host, pool: (run.mock.calls[0]![0] as { pgPool: Pool }).pgPool };
+  }
+
+  it("hands the library a connection once the database is back", async () => {
+    const client = {};
+    const connect = vi
+      .fn()
+      .mockRejectedValueOnce(away)
+      .mockRejectedValueOnce(Object.assign(new Error("starting up"), { code: "57P03" }))
+      .mockResolvedValueOnce(client);
+    const sleeps: number[] = [];
+    const { host, pool } = await runnerPool({ connect }, async (ms) => {
+      sleeps.push(ms);
+    });
+
+    expect(await pool.connect()).toBe(client);
+    expect(sleeps).toEqual([200, 400]);
+    await host.stop();
+  });
+
+  it("passes other connection failures and the library's own listener through", async () => {
+    const connect = vi.fn(async () => {
+      throw tooMany;
+    });
+    const sleep = vi.fn(async () => undefined);
+    const query = vi.fn(function (this: unknown) {
+      return this;
+    });
+    const original = { connect, query };
+    const { host, pool } = await runnerPool(original, sleep);
+
+    await expect(pool.connect()).rejects.toBe(tooMany);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(pool.query("select 1")).toBe(original);
+
+    const listener = vi.fn();
+    connect.mockResolvedValueOnce(undefined as never);
+    pool.connect(listener);
+    expect(connect).toHaveBeenLastCalledWith(listener);
+    await host.stop();
+  });
+
+  it("gives up every wait for the database when the worker stops", async () => {
+    const connect = vi.fn(async () => {
+      throw away;
+    });
+    const sleep = vi.fn(() => new Promise<void>(() => undefined));
+    const { host, pool } = await runnerPool({ connect }, sleep);
+    const waits = [pool.connect(), pool.connect()];
+    const ends = Promise.allSettled(waits);
+    await vi.waitFor(() => expect(sleep).toHaveBeenCalledTimes(2));
+
+    await host.stop();
+    expect((await ends).map((end) => end.status)).toEqual(["rejected", "rejected"]);
+    expect(connect).toHaveBeenCalledTimes(2);
   });
 
   it("does not restart when runner.promise rejects for a non-53300 error", async () => {

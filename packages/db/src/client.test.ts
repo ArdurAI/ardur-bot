@@ -4,6 +4,7 @@ import {
   createDb,
   createFilingLockPool,
   createPool,
+  isDatabaseUnreachable,
   isTooManyDatabaseConnections,
   parsePositiveInteger,
   retryOnTooManyConnections,
@@ -143,6 +144,32 @@ describe("isTooManyDatabaseConnections", () => {
     expect(isTooManyDatabaseConnections(failure)).toBe(false);
     failure.errors.unshift({ code: "53300" });
     expect(isTooManyDatabaseConnections(failure)).toBe(true);
+  });
+});
+
+describe("isDatabaseUnreachable", () => {
+  const coded = (code: string) => Object.assign(new Error("failed"), { code });
+
+  it.each([
+    coded("ENOTFOUND"),
+    coded("ECONNREFUSED"),
+    coded("57P01"),
+    coded("57P03"),
+    coded("P1001"),
+    new Error("Connection terminated unexpectedly"),
+    new Error("timeout exceeded when trying to connect"),
+    new Error("Client has encountered a connection error and is not queryable"),
+    new Error("checkout failed", { cause: coded("ECONNREFUSED") }),
+    new AggregateError([new Error("first"), coded("ECONNRESET")]),
+  ])("recognises a database that is away (%s)", (error) => {
+    expect(isDatabaseUnreachable(error)).toBe(true);
+  });
+
+  it("leaves every other failure alone", () => {
+    expect(isDatabaseUnreachable(new Error("relation does not exist"))).toBe(false);
+    expect(isDatabaseUnreachable(coded("23505"))).toBe(false);
+    expect(isDatabaseUnreachable(coded("53300"))).toBe(false);
+    expect(isDatabaseUnreachable(undefined)).toBe(false);
   });
 });
 

@@ -69,6 +69,7 @@ import {
   createDb,
   createFilingLockPool,
   createThreadEvents,
+  isDatabaseUnreachable,
   isTooManyDatabaseConnections,
   parsePositiveInteger,
 } from "@ardurbot/db";
@@ -402,16 +403,17 @@ async function main() {
   // graphile-worker fires completeJob() without awaiting it. When pool.connect()
   // then hits Postgres 53300, that rejection is unhandled. Exiting here is the
   // crash loop: Docker restarts the process before Postgres has reaped the old
-  // backends, so the next boot cannot connect either. Stay up on that rejection
-  // only — do not resume after uncaughtException (Node leaves the process in an
-  // undefined state).
+  // backends, so the next boot cannot connect either. A database that is stopped or
+  // restarting is the same case: it comes back without this process, and where nothing
+  // restarts the worker, no bot would answer again. Stay up on those rejections only —
+  // do not resume after uncaughtException (Node leaves the process in an undefined state).
   process.on("uncaughtException", (error) => {
     logger.error("uncaughtException", error);
     void stop().finally(() => process.exit(1));
   });
   process.on("unhandledRejection", (reason) => {
     logger.error("unhandledRejection", reason);
-    if (isTooManyDatabaseConnections(reason)) return;
+    if (isTooManyDatabaseConnections(reason) || isDatabaseUnreachable(reason)) return;
     void stop().finally(() => process.exit(1));
   });
 
