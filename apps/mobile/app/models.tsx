@@ -114,6 +114,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const [oauth, setOauth] = useState<ModelOAuthBegin | null>(null);
   const [pasteCode, setPasteCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "default" | null>(null);
   const [oauthPending, setOauthPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +223,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         modelProbe.invalidate();
         cancelOAuth();
       };
-    }, [cancelOAuth, load, requestedProvider]),
+    }, [attempt, cancelOAuth, load, requestedProvider]),
   );
 
   const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
@@ -238,6 +239,15 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t("Deployment default"),
+          provider:
+            currentEntry?.providerName ?? me.defaultProvider ?? t("Configured by deployment"),
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -541,18 +551,26 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.activeCard}>
           <Text style={styles.eyebrow}>{t("Active model")}</Text>
-          <Text style={styles.activeModel}>
-            {currentEntry?.label ?? me?.defaultModel ?? t("Deployment default")}
-          </Text>
-          <Text style={styles.secondary}>
-            {currentEntry?.providerName ?? me?.defaultProvider ?? t("Configured by deployment")}
-          </Text>
+          <Text style={styles.activeModel}>{active?.model ?? (me ? t("Not connected") : "—")}</Text>
+          {active ? <Text style={styles.secondary}>{active.provider}</Text> : null}
         </View>
 
         <NativeRuntimeSettings />
         <RuntimeReliability />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && !me ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoading(true);
+              setAttempt((count) => count + 1);
+            }}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel}>{t("Retry")}</Text>
+          </Pressable>
+        ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         <CatalogModelPicker
@@ -1046,6 +1064,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
 function createModelsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+    retryLabel: { color: native.label, fontSize: 15, fontWeight: "600" },
     screen: {
       flex: 1,
       backgroundColor: native.page,

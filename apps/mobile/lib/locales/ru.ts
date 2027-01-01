@@ -1276,6 +1276,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Model or memory unavailable": "Модель или память недоступна",
   "Owner edited recently": "Владелец недавно изменил сводку",
   "Could not load data": "Не удалось загрузить данные",
+  "Could not search": "Не удалось выполнить поиск",
   "7 days": "7 дней",
   "This bot may only use local models. Change its model or the space policy.":
     "Этот бот может использовать только локальные модели. Измените его модель или политику пространства.",

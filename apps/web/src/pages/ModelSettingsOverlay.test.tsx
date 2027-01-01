@@ -807,3 +807,30 @@ it("hides plan-limited models until Show all models is requested", async () => {
     "May not be available on your plan",
   );
 });
+
+it("names no active model while none is connected", async () => {
+  api.me.mockResolvedValue({
+    needsModel: true,
+    defaultProvider: "openai-codex",
+    defaultModel: "no-connection",
+  });
+  await render();
+  expect(container.textContent).toContain("Active modelNot connected");
+  expect(container.textContent).not.toContain("no-connection");
+});
+
+it("does not name an active model before it is read, and offers Retry", async () => {
+  api.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await render();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not load model settings",
+  );
+  expect(container.textContent).not.toContain("Deployment default");
+  expect(container.textContent).not.toContain("Configured by deployment");
+  const retry = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Retry",
+  )!;
+  await act(async () => retry.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toContain("openai-codex");
+});

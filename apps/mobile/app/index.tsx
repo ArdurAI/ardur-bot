@@ -100,6 +100,8 @@ export default function Home() {
   const [searching, setSearching] = useState(false);
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [organizeTarget, setOrganizeTarget] = useState<{
     kind: "bot" | "group";
     id: string;
@@ -242,6 +244,7 @@ export default function Home() {
   const search = useCallback(() => {
     const trimmed = query.trim();
     setSearchHits([]);
+    setSearchFailed(false);
     if (!searching || !trimmed) {
       setSearchLoading(false);
       return;
@@ -254,7 +257,7 @@ export default function Home() {
           if (!abort.signal.aborted) setSearchHits(hits);
         })
         .catch(() => {
-          if (!abort.signal.aborted) setSearchHits([]);
+          if (!abort.signal.aborted) setSearchFailed(true);
         })
         .finally(() => {
           if (!abort.signal.aborted) setSearchLoading(false);
@@ -264,7 +267,7 @@ export default function Home() {
       abort.abort();
       clearTimeout(timer);
     };
-  }, [query, searching]);
+  }, [query, searching, searchAttempt]);
   useFocusEffect(search);
 
   const visible = useMemo(() => filterBots(bots, query), [bots, query]);
@@ -583,17 +586,31 @@ export default function Home() {
           ) : null
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {query.trim() && searching
-              ? searchLoading
-                ? t("Searching…")
-                : t("No results")
-              : query.trim()
-                ? t("No matching bots")
-                : searching
-                  ? t("Search conversations, files, and routines")
-                  : t("Tap + to create a bot")}
-          </Text>
+          query.trim() && searching && searchFailed && !searchLoading ? (
+            <View>
+              <Text accessibilityRole="alert" style={styles.empty}>
+                {t("Could not search")}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSearchAttempt((count) => count + 1)}
+              >
+                <Text style={styles.empty}>{t("Retry")}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Text style={styles.empty}>
+              {query.trim() && searching
+                ? searchLoading
+                  ? t("Searching…")
+                  : t("No results")
+                : query.trim()
+                  ? t("No matching bots")
+                  : searching
+                    ? t("Search conversations, files, and routines")
+                    : t("Tap + to create a bot")}
+            </Text>
+          )
         }
         renderItem={({ item }) =>
           item.type === "search" ? (

@@ -1221,6 +1221,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Model or memory unavailable": "模型或记忆不可用",
   "Owner edited recently": "所有者最近已编辑",
   "Could not load data": "无法加载数据",
+  "Could not search": "无法搜索",
   "7 days": "7 天",
   "This bot may only use local models. Change its model or the space policy.":
     "此 Bot 只能使用本地模型。请更改其模型或空间策略。",

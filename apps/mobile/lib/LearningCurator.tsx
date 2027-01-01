@@ -80,16 +80,18 @@ export function LearningCurator({
                 rpc("learning/configure", {
                   enabled: settings.enabled,
                   consolidationEnabled,
-                  reviewerPin: settings.reviewerPin ?? settings.destination,
+                  reviewerPin: settings.reviewerPin,
                   budgets: settings.budgets,
                 }),
               )
             }
           />
-          <Text style={{ color: native.secondaryLabel }}>
-            {settings.destination?.provider} · {settings.destination?.modelId} ·{" "}
-            {settings.destination?.effort}
-          </Text>
+          {settings.destination?.modelId ? (
+            <Text style={{ color: native.secondaryLabel }}>
+              {settings.destination.provider} · {settings.destination.modelId} ·{" "}
+              {settings.destination.effort}
+            </Text>
+          ) : null}
           <Text style={{ color: native.secondaryLabel }}>
             {t(
               "Consolidation uses the review connection and may incur model charges. Approval is required.",

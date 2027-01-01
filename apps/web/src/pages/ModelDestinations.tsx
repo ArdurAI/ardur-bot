@@ -14,9 +14,11 @@ export function ModelDestinations({ botId }: { botId?: string }) {
   const [policy, setPolicy] = useState<LocalityPolicy | null>(null);
   const [hosts, setHosts] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [blockedNames, setBlockedNames] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
+    setError(null);
     void rpc.delegations
       .policy({ botId })
       .then((value) => {
@@ -26,12 +28,12 @@ export function ModelDestinations({ botId }: { botId?: string }) {
         }
       })
       .catch(() => {
-        if (live) setError(t`Could not load destinations; reload the page.`);
+        if (live) setError(t`Could not load destinations.`);
       });
     return () => {
       live = false;
     };
-  }, [botId]);
+  }, [botId, attempt]);
   const save = async (next: LocalityPolicy) => {
     try {
       await rpc.delegations.setPolicy({ botId, policy: next });
@@ -91,7 +93,7 @@ export function ModelDestinations({ botId }: { botId?: string }) {
       </label>
       <NativeSelect
         id={id}
-        value={policy?.mode ?? "any"}
+        value={policy?.mode ?? ""}
         disabled={!policy}
         onChange={(event) => {
           const mode = event.target.value as LocalityPolicy["mode"];
@@ -99,6 +101,9 @@ export function ModelDestinations({ botId }: { botId?: string }) {
           else void save({ mode });
         }}
       >
+        {policy ? null : (
+          <NativeSelectOption value="">{error ? "—" : t`Loading…`}</NativeSelectOption>
+        )}
         <NativeSelectOption value="any">
           <Trans>Any</Trans>
         </NativeSelectOption>
@@ -135,6 +140,11 @@ export function ModelDestinations({ botId }: { botId?: string }) {
             </div>
           ) : null}
         </div>
+      ) : null}
+      {error && !policy ? (
+        <Button size="sm" variant="outline" onClick={() => setAttempt((count) => count + 1)}>
+          <Trans>Retry</Trans>
+        </Button>
       ) : null}
     </div>
   );

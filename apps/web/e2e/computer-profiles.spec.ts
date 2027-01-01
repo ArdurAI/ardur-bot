@@ -52,6 +52,10 @@ test("computer profiles require confirmation before replacement", async ({ page 
     });
   });
   await page.route("**/rpc/computer/connections", (route) => route.fulfill({ json: { json: [] } }));
+  // The server refuses this to the test's account, and that shows an alert of its own.
+  await page.route("**/rpc/computer/engine", (route) =>
+    route.fulfill({ json: { json: { name: "docker", rootless: false } } }),
+  );
   let configured = 0;
   await page.route("**/rpc/computer/configure", (route) => {
     configured++;

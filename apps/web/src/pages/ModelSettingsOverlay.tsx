@@ -86,6 +86,7 @@ export function ModelSettingsOverlay({
   const [modelProbe] = useState(() => createModelProbe(setProbe));
   const resetOpenAiCompatibleProbe = modelProbe.reset;
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "default" | null>(null);
   const [oauthSaving, setOauthSaving] = useState(false);
   const [ollamaSaving, setOllamaSaving] = useState(false);
@@ -192,6 +193,8 @@ export function ModelSettingsOverlay({
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     void refresh()
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -205,7 +208,7 @@ export function ModelSettingsOverlay({
       refreshRevisionRef.current += 1;
       modelProbe.invalidate();
     };
-  }, []);
+  }, [attempt]);
 
   const modelsForProvider = availableProviderModels(catalog, provider);
   const recommendedId = recommendedDefaultModelId(
@@ -225,6 +228,14 @@ export function ModelSettingsOverlay({
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t`Deployment default`,
+          provider: currentEntry?.providerName ?? me.defaultProvider ?? t`Configured by deployment`,
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -459,14 +470,20 @@ export function ModelSettingsOverlay({
         <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground">
           <Trans>Active model</Trans>
         </div>
-        <div className="mt-1 break-all text-[16px] text-foreground">
-          {currentEntry?.label ?? me?.defaultModel ?? t`Deployment default`}
-        </div>
-        <div className="mt-1 text-[13px] text-muted-foreground">
-          {currentEntry?.providerName ?? me?.defaultProvider ?? (
-            <Trans>Configured by deployment</Trans>
-          )}
-        </div>
+        {me ? (
+          <>
+            <div className="mt-1 break-all text-[16px] text-foreground">
+              {active?.model ?? t`Not connected`}
+            </div>
+            {active ? (
+              <div className="mt-1 text-[13px] text-muted-foreground">{active.provider}</div>
+            ) : null}
+          </>
+        ) : (
+          <div className="mt-1 text-[13px] text-muted-foreground">
+            {loading ? <Trans>Loading…</Trans> : "—"}
+          </div>
+        )}
       </div>
 
       {me ? <NativeRuntimeSettings canConnect={me.isDeploymentOwner === true} /> : null}
@@ -489,6 +506,16 @@ export function ModelSettingsOverlay({
             <p role="alert" className="mb-4 text-sm text-destructive">
               {error}
             </p>
+          ) : null}
+          {error && !me && !loading ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mb-4"
+              onClick={() => setAttempt((count) => count + 1)}
+            >
+              <Trans>Retry</Trans>
+            </Button>
           ) : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {connectionReady && !editingConnection ? (

@@ -50,14 +50,14 @@ export function MemoryGeneration({
         label={t`Generate memory from chats`}
         content={
           <>
-            {!settings.enabled && settings.destination ? (
+            {!settings.enabled && settings.destination?.modelId ? (
               <p className="text-sm text-muted-foreground">
                 <Trans>
                   Review model: {settings.destination.modelId}. Model usage may incur charges.
                 </Trans>
               </p>
             ) : null}
-            {!settings.enabled && !settings.destination ? (
+            {!settings.enabled && !settings.destination?.modelId ? (
               <p className="text-sm text-muted-foreground">
                 <Trans>Choose a model in Models to enable memory suggestions.</Trans>
               </p>
@@ -73,7 +73,9 @@ export function MemoryGeneration({
         <Switch
           aria-label={t`Generate memory from chats`}
           checked={settings.enabled}
-          disabled={!settings.canConfigure || busy || (!settings.enabled && !settings.destination)}
+          disabled={
+            !settings.canConfigure || busy || (!settings.enabled && !settings.destination?.modelId)
+          }
           onCheckedChange={(enabled) => void change(enabled)}
         />
       </SettingsRow>

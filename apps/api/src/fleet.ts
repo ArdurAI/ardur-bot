@@ -66,15 +66,21 @@ export async function fleetList(deps: RouterDeps, context: AdapterContext) {
   };
 }
 const discoveries = new WeakMap<PrismaClient, { expires: number; value: Promise<FleetTarget[]> }>();
-export async function fleetDiscover(deps: RouterDeps, context: AdapterContext) {
+export async function fleetDiscover(
+  deps: Pick<RouterDeps, "prisma" | "hostBridge">,
+  context: AdapterContext,
+) {
+  const bridge = process.env.ARDURBOT_HOST_BRIDGE === "api" ? deps.hostBridge : undefined;
+  // The search runs on the owner's computer. While it is not connected, there is nothing to find,
+  // and the next search must not wait for an old answer.
+  if (bridge && !(await bridge.status(context.userId)).connected) return [];
   const cached = discoveries.get(deps.prisma);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const value =
-    process.env.ARDURBOT_HOST_BRIDGE === "api" && deps.hostBridge
-      ? deps.hostBridge
-          .fleetResult({ op: "computer.remote.discover" }, context)
-          .then((value) => FleetTargetSchema.array().parse(value))
-      : discoverFleet();
+  const value = bridge
+    ? bridge
+        .fleetResult({ op: "computer.remote.discover" }, context)
+        .then((value) => FleetTargetSchema.array().parse(value))
+    : discoverFleet();
   discoveries.set(deps.prisma, { expires: Date.now() + 30000, value });
   return value;
 }

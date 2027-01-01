@@ -2484,6 +2484,7 @@ msgstr ""
 
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/GuidedOnboarding.tsx
+#: src/pages/LearningInbox.tsx
 #: src/pages/Onboarding.tsx
 msgid "Connect a model"
 msgstr "Подключить модель"
@@ -3056,16 +3057,14 @@ msgstr ""
 #: src/components/Context.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/ide/IdePage.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "Не удалось загрузить данные"
 
-#: src/pages/ModelDestinations.tsx
-msgid "Could not load destinations; reload the page."
-msgstr ""
-
 #: src/components/integrations/catalog/ResourcePicker.tsx
+#: src/pages/ModelDestinations.tsx
 msgid "Could not load destinations."
 msgstr ""
 
@@ -3434,6 +3433,10 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Could not save. Try again."
 msgstr "Не удалось сохранить. Повторите попытку."
+
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr "Не удалось выполнить поиск"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
@@ -4975,12 +4978,16 @@ msgid "Hang up"
 msgstr "Завершить звонок"
 
 #: src/pages/CallView.tsx
-msgid "Hang up first, then enter the code on screen."
-msgstr "Сначала повесьте трубку, затем введите код на экране."
+msgid "Hang up first to use its screen, or say what to do instead."
+msgstr "Сначала завершите звонок, чтобы открыть его экран, или скажите, что сделать вместо этого."
 
 #: src/pages/CallView.tsx
-msgid "Hang up, then enter the code on screen."
-msgstr "Повесьте трубку, затем введите код на экране."
+msgid "Hang up first, then answer on screen."
+msgstr "Сначала завершите звонок, затем ответьте на экране."
+
+#: src/pages/CallView.tsx
+msgid "Hang up first, then enter the code on screen."
+msgstr "Сначала повесьте трубку, затем введите код на экране."
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "has not answered yet"
@@ -5831,9 +5838,12 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/LearningCurator.tsx
 #: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
@@ -6463,6 +6473,7 @@ msgid "Needs takeover"
 msgstr "Требуется передача управления"
 
 #: src/components/ai/CoordinationLine.tsx
+#: src/pages/CallView.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Needs you"
@@ -8206,8 +8217,10 @@ msgstr "Возобновить сообщения группы"
 msgid "Resume team messages"
 msgstr "Возобновить сообщения команды"
 
+#: src/components/ApprovalRulesSettings.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/OllamaSettings.tsx
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/board/Board.tsx
@@ -8225,6 +8238,8 @@ msgstr "Возобновить сообщения команды"
 #: src/pages/memory/MemoryPage.tsx
 #: src/pages/MemoryHistory.tsx
 #: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
@@ -8233,7 +8248,9 @@ msgstr "Возобновить сообщения команды"
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
+#: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Retry"
