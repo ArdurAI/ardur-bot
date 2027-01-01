@@ -3091,6 +3091,7 @@ msgid "Could not load integrations"
 msgstr "연동 목록을 불러오지 못했습니다."
 
 #: src/pages/LearningInbox.tsx
+#: src/pages/LearningInsights.tsx
 msgid "Could not load learning. Try again."
 msgstr ""
 

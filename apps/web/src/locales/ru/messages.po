@@ -3091,6 +3091,7 @@ msgid "Could not load integrations"
 msgstr "Не удалось загрузить интеграции"
 
 #: src/pages/LearningInbox.tsx
+#: src/pages/LearningInsights.tsx
 msgid "Could not load learning. Try again."
 msgstr ""
 

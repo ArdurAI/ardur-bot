@@ -181,6 +181,15 @@ export function ModelSettingsOverlay({
     }
   }
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain() {
+    try {
+      await refresh();
+    } catch (err) {
+      setError(errorMessage(err, t`Could not load model settings`));
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     void refresh()
@@ -315,7 +324,7 @@ export function ModelSettingsOverlay({
         modelId: activeModelId,
         credentialId: credential.id,
       });
-      await refresh();
+      await readAgain();
       setNotice(isOpenAiCompatible ? t`Model updated.` : t`Now using ${selected.label}.`);
     } catch (err) {
       setError(modelSelectionErrorMessage(err, t`Could not change the default model`));
@@ -389,7 +398,7 @@ export function ModelSettingsOverlay({
             },
       );
       setApiKey("");
-      await refresh();
+      await readAgain();
       detailScrollRef.current?.scrollTo({ top: 0 });
       setNotice(isOpenAiCompatible ? t`Saved.` : t`Connected and using ${selected.label}.`);
     } catch (err) {

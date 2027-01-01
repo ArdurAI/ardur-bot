@@ -177,6 +177,18 @@ it("forgets a failed load once learning can be read again", async () => {
   expect(container.textContent).not.toContain("Could not load learning.");
   expect(container.querySelector('[data-testid="learning-item-title"]')).not.toBeNull();
 });
+it("does not call an approval failed when only reading the list back fails", async () => {
+  api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
+  api.approve.mockResolvedValue({});
+  await act(async () => root.render(<LearningInbox botId="bot" />));
+  api.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await click("Approve");
+  expect(api.approve).toHaveBeenCalledOnce();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not load learning. Try again.",
+  );
+  expect(container.textContent).not.toContain("Could not update learning.");
+});
 it("forgets a failed load after the next good poll", async () => {
   api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
   api.list.mockRejectedValueOnce(new Error("offline"));

@@ -524,6 +524,18 @@ it("lets the owner retry or handle a paused board delivery", async () => {
   expect(onRefresh).toHaveBeenCalledTimes(2);
 });
 
+it("does not call a board update failed when only reading the goal back fails", async () => {
+  const onRefresh = vi.fn(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  await act(async () =>
+    root.render(<GroupGoalStrip goal={pausedBoardGoal} onStop={vi.fn()} onRefresh={onRefresh} />),
+  );
+  await act(async () => button("Retry board update").click());
+  expect(onRefresh).toHaveBeenCalledOnce();
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+});
+
 it.each([
   ["revision-changed", 1],
   ["not-awaiting", 1],

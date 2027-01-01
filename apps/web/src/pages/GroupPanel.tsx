@@ -541,6 +541,8 @@ export function GroupGoalStrip({
   const [supportChoice, setSupportChoice] = useState<Record<string, string[]>>({});
   const reviewPending = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  // The goal is read again every few seconds anyway, so a failed read is not a failed change.
+  const readAgain = () => onRefresh().catch(() => undefined);
   const conditionSupportLinks = (condition: GoalCondition) => {
     const links = new Map<string, GoalCondition["support"][number]>();
     for (const link of condition.support ?? []) links.set(goalSupportLinkKey(link), link);
@@ -582,7 +584,7 @@ export function GroupGoalStrip({
         status,
         support,
       });
-      await onRefresh();
+      await readAgain();
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
       setError(
@@ -594,7 +596,7 @@ export function GroupGoalStrip({
             ? t`A supporting record is missing or changed; review again.`
             : t`Could not review result. Try again.`,
       );
-      if (reason === "revision-changed") await onRefresh().catch(() => undefined);
+      if (reason === "revision-changed") await readAgain();
     } finally {
       reviewPending.current = false;
       setReviewing(false);
@@ -614,7 +616,7 @@ export function GroupGoalStrip({
         await rpc.goals.reject({ ...input, reworkNotes });
         setDraft({ revisionId: "", text: "" });
       }
-      await onRefresh();
+      await readAgain();
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
       setError(
@@ -628,7 +630,7 @@ export function GroupGoalStrip({
                 ? t`Every condition must pass.`
                 : t`Could not review result. Try again.`,
       );
-      if (reason === "revision-changed") await onRefresh().catch(() => undefined);
+      if (reason === "revision-changed") await readAgain();
     } finally {
       reviewPending.current = false;
       setReviewing(false);
@@ -645,12 +647,12 @@ export function GroupGoalStrip({
     setError(null);
     try {
       await rpc.goals.boardDelivery({ goalId: goal.id, deliveryId, action, attempt });
-      await onRefresh();
+      await readAgain();
     } catch (cause) {
       const reason = cause instanceof ORPCError ? cause.data?.reason : undefined;
       // A conflict means the delivery moved under this view; a refresh shows the truth.
       if (reason === "revision-changed" || reason === "not-awaiting")
-        await onRefresh().catch(() => undefined);
+        await readAgain();
       else setError(t`Could not update the board. Try again.`);
     } finally {
       reviewPending.current = false;
