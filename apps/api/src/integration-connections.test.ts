@@ -699,7 +699,7 @@ describe("catalog connection lifecycle", () => {
     const disabled = fixture();
     disabled.setRow({ catalogId: null, transport: "stdio", command: "/synthetic/server" });
     await expect(disabled.service.tools(actor, "connection")).rejects.toThrow(
-      "does not allow this program",
+      "not allowed to run here",
     );
     expect(connect).not.toHaveBeenCalled();
     const enabled = fixture({ stdioEnabled: true, allowedCommands: ["/synthetic/server"] });
@@ -761,7 +761,7 @@ describe("catalog connection lifecycle", () => {
       endpoint: null,
     });
     const message =
-      "This server does not allow this program to run. The self-hosting guide says how to allow it.";
+      "This program is not allowed to run here. In the desktop app, add it under Settings > MCP > Edit config. On a server, its operator has to allow it first.";
     await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
       message,

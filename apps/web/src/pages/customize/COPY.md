@@ -200,7 +200,7 @@ The brief requires the page descriptions and installation footer. Labels identif
 - "Connect this computer as its owner first."
 - "Connect this computer first."
 - "Could not connect this server. Check its configuration and try again."
-- "This server does not allow this program to run. The self-hosting guide says how to allow it."
+- "This program is not allowed to run here. In the desktop app, add it under Settings > MCP > Edit config. On a server, its operator has to allow it first."
 - "Customization is unavailable here."
 - "Duplicate local server."
 - "Enable this skill before running it."

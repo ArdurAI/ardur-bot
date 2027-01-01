@@ -1,6 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { mcpSignInDiagnostic } from "@ardurbot/contracts";
-import { McpProgramNotAllowedError } from "./mcp-transport.js";
 
 export const CONSENT_TTL_MS = 10 * 60_000;
 export const INTEGRATION_HEALTH_INTERVAL_MS = 30 * 60_000;
@@ -11,7 +10,7 @@ export function integrationFailure(error: unknown): string {
   if (code === "MCP_REAUTHORIZATION_REQUIRED")
     return error instanceof Error ? error.message : mcpSignInDiagnostic();
   if (code === "MCP_OAUTH_UNAVAILABLE") return mcpSignInDiagnostic("oauth_unavailable");
-  if (error instanceof McpProgramNotAllowedError) return error.message;
+  if (code === "MCP_PROGRAM_NOT_ALLOWED" && error instanceof Error) return error.message;
   return "Could not reach this integration. Try again.";
 }
 

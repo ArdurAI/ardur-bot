@@ -221,7 +221,7 @@ export class McpProgramNotAllowedError extends Error {
   readonly code = "MCP_PROGRAM_NOT_ALLOWED";
   constructor() {
     super(
-      "This server does not allow this program to run. The self-hosting guide says how to allow it.",
+      "This program is not allowed to run here. In the desktop app, add it under Settings > MCP > Edit config. On a server, its operator has to allow it first.",
     );
     this.name = "McpProgramNotAllowedError";
   }
