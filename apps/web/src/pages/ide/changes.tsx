@@ -21,7 +21,7 @@ export function useChanges(
   const targetKey = JSON.stringify(target);
   const history = useRef<ChangeHistory>({ items: [], retained: [], cursor: null });
   const [state, setState] = useState(history.current);
-  // Why the last read failed. The next one that works clears it.
+  // Why the last read failed. The next one that works clears it, and so does closing the list.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const generation = useRef(0);
   const loadingMore = useRef(false);
@@ -29,7 +29,6 @@ export function useChanges(
   useEffect(() => {
     history.current = { items: [], retained: [], cursor: null };
     setState(history.current);
-    setFailure(null);
     loadingMore.current = false;
     day.current = todayRange().since;
   }, [rootId, targetKey]);
@@ -107,6 +106,7 @@ export function useChanges(
       generation.current++;
       loadingMore.current = false;
       abort.abort();
+      setFailure(null);
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };

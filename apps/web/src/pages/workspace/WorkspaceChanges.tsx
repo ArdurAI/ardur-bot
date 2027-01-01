@@ -70,7 +70,7 @@ export function WorkspaceChanges({
     <div className="flex h-full min-h-0 flex-col" data-workspace-changes>
       {error ? (
         <p role="alert" className="p-2 text-xs text-destructive">{t`Could not open file`}</p>
-      ) : history.failure ? (
+      ) : history.failure && !selected ? (
         <p role="alert" className="p-2 text-xs text-destructive">{t`Could not load data`}</p>
       ) : null}
       {loading ? (

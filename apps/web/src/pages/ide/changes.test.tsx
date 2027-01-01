@@ -88,6 +88,13 @@ describe("Changes refresh", () => {
     expect(result.items.map(({ id }) => id)).toEqual(["first"]);
     expect(result.failure).toBeNull();
   });
+  it("forgets a failed read when the list is closed", async () => {
+    api.changes.mockRejectedValueOnce(new Error("offline"));
+    await render();
+    expect(result.failure).not.toBeNull();
+    await render(false);
+    expect(result.failure).toBeNull();
+  });
   it.each([null, "older-cursor"])(
     "keeps a missing interval reachable after a disjoint head replaces exhausted cursor %s",
     async (oldCursor) => {
