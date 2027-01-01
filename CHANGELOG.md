@@ -459,6 +459,10 @@ request numbers are in brackets.
   Before, bots kept the image from the first installation (#733).
 - A prerelease now uses the computer image published with it. Before, its bots took the newest
   development image, so an installed release could change later (#734).
+- On a Docker or Podman engine added in Computers, bots go on after an update once the owner has
+  downloaded the new image there. A computer that is made again there keeps its home folder (#735).
+- Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
+  part of them (#736).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
