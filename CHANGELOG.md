@@ -361,6 +361,8 @@ request numbers are in brackets.
 - Quick access in the desktop app sends to the only bot without asking for one. With several bots and
   none chosen, Enter moves to the list; before, it did nothing (#670).
 - The desktop app says when an address is not an Ardur server, instead of showing "HTTP 405" (#671).
+- A bot's open work names a status in the same words as the board, in your language, instead of
+  "in_progress" (#675).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
