@@ -17,7 +17,9 @@ const {
   MAIL_PORT = "0",
   MODEL_HOST = "",
   MODEL_PORT = "0",
+  NEXT_COMMIT = "",
   REPLACE_CONTAINERS = "",
+  SERVER_COMPOSE = "",
 } = process.env;
 const ANSWER = "Hello from the stand-in model.";
 const OWNER = "owner@example.test";
@@ -99,7 +101,7 @@ test("a restored public server still has the account and the chat", async ({ pag
 });
 
 test("the owner updates the public server with the button", async ({ page, context }, testInfo) => {
-  test.setTimeout(1_200_000);
+  test.setTimeout(720_000);
   const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
   const git = await startStandInGit(
     GIT_FOLDER,
@@ -108,14 +110,12 @@ test("the owner updates the public server with the button", async ({ page, conte
     Number(GIT_PORT),
   );
   const nextVersion = async () => (await page.request.get("/next-version.txt")).text();
-  const running = () => rpc<{ imageTag: string; commit: string }>(page, "updater/status", {});
   try {
     await page.goto("/sign-in");
     await signIn(page);
     await page.waitForURL((url) => url.pathname.startsWith("/app"));
     const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
     expect((await nextVersion()).trim()).not.toBe("The next version");
-    const before = await running();
 
     await page.goto("/app/bots");
     const settings = await openUserSettings(page, "updates");
@@ -123,24 +123,29 @@ test("the owner updates the public server with the button", async ({ page, conte
     await expect(settings.getByText("Update available")).toBeVisible({ timeout: 60_000 });
     await captureScreenshot(page, testInfo, "server-update-available");
     await settings.getByRole("button", { name: "Update", exact: true }).click();
-    await expect(settings.getByText(/^Updating — your bots will continue/)).toBeVisible();
+    const updating = settings.getByText(/^Updating — your bots will continue/);
+    await expect(updating).toBeVisible();
 
     // The guide says that bots keep working while the new version is built.
     const chat = await context.newPage();
     await chat.goto(`/app/${bot!.id}`);
+    await expect(chat.getByRole("main").getByText("third tea").last()).toBeVisible();
     await say(chat, "tea during the update");
     await chat.close();
+    await expect(updating).toBeVisible();
 
     const done = settings.getByText("Updated", { exact: true });
-    await expect(done.or(settings.getByRole("alert")).first()).toBeVisible({ timeout: 1_000_000 });
+    await expect(done.or(settings.getByRole("alert")).first()).toBeVisible({ timeout: 600_000 });
     await captureScreenshot(page, testInfo, "server-updated");
     await expect(done).toBeVisible();
 
     await page.goto(`/app/${bot!.id}`);
     expect((await nextVersion()).trim()).toBe("The next version");
-    const after = await running();
-    expect(after.commit).not.toBe(before.commit);
-    expect(after.imageTag).not.toBe(before.imageTag);
+    // Asked inside the containers, because the page reads its version from the checkout.
+    for (const service of ["api", "worker", "web"]) {
+      const commit = execSync(`${SERVER_COMPOSE} exec -T ${service} printenv GIT_SHA`);
+      expect(commit.toString().trim(), service).toBe(NEXT_COMMIT);
+    }
     await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
     await say(page, "tea after the update");
     await openUserSettings(page, "updates");

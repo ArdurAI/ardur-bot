@@ -256,13 +256,16 @@ jobs:
           git remote add origin "https://$MODEL_HOST:$GIT_PORT/person/ardur-bot.git"
           git add -A
           git commit -qm "This version"
-          echo "The next version" > apps/web/public/next-version.txt
-          git add -A
-          git commit -qm "The next version"
           git init -q --bare -b main "$published"
           git push -q "$published" main
+          # Made in another folder, so that the server has to download it.
+          git clone -q "$published" "$RUNNER_TEMP/next"
+          echo "The next version" > "$RUNNER_TEMP/next/apps/web/public/next-version.txt"
+          git -C "$RUNNER_TEMP/next" add -A
+          git -C "$RUNNER_TEMP/next" -c user.name="Test person" -c user.email=person@example.test \
+            commit -qm "The next version"
+          git -C "$RUNNER_TEMP/next" push -q origin main
           git -C "$published" update-server-info
-          git reset -q --hard HEAD~1
           sed -i -e "s|^ARDURBOT_DEPLOY_DIR=.*|ARDURBOT_DEPLOY_DIR=$fork|" \
             -e '/^ARDURBOT_UPDATER_TOKEN=/d' .env
           echo "ARDURBOT_UPDATER_TOKEN=$(openssl rand -hex 32)" >> .env
@@ -279,6 +282,8 @@ jobs:
         if: matrix.install == 'production'
         run: |
           export MAIL_FILES="$RUNNER_TEMP" GIT_FOLDER="$RUNNER_TEMP/git"
+          NEXT_COMMIT="$(git -C "$RUNNER_TEMP/next" rev-parse HEAD)"
+          export NEXT_COMMIT
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/updated public-server --grep "with the button"
       - name: Use the last release, update it and use it again
