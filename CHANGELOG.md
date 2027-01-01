@@ -652,6 +652,7 @@ request numbers are in brackets.
 
 - Dependency updates for published advisories (#319, #361, #583, #587).
 - The updater of a public server has a current Docker client: 29 in place of 27 (#763).
+- The desktop app brings Postgres 16.16, which contains the latest security fixes (#762).
 - The export of your data leaves out the certificate and key store of a bot's browser (#454) and
   the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the

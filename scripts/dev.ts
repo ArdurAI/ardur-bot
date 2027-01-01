@@ -177,10 +177,16 @@ export async function runDev(options: DevOptions = {}): Promise<ChildProcess> {
         await initialisePrivately(postgres, path.join(rootDir, ".ardur"));
       }
       await postgres.start();
-      await writePersistedPort(path.join(dataDir, "port"), port);
     }
 
-    await ensureDatabase({ adminUrl, databaseUrl });
+    try {
+      if (!serves) await writePersistedPort(path.join(dataDir, "port"), port);
+      await ensureDatabase({ adminUrl, databaseUrl });
+    } catch (error) {
+      // The script ends here, and the database library does not stop Postgres on a plain exit.
+      await stopOwned(postgres);
+      throw error;
+    }
 
     childEnv.DATABASE_URL = databaseUrl;
     childEnv.REALTIME_DATABASE_URL = databaseUrl;
@@ -192,13 +198,16 @@ export async function runDev(options: DevOptions = {}): Promise<ChildProcess> {
     env: childEnv,
   });
 
-  let stopping = false;
-  const onExit = async (): Promise<void> => {
-    if (stopping) return;
-    stopping = true;
+  // Shared: a signal also ends the child, and its exit must not cut the stop short.
+  let stopping: Promise<void> | undefined;
+  const stopPostgres = async (): Promise<void> => {
     if (postgres && stopOwnedPostgresFn) {
       await stopOwnedPostgresFn(postgres);
     }
+  };
+  const onExit = (): Promise<void> => {
+    stopping ??= stopPostgres();
+    return stopping;
   };
 
   const sigintHandler = (): void => {
@@ -215,12 +224,22 @@ export async function runDev(options: DevOptions = {}): Promise<ChildProcess> {
     });
   };
 
+  // A closed terminal window. Postgres itself only reads its settings again on this signal.
+  const sighupHandler = (): void => {
+    child.kill("SIGHUP");
+    void onExit().then(() => {
+      process.exit();
+    });
+  };
+
   process.on("SIGINT", sigintHandler);
   process.on("SIGTERM", sigtermHandler);
+  process.on("SIGHUP", sighupHandler);
 
   child.on("exit", (code) => {
     process.removeListener("SIGINT", sigintHandler);
     process.removeListener("SIGTERM", sigtermHandler);
+    process.removeListener("SIGHUP", sighupHandler);
     void onExit().then(() => {
       if (options.exitOnChildExit ?? true) {
         process.exit(code ?? 0);

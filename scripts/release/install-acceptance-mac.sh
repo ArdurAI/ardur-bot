@@ -134,12 +134,9 @@ smoke() {
   pid=''
   [[ "$status" == 0 ]] && grep -qx 'ARDUR_INSTALL_SMOKE_PASS' "$logs/$label.stdout.log" &&
     ! grep -Eiq 'Unable to|damaged|FATAL|crashed|Uncaught Exception' "$logs/$label.stderr.log" "$logs/$label.stdout.log" || return 1
-  # The pinned dependency calls its exit hook's missing done() callback after stop().
-  # Keep its diagnostics, but never waive a nonzero exit or another rejection.
-  if grep -E 'UnhandledPromiseRejectionWarning:' "$logs/$label.stderr.log" "$logs/$label.stdout.log" |
-    grep -Ev 'UnhandledPromiseRejectionWarning: TypeError: done is not a function$|UnhandledPromiseRejectionWarning: Unhandled promise rejection\.'; then return 1; fi
-  if grep -Eq 'UnhandledPromiseRejectionWarning: TypeError: done is not a function$' "$logs/$label.stderr.log"; then
-    printf 'KNOWN WARNING embedded-postgres exit hook: TypeError: done is not a function (clean exit)\n' | tee -a "$logs/summary.log"
+  # A clean exit has no unhandled rejection either.
+  if grep -q 'UnhandledPromiseRejectionWarning:' "$logs/$label.stderr.log" "$logs/$label.stdout.log"; then
+    return 1
   fi
   return 0
 }

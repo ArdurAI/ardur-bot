@@ -8,6 +8,7 @@ import type {
   EmbeddedPostgresLike,
   EmbeddedPostgresOptions,
 } from "../apps/desktop/src/local-postgres.js";
+import type { DevOptions } from "./dev.js";
 import { runDev } from "./dev.js";
 
 class MockChildProcess extends EventEmitter {
@@ -274,5 +275,78 @@ describe("scripts/dev.ts", () => {
     } finally {
       await fs.rm(testRoot, { recursive: true, force: true });
     }
+  });
+
+  describe("with its own database", () => {
+    async function embedded(options: DevOptions) {
+      const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "dev-test-stop-"));
+      class FakeEmbeddedPostgres implements EmbeddedPostgresLike {
+        start = async () => undefined;
+        stop = async () => undefined;
+        initialise = async () => undefined;
+      }
+      const child = new MockChildProcess();
+      const spawn = vi.fn(() => child as unknown as ChildProcess);
+      const stopOwnedPostgres = vi.fn(async () => undefined);
+      const run = () =>
+        runDev({
+          env: { ARDURBOT_DEV_POSTGRES: "embedded" },
+          rootDir,
+          spawn,
+          loadPostgres: async () => ({ EmbeddedPostgres: FakeEmbeddedPostgres, pgCtl: "" }),
+          allocatePort: async () => 5437,
+          postgresServesFolder: async () => false,
+          initialisePrivately: async () => undefined,
+          ensureDatabase: async () => undefined,
+          stopOwnedPostgres,
+          writePersistedPort: async () => undefined,
+          ...options,
+        });
+      const clean = () => fs.rm(rootDir, { recursive: true, force: true });
+      return { child, spawn, stopOwnedPostgres, run, clean };
+    }
+
+    it.each(["ensureDatabase", "writePersistedPort"])("stops it when %s fails", async (step) => {
+      const dev = await embedded({
+        [step]: async () => {
+          throw new Error("start failed");
+        },
+      });
+      try {
+        await expect(dev.run()).rejects.toThrow("start failed");
+        expect(dev.stopOwnedPostgres).toHaveBeenCalledOnce();
+        expect(dev.spawn).not.toHaveBeenCalled();
+      } finally {
+        await dev.clean();
+      }
+    });
+
+    it("stops it when the terminal window closes", async () => {
+      const dev = await embedded({});
+      let stopped!: () => void;
+      dev.stopOwnedPostgres.mockReturnValue(
+        new Promise((resolve) => {
+          stopped = () => resolve(undefined);
+        }),
+      );
+      const exit = vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+      try {
+        await dev.run();
+        const closed = process.listeners("SIGHUP").at(-1) as () => void;
+        closed();
+        dev.child.emit("exit", 0);
+        // The signal also ends the child. Its exit has to wait for the same stop.
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(exit).not.toHaveBeenCalled();
+        stopped();
+        await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+        expect(dev.child.killed).toBe(true);
+        expect(dev.stopOwnedPostgres).toHaveBeenCalledOnce();
+        expect(process.listeners("SIGHUP")).not.toContain(closed);
+      } finally {
+        exit.mockRestore();
+        await dev.clean();
+      }
+    });
   });
 });
