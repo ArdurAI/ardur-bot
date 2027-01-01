@@ -372,7 +372,7 @@ request numbers are in brackets.
 - The app offers "This computer" for bots only on a server that can reach it. On a Compose server built
   from source such a bot worked inside the server's container; it now has to be reset once in
   Settings > Computers. A bot with Claude Code, Codex, Antigravity or Hermes also needs another
-  engine there (#673).
+  engine there. Settings > Computers no longer lists that computer as connected (#673).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
   status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
