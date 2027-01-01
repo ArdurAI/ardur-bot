@@ -73,6 +73,7 @@ function fakeBridge(initial: SetupSnapshot, platform = "test", initiallyEnabled 
   const bridge = {
     platform,
     guidedSetup: guided,
+    back: vi.fn(async () => undefined),
     quit: vi.fn(async () => undefined),
     test: vi.fn(async () => ({ ok: false })),
     save: vi.fn(async () => ({ ok: true })),

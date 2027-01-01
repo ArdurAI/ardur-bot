@@ -182,6 +182,8 @@ let desktopSystem: Awaited<ReturnType<typeof installSystemRuntime>> | undefined;
 let setupError: string | null = null;
 /** True while setup follows a saved local instance or the guided service handoff. */
 let setupResumesLocal = false;
+/** The open app still shows local data that a reset moved away; a newly opened app clears it. */
+let appShowsResetData = false;
 let serviceFailurePrompt = false;
 let setupSaveInProgress = false;
 let openAppPromise: Promise<boolean> | null = null;
@@ -874,6 +876,7 @@ async function confirmLocalReset(parent: BrowserWindow): Promise<boolean> {
   });
   if (response !== 1) return false;
   await localMode.resetData();
+  if (currentSetup?.mode === "new") appShowsResetData = true;
   return true;
 }
 
@@ -922,10 +925,24 @@ async function resetLocalDataAndStart(parent: BrowserWindow): Promise<boolean> {
   return true;
 }
 
+/** A connected app waits behind setup, so leaving setup shows it again. */
+function hasAppBehindSetup() {
+  return mainWindow !== null && !mainWindow.isDestroyed() && currentTargetUrl !== null;
+}
+
+/** Not after a reset: the page behind setup still shows data that has been moved away. */
+function canLeaveSetup() {
+  return hasAppBehindSetup() && !appShowsResetData;
+}
+
 function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
-  if (mainWindow === null || mainWindow.isDestroyed() || currentTargetUrl === null) return;
+  if (mainWindow === null || !hasAppBehindSetup()) return;
+  // Setup may have started this computer's services; an app on another server does not use them.
+  // A save that still runs decides about them itself, and may need them again if it fails.
+  if (currentSetup?.mode === "existing" && !legacyCompose && !setupSaveInProgress)
+    void localMode.stop();
   clearTimeout(warmWindowTimer);
   mainWindow.show();
   mainWindow.focus();
@@ -1212,6 +1229,7 @@ async function openAppOnce(targetUrl: string, resolved?: ResolvedSessionTarget) 
 
 /** Drop the previous app window after the new server is opened and persisted. */
 function commitPendingAppSwitch() {
+  appShowsResetData = false;
   const previous = pendingPreviousWindow;
   pendingPreviousWindow = null;
   if (previous !== null && !previous.isDestroyed() && previous !== mainWindow) previous.destroy();
@@ -1948,6 +1966,7 @@ const startup = app.whenReady().then(async () => {
       defaultLocalUrl: legacyCompose ? localStack.webUrl() : localMode.origin(),
       saved: currentSetup,
       resume: setupResumesLocal,
+      canGoBack: canLeaveSetup(),
       // A local mode failure is already the stack line; show that sentence once.
       error: (setupError !== localMode.state().message && setupError) || undefined,
     };
@@ -1962,6 +1981,11 @@ const startup = app.whenReady().then(async () => {
   ipcMain.handle("desktop.setup.save", async (event, payload: unknown) => {
     if (!fromSetupWindow(event)) return { ok: false, error: "Setup is not active." };
     return saveSetup(payload, userDataDir);
+  });
+
+  ipcMain.handle("desktop.setup.back", (event) => {
+    // Closing setup without saving shows the connected app again.
+    if (fromSetupWindow(event) && !setupSaveInProgress && canLeaveSetup()) setupWindow?.close();
   });
 
   ipcMain.handle("desktop.setup.quit", (event) => {
