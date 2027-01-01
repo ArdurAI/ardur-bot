@@ -3,7 +3,7 @@ import { parse as parseShellCommand } from "shell-quote";
 /**
  * Keeps a bot from stopping its own browser or desktop by accident. It reads a shell command before
  * it runs and refuses what stops those programs, and programs whose name only the shell will know.
- * It is no wall: a script file with the same content is not read.
+ * It prevents accidents and is no security boundary.
  */
 
 const SHELL_INTERPRETER_NAMES = /^(?:bash|sh|dash|zsh|ksh|fish)$/;
