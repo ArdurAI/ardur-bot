@@ -1,0 +1,114 @@
+name: Server install
+
+# Installs the server from this checkout on a fresh machine, the two ways the guide describes, and
+# uses it: account, model, a command in the bot's own container, every settings page, a restart.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/server-install.yml'
+      - '.env.example'
+      - 'apps/api/src/**'
+      - 'apps/web/e2e-server/**'
+      - 'apps/worker/src/**'
+      - 'infra/compose/**'
+      - 'infra/sandboxes/**'
+      - 'packages/adapters/src/**'
+      - 'packages/db/prisma/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-install-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # #199: Avoid anonymous Docker Hub pulls.
+  DOCKERHUB_LIBRARY_PREFIX: mirror.gcr.io/library/
+  POSTGRES_IMAGE: mirror.gcr.io/library/postgres:16
+  BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
+
+jobs:
+  install:
+    name: Server install (${{ matrix.files }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - files: images
+            model_host: host.docker.internal
+          # The address of this machine on Docker's default network.
+          - files: source
+            model_host: 172.17.0.1
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Check the installer script
+        if: matrix.files == 'images'
+        run: bash infra/compose/run-smokes.sh
+      - name: Install with the install script
+        if: matrix.files == 'images'
+        env:
+          ARDURBOT_IMAGE: ardurbot-install/app
+          ARDURBOT_IMAGE_TAG: test
+          ARDURBOT_COMPUTER_IMAGE: ardurbot-install/computer:test
+        run: |
+          set -euo pipefail
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -f infra/compose/Dockerfile -t "$ARDURBOT_IMAGE:$ARDURBOT_IMAGE_TAG" .
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -t "$ARDURBOT_COMPUTER_IMAGE" infra/sandboxes/computer
+          docker pull "$POSTGRES_IMAGE"
+          docker pull "$BUSYBOX_IMAGE"
+          server="$RUNNER_TEMP/server"
+          mkdir "$server"
+          cp infra/compose/docker-compose.images.yml infra/compose/.env.images.example \
+            infra/compose/install-images.sh "$server/"
+          cd "$server"
+          bash install-images.sh --offline
+          echo "SERVER_COMPOSE=docker compose --env-file $server/.env -f $server/docker-compose.images.yml" \
+            >> "$GITHUB_ENV"
+      - name: Install from source
+        if: matrix.files == 'source'
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY SCREEN_PROXY_SECRET \
+            SANDBOX_SUPERVISOR_TOKEN; do
+            sed -i "s|^$name=.*|$name=$(openssl rand -hex 32)|" .env
+          done
+          compose="docker compose --env-file $PWD/.env -f $PWD/infra/compose/docker-compose.yml"
+          $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX
+          $compose up -d
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+      - name: Wait for the server
+        run: |
+          for _ in $(seq 60); do
+            curl -fsS http://127.0.0.1:3100/health && exit 0
+            sleep 3
+          done
+          exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
+      - name: Use the server
+        env:
+          MODEL_HOST: ${{ matrix.model_host }}
+        run: pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts
+      - name: Show the server's logs
+        if: failure()
+        run: |
+          docker ps -a
+          ${SERVER_COMPOSE:-docker compose -f infra/compose/docker-compose.yml} logs --tail 200 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: server-install-${{ matrix.files }}
+          path: apps/web/test-results
+          if-no-files-found: ignore
