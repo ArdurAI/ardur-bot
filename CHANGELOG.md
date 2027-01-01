@@ -363,6 +363,9 @@ request numbers are in brackets.
 - The desktop app says when an address is not an Ardur server, instead of showing "HTTP 405" (#671).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
   is not connected; before, it blamed the configuration (#672).
+- The app offers "This computer" for bots only on a server that can reach it. On a Compose server built
+  from source such a bot worked inside the server's container; it now has to be reset once in
+  Settings > Computers (#673).
 - In the Tasks view, a screen reader says which task a button belongs to, and delegated work shows its
   status in your language (#655).
 - The example for servers behind Cloudflare passes on each visitor's address, so that one person's failed
