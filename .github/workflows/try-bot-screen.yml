@@ -1,0 +1,86 @@
+name: Try bot screen
+on:
+  push:
+    branches: [try-bot-screen]
+permissions:
+  contents: read
+env:
+  DOCKERHUB_LIBRARY_PREFIX: mirror.gcr.io/library/
+  BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
+  MODEL_PORT: '18090'
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        install: [images]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Use the images that the server pins
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: |
+          set -euo pipefail
+          for name in postgres caddy; do
+            image="$(grep -oE "$name:[0-9]+@sha256:[0-9a-f]{64}" infra/compose/docker-compose.prod.yml)"
+            echo "PINNED_${name^^}=mirror.gcr.io/library/$image" | tee -a "$GITHUB_ENV"
+            # A variable here wins over the .env of a server. The public server uses its .env.
+            if [ "$INSTALL" != production ]; then
+              echo "${name^^}_IMAGE=mirror.gcr.io/library/$image" >> "$GITHUB_ENV"
+            fi
+          done
+      - name: Install with the install script
+        if: matrix.install == 'images'
+        run: |
+          set -euo pipefail
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -f infra/compose/Dockerfile -t ardurbot-install/app:test .
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
+            -t ardurbot-install/computer:test infra/sandboxes/computer
+          docker pull "$POSTGRES_IMAGE"
+          docker pull "$BUSYBOX_IMAGE"
+          server="$RUNNER_TEMP/server"
+          mkdir "$server"
+          cp infra/compose/docker-compose.images.yml infra/compose/.env.images.example \
+            infra/compose/install-images.sh "$server/"
+          cd "$server"
+          bash install-images.sh --local --prepare-only
+          sed -i -e 's|^ARDURBOT_IMAGE=.*|ARDURBOT_IMAGE=ardurbot-install/app|' \
+            -e 's|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=test|' \
+            -e 's|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=ardurbot-install/computer:test|' .env
+          bash install-images.sh --offline
+          compose="docker compose --env-file $server/.env -f $server/docker-compose.images.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+      - name: Wait for the server
+        if: matrix.install != 'production'
+        run: |
+          for _ in $(seq 60); do
+            if curl -fsS http://127.0.0.1:3100/health &&
+              curl -fsS -o /dev/null http://127.0.0.1:5173/; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
+      - name: Use the server
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts bot-screen
+      - name: Show the server's logs
+        if: always()
+        run: |
+          docker ps -a
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+          ${SERVER_COMPOSE:-docker compose -f infra/compose/docker-compose.yml} logs --tail 200 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bot-screen
+          path: apps/web/test-results
