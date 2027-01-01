@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {
   disconnectVoiceCredential,
+  listConnectedVoices,
   MAX_SPEAK_REQUEST_BYTES,
   MAX_TRANSCRIBE_REQUEST_BYTES,
   mountVoiceHttpRoutes,
@@ -157,6 +158,40 @@ function makeDisconnectDeps(
     transaction: prisma.$transaction,
   };
 }
+
+describe("listConnectedVoices", () => {
+  const credential = { id: "cred-1", userId: actor.userId, provider: "elevenlabs", secretId: "s" };
+  const deps = {
+    prisma: {
+      spaceVoicePreference: { findFirst: async () => null },
+      userVoiceCredential: { findFirst: async () => credential },
+      secret: { findFirst: async () => ({ id: "s", ciphertext: "sealed" }) },
+    },
+    secrets: { load: () => "fake-key" },
+  } as unknown as VoiceDeps;
+  const answer = (fetchMock: () => Promise<Response>) => {
+    vi.stubGlobal("fetch", vi.fn(fetchMock));
+    return listConnectedVoices(deps, actor, "elevenlabs").finally(() => vi.unstubAllGlobals());
+  };
+
+  it("lists the voices of a key that has no voice in use", async () => {
+    const body = { voices: [{ voice_id: "v1", name: "Rachel" }] };
+    await expect(answer(async () => Response.json(body))).resolves.toEqual([
+      expect.objectContaining({ id: "v1", label: "Rachel" }),
+    ]);
+  });
+
+  it("says that the provider rejected the key, or that it cannot be reached", async () => {
+    await expect(answer(async () => Response.json({}, { status: 401 }))).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "ElevenLabs rejected that key. Check the key and that it has speech permissions.",
+    });
+    const lost = async () => Promise.reject(new TypeError("fetch failed"));
+    await expect(answer(lost)).rejects.toMatchObject({
+      message: "Could not reach ElevenLabs. Try again.",
+    });
+  });
+});
 
 describe("disconnectVoiceCredential", () => {
   it("removes the actor credential, clears its default, and deletes an unreferenced secret", async () => {

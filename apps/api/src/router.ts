@@ -50,7 +50,6 @@ import {
   clearInactiveUserComputerControl,
   computerSupportsUpdate,
   computerUpdateView,
-  createVoiceProvider,
   defaultCatalogModelId,
   deletePushToken,
   deliverPendingGoalBoardUpdates,
@@ -413,13 +412,12 @@ import {
 import { deleteUploadedFile, listUploadedFiles } from "./uploaded-files.js";
 import {
   disconnectVoiceCredential,
+  listConnectedVoices,
   listVoiceCatalog,
-  loadVoiceCredential,
   persistVoiceCredential,
   prepareVoice,
   toVoiceCredential,
   toVoiceStatus,
-  voiceContext,
 } from "./voice.js";
 import { createWorkspaceFiles } from "./workspace-files.js";
 import { createWorkspaceGit } from "./workspace-git.js";
@@ -6974,15 +6972,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         );
         return toVoiceStatus(cred);
       }),
-      voices: authed.voice.voices.handler(async ({ context, input }) => {
-        // A space without a voice in use still has to offer the voices of a connected provider.
-        const row = await loadVoiceCredential(deps, context.actor, input.provider);
-        if (!row) return [];
-        return createVoiceProvider(row.cred.provider).listVoices(
-          row.apiKey,
-          voiceContext(context.actor, context.signal),
-        );
-      }),
+      voices: authed.voice.voices.handler(async ({ context, input }) =>
+        listConnectedVoices(deps, context.actor, input.provider, context.signal),
+      ),
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, input),
       ),

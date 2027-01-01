@@ -9,7 +9,7 @@ import {
   NoVoiceConfigured,
   voiceCatalogEntry,
 } from "@ardurbot/adapters";
-import type { Actor, VoiceCredential, VoiceStatus } from "@ardurbot/contracts";
+import type { Actor, VoiceCredential, VoiceInfo, VoiceStatus } from "@ardurbot/contracts";
 import { toUtterances } from "@ardurbot/core";
 import {
   deleteUnreferencedCredentialSecret,
@@ -92,6 +92,33 @@ export async function loadVoiceCredential(deps: VoiceDeps, actor: Actor, provide
   });
   if (!secret) return null;
   return { cred, apiKey: deps.secrets.load(secret.ciphertext, secret.id) };
+}
+
+/** The voices of a connected provider, also in a space without a voice in use. */
+export async function listConnectedVoices(
+  deps: VoiceDeps,
+  actor: Actor,
+  provider?: string,
+  signal?: AbortSignal,
+): Promise<VoiceInfo[]> {
+  const row = await loadVoiceCredential(deps, actor, provider);
+  if (!row) return [];
+  try {
+    return await createVoiceProvider(row.cred.provider).listVoices(
+      row.apiKey,
+      voiceContext(actor, signal),
+    );
+  } catch (error) {
+    // The providers' own errors say what to do, such as to check the key. A lost connection or a
+    // timeout has another name and only technical words.
+    const name = catalogEntry(row.cred.provider)?.name ?? row.cred.provider;
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message:
+        error instanceof Error && error.name === "Error"
+          ? error.message
+          : `Could not reach ${name}. Try again.`,
+    });
+  }
 }
 
 export async function resolveVoiceTarget(
