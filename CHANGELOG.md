@@ -412,6 +412,8 @@ request numbers are in brackets.
 - On the phone, "Reload" in the settings of a bot stays until it worked. The page of a shared command
   no longer calls a lost connection a missing permission (#703).
 - Reading replies aloud reads all new replies, in order, and no old ones (#704).
+- "Capability checks" no longer says "Not tested" while it loads or when the answer is missing. The
+  phone's account page says when archived bots or the usage could not be loaded (#705).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
