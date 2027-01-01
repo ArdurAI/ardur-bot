@@ -213,7 +213,19 @@ it("keeps Reload until the changed settings are there", async () => {
   await act(async () => reload()!.click());
   expect(alerts()).toBe("Could not load bot");
   online = true;
+  let answer!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const fast = api.getMockImplementation()!;
+  api.mockImplementation(async (procedure, input, options) => {
+    if (procedure === "bots/get") await slow;
+    return fast(procedure, input, options);
+  });
   await act(async () => reload()!.click());
+  expect(reload()!.disabled).toBe(true);
+  expect(saveButton().disabled).toBe(true);
+  await act(async () => answer());
   expect(node.querySelector("input")?.value).toBe("Newer");
   expect(alerts()).toBeUndefined();
   expect(reload()).toBeNull();
