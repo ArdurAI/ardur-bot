@@ -3056,6 +3056,7 @@ msgstr ""
 #: src/components/Context.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/ide/IdePage.tsx
+#: src/pages/SharedCommand.tsx
 #: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "Não foi possível carregar os dados"
@@ -8226,6 +8227,7 @@ msgstr "Retomar mensagens da equipe"
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx

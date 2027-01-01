@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ORPCError } from "@orpc/client";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -68,8 +69,20 @@ it("shows the output of a shared command at once, ready to run again", async () 
 });
 
 it("offers a way into the app when the command is not available", async () => {
-  open.mockRejectedValue(new Error("Not Found"));
+  open.mockRejectedValue(new ORPCError("NOT_FOUND"));
   const container = await show();
   expect(container.textContent).toContain("This command is not available to this account.");
   expect(container.querySelector("a")?.getAttribute("href")).toBe("/app");
+});
+
+it("does not take a lost connection for a missing permission", async () => {
+  open.mockReset().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const container = await show();
+  expect(container.querySelector("[role=status]")?.textContent).toBe("Could not load data");
+  expect(container.textContent).not.toContain("not available to this account");
+  open.mockRejectedValueOnce(new ORPCError("NOT_FOUND"));
+  await act(async () => container.querySelector("button")!.click());
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(container.textContent).toContain("This command is not available to this account.");
+  expect(container.querySelector("button")).toBeNull();
 });
