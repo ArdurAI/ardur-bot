@@ -154,9 +154,7 @@ it("lists the bots when a name does not exist, without passing on control charac
   f.request.mockResolvedValue([{ id: "one", name: "\u001b[31mBuilder" }]);
   expect(await runCli(["send", "Bilder", "Review"], f.deps)).toBe(4);
   expect(f.request).toHaveBeenCalledOnce();
-  expect(f.deps.out).toHaveBeenCalledWith(
-    "No bot has this name or id. Your bots:\none\tBuilder\n",
-  );
+  expect(f.deps.out).toHaveBeenCalledWith("No bot has this name or id. Your bots:\none\tBuilder\n");
 });
 it("returns exit 4 and the existing sentence for a revoked grant", async () => {
   const f = fixture();
