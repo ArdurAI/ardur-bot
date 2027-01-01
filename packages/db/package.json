@@ -30,7 +30,7 @@
     "@ardurbot/contracts": "workspace:*",
     "@ardurbot/core": "workspace:*",
     "@ardurbot/logging": "workspace:*",
-    "pg": "8.23.0",
+    "pg": "8.23.1",
     "dotenv": "17.4.2"
   },
   "devDependencies": {

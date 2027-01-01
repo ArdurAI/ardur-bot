@@ -293,9 +293,8 @@ through runtime installation, service startup, health, window loading, screensho
 cleanup. A timeout names the current stage, including a stalled quit. The script's launch bound is
 180 seconds. This is stricter
 than merely surviving 15 seconds. Crash lines in either output stream fail acceptance.
-The pinned embedded-postgres dependency's exit hook emits `TypeError: done is not a function`.
-The Mac predicate records that exact rejection as a known warning only after a success marker,
-zero exit and clean crash checks; other rejection messages still fail. The original stderr is retained.
+On a Mac, a promise rejection that nothing handled fails acceptance too. The original stderr is
+retained.
 Normal startup is unchanged; no hosted service or model credentials are needed.
 
 Successful jobs upload hash-bound `install-approved-*` receipts. Before performance gating,

@@ -66,22 +66,9 @@ describe("macOS install launch verdict", () => {
     [
       0,
       "ARDUR_INSTALL_SMOKE_PASS\n",
-      "UnhandledPromiseRejectionWarning: TypeError: done is not a function\n",
-      true,
-    ],
-    [
-      1,
-      "ARDUR_INSTALL_SMOKE_PASS\n",
-      "UnhandledPromiseRejectionWarning: TypeError: done is not a function\n",
-      false,
-    ],
-    [
-      0,
-      "ARDUR_INSTALL_SMOKE_PASS\n",
       "UnhandledPromiseRejectionWarning: TypeError: another error\n",
       false,
     ],
-    [0, "", "UnhandledPromiseRejectionWarning: TypeError: done is not a function\n", false],
     [0, "", "", false],
     [1, "ARDUR_INSTALL_SMOKE_PASS\n", "", false],
     [0, "ARDUR_INSTALL_SMOKE_PASS\n", "FATAL: renderer crashed\n", false],
