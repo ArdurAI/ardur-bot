@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: Bundle fixtures contain literal protocol placeholders.
-import { execFileSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
@@ -71,7 +71,10 @@ lines.on("line", (line) => {
 });
 `;
 
-/** What a CI machine lacks: a password store, the packed app, and somebody who picks the file. */
+/**
+ * What a CI machine lacks: a password store, the packed app, and somebody who picks the file.
+ * The first and the last stay in place until the app closes.
+ */
 async function asOnADesktop(running: ElectronApplication, packaged: boolean, file = "") {
   await running.evaluate(
     ({ app, dialog, safeStorage }, { packaged, file }) => {
@@ -92,6 +95,22 @@ async function openExtensions(page: Page) {
   const settings = await openUserSettings(page);
   await settings.getByTestId("settings-nav-extensions").click();
   return settings;
+}
+
+/** The names of the tool servers that this person's space has now. */
+async function toolServers(page: Page) {
+  const answer = await page.evaluate(async () => {
+    const headers = { "content-type": "application/json" };
+    const asked = { method: "POST", headers, body: JSON.stringify({ json: {} }) };
+    const response = await fetch("/rpc/mcp/servers/list", asked);
+    return (await response.json()) as { json: Array<{ name: string }> };
+  });
+  return answer.json.map((server) => server.name);
+}
+
+/** The files below a folder that contain this text. */
+function filesWith(text: string, folder: string) {
+  return spawnSync("grep", ["-rlsF", "--", text, folder]).stdout.toString().trim();
 }
 
 const chat = (page: Page) => page.getByRole("main");
@@ -144,7 +163,11 @@ export async function installExtension(running: ElectronApplication, page: Page,
 }
 
 /** After a restart: the extension still works, takes a new setting, and can be removed. */
-export async function removeExtension(running: ElectronApplication, page: Page, id: string) {
+export async function removeExtension(
+  running: ElectronApplication,
+  page: Page,
+  { id, userData }: { id: string; userData: string },
+) {
   await steep(page, id, "Sencha", 4);
 
   await asOnADesktop(running, true);
@@ -160,19 +183,22 @@ export async function removeExtension(running: ElectronApplication, page: Page, 
   await expect(settings).toBeHidden();
   await steep(page, id, "Assam", 5);
 
+  // The private word is nowhere in a form that somebody could read.
+  const installed = path.join(userData, "extensions");
+  const program = expect.stringMatching(/server\.js$/);
+  expect(filesWith("get_steep_time", installed)).not.toBe("");
+  expect(filesWith("oolong-word", userData)).toBe("");
+  expect(await toolServers(page)).toContain(NAME);
+  expect(await readdir(installed, { recursive: true })).toContainEqual(program);
+
   await openExtensions(page);
   await settings.getByRole("button", { name: `Actions for ${NAME}` }).click();
   await page.getByRole("menuitem", { name: "Uninstall" }).click();
   const question = page.getByRole("alertdialog", { name: `Uninstall ${NAME}?` });
   await question.getByRole("button", { name: "Uninstall", exact: true }).click();
   await expect(settings.getByText("Says how long tea needs")).toBeHidden();
-  const servers = await page.evaluate(async () => {
-    const headers = { "content-type": "application/json" };
-    const asked = { method: "POST", headers, body: JSON.stringify({ json: {} }) };
-    const response = await fetch("/rpc/mcp/servers/list", asked);
-    return (await response.json()) as { json: Array<{ name: string }> };
-  });
-  expect(servers.json.map((server) => server.name)).not.toContain(NAME);
+  expect(await toolServers(page)).not.toContain(NAME);
+  expect(await readdir(installed, { recursive: true })).not.toContainEqual(program);
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
   await asOnADesktop(running, false);

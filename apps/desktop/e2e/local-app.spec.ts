@@ -251,7 +251,7 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   // The bot works after the restart too.
   await runCommand(again, "echo teapot-$((50+5))", "teapot-55");
   await again.screenshot({ path: path.join(SCREENS, "18-local-app-reopened.png") });
-  await removeExtension(second, again, tool);
+  await removeExtension(second, again, { id: tool, userData });
 
   await resetLocalData(second, again);
   await second.close();
