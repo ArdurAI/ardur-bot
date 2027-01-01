@@ -1585,6 +1585,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "Модель, размышления, подключения, инструменты и разрешения задаются Ardur.",
   "When context is full": "Когда контекст заполнен",
   "Trim older context": "Сокращать старый контекст",
+  "Stop reading aloud": "Остановить озвучивание",
   "Stop the run": "Остановить запуск",
   "API attempts": "Попытки API",
   "Child agents": "Вложенные агенты",

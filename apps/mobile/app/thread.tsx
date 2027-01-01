@@ -181,7 +181,7 @@ import {
   ThreadScrollBehavior,
   type ThreadScrollState,
 } from "../lib/thread-scroll";
-import { speakText } from "../lib/voice";
+import { speakText, stopSpeaking } from "../lib/voice";
 
 const ComposerSheet = lazy(() =>
   import("../components/composer-sheet").then((module) => ({ default: module.ComposerSheet })),
@@ -1460,13 +1460,25 @@ function Thread() {
     [router],
   );
 
+  // A new object per start, so that the end of an earlier start does not clear a later one.
+  const [spoken, setSpoken] = useState<{ id: string } | null>(null);
   const speak = useCallback(
-    (message: MobileMessage) =>
-      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message).catch(
-        (err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))),
-      ),
+    (message: MobileMessage) => {
+      const started = { id: message.id };
+      setSpoken(started);
+      void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message)
+        .catch((err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))))
+        .finally(() => setSpoken((current) => (current === started ? null : current)));
+    },
     [botId, snap?.members],
   );
+  const stopReading = useCallback(() => {
+    stopSpeaking();
+    setSpoken(null);
+  }, []);
+  // Nothing outside this chat can stop the voice, so it ends when the person leaves the chat,
+  // also when another chat opens on top and this one stays mounted.
+  useFocusEffect(useCallback(() => stopReading, [stopReading, botId, groupId]));
 
   function selectComposerAction(option: ComposerMenuOption) {
     setComposerSheet(null);
@@ -1692,7 +1704,11 @@ function Thread() {
           ]
         : []),
       ...(message.role === "bot" && blockText(message)
-        ? [{ name: "speak", text: t("Speak message"), onPress: () => void speak(message) }]
+        ? [
+            message.id === spoken?.id
+              ? { name: "speak", text: t("Stop reading aloud"), onPress: stopReading }
+              : { name: "speak", text: t("Speak message"), onPress: () => speak(message) },
+          ]
         : []),
       {
         name: "copy",

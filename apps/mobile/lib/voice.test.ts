@@ -8,6 +8,7 @@ import {
   speakText,
   speakUtterance,
   speakWithDeviceVoice,
+  stopSpeaking,
   VOICE_RESPONSE_TIMEOUT_MS,
 } from "./voice";
 
@@ -88,6 +89,44 @@ describe("mobile speech", () => {
       expect(url).toBe("https://support.example/api/voice/speak");
       expect(init?.headers).toMatchObject(requestContext.headers);
     }
+  });
+
+  it("ends the first voice when a second message is read, and on a stop", async () => {
+    const pauses: ReturnType<typeof vi.fn>[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class {
+        pause = vi.fn();
+        constructor() {
+          pauses.push(this.pause);
+        }
+        async play() {}
+      },
+    );
+
+    const first = speakText("One");
+    await vi.waitFor(() => expect(pauses).toHaveLength(1));
+    const second = speakText("Two");
+    await expect(first).resolves.toBe(true);
+    await vi.waitFor(() => expect(pauses).toHaveLength(2));
+    expect(pauses[0]).toHaveBeenCalledOnce();
+    expect(pauses[1]).not.toHaveBeenCalled();
+
+    stopSpeaking();
+    await expect(second).resolves.toBe(true);
+    expect(pauses[1]).toHaveBeenCalledOnce();
+    // Neither message went on to its next sentence.
+    expect(pauses).toHaveLength(2);
+  });
+
+  it("keeps quiet about a failure of a message that was stopped", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    vi.mocked(fetch).mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    const reading = speakText("One");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    stopSpeaking();
+    fail(new Error("offline"));
+    await expect(reading).resolves.toBe(true);
   });
 
   it("listens for an HTML audio clip ending before playback starts", async () => {
