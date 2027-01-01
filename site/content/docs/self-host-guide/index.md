@@ -570,6 +570,18 @@ This dumps Postgres (`pg_dump`) and archives `data/` into `backups/<stamp>/`. A 
 `data/` produces an empty archive; database or archive errors fail the backup. Discard the
 output directory of any failed run.
 
+### Public server
+
+Once the [nightly backup](#public-single-vm-deployment) is installed, this makes one right away:
+
+```bash
+sudo systemctl start ardurbot-backup.service
+```
+
+It prints nothing when it worked. The newest folder in `/var/backups/ardurbot` is the backup. Folders
+older than a week are deleted with every backup, so copy one you want to keep, for example the one from
+before an update. `.env` is not in it: keep your own copy.
+
 ## Public single-VM deployment
 
 `infra/compose/docker-compose.prod.yml` runs the hosted product with Postgres, the API, worker, web app,
@@ -996,7 +1008,7 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
 ```
 
 The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. Make a
-[backup](#backup) before you press **Update**: the updater does not make one. The page waits while the
+[backup](#public-server) before you press **Update**: the updater does not make one. The page waits while the
 server restarts and says how the update ended. When the updater refuses to start, the page says why.
 When an update that started fails, the reason is in the updater's log:
 

@@ -5922,7 +5922,7 @@ msgid "macOS will not ask for extra permission if you let bots run on this Mac. 
 msgstr "O macOS não pedirá permissão extra se você permitir que os bots sejam executados neste Mac. Eles são executados como você."
 
 #: src/components/SoftwareUpdateSection.tsx
-msgid "Make a backup before you update. Without one, changes to the database cannot be taken back."
+msgid "Make a backup before you update. Without one, you may not be able to go back to this version."
 msgstr ""
 
 #: src/pages/board/BoardsSettings.tsx

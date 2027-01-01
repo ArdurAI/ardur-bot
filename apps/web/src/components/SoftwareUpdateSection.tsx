@@ -134,7 +134,7 @@ export function SoftwareUpdatePanel({
           )}
         </p>
       ) : null}
-      {check ? <CheckSummary check={check} /> : null}
+      {check ? <CheckSummary check={check} updating={busy === "apply"} /> : null}
       {error ? (
         <p role="alert" className="text-[12.5px] text-destructive">
           {error === BOT_WORKING
@@ -333,7 +333,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   );
 }
 
-function CheckSummary({ check }: { check: ServerUpdateCheck }) {
+function CheckSummary({ check, updating }: { check: ServerUpdateCheck; updating: boolean }) {
   if (check.status === "up-to-date") {
     return (
       <p className="text-[12.5px] text-muted-foreground">
@@ -347,12 +347,14 @@ function CheckSummary({ check }: { check: ServerUpdateCheck }) {
         <p className="text-[12.5px] text-foreground/75">
           <Trans>Update available</Trans>
         </p>
-        <p className="text-[12.5px] text-muted-foreground">
-          <Trans>
-            Make a backup before you update. Without one, changes to the database cannot be taken
-            back.
-          </Trans>
-        </p>
+        {updating ? null : (
+          <p className="text-[12.5px] text-muted-foreground">
+            <Trans>
+              Make a backup before you update. Without one, you may not be able to go back to this
+              version.
+            </Trans>
+          </p>
+        )}
       </>
     );
   }
