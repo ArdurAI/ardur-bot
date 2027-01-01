@@ -19,4 +19,9 @@ describe("server images", () => {
       );
     },
   );
+
+  it("says that it is a container, so bots are never sent to it as the owner's computer", () => {
+    const lines = readFileSync(resolve(root, "infra/compose/Dockerfile"), "utf8").split(/\r?\n/);
+    expect(lines).toContain("ENV ARDURBOT_CONTAINER=1");
+  });
 });

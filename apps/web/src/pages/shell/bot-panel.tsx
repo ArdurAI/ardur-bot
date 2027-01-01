@@ -149,6 +149,7 @@ export function CreateBotForm({
         : null
     : container;
   const [hostAvailable, setHostAvailable] = useState(false);
+  const [hostSupported, setHostSupported] = useState(true);
   const [locationRevision, setLocationRevision] = useState(0);
   useEffect(() => {
     const reload = () => setLocationRevision((value) => value + 1);
@@ -167,6 +168,7 @@ export function CreateBotForm({
         if (active) {
           setComputerLocation(options.defaultLocation);
           setHostAvailable(options.hostAvailable);
+          setHostSupported(options.hostSupported !== false);
           setContainer(options.container);
           setSandboxAvailable(options.sandboxAvailable);
           setSandboxBoundary(options.sandboxBoundary ?? "container");
@@ -294,6 +296,7 @@ export function CreateBotForm({
           value={computerLocation}
           onChange={setComputerLocation}
           hostAvailable={hostAvailable}
+          hostSupported={hostSupported}
           sandboxAvailable={sandboxAvailable}
           sandboxBoundary={sandboxBoundary}
           teamLocation={teamComputer?.location}

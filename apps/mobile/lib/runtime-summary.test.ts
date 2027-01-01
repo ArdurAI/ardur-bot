@@ -149,6 +149,23 @@ it("the phone create screen offers the server's own computer to its owner only",
   expect(container.querySelector('[aria-label="Sandbox"]')).not.toBeNull();
   expect(container.querySelector('[aria-label="This computer"]')).toBeNull();
 });
+it("the phone create screen leaves out a computer that bots on this server cannot use", async () => {
+  request.mockImplementation(async (procedure) =>
+    procedure === "computer/creationOptions"
+      ? {
+          defaultLocation: "sandbox",
+          hostAvailable: false,
+          hostSupported: false,
+          sandboxAvailable: true,
+          container: null,
+          team: null,
+        }
+      : [],
+  );
+  await act(async () => root.render(createElement(NewBot)));
+  expect(container.querySelector('[aria-label="Sandbox"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="This computer"]')).toBeNull();
+});
 it.each(["hosted", "test"] as const)(
   "the phone create screen forwards the %s deployment boundary",
   async (sandboxBoundary) => {

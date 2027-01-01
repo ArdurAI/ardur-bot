@@ -7,7 +7,7 @@ import {
 import type { Actor, RuntimeKind } from "@ardurbot/contracts";
 import { failureCategoryMessage, HERMES_CONTEXT_LIMIT_MESSAGE } from "@ardurbot/contracts";
 import { RPCHandler } from "@orpc/server/fetch";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
@@ -23,6 +23,7 @@ vi.mock("@ardurbot/adapters", async (original) => ({
   })),
 }));
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => vi.unstubAllEnvs());
 const actor = { userId: "user", spaceId: "space", isDeploymentOwner: true } as Actor;
 const rows: {
   name: string;
@@ -485,6 +486,7 @@ it.each(rows)("duplicate refuses legacy $name before creating anything", async (
 });
 
 it("duplicate checks the final allocated computer rather than only the source's valid host", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "api");
   const f = fixture({ name: "valid source", kind: "codex-app-server" });
   f.prisma.bot.findFirst.mockImplementation(async (input) =>
     input?.where.id === "duplicate"
@@ -507,6 +509,7 @@ it("duplicate checks the final allocated computer rather than only the source's 
 });
 
 it("duplicate admits valid saved settings without replacing their pin", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "api");
   const f = fixture({ name: "valid source", kind: "pi" });
   f.prisma.bot.findFirst.mockImplementation(async (input) =>
     input?.where.id === "duplicate" ? { ...f.bot, id: "duplicate" } : f.bot,

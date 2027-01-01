@@ -51,6 +51,7 @@ export default function NewBot() {
         : null
     : container;
   const [hostAvailable, setHostAvailable] = useState(false);
+  const [hostSupported, setHostSupported] = useState(true);
   const owner = useServerOwner();
   const [locationReady, setLocationReady] = useState(false);
   const [locationRevision, setLocationRevision] = useState(0);
@@ -65,6 +66,7 @@ export default function NewBot() {
         if (active) {
           setComputerLocation(options.defaultLocation);
           setHostAvailable(options.hostAvailable);
+          setHostSupported(options.hostSupported !== false);
           setContainer(options.container);
           setSandboxAvailable(options.sandboxAvailable);
           setSandboxBoundary(options.sandboxBoundary ?? "container");
@@ -227,7 +229,7 @@ export default function NewBot() {
             teamLocation={teamComputer?.location}
             runtimeKind="pi"
             disabled={!locationReady || pending}
-            owner={owner}
+            owner={owner && hostSupported}
           />
           <ComputerModePicker value={computerMode} onChange={setComputerMode} />
           {computerLocation === "sandbox" && locationReady && !sandboxAvailable ? (

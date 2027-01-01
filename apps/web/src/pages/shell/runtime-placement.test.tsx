@@ -38,6 +38,7 @@ vi.mock("@ardurbot/ui-web", () => {
 });
 
 import { ComputerProfile } from "../ComputerProfilesSettings";
+import { MoveToHost } from "./move-to-host";
 import { RuntimeSummary } from "./runtime-summary";
 
 const status = {
@@ -145,6 +146,29 @@ it("does not offer the host when disconnected, or submit an unsupported current 
         ?.disabled,
     ).toBe(true);
     expect(api.configure).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+it("does not offer to move a bot to a computer that this server cannot use", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <MoveToHost
+          botId="bot"
+          runtimeKind="claude-code"
+          location={{ kind: "docker", connectionId: null }}
+          hostAvailable={false}
+          hostSupported={false}
+          state="running"
+          onChanged={async () => {}}
+        />,
+      ),
+    );
+    expect(container.querySelector("button")).toBeNull();
+    expect(container.textContent).toBe("Bots on this server cannot work on your computer.");
   } finally {
     await act(async () => root.unmount());
   }

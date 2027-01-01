@@ -1617,6 +1617,11 @@ msgstr ""
 msgid "Bots on this computer: {0}"
 msgstr "इस कंप्यूटर पर बॉट: {0}"
 
+#: src/pages/shell/computer-location-picker.tsx
+#: src/pages/shell/move-to-host.tsx
+msgid "Bots on this server cannot work on your computer."
+msgstr "इस सर्वर के बॉट आपके कंप्यूटर पर काम नहीं कर सकते।"
+
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Bots share files and installed tools"

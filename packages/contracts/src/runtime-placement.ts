@@ -15,6 +15,8 @@ export type NewBotTeamComputer = {
 export type NewBotComputerOptions = {
   defaultLocation: NewBotLocation;
   hostAvailable: boolean;
+  /** False when bots on this server can never work on the owner's computer. */
+  hostSupported?: boolean;
   sandboxAvailable: boolean;
   sandboxBoundary?: SandboxBoundary;
   container: { connectionId: string | null } | null;

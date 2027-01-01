@@ -167,6 +167,7 @@ import {
   isDesktopComposeStack,
   isOneShotRoutineCrons,
   nextCronDateAcrossStrict,
+  reachesHostComputer,
   sandboxKindForBot,
 } from "@ardurbot/core";
 import { decodeHistoricalHermesRuntimeConfig } from "@ardurbot/core/runtime-config";
@@ -279,6 +280,8 @@ import { createComparisons } from "./comparisons.js";
 import { refuseIfEngineMissing, releaseMaintenanceControl } from "./computer-maintenance.js";
 import {
   computerEngineInfo,
+  HOST_UNSUPPORTED_MESSAGE,
+  hostSupported,
   listComputerConnections,
   newBotComputerOptions,
   newBotHostAvailable,
@@ -1289,6 +1292,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               "This Mac mode is only available when SANDBOX_PROVIDER=docker on a personal local app.",
           });
         }
+        if (input.computerHost === "this-mac" && !reachesHostComputer())
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         await deps.prisma.deploymentSettings.upsert({
           where: { id: "default" },
           create: {
@@ -7214,6 +7219,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     computerHost: computerHostFor(setup.settings?.computerHost, deps.env.sandboxProvider),
     canChooseHostComputer:
       actor.isDeploymentOwner && canChooseHostComputer(deps.env.sandboxProvider),
+    hostSupported: hostSupported(deps.env.sandboxProvider),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "organic" ? "organic" : "robot",
   };
@@ -7475,11 +7481,11 @@ async function deploymentDto(prisma: PrismaClient, sandboxProvider: string) {
 }
 
 /**
- * Only a Docker server asks its owner. The desktop app already runs work on the computer it is
- * installed on, so it never asks.
+ * Only a Docker server that can reach its owner's computer asks. The desktop app already runs
+ * work on the computer it is installed on, so it never asks.
  */
 function canChooseHostComputer(sandboxProvider: string) {
-  return sandboxProvider === "docker" && !isDesktopComposeStack();
+  return sandboxProvider === "docker" && !isDesktopComposeStack() && reachesHostComputer();
 }
 
 /** Where new computers start; null while a Docker server's owner has not chosen. */

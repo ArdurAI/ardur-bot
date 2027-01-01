@@ -226,6 +226,18 @@ it.each(["api", ""])(
   },
 );
 
+it("never asks on a server in a container that cannot reach the owner's computer", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("ARDURBOT_DESKTOP_STACK", "");
+  vi.stubEnv("ARDURBOT_CONTAINER", "1");
+  // An earlier choice of the host has no effect either.
+  for (const stored of [null, "this-mac"])
+    expect(await deployment("docker", stored).hostChoice()).toEqual({
+      canChooseHostComputer: false,
+      computerHost: null,
+    });
+});
+
 it("uses the paired connected host default for built-in and native bots, without moving existing bots", async () => {
   desktopStack();
   const stack = deployment("docker", null);

@@ -8,6 +8,7 @@ export function ComputerLocationPicker({
   value,
   onChange,
   hostAvailable,
+  hostSupported = true,
   sandboxAvailable,
   sandboxBoundary = "container",
   runtimeKind = "pi",
@@ -17,6 +18,8 @@ export function ComputerLocationPicker({
   value: NewBotLocation;
   onChange: (location: NewBotLocation) => void;
   hostAvailable: boolean;
+  /** False when bots on this server can never work on the owner's computer. */
+  hostSupported?: boolean;
   sandboxAvailable: boolean;
   sandboxBoundary?: SandboxBoundary;
   runtimeKind?: RuntimeKind;
@@ -36,15 +39,17 @@ export function ComputerLocationPicker({
   return (
     <div data-testid="computer-location-picker" className="grid grid-cols-2 gap-2">
       {(["host", "sandbox"] as const).map((location) => {
-        // Nobody but the owner of the server can ever choose its own computer.
-        if (location === "host" && !owner && value !== "host") return null;
+        // Only the owner can ever choose this computer, and only where bots can work on it.
+        if (location === "host" && !(owner && hostSupported) && value !== "host") return null;
         const reason =
           teamLocation && location !== teamLocation
             ? t`Choose Only this bot to use a different location from the Team computer.`
             : location === "host"
-              ? !hostAvailable
-                ? t`Connect the host service to choose This computer.`
-                : null
+              ? !hostSupported
+                ? t`Bots on this server cannot work on your computer.`
+                : !hostAvailable
+                  ? t`Connect the host service to choose This computer.`
+                  : null
               : !supportsSandbox
                 ? t`Other locations are unavailable for ${runtime}. Choose This computer.`
                 : !sandboxAvailable

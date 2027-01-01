@@ -422,7 +422,9 @@ computer starts depends on how Ardur was installed:
 - **A server** (published images, production Compose, or a source checkout) keeps Docker as the
   default, because a shared server is not your own computer. An Electron app connected to it
   asks the owner once whether to keep Docker or run bots on the host, with a warning against the
-  host on shared or public servers.
+  host on shared or public servers. The services of a Compose stack run in containers and reach your
+  computer only through the connected app, which the published images support. The production and
+  source Compose files do not: there the app does not ask, and bots always use the server's engine.
 
 The Board runs the [Beads](https://github.com/gastownhall/beads) program (`bd`), and where it runs
 depends on the server. With the published images it runs on the owner's own computer, through the

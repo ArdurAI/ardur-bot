@@ -28,7 +28,7 @@ import {
   runtimeNames,
   runtimeSupportsLocation,
 } from "@ardurbot/contracts";
-import { ACTIVE_RUN_STATUSES, sandboxKindForBot } from "@ardurbot/core";
+import { ACTIVE_RUN_STATUSES, reachesHostComputer, sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { IsolationError } from "@ardurbot/db";
 import { getLogger } from "@ardurbot/logging";
@@ -36,6 +36,13 @@ import { ORPCError } from "@orpc/server";
 import type { z } from "zod";
 import { cleanupFleetSecret, getOwnedFleetConnection, importFleetSecret } from "./fleet.js";
 import type { HostBridge } from "./host-bridge.js";
+
+export const HOST_UNSUPPORTED_MESSAGE = "Bots on this server cannot work on your computer.";
+
+/** Whether bots can ever work on the owner's computer here; whether it is connected is separate. */
+export function hostSupported(sandboxProvider: string) {
+  return sandboxProvider === "desktop" || reachesHostComputer();
+}
 
 /** Pairing is owner-scoped; no process probes or engine access are needed for this policy. */
 export async function newBotHostAvailable(
@@ -53,7 +60,9 @@ export async function newBotHostAvailable(
   const localHost =
     process.env.ARDURBOT_HOST_BRIDGE !== "api" &&
     sandboxKindForBot(sandboxProvider, settings?.computerHost) === "desktop";
-  return localHost || Boolean(host?.configured && host.connected);
+  // A worker without the bridge cannot hand work to the paired computer.
+  const pairedHost = process.env.ARDURBOT_HOST_BRIDGE === "api" && host?.configured;
+  return localHost || Boolean(pairedHost && host.connected);
 }
 
 export async function newBotComputerOptions(
@@ -75,6 +84,7 @@ export async function newBotComputerOptions(
   const boundary = computerKindFacts(sandboxProvider)?.boundary;
   return {
     hostAvailable,
+    hostSupported: hostSupported(sandboxProvider),
     sandboxAvailable,
     sandboxBoundary: boundary && boundary !== "host" ? boundary : "container",
     defaultLocation: defaultNewBotLocation({
@@ -495,6 +505,8 @@ export async function validateRuntimeComputerConfiguration(
   deploymentKind: string,
   hostConnected: boolean,
 ) {
+  if (configuration.destination === "host" && !hostSupported(deploymentKind))
+    throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
   if (configuration.destination === "host" && !hostConnected)
     throw new ORPCError("BAD_REQUEST", {
       message: "Connect the host service to choose This computer.",

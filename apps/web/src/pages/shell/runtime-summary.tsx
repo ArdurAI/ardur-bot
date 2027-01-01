@@ -110,6 +110,7 @@ export function BotRuntimeSettings({
     deploymentDefault: string | null;
     updates: ComputerUpdate[];
     hostConnected: boolean;
+    hostSupported: boolean;
   } | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -144,7 +145,8 @@ export function BotRuntimeSettings({
             status,
             connections,
             updates,
-            hostConnected: host.connected && me.isDeploymentOwner,
+            hostConnected: host.connected && me.isDeploymentOwner && me.hostSupported !== false,
+            hostSupported: me.hostSupported !== false,
 
             deploymentDefault: me.sandboxProvider === "desktop" ? null : me.sandboxProvider,
           });
@@ -170,6 +172,7 @@ export function BotRuntimeSettings({
             )?.settings,
           }}
           hostAvailable={data.hostConnected}
+          hostSupported={data.hostSupported}
           state={data.status.state}
           onChanged={async () => {
             setRevision((value) => value + 1);
@@ -228,6 +231,7 @@ export function BotRuntimeSettings({
                 connections={data.connections}
                 deploymentDefault={data.deploymentDefault}
                 hostConnected={data.hostConnected}
+                hostSupported={data.hostSupported}
                 runtimeKind={runtimeKind}
                 onChanged={async () => {
                   setRevision((value) => value + 1);

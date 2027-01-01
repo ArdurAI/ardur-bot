@@ -136,6 +136,7 @@ describe("lingui catalogs", () => {
         "Runs as you; can use your files and signed-in tools",
         "Separate home; can reach allowed network services and granted credentials.",
         "Connect the host service to choose This computer.",
+        "Bots on this server cannot work on your computer.",
         "Other locations are unavailable for {runtime}. Choose This computer.",
         "Set up a container for isolated work.",
         "Choose Only this bot to use a different location from the Team computer.",
