@@ -994,8 +994,30 @@ describe("lingui catalogs", () => {
     }
   });
 
+  it("names every work status with a different word in every shipped catalog", () => {
+    const words = ["Ready", "In progress", "Blocked", "Deferred", "Parked", "Done"];
+    for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {
+      const catalog = readFileSync(
+        fileURLToPath(new URL(`../locales/${locale}/messages.po`, import.meta.url)),
+        "utf8",
+      );
+      const names = words.map(
+        (word) => catalog.split(`\nmsgid "${word}"\nmsgstr "`)[1]?.split('"')[0],
+      );
+      expect(names.every(Boolean), locale).toBe(true);
+      expect(new Set(names).size, `${locale}: ${names.join(", ")}`).toBe(words.length);
+    }
+  });
+
   it("translates open-work board links in every shipped catalog", () => {
-    const sentences = ["Add from board", "New work item", "Open in board"];
+    const sentences = [
+      "Add from board",
+      "New work item",
+      "Open in board",
+      "In progress",
+      "Deferred",
+      "Parked",
+    ];
     for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {
       const catalog = readFileSync(
         fileURLToPath(new URL(`../locales/${locale}/messages.po`, import.meta.url)),
