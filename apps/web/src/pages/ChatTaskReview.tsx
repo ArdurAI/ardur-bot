@@ -72,9 +72,11 @@ export function ChatTaskReview({ run, onClose }: { run: RunActivityRow; onClose:
                         messageId: message.id,
                         answer,
                       });
-                      setSnapshot(
-                        await rpc.threads.get({ botId: run.botId, threadId: run.threadId }),
-                      );
+                      // The answer is sent, so a failed read is not a failed answer.
+                      await rpc.threads
+                        .get({ botId: run.botId, threadId: run.threadId })
+                        .then(setSnapshot)
+                        .catch(() => setFailed(true));
                     }}
                   />
                 ) : null,

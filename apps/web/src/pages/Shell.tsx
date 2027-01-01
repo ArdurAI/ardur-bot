@@ -2573,10 +2573,11 @@ export function ShellPage({
       messageId: message.id,
       answer: text,
     });
+    // The answer is sent. A failure reported now would make people answer twice.
     if (groupId && activeGroupId.current === groupId) {
-      await refreshGroupThreadRef.current(groupId);
+      await refreshGroupThreadRef.current(groupId).catch(() => undefined);
     } else if (botId && activeBotId.current === botId) {
-      await refreshThreadRef.current(botId);
+      await refreshThreadRef.current(botId).catch(() => undefined);
     }
   }, []);
   const reactToMessage = useCallback(
@@ -2810,7 +2811,8 @@ export function ShellPage({
     const id = activeBotId.current;
     if (!id) return;
     await rpc.threads.followUp({ botId: id, text });
-    await refreshThreadRef.current(id);
+    // It is sent, so a failed read must not make a caller say it again.
+    await refreshThreadRef.current(id).catch(() => undefined);
   }, []);
   const stopRun = useCallback(async () => {
     if (sending) return;
