@@ -66,6 +66,9 @@ export function managedMcpCredentials(
 const EVERYDAY_VALUE =
   /^(?:.{0,3}|true|false|none|null|auto|default|enabled|disabled|info|warn|warning|error|debug|trace|production|development|test|local|localhost)$/iu;
 
+/** Short codes that a value of three characters can hold, beyond the usual names of credentials. */
+const SHORT_CODE = /(?:^|_)(?:pin|puk|cvv|cvc|totp|auth|login)(?:_|$)|pin$/i;
+
 /** A plugin does not say which of its settings are private, so they all are. Only a value such as
  * "7" or "true" is plain, because hiding it would tear apart every answer that contains it. One
  * that looks like a credential by its name stays private. */
@@ -75,12 +78,12 @@ export function pluginCredentialFlags(next: {
 }): McpCredentialFlags {
   const flags = mcpCredentialFlagsForEntries({}, next);
   for (const kind of ["env", "headers"] as const)
-    for (const [name, value] of Object.entries(next[kind]))
-      if (
-        EVERYDAY_VALUE.test(value.trim()) &&
-        !looksLikeCredentialVariable(name.replaceAll("-", "_"), value)
-      )
+    for (const [name, value] of Object.entries(next[kind])) {
+      const words = name.replaceAll("-", "_");
+      const code = SHORT_CODE.test(words) || (/code$/i.test(words) && /^\d+$/.test(value.trim()));
+      if (EVERYDAY_VALUE.test(value.trim()) && !code && !looksLikeCredentialVariable(words, value))
         flags[kind][name] = false;
+    }
   return flags;
 }
 
