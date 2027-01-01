@@ -33,7 +33,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
     await captureScreenshot(page, testInfo, "server-first-bot");
 
     // The first command starts the bot's computer and leaves a file in its home.
-    await runCommand(page, "echo kettle-$((40+2)) | tee ~/tea.txt", "kettle-42", 240_000);
+    await runCommand(page, "printf 'kettle-%s' 42 | tee ~/tea.txt", "kettle-42", 240_000);
     const before = computers();
     expect(before).toHaveLength(1);
     await captureScreenshot(page, testInfo, "server-command");
@@ -62,7 +62,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
       await expect(composer(page)).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 180_000 });
     await expect(page.getByRole("main").getByText("kettle-42").last()).toBeVisible();
-    await runCommand(page, "echo teapot-$(cat ~/tea.txt)", "teapot-kettle-42", 240_000);
+    await runCommand(page, "sed s/^/teapot-/ ~/tea.txt", "teapot-kettle-42", 240_000);
     expect(computers()).toEqual(before);
     await captureScreenshot(page, testInfo, "server-new-containers");
     expect(problems).toEqual([]);
