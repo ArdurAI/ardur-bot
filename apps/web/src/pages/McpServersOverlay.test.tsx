@@ -20,6 +20,13 @@ vi.mock("../lib/rpc", () => ({
     bots: { list: async () => [] },
   },
 }));
+vi.mock("../components/integrations/catalog/McpToolReview", () => ({
+  McpToolReview: ({ server, onClose }: { server: McpServer; onClose(): void }) => (
+    <button type="button" onClick={onClose}>
+      Reviewing {server.name}
+    </button>
+  ),
+}));
 vi.mock("../lib/mcp-connect", () => ({
   MCP_OAUTH_CHANNEL: "ardurbot-mcp-oauth",
   connectMcpOauth: oauth,
@@ -146,6 +153,7 @@ it("reveals the add form on demand, creates a server and returns to management",
   } as McpServer;
   fake.create.mockResolvedValue(server);
   fake.list.mockResolvedValue([server]);
+  fake.tools.mockResolvedValue({ tools: [] });
   await click("Add server");
   expect(fake.create).toHaveBeenCalledWith({
     slug: "reports",
@@ -157,7 +165,10 @@ it("reveals the add form on demand, creates a server and returns to management",
     enabled: true,
   });
   expect(container.querySelector("#mcp-name")).toBeNull();
-  expect(container.textContent).toContain("Reports");
+  // Reading the tools once is what gives them to the bots.
+  expect(fake.tools).toHaveBeenCalledExactlyOnceWith({ serverId: "reports" });
+  await click("Reviewing Reports");
+  expect(container.textContent).not.toContain("Reviewing");
   await click("Delete");
   expect(fake.remove).not.toHaveBeenCalled();
   fake.list.mockResolvedValue([]);
@@ -426,6 +437,22 @@ it("stays busy with Cancel while sign-in waits, and stops waiting when the page 
   expect(signal?.aborted).toBe(false);
   await cleanup();
   expect(signal?.aborted).toBe(true);
+});
+
+it.each([
+  ["needs_sign_in", ""],
+  ["oauth_unavailable", "This server did not offer browser sign-in. Enter a token instead."],
+])("adds a server without a credential that answers %s", async (code, shown) => {
+  const container = await mount();
+  await click("Add MCP server");
+  await fill("mcp-name", "Reports");
+  await fill("mcp-endpoint", "https://tools.example.test/mcp");
+  fake.create.mockResolvedValue(unchecked);
+  fake.tools.mockRejectedValue(new Error("rejected"));
+  fake.list.mockResolvedValue([{ ...unchecked, lastError: mcpSignInDiagnostic(code) }]);
+  await click("Add server");
+  expect(container.querySelector("[role=alert]")?.textContent ?? "").toBe(shown);
+  expect(container.textContent).not.toContain("Reviewing");
 });
 
 it.each([

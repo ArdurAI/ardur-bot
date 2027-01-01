@@ -35,7 +35,13 @@ vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
     </div>
   ),
 }));
-vi.mock("./McpConfigEditor", () => ({ McpConfigEditor: () => <div>Configuration review</div> }));
+vi.mock("./McpConfigEditor", () => ({
+  McpConfigEditor: ({ onApplied }: { onApplied(): void }) => (
+    <button type="button" onClick={onApplied}>
+      Configuration review
+    </button>
+  ),
+}));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) =>
@@ -178,6 +184,25 @@ it("routes desktop STDIO creation through native configuration review", async ()
   });
   expect(host.textContent).toContain("Configuration review");
   expect(api.create).not.toHaveBeenCalled();
+});
+
+it("reviews the servers a configuration adds, one after the other", async () => {
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  const reviewed = () => host.querySelector("[data-review]")?.getAttribute("data-review");
+  api.list.mockResolvedValue([server({ id: "old" })]);
+  window.ardurbotDesktop = { customization: {} } as NonNullable<Window["ardurbotDesktop"]>;
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  await press("Edit config");
+  api.list.mockResolvedValue(["old", "one", "two"].map((id) => server({ id })));
+  await press("Configuration review");
+  expect(reviewed()).toBe("one");
+  await press("Close review");
+  expect(reviewed()).toBe("two");
+  await press("Close review");
+  expect(reviewed()).toBeUndefined();
 });
 
 it("lets the owner unmark a plain MCP entry without revealing its value", async () => {
