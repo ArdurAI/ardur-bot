@@ -75,7 +75,7 @@ describe("hermesCompatibility", () => {
     { provider: "google-vertex", id: "gemini-3.1-pro-preview", effort: "high" },
     { provider: "openai", id: "gpt-4.1", effort: "off" },
     { provider: "openrouter", id: "z-ai/glm-5.2", effort: "high" },
-    { provider: "zai", id: "glm-5.2", effort: "high" },
+    { provider: "zai", id: "glm-5.3", effort: "high" },
     { provider: "kimi-coding", id: "kimi-for-coding", effort: "high" },
     { provider: "xai", id: "grok-4.6", effort: "high" },
   ])("allows a key-based $provider connection through the translated route", (entry) => {

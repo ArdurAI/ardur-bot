@@ -26,7 +26,7 @@ const model: Model<Api> = {
 };
 
 describe("Pi wire counter boundaries", () => {
-  it("keeps the Kimi coding Anthropic path running across two turns of one bot", async () => {
+  it("keeps a key-based Anthropic path running across two turns of one bot", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     vi.stubGlobal("fetch", fetch);
     const runtime = new PiAgentRuntime();
@@ -39,7 +39,7 @@ describe("Pi wire counter boundaries", () => {
             id: "fixture-message",
             type: "message",
             role: "assistant",
-            model: "kimi-for-coding",
+            model: "MiniMax-M3",
             content: [],
             stop_reason: null,
             stop_sequence: null,
@@ -93,8 +93,8 @@ describe("Pi wire counter boundaries", () => {
         history: [],
         tools: "none",
         model: {
-          provider: "kimi-coding",
-          id: "kimi-for-coding",
+          provider: "minimax",
+          id: "MiniMax-M3",
           apiKey: "fixture-key",
           thinkingLevel: "high",
         },

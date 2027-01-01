@@ -30,9 +30,9 @@ import {
   type Models,
   type ModelThinkingLevel,
   type SimpleStreamOptions,
-  Type,
 } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import { Type } from "typebox";
 import { isToolPauseResult } from "./approval-effect.js";
 import { builtinAgentTools, DELEGATION_TOOL_NAMES } from "./builtin-tools.js";
 

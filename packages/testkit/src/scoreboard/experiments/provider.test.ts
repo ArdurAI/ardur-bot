@@ -11,8 +11,8 @@ describe("shared-account retry schedules", () => {
     expect(result.checks.retryAfterHonored, JSON.stringify(result.measurements)).toBe(true);
     // Two bots each retry after the reset window. That is not one shared admission budget.
     expect(result.checks.sharedAdmission).toBe(false);
-    // A non-numeric Retry-After currently becomes an immediate retry.
-    expect(result.checks.malformedRetryWasDeferred).toBe(false);
+    // A non-numeric Retry-After falls back to the library's own delay.
+    expect(result.checks.malformedRetryWasDeferred).toBe(true);
     expect(result.status).toBe("finding");
   }, 120_000);
 });
