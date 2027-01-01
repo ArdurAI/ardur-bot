@@ -48,6 +48,18 @@ function expectRunning(commit: string) {
   }
 }
 
+function image(service: string) {
+  const container = execSync(`${SERVER_COMPOSE} ps -q ${service}`).toString().trim();
+  return execSync(`docker inspect --format '{{.Config.Image}}' ${container}`).toString().trim();
+}
+
+/** The browser gives up a page while Docker changes the networks of this machine. */
+async function openPage(page: Page, address: string) {
+  await expect(async () => {
+    await page.goto(address);
+  }).toPass({ timeout: 60_000 });
+}
+
 test("a new public server lets only invited people in, answers, and keeps the chat", async ({
   page,
 }, testInfo) => {
@@ -220,14 +232,10 @@ test("the command of the guide goes back to the version before", async ({ page }
     await page.goto("about:blank");
 
     const goBack = () => execSync(GO_BACK, { shell: "/bin/bash" }).toString();
-    const api = execSync(`${SERVER_COMPOSE} ps -q api`).toString().trim();
-    const left = execSync(`docker inspect --format '{{.Config.Image}}' ${api}`).toString().trim();
+    const left = image("api");
     expect(goBack()).toMatch(/^Rolled back to /);
     expectRunning(NEXT_COMMIT);
-    // The browser gives up a page while Docker changes the networks of this machine.
-    await expect(async () => {
-      await page.goto(`/app/${bot!.id}`);
-    }).toPass({ timeout: 60_000 });
+    await openPage(page, `/app/${bot!.id}`);
     await expect(
       page.getByRole("main").getByText("tea after the failed update").last(),
     ).toBeVisible();
@@ -242,6 +250,31 @@ test("the command of the guide goes back to the version before", async ({ page }
     expect(goBack()).toMatch(/^The update changed the database, /);
     expectRunning(NEXT_COMMIT);
     await say(page, "tea after the refusal");
+  } finally {
+    model.close();
+  }
+});
+
+test("an older image starts with the new Compose file", async ({ page }) => {
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  try {
+    const current = image("api");
+    const remove = "rm infra/compose/start-api.sh";
+    execSync(`docker run --name older --network none --user root ${current} ${remove}`);
+    execSync(`docker commit --change "USER node" older ${current} && docker rm older`);
+    const start = "up -d --wait --no-deps --no-build --pull never --force-recreate api";
+    execSync(`${SERVER_COMPOSE} ${start}`);
+    // What Prisma writes, so the start was the one from before the script.
+    const log = execSync(`${SERVER_COMPOSE} logs api`).toString();
+    expect(log).toContain("No pending migrations to apply.");
+
+    await openPage(page, "/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    await page.goto(`/app/${bot!.id}`);
+    await expect(page.getByRole("main").getByText("tea after the refusal").last()).toBeVisible();
+    await say(page, "tea with the older image");
   } finally {
     model.close();
   }

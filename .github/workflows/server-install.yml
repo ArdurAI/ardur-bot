@@ -323,6 +323,11 @@ jobs:
           export NEXT_COMMIT
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/went-back public-server --grep "goes back"
+      - name: Start an image from before the start script
+        if: matrix.install == 'production'
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/older-image public-server --grep "older image"
       - name: Use the last release, update it and use it again
         if: matrix.install == 'update'
         run: |
