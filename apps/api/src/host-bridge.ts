@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
+import { McpComputerNotConnectedError } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
@@ -760,6 +761,7 @@ export class HostBridge {
         throw new Error("The host server is unavailable. Reconnect this computer.");
       return this.localPrograms.execute(request, AbortSignal.timeout(30_000));
     }
+    if (!this.hub.connected) throw new McpComputerNotConnectedError();
     this.settingsRequests.add(request);
     let value: unknown;
     let wire: HostWire | undefined;
