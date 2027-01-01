@@ -9800,6 +9800,10 @@ msgstr "The microphone is blocked. Allow it for this page, then try again."
 msgid "The microphone only works when the server is opened over https."
 msgstr "The microphone only works when the server is opened over https."
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The new version has not started yet. If it cannot, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
+msgstr "The new version has not started yet. If it cannot, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
+
 #: src/lib/sign-in-message.ts
 #: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
@@ -9827,8 +9831,8 @@ msgstr "The saved sign-in is no longer accepted. Sign in again."
 
 #: src/components/SoftwareUpdateSection.tsx
 #: src/lib/updater-recreate.ts
-msgid "The server did not come back. Refresh this page."
-msgstr "The server did not come back. Refresh this page."
+msgid "The server did not come back. The updater's log says why."
+msgstr "The server did not come back. The updater's log says why."
 
 #: src/lib/updater-recreate.ts
 msgid "The server is back, but its update service does not answer. Check the server's logs."

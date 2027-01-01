@@ -158,6 +158,48 @@ it.each([
   },
 );
 
+it("keeps asking and says what happens when the server stays away", async () => {
+  vi.useFakeTimers();
+  try {
+    updater.status.mockReset().mockResolvedValueOnce({ ...opened, running: true });
+    updater.status.mockRejectedValue(new TypeError("Failed to fetch"));
+    await withSection(async (host) => {
+      const wait = (minutes: number) =>
+        act(async () => vi.advanceTimersByTimeAsync(minutes * 60_000));
+      await wait(2);
+      expect(host.querySelector('[role="status"]')?.textContent).toContain("Updating");
+      await wait(2);
+      expect(host.querySelector('[role="status"]')?.textContent).toContain("Keep this page open");
+      await wait(9);
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      await wait(3);
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain("did not come back");
+      expect(host.querySelector('[role="status"]')).toBeNull();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows the result when a server that was away for long comes back", async () => {
+  vi.useFakeTimers();
+  try {
+    updater.status.mockReset().mockResolvedValueOnce({ ...opened, running: true });
+    updater.status.mockRejectedValue(new TypeError("Failed to fetch"));
+    await withSection(async (host) => {
+      await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+      updater.status.mockResolvedValue({ ...opened, lastRun: failed });
+      await act(async () => vi.advanceTimersByTimeAsync(4_000));
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "still runs the version it had",
+      );
+      expect(host.textContent).not.toContain("Keep this page open");
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("stops asking once the page is closed", async () => {
   vi.useFakeTimers();
   try {

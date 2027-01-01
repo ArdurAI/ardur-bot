@@ -15,6 +15,9 @@ import { SuccessPop } from "./ai/primitives";
 
 const RECREATE_POLL_MS = 2_000;
 const RECREATE_WAIT_MS = 180_000;
+// The updater may need this long while the server is away: 90 seconds to stop it and five minutes
+// to start the new version, and as much again to put the old one back.
+const AWAY_WAIT_MS = 15 * 60_000;
 // A request sent while the server is being replaced may never get an answer. The server itself
 // gives its updater 15 seconds.
 const STATUS_ANSWER_TIMEOUT_MS = 20_000;
@@ -23,11 +26,16 @@ const STATUS_ANSWER_TIMEOUT_MS = 20_000;
 async function waitForUpdateResult(
   finishedBefore: string | null,
   gone: AbortSignal,
+  onSlow: (slow: boolean) => void,
 ): Promise<{ status: ServerUpdateStatus; reason: "unchanged" | "changed" | "failed" } | null> {
   let sawApi = false;
   let sawSidecar = false;
-  let deadline = Date.now() + RECREATE_WAIT_MS;
-  for (let attempt = 0; Date.now() < deadline; attempt += 1) {
+  let changed = Date.now();
+  for (
+    let attempt = 0;
+    Date.now() - changed < (sawApi ? RECREATE_WAIT_MS : AWAY_WAIT_MS);
+    attempt += 1
+  ) {
     if (attempt > 0) {
       await new Promise((resolve) => setTimeout(resolve, RECREATE_POLL_MS));
     }
@@ -36,7 +44,9 @@ async function waitForUpdateResult(
       const next = await rpc.updater.status(undefined, {
         signal: AbortSignal.timeout(STATUS_ANSWER_TIMEOUT_MS),
       });
+      if (!sawApi) changed = Date.now();
       sawApi = true;
+      onSlow(false);
       const reason = confirmUpdaterRecreate({
         finishedBefore,
         running: next.running,
@@ -48,12 +58,16 @@ async function waitForUpdateResult(
       sawSidecar = true;
       if (reason === "running") {
         // A build takes as long as it takes. The updater limits its own steps.
-        deadline = Date.now() + RECREATE_WAIT_MS;
+        changed = Date.now();
         continue;
       }
       return { status: next, reason };
     } catch {
       // The server is still restarting.
+      if (sawApi) changed = Date.now();
+      sawApi = false;
+      sawSidecar = false;
+      onSlow(Date.now() - changed >= RECREATE_WAIT_MS);
     }
   }
   throw recreateWaitTimeoutError({ sawApi, sawSidecar });
@@ -74,6 +88,7 @@ export function updateFailure(run: Pick<ServerUpdateRun, "error" | "restart"> | 
 export function SoftwareUpdatePanel({
   check,
   busy,
+  slow = false,
   error,
   done,
   onCheck,
@@ -81,6 +96,7 @@ export function SoftwareUpdatePanel({
 }: {
   check: ServerUpdateCheck | null;
   busy: "check" | "apply" | null;
+  slow?: boolean;
   error: string | null;
   done: string | null;
   onCheck: () => void;
@@ -108,7 +124,14 @@ export function SoftwareUpdatePanel({
       </div>
       {busy === "apply" ? (
         <p role="status" className="text-sm text-muted-foreground">
-          <Trans>Updating — your bots will continue after the update</Trans>
+          {slow ? (
+            <Trans>
+              The new version has not started yet. If it cannot, the updater puts the old one back.
+              This can take up to 15 minutes. Keep this page open.
+            </Trans>
+          ) : (
+            <Trans>Updating — your bots will continue after the update</Trans>
+          )}
         </p>
       ) : null}
       {check ? <CheckSummary check={check} /> : null}
@@ -132,6 +155,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
   const [check, setCheck] = useState<ServerUpdateCheck | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<"check" | "apply" | null>(null);
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const pageRef = useRef(new AbortController());
@@ -173,8 +197,9 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
 
   async function follow(finishedBefore: string | null, gone: AbortSignal) {
     setBusy("apply");
+    setSlow(false);
     try {
-      const result = await waitForUpdateResult(finishedBefore, gone);
+      const result = await waitForUpdateResult(finishedBefore, gone, setSlow);
       if (!result) return;
       setStatus(result.status);
       setCheck(null);
@@ -188,7 +213,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       );
     } catch (waitError) {
       setDone(null);
-      setError(errorMessage(waitError, t`The server did not come back. Refresh this page.`));
+      setError(errorMessage(waitError, t`The server did not come back. The updater's log says why.`));
     } finally {
       if (!gone.aborted) setBusy(null);
     }
@@ -295,6 +320,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       <SoftwareUpdatePanel
         check={check}
         busy={busy}
+        slow={slow}
         error={error}
         done={done}
         onCheck={() => void runCheck()}

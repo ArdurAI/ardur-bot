@@ -9800,6 +9800,10 @@ msgstr "麦克风已被阻止。请为此页面允许使用麦克风，然后重
 msgid "The microphone only works when the server is opened over https."
 msgstr "只有通过 https 打开服务器时，麦克风才能使用。"
 
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The new version has not started yet. If it cannot, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
+msgstr ""
+
 #: src/lib/sign-in-message.ts
 #: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
@@ -9827,7 +9831,7 @@ msgstr "已保存的登录不再被接受。请重新登录。"
 
 #: src/components/SoftwareUpdateSection.tsx
 #: src/lib/updater-recreate.ts
-msgid "The server did not come back. Refresh this page."
+msgid "The server did not come back. The updater's log says why."
 msgstr ""
 
 #: src/lib/updater-recreate.ts
