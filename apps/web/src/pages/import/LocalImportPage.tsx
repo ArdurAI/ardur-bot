@@ -415,14 +415,11 @@ export function LocalImportPage() {
                               {item.relativePath}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {item.size} B · {new Date(item.modifiedAt).toLocaleString()}
+                              {new Date(item.modifiedAt).toLocaleString()}
                             </p>
                             {item.reason ? (
                               <p className="text-xs text-muted-foreground">{item.reason}</p>
                             ) : null}
-                            <code className="block break-all text-xs text-muted-foreground">
-                              {item.contentHash}
-                            </code>
                           </li>
                         ))}
                       </ul>

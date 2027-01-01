@@ -451,12 +451,9 @@ export default function LocalImport() {
                                 {item.relativePath}
                               </Text>
                               <Text style={styles.muted}>
-                                {item.size} B · {new Date(item.modifiedAt).toLocaleString()}
+                                {new Date(item.modifiedAt).toLocaleString()}
                               </Text>
                               {item.reason ? <Text style={styles.muted}>{item.reason}</Text> : null}
-                              <Text selectable style={styles.muted}>
-                                {item.contentHash}
-                              </Text>
                             </View>
                           ))
                         : null}

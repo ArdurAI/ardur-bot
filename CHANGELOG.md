@@ -615,6 +615,7 @@ request numbers are in brackets.
 
 ### Changed
 
+- The preview on Settings > Import no longer shows checksums and sizes in bytes (#757).
 - After a bot has read your notes, your files or something from a connected app, it shows you each message to other
   people and waits for your yes: to a group chat, another person's bot or a connected app, also in routines and for tools
   that you always allow. Once a chat holds something private, messages from it to other people keep asking. The short
