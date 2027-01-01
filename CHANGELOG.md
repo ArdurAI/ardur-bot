@@ -402,6 +402,8 @@ request numbers are in brackets.
 - `ardur send` with a wrong bot name says so and lists your bots (#697).
 - The phone app says that a group needs two to six bots (#698).
 - The phone app reads one message aloud at a time, and you can stop it (#699).
+- A connected voice can be used in every space. Before, the list of voices was empty in a space
+  without a voice in use (#700).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
