@@ -426,6 +426,8 @@ request numbers are in brackets.
   as "yes". Approvals stay on the screen, and the call says so (#710).
 - "Voice" pressed right after the page opened starts the call; before, it showed the voice settings
   (#710).
+- The desktop app lists the server's Docker engine under Settings > Computers only when it answers;
+  before, a second entry stayed "Unavailable", and "Test" on "This computer" failed (#713).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
