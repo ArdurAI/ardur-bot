@@ -1397,7 +1397,7 @@ it("resets a host computer onto Docker once This Mac is off", async () => {
   );
   try {
     await expect(provisionComputer(deps, "computer", runContext, "bot")).rejects.toThrow(
-      /^This bot works on your (Mac|own computer), which this server is not set up to use\./,
+      /^This server is not set up to use your (Mac|own computer), so this bot cannot work there\./,
     );
     await replaceComputer(deps, "computer", "reset", runContext);
     expect(docker.provision).toHaveBeenCalledOnce();

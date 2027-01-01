@@ -157,7 +157,7 @@ it("an unavailable host is refused before destroying the current computer", asyn
       undefined,
       { destination: "host" },
     ),
-  ).rejects.toThrow("not configured");
+  ).rejects.toThrow(/^This server is not set up to use your (Mac|own computer), so this bot/);
   expect(updateMany).not.toHaveBeenCalled();
   expect(destroy).not.toHaveBeenCalled();
 });

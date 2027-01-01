@@ -123,7 +123,7 @@ function missingHostMessage(label: HostLabel, resetAvailable: boolean) {
   const fix = resetAvailable
     ? "Reset its computer in Settings, Computers to start it on this deployment's engine."
     : "Choose another computer for it in Settings, Computers.";
-  return `This bot works on ${host}, which this server is not set up to use. ${fix}`;
+  return `This server is not set up to use ${host}, so this bot cannot work there. ${fix}`;
 }
 
 function missingEngineMessage(kind: string, resetAvailable: boolean) {

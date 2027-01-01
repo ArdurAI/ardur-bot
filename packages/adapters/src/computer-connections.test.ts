@@ -363,7 +363,7 @@ it("names the paired desktop, not the server's own platform, when the host is mi
   await expect(
     owningSandbox(sandbox, { kind: "desktop", connectionId: null }, context),
   ).rejects.toThrow(
-    `This bot works on ${named}, which this server is not set up to use. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
+    `This server is not set up to use ${named}, so this bot cannot work there. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
   );
 });
 
@@ -380,7 +380,7 @@ it("names the paired desktop, not the server's own platform, for a stale host co
     secrets: { load: () => "" },
   }) as ConnectedSandboxProvider;
   await expect(owningSandbox(sandbox, { kind: "desktop" }, context)).rejects.toThrow(
-    `This bot works on ${named}, which this server is not set up to use. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
+    `This server is not set up to use ${named}, so this bot cannot work there. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
   );
 });
 
