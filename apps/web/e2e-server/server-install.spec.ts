@@ -1,42 +1,41 @@
 import { execFileSync, execSync } from "node:child_process";
-import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { composer, firstStart, runCommand } from "../e2e/first-start";
 import { captureScreenshot, openUserSettings } from "../e2e/helpers";
 import { settingsSections, watch } from "../e2e/page-watch";
 import { startStandInModel } from "../e2e/stand-in-model";
 
-// How the containers reach this machine, and how the installed stack is restarted.
-const { MODEL_HOST = "host.docker.internal", SERVER_COMPOSE } = process.env;
+const { INSTALL = "", REPLACE_CONTAINERS = "" } = process.env;
+
+/** What the Boards page rightly says on a server without a board program. */
+const BOARDS: Record<string, string> = {
+  images: "Open the desktop app to use this board.",
+  compose: "Beads is not installed on this computer",
+};
 
 /** The computers of the bots. They are not part of the Compose file. */
 function computers() {
   const filter = "label=ardurbot.managed=true";
-  const args = ["ps", "--filter", filter, "--format", "{{.Names}}"];
+  const args = ["ps", "--filter", filter, "--format", "{{.ID}}"];
   return execFileSync("docker", args, { encoding: "utf8" }).split("\n").filter(Boolean);
-}
-
-/** The owner of a new server is asked once where bots run. */
-async function chooseDocker(page: Page) {
-  const question = page.getByText("Where should bots run?", { exact: true });
-  await page.addLocatorHandler(question, async () => {
-    await page.getByRole("button", { name: "Docker", exact: true }).click();
-  });
 }
 
 test("a new server answers, runs a command in a container, and keeps it all", async ({
   page,
 }, testInfo) => {
+  expect(Object.keys(BOARDS)).toContain(INSTALL);
+  // The containers reach this machine only when the model listens on every address.
   const model = await startStandInModel("0.0.0.0");
   try {
-    await chooseDocker(page);
     await page.goto("/sign-up");
-    await firstStart(page, "owner@example.test", `http://${MODEL_HOST}:${model.port}/v1`);
+    const address = `http://host.docker.internal:${model.port}/v1`;
+    await firstStart(page, "owner@example.test", address);
     await captureScreenshot(page, testInfo, "server-first-bot");
 
-    // The first command starts the bot's computer.
-    await runCommand(page, "echo kettle-$((40+2))", "kettle-42", 240_000);
-    expect(computers()).toHaveLength(1);
+    // The first command starts the bot's computer and leaves a file in its home.
+    await runCommand(page, "echo kettle-$((40+2)) | tee ~/tea.txt", "kettle-42", 240_000);
+    const before = computers();
+    expect(before).toHaveLength(1);
     await captureScreenshot(page, testInfo, "server-command");
 
     const chat = new URL(page.url()).pathname;
@@ -51,21 +50,21 @@ test("a new server answers, runs a command in a container, and keeps it all", as
         await captureScreenshot(page, testInfo, `server-settings-${section}`);
       });
     }
-    // The restart below cuts connections, which is no finding.
-    const problems = [...seen.problems];
-    console.log(JSON.stringify({ problems, doubts: seen.doubts }, null, 2));
+    // New containers below cut connections, which is no finding.
+    const problems = seen.problems.filter((line) => !line.includes(BOARDS[INSTALL]!));
+    console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
-    // What was said, the account and the bot's computer are still there after a restart.
+    // As in an update, every service gets a new container. What is not in a volume is gone.
     await page.goto("about:blank");
-    execSync(`${SERVER_COMPOSE} restart`, { stdio: "inherit" });
+    execSync(REPLACE_CONTAINERS, { stdio: "inherit" });
     await expect(async () => {
       await page.goto(chat);
       await expect(composer(page)).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 180_000 });
     await expect(page.getByRole("main").getByText("kettle-42").last()).toBeVisible();
-    await runCommand(page, "echo teapot-$((50+5))", "teapot-55", 240_000);
-    expect(computers()).toHaveLength(1);
-    await captureScreenshot(page, testInfo, "server-after-restart");
+    await runCommand(page, "echo teapot-$(cat ~/tea.txt)", "teapot-kettle-42", 240_000);
+    expect(computers()).toEqual(before);
+    await captureScreenshot(page, testInfo, "server-new-containers");
     expect(problems).toEqual([]);
   } finally {
     model.close();

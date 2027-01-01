@@ -1,20 +1,34 @@
 name: Server install
 
-# Installs the server from this checkout on a fresh machine, the two ways the guide describes, and
-# uses it: account, model, a command in the bot's own container, every settings page, a restart.
+# Installs the server from this checkout on a fresh machine and uses it: account, model, a command in
+# the bot's own container, every settings page, and new containers for all services as in an update.
+#   images:  install-images.sh with docker-compose.images.yml
+#   compose: "Docker Compose (single machine)" in the guide, docker-compose.yml
+# The images are built here. So this does not show that the published files and images can be
+# downloaded, and it does not cover "Run from source" (pnpm dev) in the README.
 on:
+  schedule:
+    - cron: '20 7 * * *'
   pull_request:
     branches: [dev]
     paths:
       - '.github/workflows/server-install.yml'
+      - '.dockerignore'
       - '.env.example'
       - 'apps/api/src/**'
       - 'apps/web/e2e-server/**'
+      - 'apps/web/e2e/catalog-model-picker.ts'
+      - 'apps/web/e2e/first-start.ts'
+      - 'apps/web/e2e/helpers.ts'
+      - 'apps/web/e2e/page-watch.ts'
+      - 'apps/web/e2e/stand-in-model.ts'
+      - 'apps/web/vite.config.ts'
       - 'apps/worker/src/**'
       - 'infra/compose/**'
       - 'infra/sandboxes/**'
-      - 'packages/adapters/src/**'
+      - 'packages/*/src/**'
       - 'packages/db/prisma/**'
+      - 'pnpm-lock.yaml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,37 +43,28 @@ env:
 
 jobs:
   install:
-    name: Server install (${{ matrix.files }})
+    name: Server install (${{ matrix.install }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - files: images
-            model_host: host.docker.internal
-          # The address of this machine on Docker's default network.
-          - files: source
-            model_host: 172.17.0.1
+        install: [images, compose]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - name: Check the installer script
-        if: matrix.files == 'images'
+        if: matrix.install == 'images'
         run: bash infra/compose/run-smokes.sh
       - name: Install with the install script
-        if: matrix.files == 'images'
-        env:
-          ARDURBOT_IMAGE: ardurbot-install/app
-          ARDURBOT_IMAGE_TAG: test
-          ARDURBOT_COMPUTER_IMAGE: ardurbot-install/computer:test
+        if: matrix.install == 'images'
         run: |
           set -euo pipefail
           docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
-            -f infra/compose/Dockerfile -t "$ARDURBOT_IMAGE:$ARDURBOT_IMAGE_TAG" .
+            -f infra/compose/Dockerfile -t ardurbot-install/app:test .
           docker build --build-arg DOCKERHUB_LIBRARY_PREFIX \
-            -t "$ARDURBOT_COMPUTER_IMAGE" infra/sandboxes/computer
+            -t ardurbot-install/computer:test infra/sandboxes/computer
           docker pull "$POSTGRES_IMAGE"
           docker pull "$BUSYBOX_IMAGE"
           server="$RUNNER_TEMP/server"
@@ -67,11 +72,15 @@ jobs:
           cp infra/compose/docker-compose.images.yml infra/compose/.env.images.example \
             infra/compose/install-images.sh "$server/"
           cd "$server"
+          bash install-images.sh --local --prepare-only
+          sed -i -e 's|^ARDURBOT_IMAGE=.*|ARDURBOT_IMAGE=ardurbot-install/app|' \
+            -e 's|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=test|' \
+            -e 's|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=ardurbot-install/computer:test|' .env
           bash install-images.sh --offline
-          echo "SERVER_COMPOSE=docker compose --env-file $server/.env -f $server/docker-compose.images.yml" \
-            >> "$GITHUB_ENV"
-      - name: Install from source
-        if: matrix.files == 'source'
+          compose="docker compose --env-file $server/.env -f $server/docker-compose.images.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+      - name: Install with Docker Compose
+        if: matrix.install == 'compose'
         run: |
           set -euo pipefail
           cp .env.example .env
@@ -86,7 +95,8 @@ jobs:
       - name: Wait for the server
         run: |
           for _ in $(seq 60); do
-            curl -fsS http://127.0.0.1:3100/health && exit 0
+            if curl -fsS http://127.0.0.1:3100/health &&
+              curl -fsS -o /dev/null http://127.0.0.1:5173/; then exit 0; fi
             sleep 3
           done
           exit 1
@@ -99,8 +109,10 @@ jobs:
       - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
       - name: Use the server
         env:
-          MODEL_HOST: ${{ matrix.model_host }}
-        run: pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts
+          INSTALL: ${{ matrix.install }}
+        run: |
+          export REPLACE_CONTAINERS="$SERVER_COMPOSE up -d --force-recreate --pull never"
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts
       - name: Show the server's logs
         if: failure()
         run: |
@@ -109,6 +121,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: server-install-${{ matrix.files }}
+          name: server-install-${{ matrix.install }}
           path: apps/web/test-results
           if-no-files-found: ignore
