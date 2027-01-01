@@ -14,6 +14,9 @@ test("the server offers the owner's computer only where it can reach it", async 
   await page.getByPlaceholder("Your email address").fill("owner@example.test");
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Continue with email" }).click();
+  await page.waitForURL((url) => url.pathname.startsWith("/app"));
+  // The start page is the Dashboard, which has no list of bots.
+  await page.goto("/app/bots");
   await expect(page.getByTestId("create-menu-trigger")).toBeVisible();
 
   type Options = { hostSupported?: boolean };
