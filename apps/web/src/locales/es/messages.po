@@ -10667,6 +10667,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "Usar este modelo"
 
+#: src/pages/VoiceSettingsOverlay.tsx
+msgid "Use this voice"
+msgstr "Usar esta voz"
+
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Use whole KiB."

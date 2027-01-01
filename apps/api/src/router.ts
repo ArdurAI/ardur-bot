@@ -414,7 +414,6 @@ import { deleteUploadedFile, listUploadedFiles } from "./uploaded-files.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
-  loadDefaultVoiceCredential,
   loadVoiceCredential,
   persistVoiceCredential,
   prepareVoice,
@@ -6976,13 +6975,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return toVoiceStatus(cred);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
-        const loaded = await loadDefaultVoiceCredential(deps, context.actor);
-        if (!loaded) return [];
-        const providerId = input.provider ?? loaded.cred.provider;
-        const row =
-          providerId === loaded.cred.provider
-            ? loaded
-            : await loadVoiceCredential(deps, context.actor, providerId);
+        // A space without a voice in use still has to offer the voices of a connected provider.
+        const row = await loadVoiceCredential(deps, context.actor, input.provider);
         if (!row) return [];
         return createVoiceProvider(row.cred.provider).listVoices(
           row.apiKey,
