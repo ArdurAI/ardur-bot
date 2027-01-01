@@ -626,14 +626,13 @@ ARDURBOT_IMAGE_TAG=local
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   build --build-arg GIT_SHA=$(git rev-parse HEAD)
-docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --pull never
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d --wait
 curl --fail https://app.example.com/health
 ```
 
 **Build, do not pull, for a first deployment.** `ARDURBOT_IMAGE_TAG` ships as `local`, a tag no
 registry serves, so the commands above build `api`, `worker`, and `web` from the checkout you just
-cloned. The opt-in command under [Updater sidecar](#updater-sidecar) builds `updater` when needed.
+cloned. The first start downloads only Postgres and Caddy. The opt-in command under [Updater sidecar](#updater-sidecar) builds `updater` when needed.
 
 Passing `GIT_SHA` is what makes `GET /health` report a `"revision"`; a locally built image has no
 other way to know its commit. Prebuilt images from the registry bake it in at publish time, so when

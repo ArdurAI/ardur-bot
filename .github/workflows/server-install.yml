@@ -106,30 +106,25 @@ jobs:
         if: matrix.install == 'production'
         run: |
           set -euo pipefail
-          cp .env.example .env
+          # The settings that the guide shows for this installation, then those it asks for in words.
+          awk '/^NODE_ENV=production$/ { on = 1 } /^```/ { on = 0 } on' docs/self-host.md > .env
           put() { sed -i "/^$1=/d" .env; echo "$1=$2" >> .env; }
           for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY SCREEN_PROXY_SECRET; do
             put "$name" "$(openssl rand -hex 32)"
           done
-          put NODE_ENV production
           put ARDURBOT_HOST app.localhost
           for name in BETTER_AUTH_URL WEB_ORIGIN API_URL; do put "$name" https://app.localhost; done
           put SIGNUP_ALLOWLIST owner@example.test
-          put SANDBOX_PROVIDER e2b
-          put DATA_DIR /data
           put ARDURBOT_DEPLOY_DIR "$PWD"
           put POSTGRES_IMAGE "$POSTGRES_IMAGE"
           put CADDY_IMAGE mirror.gcr.io/library/caddy:2
           compose="docker compose --env-file $PWD/.env -f $PWD/infra/compose/docker-compose.prod.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
           $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX --build-arg "GIT_SHA=$(git rev-parse HEAD)"
-          $compose up -d --wait --pull never || {
-            echo "::warning::The guide's start command does not work on a fresh machine."
-            $compose up -d --wait
-          }
+          $compose up -d --wait
           curl -fsSk --retry 20 --retry-delay 3 --retry-all-errors https://app.localhost/health
           network=$(docker network inspect ardurbot-prod_app -f '{{(index .IPAM.Config 0).Gateway}}')
           {
-            echo "SERVER_COMPOSE=$compose"
             echo "SERVER_URL=https://app.localhost"
             echo "MODEL_HOST=$network"
           } >> "$GITHUB_ENV"
