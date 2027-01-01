@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {
   disconnectVoiceCredential,
+  listConnectedVoices,
   MAX_SPEAK_REQUEST_BYTES,
   MAX_TRANSCRIBE_REQUEST_BYTES,
   mountVoiceHttpRoutes,
@@ -157,6 +158,58 @@ function makeDisconnectDeps(
     transaction: prisma.$transaction,
   };
 }
+
+describe("listConnectedVoices", () => {
+  const credential = { id: "cred-1", userId: actor.userId, provider: "elevenlabs", secretId: "s" };
+  const deps = {
+    prisma: {
+      spaceVoicePreference: { findFirst: async () => null },
+      userVoiceCredential: { findFirst: async () => credential },
+      secret: { findFirst: async () => ({ id: "s", ciphertext: "sealed" }) },
+    },
+    secrets: { load: () => "fake-key" },
+  } as unknown as VoiceDeps;
+  const answer = (fetchMock: () => Promise<Response>) => {
+    vi.stubGlobal("fetch", vi.fn(fetchMock));
+    return listConnectedVoices(deps, actor, "elevenlabs").finally(() => vi.unstubAllGlobals());
+  };
+
+  it("lists the voices of a key that has no voice in use", async () => {
+    const body = { voices: [{ voice_id: "v1", name: "Rachel" }] };
+    await expect(answer(async () => Response.json(body))).resolves.toEqual([
+      expect.objectContaining({ id: "v1", label: "Rachel" }),
+    ]);
+  });
+
+  it("says that the provider rejected the key, or that it cannot be reached", async () => {
+    await expect(answer(async () => Response.json({}, { status: 401 }))).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "ElevenLabs rejected that key. Check the key and that it has speech permissions.",
+    });
+    const long = { message: "busy ".repeat(1000) };
+    const error = await answer(async () => Response.json(long, { status: 503 })).catch((e) => e);
+    expect(error.message).toContain("busy busy");
+    expect(error.message.length).toBeLessThan(400);
+    const lost = async () => Promise.reject(new TypeError("fetch failed"));
+    await expect(answer(lost)).rejects.toMatchObject({
+      message: "Could not reach ElevenLabs. Try again.",
+    });
+  });
+
+  it("says so too when it cannot read aloud", async () => {
+    const inUse = { credential, voiceId: "v1", isDefault: true };
+    const spaceVoicePreference = { findFirst: async () => inUse };
+    const app = new Hono();
+    const withVoice = { ...deps, prisma: { ...deps.prisma, spaceVoicePreference } };
+    mountVoiceHttpRoutes(app, withVoice as unknown as VoiceDeps, async () => actor);
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));
+    const body = JSON.stringify({ text: "Hello." });
+    const response = await app.request("/api/voice/speak", { method: "POST", body });
+    vi.unstubAllGlobals();
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Could not reach ElevenLabs. Try again." });
+  });
+});
 
 describe("disconnectVoiceCredential", () => {
   it("removes the actor credential, clears its default, and deletes an unreferenced secret", async () => {

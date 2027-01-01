@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ORPCError } from "@orpc/client";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { renderSettings } from "../test/settings-ui";
@@ -10,19 +11,24 @@ const state = vi.hoisted(() => ({
   setVoice: vi.fn(),
   disconnect: vi.fn(async () => ({})),
   status: vi.fn(async (): Promise<object> => ({ provider: "first" })),
+  voices: vi.fn(async (_input: { provider: string }) => [
+    { id: "old", label: "Old voice" },
+    { id: "new", label: "New voice" },
+  ]),
 }));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     voice: {
-      catalog: async () => [{ id: "first", name: "First" }],
+      catalog: async () => [
+        { id: "first", name: "First" },
+        { id: "second", name: "Second" },
+      ],
       credentials: async () => [
         { provider: "first", voiceId: state.voiceId, isDefault: state.isDefault },
+        { provider: "second", voiceId: "", isDefault: false },
       ],
       status: state.status,
-      voices: async () => [
-        { id: "old", label: "Old voice" },
-        { id: "new", label: "New voice" },
-      ],
+      voices: state.voices,
       setVoice: state.setVoice,
       disconnect: state.disconnect,
     },
@@ -92,4 +98,19 @@ it("does not call a disconnect failed when only reading the settings back fails"
   expect(state.disconnect).toHaveBeenCalledOnce();
   expect(container.textContent).toContain("Could not load voice settings");
   expect(container.textContent).not.toContain("Could not disconnect");
+});
+
+it("does not offer the voices of another provider when a key is refused", async () => {
+  Object.assign(state, { voiceId: "old", isDefault: true });
+  const { container } = await renderSettings(<VoiceSettingsOverlay embedded onClose={() => {}} />);
+  const button = (text: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent?.startsWith(text));
+  expect(container.querySelectorAll("option")).toHaveLength(2);
+  const refused = { message: "Second rejected that key." };
+  state.voices.mockRejectedValueOnce(new ORPCError("PRECONDITION_FAILED", refused));
+  await act(async () => button("Second")!.click());
+  expect(state.voices).toHaveBeenLastCalledWith({ provider: "second" }, { signal: undefined });
+  expect(container.textContent).toContain("Second rejected that key.");
+  expect(container.textContent).not.toContain("Old voice");
+  expect(button("Use this voice")).toBeUndefined();
 });

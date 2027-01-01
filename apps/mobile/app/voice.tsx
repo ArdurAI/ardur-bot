@@ -340,7 +340,7 @@ export default function VoiceSettings() {
             ) : null}
           </>
         ) : null}
-        {deviceVoice || status?.ready ? (
+        {deviceVoice || (status?.ready && status.provider === provider) ? (
           <Pressable
             accessibilityRole="button"
             disabled={pending !== null}
