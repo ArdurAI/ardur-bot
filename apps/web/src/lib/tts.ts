@@ -25,6 +25,8 @@ const IDLE: SpeechSnapshot = { status: "idle" };
 export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
 export const MAX_VOICE_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_VOICE_ERROR_BYTES = 64 * 1024;
+/** The server takes no longer text. Of a longer one the voice reads the beginning. */
+const MAX_SPOKEN_TEXT = 20_000;
 
 export class Speaker {
   private snapshot: SpeechSnapshot = IDLE;
@@ -158,7 +160,7 @@ export class Speaker {
     spaceId: string | null,
   ): Promise<string[]> {
     const body = await rpc.voice.prepare(
-      { text, voiceId: opts.voiceId, botId: opts.botId },
+      { text: text.slice(0, MAX_SPOKEN_TEXT), voiceId: opts.voiceId, botId: opts.botId },
       { signal, context: { spaceId } },
     );
     if (!body.ready) {

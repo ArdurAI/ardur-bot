@@ -10752,6 +10752,7 @@ msgid "Voice"
 msgstr "आवाज़"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Voice failed"
 msgstr "आवाज़ विफल"
 
