@@ -19,6 +19,7 @@ import {
   isMcpOAuthAttemptReplaced,
   lockMcpServerRevision,
   McpClientRegistrationRequiredError,
+  McpComputerNotConnectedError,
   McpConnector,
   McpProgramNotAllowedError,
   McpReauthorizationRequiredError,
@@ -676,7 +677,8 @@ export class IntegrationConnections {
       if (!server.catalogId)
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
-            error instanceof McpProgramNotAllowedError
+            error instanceof McpProgramNotAllowedError ||
+            error instanceof McpComputerNotConnectedError
               ? error.message
               : "Could not connect this server. Check its configuration and try again.",
         });

@@ -5819,7 +5819,9 @@ msgstr ""
 #: src/components/SoftwareUpdateSection.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/CustomizeControls.tsx
+#: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/IntegrationSetup.tsx
+#: src/pages/LearningCurator.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx

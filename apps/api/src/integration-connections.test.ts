@@ -3,6 +3,7 @@ import {
   captureIntegrationManifest,
   EncryptedSecretStore,
   McpClientRegistrationRequiredError,
+  McpComputerNotConnectedError,
   McpConnector,
   McpReauthorizationRequiredError,
 } from "@ardurbot/adapters";
@@ -767,6 +768,20 @@ describe("catalog connection lifecycle", () => {
       message,
     });
     expect(f.row()).toMatchObject({ connectionState: "discovery-failed", lastError: message });
+  });
+  it("says that the computer of a local program is not connected", async () => {
+    const f = fixture();
+    f.setRow({ catalogId: null, transport: "stdio", command: "/bin/tea", endpoint: null });
+    vi.spyOn(McpConnector.prototype, "inspectServer").mockRejectedValueOnce(
+      new McpComputerNotConnectedError(),
+    );
+    const message =
+      "The computer that runs this program is not connected. Open the desktop app on it, then try again.";
+    await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message,
+    });
+    expect(f.row().lastError).toBe(message);
   });
   it("keeps a connected custom server connected when re-authorization starts", async () => {
     const f = fixture();

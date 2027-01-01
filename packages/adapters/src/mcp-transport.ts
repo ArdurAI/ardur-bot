@@ -227,6 +227,17 @@ export class McpProgramNotAllowedError extends Error {
   }
 }
 
+/** The program itself may be fine: nobody can ask it while its computer is away. */
+export class McpComputerNotConnectedError extends Error {
+  readonly code = "MCP_COMPUTER_NOT_CONNECTED";
+  constructor() {
+    super(
+      "The computer that runs this program is not connected. Open the desktop app on it, then try again.",
+    );
+    this.name = "McpComputerNotConnectedError";
+  }
+}
+
 function stdioParams(options: McpStdioOptions): StdioServerParameters {
   const command = options.command.trim();
   if (!command || !options.allowedCommands.includes(command)) {

@@ -26,7 +26,10 @@ it("shows the result of a requested check soon and without internal ids", async 
   vi.useFakeTimers();
   const startedAt = "2026-12-29T12:07:25.798Z";
   learning.curate.mockResolvedValue({ ok: true });
-  learning.curator.mockResolvedValue({ reports: [], skills: [] });
+  let answer: (value: unknown) => void = () => undefined;
+  learning.curator
+    .mockResolvedValue({ reports: [], skills: [] })
+    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -40,6 +43,9 @@ it("shows the result of a requested check soon and without internal ids", async 
         />,
       ),
     );
+    expect(container.textContent).toContain("Loading…");
+    expect(container.textContent).not.toContain("No checks yet.");
+    await act(async () => answer({ reports: [], skills: [] }));
     expect(container.textContent).toContain("No checks yet.");
     const run = [...container.querySelectorAll("button")].find(
       (entry) => entry.textContent === "Run now",

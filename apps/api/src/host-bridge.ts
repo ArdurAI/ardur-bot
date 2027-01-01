@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
+import { McpComputerNotConnectedError } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
@@ -774,7 +775,11 @@ export class HostBridge {
               await this.hub.fromWorker(wire!, { v: 1, type: "ack", id, seq: frame.seq });
             } else if (frame.type === "end") {
               if (frame.problem)
-                reject(new Error("The host server is unavailable. Reconnect this computer."));
+                reject(
+                  this.hub.connected
+                    ? new Error("The host server is unavailable. Reconnect this computer.")
+                    : new McpComputerNotConnectedError(),
+                );
               else resolve(value);
             } else reject(new Error("Unexpected MCP response."));
           },
