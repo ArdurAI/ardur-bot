@@ -227,7 +227,14 @@ export async function publishChiefDraftResult(
         !run ||
         !group ||
         (await tx.externalEffect.findFirst({
-          where: { runId: row.runId, status: { in: ["intended", "approved", "uncertain"] } },
+          where: {
+            runId: row.runId,
+            OR: [
+              { status: { in: ["intended", "approved"] } },
+              // Nothing settles an interrupted command later.
+              { status: "uncertain", kind: { not: "shell" } },
+            ],
+          },
         }))
       )
         return undefined;

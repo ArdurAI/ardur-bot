@@ -2213,6 +2213,30 @@ it("returns a host command start failure to the runtime as a failed tool result"
   });
 });
 
+it("marks a command that broke off as unknown", async () => {
+  const f = fixture("command-broke-off");
+  const during: string[] = [];
+  f.sandboxExecute.mockImplementation(async function* () {
+    during.push(f.effects[0]!.status);
+    yield { type: "stdout", data: "half" };
+    throw new Error("The connection to the computer was lost.");
+  });
+  f.setCalls([{ name: "shell", args: { command: "make report" }, executionId: "broken" }]);
+  await f.run().catch(() => undefined);
+  expect(f.sandboxExecute).toHaveBeenCalledOnce();
+  expect(during).toEqual(["executing"]);
+  expect(f.effects.map((effect) => effect.status)).toEqual(["uncertain"]);
+});
+it("does not mark a command as unknown when the computer was busy", async () => {
+  const f = fixture("computer-busy");
+  f.prisma.$queryRaw.mockResolvedValue([{ acquired: false }]);
+  f.setCalls([{ name: "shell", args: { command: "make report" }, executionId: "busy" }]);
+  await f.run();
+  expect(f.sandboxExecute).not.toHaveBeenCalled();
+  expect(f.results[0]).toMatchObject({ error: "The computer is busy; try again." });
+  expect(f.effects.map((effect) => effect.status)).toEqual(["completed"]);
+});
+
 it("keeps a redacted reasoning summary in the finished record, ahead of the step it led to", async () => {
   const f = fixture("reasoning-record");
   f.secrets.push("token-123");

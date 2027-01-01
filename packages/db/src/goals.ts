@@ -1285,7 +1285,11 @@ export async function acceptGoal(prisma: PrismaClient, actor: Actor, input: Goal
       where: {
         spaceId: goal.spaceId,
         run: { is: goalRuns },
-        status: { in: ["intended", "approved", "executing", "paused", "uncertain"] },
+        OR: [
+          { status: { in: ["intended", "approved", "executing", "paused"] } },
+          // Nothing settles an interrupted command later. The owner decides here in person.
+          { status: "uncertain", kind: { not: "shell" } },
+        ],
       },
       select: { id: true },
     });
