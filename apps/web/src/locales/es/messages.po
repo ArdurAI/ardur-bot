@@ -4188,7 +4188,7 @@ msgstr "¿No tienes una cuenta?"
 #: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
-msgstr "Listo"
+msgstr "Hecho"
 
 #: src/components/ai/ChiefResultBubble.tsx
 msgid "Done — added the document to Notion."

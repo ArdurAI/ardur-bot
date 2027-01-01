@@ -1,7 +1,7 @@
 import type { Bot, ScratchpadItem } from "@ardurbot/contracts";
 import { boardItemPath } from "@ardurbot/contracts";
 import type { BoardWorkspace, WorkItem } from "@ardurbot/contracts/board";
-import { BoardCreateSchema } from "@ardurbot/contracts/board";
+import { BoardCreateSchema, boardColumn } from "@ardurbot/contracts/board";
 import {
   Button,
   Checkbox,
@@ -21,7 +21,11 @@ import { rpc } from "../lib/rpc";
 import { ItemForm } from "./board/ItemForm";
 
 /** The board's words for a status, so one item reads the same in both places. */
-function StatusName({ status }: { status: ScratchpadItem["status"] | WorkItem["status"] }) {
+function StatusName({
+  status,
+}: {
+  status: ScratchpadItem["status"] | ReturnType<typeof boardColumn>;
+}) {
   switch (status) {
     case "open":
     case "ready":
@@ -38,7 +42,7 @@ function StatusName({ status }: { status: ScratchpadItem["status"] | WorkItem["s
     case "closed":
       return <Trans>Done</Trans>;
     default:
-      return status;
+      return null;
   }
 }
 
@@ -143,7 +147,9 @@ function AddFromBoardDialog({
   const [workspaceId, setWorkspaceId] = useState(
     workspaces.find((w) => w.isDefault)?.id ?? workspaces[0]?.id,
   );
-  const [snapshotItems, setSnapshotItems] = useState<WorkItem[]>([]);
+  const [snapshotItems, setSnapshotItems] = useState<
+    (WorkItem & { column: ReturnType<typeof boardColumn> })[]
+  >([]);
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -159,7 +165,11 @@ function AddFromBoardDialog({
         .snapshot({ workspaceId, search })
         .then((s) => {
           if (cancelled) return;
-          setSnapshotItems(s.items.filter((i) => i.status !== "closed" && i.status !== "done"));
+          setSnapshotItems(
+            s.items
+              .filter((i) => i.status !== "closed" && i.status !== "done")
+              .map((i) => ({ ...i, column: boardColumn(i, s) })),
+          );
         })
         .catch((cause) => {
           if (!cancelled) setError(errorMessage(cause, t`Could not load`));
@@ -277,7 +287,7 @@ function AddFromBoardDialog({
                 </div>
                 <span className="shrink-0 text-[12px] text-muted-foreground">{item.type}</span>
                 <span className="shrink-0 text-[12px] text-muted-foreground">
-                  <StatusName status={item.status} />
+                  <StatusName status={item.column} />
                 </span>
               </label>
             );

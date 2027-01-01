@@ -7646,7 +7646,7 @@ msgstr ""
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/ScratchpadSection.tsx
 msgid "Ready"
-msgstr "Готово"
+msgstr "Готово к работе"
 
 #: src/pages/shell/runtime-settings.tsx
 msgid "Ready. The bot can use Hermes."

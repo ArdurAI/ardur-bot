@@ -142,8 +142,10 @@ describe("ScratchpadSection", () => {
       items: [
         { id: "item1", title: "Already linked", status: "open", type: "task" },
         { id: "item2", title: "To link", status: "open", type: "task" },
+        { id: "item3", title: "Waits", status: "open", type: "task" },
+        { id: "item4", title: "Pinned", status: "pinned", type: "task" },
       ],
-      readyIds: [],
+      readyIds: ["item1", "item2"],
       blockedIds: [],
       workspaces: [],
     } as any);
@@ -168,6 +170,13 @@ describe("ScratchpadSection", () => {
       labels.map((l) => text(l)),
     );
     expect(labels.some((l) => text(l).includes("Already linked"))).toBe(true);
+    // The same words as on the board: an item that waits for another one is blocked there.
+    expect(labels.map(text).filter((l) => l.includes("task"))).toEqual([
+      "Already linkedtaskReady",
+      "To linktaskReady",
+      "WaitstaskBlocked",
+      "PinnedtaskDeferred",
+    ]);
 
     const checkboxes = Array.from(
       document.querySelectorAll("input[type=checkbox]"),
