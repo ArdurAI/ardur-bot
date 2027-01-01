@@ -9,6 +9,7 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
+import { installExtension, removeExtension } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
@@ -235,6 +236,8 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
     await seen.inspect(settings, width);
   });
   await useQuickAccess(first, page, settings);
+  const tool = await installExtension(first, page, userData);
+  await page.screenshot({ path: path.join(SCREENS, "22-local-app-extension.png") });
   console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
   // What was said is still there after the app was closed and opened again.
@@ -248,6 +251,7 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   // The bot works after the restart too.
   await runCommand(again, "echo teapot-$((50+5))", "teapot-55");
   await again.screenshot({ path: path.join(SCREENS, "18-local-app-reopened.png") });
+  await removeExtension(second, again, { id: tool, userData });
 
   await resetLocalData(second, again);
   await second.close();
