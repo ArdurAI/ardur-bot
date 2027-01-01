@@ -5,7 +5,11 @@ import type {
   FleetTarget,
   HostLabel,
 } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  computerRunsOnHost,
+} from "@ardurbot/contracts";
 import {
   ENGINE_LABELS,
   FLEET_KINDS,
@@ -186,22 +190,28 @@ export class FleetCatalog {
       await this.fallback.capacity(context);
       return;
     }
-    const engine = this.docker.engineInfo({
+    if (!(await this.hasDockerSupervisor(context))) return;
+    const info = await this.docker.engineInfo({
       ...context,
       signal: AbortSignal.any([context.signal, AbortSignal.timeout(10000)]),
     });
-    // Where bots run on the host itself, this engine is an extra that may not exist at all.
-    const info = this.hostIsProvider() ? await engine.catch(() => null) : await engine;
-    if (!info) return;
     this.recordTest("default", {
       version: info.version,
       os: info.os,
       reachability: { status: "running", checkedAt: new Date().toISOString() },
     });
   }
-  /** The desktop app's own services, for example. They come without an engine for containers. */
-  private hostIsProvider() {
-    return this.fallback.describe().kind === "desktop";
+  /**
+   * Where bots run on the host itself, as with the desktop app's own services, the supervisor for
+   * containers is an extra that may not exist. One that reports a stopped engine does exist.
+   */
+  private async hasDockerSupervisor(context: AdapterContext) {
+    if (this.fallback.describe().kind !== "desktop") return true;
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(3000)]);
+    return this.docker.engineInfo({ ...context, signal }).then(
+      () => true,
+      (error: unknown) => error instanceof ComputerEngineUnavailableError,
+    );
   }
   /** A row for connectionless computers of a kind this deployment runs beside its default. */
   private async kindTarget(
@@ -311,9 +321,9 @@ export class FleetCatalog {
       bots: [],
     };
     if (defaultRowIsDocker) {
-      // An engine that is not part of this deployment would stay "Unavailable" for good, next to
-      // the running one that the search on this computer finds.
-      if (!this.hostIsProvider() || dockerState === "connected")
+      // Without a supervisor this row would stay "Unavailable" for good, next to the running engine
+      // that the search on this computer finds.
+      if (await this.hasDockerSupervisor(context))
         targets.push({ ...this.diagnostics.get("default"), ...dockerRow });
     } else {
       const kind = fleetKind(this.fallback.describe().kind);

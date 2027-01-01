@@ -9,7 +9,11 @@ import type {
   ProcessEvent,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import { ComputerConnectionSettingsSchema, HostMoveUnavailableError } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  HostMoveUnavailableError,
+} from "@ardurbot/contracts";
 import { choosePlacement, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1729,7 +1733,7 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   );
 });
 
-it("leaves out the server's Docker engine where bots run on the host and it does not answer", async () => {
+it("leaves out the Docker row where bots run on the host and no supervisor answers", async () => {
   vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
   const engine = vi.spyOn(DockerSandboxProvider.prototype, "engineInfo");
   engine.mockRejectedValue(new TypeError("fetch failed"));
@@ -1747,6 +1751,15 @@ it("leaves out the server's Docker engine where bots run on the host and it does
   await expect(catalog("docker").testDefault(runContext)).rejects.toThrow("fetch failed");
   engine.mockResolvedValue({ name: "docker", rootless: false, capacity: unknownCapacity() });
   expect(await ids("desktop")).toEqual(["host", "default"]);
+  // A supervisor that reports a stopped engine is there, and Test gives its reason.
+  const stopped = new ComputerEngineUnavailableError({
+    error: "engine-unavailable",
+    engine: "docker",
+    socket: "/var/run/docker.sock",
+  });
+  engine.mockRejectedValue(stopped);
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+  await expect(catalog("desktop").testDefault(runContext)).rejects.toBe(stopped);
 });
 
 it("clarifies old generated engine names without changing owner names", () => {
