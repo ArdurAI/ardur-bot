@@ -380,32 +380,38 @@ export function McpServersOverlay({
             onApplied={() => {
               const known = new Set(servers.map((server) => server.id));
               void refresh()
-                .then((listed) =>
+                .then((listed) => {
+                  const enabled = listed.filter((server) => server.enabled);
                   // Without a loaded list, nobody can tell which servers are new.
-                  setReviewing(
-                    loaded
-                      ? listed.filter(
-                          (server) =>
-                            server.enabled &&
-                            !server.catalogId &&
-                            !server.managedBy &&
-                            !known.has(server.id),
-                        )
-                      : [],
-                  ),
-                )
+                  const added = enabled.filter(
+                    (server) =>
+                      loaded && !server.catalogId && !server.managedBy && !known.has(server.id),
+                  );
+                  // The open review stays first, whatever order the list has.
+                  setReviewing((waiting) => {
+                    const kept = waiting.flatMap(
+                      ({ id }) => enabled.find((server) => server.id === id) ?? [],
+                    );
+                    return [
+                      ...kept,
+                      ...added.filter((server) => !kept.some(({ id }) => id === server.id)),
+                    ];
+                  });
+                })
                 .catch(() => undefined);
             }}
           />
         ) : null}
-        {reviewing[0] ? (
+        {/* The review waits while somebody edits the configuration. */}
+        {reviewing[0] && !editing ? (
           <McpToolReview
             key={reviewing[0].id}
             server={reviewing[0]}
             bots={bots}
             assignments={botAssignments}
             onClose={() => {
-              setReviewing((current) => current.slice(1));
+              const closed = reviewing[0]?.id;
+              setReviewing((current) => current.filter((server) => server.id !== closed));
               // Reading the tools starts a program, so its state may have changed.
               void refresh().catch(() => undefined);
             }}
