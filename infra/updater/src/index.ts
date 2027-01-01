@@ -604,7 +604,9 @@ export function createUpdaterApp(
       ],
       { cwd: config.deployDir, timeoutMs: DEFAULT_TIMEOUT_MS, wholeOutput: true },
     );
-    const names = listed.output.split(/\s+/).filter((name) => /^\d+[a-z]?_\w+$/.test(name));
+    // Somebody's own version can have names of any form.
+    const lines = listed.output.split("\n");
+    const names = lines.filter((name) => name.trim() && name !== "migration_lock.toml");
     if (listed.ok && names.length > 0) return names;
     throw new UpdateRefused(
       `Could not read which database changes ${image} has, so nothing was changed. ${listed.output}`.trim(),

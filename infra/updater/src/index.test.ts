@@ -396,7 +396,7 @@ describe("updater orchestration", () => {
     const run: UpdaterCommandRunner = async (_command, args) => {
       calls.push(args);
       const newer = args.some((arg) => arg.endsWith(":v1.0.0"));
-      return ok(newer ? "0001_init\n20270101000000_tea\n" : "0001_init\n");
+      return ok(newer ? "0001_init\nadd-tea\n" : "0001_init\n");
     };
     const response = await request(createUpdaterApp(fixture.config, { run }), "/rollback");
     expect(response.status).toBe(400);
