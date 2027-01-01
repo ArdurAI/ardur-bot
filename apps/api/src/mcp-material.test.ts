@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildMcpUpdateMaterial, visibleMcpCredentialFlags } from "./mcp-material.js";
+import {
+  buildMcpUpdateMaterial,
+  pluginCredentialFlags,
+  visibleMcpCredentialFlags,
+} from "./mcp-material.js";
 
 it("shows legacy entries as secret until their owner changes the flag", () => {
   expect(
@@ -11,6 +15,23 @@ it("shows legacy entries as secret until their owner changes the flag", () => {
     env: { LOG_LEVEL: true, PGPASSWORD: true },
     headers: { "X-Auth": true },
   });
+});
+
+it("keeps the settings of a plugin private, except everyday values", () => {
+  const env = { MINUTES: "7", VERBOSE: "true", WORD: "tea", NOTE: "oolong-word" };
+  expect(
+    pluginCredentialFlags({
+      env: { ...env, DB_PIN: "123", API_KEY: "test" },
+      headers: { "X-Page": "1", "X-Session": "s1", "X-Auth": "abc" },
+    }),
+  ).toEqual({
+    env: { MINUTES: false, VERBOSE: false, WORD: false, NOTE: true, DB_PIN: true, API_KEY: true },
+    headers: { "X-Page": false, "X-Session": true, "X-Auth": true },
+  });
+  const codes = { CVV2: "123", DOORPIN: "12", cardPinNo: "1", DOOR_CODE: "742", LOGIN: "me" };
+  const words = { LANGUAGE_CODE: "en", SPINNER: "on", AUTHOR: "Kim" };
+  const { env: flags } = pluginCredentialFlags({ env: { ...codes, ...words }, headers: {} });
+  expect(Object.keys(flags).filter((name) => flags[name])).toEqual(Object.keys(codes));
 });
 
 describe("buildMcpUpdateMaterial", () => {

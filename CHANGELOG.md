@@ -359,6 +359,9 @@ request numbers are in brackets.
 - With an extension that has a number as a setting, that number was blanked out in every answer. Now only
   private settings are hidden. Extensions that are installed already keep all settings private; change it
   under Settings, MCP, Credential fields (#662, #667).
+- With a plugin that has a short or everyday setting, such as `7` or `true`, that value was blanked
+  out in every answer, even inside other words. Now it stays readable unless its name looks like a
+  credential. Install the plugin again to get this (#751).
 - After installing an extension or a plugin with a tool server, or after adding a tool server by hand, the
   app shows its tools right away. Before, no bot could use them until somebody opened Review tools on the
   MCP page (#664, #666).
