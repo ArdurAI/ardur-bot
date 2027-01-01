@@ -295,7 +295,7 @@ describe("CallView", () => {
       [
         "a question",
         { ...answer, blocks: [{ kind: "ask", askId: "a", text: "Which tea?" }] },
-        "Which tea?. Say yes or no, or answer in a sentence.",
+        "Which tea? Say yes or no, or answer in a sentence.",
       ],
     ])("reads %s that lands above a card", async (_name, message, words) => {
       const call = await startCall();
@@ -360,7 +360,7 @@ describe("CallView", () => {
       const choice = asks({ text: "Which tea?", actions });
       choice.messages[1] = { ...choice.messages[1]!, id: "choice" };
       await call.show(choice);
-      expect(call.spoken.at(-1)).toBe("Which tea?. Green, Black");
+      expect(call.spoken.at(-1)).toBe("Which tea? Green, Black");
       await call.finishSpeaking();
       await call.say("Black.");
       expect(call.answers.at(-1)).toBe("2");
@@ -398,7 +398,7 @@ describe("CallView", () => {
         fakeDictation.hearsSpeech = false;
       });
       await call.show(asks(approval));
-      expect(call.spoken).toEqual(["Run it?. Hang up first, then answer on screen."]);
+      expect(call.spoken).toEqual(["Run it? Hang up first, then answer on screen."]);
       await call.finishSpeaking();
       await call.say("Yes");
       expect(call.answers).toEqual([]);
@@ -442,7 +442,7 @@ describe("CallView", () => {
       await call.show(working(needed));
       await call.show({ messages: [old, needed], run: { id: "r1", status: "waiting_takeover" } });
       const hint = "Hang up first to use its screen, or say what to do instead.";
-      expect(call.spoken).toEqual([`Please sign in.. ${hint}`]);
+      expect(call.spoken).toEqual([`Please sign in. ${hint}`]);
       await call.finishSpeaking();
       expect(container.textContent).toContain("Listening…");
       await call.say("Skip that");

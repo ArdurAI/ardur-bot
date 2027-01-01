@@ -115,7 +115,8 @@ export function CallView({
       const prompt = ask ? askPrompt(ask) : takeover && screenPromptsRef.current.takeover;
       dictation.stop("cancel");
       setCallPhase("thinking");
-      say("answer", prompt ? `${text}. ${prompt}` : text, message.id);
+      const sentence = /[.!?…。！？]$/.test(text) ? text : `${text}.`;
+      say("answer", prompt ? `${sentence} ${prompt}` : text, message.id);
       return true;
     }
     return false;
