@@ -8,6 +8,7 @@ import { Id, IsoDate } from "./ids.js";
 export const GOAL_MAX_PER_WORKER_TOKENS = DEFAULT_MODEL_CONTEXT_WINDOW + MAX_MODEL_MAX_TOKENS;
 
 export const GOAL_DEFAULT_TOKEN_LIMIT = 600_000;
+export const GOAL_MAX_CONDITIONS = 10;
 /**
  * Covers one realistic worker request for a reasoning model: a full standard context
  * (DEFAULT_MODEL_CONTEXT_WINDOW) plus one reasoning output (REASONING_MODEL_MAX_TOKENS),
@@ -409,7 +410,7 @@ export const GoalStartInputSchema = z
   .object({
     groupId: Id,
     objective: z.string().trim().min(1).max(4_000),
-    doneWhen: z.array(z.string().trim().min(1).max(500)).max(10).default([]),
+    doneWhen: z.array(z.string().trim().min(1).max(500)).max(GOAL_MAX_CONDITIONS).default([]),
     untilAt: IsoDate.optional(),
     tokenLimit: z.number().int().min(1).max(5_000_000).optional(),
     perWorkerTokens: z.number().int().min(5_000).max(GOAL_MAX_PER_WORKER_TOKENS).optional(),

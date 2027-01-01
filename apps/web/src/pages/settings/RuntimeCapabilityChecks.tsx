@@ -7,8 +7,10 @@ export function RuntimeCapabilityChecks({ kind }: { kind: RuntimeKind }) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<RuntimeCapabilityReport | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     setReport(null);
+    setFailed(false);
     if (!open) return;
     let active = true;
     void rpc.runtimes
@@ -16,7 +18,9 @@ export function RuntimeCapabilityChecks({ kind }: { kind: RuntimeKind }) {
       .then((value) => {
         if (active) setReport(value);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
     };
@@ -75,8 +79,8 @@ export function RuntimeCapabilityChecks({ kind }: { kind: RuntimeKind }) {
               </dl>
             </>
           ) : (
-            <p>
-              <Trans>Not tested</Trans>
+            <p role="status">
+              {failed ? <Trans>Could not load data</Trans> : <Trans>Loading…</Trans>}
             </p>
           )}
         </div>

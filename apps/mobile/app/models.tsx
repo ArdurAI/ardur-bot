@@ -19,7 +19,7 @@ import {
   parseModelMaxTokens,
 } from "@ardurbot/contracts";
 import type { ModelConnectionChoice } from "@ardurbot/core";
-import { createModelProbe, initialModelProbeState } from "@ardurbot/core";
+import { createModelProbe, initialModelProbeState, saveModelOAuth } from "@ardurbot/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -114,6 +114,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const [oauth, setOauth] = useState<ModelOAuthBegin | null>(null);
   const [pasteCode, setPasteCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "default" | null>(null);
   const [oauthPending, setOauthPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +223,7 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         modelProbe.invalidate();
         cancelOAuth();
       };
-    }, [cancelOAuth, load, requestedProvider]),
+    }, [attempt, cancelOAuth, load, requestedProvider]),
   );
 
   const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
@@ -440,7 +441,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const { signal } = controller;
+    await saveModelOAuth(() => rpc("models/finishOAuth", { loginId }, { signal }), { signal });
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
@@ -541,17 +543,31 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
         <View style={styles.activeCard}>
           <Text style={styles.eyebrow}>{t("Active model")}</Text>
           <Text style={styles.activeModel}>
-            {currentEntry?.label ?? me?.defaultModel ?? t("Deployment default")}
+            {me ? (currentEntry?.label ?? me.defaultModel ?? t("Deployment default")) : "—"}
           </Text>
-          <Text style={styles.secondary}>
-            {currentEntry?.providerName ?? me?.defaultProvider ?? t("Configured by deployment")}
-          </Text>
+          {me ? (
+            <Text style={styles.secondary}>
+              {currentEntry?.providerName ?? me.defaultProvider ?? t("Configured by deployment")}
+            </Text>
+          ) : null}
         </View>
 
         <NativeRuntimeSettings />
         <RuntimeReliability />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && !me ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoading(true);
+              setAttempt((count) => count + 1);
+            }}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel}>{t("Retry")}</Text>
+          </Pressable>
+        ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         <CatalogModelPicker
@@ -864,7 +880,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                       <Text style={styles.secondary}>
                         {t("Finish signing in in your browser:")}
                       </Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.secondary}>
@@ -897,7 +916,10 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
                   ) : (
                     <>
                       <Text style={styles.secondary}>{t("Enter this code in your browser:")}</Text>
-                      <Pressable onPress={() => void Linking.openURL(oauth.verificationUri)}>
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={() => void Linking.openURL(oauth.verificationUri)}
+                      >
                         <Text style={styles.link}>{oauth.verificationUri}</Text>
                       </Pressable>
                       <Text style={styles.code}>{oauth.userCode}</Text>
@@ -1039,6 +1061,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
 function createModelsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+    retryLabel: { color: native.label, fontSize: 15, fontWeight: "600" },
     screen: {
       flex: 1,
       backgroundColor: native.page,

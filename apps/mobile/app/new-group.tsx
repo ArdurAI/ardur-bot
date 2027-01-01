@@ -65,6 +65,7 @@ export default function NewGroup() {
         <TextInput
           value={name}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Name this group")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -77,7 +78,7 @@ export default function NewGroup() {
           }}
         />
         <Text style={{ color: tokens.mutedForeground, fontSize: 14, marginTop: 20 }}>
-          {t("Members")}
+          {t("Members ({min}–{max})", { min: GROUP_MEMBER_MIN, max: GROUP_MEMBER_MAX })}
         </Text>
         <BotMemberPicker
           bots={bots}
@@ -98,6 +99,7 @@ export default function NewGroup() {
         ) : null}
         {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void create()}
           disabled={
             !name.trim() ||

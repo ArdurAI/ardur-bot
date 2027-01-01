@@ -5,7 +5,11 @@ import type {
   FleetTarget,
   HostLabel,
 } from "@ardurbot/contracts";
-import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  computerRunsOnHost,
+} from "@ardurbot/contracts";
 import {
   ENGINE_LABELS,
   FLEET_KINDS,
@@ -186,6 +190,7 @@ export class FleetCatalog {
       await this.fallback.capacity(context);
       return;
     }
+    if (!(await this.hasDockerSupervisor(context))) return;
     const info = await this.docker.engineInfo({
       ...context,
       signal: AbortSignal.any([context.signal, AbortSignal.timeout(10000)]),
@@ -195,6 +200,18 @@ export class FleetCatalog {
       os: info.os,
       reachability: { status: "running", checkedAt: new Date().toISOString() },
     });
+  }
+  /**
+   * Where bots run on the host itself, as with the desktop app's own services, the supervisor for
+   * containers is an extra that may not exist. One that reports a stopped engine does exist.
+   */
+  private async hasDockerSupervisor(context: AdapterContext) {
+    if (this.fallback.describe().kind !== "desktop") return true;
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(3000)]);
+    return this.docker.engineInfo({ ...context, signal }).then(
+      () => true,
+      (error: unknown) => error instanceof ComputerEngineUnavailableError,
+    );
   }
   /** A row for connectionless computers of a kind this deployment runs beside its default. */
   private async kindTarget(
@@ -270,14 +287,10 @@ export class FleetCatalog {
     // Desktop already has a separate Docker row. Any other non-Docker default needs one too,
     // so a local Docker computer is not listed on the fallback's capacity.
     const defaultRowIsDocker = defaultTargetId === "host" || defaultKind === "docker";
-    let dockerState: FleetTarget["state"] = "connected";
     const dockerSnapshot =
       defaultRowIsDocker && defaultTargetId === "default"
         ? defaultCapacity
-        : await this.docker.capacity().catch(() => {
-            dockerState = "unavailable";
-            return unknownCapacity();
-          });
+        : await this.docker.capacity();
     const previousDockerDiagnostic = this.diagnostics.get("default");
     const dockerDiagnostic =
       previousDockerDiagnostic?.reachability &&
@@ -295,7 +308,7 @@ export class FleetCatalog {
         ? "unavailable"
         : dockerSnapshot.source === "not-reported"
           ? "unavailable"
-          : dockerState) as FleetTarget["state"],
+          : "connected") as FleetTarget["state"],
       reachability:
         dockerDiagnostic?.reachability ??
         (dockerSnapshot.source !== "not-reported"
@@ -305,7 +318,10 @@ export class FleetCatalog {
       bots: [],
     };
     if (defaultRowIsDocker) {
-      targets.push({ ...this.diagnostics.get("default"), ...dockerRow });
+      // Without a supervisor this row would stay "Unavailable" for good, next to the running engine
+      // that the search on this computer finds.
+      if (await this.hasDockerSupervisor(context))
+        targets.push({ ...this.diagnostics.get("default"), ...dockerRow });
     } else {
       const kind = fleetKind(this.fallback.describe().kind);
       targets.push({

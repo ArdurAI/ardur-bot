@@ -75,6 +75,7 @@ export function upsertMessageById<T extends { id: string }>(messages: readonly T
   return updated;
 }
 
-function isDurableMessage(message: { id: string }): boolean {
+/** A saved message, not the live preview of a reply or a subagent that is still at work. */
+export function isDurableMessage(message: { id: string }): boolean {
   return !message.id.startsWith("progress:") && !message.id.startsWith("subagent:");
 }

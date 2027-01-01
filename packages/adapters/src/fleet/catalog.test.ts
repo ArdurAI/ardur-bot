@@ -9,7 +9,11 @@ import type {
   ProcessEvent,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import { ComputerConnectionSettingsSchema, HostMoveUnavailableError } from "@ardurbot/contracts";
+import {
+  ComputerConnectionSettingsSchema,
+  ComputerEngineUnavailableError,
+  HostMoveUnavailableError,
+} from "@ardurbot/contracts";
 import { choosePlacement, unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { PrismaClient, ThreadEvents } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1742,11 +1746,40 @@ it("lists no host row on a server that cannot reach the owner's computer", async
   expect(await list("docker")).toEqual(["default"]);
   expect(await list("e2b")).toEqual(["default", "docker"]);
   // Here the bots run where the server runs, so the row is the server itself.
-  expect(await list("desktop")).toEqual(["host", "default"]);
+  expect(await list("desktop")).toEqual(["host"]);
   // The server's own engine is not named after the computer that is connected to it.
   const own = process.platform === "darwin" ? "This Mac" : "This computer";
   expect((await fleet("docker", "darwin")).hostLabel).toBe(own);
   expect((await fleet("docker", "linux")).hostLabel).toBe(own);
+});
+
+it("leaves out the Docker row where bots run on the host and no supervisor answers", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  const engine = vi.spyOn(DockerSandboxProvider.prototype, "engineInfo");
+  engine.mockRejectedValue(new TypeError("fetch failed"));
+  const catalog = (kind: string) =>
+    new FleetCatalog(listingPrisma([], "linux"), { load: () => "" }, {}, {
+      describe: () => ({ id: kind, kind }),
+      capacity: async () => unknownCapacity(),
+    } as unknown as SandboxProvider);
+  const ids = async (kind: string) =>
+    rows(await catalog(kind).list(runContext)).map(({ id }) => id);
+  expect(await ids("desktop")).toEqual(["host"]);
+  expect(await ids("docker")).toEqual(["host", "default"]);
+  // Test on "This computer" does not fail because of an engine that is not there.
+  await expect(catalog("desktop").testDefault(runContext)).resolves.toBeUndefined();
+  await expect(catalog("docker").testDefault(runContext)).rejects.toThrow("fetch failed");
+  engine.mockResolvedValue({ name: "docker", rootless: false, capacity: unknownCapacity() });
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+  // A supervisor that reports a stopped engine is there, and Test gives its reason.
+  const stopped = new ComputerEngineUnavailableError({
+    error: "engine-unavailable",
+    engine: "docker",
+    socket: "/var/run/docker.sock",
+  });
+  engine.mockRejectedValue(stopped);
+  expect(await ids("desktop")).toEqual(["host", "default"]);
+  await expect(catalog("desktop").testDefault(runContext)).rejects.toBe(stopped);
 });
 
 it("clarifies old generated engine names without changing owner names", () => {

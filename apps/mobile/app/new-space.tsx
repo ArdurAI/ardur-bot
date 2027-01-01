@@ -65,6 +65,7 @@ export default function NewSpace() {
           maxLength={60}
           onChangeText={setName}
           onSubmitEditing={() => void create()}
+          accessibilityLabel={t("Name")}
           placeholder={t("Customer support")}
           placeholderTextColor={tokens.mutedForeground}
           returnKeyType="done"
@@ -79,6 +80,7 @@ export default function NewSpace() {
         />
         {error ? <Text style={{ color: tokens.destructive, marginTop: 14 }}>{error}</Text> : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void create()}
           disabled={!name.trim() || pending}
           style={{

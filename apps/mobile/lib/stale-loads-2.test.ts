@@ -382,3 +382,24 @@ it.each(["Mark done", "Mark board update handled"])(
     expect(button("Reopen")).toBeDefined();
   },
 );
+
+it("offers Retry when the AI permissions cannot be loaded", async () => {
+  api.rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  api.rpc.mockResolvedValueOnce({ recipients: [] });
+  await render(h(AiDataSharing));
+  expect(node.textContent).toContain("Could not load permissions.");
+  await act(async () => button("Retry").click());
+  expect(node.textContent).not.toContain("Could not load permissions.");
+  expect(node.textContent).toContain("No AI services configured.");
+});
+
+it("offers Retry when a routine cannot be loaded, but not when it is gone", async () => {
+  api.params = { botId: "bot", routineId: "one" };
+  api.rpc.mockRejectedValueOnce(new TypeError("Network request failed"));
+  api.rpc.mockResolvedValueOnce([]);
+  await render(h(RoutineDetail));
+  expect(node.textContent).toContain("Could not load routine");
+  await act(async () => button("Retry").click());
+  expect(node.textContent).toContain("This routine no longer exists");
+  expect(button("Retry")).toBeUndefined();
+});

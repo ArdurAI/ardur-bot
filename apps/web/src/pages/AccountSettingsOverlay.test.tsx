@@ -188,3 +188,22 @@ it("preserves password-manager fields, keeps the shell busy and refreshes sessio
   expect(busy).toHaveBeenLastCalledWith(false);
   expect(inputs[0]!.value).toBe("");
 });
+
+it("says how long a password must be instead of leaving the button off", async () => {
+  fake.changePassword.mockClear();
+  const { container } = await renderSettings(
+    <AccountSignIn email="owner@example.test" onBusyChange={vi.fn()} onChanged={vi.fn()} />,
+  );
+  const inputs = container.querySelectorAll<HTMLInputElement>('input[type="password"]');
+  const button = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  await changeInput(inputs[0]!, "original-fixture-password");
+  await changeInput(inputs[1]!, "tea");
+  expect(button.disabled).toBe(true);
+  await changeInput(inputs[2]!, "tea");
+  expect(button.disabled).toBe(false);
+  await act(async () => button.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "The password needs 8 to 128 characters.",
+  );
+  expect(fake.changePassword).not.toHaveBeenCalled();
+});

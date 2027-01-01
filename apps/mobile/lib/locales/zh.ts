@@ -814,7 +814,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Long press to pin, move, or silence notifications": "长按可置顶、移动或静音通知",
   "Enter your Ardur server address.": "输入你的 Ardur 服务器地址。",
   "Show less": "收起",
-  Members: "成员",
   Max: "最高",
   Minimal: "最低",
   Medium: "中",
@@ -1223,6 +1222,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Model or memory unavailable": "模型或记忆不可用",
   "Owner edited recently": "所有者最近已编辑",
   "Could not load data": "无法加载数据",
+  "Could not search": "无法搜索",
   "7 days": "7 天",
   "This bot may only use local models. Change its model or the space policy.":
     "此 Bot 只能使用本地模型。请更改其模型或空间策略。",
@@ -1517,6 +1517,7 @@ export const ZH_MESSAGES: Record<string, string> = {
     "模型、思考、连接、工具和权限均来自 Ardur。",
   "When context is full": "当上下文已满时",
   "Trim older context": "修剪较早的上下文",
+  "Stop reading aloud": "停止朗读",
   "Stop the run": "停止运行",
   "API attempts": "API 尝试次数",
   "Child agents": "子代理",

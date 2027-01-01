@@ -40,6 +40,7 @@ import {
 import type { ComposerActionId, ComposerMention, ComposerSkill } from "@ardurbot/core";
 import {
   answerableAskMessageIds,
+  answeredAskBlocks,
   applyChiefReceipt,
   attachmentsForThread,
   buildComposerMentionOptions,
@@ -214,6 +215,7 @@ import {
   workingBotsWithoutVisibleActivity,
 } from "../lib/message-text";
 import { messageProviderLabel } from "../lib/messaging";
+import { NewReplies } from "../lib/new-replies";
 import { actionMessage, errorMessage } from "../lib/orpc-action-message";
 import { pageConnectionSignal } from "../lib/page-connection";
 import {
@@ -279,7 +281,7 @@ import {
   routineChanges,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
-import { SpaceSearchResults } from "./SpaceSearch";
+import { SpaceSearchResults, useSpaceSearch } from "./SpaceSearch";
 import { BotModelChip } from "./shell/bot-model-chip";
 import {
   initialComputerErrorState,
@@ -541,8 +543,6 @@ export function ShellPage({
     setSidebarPrefReady(true);
   }, [userId, dashboard, location.state]);
   const [query, setQuery] = useState("");
-  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
   const [snapshot, setSnapshot] = useState<ThreadSnapshot | null>(null);
   const cancelTracePaint = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
@@ -1018,8 +1018,7 @@ export function ShellPage({
   useNotifications();
   const computerVisible = useRef(false);
 
-  const autoSpoken = useRef<string | null>(null);
-  const autoSpokenBotId = useRef<string | null>(null);
+  const newReplies = useRef(new NewReplies());
 
   const inGroup = Boolean(groupId);
   // The live strip for this group; also the fallback when a result link is stale.
@@ -1249,7 +1248,8 @@ export function ShellPage({
     () => attachmentsForThread(pendingAttachments, inGroup ? groupId : active?.id),
     [active?.id, groupId, inGroup, pendingAttachments],
   );
-  const activeRoutines = !inGroup && routinesBotId === active?.id ? routines : [];
+  const routinesLoaded = !inGroup && routinesBotId === active?.id;
+  const activeRoutines = routinesLoaded ? routines : [];
   const activeTaughtSkills = taughtSkillsBotId === active?.id ? taughtSkills : [];
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
   const routeBotId = useRef<string | undefined>(botId);
@@ -1720,26 +1720,28 @@ export function ShellPage({
 
   useEffect(() => {
     if (!active || !snapshot || snapshot.botId !== active.id) return;
-    const lastBot = [...snapshot.messages].reverse().find((message) => message.role === "bot");
-    if (autoSpokenBotId.current !== active.id) {
-      autoSpokenBotId.current = active.id;
-      autoSpoken.current = lastBot?.id ?? null;
-      return;
-    }
+    const news = newReplies.current;
     if (callOpen || !active.autoSpeak) {
-      autoSpoken.current = lastBot?.id ?? null;
+      news.forget();
       return;
     }
+    news.follow(snapshot);
     if (snapshot.run && ["running", "queued", "leased"].includes(snapshot.run.status)) return;
-    if (!lastBot || lastBot.id === autoSpoken.current) return;
-    const text = speechFromBlocks(lastBot.blocks);
-    if (!text) return;
-    autoSpoken.current = lastBot.id;
-    withSpeaker((speaker) => speaker.speak(text, { botId: active.id, messageId: lastBot.id }));
+    const texts: string[] = [];
+    let messageId: string | undefined;
+    for (let message = news.next(snapshot); message; message = news.next(snapshot)) {
+      const text = speechFromBlocks(message.blocks);
+      if (!text) continue;
+      texts.push(text);
+      messageId = message.id;
+    }
+    if (!messageId) return;
+    withSpeaker((speaker) => speaker.speak(texts, { botId: active.id, messageId }));
   }, [
     snapshot?.messages,
     snapshot?.run?.status,
     snapshot?.botId,
+    snapshot?.threadId,
     active?.autoSpeak,
     active?.id,
     callOpen,
@@ -2120,36 +2122,10 @@ export function ShellPage({
   const spaceQuery = query.trim();
   const showSpaceSearch = spaceQuery.length > 0;
 
-  useEffect(() => {
-    if (!showSpaceSearch) {
-      setSearchHits([]);
-      setSearchLoading(false);
-      return;
-    }
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      setSearchLoading(true);
-      void rpc.search
-        .query({ q: spaceQuery })
-        .then((result) => {
-          if (!abort.signal.aborted) setSearchHits(result.hits);
-        })
-        .catch(() => {
-          if (!abort.signal.aborted) setSearchHits([]);
-        })
-        .finally(() => {
-          if (!abort.signal.aborted) setSearchLoading(false);
-        });
-    }, 200);
-    return () => {
-      abort.abort();
-      window.clearTimeout(timer);
-    };
-  }, [showSpaceSearch, spaceQuery]);
+  const spaceSearch = useSpaceSearch(spaceQuery);
 
   async function jumpToSearchHit(hit: SearchHit) {
     setQuery("");
-    setSearchHits([]);
     const params = new URLSearchParams();
     if (hit.messageId) params.set("m", hit.messageId);
     if (hit.routineId) params.set("routine", hit.routineId);
@@ -2183,6 +2159,12 @@ export function ShellPage({
       (message) => message.id === target.messageId,
     );
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
+    // The newest messages come back below the old page later. They are not new then. The old page
+    // may overlap with one from an earlier jump, so it does not count as old by itself.
+    if (targetInPage) {
+      newReplies.current.skip(snap);
+      newReplies.current.skip({ ...snap, messages: page.messages });
+    }
     pinnedAroundRef.current = targetInPage
       ? {
           ...threadTarget,
@@ -2573,10 +2555,24 @@ export function ShellPage({
       messageId: message.id,
       answer: text,
     });
+    // The card closes now, also when the news from the server is late.
+    updateSnapshot((current) =>
+      current
+        ? {
+            ...current,
+            messages: current.messages.map((item) =>
+              item.id === message.id
+                ? { ...item, blocks: answeredAskBlocks(item.blocks, text) }
+                : item,
+            ),
+          }
+        : current,
+    );
+    // The answer is sent. A failure reported now would make people answer twice.
     if (groupId && activeGroupId.current === groupId) {
-      await refreshGroupThreadRef.current(groupId);
+      await refreshGroupThreadRef.current(groupId).catch(() => undefined);
     } else if (botId && activeBotId.current === botId) {
-      await refreshThreadRef.current(botId);
+      await refreshThreadRef.current(botId).catch(() => undefined);
     }
   }, []);
   const reactToMessage = useCallback(
@@ -2810,7 +2806,8 @@ export function ShellPage({
     const id = activeBotId.current;
     if (!id) return;
     await rpc.threads.followUp({ botId: id, text });
-    await refreshThreadRef.current(id);
+    // It is sent, so a failed read must not make a caller say it again.
+    await refreshThreadRef.current(id).catch(() => undefined);
   }, []);
   const stopRun = useCallback(async () => {
     if (sending) return;
@@ -2915,18 +2912,55 @@ export function ShellPage({
     setEditingRoutine(null);
     setPanel("routine");
   }, []);
+  /** A call reads what is new, so it starts at the end of the chat, not at an old message. */
+  async function openCall(id: string) {
+    if (expandedHistoryThread.current) {
+      invalidateHistory();
+      await refreshThread(id).catch(() => undefined);
+      if (activeBotId.current !== id) return;
+    }
+    setCallOpen(true);
+  }
+
+  async function openVoice(id: string) {
+    let status = voiceStatus;
+    if (!status) {
+      // Not read yet, or reading it failed. That does not mean that voice is not set up.
+      const answer = Promise.race([rpc.voice.status(), voiceStatusRefreshTimeout()]);
+      status = await answer.catch(() => null);
+      if (status) setVoiceStatus(status);
+      if (activeBotId.current !== id) return;
+    }
+    if (status?.ready) await openCall(id);
+    else openSettings("voice");
+  }
+
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
-  const speakMessage = useCallback((message: ThreadMessage) => {
-    if (speakingMessageIdRef.current === message.id) {
-      withSpeaker((speaker) => speaker.stop());
-      return;
-    }
-    const text = speechFromBlocks(message.blocks);
-    const id = message.botId ?? activeBotId.current;
-    if (text && id)
-      withSpeaker((speaker) => speaker.speak(text, { botId: id, messageId: message.id }));
-  }, []);
+  const speakMessage = useCallback(
+    (message: ThreadMessage) => {
+      if (speakingMessageIdRef.current === message.id) {
+        withSpeaker((speaker) => speaker.stop());
+        return;
+      }
+      const text = speechFromBlocks(message.blocks);
+      const id = message.botId ?? activeBotId.current;
+      if (!text || !id) return;
+      const chat = activeGroupId.current ?? activeBotId.current;
+      const report = (problem: string) => {
+        if (chat === (activeGroupId.current ?? activeBotId.current)) setSendError(problem);
+      };
+      setSendError(null);
+      void withSpeaker(
+        async (speaker) => {
+          await speaker.speak(text, { botId: id, messageId: message.id });
+          if (speaker.state.error) report(speaker.state.error);
+        },
+        () => report(t`Voice failed`),
+      );
+    },
+    [t],
+  );
 
   async function createGroup(input: { name: string; botIds: string[] }) {
     const group = await rpc.groups.create(input);
@@ -3591,8 +3625,8 @@ export function ShellPage({
         <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
           {showSpaceSearch ? (
             <SpaceSearchResults
-              hits={searchHits}
-              loading={searchLoading}
+              search={spaceSearch}
+              onRetry={() => sidebarSearchRef.current?.focus()}
               onSelect={(hit) => void jumpToSearchHit(hit)}
             />
           ) : (
@@ -4374,11 +4408,7 @@ export function ShellPage({
               onVoice={
                 !inGroup && active
                   ? () => {
-                      if (!voiceStatus?.ready) {
-                        openSettings("voice");
-                        return;
-                      }
-                      setCallOpen(true);
+                      void openVoice(active.id);
                     }
                   : undefined
               }
@@ -4592,7 +4622,7 @@ export function ShellPage({
                             setPanel("routine");
                           }}
                         />
-                        {activeRoutines.length === 0 ? (
+                        {routinesLoaded && activeRoutines.length === 0 ? (
                           <p className="px-2.5 text-sm text-muted-foreground">
                             <Trans>
                               No routines yet; a routine runs this bot on a schedule or when an
@@ -4747,6 +4777,7 @@ export function ShellPage({
                 <Suspense fallback={null}>
                   <RoutinesPanel
                     routines={activeRoutines}
+                    loaded={routinesLoaded}
                     runningId={
                       snapshot?.run && isActive(snapshot.run.status)
                         ? (snapshot.run.routineId ?? undefined)

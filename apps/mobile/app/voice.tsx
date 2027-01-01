@@ -50,6 +50,8 @@ export default function VoiceSettings() {
   const [deviceVoice, setDeviceVoice] = useState(false);
   const [deviceVoiceReady, setDeviceVoiceReady] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [unread, setUnread] = useState(false);
   const [pending, setPending] = useState<
     "connect" | "disconnect" | "voice" | "test" | "device-voice" | null
   >(null);
@@ -76,9 +78,12 @@ export default function VoiceSettings() {
     const cred = nextCredentials.find((entry) => entry.provider === selected);
     setVoiceId(cred?.voiceId ?? "");
     setVoices([]);
-    if (!cred) return;
-    const list = await rpc<VoiceInfo[]>("voice/voices", { provider: selected });
-    if (revision === loadRevision.current) setVoices(list);
+    if (cred) {
+      const list = await rpc<VoiceInfo[]>("voice/voices", { provider: selected });
+      if (revision !== loadRevision.current) return;
+      setVoices(list);
+    }
+    setUnread(false);
   }, []);
 
   /** Reads the settings after a saved change. A failed read is not a failed change. */
@@ -96,6 +101,7 @@ export default function VoiceSettings() {
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
+      setUnread(false);
       setError(null);
       const revision = ++deviceVoiceRevision.current;
       void loadDeviceVoiceEnabled()
@@ -115,8 +121,9 @@ export default function VoiceSettings() {
       const current = loadRevision.current;
       void request
         .catch((err: unknown) => {
-          if (current === loadRevision.current)
-            setError(errorMessage(err, t("Could not load voice settings")));
+          if (current !== loadRevision.current) return;
+          setUnread(true);
+          setError(errorMessage(err, t("Could not load voice settings")));
         })
         .finally(() => {
           if (current === loadRevision.current) setLoading(false);
@@ -125,7 +132,7 @@ export default function VoiceSettings() {
         deviceVoiceRevision.current++;
         loadRevision.current++;
       };
-    }, [load, t]),
+    }, [attempt, load, t]),
   );
 
   async function toggleDeviceVoice() {
@@ -223,8 +230,19 @@ export default function VoiceSettings() {
       <ScrollView contentContainerStyle={styles.content}>
         {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && unread ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAttempt((count) => count + 1)}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel}>{t("Retry")}</Text>
+          </Pressable>
+        ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: deviceVoice }}
           disabled={pending !== null || !deviceVoiceReady}
           onPress={() => void toggleDeviceVoice()}
           style={[
@@ -245,8 +263,11 @@ export default function VoiceSettings() {
           return (
             <Pressable
               key={entry.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: provider === entry.id }}
               disabled={pending !== null}
               onPress={() => {
+                setUnread(false);
                 setError(null);
                 if (provider !== entry.id) {
                   setVoices([]);
@@ -295,6 +316,7 @@ export default function VoiceSettings() {
               textContentType="none"
             />
             <Pressable
+              accessibilityRole="button"
               disabled={pending !== null || apiKey.trim().length < 8}
               onPress={() => void connect()}
               style={[
@@ -306,6 +328,7 @@ export default function VoiceSettings() {
             </Pressable>
             {credential ? (
               <Pressable
+                accessibilityRole="button"
                 disabled={pending !== null}
                 onPress={() => void disconnect()}
                 style={[styles.secondary, pending !== null && styles.disabled]}
@@ -320,6 +343,8 @@ export default function VoiceSettings() {
                 {voices.map((voice) => (
                   <Pressable
                     key={voice.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: voiceId === voice.id }}
                     disabled={pending !== null}
                     onPress={() => void chooseVoice(voice.id)}
                     style={[styles.voiceRow, pending !== null && styles.disabled]}
@@ -332,8 +357,9 @@ export default function VoiceSettings() {
             ) : null}
           </>
         ) : null}
-        {deviceVoice || status?.ready ? (
+        {deviceVoice || (status?.ready && status.provider === provider) ? (
           <Pressable
+            accessibilityRole="button"
             disabled={pending !== null}
             onPress={() => void testVoice()}
             style={styles.secondary}
@@ -349,6 +375,8 @@ export default function VoiceSettings() {
 function createVoiceStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+    retryLabel: { color: native.label, fontSize: 15, fontWeight: "600" },
     screen: { flex: 1, backgroundColor: native.page },
     content: { padding: 20, gap: 10 },
     error: { color: tokens.destructive, marginBottom: 8 },

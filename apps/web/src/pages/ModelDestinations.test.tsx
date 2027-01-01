@@ -71,11 +71,15 @@ it("a refused space policy shows the server reason and affected bots, and retain
 });
 
 it("says that loading failed, not saving", async () => {
-  api.policy.mockRejectedValue(new Error("Failed to fetch"));
+  api.policy.mockRejectedValueOnce(new Error("Failed to fetch"));
   await act(async () => root.render(<ModelDestinations />));
-  expect(node.querySelector('[role="alert"]')!.textContent).toBe(
-    "Could not load destinations; reload the page.",
-  );
+  expect(node.querySelector('[role="alert"]')!.textContent).toBe("Could not load destinations.");
+  // "Any" would be a claim about a setting that nobody has read.
+  expect(node.querySelector("select")!.value).toBe("");
+  await act(async () => node.querySelector("button")!.click());
+  expect(node.querySelector("select")!.value).toBe("any");
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(node.querySelector("button")).toBeNull();
 });
 
 it("does not display private transport errors or untrusted diagnostic names", async () => {

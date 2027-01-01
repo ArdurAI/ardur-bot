@@ -76,7 +76,9 @@ export default function Account() {
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [archivedBots, setArchivedBots] = useState<MobileBot[]>([]);
+  const [archivedUnread, setArchivedUnread] = useState(false);
   const [usage, setUsage] = useState<MobileUsage | null>(null);
+  const [usageUnread, setUsageUnread] = useState(false);
   const { avatarStyle, updateAvatarStyle } = useAvatarStyle();
   const styles = useThemedStyles(createAccountStyles);
   const versionInfo = getAppVersionInfo();
@@ -89,10 +91,10 @@ export default function Account() {
       .catch(() => undefined);
     void rpc<MobileBot[]>("bots/listArchived")
       .then(setArchivedBots)
-      .catch(() => undefined);
+      .catch(() => setArchivedUnread(true));
     void rpc<MobileUsage>("usage/summary")
       .then(setUsage)
-      .catch(() => undefined);
+      .catch(() => setUsageUnread(true));
     if (Platform.OS === "android") {
       void getLiveNotificationSettings()
         .then(setNotifications)
@@ -112,6 +114,7 @@ export default function Account() {
           })}
         </Text>
       ) : null}
+      {usageUnread ? <Text style={styles.email}>{t("Could not load data")}</Text> : null}
     </View>
   );
 
@@ -486,18 +489,24 @@ export default function Account() {
           <Text style={styles.buttonLabel}>{t("Sign out")}</Text>
         </Pressable>
 
-        {archivedBots.length > 0 ? (
+        {archivedBots.length > 0 || archivedUnread ? (
           <View style={styles.archivedSection}>
             <Text style={styles.sectionTitle}>{t("Archived bots")}</Text>
+            {archivedUnread ? <Text style={styles.email}>{t("Could not load data")}</Text> : null}
             {archivedBots.map((bot) => (
               <View key={bot.id} style={styles.archivedRow}>
                 <Text numberOfLines={1} style={styles.archivedName}>
                   {bot.name}
                 </Text>
-                <Pressable onPress={() => void restoreBot(bot.id)} hitSlop={8}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void restoreBot(bot.id)}
+                  hitSlop={8}
+                >
                   <Text style={styles.restoreLabel}>{t("Restore")}</Text>
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() =>
                     confirmDeleteBot(bot, () =>
                       setArchivedBots((bots) => bots.filter((item) => item.id !== bot.id)),

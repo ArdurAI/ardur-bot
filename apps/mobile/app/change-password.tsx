@@ -35,7 +35,7 @@ export default function ChangePassword() {
     };
   }, []);
   const [error, setError] = useState<string | null>(null);
-  const ready = !!currentPassword && newPassword.length >= 8 && !!confirmation;
+  const ready = !!currentPassword && !!newPassword && !!confirmation;
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -44,6 +44,10 @@ export default function ChangePassword() {
 
   async function save() {
     if (!ready || submitting.current) return;
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setError(t("The password needs 8 to 128 characters."));
+      return;
+    }
     if (newPassword !== confirmation) {
       setError(t("Passwords do not match"));
       return;

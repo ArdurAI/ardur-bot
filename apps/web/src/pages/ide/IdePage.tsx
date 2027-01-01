@@ -1,5 +1,6 @@
 import type { Bot, IdeChange, IdeEntry, IdeRoot } from "@ardurbot/contracts";
 import { ideHandoffText } from "@ardurbot/contracts";
+import { newClientNonce } from "@ardurbot/core";
 import { Button, NativeSelect, NativeSelectOption, Splitter } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
@@ -503,7 +504,7 @@ export default function IdePage() {
                 selection: ask.selection.text,
                 instruction,
               }),
-              clientNonce: crypto.randomUUID(),
+              clientNonce: newClientNonce(),
             });
           }}
         />

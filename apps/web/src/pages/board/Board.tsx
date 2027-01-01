@@ -18,7 +18,7 @@ import {
   boardLabels,
   boardLinkKind,
 } from "@ardurbot/contracts/board";
-import { boardViewAfter } from "@ardurbot/core";
+import { boardViewAfter, newClientNonce } from "@ardurbot/core";
 import {
   Button,
   Dialog,
@@ -871,7 +871,7 @@ export function Board({
                           workspaceId,
                           id: selected.id,
                           botId: chosenBot.id,
-                          clientNonce: crypto.randomUUID(),
+                          clientNonce: newClientNonce(),
                         });
                         navigate(`/app/${chosenBot.id}`);
                       })

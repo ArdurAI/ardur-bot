@@ -25,6 +25,8 @@ const IDLE: SpeechSnapshot = { status: "idle" };
 export const VOICE_RESPONSE_TIMEOUT_MS = 70_000;
 export const MAX_VOICE_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_VOICE_ERROR_BYTES = 64 * 1024;
+/** The server takes no longer text. Of a longer message the voice reads the beginning. */
+const MAX_SPOKEN_TEXT = 20_000;
 
 export class Speaker {
   private snapshot: SpeechSnapshot = IDLE;
@@ -58,12 +60,17 @@ export class Speaker {
   }
 
   stop() {
+    this.halt();
+    if (this.snapshot.status !== "idle" || this.snapshot.error) this.set(IDLE);
+  }
+
+  /** Ends what is being said without telling watchers, because something else follows at once. */
+  private halt() {
     this.token += 1;
     this.request?.abort();
     this.request = null;
     if (this.settlePlayback) this.settlePlayback(false);
     else this.teardownAudio();
-    if (this.snapshot.status !== "idle" || this.snapshot.error) this.set(IDLE);
   }
 
   private teardownAudio() {
@@ -78,8 +85,9 @@ export class Speaker {
     }
   }
 
-  async speak(text: string, opts: SpeakOptions = {}): Promise<void> {
-    this.stop();
+  /** Reads one message, or several one after the other. */
+  async speak(text: string | string[], opts: SpeakOptions = {}): Promise<void> {
+    this.halt();
     const mine = this.token;
     const controller = new AbortController();
     this.request = controller;
@@ -87,11 +95,14 @@ export class Speaker {
     const spaceId = selectedSpaceId();
 
     this.set({ status: "preparing", botId: opts.botId, messageId: opts.messageId });
-    let utterances: string[];
+    const utterances: string[] = [];
     try {
-      utterances = await withAbort(controller.signal, () =>
-        this.prepare(text, opts, controller.signal, spaceId),
-      );
+      for (const message of [text].flat()) {
+        const parts = await withAbort(controller.signal, () =>
+          this.prepare(message, opts, controller.signal, spaceId),
+        );
+        utterances.push(...parts);
+      }
     } catch (error) {
       if (live()) {
         this.set({ ...IDLE, error: errorMessage(error, t`Could not read this aloud`) });
@@ -137,7 +148,7 @@ export class Speaker {
       });
       const finished = await this.play(rendered.blob, live);
       if (!finished || !live()) {
-        if (live()) this.set(IDLE);
+        if (live()) this.set({ ...IDLE, error: t`Could not read this aloud` });
         if (this.request === controller) this.request = null;
         return;
       }
@@ -153,7 +164,7 @@ export class Speaker {
     spaceId: string | null,
   ): Promise<string[]> {
     const body = await rpc.voice.prepare(
-      { text, voiceId: opts.voiceId, botId: opts.botId },
+      { text: text.slice(0, MAX_SPOKEN_TEXT), voiceId: opts.voiceId, botId: opts.botId },
       { signal, context: { spaceId } },
     );
     if (!body.ready) {

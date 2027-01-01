@@ -3062,15 +3062,14 @@ msgstr ""
 #: src/components/Context.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/ide/IdePage.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
+#: src/pages/SharedCommand.tsx
 #: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "无法加载数据"
 
-#: src/pages/ModelDestinations.tsx
-msgid "Could not load destinations; reload the page."
-msgstr ""
-
 #: src/components/integrations/catalog/ResourcePicker.tsx
+#: src/pages/ModelDestinations.tsx
 msgid "Could not load destinations."
 msgstr ""
 
@@ -3439,6 +3438,10 @@ msgstr ""
 #: src/pages/Shell.tsx
 msgid "Could not save. Try again."
 msgstr "无法保存，请重试。"
+
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr "无法搜索"
 
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
@@ -4980,12 +4983,16 @@ msgid "Hang up"
 msgstr "挂断"
 
 #: src/pages/CallView.tsx
-msgid "Hang up first, then enter the code on screen."
-msgstr "请先挂断，然后输入屏幕上的代码。"
+msgid "Hang up first to use its screen, or say what to do instead."
+msgstr "请先挂断再使用它的屏幕，或者说说改做什么。"
 
 #: src/pages/CallView.tsx
-msgid "Hang up, then enter the code on screen."
-msgstr "请挂断，然后输入屏幕上的代码。"
+msgid "Hang up first, then answer on screen."
+msgstr "请先挂断，然后在屏幕上回答。"
+
+#: src/pages/CallView.tsx
+msgid "Hang up first, then enter the code on screen."
+msgstr "请先挂断，然后输入屏幕上的代码。"
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "has not answered yet"
@@ -5727,6 +5734,10 @@ msgstr "关联聊天应用"
 msgid "Linked items"
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr "最多列出 {GOAL_MAX_CONDITIONS} 个条件。"
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
@@ -5831,9 +5842,13 @@ msgstr ""
 #: src/pages/customize/McpDiagnostics.tsx
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/LearningCurator.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx
+#: src/pages/settings/RuntimeCapabilityChecks.tsx
 #: src/pages/SettingsOverlay.tsx
 #: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
@@ -6172,6 +6187,7 @@ msgstr "已向 {name} 发送消息"
 msgid "Messaging"
 msgstr "消息"
 
+#: src/lib/microphone-message.ts
 #: src/pages/CallView.tsx
 msgid "Microphone failed"
 msgstr "麦克风失败"
@@ -6462,6 +6478,7 @@ msgid "Needs takeover"
 msgstr "需要接管"
 
 #: src/components/ai/CoordinationLine.tsx
+#: src/pages/CallView.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Needs you"
@@ -6655,6 +6672,10 @@ msgstr "还没有 MCP 服务器。"
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "No messages with {peerBotName} yet."
 msgstr "还没有与 {peerBotName} 的消息。"
+
+#: src/lib/microphone-message.ts
+msgid "No microphone was found. Connect one, then try again."
+msgstr "未找到麦克风。请连接麦克风，然后重试。"
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "No model catalog is available."
@@ -8202,8 +8223,10 @@ msgstr "恢复群组消息"
 msgid "Resume team messages"
 msgstr "恢复团队消息"
 
+#: src/components/ApprovalRulesSettings.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/OllamaSettings.tsx
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/board/Board.tsx
@@ -8220,14 +8243,20 @@ msgstr "恢复团队消息"
 #: src/pages/LearningTimeline.tsx
 #: src/pages/memory/MemoryPage.tsx
 #: src/pages/MemoryHistory.tsx
+#: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
 #: src/pages/settings/UploadedFiles.tsx
+#: src/pages/SharedCommand.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
+#: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Retry"
@@ -9264,6 +9293,10 @@ msgstr "朗读这条回复"
 msgid "Speaking…"
 msgstr "正在朗读…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr "此处无法使用语音识别。请连接支持转录的语音提供商。"
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "请将导入内容分为最多三个部分。"
@@ -9757,7 +9790,16 @@ msgstr "上次更新已中断。"
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
 
+#: src/lib/microphone-message.ts
+msgid "The microphone is blocked. Allow it for this page, then try again."
+msgstr "麦克风已被阻止。请为此页面允许使用麦克风，然后重试。"
+
+#: src/lib/microphone-message.ts
+msgid "The microphone only works when the server is opened over https."
+msgstr "只有通过 https 打开服务器时，麦克风才能使用。"
+
 #: src/lib/sign-in-message.ts
+#: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
 msgstr "密码需要 8 到 128 个字符。"
 
@@ -10652,6 +10694,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "使用此模型"
 
+#: src/pages/VoiceSettingsOverlay.tsx
+msgid "Use this voice"
+msgstr "使用此语音"
+
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-config-panel.tsx
 msgid "Use whole KiB."
@@ -10733,6 +10779,7 @@ msgid "Voice"
 msgstr "语音"
 
 #: src/pages/CallView.tsx
+#: src/pages/Shell.tsx
 msgid "Voice failed"
 msgstr "语音失败"
 

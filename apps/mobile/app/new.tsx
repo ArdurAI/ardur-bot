@@ -169,6 +169,7 @@ export default function NewBot() {
           value={name}
           maxLength={BOT_NAME_MAX_LENGTH}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Name this bot")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -186,6 +187,7 @@ export default function NewBot() {
           value={title}
           maxLength={BOT_TITLE_MAX_LENGTH}
           onChangeText={setTitle}
+          accessibilityLabel={t("Title")}
           placeholder={t("Describe what this bot does")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -203,6 +205,7 @@ export default function NewBot() {
           value={description}
           maxLength={BOT_DESCRIPTION_MAX_LENGTH}
           onChangeText={setDescription}
+          accessibilityLabel={t("Description")}
           placeholder={t("What this bot is for")}
           placeholderTextColor={tokens.mutedForeground}
           multiline
@@ -258,6 +261,7 @@ export default function NewBot() {
         </View>
         {error ? <Text style={{ color: tokens.destructive, marginTop: 16 }}>{error}</Text> : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void create()}
           disabled={!name.trim() || pending || !computerReady}
           style={{

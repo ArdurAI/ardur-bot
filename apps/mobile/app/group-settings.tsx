@@ -54,6 +54,8 @@ function GroupSettings({ groupId }: { groupId: string }) {
     parseRoomPolicy(undefined).maxConcurrentRuns,
   );
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [spaceTraffic, setSpaceTraffic] = useState<BotCommunicationPolicy | null>(null);
   const [groupTraffic, setGroupTraffic] = useState<BotCommunicationPolicy | null>(null);
@@ -130,6 +132,8 @@ function GroupSettings({ groupId }: { groupId: string }) {
   useEffect(() => {
     if (!groupId) return;
     let active = true;
+    setError(null);
+    setUnread(false);
     void Promise.all([
       rpc<MobileGroup[]>("groups/list").then(
         (groups) => groups.find((row) => row.id === groupId) ?? null,
@@ -138,7 +142,10 @@ function GroupSettings({ groupId }: { groupId: string }) {
     ])
       .then(([nextGroup, nextBots]) => {
         if (!active) return;
-        if (!nextGroup) throw new Error(t("Group not found"));
+        if (!nextGroup) {
+          setError(t("Group not found"));
+          return;
+        }
         baseline.current = nextGroup;
         setGroup(nextGroup);
         setName(nextGroup.name);
@@ -148,12 +155,14 @@ function GroupSettings({ groupId }: { groupId: string }) {
         setBots(nextBots.filter((bot) => !bot.archivedAt));
       })
       .catch((err) => {
-        if (active) setError(errorMessage(err, t("Could not load group")));
+        if (!active) return;
+        setError(errorMessage(err, t("Could not load group")));
+        setUnread(true);
       });
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, attempt]);
 
   useEffect(() => {
     void Promise.all([
@@ -262,6 +271,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
         <TextInput
           value={name}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Group name")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -274,7 +284,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
           }}
         />
         <Text style={{ color: tokens.mutedForeground, fontSize: 14, marginTop: 20 }}>
-          {t("Members")}
+          {t("Members ({min}–{max})", { min: GROUP_MEMBER_MIN, max: GROUP_MEMBER_MAX })}
         </Text>
         <BotMemberPicker
           bots={bots}
@@ -364,7 +374,11 @@ function GroupSettings({ groupId }: { groupId: string }) {
         </Pressable>
         {canReadGoal && groupId ? <GoalBudgetDetails groupId={groupId} /> : null}
         {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
+        {unread ? (
+          <Button title={t("Retry")} onPress={() => setAttempt((count) => count + 1)} />
+        ) : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void save()}
           disabled={
             !name.trim() ||
@@ -392,6 +406,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
           </Text>
         </Pressable>
         <Pressable
+          accessibilityRole="button"
           onPress={remove}
           style={{
             marginTop: 16,

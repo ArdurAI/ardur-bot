@@ -66,6 +66,7 @@ export function BotOrganizeModal({
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel={t("Close chat organization")}
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -129,6 +130,7 @@ export function BotOrganizeModal({
                 value={name}
                 onChangeText={setName}
                 maxLength={60}
+                accessibilityLabel={t("Section name")}
                 placeholder={t("Section name")}
                 placeholderTextColor={native.secondaryLabel}
                 style={styles.newSectionInput}
@@ -161,6 +163,7 @@ export function BotOrganizeModal({
           ) : (
             <>
               <Pressable
+                accessibilityRole="button"
                 disabled={saving}
                 onPress={startCreate}
                 style={({ pressed }) => [styles.action, pressed && styles.pressed]}
@@ -170,6 +173,7 @@ export function BotOrganizeModal({
               </Pressable>
               {currentSection ? (
                 <Pressable
+                  accessibilityRole="button"
                   disabled={saving}
                   onPress={startRename}
                   style={({ pressed }) => [styles.action, pressed && styles.pressed]}
@@ -181,7 +185,7 @@ export function BotOrganizeModal({
             </>
           )}
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable onPress={onClose} style={styles.cancel}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.cancel}>
             <Text style={styles.cancelLabel}>{t("Cancel")}</Text>
           </Pressable>
         </View>

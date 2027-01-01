@@ -84,6 +84,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
   const [modelMetaError, setModelMetaError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [pending, setPending] = useState(false);
   const [runtimeConfigError, setRuntimeConfigError] = useState<string | null>(null);
   const [learningCounts, setLearningCounts] = useState({ pendingCount: 0, appliedThisWeek: 0 });
@@ -340,8 +341,26 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
     });
   }
 
+  function showBot(next: BotSettingsRecord) {
+    setBot(next);
+    setRuntimeKind(next.runtimeKind ?? "pi");
+    setRuntimeConfig(effectiveHermesRuntimeConfigV2(next.runtimeConfig));
+    setRuntimeExperimental(next.runtimeExperimental ?? false);
+    setName(next.name);
+    setTitle(next.title);
+    setDescription(editableBotDescription(next));
+    setColor(next.color);
+    setComputerMode(next.computerMode);
+    setModelKey(
+      next.modelProvider && next.modelId
+        ? modelOptionKey(next.modelProvider, next.modelId, next.modelCredentialId)
+        : "",
+    );
+    setThinkingLevel(next.thinkingLevel ?? "");
+  }
+
   async function save() {
-    if (!botId || !bot || pending || canRun.blocked) return;
+    if (!botId || !bot || pending || reloading || canRun.blocked) return;
     if (runtimeKind === "hermes" && runtimeConfigError) return;
     setPending(true);
     setError(null);
@@ -417,21 +436,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
         setError(err.message || t("Bot settings changed. Reload before saving."));
         try {
           const next = await rpc<BotSettingsRecord>("bots/get", { botId });
-          setBot(next);
-          setRuntimeKind(next.runtimeKind ?? "pi");
-          setRuntimeConfig(effectiveHermesRuntimeConfigV2(next.runtimeConfig));
-          setRuntimeExperimental(next.runtimeExperimental ?? false);
-          setName(next.name);
-          setTitle(next.title);
-          setDescription(editableBotDescription(next));
-          setColor(next.color);
-          setComputerMode(next.computerMode);
-          setModelKey(
-            next.modelProvider && next.modelId
-              ? modelOptionKey(next.modelProvider, next.modelId, next.modelCredentialId)
-              : "",
-          );
-          setThinkingLevel(next.thinkingLevel ?? "");
+          showBot(next);
         } catch {
           // Keep the conflict message; the owner can retry Save or leave.
         }
@@ -481,6 +486,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={name}
           maxLength={BOT_NAME_MAX_LENGTH}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Name this bot")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -498,6 +504,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={title}
           maxLength={BOT_TITLE_MAX_LENGTH}
           onChangeText={setTitle}
+          accessibilityLabel={t("Title")}
           placeholder={t("Describe what this bot does")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -515,6 +522,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={description}
           maxLength={BOT_DESCRIPTION_MAX_LENGTH}
           onChangeText={setDescription}
+          accessibilityLabel={t("Description")}
           placeholder={t("What this bot is for")}
           placeholderTextColor={tokens.mutedForeground}
           multiline
@@ -714,40 +722,32 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Reload")}
+            disabled={pending || reloading}
             onPress={() => {
-              setConflict(false);
-              setError(null);
               if (!botId) return;
+              setReloading(true);
               void rpc<BotSettingsRecord>("bots/get", { botId })
                 .then((next) => {
-                  setBot(next);
-                  setRuntimeKind(next.runtimeKind ?? "pi");
-                  setRuntimeConfig(effectiveHermesRuntimeConfigV2(next.runtimeConfig));
-                  setRuntimeExperimental(next.runtimeExperimental ?? false);
-                  setName(next.name);
-                  setTitle(next.title);
-                  setDescription(editableBotDescription(next));
-                  setColor(next.color);
-                  setComputerMode(next.computerMode);
-                  setModelKey(
-                    next.modelProvider && next.modelId
-                      ? modelOptionKey(next.modelProvider, next.modelId, next.modelCredentialId)
-                      : "",
-                  );
-                  setThinkingLevel(next.thinkingLevel ?? "");
+                  showBot(next);
+                  setConflict(false);
+                  setError(null);
                 })
-                .catch(() => undefined);
+                // The settings on screen are still the old ones, so the button stays.
+                .catch((err) => setError(errorMessage(err, t("Could not load bot"))))
+                .finally(() => setReloading(false));
             }}
-            style={{ marginTop: 8 }}
+            style={{ marginTop: 8, opacity: pending || reloading ? 0.4 : 1 }}
           >
             <Text style={{ color: tokens.foreground }}>{t("Reload")}</Text>
           </Pressable>
         ) : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void save()}
           disabled={
             !name.trim() ||
             pending ||
+            reloading ||
             !bot ||
             canRun.blocked ||
             (runtimeKind === "hermes" && Boolean(runtimeConfigError || hermesRefusal))
@@ -761,6 +761,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
             opacity:
               !name.trim() ||
               pending ||
+              reloading ||
               !bot ||
               canRun.blocked ||
               (runtimeKind === "hermes" && Boolean(runtimeConfigError))

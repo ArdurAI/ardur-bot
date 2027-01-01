@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { waitForModelOAuthCompletion } from "./model-oauth.js";
+import { saveModelOAuth, waitForModelOAuthCompletion } from "./model-oauth.js";
 
 describe("waitForModelOAuthCompletion", () => {
   it("stops polling when its signal is aborted", async () => {
@@ -55,5 +55,41 @@ describe("waitForModelOAuthCompletion", () => {
       waitForModelOAuthCompletion(complete, { attempts: 2, pollIntervalMs: 0 }),
     ).rejects.toThrow("timed out");
     expect(complete).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("saveModelOAuth", () => {
+  it("asks again after a lost answer and while the first request is worked on", async () => {
+    const finish = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(Object.assign(new Error("Not yet"), { code: "CONFLICT" }))
+      .mockResolvedValue("saved");
+    await expect(saveModelOAuth(finish, { pollIntervalMs: 0 })).resolves.toBe("saved");
+    expect(finish).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops at once when the server refuses", async () => {
+    const refused = Object.assign(new Error("Sign-in session not found."), { code: "NOT_FOUND" });
+    const finish = vi.fn().mockRejectedValue(refused);
+    await expect(saveModelOAuth(finish, { pollIntervalMs: 0 })).rejects.toBe(refused);
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
+  it("gives up after the attempt limit", async () => {
+    const lost = new TypeError("Failed to fetch");
+    const finish = vi.fn().mockRejectedValue(lost);
+    await expect(saveModelOAuth(finish, { attempts: 2, pollIntervalMs: 0 })).rejects.toBe(lost);
+    expect(finish).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask again after Cancel", async () => {
+    const controller = new AbortController();
+    const finish = vi.fn(async () => {
+      controller.abort();
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(saveModelOAuth(finish, { signal: controller.signal })).rejects.toBeDefined();
+    expect(finish).toHaveBeenCalledOnce();
   });
 });

@@ -867,7 +867,6 @@ export const RU_MESSAGES: Record<string, string> = {
     "Длительное нажатие, чтобы закрепить, переместить или отключить уведомления",
   "Enter your Ardur server address.": "Введите адрес вашего сервера Ardur.",
   "Show less": "Свернуть",
-  Members: "Участники",
   "Members ({min}–{max})": "Участники ({min}–{max})",
   "Message…": "Сообщение…",
   Message: "Сообщение",
@@ -1279,6 +1278,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Model or memory unavailable": "Модель или память недоступна",
   "Owner edited recently": "Владелец недавно изменил сводку",
   "Could not load data": "Не удалось загрузить данные",
+  "Could not search": "Не удалось выполнить поиск",
   "7 days": "7 дней",
   "This bot may only use local models. Change its model or the space policy.":
     "Этот бот может использовать только локальные модели. Измените его модель или политику пространства.",
@@ -1588,6 +1588,7 @@ export const RU_MESSAGES: Record<string, string> = {
     "Модель, размышления, подключения, инструменты и разрешения задаются Ardur.",
   "When context is full": "Когда контекст заполнен",
   "Trim older context": "Сокращать старый контекст",
+  "Stop reading aloud": "Остановить озвучивание",
   "Stop the run": "Остановить запуск",
   "API attempts": "Попытки API",
   "Child agents": "Вложенные агенты",
