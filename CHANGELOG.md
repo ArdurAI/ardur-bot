@@ -367,6 +367,8 @@ request numbers are in brackets.
   instead of "Stopped" or "No checks yet" (#676).
 - Settings > Storage in the desktop app keeps its list when clearing the caches fails, and has a "Try
   again" button when the sizes cannot be read (#677).
+- A loading error in Settings > System, Computers and Learning goes away once the page has loaded, and
+  the list of bot computers has a "Retry" button (#678).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
