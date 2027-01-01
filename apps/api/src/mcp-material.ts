@@ -63,6 +63,27 @@ export function managedMcpCredentials(
   return { credentialFlags, ...(declaredPlain.length ? { declaredPlain } : {}) };
 }
 
+const EVERYDAY_VALUE =
+  /^(?:.{0,3}|true|false|none|null|auto|default|enabled|disabled|info|warn|warning|error|debug|trace|production|development|test|local|localhost)$/iu;
+
+/** A plugin does not say which of its settings are private, so they all are. Only a value such as
+ * "7" or "true" is plain, because hiding it would tear apart every answer that contains it. One
+ * that looks like a credential by its name stays private. */
+export function pluginCredentialFlags(next: {
+  env: Record<string, string>;
+  headers: Record<string, string>;
+}): McpCredentialFlags {
+  const flags = mcpCredentialFlagsForEntries({}, next);
+  for (const kind of ["env", "headers"] as const)
+    for (const [name, value] of Object.entries(next[kind]))
+      if (
+        EVERYDAY_VALUE.test(value.trim()) &&
+        !looksLikeCredentialVariable(name.replaceAll("-", "_"), value)
+      )
+        flags[kind][name] = false;
+  return flags;
+}
+
 /** The owner's choice replaces the automatic one, also when they later change it back. */
 export function withOwnerCredentialFlags(
   material: McpSecretMaterial,

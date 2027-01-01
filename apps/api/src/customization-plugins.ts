@@ -8,11 +8,7 @@ import {
   skillDocumentContext,
 } from "@ardurbot/adapters";
 import type { Actor, PluginInstall, PluginSummary } from "@ardurbot/contracts";
-import {
-  McpRemoteEndpointSchema,
-  mcpCredentialFlagsForEntries,
-  PluginSummarySchema,
-} from "@ardurbot/contracts";
+import { McpRemoteEndpointSchema, PluginSummarySchema } from "@ardurbot/contracts";
 import type { BundleFile } from "@ardurbot/contracts/bundles/files";
 import { bundleDocument, writeBundleFiles } from "@ardurbot/contracts/bundles/files";
 import {
@@ -30,6 +26,7 @@ import { ORPCError } from "@orpc/server";
 import { encodedBundle, uploadedBundle } from "./customization-files.js";
 import { customizationCatalog } from "./customization-skills.js";
 import { fetchMarketplaceGit } from "./marketplace-git.js";
+import { pluginCredentialFlags } from "./mcp-material.js";
 import { createOwnerPreviews } from "./pending-previews.js";
 import { readableCheck } from "./readable-check.js";
 import type { RouterDeps } from "./router.js";
@@ -54,6 +51,9 @@ const operationContext = (actor: Actor) => ({
   traceId: "plugins",
   signal: AbortSignal.timeout(30_000),
 });
+function privateValues(values: Record<string, string>, flags: Record<string, boolean>) {
+  return Object.keys(values).flatMap((name) => (flags[name] ? [values[name]!] : []));
+}
 export function pluginSummary(plan: Plan): PluginSummary {
   return {
     name: plan.name,
@@ -476,13 +476,16 @@ export function createCustomizationPlugins(deps: RouterDeps) {
           const headers = Object.fromEntries(
             Object.entries(server.headers ?? {}).map(([key, value]) => [key, resolve(value)]),
           );
+          const credentialFlags = pluginCredentialFlags({ env, headers });
+          const hiddenEnv = privateValues(env, credentialFlags.env);
+          const hiddenHeaders = privateValues(headers, credentialFlags.headers);
           const secret = await deps.secrets.put(
             JSON.stringify({
               command,
               args,
               env,
               headers,
-              credentialFlags: mcpCredentialFlagsForEntries({}, { env, headers }),
+              credentialFlags,
               cwd: directory,
             }),
             operationContext(actor),
@@ -499,10 +502,8 @@ export function createCustomizationPlugins(deps: RouterDeps) {
                 description: preview.plan.description,
                 transport: endpoint ? (server.type === "sse" ? "sse" : "streamable_http") : "stdio",
                 endpoint,
-                command: command
-                  ? redactMcpText(command, [...Object.values(env), ...Object.values(headers)])
-                  : null,
-                args: redactMcpArguments(args, Object.values(env)),
+                command: command ? redactMcpText(command, [...hiddenEnv, ...hiddenHeaders]) : null,
+                args: redactMcpArguments(args, hiddenEnv),
                 env: Object.fromEntries(Object.keys(env).map((key) => [key, true])),
                 headers: Object.fromEntries(Object.keys(headers).map((key) => [key, true])),
                 secretId: secret.id,

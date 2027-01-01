@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildMcpUpdateMaterial, visibleMcpCredentialFlags } from "./mcp-material.js";
+import {
+  buildMcpUpdateMaterial,
+  pluginCredentialFlags,
+  visibleMcpCredentialFlags,
+} from "./mcp-material.js";
 
 it("shows legacy entries as secret until their owner changes the flag", () => {
   expect(
@@ -10,6 +14,19 @@ it("shows legacy entries as secret until their owner changes the flag", () => {
   ).toEqual({
     env: { LOG_LEVEL: true, PGPASSWORD: true },
     headers: { "X-Auth": true },
+  });
+});
+
+it("keeps the settings of a plugin private, except everyday values", () => {
+  const env = { MINUTES: "7", VERBOSE: "true", WORD: "tea", NOTE: "oolong-word" };
+  expect(
+    pluginCredentialFlags({
+      env: { ...env, DB_PIN: "123", API_KEY: "test" },
+      headers: { "X-Page": "1", "X-Session": "s1", "X-Auth": "abc" },
+    }),
+  ).toEqual({
+    env: { MINUTES: false, VERBOSE: false, WORD: false, NOTE: true, DB_PIN: true, API_KEY: true },
+    headers: { "X-Page": false, "X-Session": true, "X-Auth": true },
   });
 });
 
