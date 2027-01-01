@@ -993,9 +993,7 @@ export function Board({
           {undoInItem ? <div className="sticky bottom-0 mt-auto">{undoBar}</div> : null}
         </DialogContent>
       </Dialog>
-      {undo && !undoInItem ? (
-        <div className="fixed bottom-4 end-4 z-50">{undoBar}</div>
-      ) : null}
+      {undo && !undoInItem ? <div className="fixed bottom-4 end-4 z-50">{undoBar}</div> : null}
     </section>
   );
 }
