@@ -405,6 +405,18 @@ it("knows after a failed reading that an account may be missing", async () => {
   expect(node.textContent).not.toContain("The server is away");
 });
 
+it("names no active model while none is connected", async () => {
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path, input) =>
+    path === "me"
+      ? { needsModel: true, defaultProvider: "first", defaultModel: "no-connection" }
+      : answer(path, input),
+  );
+  await act(async () => root.render(createElement(Models)));
+  expect(node.textContent).toContain("Active modelNot connected");
+  expect(node.textContent).not.toContain("no-connection");
+});
+
 it.each([
   ["models", Models, "Could not load model settings", "Use this model"],
   ["voice", VoiceSettings, "Could not load voice settings", "second"],

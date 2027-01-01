@@ -31,7 +31,16 @@ vi.mock("./native", () => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   StyleSheet: { create: (styles: unknown) => styles },
-  Switch: () => null,
+  Switch: (props: {
+    accessibilityLabel?: string;
+    value: boolean;
+    onValueChange: (value: boolean) => void;
+  }) =>
+    createElement("button", {
+      type: "button",
+      "aria-label": props.accessibilityLabel,
+      onClick: () => props.onValueChange(!props.value),
+    }),
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children, accessibilityRole }: { children: ReactNode; accessibilityRole?: string }) =>
     createElement("span", { role: accessibilityRole }, children),
@@ -327,4 +336,34 @@ it("shows a requested learning check soon, in words and without internal ids", a
   expect(node.textContent).toContain("Completed");
   expect(node.textContent).toContain(new Date(done.startedAt).toLocaleString("en"));
   expect(node.textContent).not.toContain("internal-skill-id");
+});
+
+it("saves the consolidation choice while no model is connected", async () => {
+  rpc.mockImplementation(async (path: string) =>
+    path === "learning/curator" ? { reports: [] } : {},
+  );
+  const destination = {
+    runtimeKind: "pi" as const,
+    provider: null,
+    modelId: null,
+    effort: "medium",
+    credentialId: null,
+    revision: 0,
+  };
+  await act(async () =>
+    root.render(
+      createElement(LearningCurator, {
+        settings: SpaceLearningConfigSchema.parse({ destination }),
+        busy: false,
+        change: async (action: () => Promise<unknown>) => void (await action()),
+      }),
+    ),
+  );
+  await press("Curator");
+  const choice = node.querySelector<HTMLElement>('[aria-label="Propose consolidation"]');
+  await act(async () => choice!.click());
+  expect(rpc).toHaveBeenCalledWith(
+    "learning/configure",
+    expect.objectContaining({ enabled: false, consolidationEnabled: true, reviewerPin: null }),
+  );
 });

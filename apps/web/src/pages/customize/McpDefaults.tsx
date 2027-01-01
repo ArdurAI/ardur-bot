@@ -57,6 +57,8 @@ export function McpDefaults({
         return (
           <SettingsRow key={preset.id} label={preset.name} description={preset.endpoint}>
             <Button
+              nativeButton={false}
+              role="link"
               variant="outline"
               size="sm"
               render={<a href={preset.docsUrl} target="_blank" rel="noreferrer" />}

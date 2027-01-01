@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
-const learning = vi.hoisted(() => ({ curator: vi.fn(), curate: vi.fn() }));
+const learning = vi.hoisted(() => ({ curator: vi.fn(), curate: vi.fn(), configure: vi.fn() }));
 vi.mock("../lib/rpc", () => ({ rpc: { learning } }));
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray) => parts.join("");
@@ -16,10 +16,54 @@ vi.mock("@ardurbot/ui-web", () => ({
   Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
     <button {...props} />
   ),
-  Switch: () => null,
+  Switch: ({
+    checked,
+    onCheckedChange,
+    ...props
+  }: {
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+  }) => <button type="button" {...props} onClick={() => onCheckedChange(!checked)} />,
 }));
 
 import { LearningCurator } from "./LearningCurator";
+
+// What the server sends while no model is connected.
+const noModel = {
+  runtimeKind: "pi" as const,
+  provider: null,
+  modelId: null,
+  effort: "medium",
+  credentialId: null,
+  revision: 0,
+};
+
+it("saves the consolidation choice while no model is connected", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  learning.curator.mockResolvedValue({ reports: [], skills: [] });
+  learning.configure.mockResolvedValue({ ok: true });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <LearningCurator
+          settings={SpaceLearningConfigSchema.parse({ destination: noModel })}
+          busy={false}
+          change={async (action) => void (await action())}
+        />,
+      ),
+    );
+    const choice = container.querySelector<HTMLElement>('[aria-label="Propose consolidation"]');
+    await act(async () => choice?.click());
+    expect(learning.configure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ enabled: false, consolidationEnabled: true, reviewerPin: null }),
+    );
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
 
 it("shows the result of a requested check soon and without internal ids", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

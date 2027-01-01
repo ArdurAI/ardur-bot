@@ -3488,19 +3488,6 @@ export function ShellPage({
             : "md:w-[316px]"
         }`}
       >
-        {bots.length >= 2 ? (
-          <Button
-            variant="ghost"
-            className="m-2"
-            aria-pressed={team}
-            onClick={() => {
-              navigate("/app/team");
-              setMobileSidebarOpen(false);
-            }}
-          >
-            <Trans>Team</Trans>
-          </Button>
-        ) : null}
         <div className="app-drag flex items-center justify-between px-[18px] pb-3 pt-4">
           <WindowChrome />
           <div className="relative flex items-center gap-2.5">
@@ -3613,6 +3600,20 @@ export function ShellPage({
             aria-keyshortcuts={shortcutAria("find")}
           />
         </InputGroup>
+        {/* It comes with the bots, so nothing that can already be pressed may stand below it. */}
+        {bots.length >= 2 ? (
+          <Button
+            variant="ghost"
+            className="mx-2.5 mb-2"
+            aria-pressed={team}
+            onClick={() => {
+              navigate("/app/team");
+              setMobileSidebarOpen(false);
+            }}
+          >
+            <Trans>Team</Trans>
+          </Button>
+        ) : null}
         {chatListError ? (
           <div
             role="alert"

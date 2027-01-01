@@ -17,6 +17,9 @@ if [[ "${ARDURBOT_BACKUP_SKIP_HOMES:-0}" == "1" ]] || [[ ! -e "$ROOT/data" && ! 
   tar -czf "$OUT/homes.tgz" --files-from /dev/null
 else
   [[ -d "$ROOT/data" ]] || { echo "data is not a directory" >&2; exit 1; }
-  tar -czf "$OUT/homes.tgz" -C "$ROOT" data
+  # The files belong to the user of the app's containers, and some are only for that user. So a
+  # container reads them, whoever runs this script.
+  "${compose[@]}" run --rm -T --no-deps data-init tar -czf - -C / data > "$OUT/homes.tgz.part"
+  mv "$OUT/homes.tgz.part" "$OUT/homes.tgz"
 fi
 echo "Backup written to $OUT"

@@ -54,6 +54,7 @@ function fixture() {
     docker,
     `#!/usr/bin/env -S node --
 const fs = require("node:fs");
+const { spawnSync } = require("node:child_process");
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.COMMAND_LOG, JSON.stringify(args) + "\\n");
 if (args[0] === "inspect") {
@@ -73,6 +74,11 @@ if (args[0] === "inspect") {
 } else if (args.includes("pg_restore")) {
   fs.readFileSync(0);
   if (process.env.FAIL_VERIFY === "1") process.exit(1);
+} else if (args.includes("data-init")) {
+  // The container has data/ of the checkout at /data.
+  const command = args.slice(args.indexOf("data-init") + 1);
+  const rest = command.slice(1).map((arg) => (arg === "/" ? process.env.CHECKOUT : arg));
+  process.exit(spawnSync(command[0], rest, { stdio: "inherit" }).status ?? 91);
 } else if (args.includes("ps")) {
   console.log("example-api-container");
 } else if (!args.includes("up") && !args.at(-1).startsWith("pg_isready ")) {
@@ -116,6 +122,7 @@ for (const file of process.argv.slice(2)) {
     COMMAND_LOG: path.join(root, "commands.jsonl"),
     SQL_INPUT: path.join(root, "input.sql"),
     FAKE_APPDATA: path.join(root, "appdata"),
+    CHECKOUT: checkout,
   };
   return {
     root,
@@ -158,6 +165,9 @@ describe("development backup failures", () => {
     expect(contents(path.join(output, "homes.tgz"))).toContain("data/home.txt");
     expect(f.commands()[0].includes("--env-file")).toBe(hasEnv);
     if (hasEnv) expect(f.commands()[0]).toContain(path.join(f.checkout, ".env"));
+    // The files belong to the containers' user, so only a container can read all of them.
+    const packing = ["run", "--rm", "-T", "--no-deps", "data-init", "tar", "-czf", "-"];
+    expect(f.commands()[1]?.slice(-11)).toEqual([...packing, "-C", "/", "data"]);
     // An installation can choose other names than "ardurbot".
     expect(f.commands()[0]?.at(-1)).toBe('pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"');
     for (const file of [output, path.join(output, "ardurbot.sql"), path.join(output, "homes.tgz")])

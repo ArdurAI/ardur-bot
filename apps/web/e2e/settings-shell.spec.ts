@@ -151,6 +151,10 @@ test("settings shell is two-pane and deep-links Models Memory Voice Usage", asyn
     "https://ardur.ai/docs/features/memory-documents/",
   );
   await expect(memoryDocs).toHaveAttribute("target", "_blank");
+  // This account has no model of its own yet, so there is none to name.
+  await expect(
+    settings.getByText("Choose a model in Models to enable memory suggestions.", { exact: true }),
+  ).toBeVisible();
   await captureScreenshot(page, testInfo, "settings-shell-memory");
   await settings
     .getByRole("group", { name: "Memory storage", exact: true })

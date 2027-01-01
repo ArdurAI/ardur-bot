@@ -239,6 +239,15 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t("Deployment default"),
+          provider:
+            currentEntry?.providerName ?? me.defaultProvider ?? t("Configured by deployment"),
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -542,14 +551,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.activeCard}>
           <Text style={styles.eyebrow}>{t("Active model")}</Text>
-          <Text style={styles.activeModel}>
-            {me ? (currentEntry?.label ?? me.defaultModel ?? t("Deployment default")) : "—"}
-          </Text>
-          {me ? (
-            <Text style={styles.secondary}>
-              {currentEntry?.providerName ?? me.defaultProvider ?? t("Configured by deployment")}
-            </Text>
-          ) : null}
+          <Text style={styles.activeModel}>{active?.model ?? (me ? t("Not connected") : "—")}</Text>
+          {active ? <Text style={styles.secondary}>{active.provider}</Text> : null}
         </View>
 
         <NativeRuntimeSettings />

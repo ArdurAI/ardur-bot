@@ -155,8 +155,9 @@ function LearningInbox({ botId }: { botId?: string }) {
         ) : null}
         {!settings?.enabled && settings?.canConfigure ? (
           <Text style={styles.secondary}>
-            {settings.destination?.provider} · {settings.destination?.modelId} ·{" "}
-            {settings.destination?.effort}
+            {settings.destination?.modelId
+              ? `${settings.destination.provider} · ${settings.destination.modelId} · ${settings.destination.effort}`
+              : t("Connect a model")}
           </Text>
         ) : null}
         {settings?.canConfigure ? (
