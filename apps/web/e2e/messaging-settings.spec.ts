@@ -236,3 +236,32 @@ test("team conversation settings open from messaging overlay", async ({ page }, 
   await expect(conversationSettings.getByText("GitHub")).toBeVisible();
   await captureScreenshot(page, testInfo, "messaging-team-conversation-settings");
 });
+
+test("messaging settings offer Retry when they cannot be loaded", async ({ page }, testInfo) => {
+  const answer = (json: unknown) => ({
+    contentType: "application/json",
+    body: JSON.stringify({ json }),
+  });
+  const status = { enabled: true, providers: ["slack"], openSignup: false, identities: [] };
+  await page.route("**/rpc/messaging/status", (route) => route.fulfill(answer(status)));
+  await page.route("**/rpc/messaging/connections/list", (route) => route.fulfill(answer([])));
+  let online = false;
+  await page.route("**/rpc/messaging/channels/list", (route) =>
+    online ? route.fulfill(answer([])) : route.abort("connectionreset"),
+  );
+  const stamp = Date.now();
+  await signup(page, `messaging-retry-${stamp}@example.test`, "password12", `Retry ${stamp}`);
+  await completeOnboarding(page);
+  await page.locator("header.app-drag").getByRole("button", { name: "Settings" }).click();
+  await page.getByTestId("user-settings").getByTestId("settings-nav-account").click();
+  await page.getByRole("button", { name: "Manage messaging settings" }).click();
+
+  const messagingSettings = page.getByTestId("messaging-settings");
+  await expect(messagingSettings.getByRole("alert")).toHaveText("Couldn't load messaging settings");
+  await expect(messagingSettings.getByText("No group chats yet.")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "messaging-settings-not-loaded");
+  online = true;
+  await messagingSettings.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(messagingSettings.getByText("No group chats yet.")).toBeVisible();
+  await expect(messagingSettings.getByRole("alert")).toHaveCount(0);
+});
