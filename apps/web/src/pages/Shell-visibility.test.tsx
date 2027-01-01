@@ -1195,6 +1195,7 @@ it.each([
   ["first", true],
   ["late", true],
   ["late and failed", true],
+  ["late and outdated", false],
   ["removal", false],
 ])("opens the setup on a first read only: %s", async (when, opens) => {
   const bots = state.bots;
@@ -1211,7 +1212,8 @@ it.each([
     state.bots = [];
     state.threads = {};
     state.bootstrapGate = new Promise((resolve, reject) => {
-      answer = when === "late" ? resolve : () => reject(new TypeError("Failed to fetch"));
+      const failed = when === "late and failed";
+      answer = failed ? () => reject(new TypeError("Failed to fetch")) : resolve;
     });
   }
   if (first) {
@@ -1232,10 +1234,13 @@ it.each([
     );
     if (late) {
       await until(() => count("bootstrap") > 0);
+      // Another tab can have made a group after the first answer was put together.
+      if (when === "late and outdated") addGroupConversation();
       // The window gets the focus while the page loads, and that list arrives first.
       window.dispatchEvent(new Event("focus"));
       await until(() => count("spaces.list") > 0);
       await tick();
+      state.groups = [];
       answer();
     } else if (!first) {
       await until(() => host.querySelector('[data-roster-bot-id="bot-2"]') !== null);

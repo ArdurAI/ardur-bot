@@ -1354,8 +1354,10 @@ export function ShellPage({
         botsRefreshApplied.current = request;
         // Deleting the last bot on the start page must not open the setup, which makes a new one.
         const opensSetup = chatListRead.current ? !teamView.current : startsSetup.current;
+        const hasContent = navigation.spaces.some((space) => space.hasContent);
         // An empty list without the archived ones does not decide yet.
-        if (includeArchived || list.length + groupList.length > 0) chatListRead.current = true;
+        if (includeArchived || hasContent || list.length + groupList.length > 0)
+          chatListRead.current = true;
         if (
           opensSetup &&
           includeArchived &&
@@ -1363,7 +1365,7 @@ export function ShellPage({
           archived?.length === 0 &&
           groupList.length === 0 &&
           archivedGroupList?.length === 0 &&
-          !navigation.spaces.some((space) => space.hasContent)
+          !hasContent
         ) {
           // Only the very first bot everywhere needs onboarding. An empty
           // current space with content elsewhere stays in the app so the
@@ -1611,6 +1613,7 @@ export function ShellPage({
           setSpaces(bootstrap.spaces);
           setInitialBotsLoaded(true);
         }
+        const firstRead = !chatListRead.current;
         chatListRead.current = true;
         // Bootstrap may finish after navigation or a newer snapshot/SSE update.
         // Seed only the selected DM, and use the same cursor guard as refreshes.
@@ -1636,10 +1639,11 @@ export function ShellPage({
           markOnce("rk:renderer:bots-response");
           markOnce("rk:renderer:thread-response");
         }
-        // A plain refresh that came first knows no archived bots, so this answer decides.
+        // A newer list may have come first. If it was empty, it knew no archived bots, so this
+        // answer decides. If it had something, this answer is too old to open the setup.
         if (
           startsSetup.current &&
-          (applyBotLists || botsRef.current.length === 0) &&
+          firstRead &&
           bootstrap.bots.length === 0 &&
           bootstrap.archivedBots.length === 0 &&
           groupList.length === 0 &&
