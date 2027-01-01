@@ -373,6 +373,8 @@ request numbers are in brackets.
   after saving it (#679).
 - Phone app: "What I learned" forgets a loading error after the next read that works, and
   "Capabilities" no longer says "Could not save" when it could not load; it has a "Retry" button (#680).
+- "This computer", the Git sync status and the list of devices forget a failed check once the next one
+  works (#681).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
