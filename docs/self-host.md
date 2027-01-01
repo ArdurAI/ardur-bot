@@ -833,6 +833,9 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   up -d --wait --pull never api worker web
 ```
 
+These commands and the **Update** button for official releases keep your Compose file. When the release
+notes ask for the new one, get it with `git fetch --tags && git checkout <new tag>` first.
+
 A deployment on the default `local` tag has no registry to pull from, so it upgrades by rebuilding
 the checkout instead:
 

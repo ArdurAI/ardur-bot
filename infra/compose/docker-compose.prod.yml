@@ -40,7 +40,11 @@ services:
     command:
       - bash
       - -lc
-      - cd apps/api && node --import tsx ../../packages/db/src/migrate-server.ts && exec node --import tsx src/index.ts
+      # An image from before this script starts the way it did then, for going back to it.
+      - >-
+        if [ -f infra/compose/start-api.sh ]; then exec bash infra/compose/start-api.sh; fi;
+        pnpm --filter @ardurbot/db exec prisma migrate deploy && cd apps/api &&
+        exec node --import tsx src/index.ts
     init: true
     security_opt:
       - no-new-privileges:true

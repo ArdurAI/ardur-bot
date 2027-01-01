@@ -119,10 +119,11 @@ export async function applySqlMigrations(input: {
   client: MigrationSqlClient;
   migrationsDir: string;
   /**
-   * Start although the database has migrations this build does not ship, or ships with other
-   * text, as `prisma migrate deploy` does. A server needs it to go back after a failed update.
+   * Gets the names of migrations this build does not ship, or ships with other text, and lets it
+   * start with them, as `prisma migrate deploy` does. Without it they are refused. A server needs
+   * it to go back after a failed update.
    */
-  allowUnknownHistory?: boolean;
+  onUnknownHistory?: (names: string[]) => void;
   /** Checked before each migration and right before its SQL is sent. */
   signal?: AbortSignal;
 }): Promise<{ applied: string[] }> {
@@ -133,7 +134,8 @@ export async function applySqlMigrations(input: {
     const migrations = await listSqlMigrations(input.migrationsDir);
     const recorded = await readRecorded(input.client);
     await settleInterrupted(input.client, migrations, recorded);
-    assertHistory(migrations, recorded, input.allowUnknownHistory);
+    const unknown = assertHistory(migrations, recorded, input.onUnknownHistory !== undefined);
+    if (unknown.length > 0) input.onUnknownHistory?.(unknown);
     const applied: string[] = [];
     for (const migration of migrations) {
       if (finishedRow(recorded, migration.name)) continue;
@@ -197,7 +199,7 @@ export async function ensureApplicationDatabase(input: {
 export async function applySqlMigrationsToDatabase(input: {
   connectionString: string;
   migrationsDir: string;
-  allowUnknownHistory?: boolean;
+  onUnknownHistory?: (names: string[]) => void;
   signal?: AbortSignal;
 }): Promise<{ applied: string[] }> {
   return withClient(input.connectionString, input.signal, (client) =>
@@ -206,7 +208,7 @@ export async function applySqlMigrationsToDatabase(input: {
         query: (text, values) => client.query(text, values as unknown[]),
       },
       migrationsDir: input.migrationsDir,
-      allowUnknownHistory: input.allowUnknownHistory,
+      onUnknownHistory: input.onUnknownHistory,
       signal: input.signal,
     }),
   );
@@ -345,13 +347,17 @@ function assertHistory(
   migrations: SqlMigration[],
   recorded: RecordedMigration[],
   allowUnknown = false,
-): void {
+): string[] {
+  const unknown: string[] = [];
   const files = new Map(migrations.map((migration) => [migration.name, migration]));
   for (const row of recorded) {
     if (row.rolledBackAt != null) continue;
     const file = files.get(row.migrationName);
     if (!file) {
-      if (allowUnknown) continue;
+      if (allowUnknown) {
+        unknown.push(row.migrationName);
+        continue;
+      }
       throw new MigrationHistoryError(
         `The migration "${row.migrationName}" is applied in the database but missing from the migrations directory.`,
         "newer",
@@ -363,13 +369,18 @@ function assertHistory(
         "unfinished",
       );
     }
-    if (row.checksum !== file.checksum && !allowUnknown) {
+    if (row.checksum !== file.checksum) {
+      if (allowUnknown) {
+        unknown.push(row.migrationName);
+        continue;
+      }
       throw new MigrationHistoryError(
         `The migration "${row.migrationName}" was modified after it was applied.`,
         "modified",
       );
     }
   }
+  return unknown;
 }
 
 function finishedRow(recorded: RecordedMigration[], name: string): boolean {

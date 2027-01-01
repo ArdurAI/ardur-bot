@@ -162,6 +162,15 @@ describe("sql migration runner", () => {
     expect(client.rows).toHaveLength(expected.length);
   });
 
+  it("gets no migration that ends the transaction around it, apart from two old ones", async () => {
+    const ends = /^\s*(BEGIN|COMMIT|ROLLBACK|START TRANSACTION)( TRANSACTION| WORK)?\s*;/im;
+    const migrations = await listSqlMigrations(migrationsDir);
+    expect(migrations.filter(({ sql }) => ends.test(sql)).map(({ name }) => name)).toEqual([
+      "20260830150000_organization_spaces",
+      "20260830200000_space_scope_names_and_user_credentials",
+    ]);
+  });
+
   it("refuses a database whose recorded checksum does not match the file", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "migrate-sql-"));
     directories.push(root);
@@ -389,8 +398,11 @@ describe("sql migration runner", () => {
       "20260102000000_two": "SELECT 2;\n",
     });
     const client = new MemoryMigrations();
-    const start = () =>
-      applySqlMigrations({ client, migrationsDir: migrations, allowUnknownHistory: true });
+    let unknown: string[] = [];
+    const onUnknownHistory = (names: string[]) => {
+      unknown = names;
+    };
+    const start = () => applySqlMigrations({ client, migrationsDir: migrations, onUnknownHistory });
     const record = (migrationName: string, finishedAt: string | null) =>
       client.rows.push({
         id: migrationName,
@@ -406,6 +418,11 @@ describe("sql migration runner", () => {
     record("20990102000000_newer_and_cut_off", null);
     await expect(start()).resolves.toEqual({ applied: ["20260102000000_two"] });
     await expect(start()).resolves.toEqual({ applied: [] });
+    expect(unknown).toEqual([
+      "20260101000000_one",
+      "20990101000000_newer",
+      "20990102000000_newer_and_cut_off",
+    ]);
 
     client.rows[0]!.finishedAt = null;
     await expect(start()).rejects.toMatchObject({ reason: "unfinished" });

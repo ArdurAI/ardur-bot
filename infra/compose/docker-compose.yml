@@ -69,7 +69,7 @@ services:
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile
-    command: ["bash", "-lc", "cd apps/api && node --import tsx ../../packages/db/src/migrate-server.ts && exec node --import tsx src/index.ts"]
+    command: ["bash", "infra/compose/start-api.sh"]
     env_file:
       - ../../.env
     environment:

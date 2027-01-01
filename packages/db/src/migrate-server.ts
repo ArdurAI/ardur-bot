@@ -11,6 +11,7 @@ if (!connectionString) throw new Error("DATABASE_URL is not set.");
 const { applied } = await applySqlMigrationsToDatabase({
   connectionString,
   migrationsDir: fileURLToPath(new URL("../prisma/migrations/", import.meta.url)),
-  allowUnknownHistory: true,
+  onUnknownHistory: (names) =>
+    process.stdout.write(`Not the migrations of this version: ${names.join(", ")}\n`),
 });
 process.stdout.write(`Database migrations applied: ${applied.length}\n`);

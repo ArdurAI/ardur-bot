@@ -70,8 +70,7 @@ services:
     image: ${TOPOLOGY_APP_IMAGE:-ardurbot/app:topology}
     command:
       - bash
-      - -lc
-      - cd apps/api && node --import tsx ../../packages/db/src/migrate-server.ts && exec node --import tsx src/index.ts
+      - infra/compose/start-api.sh
     environment: &app-environment
       NODE_ENV: production
       DATABASE_URL: postgres://ardurbot:topology-only-password@postgres:5432/ardurbot
