@@ -100,7 +100,7 @@ describe("current-turn thread files", () => {
     expect(writeFile).toHaveBeenCalledWith(
       computer,
       {
-        path: "bots/bot-1/attachments/artifact-1.pdf",
+        path: "bots/bot-1/attachments/quarterly-report-artifact-1.pdf",
         content: new Uint8Array([1, 2, 3, 4]),
       },
       context,
@@ -114,10 +114,36 @@ describe("current-turn thread files", () => {
         name: "../quarterly report.pdf",
         mimeType: "application/pdf",
         size: 4,
-        path: "attachments/artifact-1.pdf",
+        path: "attachments/quarterly-report-artifact-1.pdf",
       },
     ]);
-    expect(currentTurnFilesInstruction(files)).toContain('"attachments/artifact-1.pdf"');
+    expect(currentTurnFilesInstruction(files)).toContain(
+      '"attachments/quarterly-report-artifact-1.pdf"',
+    );
+  });
+
+  it.each([
+    ["../../.ssh/config", "config-id.txt"],
+    ["отчёт за май.txt", "отчёт-за-май-id.txt"],
+    ["a  $(b) 'c'.txt", "a-b-c-id.txt"],
+    ["...txt", "id.txt"],
+    [`${"long ".repeat(30)}.txt`, `${"long-".repeat(8)}id.txt`],
+  ])("keeps %s readable and safe as a file name", async (name, saved) => {
+    const row = { id: "id", name, mimeType: "text/plain", size: 1, storageKey: "stored" };
+    const [file] = await materializeCurrentTurnFiles(
+      {
+        prisma: { artifact: { findMany: async () => [row] } } as unknown as PrismaClient,
+        artifacts: { get: async () => new Uint8Array([1]) } as unknown as ArtifactStore,
+        sandbox: { writeFile: async () => undefined } as unknown as SandboxProvider,
+      },
+      [{ kind: "file", artifactId: "id", name, mimeType: "text/plain", size: 1 }],
+      {
+        context: { botId: "bot-1" } as AdapterContext & { botId: string },
+        computer: {} as ComputerRef,
+        computerMode: "team",
+      },
+    );
+    expect(file?.path).toBe(`attachments/${saved}`);
   });
 
   it("also materializes image attachments, not just files", async () => {
@@ -173,11 +199,11 @@ describe("current-turn thread files", () => {
     expect(get).toHaveBeenCalledWith("stored-image-1", expect.objectContaining({ botId: "bot-1" }));
     expect(writeFile).toHaveBeenCalledWith(
       expect.objectContaining({ id: "computer-1" }),
-      { path: "bots/bot-1/attachments/image-1.png", content: new Uint8Array([1, 2, 3, 4]) },
+      { path: "bots/bot-1/attachments/photo-image-1.png", content: new Uint8Array([1, 2, 3, 4]) },
       expect.objectContaining({ botId: "bot-1" }),
     );
     expect(files).toEqual([
-      { name: "photo.png", mimeType: "image/png", size: 4, path: "attachments/image-1.png" },
+      { name: "photo.png", mimeType: "image/png", size: 4, path: "attachments/photo-image-1.png" },
     ]);
   });
 });

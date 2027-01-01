@@ -24,6 +24,20 @@ export type MaterializedThreadFile = {
   path: string;
 };
 
+/**
+ * The file's own name comes first: the history of a chat only keeps the name, so a later turn
+ * finds the file by it. The id keeps two files with the same name apart.
+ */
+function attachedFileName(file: { id: string; name: string; mimeType: string }): string {
+  const readable = [...path.parse(file.name).name.normalize("NFC")]
+    .slice(0, 40)
+    .join("")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  const extension = attachmentExtensionForMimeType(file.mimeType);
+  return `${readable ? `${readable}-` : ""}${file.id}${extension}`;
+}
+
 export async function attachWorkspaceFileToThread(
   deps: {
     prisma: PrismaClient;
@@ -132,7 +146,7 @@ export async function materializeCurrentTurnFiles(
     if (bytes.byteLength > ATTACHMENT_MAX_BYTES) {
       throw new Error(`Attached file exceeds the 10 MiB limit: ${row.name}`);
     }
-    const relativePath = `attachments/${row.id}${attachmentExtensionForMimeType(row.mimeType)}`;
+    const relativePath = `attachments/${attachedFileName(row)}`;
     input.markWorkspaceDirty?.();
     await deps.sandbox.writeFile(
       input.computer,
