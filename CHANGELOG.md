@@ -260,6 +260,8 @@ request numbers are in brackets.
 - The Dashboard says "Connected" for a tool server only after the server has answered (#573).
 - In the installed desktop app, folders you added also work when you attach one to a message,
   start a board or import settings (#574).
+- The button that finishes a board item is called "Mark done", where it was called "Close" like the
+  one that only leaves the item. "Undo" takes it back (#782).
 - The side panel of a board item starts at the top, and long titles wrap. Linked items show their
   titles, and items inside an epic are no longer listed as blocking it (#576).
 - On the Board, "Export" reacts to every click and names the file after the board, and text on a

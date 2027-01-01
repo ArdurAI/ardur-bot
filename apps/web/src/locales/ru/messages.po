@@ -5975,6 +5975,7 @@ msgid "Mark board update handled"
 msgstr "Отметить обновление доски обработанным"
 
 #: src/lib/goal-plan-phone-copy.ts
+#: src/pages/board/Board.tsx
 msgid "Mark done"
 msgstr "Отметить готовым"
 

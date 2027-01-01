@@ -301,11 +301,17 @@ export function Board({
       return next;
     });
   };
+  /** Undo puts the status back that the item had before the change. */
+  const offerUndo = (before: WorkItem) => {
+    const status = BoardPatchSchema.shape.status.safeParse(before.status);
+    if (!status.success) return;
+    const patch = { status: status.data, deferUntil: before.deferUntil };
+    setUndo({ workspaceId, id: before.id, patch });
+  };
   const move = async (id: string, status: NonNullable<BoardPatch["status"]>) => {
     if (mutation.current) return;
     const item = catalog.find((row) => row.id === id);
     if (!item) return;
-    const oldStatus = BoardPatchSchema.shape.status.safeParse(item.status);
     const ticket = epoch.current;
     mutation.current = true;
     setBusy(true);
@@ -318,12 +324,7 @@ export function Board({
     });
     try {
       await rpc.board.update({ workspaceId, id, patch: { status, deferUntil: null } });
-      if (oldStatus.success)
-        setUndo({
-          workspaceId,
-          id,
-          patch: { status: oldStatus.data, deferUntil: item.deferUntil },
-        });
+      offerUndo(item);
       await reload();
     } catch {
       // A failure that lands after the selection changed belongs to the old view.
@@ -832,10 +833,11 @@ export function Board({
                         ids: [selected.id],
                         reason: "Completed",
                       });
+                      offerUndo(selected);
                     })
                   }
                 >
-                  <Trans>Close</Trans>
+                  <Trans>Mark done</Trans>
                 </Button>
               </div>
               {chosenBot ? (
