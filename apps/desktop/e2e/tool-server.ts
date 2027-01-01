@@ -58,6 +58,7 @@ export async function useToolServer(
   await expect(settings.getByText("Waiting for sign-in in the other window.")).toBeVisible();
   await inBrowser(running, "deny");
   await expect(settings.getByRole("alert")).toHaveText("Sign-in was declined.");
+  await expect(settings.getByText("sign-in expired", { exact: true })).toHaveCount(0);
   await shot("declined");
 
   await signIn.click();
