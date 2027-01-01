@@ -9,7 +9,9 @@ export default defineConfig({
   reporter: "list",
   outputDir: "../test-results/server",
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: process.env.SERVER_URL ?? "http://127.0.0.1:5173",
+    // The public server makes its own certificate for a name that is not on the internet.
+    ignoreHTTPSErrors: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
