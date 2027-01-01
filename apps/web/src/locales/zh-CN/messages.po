@@ -5721,6 +5721,10 @@ msgstr "关联聊天应用"
 msgid "Linked items"
 msgstr ""
 
+#: src/pages/GoalForm.tsx
+msgid "List at most {GOAL_MAX_CONDITIONS} conditions."
+msgstr "最多列出 {GOAL_MAX_CONDITIONS} 个条件。"
+
 #: src/pages/ModelDestinations.tsx
 msgid "Listed hosts"
 msgstr ""
