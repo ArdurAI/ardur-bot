@@ -249,6 +249,7 @@ import {
   parseCatalogApprovalTarget,
   replaceCompletedExternalEffectResult,
   resolveDuplicateEffectGate,
+  settleInterruptedCommands,
   settleUncertainEffect,
   uncertainEffectResult,
 } from "./approval-effect.js";
@@ -2049,6 +2050,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
       });
       if (started.count !== 1) return;
       current.queueWaitMs ??= Math.max(0, Date.now() - run.createdAt.getTime());
+      if (run.leaseFence > 0)
+        await settleInterruptedCommands(deps.prisma, runId).catch((error) => {
+          // A repeated request still gets the same answer from its own row.
+          getLogger().warn("restart.commands.settle.failed", {
+            runId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
       // A busy computer or a failed setup puts this run back in the queue before its turn starts.
       // Only the interrupted status says that the saved turn is still to be continued, so keep that
       // with the turn itself. Without it the next claim starts over and repeats finished commands.

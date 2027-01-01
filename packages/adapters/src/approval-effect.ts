@@ -437,6 +437,24 @@ export async function settleUncertainEffect(
   return gate.action === "return" ? gate.result : result;
 }
 
+/** The attempt that ran these commands is gone, so nothing else will record how they ended. */
+export async function settleInterruptedCommands(
+  store: {
+    externalEffect: {
+      updateMany: (args: {
+        where: { runId: string; kind: string; status: string };
+        data: { status: string; result: UncertainEffectResult };
+      }) => Promise<{ count: number }>;
+    };
+  },
+  runId: string,
+): Promise<void> {
+  await store.externalEffect.updateMany({
+    where: { runId, kind: "shell", status: "executing" },
+    data: { status: "uncertain", result: uncertainEffectResult("shell") },
+  });
+}
+
 export async function claimApprovedEffect(
   store: ExternalEffectStore,
   effectId: string,

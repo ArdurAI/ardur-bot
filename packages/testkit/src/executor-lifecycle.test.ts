@@ -265,6 +265,42 @@ describeIntegration("run executor lifecycle", () => {
     ).toBe(1);
   });
 
+  it("marks an interrupted command as unknown when the bot does not ask for it again", async () => {
+    const seeded = await seedRun("interrupted-command", "Say hello", {
+      status: "running",
+      leaseOwner: "killed-worker",
+      leaseFence: 1,
+      leaseExpiresAt: new Date(Date.now() - 1_000),
+      startedAt: new Date(Date.now() - 60_000),
+    });
+    const interrupted = async (kind: string) => {
+      const { id } = await handles.prisma.externalEffect.create({
+        data: {
+          spaceId: seeded.me.spaceId,
+          runId: seeded.run.id,
+          kind,
+          idempotencyKey: `${seeded.run.id}:${kind}:interrupted`,
+          status: "executing",
+          request: {},
+        },
+      });
+      return () => handles.prisma.externalEffect.findUniqueOrThrow({ where: { id } });
+    };
+    const command = await interrupted("shell");
+    const secret = await interrupted("request_secret");
+
+    await handles.executor.continueRun(seeded.run.id, "retry-worker");
+
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: seeded.run.id } }),
+    ).resolves.toMatchObject({ status: "completed", leaseFence: 2 });
+    expect(await command()).toMatchObject({
+      status: "uncertain",
+      result: expect.objectContaining({ uncertain: true }),
+    });
+    expect((await secret()).status).toBe("executing");
+  });
+
   it("recreates the approval pause when an intended effect was interrupted before the card", async () => {
     const prompt = "write this to the destination crm as a note";
     const seeded = await seedRun("interrupted-before-approval", prompt);

@@ -379,6 +379,8 @@ request numbers are in brackets.
   the model for it again after the restart (#647).
 - When the server crashes while a bot runs a command, the command does not run a second time by itself.
   The bot is told that the outcome is unknown and has to check first (#777).
+- A bot can hand in its goal after a server crash interrupted one of its commands. Before, the unfinished
+  command held the goal back when the bot did not ask for it again (#778).
 - Only the first person who registers becomes the owner of a server. When the owner deleted their account, the next
   person who registered used to become the owner. Now that happens only when nobody else has an account. The guide
   says how to change the owner (#648).
