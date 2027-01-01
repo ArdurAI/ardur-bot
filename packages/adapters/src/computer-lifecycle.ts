@@ -9,6 +9,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import type { ComputerUpdate, RuntimeComputerLocation } from "@ardurbot/contracts";
 import {
+  COMPUTER_KINDS,
   ComputerWorkspaceSaveError,
   computerRunsOnHost,
   HostMoveUnavailableError,
@@ -312,7 +313,7 @@ export async function provisionComputer(
   // and compare the observed reference so a delayed caller cannot replace a winner.
   // An abandoned "booting" row is claimed only when no other live execution lease remains,
   // and only when we observed "booting" (never as an OR arm on a running/stopped claim).
-  const previousRef = { providerRef: existing.providerRef, kind: existing.kind };
+  let previousRef = { providerRef: existing.providerRef, kind: existing.kind };
   const bootLease = context.screenLeaseId ? parseScreenLeaseId(context.screenLeaseId) : null;
   // Reclaim "booting" only when we observed it. Always ORing a booting arm lets a second
   // caller match after the first claimed running/stopped/… → booting and double-provision.
@@ -352,6 +353,7 @@ export async function provisionComputer(
   if (claimed.count !== 1) throw new ComputerBusyError();
   let provisioned: ComputerRef | undefined;
   let bootActivated = false;
+  let filesReady = false;
   let imagePullReported = false;
   let progressThreadId: string | undefined;
   const reportImageStatus = async (
@@ -412,6 +414,21 @@ export async function provisionComputer(
       },
     );
     provisioned = ref;
+    // A new home under the old reference is empty until its files are back. Forget the reference
+    // for that time: after a stop, a lost connection or a crash, the next start restores again.
+    if (
+      ref.fresh === true &&
+      !hasOwnReference(ref) &&
+      existing.providerRef === ref.providerRef &&
+      existing.kind === ref.kind
+    ) {
+      const forgotten = await deps.prisma.computer.updateMany({
+        where: { id: computerId, state: "booting", provisioningId, ...previousRef },
+        data: { providerRef: null },
+      });
+      if (forgotten.count !== 1) throw new ComputerBusyError();
+      previousRef = { ...previousRef, providerRef: null };
+    }
     await deps.sandbox.prepare(ref, context);
     const replacement =
       ref.fresh === true ||
@@ -429,6 +446,7 @@ export async function provisionComputer(
         portableHost,
       );
     }
+    filesReady = true;
     await onProgress?.("reconnecting");
     await ensureComputerWorkspaceLayout(
       deps.sandbox,
@@ -481,10 +499,18 @@ export async function provisionComputer(
     // so rolling the sandbox back would destroy a computer the row still calls running.
     if (bootActivated) throw error;
     // A failed reconnect never owns an existing workspace, even if setup failed.
+    const stillOurs = async () => {
+      const held = await deps.prisma.computer.updateMany({
+        where: { id: computerId, state: "booting", provisioningId },
+        data: { updatedAt: new Date() },
+      });
+      return held.count === 1;
+    };
     const rollbackError =
       provisioned && (!reconnecting || provisioned.fresh === true)
-        ? await rollbackProvisionedComputer(deps.sandbox, provisioned, context, error)
+        ? await rollbackProvisionedComputer(deps.sandbox, provisioned, context, error, stillOurs)
         : undefined;
+    const failedState = reconnecting && previousRef.providerRef ? "running" : "error";
     let failed: { count: number };
     try {
       failed = await deps.prisma.computer.updateMany({
@@ -496,9 +522,14 @@ export async function provisionComputer(
           maintenanceId: existing.maintenanceId ?? null,
         },
         data: {
-          state: reconnecting ? "running" : "error",
+          state: failedState,
           provisioningId: null,
-          ...(!reconnecting && rollbackError && provisioned
+          // Without its files such a computer must not count as the bot's own. The next start finds
+          // it by the bot, unless its engine gave it a reference of its own.
+          ...(!reconnecting &&
+          rollbackError &&
+          provisioned &&
+          (filesReady || hasOwnReference(provisioned))
             ? { providerRef: provisioned.providerRef, kind: provisioned.kind }
             : {}),
         },
@@ -510,7 +541,7 @@ export async function provisionComputer(
       );
     }
     if (failed.count === 1) {
-      await reportImageStatus(reconnecting ? "running" : "error");
+      await reportImageStatus(failedState);
     } else if (imagePullReported) {
       const current = await deps.prisma.computer.findUnique({
         where: { id: computerId },
@@ -554,26 +585,30 @@ async function waitForComputerReady(
   return prisma.computer.findUniqueOrThrow({ where: { id: computerId } });
 }
 
-/** Time for removing or stopping a computer that could not be finished. */
-const ROLLBACK_TIMEOUT_MS = 60_000;
+/** Hosted sandboxes get a new reference each. Every other engine names a computer after its bot. */
+function hasOwnReference(computer: ComputerRef): boolean {
+  return COMPUTER_KINDS[computer.kind]?.boundary === "hosted";
+}
 
 async function rollbackProvisionedComputer(
   sandbox: SandboxProvider,
   computer: ComputerRef,
-  runContext: AdapterContext,
+  context: AdapterContext,
   cause: unknown,
+  stillOurs: () => Promise<boolean>,
 ): Promise<unknown | undefined> {
-  // A stopped run's signal would refuse the removal. A new home that is only partly filled would
-  // then stay and count as the bot's own, so its saved files would not come back.
-  const context = { ...runContext, signal: AbortSignal.timeout(ROLLBACK_TIMEOUT_MS) };
   try {
     await sandbox.releaseScreen?.(computer, context).catch(() => undefined);
+    // Another start may have taken over. It uses a computer of the same name, with the bot's files.
+    if (computer.fresh && !hasOwnReference(computer) && !(await stillOurs())) return undefined;
     if (computer.fresh) {
       await sandbox.destroy(computer, context);
     } else if (cause instanceof ComputerBusyError) {
       try {
         await sandbox.stop(computer, context);
-      } catch {
+      } catch (error) {
+        // Elsewhere this would delete the files of a computer that was there before.
+        if (!hasOwnReference(computer)) throw error;
         await sandbox.destroy(computer, context);
       }
     } else {
