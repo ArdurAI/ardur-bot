@@ -371,6 +371,8 @@ request numbers are in brackets.
   the list of bot computers has a "Retry" button (#678).
 - "Review tools" no longer opens on top of "Edit config" when you open the configuration again right
   after saving it (#679).
+- Phone app: "What I learned" forgets a loading error after the next read that works, and
+  "Capabilities" no longer says "Could not save" when it could not load; it has a "Retry" button (#680).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
