@@ -6,7 +6,7 @@ import { RuntimeReliability } from "./RuntimeReliability";
 export default function ModelsSection(props: SettingsPageProps) {
   return (
     <>
-      <div className="px-6 pt-5">
+      <div className="space-y-3 px-6 pt-5 pb-4">
         <ModelDestinations />
         <RuntimeCapabilityChecks kind="pi" />
         <RuntimeReliability />

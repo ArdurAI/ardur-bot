@@ -461,11 +461,11 @@ export function ModelSettingsOverlay({
           </DialogClose>
         </DialogHeader>
       ) : (
-        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground sm:px-8">{description}</p>
+        <p className="px-6 pt-1 text-[13.5px] text-muted-foreground">{description}</p>
       )}
 
       <div
-        className={`mx-6 rounded-xl border border-border px-4 py-3 sm:mx-8 ${embedded ? "mt-4" : "mt-5"}`}
+        className={`mx-6 rounded-xl border border-border px-4 py-3 ${embedded ? "mt-4" : "mt-5 sm:mx-8"}`}
       >
         <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground">
           <Trans>Active model</Trans>
@@ -486,9 +486,13 @@ export function ModelSettingsOverlay({
         )}
       </div>
 
-      {me ? <NativeRuntimeSettings canConnect={me.isDeploymentOwner === true} /> : null}
+      {me ? (
+        <NativeRuntimeSettings canConnect={me.isDeploymentOwner === true} embedded={embedded} />
+      ) : null}
 
-      <div className="flex min-w-0 flex-col gap-6 px-6 py-6 sm:px-8 @min-[44rem]:flex-row">
+      <div
+        className={`flex min-w-0 flex-col gap-6 p-6 @min-[44rem]:flex-row ${embedded ? "" : "sm:px-8"}`}
+      >
         <div className="min-w-0 flex-1">
           <CatalogModelPicker
             catalog={catalog}
