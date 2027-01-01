@@ -9755,6 +9755,7 @@ msgid "The memory changed since this suggestion. Open History before trying agai
 msgstr ""
 
 #: src/lib/sign-in-message.ts
+#: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
 msgstr "Пароль должен содержать от 8 до 128 символов."
 
