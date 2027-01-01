@@ -325,9 +325,8 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
         );
       }
     }
-    let madeHome = false;
-    if (!existing) {
-      madeHome = !(await this.ownedVolume(name, context));
+    const madeHome = !existing && !(await this.ownedVolume(name, context));
+    try {
       if (madeHome)
         await this.engine(
           [
@@ -341,8 +340,6 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
           ],
           context,
         );
-    }
-    try {
       if (!existing)
         await this.engine(
           [

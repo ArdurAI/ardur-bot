@@ -339,11 +339,12 @@ it.each([
   );
 });
 
-it.each(["--cap-drop", "start"])("leaves no empty home behind when %s fails", async (step) => {
+const steps = [["volume", "create"], ["--cap-drop"], ["start"]];
+it.each(steps)("leaves no empty home behind when the run stops at %s %s", async (...step) => {
   const stopped = new AbortController();
   const run = vi.fn(async (_name: string, args: string[], signal: AbortSignal) => {
     signal.throwIfAborted();
-    if (args.includes(step)) stopped.abort(new Error("stopped"));
+    if (step.every((word) => args.includes(word))) stopped.abort(new Error("stopped"));
     signal.throwIfAborted();
     return { code: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
   });
