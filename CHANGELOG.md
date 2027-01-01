@@ -382,6 +382,9 @@ request numbers are in brackets.
 - A failed **Reconnect** on a connection's own page now shows a message (#684).
 - Comparing bots, the file panel, the IDE and Devices forget a loading error once the page can be read
   again. Devices, Capabilities and comparing bots no longer call a finished change failed (#686).
+- More pages on the web and on the phone no longer call a saved change failed when only loading the page
+  again fails: MCP servers, models, learning, group goals, voice, messaging, routines, new chats,
+  computers and integrations (#688).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
