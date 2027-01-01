@@ -3434,6 +3434,10 @@ msgstr "Could not save this skill. Try again."
 msgid "Could not save. Try again."
 msgstr "Could not save. Try again."
 
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr "Could not search"
+
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
 msgstr "Could not search integrations."
@@ -8229,6 +8233,7 @@ msgstr "Resume team messages"
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx

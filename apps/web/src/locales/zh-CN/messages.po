@@ -3434,6 +3434,10 @@ msgstr ""
 msgid "Could not save. Try again."
 msgstr "无法保存，请重试。"
 
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr "无法搜索"
+
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
 msgstr "无法搜索集成。"
@@ -8229,6 +8233,7 @@ msgstr "恢复团队消息"
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
