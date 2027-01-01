@@ -216,10 +216,21 @@ export function withEndpointOriginFallback(
   };
 }
 
+/** Trying again cannot help here: the installation itself has to allow the program first. */
+export class McpProgramNotAllowedError extends Error {
+  readonly code = "MCP_PROGRAM_NOT_ALLOWED";
+  constructor() {
+    super(
+      "This program is not allowed to run here. In the desktop app, add it under Settings > MCP > Edit config. On a server, its operator has to allow it first.",
+    );
+    this.name = "McpProgramNotAllowedError";
+  }
+}
+
 function stdioParams(options: McpStdioOptions): StdioServerParameters {
   const command = options.command.trim();
   if (!command || !options.allowedCommands.includes(command)) {
-    throw new Error("MCP stdio command is not in the configured allowlist");
+    throw new McpProgramNotAllowedError();
   }
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(options.env ?? {})) {
