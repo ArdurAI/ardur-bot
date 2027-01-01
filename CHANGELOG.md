@@ -414,6 +414,8 @@ request numbers are in brackets.
 - Reading replies aloud reads all new replies, in order, and no old ones (#704).
 - "Capability checks" no longer says "Not tested" while it loads or when the answer is missing. The
   phone's account page says when archived bots or the usage could not be loaded (#705).
+- A failed search says "Could not search" and offers "Retry", on web and phone. Before, it said
+  "No results" (#706).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
