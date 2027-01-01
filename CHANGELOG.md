@@ -476,6 +476,8 @@ request numbers are in brackets.
   the updater by hand once to get this (#740).
 - Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
   part of them (#736).
+- While a server with the **Update** button starts a new version for more than three minutes, the page
+  says what happens and keeps asking. Before, it said that the server did not come back (#742).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers
   and the file view (#737).
 - The Models page has more room between its first rows, and all its parts start at the same edge

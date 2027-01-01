@@ -9827,8 +9827,12 @@ msgstr "The saved sign-in is no longer accepted. Sign in again."
 
 #: src/components/SoftwareUpdateSection.tsx
 #: src/lib/updater-recreate.ts
-msgid "The server did not come back. Refresh this page."
-msgstr "The server did not come back. Refresh this page."
+msgid "The server did not come back. The updater's log says why."
+msgstr "The server did not come back. The updater's log says why."
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server does not answer yet. If the new version cannot start, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
+msgstr "The server does not answer yet. If the new version cannot start, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
 
 #: src/lib/updater-recreate.ts
 msgid "The server is back, but its update service does not answer. Check the server's logs."

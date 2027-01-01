@@ -57,5 +57,5 @@ export function recreateWaitTimeoutError(input: { sawApi: boolean; sawSidecar: b
     return new Error(
       t`The server is back, but its update service does not answer. Check the server's logs.`,
     );
-  return new Error(t`The server did not come back. Refresh this page.`);
+  return new Error(t`The server did not come back. The updater's log says why.`);
 }

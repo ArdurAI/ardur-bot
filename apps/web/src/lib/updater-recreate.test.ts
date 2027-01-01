@@ -72,7 +72,7 @@ describe("recreateWaitTimeoutError", () => {
       false,
       "The server is back, but its update service does not answer. Check the server's logs.",
     ],
-    [false, false, "The server did not come back. Refresh this page."],
+    [false, false, "The server did not come back. The updater's log says why."],
   ])("says what to do (server seen: %s, update service seen: %s)", (sawApi, sawSidecar, text) => {
     expect(recreateWaitTimeoutError({ sawApi, sawSidecar }).message).toBe(text);
   });

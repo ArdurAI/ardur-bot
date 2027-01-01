@@ -9827,7 +9827,11 @@ msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx
 #: src/lib/updater-recreate.ts
-msgid "The server did not come back. Refresh this page."
+msgid "The server did not come back. The updater's log says why."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The server does not answer yet. If the new version cannot start, the updater puts the old one back. This can take up to 15 minutes. Keep this page open."
 msgstr ""
 
 #: src/lib/updater-recreate.ts
