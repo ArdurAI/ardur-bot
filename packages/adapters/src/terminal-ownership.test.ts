@@ -114,4 +114,68 @@ describe("shared command and takeover admission", () => {
       vi.useRealTimers();
     }
   });
+  it("renews the reservation while a command runs, and keeps it short", async () => {
+    vi.useFakeTimers();
+    try {
+      let reserved = 0;
+      const save = ({ data }: { data: { expiresAt: Date } }) => {
+        reserved = data.expiresAt.getTime();
+      };
+      const computerAdmission = {
+        findFirst: async () => null,
+        deleteMany: vi.fn(async () => ({ count: 1 })),
+        create: async (input: { data: { expiresAt: Date } }) => save(input),
+        updateMany: vi.fn(async (input: { data: { expiresAt: Date } }) => save(input)),
+      };
+      const prisma = {
+        computerAdmission,
+        $transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+          work({
+            computerAdmission,
+            $queryRaw: async () => [{ acquired: true }],
+            computer: { findUniqueOrThrow: async () => ({ controlLeaseId: null }) },
+          }),
+      } as unknown as PrismaClient;
+      let finish = () => {};
+      const work = () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      const command = withComputerAdmission(prisma, "computer", work);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reserved - Date.now()).toBe(5 * 60_000);
+
+      computerAdmission.updateMany.mockRejectedValueOnce(new Error("Connection closed"));
+      for (let minute = 0; minute < 20; minute += 1) {
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(reserved).toBeGreaterThan(Date.now());
+      }
+      finish();
+      await command;
+      const renewals = computerAdmission.updateMany.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(computerAdmission.updateMany).toHaveBeenCalledTimes(renewals);
+
+      void withComputerAdmission(prisma, "computer", () => new Promise(() => {}));
+      await vi.advanceTimersByTimeAsync(59 * 60_000);
+      expect(reserved).toBeGreaterThan(Date.now());
+      await vi.advanceTimersByTimeAsync(7 * 60_000);
+      expect(reserved).toBeLessThan(Date.now());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("removes a reservation whose answer got lost", async () => {
+    const deleteMany = vi.fn(async (_input: { where: { id: string } }) => ({ count: 1 }));
+    const prisma = {
+      computerAdmission: { deleteMany },
+      $transaction: async () => {
+        throw new Error("Connection closed");
+      },
+    } as unknown as PrismaClient;
+    const work = vi.fn(async () => {});
+    await expect(withComputerAdmission(prisma, "computer", work)).rejects.toThrow("closed");
+    expect(work).not.toHaveBeenCalled();
+    expect(deleteMany).toHaveBeenCalledOnce();
+  });
 });
