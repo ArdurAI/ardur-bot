@@ -591,12 +591,15 @@ container logs, default no-new-privileges, and the kernel NAT path instead of Do
 2. Clone the repository on the VM and create a root `.env` with production-only values. At minimum set
    `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`,
    `OPENROUTER_API_KEY`, the API key for your selected sandbox provider,
-   `ARDURBOT_HOST`, and the three public origins. Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
+   `ARDURBOT_HOST`, the three public origins, and `SMTP_URL` and `EMAIL_FROM` for
+   [email](#verification-and-password-recovery-email). Set `ARDURBOT_DEPLOY_DIR` when the checkout is not at
    the supported Linux default, `/srv/ardurbot`. Use URL-safe random values for database credentials.
    If you enable the `updater` profile, also set a dedicated `ARDURBOT_UPDATER_TOKEN` (at least 32
    characters) that differs from `BETTER_AUTH_SECRET`, `SANDBOX_SUPERVISOR_TOKEN`, and
    `SCREEN_PROXY_SECRET`.
-3. Keep registration allowlisted while the service is private:
+3. Keep registration allowlisted while the service is private. With this list everyone confirms their
+   address by email before the first sign-in, you too, so without the two email values nobody can
+   register:
 
 ```env
 NODE_ENV=production
@@ -608,8 +611,12 @@ WEB_ORIGIN=https://app.example.com
 API_URL=https://app.example.com
 SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=owner@example.com,reviewer@example.com
-# e2b, daytona, or box
+SMTP_URL=smtps://smtp-user:replace-with-password@smtp.example.com:465
+EMAIL_FROM=Ardur <no-reply@example.com>
+# e2b, daytona, or box, and its key. Without the key nobody can create a bot. The other two names
+# are DAYTONA_API_KEY and BOX_API_KEY.
 SANDBOX_PROVIDER=e2b
+E2B_API_KEY=replace-with-the-key
 AGENT_RUNTIME=pi
 WAKEUP_DRIVER=graphile
 DATA_DIR=/data
@@ -626,14 +633,14 @@ ARDURBOT_IMAGE_TAG=local
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   build --build-arg GIT_SHA=$(git rev-parse HEAD)
-docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
-  up -d --wait --pull never
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d --wait
 curl --fail https://app.example.com/health
 ```
 
 **Build, do not pull, for a first deployment.** `ARDURBOT_IMAGE_TAG` ships as `local`, a tag no
 registry serves, so the commands above build `api`, `worker`, and `web` from the checkout you just
-cloned. The opt-in command under [Updater sidecar](#updater-sidecar) builds `updater` when needed.
+cloned. The first start downloads only Postgres and Caddy. The opt-in command under
+[Updater sidecar](#updater-sidecar) builds `updater` when needed.
 
 Passing `GIT_SHA` is what makes `GET /health` report a `"revision"`; a locally built image has no
 other way to know its commit. Prebuilt images from the registry bake it in at publish time, so when

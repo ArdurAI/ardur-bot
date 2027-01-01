@@ -4,8 +4,10 @@ name: Server install
 # the bot's own container, every settings page, and new containers for all services as in an update.
 #   images:  install-images.sh with docker-compose.images.yml
 #   compose: "Docker Compose (single machine)" in the guide, docker-compose.yml
+#   production: "Public single-VM deployment" with HTTPS and the nightly backup. Its bots have
+#     only the built-in stand-in for a computer provider
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
-# "compose" with scripts/backup.sh and scripts/restore.sh.
+# "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded, and it does not cover "Run from source" (pnpm dev) in the README.
 on:
@@ -29,6 +31,7 @@ on:
       - 'apps/worker/src/**'
       - 'infra/compose/**'
       - 'infra/sandboxes/**'
+      - 'infra/systemd/**'
       - 'packages/*/src/**'
       - 'packages/db/prisma/**'
       - 'pnpm-lock.yaml'
@@ -47,6 +50,7 @@ env:
   BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
+  MAIL_PORT: '18465'
 
 jobs:
   install:
@@ -56,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        install: [images, compose]
+        install: [images, compose, production]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -99,7 +103,44 @@ jobs:
           $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX
           $compose up -d
           echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+      - name: Install the public server
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          # The settings that the guide shows for this installation, then those it asks for in words.
+          awk '/^NODE_ENV=production$/ { on = 1 } /^```/ { on = 0 } on' docs/self-host.md > .env
+          put() { sed -i "/^$1=/d" .env; echo "$1=$2" >> .env; }
+          for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY SCREEN_PROXY_SECRET; do
+            put "$name" "$(openssl rand -hex 32)"
+          done
+          put ARDURBOT_HOST app.localhost
+          for name in BETTER_AUTH_URL WEB_ORIGIN API_URL; do put "$name" https://app.localhost; done
+          put SIGNUP_ALLOWLIST owner@example.test
+          # There is no key for a computer provider here. Without one, nobody can make a bot.
+          put SANDBOX_PROVIDER fake
+          # The test receives the mail on this machine, with a certificate that the API has to trust.
+          machine=$(hostname -I | awk '{ print $1 }')
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail \
+            -addext "subjectAltName=IP:$machine" \
+            -keyout "$RUNNER_TEMP/mail.key" -out "$RUNNER_TEMP/mail.pem"
+          put SMTP_URL "smtps://$machine:$MAIL_PORT"
+          put NODE_EXTRA_CA_CERTS /data/mail.pem
+          put ARDURBOT_DEPLOY_DIR "$PWD"
+          put POSTGRES_IMAGE "$POSTGRES_IMAGE"
+          put CADDY_IMAGE mirror.gcr.io/library/caddy:2
+          compose="docker compose --env-file $PWD/.env -f $PWD/infra/compose/docker-compose.prod.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+          $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX --build-arg "GIT_SHA=$(git rev-parse HEAD)"
+          $compose up -d --wait
+          $compose cp "$RUNNER_TEMP/mail.pem" api:/data/mail.pem
+          $compose restart api
+          curl -fsSk --retry 20 --retry-delay 3 --retry-all-errors https://app.localhost/health
+          {
+            echo "SERVER_URL=https://app.localhost"
+            echo "MODEL_HOST=$machine"
+          } >> "$GITHUB_ENV"
       - name: Wait for the server
+        if: matrix.install != 'production'
         run: |
           for _ in $(seq 60); do
             if curl -fsS http://127.0.0.1:3100/health &&
@@ -114,7 +155,39 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
+      - name: Use the public server
+        if: matrix.install == 'production'
+        run: |
+          export REPLACE_CONTAINERS="$SERVER_COMPOSE up -d --wait --force-recreate --pull never"
+          export INSTALL=production MAIL_FILES="$RUNNER_TEMP"
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            public-server --grep "new public server"
+      - name: Back up with the nightly service, remove and restore
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          sudo install -m 755 infra/compose/backup-prod.sh /usr/local/sbin/ardurbot-backup
+          sudo cp infra/systemd/ardurbot-backup.service infra/systemd/ardurbot-backup.timer \
+            /etc/systemd/system/
+          sudo install -d -m 700 /etc/ardurbot
+          echo "ARDURBOT_DEPLOY_DIR=$PWD" | sudo tee /etc/ardurbot/backup.env > /dev/null
+          sudo chmod 600 /etc/ardurbot/backup.env
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now ardurbot-backup.timer
+          sudo systemctl start ardurbot-backup.service || {
+            sudo journalctl -u ardurbot-backup.service --no-pager
+            exit 1
+          }
+          docker pull "$BUSYBOX_IMAGE"
+          docker tag "$BUSYBOX_IMAGE" busybox:1
+          sudo CI=true bash infra/compose/restore-from-guide.sh production
+      - name: Use the restored public server
+        if: matrix.install == 'production'
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/restored public-server --grep "restored public server"
       - name: Use the server
+        if: matrix.install != 'production'
         env:
           INSTALL: ${{ matrix.install }}
         run: |
@@ -125,7 +198,7 @@ jobs:
         if: matrix.install == 'images'
         run: |
           restored="$RUNNER_TEMP/restored"
-          bash infra/compose/restore-from-guide.sh "$RUNNER_TEMP/server" "$restored"
+          bash infra/compose/restore-from-guide.sh images "$RUNNER_TEMP/server" "$restored"
           compose="docker compose --env-file $restored/.env -f $restored/docker-compose.images.yml"
           echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
       - name: Back up, remove and restore with the scripts
@@ -139,6 +212,7 @@ jobs:
           sudo rm -rf data
           ./scripts/restore.sh backups/*
       - name: Use the restored server
+        if: matrix.install != 'production'
         run: |
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/restored server-restored
@@ -146,6 +220,7 @@ jobs:
         if: failure()
         run: |
           docker ps -a
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
           ${SERVER_COMPOSE:-docker compose -f infra/compose/docker-compose.yml} logs --tail 200 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
