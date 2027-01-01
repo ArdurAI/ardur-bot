@@ -14,12 +14,21 @@ export function startExecutionHeartbeat({
 }: {
   checkStop: () => Promise<void>;
   renew: () => Promise<void>;
-  onFailure: (error: unknown) => void;
+  onFailure: (failure: { databaseLost: boolean }) => void;
 }): () => void {
   let lastRenewal = Date.now();
   let pending = false;
   let stopped = false;
+  const fail = (databaseLost: boolean) => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    onFailure({ databaseLost });
+  };
+  const holdEnds = () => Date.now() - lastRenewal >= LEASE_WITHOUT_RENEWAL_MS;
   const timer = setInterval(() => {
+    // A query to a database that vanished can hang instead of fail.
+    if (holdEnds() && pending) return fail(true);
     if (pending || stopped) return;
     pending = true;
     const renewalDue = Date.now() - lastRenewal >= LEASE_RENEWAL_MS;
@@ -28,13 +37,8 @@ export function startExecutionHeartbeat({
         if (renewalDue) lastRenewal = Date.now();
       })
       .catch((error: unknown) => {
-        const keep = Date.now() - lastRenewal < LEASE_WITHOUT_RENEWAL_MS;
-        if (keep && isLostDatabaseQuery(error)) return;
-        if (!stopped) {
-          stopped = true;
-          clearInterval(timer);
-          onFailure(error);
-        }
+        const databaseLost = isLostDatabaseQuery(error);
+        if (holdEnds() || !databaseLost) fail(databaseLost);
       })
       .finally(() => {
         pending = false;

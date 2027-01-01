@@ -60,7 +60,22 @@ describe("execution heartbeat", () => {
     await vi.advanceTimersByTimeAsync(LEASE_WITHOUT_RENEWAL_MS - EXECUTION_TICK_MS);
     expect(onFailure).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS);
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith(away);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ databaseLost: true });
+    stop();
+  });
+  it("ends a turn whose checks hang before its hold runs out", async () => {
+    vi.useFakeTimers();
+    const onFailure = vi.fn();
+    const stop = startExecutionHeartbeat({
+      checkStop: () => new Promise(() => {}),
+      renew: vi.fn(async () => {}),
+      onFailure,
+    });
+    await vi.advanceTimersByTimeAsync(LEASE_WITHOUT_RENEWAL_MS - EXECUTION_TICK_MS);
+    expect(onFailure).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(EXECUTION_TICK_MS * 3);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ databaseLost: true });
+    expect(vi.getTimerCount()).toBe(0);
     stop();
   });
   it("checks cancellation within one tick and suppresses callbacks after cleanup", async () => {

@@ -21,7 +21,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import type { CommandBlock as FixtureCommandBlock, MessageBlock } from "@ardurbot/contracts";
-import { RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
+import { RUN_STALLED_MESSAGE, RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
 import {
   legacyScopedToolEffectIdempotencyKey,
@@ -2586,6 +2586,53 @@ describe("bounded run finalization without a database", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    [4, "interrupted"],
+    [5, "failed"],
+  ])("after %i losses of the database in a row, the next turn is %s", async (before, ending) => {
+    const f = fixture(`lost-database-${before}`);
+    // The losses cannot be counted before the database answers again.
+    let back = true;
+    f.prisma.attempt.count.mockImplementation(async () => {
+      if (!back) throw away;
+      return before;
+    });
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      back = false;
+      f.prisma.$queryRaw.mockImplementationOnce(async () => {
+        back = true;
+        throw away;
+      });
+      throw away;
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker");
+    const failed = expect.objectContaining({
+      outcome: "failed",
+      error: RUN_STALLED_MESSAGE,
+    });
+    const marked = expect.objectContaining({
+      data: expect.objectContaining({ status: "interrupted", error: "Lost the database" }),
+    });
+    if (ending === "failed") {
+      expect(f.finalizeRun).toHaveBeenCalledWith(failed);
+      expect(f.prisma.attempt.updateMany).not.toHaveBeenCalledWith(marked);
+    } else {
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+      expect(f.prisma.attempt.updateMany).toHaveBeenCalledWith(marked);
+    }
+  });
+
+  it("does not take a provider's own words for a lost database", async () => {
+    const f = fixture("provider-database");
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      throw new ProviderError("Can't reach database server", "other");
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker");
+    expect(f.finalizeRun).toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
   });
 
   it("fails a stale runtime with a plain Retry sentence instead of renewing it forever", async () => {

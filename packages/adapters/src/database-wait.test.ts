@@ -13,7 +13,7 @@ describe("waiting for the database", () => {
   });
   const started = (prisma: ReturnType<typeof database>, signal?: AbortSignal) => {
     const state = { done: false };
-    void waitForDatabase(prisma as never, { timeoutMs: 10_000, signal }).then(() => {
+    void waitForDatabase(prisma as never, { timeoutMs: 30_000, signal }).then(() => {
       state.done = true;
     });
     return state;
@@ -30,16 +30,28 @@ describe("waiting for the database", () => {
   });
 
   it("gives up when the time is over", async () => {
-    const wait = started(database(...Array<boolean>(20).fill(false)));
-    await vi.advanceTimersByTimeAsync(9_000);
+    const wait = started(database(...Array<boolean>(40).fill(false)));
+    await vi.advanceTimersByTimeAsync(29_000);
     expect(wait.done).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(wait.done).toBe(true);
   });
 
+  it("asks again when a question gets no answer at all", async () => {
+    const prisma = database(true);
+    prisma.$queryRaw.mockImplementationOnce(() => new Promise(() => {}));
+    const wait = started(prisma);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(wait.done).toBe(false);
+    expect(prisma.$queryRaw).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(wait.done).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("gives up at once when the worker stops", async () => {
     const stop = new AbortController();
-    const wait = started(database(...Array<boolean>(20).fill(false)), stop.signal);
+    const wait = started(database(...Array<boolean>(40).fill(false)), stop.signal);
     await vi.advanceTimersByTimeAsync(500);
     stop.abort();
     await vi.advanceTimersByTimeAsync(0);

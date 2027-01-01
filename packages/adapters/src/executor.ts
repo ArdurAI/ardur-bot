@@ -58,6 +58,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   ollamaThink,
   RoutingRuleSchema,
+  RUN_STALLED_MESSAGE,
   RuntimeKindSchema,
   RuntimePinError,
   resolveCompletionMaxTokens,
@@ -1164,6 +1165,10 @@ export function buildApprovalContinuation(
 
 /** How long a run belongs to its worker without a renewal. */
 const RUN_HOLD_MS = 5 * 60_000;
+/** Marks an attempt that ended because the database was away. */
+const LOST_DATABASE = "Lost the database";
+/** As many turns of one run may end that way in this time. The next one ends with its error. */
+const LOST_DATABASE_LIMIT = { attempts: 5, withinMs: 30 * 60_000 };
 const SHUTDOWN_SCREEN_RELEASE_MS = 1_000;
 /** Shorter than the 5 seconds the worker gives its jobs to return after the drain deadline. */
 const SHUTDOWN_CLEANUP_MS = 3_000;
@@ -2232,6 +2237,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
       // The database went away under this turn. The turn ends here and continues from its last
       // saved state once the database is back.
       let lostDatabase = false;
+      /** True when it happened so often that the turn has to end with an error. */
+      const loseDatabase = async (error: unknown) => {
+        // A provider can write anything into its own error.
+        if (lostDatabase || error instanceof ProviderError || !isLostDatabaseQuery(error))
+          return false;
+        // A query that ends the database each time must not repeat the turn without an end. The
+        // earlier losses can only be counted, and an error only be shown, once it answers again.
+        await waitForDatabase(deps.prisma, {
+          timeoutMs: RUN_HOLD_MS,
+          signal: deps.shutdownSignal,
+        });
+        const before = await deps.prisma.attempt
+          .count({
+            where: {
+              runId,
+              error: LOST_DATABASE,
+              startedAt: { gt: new Date(Date.now() - LOST_DATABASE_LIMIT.withinMs) },
+            },
+          })
+          .catch(() => 0);
+        const tooOften = before >= LOST_DATABASE_LIMIT.attempts;
+        if (!tooOften) lostDatabase = true;
+        return tooOften;
+      };
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
       let provisioningComputer = false;
@@ -2296,8 +2325,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             runAbortController?.abort();
           }
         },
-        onFailure: (error) => {
-          if (isLostDatabaseQuery(error)) lostDatabase = true;
+        onFailure: ({ databaseLost }) => {
+          if (databaseLost) lostDatabase = true;
           leaseValid = false;
           runAbortController?.abort();
         },
@@ -8342,7 +8371,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               throw error;
           });
         } catch (error) {
-          if (isLostDatabaseQuery(error)) lostDatabase = true;
+          const lostTooOften = await loseDatabase(error);
           if (suspendedForRestart || lostDatabase || deps.shutdownSignal?.aborted) return;
           const stopping = await runStep("failure-state", () =>
             deps.prisma.run.findUnique({
@@ -8381,10 +8410,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await runStep("workspace", () => workspaceCheckpoint.flush()).catch(() => undefined);
           }
           await flushProgressSaves();
-          const message = redactSecrets(
-            error instanceof Error ? error.message : String(error),
-            runSecrets,
-          );
+          const message = lostTooOften
+            ? RUN_STALLED_MESSAGE
+            : redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
           const providerErrorKind = classifyProviderError(error);
           if (error instanceof ProviderError) {
             // A rate limit is the provider saying "not now": a run it refused before it
@@ -8531,7 +8559,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
         }
       } catch (setupError) {
-        if (isLostDatabaseQuery(setupError)) lostDatabase = true;
+        await loseDatabase(setupError);
         if (lostDatabase || deps.shutdownSignal?.aborted) return;
         await flushProgressSaves();
         if (preparationSignal?.aborted) {
@@ -8835,7 +8863,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           await deps.prisma.attempt
             .updateMany({
               where: { id: attempt.id, status: "running" },
-              data: { status: "interrupted", finishedAt: new Date() },
+              data: {
+                status: "interrupted",
+                finishedAt: new Date(),
+                ...(lostDatabase ? { error: LOST_DATABASE } : {}),
+              },
             })
             .catch(() => undefined);
         })();
