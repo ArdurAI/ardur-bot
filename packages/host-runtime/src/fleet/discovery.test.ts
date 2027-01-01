@@ -116,6 +116,7 @@ it.each([
   "sign-in-refused",
   "host-key-unknown",
   "host-key-changed",
+  "credentials-missing",
 ] as const)("keeps the stable %s engine failure reason", (reason) =>
   expect(engineFailureReason(new Error(reason))).toBe(reason),
 );
@@ -150,6 +151,7 @@ it("calls only a local engine installed but not running", () => {
   );
   expect(unreachableStatus({ engine: "ssh" }, "sign-in-refused")).toBe("not-reachable");
   expect(unreachableStatus({ engine: "docker" }, "program-missing")).toBe("not-reachable");
+  expect(unreachableStatus({ engine: "docker" }, "credentials-missing")).toBe("not-reachable");
 });
 it("recognizes the structured engine unavailable sentence", () => {
   expect(

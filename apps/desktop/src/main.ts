@@ -1082,7 +1082,11 @@ async function probeServer(rawUrl: string, signal?: AbortSignal): Promise<Deskto
         ok: false,
         status: response.status,
         url,
-        error: `The server answered with HTTP ${response.status}.`,
+        // Other websites refuse this request with "not found" or "method not allowed".
+        error:
+          response.status === 404 || response.status === 405
+            ? "That address did not respond like an Ardur server."
+            : `The server answered with HTTP ${response.status}.`,
       };
     }
     const health = await readProbeJson(response);

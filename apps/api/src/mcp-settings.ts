@@ -26,7 +26,7 @@ import { ORPCError } from "@orpc/server";
 import type * as z from "zod";
 import type { HostBridge } from "./host-bridge.js";
 import { hostMcpRegistration, UNREADABLE_SERVER } from "./host-mcp-routes.js";
-import { independentMcpRedactions } from "./mcp-material.js";
+import { independentMcpRedactions, managedMcpCredentials } from "./mcp-material.js";
 import { mcpServerDto } from "./mcp-server-dto.js";
 import { createOwnerPreviews } from "./pending-previews.js";
 
@@ -40,6 +40,7 @@ type Material = {
   cwd?: string;
   secret?: string;
   credentialFlags?: McpCredentialFlags;
+  declaredPlain?: string[];
 };
 type ManagedInput = z.infer<typeof ManagedServerInputSchema>;
 const saved = "[saved]";
@@ -287,7 +288,7 @@ export function createMcpSettings(deps: {
           command: input.command,
           args: input.args,
           env: input.env,
-          credentialFlags: mcpCredentialFlagsForEntries(previous, { env: input.env }),
+          ...managedMcpCredentials(previous, input),
           cwd: input.cwd,
           redactions: independentMcpRedactions({
             redactions: input.secretValues,

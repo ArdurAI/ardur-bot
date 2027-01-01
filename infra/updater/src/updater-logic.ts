@@ -142,7 +142,9 @@ export function readTagState(envContents: string): TagState {
 export function truncateOutput(value: string): string {
   const text = value.trimEnd();
   if (text.length <= MAX_STEP_OUTPUT) return text;
-  return `…${text.slice(-MAX_STEP_OUTPUT)}`;
+  const tail = text.slice(-MAX_STEP_OUTPUT);
+  // A line without its start can hold a secret without the name that would get it hidden.
+  return `…${tail.slice(tail.indexOf("\n") + 1)}`;
 }
 
 /**

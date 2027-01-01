@@ -259,7 +259,9 @@ export default function WorkspaceTasksScreen() {
                   {item.actingName} ·{" "}
                   {stopping.has(item.id) || item.status === "cancel-requested"
                     ? t("Stopping")
-                    : item.status}
+                    : item.status === "accepted"
+                      ? t("Accepted")
+                      : activityStatusLabel(item.status)}
                 </Text>
                 {["queued", "running", "cancel-requested"].includes(item.status) ? (
                   <Button

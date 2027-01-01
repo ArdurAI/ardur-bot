@@ -3,6 +3,7 @@ import {
   captureIntegrationManifest,
   EncryptedSecretStore,
   McpClientRegistrationRequiredError,
+  McpComputerNotConnectedError,
   McpConnector,
   McpReauthorizationRequiredError,
 } from "@ardurbot/adapters";
@@ -698,7 +699,9 @@ describe("catalog connection lifecycle", () => {
     vi.spyOn(McpSession.prototype, "listTools").mockResolvedValue({ tools: [] });
     const disabled = fixture();
     disabled.setRow({ catalogId: null, transport: "stdio", command: "/synthetic/server" });
-    await expect(disabled.service.tools(actor, "connection")).rejects.toThrow("disabled");
+    await expect(disabled.service.tools(actor, "connection")).rejects.toThrow(
+      "not allowed to run here",
+    );
     expect(connect).not.toHaveBeenCalled();
     const enabled = fixture({ stdioEnabled: true, allowedCommands: ["/synthetic/server"] });
     enabled.setRow({ catalogId: null, transport: "stdio", command: "/synthetic/server" });
@@ -745,6 +748,40 @@ describe("catalog connection lifecycle", () => {
     if (state === "connected")
       expect(f.row().lastError).toBe("Could not reach this integration. Try again.");
     expect(JSON.stringify(f.row())).not.toContain("fake-secret");
+  });
+  it.each([
+    ["programs are off", {}],
+    ["only other programs are allowed", { stdioEnabled: true, allowedCommands: ["/bin/other"] }],
+  ])("says that the installation does not allow a program when %s", async (_, stdio) => {
+    const f = fixture(stdio);
+    f.setRow({
+      catalogId: null,
+      connectionState: "disconnected",
+      transport: "stdio",
+      command: "/bin/tea",
+      endpoint: null,
+    });
+    const message =
+      "This program is not allowed to run here. In the desktop app, add it under Settings > MCP > Edit config. On a server, its operator has to allow it first.";
+    await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message,
+    });
+    expect(f.row()).toMatchObject({ connectionState: "discovery-failed", lastError: message });
+  });
+  it("says that the computer of a local program is not connected", async () => {
+    const f = fixture();
+    f.setRow({ catalogId: null, transport: "stdio", command: "/bin/tea", endpoint: null });
+    vi.spyOn(McpConnector.prototype, "inspectServer").mockRejectedValueOnce(
+      new McpComputerNotConnectedError(),
+    );
+    const message =
+      "The computer that runs this program is not connected. Open the desktop app on it, then try again.";
+    await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message,
+    });
+    expect(f.row().lastError).toBe(message);
   });
   it("keeps a connected custom server connected when re-authorization starts", async () => {
     const f = fixture();

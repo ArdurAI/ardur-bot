@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
+import { McpComputerNotConnectedError } from "@ardurbot/adapters";
 import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
@@ -50,18 +51,24 @@ export class HostBridge {
     );
   }
   async pair(userId: string) {
-    const deployment = await this.prisma.deploymentSettings.findUnique({
-      where: { id: "default" },
-    });
-    if (deployment?.ownerUserId !== userId)
-      throw new Error("Only the deployment owner can connect this computer.");
     const token = randomBytes(32).toString("base64url");
     // The paired host agent denies these loopback ports in addition to its own apiUrl:
     // the stack's database and sandbox supervisor. Derived from this process's
     // configuration — the same sources guardrailConfigFromEnv uses in-process — never
     // hardcoded; a remote database or supervisor contributes nothing.
     const guardPorts = knownLoopbackGuardPorts(process.env);
-    await this.prisma.$transaction(async (tx) => {
+    const former = await this.prisma.$transaction(async (tx) => {
+      // Writing the unchanged owner locks the row, so the server cannot change hands meanwhile.
+      const owner = await tx.deploymentSettings.updateMany({
+        where: { id: "default", ownerUserId: userId },
+        data: { ownerUserId: userId },
+      });
+      if (owner.count === 0)
+        throw new Error("Only the deployment owner can connect this computer.");
+      // Only the owner reaches this, so another person's computer is one of a former owner.
+      const removed = await tx.hostRegistration.deleteMany({
+        where: { id: "default", userId: { not: userId } },
+      });
       // Creation is deliberately not an upsert: a second desktop cannot silently replace the first.
       await tx.hostRegistration.create({
         data: { id: "default", userId, tokenHash: hostTokenHash(token), generation: randomUUID() },
@@ -73,11 +80,13 @@ export class HostBridge {
           where: { id: "default", computerHost: null },
           data: { computerHost: "this-mac" },
         });
+      return removed.count > 0;
     });
+    if (former) this.hub.detach();
     return { token, guardPorts };
   }
   async disconnect(userId: string) {
-    await this.prisma.$transaction(async (tx) => {
+    const removed = await this.prisma.$transaction(async (tx) => {
       const deleted = await tx.hostRegistration.deleteMany({ where: { id: "default", userId } });
       // On the desktop app's own stack only Set up chooses the host, so Disconnect undoes it —
       // but only its own registration's Disconnect, never a caller who owned no registration.
@@ -86,8 +95,9 @@ export class HostBridge {
           where: { id: "default", computerHost: "this-mac" },
           data: { computerHost: null },
         });
+      return deleted.count > 0;
     });
-    this.hub.detach();
+    if (removed) this.hub.detach();
     return { ok: true as const };
   }
   async registrationFor(authorization: string | undefined) {
@@ -765,7 +775,11 @@ export class HostBridge {
               await this.hub.fromWorker(wire!, { v: 1, type: "ack", id, seq: frame.seq });
             } else if (frame.type === "end") {
               if (frame.problem)
-                reject(new Error("The host server is unavailable. Reconnect this computer."));
+                reject(
+                  this.hub.connected
+                    ? new Error("The host server is unavailable. Reconnect this computer.")
+                    : new McpComputerNotConnectedError(),
+                );
               else resolve(value);
             } else reject(new Error("Unexpected MCP response."));
           },

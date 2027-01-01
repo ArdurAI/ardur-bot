@@ -8,6 +8,7 @@ import {
   type ComposeUpdateStep,
   chooseUpdateStrategy,
   commitImageTag,
+  composeLogsArgv,
   composeUpArgv,
   composeUpdatePlan,
   DEFAULT_UPDATE_REMOTE,
@@ -54,6 +55,7 @@ const STEP_TIMEOUT_MS: Record<string, number> = {
   checkout: 60_000,
   merge: 60_000,
   pull: 600_000,
+  build: 1_800_000,
   recreate: 1_800_000,
   recover: 1_800_000,
 };
@@ -159,8 +161,13 @@ const runCommand: UpdaterCommandRunner = (
         const timedOut = "killed" in error && Boolean(error.killed);
         const reason = timedOut
           ? `Timed out after ${options.timeoutMs}ms (${"signal" in error && error.signal ? String(error.signal) : "killed"}).`
-          : error.message;
-        resolve({ ok: false, exitCode, output: output ? `${output}\n${reason}` : reason });
+          : // The rest of Node's message repeats what the command wrote.
+            (error.message.split("\n", 1)[0] ?? "");
+        resolve({
+          ok: false,
+          exitCode,
+          output: truncateOutput(output ? `${output}\n${reason}` : reason),
+        });
       },
     );
   });
@@ -423,7 +430,7 @@ export function createUpdaterApp(
     const release = selectLatestRelease(parseLsRemoteReleases(listed.output));
     if (release === null) {
       throw new UpdateRefused(
-        `${repoUrl} has no published release tags, so there is no image to pull.`,
+        `${repoUrl} has no stable release yet. The updater does not offer pre-releases.`,
       );
     }
     return {
@@ -571,6 +578,12 @@ export function createUpdaterApp(
   }
 
   function rememberRun(record: ServerUpdateRun): ServerUpdateRun {
+    if (!record.ok) {
+      options.logger?.error("update failed", {
+        "update.error": record.error,
+        "update.advice": record.restartAdvice,
+      });
+    }
     lastRun = record;
     return record;
   }
@@ -681,6 +694,7 @@ export function createUpdaterApp(
         }
         if (!(await runStep(record, step, composeEnv))) {
           const primaryError = record.error ?? `${step.label} failed.`;
+          if (step.id === "recreate") await logFailedServices(composeEnv);
           // The failed revision may have changed Compose or files it references. The old image
           // must be recreated from the old checkout, using the same configured Compose target.
           const checkoutRestored = await restoreCheckout();
@@ -745,6 +759,24 @@ export function createUpdaterApp(
     }
   }
 
+  /** Recovery replaces the containers, and what they wrote goes with them. */
+  async function logFailedServices(env: Record<string, string>) {
+    if (!options.logger) return;
+    // One call each: together, a talkative service would push out the reason of another.
+    for (const service of config.updateServices) {
+      const logs = composeLogsArgv(composeTarget, service);
+      const result = await run(logs.command, logs.args, {
+        cwd: config.deployDir,
+        timeoutMs: 15_000,
+        env: { COMPOSE_PROJECT_NAME: config.projectName, ...env },
+      });
+      options.logger.error("what a service wrote before the update failed", {
+        "update.service": service,
+        "update.output": result.output,
+      });
+    }
+  }
+
   async function runStep(
     record: ServerUpdateRun,
     step: ComposeUpdateStep,
@@ -763,6 +795,13 @@ export function createUpdaterApp(
       exitCode: result.exitCode,
       output: result.output,
     });
+    if (!result.ok) {
+      options.logger?.error("update step failed", {
+        "update.step": step.id,
+        "update.exit_code": result.exitCode,
+        "update.output": result.output,
+      });
+    }
     if (!result.ok && setError) record.error = `${step.label} failed.`;
     return result.ok;
   }

@@ -52,6 +52,22 @@ function normalizeMcpText(text: string): string {
   return createMcpTextNormalizer()(text);
 }
 
+/** The same for the end of a variable, with an optional number (DB_PASS, DB_PASS_1). */
+const sensitiveVariable =
+  /(?:pass(?:_?(?:phrase|code))?|(?:seed|recovery)_?phrase|access_?code|userpwd|[a-z\d]_?pwd|(?:^|_)(?:o?auth|auth_header|bearer|pat|pin(?:_?code)?|pw|jwt|otp|creds?|dsn|session(?:_?id)?|mnemonic|seed)|webhook(?:_?url)?|connection_?string)(?:_?\d+)?$/i;
+/** A number here is a limit (MAX_TOKENS) or the start of a random row (SEED), not a credential. */
+const plainNumber =
+  /(?:(?:^|_)(?:max|min|limit)(?:_[a-z]+)*_tokens|^(?:(?:random|rng|noise)_)?seed)$/i;
+
+/** Whether a variable looks like a credential by its name or by a password inside an address. */
+export function looksLikeCredentialVariable(name: string, value: string): boolean {
+  const words = name.replace(/([a-z\d])([A-Z])/g, "$1_$2");
+  if (plainNumber.test(words) && /^-?\d{0,10}$/.test(value)) return false;
+  return (
+    sensitiveFlag.test(name) || sensitiveVariable.test(words) || argumentSecrets([value]).length > 0
+  );
+}
+
 export function environmentSecrets(env: NodeJS.ProcessEnv): string[] {
   return Object.entries(env).flatMap(([key, value]) =>
     sensitiveFlag.test(key) && value ? [value] : [],
@@ -69,11 +85,21 @@ export function mcpConfigSecrets(config: {
     ...environmentSecrets(config.env ?? {}),
   ].filter(Boolean);
 }
+/** An address holds its password percent-encoded; a program may print it decoded. */
+function decodedPassword(password: string): string {
+  try {
+    return decodeURIComponent(password);
+  } catch {
+    return password;
+  }
+}
+
 export function argumentSecrets(args: readonly string[]): string[] {
   const values: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
-    for (const [, password] of arg.matchAll(addressPassword)) values.push(password!);
+    for (const [, password] of arg.matchAll(addressPassword))
+      values.push(...new Set([password!, decodedPassword(password!)]));
     const flag = arg.split("=")[0]!;
     if (!arg.startsWith("-") || !(sensitiveFlag.test(flag) || shortSensitiveFlag.test(flag)))
       continue;

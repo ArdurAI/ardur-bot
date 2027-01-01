@@ -143,6 +143,8 @@ standard output, including errors. Diagnostics never contain raw provider errors
 The example abbreviates the run detail; its full fields are below. A successful show exits 0
 even if the inspected run failed. Waiting on that failed run exits 2. Send without wait proves
 admission only. Pair, bots and status retain their existing output and exit codes.
+Without `--json`, `runs list` prints one line per run (id, status, time sent), and the show commands
+print a few lines for a person; scripts should use `--json`.
 
 ## Test a bot from a script
 

@@ -178,9 +178,18 @@ export default function Account() {
     setError(null);
     Alert.alert(
       t("Delete your account?"),
-      t(
-        "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.",
-      ),
+      [
+        t(
+          "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.",
+        ),
+        ...(me?.isDeploymentOwner
+          ? [
+              t(
+                "You own this server. If other people use it, choose a new owner first. The self-host guide says how.",
+              ),
+            ]
+          : []),
+      ].join("\n\n"),
       [
         { text: t("Cancel"), style: "cancel" },
         {

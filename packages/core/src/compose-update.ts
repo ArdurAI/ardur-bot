@@ -437,9 +437,13 @@ export function composePullArgv(
   return { command: "docker", args: [...composeBase(target), "pull", ...services] };
 }
 
+export function composeBuildArgv(target: ComposeTarget): ComposeInvocation {
+  return { command: "docker", args: [...composeBase(target), "build", ...targetServices(target)] };
+}
+
 export function composeUpArgv(
   target: ComposeTarget,
-  options: { build?: boolean; services?: readonly string[] } = {},
+  options: { services?: readonly string[] } = {},
 ): ComposeInvocation {
   const args = [
     ...composeBase(target),
@@ -450,10 +454,22 @@ export function composeUpArgv(
     "300",
     "--pull",
     "never",
+    // Compose replaces a dependency it sees differently, and the sidecar's Compose is rarely the
+    // version that started the stack. An update must not restart the database.
+    "--no-deps",
+    // Images are pulled or built before this, while the bots still work.
+    "--no-build",
   ];
-  args.push(options.build === true ? "--build" : "--no-build");
   args.push(...(options.services ?? targetServices(target)));
   return { command: "docker", args };
+}
+
+/** The last lines a service wrote, such as why its new version did not start. */
+export function composeLogsArgv(target: ComposeTarget, service: string): ComposeInvocation {
+  return {
+    command: "docker",
+    args: [...composeBase(target), "logs", "--no-color", "--tail", "30", service],
+  };
 }
 
 export function composePsArgv(target: ComposeTarget): ComposeInvocation {
@@ -612,13 +628,14 @@ export function composeUpdatePlan(input: ComposeUpdatePlanInput): ComposeUpdateS
         args: ["merge", "--ff-only", `${remote}/${branch}`],
       },
     );
-    const up = composeUpArgv(input.target, { build: true });
-    steps.push({
-      id: "recreate",
-      label: "Build the new images and recreate the services",
-      command: up.command,
-      args: up.args,
-    });
+    const build = composeBuildArgv(input.target);
+    const up = composeUpArgv(input.target);
+    // Two steps, because bots pause for the second one. They keep working during a build, and a
+    // build that fails leaves the running services alone.
+    steps.push(
+      { id: "build", label: "Build the new images", command: build.command, args: build.args },
+      { id: "recreate", label: "Recreate the services", command: up.command, args: up.args },
+    );
     return steps;
   }
 

@@ -120,15 +120,24 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
         const exact = bots.find((bot) => bot.id === command.bot);
         const matches = exact ? [exact] : bots.filter((bot) => bot.name === command.bot);
         if (matches.length !== 1) throw new CliError("Choose a bot id from ardur bots.", 3);
-        result.bot = matches[0]!;
+        // The list holds the whole bot, its instructions too; the result names it only.
+        result.bot = { id: matches[0]!.id, name: matches[0]!.name };
         botId = result.bot.id;
       }
       // clientNonce already is the durable per-device request id. No new wire field is needed.
       const receipt = DispatchReceiptSchema.parse(
-        await client.request(
-          "dispatch",
-          DispatchInputSchema.parse({ clientNonce: command.requestId ?? nonce(), botId, text }),
-        ),
+        await client
+          .request(
+            "dispatch",
+            DispatchInputSchema.parse({ clientNonce: command.requestId ?? nonce(), botId, text }),
+          )
+          .catch((error: unknown) => {
+            if (command.requestId && error instanceof CliError && error.status === 409)
+              throw new CliError(
+                "This request id was already used for another text or bot, or its task is gone. Use a new one.",
+              );
+            throw error;
+          }),
       );
       if (botId && receipt.botId !== botId)
         throw new CliError("Home returned a different bot; check the task at home.");
@@ -207,11 +216,37 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
         ? `Task ${result.taskId}\nRun ${result.runId}`
         : command.kind === "stop"
           ? `Cancellation requested for ${result.taskId}.`
-          : JSON.stringify(result.data)));
+          : records(result.data, command.kind === "runs-list" ? command.limit : 50)));
   deps.out(
     `${"json" in command && command.json ? JSON.stringify(redact(result)) : safeDiagnostic(text)}\n`,
   );
   return exitCode;
+}
+
+/** What a person reads without --json. */
+function records(data: unknown, limit: number): string {
+  const list = DeviceRunsListOutputSchema.safeParse(data);
+  if (list.success) {
+    const { runs, nextCursor } = list.data;
+    const size = limit === 50 ? "" : ` --limit ${limit}`;
+    if (!runs.length) return "No runs from this device.";
+    return [
+      ...runs.map((run) => `${run.runId}\t${run.status}\t${run.createdAt}`),
+      ...(nextCursor ? [`Older: ardur runs list --cursor ${nextCursor}${size}`] : []),
+    ].join("\n");
+  }
+  const { run, task } = data as { run?: DeviceRunDetail; task?: DeviceRunDetail };
+  const shown = run ?? task;
+  if (!shown) return JSON.stringify(data);
+  return [
+    `Task ${shown.taskId}`,
+    `Run ${shown.runId}`,
+    `Status ${shown.status}${shown.cancelRequested && !shown.cancelConfirmed && !shown.completedAt ? ", stop requested" : ""}`,
+    `Sent ${shown.createdAt}`,
+    ...(shown.startedAt ? [`Started ${shown.startedAt}`] : []),
+    ...(shown.completedAt ? [`Finished ${shown.completedAt}`] : []),
+    ...(shown.failure ? [shown.failure.message] : []),
+  ].join("\n");
 }
 
 async function answer(client: DeviceClient, run: DeviceRunDetail): Promise<string> {

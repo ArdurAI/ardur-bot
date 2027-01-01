@@ -4,13 +4,13 @@ import { expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock("../../lib/desktop", () => ({ desktopBridge: () => bridge.current }));
 
-import { customizationReason, ensureCustomizationHost } from "./native";
+import { customizationReason, ensureCustomizationHost, settingsUnreadable } from "./native";
 
 const fromDesktop = (text: string) =>
   new Error(`Error invoking remote method 'desktop.customization.list': ${text}`);
 
 it("keeps a reason written for people and drops what the system says", () => {
-  const locked = "Unlock secure storage, then try again.";
+  const locked = "Unlock this computer's password store, then quit and reopen the app.";
   expect(customizationReason(fromDesktop(`Error: ${locked}`))).toBe(locked);
   expect(customizationReason(fromDesktop("Error: A bundle file replaces a directory."))).toBe(
     "A bundle file replaces a directory.",
@@ -36,6 +36,18 @@ it("takes the server's reason as it is, and no general fault", () => {
   expect(
     customizationReason(new ORPCError("INTERNAL_SERVER_ERROR", { message: "Internal error." })),
   ).toBe("");
+});
+
+it("knows settings that this computer cannot open", () => {
+  const reason = "This computer cannot open the settings of your extensions.";
+  const error = fromDesktop(`SettingsUnreadable: ${reason}`);
+  expect(settingsUnreadable(error)).toBe(true);
+  expect(customizationReason(error)).toBe(reason);
+  expect(
+    settingsUnreadable(
+      fromDesktop("Error: Unlock this computer's password store, then quit and reopen the app."),
+    ),
+  ).toBe(false);
 });
 
 it("asks for a pairing only when the app is connected to another server", async () => {

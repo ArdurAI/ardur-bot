@@ -7,6 +7,7 @@ import type * as NativeModule from "./native";
 
 const rpcMocks = vi.hoisted(() => ({
   integrationsList: vi.fn(),
+  servers: vi.fn(),
 }));
 
 const bridgeMocks = vi.hoisted(() => ({
@@ -34,6 +35,15 @@ vi.mock("@lingui/react/macro", () => ({
 vi.mock("@ardurbot/ui-web", () => {
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+      open ? <div data-testid="alert-dialog">{children}</div> : null,
+    AlertDialogAction: (props: ComponentProps<"button">) => <button {...props} />,
+    AlertDialogCancel: (props: ComponentProps<"button">) => <button {...props} />,
+    AlertDialogContent: Container,
+    AlertDialogDescription: Container,
+    AlertDialogFooter: Container,
+    AlertDialogHeader: Container,
+    AlertDialogTitle: Container,
     Badge: Container,
     Button: ({
       variant: _variant,
@@ -49,6 +59,10 @@ vi.mock("@ardurbot/ui-web", () => {
     DialogFooter: Container,
     DialogHeader: Container,
     DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
+    DropdownMenu: Container,
+    DropdownMenuContent: Container,
+    DropdownMenuItem: Container,
+    DropdownMenuTrigger: Container,
     Skeleton: (props: ComponentProps<"div">) => <div {...props} />,
   };
 });
@@ -62,8 +76,14 @@ vi.mock("../../lib/rpc", () => ({
     integrations: {
       list: rpcMocks.integrationsList,
     },
+    mcp: { servers: { list: rpcMocks.servers } },
+    bots: { list: async () => [] },
   },
   selectedSpaceId: () => "test-space",
+}));
+
+vi.mock("../../components/integrations/catalog/McpToolReview", () => ({
+  McpToolReview: ({ server }: { server: { name: string } }) => <p>Reviewing {server.name}</p>,
 }));
 
 vi.mock("./native", async (original) => ({
@@ -373,7 +393,7 @@ describe("ExtensionsPage", () => {
   });
 
   it("says why the installed extensions cannot be read, and not that there are none", async () => {
-    const reason = "Unlock secure storage, then try again.";
+    const reason = "Unlock this computer's password store, then quit and reopen the app.";
     bridgeMocks.bridge.customization.list = vi
       .fn()
       .mockRejectedValue(
@@ -384,5 +404,69 @@ describe("ExtensionsPage", () => {
     });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(reason);
     expect(container.textContent).not.toContain("No items found.");
+  });
+
+  it("shows the tools of an extension right after the install, and keeps the install when that fails", async () => {
+    const button = (name: string) =>
+      [...container.querySelectorAll("button")].find((item) => item.textContent === name)!;
+    const preview = { id: "preview", name: "Tea timer", fields: [], tools: [], runtimes: {} };
+    const bridge = bridgeMocks.bridge.customization;
+    bridge.prepareDrop = vi.fn();
+    bridge.prepare = vi.fn().mockResolvedValue(preview);
+    bridge.install = vi.fn().mockResolvedValue({ id: "tea" });
+    rpcMocks.servers.mockResolvedValue([
+      { id: "1", name: "Other", managedBy: "plugin", managedId: "tea" },
+      { id: "2", name: "Tea timer", managedBy: "extension", managedId: "tea" },
+    ]);
+    const install = async () => {
+      await act(async () => button("Drag .MCPB or .DXT files here to install").click());
+      await act(async () => button("Install").click());
+    };
+    await act(async () => root.render(<ExtensionsPage />));
+    await install();
+    expect(bridge.install).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Reviewing Tea timer");
+
+    await act(async () => root.render(<ExtensionsPage key="again" />));
+    rpcMocks.servers.mockRejectedValue(new TypeError("Failed to fetch"));
+    bridge.install.mockImplementation(async () => {
+      const item = { id: "tea", name: "Tea timer", description: "", state: "installed" };
+      bridge.list.mockResolvedValue([{ ...item, fields: [] }]);
+      return item;
+    });
+    expect(button("Configure")).toBeUndefined();
+    await install();
+    expect(button("Configure")).toBeDefined();
+    // The install dialog closes, so nobody installs the same extension twice.
+    expect(button("Install")).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(bridge.install).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers to start over only for settings this computer cannot open, and asks first", async () => {
+    const reason = "This computer cannot open the settings of your extensions.";
+    const failure = (name: string) =>
+      new Error(`Error invoking remote method 'desktop.customization.list': ${name}: ${reason}`);
+    const startOver = vi.fn().mockResolvedValue(undefined);
+    const button = (name: string) =>
+      [...container.querySelectorAll("button")].filter((item) => item.textContent === name);
+    bridgeMocks.bridge.customization.startOver = startOver;
+    bridgeMocks.bridge.customization.list = vi.fn().mockRejectedValue(failure("Error"));
+    await act(async () => root.render(<ExtensionsPage />));
+    expect(button("Start over")).toHaveLength(0);
+
+    bridgeMocks.bridge.customization.list = vi
+      .fn()
+      .mockRejectedValueOnce(failure("SettingsUnreadable"))
+      .mockResolvedValue([]);
+    await act(async () => button("Try again")[0]!.click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(reason);
+    await act(async () => button("Start over")[0]!.click());
+    expect(startOver).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Start over with extensions?");
+    await act(async () => button("Start over").at(-1)!.click());
+    expect(startOver).toHaveBeenCalledWith("test-space");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(button("Start over")).toHaveLength(0);
   });
 });

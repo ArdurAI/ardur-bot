@@ -82,6 +82,12 @@ describe("secrets model-visibility conformance", () => {
         },
       );
     });
+    it("redacts the password of a private address, also when it stands alone", () => {
+      const env = { STORE: "postgres://tea:fixture-pass@db/tea" };
+      expect(oauthMaterialSecrets({ env })).toEqual([env.STORE, "fixture-pass"]);
+      const credentialFlags = { env: { STORE: false }, headers: {} };
+      expect(oauthMaterialSecrets({ env, credentialFlags })).toEqual([]);
+    });
     it("redacts credential arguments echoed by a server", () => {
       const secrets = oauthMaterialSecrets({ args: ["--token", "fixture-private-value", "/tmp"] });
       expect(secrets).toContain("fixture-private-value");

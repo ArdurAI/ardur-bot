@@ -12,8 +12,14 @@ function fixture() {
     generation: string;
     hostRoots: string[];
   } | null = null;
+  const settings = vi.fn(async () => ({ ownerUserId: "owner" }));
   const prisma = {
-    deploymentSettings: { findUnique: vi.fn(async () => ({ ownerUserId: "owner" })) },
+    deploymentSettings: {
+      findUnique: settings,
+      updateMany: vi.fn(async ({ where }) => ({
+        count: (await settings()).ownerUserId === where.ownerUserId ? 1 : 0,
+      })),
+    },
     hostRegistration: {
       create: vi.fn(async ({ data }) => {
         if (registration) throw new Error("Already paired");
@@ -22,7 +28,13 @@ function fixture() {
       }),
       findUnique: vi.fn(async () => registration),
       deleteMany: vi.fn(async ({ where }) => {
-        if (registration?.userId === where.userId) registration = null;
+        const former = typeof where.userId === "object";
+        if (
+          !registration ||
+          (registration.userId === (where.userId.not ?? where.userId)) === former
+        )
+          return { count: 0 };
+        registration = null;
         return { count: 1 };
       }),
     },
@@ -224,6 +236,21 @@ describe("host pairing and grants", () => {
     await bridge.hub.request({ ...request, id: "revoked" }, worker);
     expect(host.send).toHaveBeenCalledTimes(1);
     bridge.hub.detach();
+  });
+  it("replaces the computer of a former owner, and only then lets its connection go", async () => {
+    const { bridge, prisma } = fixture();
+    const wire = () => ({ send: vi.fn(async (_frame: HostFrame) => {}), close: vi.fn() });
+    const former = wire();
+    await bridge.pair("owner");
+    bridge.hub.attach(former, "owner", "first");
+    await bridge.disconnect("member");
+    expect(former.close).not.toHaveBeenCalled();
+
+    prisma.deploymentSettings.findUnique.mockResolvedValue({ ownerUserId: "next" });
+    const { token } = await bridge.pair("next");
+    expect(former.close).toHaveBeenCalledTimes(1);
+    expect(await bridge.registrationFor(`Bearer ${token}`)).toMatchObject({ userId: "next" });
+    await expect(bridge.pair("next")).rejects.toThrow("Already paired");
   });
   it("mints once for the owner, stores only a digest, and revokes", async () => {
     const { bridge, prisma } = fixture();
@@ -589,6 +616,16 @@ it("keeps MCP calls tied to active bot runs and tool grants alongside settings r
   };
   try {
     await expect(bridge.result(request.operation, request.scope)).rejects.toThrow("active bot run");
+    bridge.hub.detach();
+    await expect(
+      bridge.result({ op: "mcp.tools", serverId: "server", revision: 1 }, request.scope),
+    ).rejects.toThrow("The computer that runs this program is not connected.");
+    bridge.hub.attach(host, "owner", registration.generation);
+    const left = bridge.result({ op: "mcp.tools", serverId: "server", revision: 1 }, request.scope);
+    bridge.hub.detach();
+    await expect(left).rejects.toThrow("The computer that runs this program is not connected.");
+    bridge.hub.attach(host, "owner", registration.generation);
+    host.send.mockClear();
     await bridge.hub.request({ ...request, id: "missing-run" }, worker);
     expect(host.send).not.toHaveBeenCalled();
     prisma.run.findFirst.mockResolvedValue({ id: "run" } as never);

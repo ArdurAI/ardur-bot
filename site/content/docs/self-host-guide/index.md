@@ -49,6 +49,65 @@ start) stops the database, the services and any bot command they started, and mo
 of them cannot move because a file is in use, nothing moves and the app says so. To undo a reset,
 quit the app and move them back.
 
+### Back up, move or remove the desktop app
+
+The data folder with everything above is here:
+
+| System | Data folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Ardur Bot` |
+| Linux | `~/.config/Ardur Bot` |
+| Windows | `%APPDATA%\Ardur Bot` |
+
+**Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Then
+pack the whole folder into one archive: **Compress** in the Finder, or on Linux
+`(umask 077; tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot")`. Do not copy the loose files to a USB stick: many
+sticks lose the file permissions, and the database then refuses to start. The archive contains your keys
+(`secrets.env`), so keep it as safe as a password. Folders of your own that a bot works in are elsewhere
+and need their own backup.
+
+**Restore, or move to another computer.** The new computer needs the same system, the same processor
+type, and the same or a newer version of the app.
+
+1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
+2. Unpack the archive so that the folder is in the place shown above, under the same name.
+3. Start the app. Your bots, chats and files are there.
+4. If you had extensions, open **Settings > Extensions**, press **Start over** and install them again. The
+   password store of the old computer protects their settings, so these cannot move along. Under another
+   user name, uninstall your plugins too and install them again.
+5. If this computer was connected to a server, connect it again. If an added computer says that its saved
+   key is missing, edit it and enter its key and certificate files again.
+
+Do not run the old and the new copy at the same time: both would run the same routines and answer the same
+messages.
+
+**Remove.** Turn off **Run on startup** under Settings, System (macOS and Windows) and quit the app. Then
+remove it the way you installed it: move it to the Trash, `brew uninstall --cask ardur`,
+`sudo apt remove ardur`, delete the AppImage file, or uninstall it in the Windows settings. Your data
+stays. To delete the data too, delete the data folder; this cannot be undone. On a Mac, you can also
+delete the entry "Ardur Bot Safe Storage" in Keychain Access. If you added other computers with a key or
+certificates, delete the folder `~/.ardurbot/host` as well.
+
+If the data folder contains `stack/.env`, the app runs its services in Docker, and chats and files are in
+Docker volumes. Open a terminal in the `stack` folder for the commands below and run these two lines first,
+with the version of the app in place of `1.2.3`. The app keeps both values out of `.env`; without them the
+commands could change another installation on the same computer.
+
+```bash
+export COMPOSE_PROJECT_NAME=ardurbot-desktop
+export ARDURBOT_IMAGE_TAG=v1.2.3
+```
+
+- **Back up** in this order: while the app is open, run the backup for published images under
+  [Backup](#backup). It writes into `stack/backups`. Then quit the app and pack the data folder, so that
+  the archive contains both.
+- **Restore:** put the data folder in place before the first start, run the commands under
+  [Restore](#restore) without the last `ardur up -d --wait`, and open the app.
+- **Remove everything:** see [Remove an installation](#remove-an-installation), with
+  `name=ardurbot-desktop`.
+
+Where a command names the volume `ardurbot_appdata`, write `ardurbot-desktop_appdata`.
+
 ## Published images (no checkout)
 
 Pull Postgres and `ghcr.io/ardurai/ardur-bot/app` into any empty folder. No clone or image build.
@@ -125,7 +184,7 @@ supervisor at startup naming the variable, rather than surfacing later as a fail
 1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` (`openssl rand -hex 16`), plus `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `SCREEN_PROXY_SECRET`, and `SANDBOX_SUPERVISOR_TOKEN` to independent long random strings (32+ characters; 64 hex for `ENCRYPTION_KEY`; for example `openssl rand -hex 32` for each). All four are required: a service that still has an example value stops at startup and names the variable in its log (`docker compose logs api`). Keep existing `ENCRYPTION_KEY` values so stored credentials stay decryptable.
 2. Optional: set `OPENROUTER_API_KEY` (and `COMPOSIO_API_KEY` if you want Plugins). You can also add model accounts in the app after signing up.
 3. `docker compose --env-file .env -f infra/compose/docker-compose.yml up --build`. This also builds the computer image, through the `computer` service.
-4. Open the web origin (`http://127.0.0.1:5173` by default). The first registered user becomes the deployment owner.
+4. Open the web origin (`http://127.0.0.1:5173` by default). The first registered user becomes the deployment owner; see [Change the owner](#change-the-owner).
 
 On Windows, if an older clone with `core.autocrlf=true` leaves the computer pane hung on boot (`bash\r` in sandbox logs): from a clean worktree, set `git config core.autocrlf false`, run `git add --renormalize . && git checkout -- .`, then rebuild with `pnpm sandbox:build`.
 
@@ -395,8 +454,9 @@ next to the ones that are there, press **Review changes**, then **Apply**:
 }
 ```
 
-A server that is not in the list any more is removed. Then press **Review tools** on its card to
-start the program and choose what the bots may use.
+A server that is not in the list any more is removed. Then **Review tools** opens for each new server.
+It starts the program and lets you choose what the bots may use. The button on the server's card opens
+it again.
 
 On a server installation, programs are off, because they would run inside the
 API and worker, next to the server's own secrets. To allow single programs anyway, set both of
@@ -612,7 +672,7 @@ then run `systemctl daemon-reload`.
 ### Published images
 
 Restore into an empty installation: on another machine, or on this one after the old installation is
-removed. A new folder on the same machine is not enough, because it uses the same volumes. Use the same
+[removed](#remove-an-installation). A new folder on the same machine is not enough, because it uses the same volumes. Use the same
 version or a newer one. Put `docker-compose.images.yml` in a folder and the saved `env` next to it as
 `.env`, then set `from` to the folder with the backup:
 
@@ -635,9 +695,8 @@ If the database is not empty, the import stops at the first conflict and changes
 computer with their files on the next message.
 
 If a step after the import fails, running it all again stops at the data that is already there. In a new
-installation that holds nothing else, start over with
-`docker compose --env-file .env -f docker-compose.images.yml down -v`. **This deletes everything in that
-installation**, so check first that it is the new one.
+installation that holds nothing else, [remove it](#remove-an-installation) and start over. **This deletes
+everything in that installation**, so check first that it is the new one.
 
 ### Production snapshots
 
@@ -665,6 +724,30 @@ or `appdata.tgz`.
 ```bash
 ./scripts/restore.sh backups/<stamp>
 ```
+
+## Remove an installation
+
+**This deletes all chats, accounts, files and saved keys for good.** Make a [backup](#backup) first if you
+may need them, and delete the bots in the app: this also removes their own computers, including those at a
+remote provider (E2B, Daytona or Box). A Team Computer is not removed with its bots: if it is at a remote
+provider, delete it there.
+
+`docker compose ls -a` shows the installations on this machine. Put the name of the one you want to remove
+into the first line, then run this in the folder with `.env` and `docker-compose.images.yml`:
+
+```bash
+name=ardurbot
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile updater stop
+docker ps -aq --filter label=ardurbot.managed=true --filter "volume=${name}_appdata" | xargs -r docker rm -f
+docker compose -p "$name" --env-file .env -f docker-compose.images.yml --profile updater down -v
+```
+
+The third line is needed because the bots' computers are not part of the Compose file: as long as one exists,
+`down -v` leaves the volume with the bots' files behind. `docker volume ls --filter "name=${name}_"` then
+lists nothing.
+
+For the production deployment, run the commands in the repository root with `name=ardurbot-prod` and
+`-f infra/compose/docker-compose.prod.yml`.
 
 ## Upgrade
 
@@ -820,7 +903,23 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater up -d --build updater
 ```
 
-It exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
+If the server is already running, restart its API as well, because it reads the credential when it starts:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  up -d --wait --no-build --pull never api
+```
+
+The server's owner then finds **Check for updates** and **Update** in **Settings → Updates**. The
+page waits while the server restarts and says how the update ended. When the updater refuses to
+start, the page says why. When an update that started fails, the reason is in the updater's log:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  --profile updater logs updater
+```
+
+The updater also exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
 `ARDURBOT_UPDATER_TOKEN`. Operator CLI upgrades above do not need it; the sidecar is for automated
 apply/rollback over that private HTTP API.
 
@@ -832,11 +931,12 @@ restart it — so the work happens in a separate `updater` container that outliv
   outgoing tag in `ARDURBOT_IMAGE_TAG_PREVIOUS`, explicitly pulls the new image, then runs
   `up -d --wait --pull never`. No build runs on the server.
 - *Fork (Advanced):* a fork has no published images, so the sidecar fast-forwards the checkout in
-  `ARDURBOT_DEPLOY_DIR` and runs `up -d --build`. This builds on the server and takes minutes rather
-  than seconds. Point it only at a fork you control and have reviewed — the sidecar runs that
+  `ARDURBOT_DEPLOY_DIR`, runs `build` and then `up -d`. This builds on the server and takes minutes
+  rather than seconds. Bots keep working during the build and pause only while the services are
+  replaced. Point it only at a fork you control and have reviewed — the sidecar runs that
   Compose file through a root-equivalent Docker socket.
 
-Updates and rollbacks run one at a time. A failed pull leaves running services alone; a failed recreate restores the previous environment
+Updates and rollbacks run one at a time. A failed pull or build leaves running services alone; a failed recreate restores the previous environment
 pin and attempts to redeploy the cached previous image. A failed fork build also restores the
 pre-update branch and commit (including when checkout succeeded but merge did not) so a later
 manual `--build` cannot deploy the rejected or unintended revision. Database migrations are not
@@ -924,6 +1024,27 @@ Enabling the `updater` profile requires `ARDURBOT_UPDATER_TOKEN` to be a dedicat
 least 32 characters in production). It must differ from `BETTER_AUTH_SECRET`,
 `SANDBOX_SUPERVISOR_TOKEN`, and `SCREEN_PROXY_SECRET`. Leave the profile disabled if you would
 rather not grant the capability.
+
+## Change the owner
+
+One person owns a server. Only they can update it, connect computers and use boards. The first person
+to register becomes the owner. When the owner deletes their account, nobody takes over by registering
+as long as somebody else has an account; on an empty server, the next person to register is the owner
+again. Before an owner leaves, choose the next one by the email address of an existing account.
+In a checkout with the production Compose file:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec -T postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v email="$1"' sh new-owner@example.com <<'SQL'
+UPDATE deployment_settings
+SET "ownerUserId" = (SELECT id FROM "user" WHERE email = lower(:'email'))
+WHERE EXISTS (SELECT 1 FROM "user" WHERE email = lower(:'email'));
+SQL
+```
+
+`UPDATE 1` means that it worked, and `UPDATE 0` that no account has this address. For another
+installation, use its own Compose file. The new owner reloads the page or opens the phone app again,
+pairs their computer and sets up their own board.
 
 ## Other deployment layouts
 

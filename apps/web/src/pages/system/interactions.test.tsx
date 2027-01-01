@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   voice: vi.fn(async () => ({ transcribe: true })),
   me: vi.fn(async () => ({ userId: "user", spaceId: "space" })),
   forgetDeletedSpace: vi.fn(),
+  bots: vi.fn(async () => [{ id: "bot", name: "Coordinator" }]),
 }));
 vi.mock("../../lib/deleted-space", () => ({ forgetDeletedSpace: fake.forgetDeletedSpace }));
 vi.mock("./bridge", () => ({ systemBridge: () => bridge }));
@@ -34,7 +35,7 @@ vi.mock("../../lib/rpc", () => ({
   selectedSpaceId: () => "space",
   rpc: {
     me: fake.me,
-    bots: { list: async () => [{ id: "bot", name: "Coordinator" }] },
+    bots: { list: fake.bots },
     threads: { send: fake.send },
     voice: { status: fake.voice },
   },
@@ -126,6 +127,37 @@ it("sends quick access to the chosen bot's normal thread, retaining its nonce af
   expect(fake.send.mock.calls[1]![0]).toEqual(nonce);
   expect(fake.quickBot).toHaveBeenCalledWith({ userId: "user", spaceId: "space" }, "bot");
   expect(fake.close).toHaveBeenCalledOnce();
+});
+it("writes to the only bot without a choice, and asks for one when there are several", async () => {
+  const type = (c: HTMLElement) =>
+    act(async () => {
+      const textarea = c.querySelector("textarea")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        textarea,
+        "A task",
+      );
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const enter = (c: HTMLElement) =>
+    act(async () =>
+      c
+        .querySelector("textarea")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+    );
+  const one = await render(<QuickComposer signedIn />);
+  await type(one);
+  await enter(one);
+  expect(fake.send.mock.calls[0]![0]).toMatchObject({ botId: "bot", text: "A task" });
+
+  fake.bots.mockResolvedValueOnce([
+    { id: "bot", name: "Coordinator" },
+    { id: "other", name: "Other" },
+  ]);
+  const several = await render(<QuickComposer signedIn />);
+  await type(several);
+  await enter(several);
+  expect(fake.send).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(several.querySelector("select"));
 });
 it("looks for a deleted space only when quick access could not load", async () => {
   await render(<QuickComposer signedIn />);

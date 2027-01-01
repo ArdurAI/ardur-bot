@@ -567,6 +567,7 @@ msgstr ""
 #: src/pages/DelegationLines.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/TeamBoard.tsx
+#: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Accepted"
 msgstr "Aceito"
 
@@ -1542,6 +1543,7 @@ msgstr "bot"
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
+#: src/pages/system/QuickComposer.tsx
 msgid "Bot"
 msgstr "Bot"
 
@@ -1596,6 +1598,14 @@ msgstr "Bots respondendo ao mesmo tempo"
 #: src/lib/working-indicator.ts
 msgid "Bots are working"
 msgstr "Bots estão trabalhando"
+
+#: src/pages/customize/PluginsPage.tsx
+msgid "Bots can no longer use its skills, commands, and tools."
+msgstr ""
+
+#: src/pages/customize/SkillsPage.tsx
+msgid "Bots can no longer use this skill."
+msgstr ""
 
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
@@ -1700,6 +1710,8 @@ msgstr "Não é possível acessar o servidor."
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/customize/ConfigureExtension.tsx
+#: src/pages/customize/CustomizeControls.tsx
+#: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/McpCredentialFix.tsx
 #: src/pages/customize/PluginsPage.tsx
@@ -2687,10 +2699,6 @@ msgstr "Rodada de coordenação: {asked} perguntados, {answered} respostas"
 #: src/pages/GroupPanel.tsx
 msgid "Coordinator"
 msgstr "Coordenador"
-
-#: src/pages/system/QuickComposer.tsx
-msgid "Coordinator bot"
-msgstr ""
 
 #: src/components/RunEvidence.tsx
 #: src/pages/account/AccountSettings.tsx
@@ -5282,6 +5290,10 @@ msgstr ""
 msgid "Install Hermes"
 msgstr "Instalar o Hermes"
 
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Install your extensions again afterwards, and choose again which bots may use them. Their old files and settings stay in the app's data folder."
+msgstr ""
+
 #: src/pages/customize/PluginsPage.tsx
 msgid "Installed"
 msgstr ""
@@ -5411,6 +5423,14 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Suas conversas, arquivos e rotinas serão excluídos permanentemente. Os bots criados ficam na sua lista."
+
+#: src/pages/customize/PluginsPage.tsx
+msgid "Its plugins leave this list. You can add the marketplace again later."
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Its settings are deleted, and bots can no longer use its tools."
+msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Jev needs a TypeSafe API key."
@@ -5790,6 +5810,7 @@ msgstr ""
 
 #: src/App.tsx
 #: src/components/GoalConditionSupport.tsx
+#: src/components/SoftwareUpdateSection.tsx
 #: src/pages/board/Board.tsx
 #: src/pages/customize/CustomizeControls.tsx
 #: src/pages/IntegrationSetup.tsx
@@ -7837,6 +7858,13 @@ msgstr "Remover"
 msgid "Remove {0}"
 msgstr "Remover {0}"
 
+#. placeholder {0}: marketplace.name
+#. placeholder {0}: skill.name
+#: src/pages/customize/PluginsPage.tsx
+#: src/pages/customize/SkillsPage.tsx
+msgid "Remove {0}?"
+msgstr ""
+
 #. placeholder {0}: targetName(removing)
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remove {0}? Its saved connection and credentials will be deleted. Past run history remains."
@@ -8246,7 +8274,9 @@ msgstr ""
 #: src/components/integrations/catalog/BotToolReview.tsx
 #: src/components/integrations/catalog/IntegrationManage.tsx
 #: src/components/integrations/catalog/McpToolReview.tsx
+#: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpDefaults.tsx
+#: src/pages/customize/PluginsPage.tsx
 #: src/pages/McpServersOverlay.tsx
 msgid "Review tools"
 msgstr ""
@@ -9275,6 +9305,14 @@ msgstr ""
 msgid "Start or stop dictation in the chat you are typing in."
 msgstr ""
 
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over"
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Start over with extensions?"
+msgstr ""
+
 #: src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
 msgstr "Começar a gravar"
@@ -9637,7 +9675,7 @@ msgid "The computer's SSH host key has changed. Make sure it is really your comp
 msgstr ""
 
 #: src/pages/fleet/FleetSettings.tsx
-msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test."
+msgid "The computer's SSH host key is not known yet. Connect to it once with ssh on the computer that runs Ardur, then press Test. For a server in Docker, the Fleet guide shows the steps."
 msgstr ""
 
 #: src/pages/shell/provider-error-message.tsx
@@ -9708,6 +9746,10 @@ msgstr "A ação anterior pode ter terminado. Vou verificar antes de tentar nova
 msgid "The reviewer was changed in another window."
 msgstr "O revisor foi alterado em outra janela."
 
+#: src/pages/fleet/FleetSettings.tsx
+msgid "The saved key of this computer is missing or cannot be read. Edit the computer, enter all its key and certificate files again, then press Test."
+msgstr ""
+
 #: src/lib/mcp-sign-in.ts
 msgid "The saved sign-in expired. Sign in again."
 msgstr ""
@@ -9735,6 +9777,14 @@ msgstr ""
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "The sign-in did not work"
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update did not work. The server still runs the version it had. The updater's log says why."
+msgstr ""
+
+#: src/components/SoftwareUpdateSection.tsx
+msgid "The update failed, and the server may need repair. The updater's log says why."
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx
@@ -10310,6 +10360,13 @@ msgstr "Deixar de seguir"
 msgid "Uninstall"
 msgstr ""
 
+#. placeholder {0}: item.name
+#. placeholder {0}: row.name
+#: src/pages/customize/ExtensionsPage.tsx
+#: src/pages/customize/PluginsPage.tsx
+msgid "Uninstall {0}?"
+msgstr ""
+
 #: src/components/ai/CompactWorkRecord.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/LearningCurator.tsx
@@ -10413,10 +10470,6 @@ msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx
 msgid "Update failed"
-msgstr ""
-
-#: src/components/SoftwareUpdateSection.tsx
-msgid "Update finished with errors"
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx

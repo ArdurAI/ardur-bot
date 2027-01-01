@@ -84,7 +84,13 @@ export function redactBindings(bindings: Record<string, unknown>): Record<string
 
 // Start only at a local-part boundary, never at every character of a long token.
 const EMAIL = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const CREDENTIAL_URL = /(https?:\/\/)[^\s/:@]+:[^\s/@]+@/gi;
+// Any scheme, such as a database address, and whatever stands before it: diff signs, colour codes.
+// A password may hold an unescaped "@", so the last one ends it.
+const CREDENTIAL_URL = /(:\/\/)[^\s/:@]*:[^\s/]+@/g;
+// The same within one value. Compact JSON, settings and queries go on right after the address, and
+// the name of the next value must stay readable, or that value is not recognized as a password.
+const BOUNDED_CREDENTIAL_URL =
+  /(:\/\/)(?:(?!["'`][,}\]:;)&>]|[;&?,][A-Za-z_][\w-]*=)[^\s/:@])*:(?:(?!["'`][,}\]:;)&>]|[;&?,][A-Za-z_][\w-]*=)[^\s/])+@/g;
 const ASSIGNMENT_KEY =
   /(["'])([^"'\r\n]*)\1\s*[:=]\s*|(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)["']?\s*[:=]\s*/g;
 // Empty, elided and template values are documentation placeholders, not secrets.
@@ -98,6 +104,23 @@ function quotedEnd(text: string, start: number): number {
     end += text[end] === "\\" ? 2 : 1;
   }
   return Math.min(end, text.length);
+}
+
+/** The end of a value in JSON that is itself a string: the same escaped quote closes it. */
+function escapedQuotedEnd(text: string, start: number, quote: string): number {
+  const first = start + quote.length;
+  // A backslash of the value takes twice as many as the next power of two above the quote's own.
+  const own = 2 ** (33 - Math.clz32(quote.length - 1));
+  let end = text.indexOf(quote, first);
+  while (end >= 0) {
+    let slashes = end;
+    while (slashes > first && text[slashes - 1] === "\\") slashes--;
+    // Backslashes before the closing quote are either the value's own, which come in pairs at
+    // this depth, or they belong to a quote inside the value.
+    if ((end - slashes) % own === 0) return end;
+    end = text.indexOf(quote, end + quote.length);
+  }
+  return text.length;
 }
 
 function containerEnd(text: string, start: number): number {
@@ -229,10 +252,20 @@ function redactAssignments(text: string, credentialsOnly = false, commandOutput 
     if (!isSensitiveKey(credentialKey) && !privacyKey) continue;
     const start = keys.lastIndex;
     const quote = text[start];
+    // A quote with backslashes, or a single quote inside a shell's single quotes: '\''
+    const escapedQuote = /^(?:\\+["']|'\\'')/.exec(text.slice(start, start + 64))?.[0];
     if (commandOutput && match[2] === undefined && isCodeValue(text, start)) continue;
     let end = start;
     let replacement = REDACTED;
-    if (quote === '"' || quote === "'" || (commandOutput && quote === "`")) {
+    if (escapedQuote) {
+      end = escapedQuotedEnd(text, start, escapedQuote);
+      const closed = end < text.length;
+      const value = text.slice(start + escapedQuote.length, end);
+      if (closed) end += escapedQuote.length;
+      keys.lastIndex = end;
+      if (closed && PLACEHOLDER.test(value)) continue;
+      replacement = `${escapedQuote}${REDACTED}${closed ? escapedQuote : ""}`;
+    } else if (quote === '"' || quote === "'" || (commandOutput && quote === "`")) {
       end = quotedEnd(text, start);
       const closed = text[end] === quote;
       const value = text.slice(start + 1, end);
@@ -292,9 +325,11 @@ function redactText(text: string, credentialsOnly: boolean, commandOutput = fals
     REDACTED,
   );
   // Hide URL credentials before their password/host suffix can look like an email.
+  if (result.includes("@")) result = result.replace(BOUNDED_CREDENTIAL_URL, `$1${REDACTED}@`);
+  result = redactAssignments(result, credentialsOnly, commandOutput);
+  // What is left had such a boundary in the password itself.
   if (result.includes("@")) result = result.replace(CREDENTIAL_URL, `$1${REDACTED}@`);
   if (!credentialsOnly && result.includes("@")) result = result.replace(EMAIL, REDACTED);
-  result = redactAssignments(result, credentialsOnly, commandOutput);
   for (const [pattern, replacement] of TEXT_REDACTIONS)
     result = result.replace(pattern, replacement);
   // SHA-1 commit IDs share the AWS key length but are public provenance, not credentials.

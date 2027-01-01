@@ -19,7 +19,9 @@ import {
   isMcpOAuthAttemptReplaced,
   lockMcpServerRevision,
   McpClientRegistrationRequiredError,
+  McpComputerNotConnectedError,
   McpConnector,
+  McpProgramNotAllowedError,
   McpReauthorizationRequiredError,
 } from "@ardurbot/adapters";
 import type {
@@ -674,7 +676,11 @@ export class IntegrationConnections {
       await this.recordFailure(actor, server, error, oauthSessionId);
       if (!server.catalogId)
         throw new ORPCError("PRECONDITION_FAILED", {
-          message: "Could not connect this server. Check its configuration and try again.",
+          message:
+            error instanceof McpProgramNotAllowedError ||
+            error instanceof McpComputerNotConnectedError
+              ? error.message
+              : "Could not connect this server. Check its configuration and try again.",
         });
     }
   }

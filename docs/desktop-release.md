@@ -256,8 +256,9 @@ An evidence waiver cannot bypass installation checks.
   rather than a symlink, so Electron can locate its helpers. Cleanup removes the temporary tap;
   no existing tap is changed. Both CI architectures execute natively, with unchanged readiness budgets.
 - **Linux (`ubuntu-24.04`, native ARM runner when available)**: each format runs in its own
-  fresh `ubuntu:24.04` container. Install the deb with apt, including dependencies; install the
-  AppImage as an executable. Launch as a non-root user under Xvfb and a session bus. Probe user
+  fresh `ubuntu:24.04` container. Install the deb with apt and only the packages it names; install
+  the AppImage as an executable, next to the libraries a desktop system has. The run passes only
+  when the last step inside the container reports that the app opened. Launch as a non-root user under Xvfb and a session bus. Probe user
   namespaces: use `--no-sandbox` only if the container denies them and record that reason.
   Use `--appimage-extract-and-run` only when FUSE is unavailable, also recording why.
 - **Windows (`windows-2022`)**: silently install NSIS with `/S /D=<temporary directory>`;

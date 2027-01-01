@@ -202,5 +202,7 @@ describe("truncateOutput", () => {
     const long = truncateOutput("x".repeat(20_000));
     expect(long.startsWith("…")).toBe(true);
     expect(long.length).toBeLessThan(9_000);
+    const lines = truncateOutput(`TOKEN=${"x".repeat(5_000)}\n${"y".repeat(5_000)}\nthe reason`);
+    expect(lines).toBe(`…${"y".repeat(5_000)}\nthe reason`);
   });
 });

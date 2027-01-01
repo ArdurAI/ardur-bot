@@ -193,6 +193,7 @@ describe("desktop preload bridge", () => {
       "prepareDrop",
       "recoverPlugins",
       "selectPaths",
+      "startOver",
       "uninstall",
       "uninstallPlugin",
     ]);

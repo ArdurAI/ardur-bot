@@ -442,34 +442,37 @@ test("a malformed address is rejected before anything is written", async () => {
   }).toPass();
 });
 
-test("a generic web page is not accepted as an Ardur server", async () => {
-  const plain = createServer((_request, response) => {
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end("<!doctype html><p>not Ardur</p>");
-  });
-  await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
-  const address = plain.address();
-  if (address === null || typeof address === "string") throw new Error("plain server has no port");
-
-  try {
-    app = await launch();
-    const setup = await app.firstWindow();
-    await setup.getByRole("radio", { name: /Existing instance/ }).check();
-    await setup.locator("#server-url").fill(`http://127.0.0.1:${address.port}`);
-    await setup.getByRole("button", { name: "Continue" }).click();
-
-    await expect(setup.locator("#status")).toHaveText(
-      "That address did not respond like an Ardur server.",
-    );
-    await expect(async () => {
-      await expect(readFile(path.join(userData, "setup.json"), "utf8")).rejects.toThrow();
-    }).toPass();
-  } finally {
-    await new Promise<void>((resolve, reject) => {
-      plain.close((error) => (error ? reject(error) : resolve()));
+for (const status of [200, 404, 405]) {
+  test(`a generic web page that answers ${status} is not accepted as an Ardur server`, async () => {
+    const plain = createServer((_request, response) => {
+      response.writeHead(status, { "content-type": "text/html; charset=utf-8" });
+      response.end("<!doctype html><p>not Ardur</p>");
     });
-  }
-});
+    await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
+    const address = plain.address();
+    if (address === null || typeof address === "string")
+      throw new Error("plain server has no port");
+
+    try {
+      app = await launch();
+      const setup = await app.firstWindow();
+      await setup.getByRole("radio", { name: /Existing instance/ }).check();
+      await setup.locator("#server-url").fill(`http://127.0.0.1:${address.port}`);
+      await setup.getByRole("button", { name: "Continue" }).click();
+
+      await expect(setup.locator("#status")).toHaveText(
+        "That address did not respond like an Ardur server.",
+      );
+      await expect(async () => {
+        await expect(readFile(path.join(userData, "setup.json"), "utf8")).rejects.toThrow();
+      }).toPass();
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        plain.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
+}
 
 test("the setup probe refuses redirects instead of following them", async () => {
   const redirect = createServer((_request, response) => {

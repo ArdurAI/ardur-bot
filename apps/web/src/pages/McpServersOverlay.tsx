@@ -83,7 +83,8 @@ export function McpServersOverlay({
   const { t } = useLingui();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [reviewing, setReviewing] = useState<McpServer | null>(null);
+  // Bots get a server's tools once they were read, so new servers are reviewed one by one.
+  const [reviewing, setReviewing] = useState<McpServer[]>([]);
   const refreshes = useRef({ asked: 0, shown: 0 });
   const [servers, setServers] = useState<McpServer[]>([]);
   const [bots, setBots] = useState<Bot[]>([]);
@@ -204,6 +205,7 @@ export function McpServersOverlay({
       return;
     }
     setSaving(true);
+    let stored = false;
     try {
       const slug = deriveMcpSlug(name);
       const headers = headerValue.trim()
@@ -229,15 +231,13 @@ export function McpServersOverlay({
               secret: secret || undefined,
               enabled: true,
             });
-      // A saved credential is checked once, so the server's state says whether it works.
-      const checked =
-        transport === "stdio" || !(secret.trim() || headerValue.trim())
-          ? true
-          : await rpc.mcp.servers.tools({ serverId: created.id }).then(
-              () => true,
-              () => false,
-            );
-      const listed = await refresh();
+      // Bots get no tools before they were read once. It also says whether a credential works.
+      const checked = await rpc.mcp.servers.tools({ serverId: created.id }).then(
+        () => true,
+        () => false,
+      );
+      // The server is saved: a list that cannot be read must not ask for it a second time.
+      stored = true;
       setName("");
       setEndpoint("");
       setSecret("");
@@ -245,13 +245,20 @@ export function McpServersOverlay({
       setCommand("");
       setArgs("");
       setAdding(false);
-      if (!checked)
-        setError(
-          mcpFailureSentence(listed.find((item) => item.id === created.id)?.lastError) ??
-            t`Could not load this account’s tools.`,
-        );
+      const listed = await refresh();
+      const added = listed.find((item) => item.id === created.id);
+      if (checked) {
+        if (added) setReviewing([added]);
+        return;
+      }
+      // A server that wants a browser sign-in offers it on its card.
+      const givenCredential = secret.trim() || headerValue.trim();
+      if (givenCredential || mcpSignIn(added?.lastError)?.credential !== false)
+        setError(mcpFailureSentence(added?.lastError) ?? t`Could not load this account’s tools.`);
     } catch (err) {
-      setError(errorMessage(err, t`Could not add MCP server`));
+      setError(
+        errorMessage(err, stored ? t`Could not load MCP servers` : t`Could not add MCP server`),
+      );
     } finally {
       setSaving(false);
     }
@@ -368,15 +375,37 @@ export function McpServersOverlay({
     <McpSettingsFrame embedded={embedded} onClose={onClose}>
       <div className="contents">
         {editing ? (
-          <McpConfigEditor onClose={() => setEditing(false)} onApplied={() => void refresh()} />
+          <McpConfigEditor
+            onClose={() => setEditing(false)}
+            onApplied={() => {
+              const known = new Set(servers.map((server) => server.id));
+              void refresh()
+                .then((listed) =>
+                  // Without a loaded list, nobody can tell which servers are new.
+                  setReviewing(
+                    loaded
+                      ? listed.filter(
+                          (server) =>
+                            server.enabled &&
+                            !server.catalogId &&
+                            !server.managedBy &&
+                            !known.has(server.id),
+                        )
+                      : [],
+                  ),
+                )
+                .catch(() => undefined);
+            }}
+          />
         ) : null}
-        {reviewing ? (
+        {reviewing[0] ? (
           <McpToolReview
-            server={reviewing}
+            key={reviewing[0].id}
+            server={reviewing[0]}
             bots={bots}
             assignments={botAssignments}
             onClose={() => {
-              setReviewing(null);
+              setReviewing((current) => current.slice(1));
               // Reading the tools starts a program, so its state may have changed.
               void refresh().catch(() => undefined);
             }}
@@ -409,7 +438,7 @@ export function McpServersOverlay({
             onBusyChange={setDefaultsBusy}
             onEnabled={async (server) => {
               await refresh();
-              setReviewing(server);
+              setReviewing([server]);
             }}
           />
           <div className="flex flex-wrap gap-2 empty:hidden">
@@ -655,7 +684,7 @@ export function McpServersOverlay({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setReviewing(server)}
+                            onClick={() => setReviewing([server])}
                           >
                             <Trans>Review tools</Trans>
                           </Button>

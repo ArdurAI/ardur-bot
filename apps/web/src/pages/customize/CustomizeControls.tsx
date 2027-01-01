@@ -1,4 +1,12 @@
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +20,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDownAZ, ArrowDownWideNarrow, Ellipsis, ListFilter, Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 
 export type CatalogTab = "yours" | "catalog";
 export type ListSort = "name" | "recent";
@@ -109,6 +118,14 @@ export function CustomizeToolbar({
   );
 }
 
+type RowAction = {
+  label: string;
+  action(): void;
+  disabled?: boolean;
+  /** Asked before an action that deletes something. */
+  confirm?: { title: string; description: string };
+};
+
 export function RowMenu({
   name,
   actions,
@@ -116,25 +133,68 @@ export function RowMenu({
 }: {
   name: string;
   disabled?: boolean;
-  actions: { label: string; action(): void; disabled?: boolean }[];
+  actions: RowAction[];
 }) {
   const { t } = useLingui();
+  const [asked, setAsked] = useState<RowAction | null>(null);
+  const [open, setOpen] = useState(false);
+  // The dialog fades out with its button still there: a second press must not run it again.
+  const waiting = useRef(false);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={disabled}
-        render={<Button variant="ghost" size="icon-sm" aria-label={t`Actions for ${name}`} />}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t`Actions for ${name}`} />}
+        >
+          <Ellipsis />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {actions.map((item) => (
+            <DropdownMenuItem
+              key={item.label}
+              disabled={item.disabled}
+              onClick={() => {
+                if (!item.confirm) return item.action();
+                setAsked(item);
+                waiting.current = true;
+                setOpen(true);
+              }}
+            >
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) waiting.current = false;
+          setOpen(next);
+        }}
       >
-        <Ellipsis />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {actions.map((item) => (
-          <DropdownMenuItem key={item.label} disabled={item.disabled} onClick={item.action}>
-            {item.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asked?.confirm?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{asked?.confirm?.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (!waiting.current) return;
+                setOpen(false);
+                waiting.current = false;
+                asked?.action();
+              }}
+            >
+              {asked?.label}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 export function ListSection({

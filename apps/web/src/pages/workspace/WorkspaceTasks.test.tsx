@@ -104,6 +104,22 @@ it("separates queued runs from future routines and applies the correct stop scop
   expect(calls.cancel).toHaveBeenCalledWith({ rootTaskId: "helper-root" });
 });
 
+it("ties every button to the task it belongs to", async () => {
+  await act(async () => root.render(<WorkspaceTasks botId="bot" visible onOpenRun={() => {}} />));
+  const buttons = [...container.querySelectorAll("button")];
+  expect(buttons.length).toBeGreaterThan(4);
+  const described = buttons.map((button) =>
+    (button.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "?")
+      .join(" "),
+  );
+  expect(described.some((text) => text.includes("?"))).toBe(false);
+  const open = described.filter((_, index) => buttons[index]!.textContent === "Open conversation");
+  expect(new Set(open).size).toBe(open.length);
+  expect(open.some((text) => text.startsWith("active "))).toBe(true);
+});
+
 it("does not poll while the tab is hidden", async () => {
   await act(async () =>
     root.render(<WorkspaceTasks botId="bot" visible={false} onOpenRun={() => {}} />),

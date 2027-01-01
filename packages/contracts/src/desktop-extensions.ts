@@ -47,6 +47,8 @@ export interface DesktopCustomization {
     values: Record<string, ExtensionConfigValue>,
   ): Promise<DesktopExtension>;
   uninstall(spaceId: string | null, id: string): Promise<void>;
+  /** Only for settings that cannot be opened: sets them and their files aside. */
+  startOver(spaceId: string | null): Promise<void>;
   selectPaths(kind: "file" | "directory", multiple: boolean): Promise<string[] | null>;
   importSkills(spaceId: string | null): Promise<void>;
   addMarketplace(spaceId: string | null): Promise<void>;

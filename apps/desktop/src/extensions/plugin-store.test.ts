@@ -137,6 +137,23 @@ describe("native plugin recovery", () => {
     const journal = Buffer.from(await readFile(path.join(f.root, "plugins.enc"), "utf8"), "base64");
     expect(JSON.parse(f.storage.decryptString(journal))).toEqual([]);
   });
+  it("keeps the plugins the server knows when another password store wrote the list", async () => {
+    const f = await fixture();
+    await f.store.install("preview");
+    const kept = f.rows[0]!.id;
+    const partial = randomUUID();
+    await mkdir(path.join(f.root, partial));
+    await writeFile(path.join(f.root, "plugins.enc"), randomBytes(80).toString("base64"));
+    await f.store.recover();
+    expect((await readdir(f.root)).sort()).toEqual([kept, partial, "plugins.enc"].sort());
+    expect(f.registry.uninstall).not.toHaveBeenCalled();
+    f.advance();
+    await f.store.recover();
+    expect((await readdir(f.root)).sort()).toEqual([kept, "plugins.enc"].sort());
+    await f.store.uninstall(kept);
+    expect(f.rows).toEqual([]);
+    expect(await readdir(f.root)).toEqual(["plugins.enc"]);
+  });
   it("retries interrupted removal and refuses unreadable recovery records", async () => {
     const f = await fixture();
     await f.store.install("preview");

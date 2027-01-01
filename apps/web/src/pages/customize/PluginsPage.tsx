@@ -29,6 +29,7 @@ import {
   readableDate,
 } from "./CustomizeControls";
 import { customizationReason, ensureCustomizationHost } from "./native";
+import { useToolReview } from "./useToolReview";
 
 export function PluginInstallReview({
   summary,
@@ -157,6 +158,7 @@ export default function PluginsPage({
       setBusy(false);
     }
   }
+  const { reviewTools, toolReview } = useToolReview(refresh);
   function openAdd() {
     setFailed(null);
     setAdding(true);
@@ -169,12 +171,22 @@ export default function PluginsPage({
   }
   async function install() {
     if (!preview) return;
+    let installed = false;
     await action(async () => {
       if (native) {
         if (preview.summary.servers.length) await ensureCustomizationHost();
         await native.installPlugin(selectedSpaceId(), preview.id);
       } else await rpc.plugins.install({ previewId: preview.id });
+      installed = true;
       setPreview(null);
+    });
+    if (!installed || !preview.summary.servers.length) return;
+    // Not part of the install: when it fails, the plugin is there and the menu has it.
+    await action(async () => {
+      const { installs } = await rpc.plugins.list();
+      // Another window can install a plugin meanwhile; the name exists only once.
+      const added = installs.find((row) => row.name === preview.summary.name);
+      if (added) await reviewTools("plugin", added.id);
     });
   }
   const rows = filterAndSort(data.installs, query, sort).filter(
@@ -288,8 +300,20 @@ export default function PluginsPage({
                       name={row.name}
                       disabled={busy}
                       actions={[
+                        ...(row.servers.length && row.state === "installed"
+                          ? [
+                              {
+                                label: t`Review tools`,
+                                action: () => void action(() => reviewTools("plugin", row.id)),
+                              },
+                            ]
+                          : []),
                         {
                           label: t`Uninstall`,
+                          confirm: {
+                            title: t`Uninstall ${row.name}?`,
+                            description: t`Bots can no longer use its skills, commands, and tools.`,
+                          },
                           action: () =>
                             void action(() =>
                               native
@@ -356,6 +380,10 @@ export default function PluginsPage({
                   actions={[
                     {
                       label: t`Remove marketplace`,
+                      confirm: {
+                        title: t`Remove ${marketplace.name}?`,
+                        description: t`Its plugins leave this list. You can add the marketplace again later.`,
+                      },
                       disabled: data.installs.some((row) => row.marketplaceId === marketplace.id),
                       action: () =>
                         void action(() => rpc.plugins.removeMarketplace({ id: marketplace.id })),
@@ -461,6 +489,7 @@ export default function PluginsPage({
           onInstall={() => void install()}
         />
       ) : null}
+      {toolReview}
     </section>
   );
 }

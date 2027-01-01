@@ -1,6 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, readFile, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  open,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type {
@@ -36,6 +46,8 @@ export class FleetService {
   constructor(
     private readonly root: string,
     encryptionKey: string,
+    /** Where keys were kept before; they are still read, and copied to `root` when used. */
+    private readonly earlierRoot?: string,
   ) {
     this.secrets = new EncryptedSecretStore(encryptionKey);
   }
@@ -108,6 +120,8 @@ export class FleetService {
         if (error.code !== "ENOENT") throw error;
       });
     }
+    if (this.earlierRoot)
+      await rm(path.join(this.earlierRoot, "fleet-secrets", secretId), { force: true });
     for (const key of this.providers.keys()) if (key.includes(secretId)) this.providers.delete(key);
     return { ok: true as const };
   }
@@ -116,11 +130,36 @@ export class FleetService {
   ): Promise<{ privateKey?: string; kubeconfig?: string } & Partial<EngineCredentials>> {
     if (!settings.hostSecretId || !/^[a-f0-9-]{36}$/.test(settings.hostSecretId))
       throw new Error("Computer credentials are unavailable.");
-    const ciphertext = await readFile(
-      path.join(this.root, "fleet-secrets", settings.hostSecretId),
-      "utf8",
-    );
-    return JSON.parse(this.secrets.load(ciphertext, settings.hostSecretId));
+    try {
+      const ciphertext = await this.stored(settings.hostSecretId);
+      return JSON.parse(this.secrets.load(ciphertext, settings.hostSecretId));
+    } catch (error) {
+      // Gone, or encrypted with another ENCRYPTION_KEY: only entering the file again helps.
+      throw new Error("credentials-missing", { cause: error });
+    }
+  }
+  private async stored(secretId: string): Promise<string> {
+    const file = path.join(this.root, "fleet-secrets", secretId);
+    try {
+      return await readFile(file, "utf8");
+    } catch (error) {
+      if (!this.earlierRoot || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const earlier = await readFile(path.join(this.earlierRoot, "fleet-secrets", secretId), "utf8");
+    const copy = path.join(path.dirname(file), `.copy-${secretId}-${randomUUID()}`);
+    try {
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+      await writeFile(copy, earlier, { mode: 0o600, flag: "wx" });
+      // A link appears whole or not at all, and never replaces a deletion mark.
+      await link(copy, file);
+    } catch (error) {
+      // Another process copied or deleted it in the meantime; its file counts.
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return await readFile(file, "utf8");
+      // The key is good where it is; the next use tries to copy it again.
+    } finally {
+      await rm(copy, { force: true }).catch(() => undefined);
+    }
+    return earlier;
   }
   provider(connectionId: string, settings: ComputerConnectionSettings, spaceId: string) {
     const key = `${spaceId}:${connectionId}:${JSON.stringify(settings)}`;
@@ -129,11 +168,16 @@ export class FleetService {
       if (this.providers.size > 256) throw new Error("Computer connection limit reached.");
       provider =
         settings.engine === "ssh" && settings.ssh
-          ? new SshSandboxProvider(settings.ssh, undefined, async () => {
-              const key = (await this.load(settings)).privateKey;
-              if (!key) throw new Error("SSH key is unavailable.");
-              return key;
-            })
+          ? new SshSandboxProvider(
+              settings.ssh,
+              undefined,
+              async () => {
+                const key = (await this.load(settings)).privateKey;
+                if (!key) throw new Error("SSH key is unavailable.");
+                return key;
+              },
+              path.join(this.root, "known_hosts"),
+            )
           : new FleetDockerSandboxProvider(settings, undefined, async () => {
               const value = await this.load(settings);
               if (!value.ca || !value.cert || !value.key)

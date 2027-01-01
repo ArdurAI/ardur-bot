@@ -141,6 +141,7 @@ export function McpToolReview({
     >
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogTitle>{t`Review tools`}</DialogTitle>
+        <p className="text-sm text-muted-foreground">{current.name}</p>
         {error ? (
           <div role="alert">
             <p>{error}</p>

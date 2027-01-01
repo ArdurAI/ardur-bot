@@ -97,7 +97,7 @@ export class HostServiceStore {
   }
   async write(config: HostServiceConfig) {
     if (!hostStorageAvailable(this.storage))
-      throw new Error("Unlock secure storage, then try again.");
+      throw new Error("Unlock this computer's password store, then quit and reopen the app.");
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     await writePrivateFile(
       this.file,

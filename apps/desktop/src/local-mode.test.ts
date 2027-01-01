@@ -750,6 +750,42 @@ describe("database watch", () => {
   });
 });
 
+describe("restored data", () => {
+  it.skipIf(process.platform === "win32")(
+    "closes a database folder and settings that a copy left open to everybody",
+    async () => {
+      const root = await userData();
+      const database = path.join(root, "postgres");
+      const secrets = path.join(root, "secrets.env");
+      const seen: number[] = [];
+      const controller = new LocalModeController(
+        harness(root, {
+          allocatePort: async () => 23456,
+          portAvailable: async () => true,
+          postgresFactory: () => ({
+            ...runningPostgres(),
+            initialise: async () => {
+              await mkdir(database, { recursive: true, mode: 0o700 });
+              await writeFile(path.join(database, "PG_VERSION"), "16\n");
+            },
+            start: async () => {
+              // Postgres itself refuses a folder that others can read.
+              seen.push((await stat(database)).mode & 0o777, (await stat(secrets)).mode & 0o777);
+            },
+          }),
+        }),
+      );
+      expect(await controller.start()).toMatchObject({ phase: "ready" });
+      await controller.stop();
+      await chmod(database, 0o777);
+      await chmod(secrets, 0o777);
+      expect(await controller.start()).toMatchObject({ phase: "ready" });
+      expect(seen).toEqual([0o700, 0o600, 0o700, 0o600]);
+      await controller.stop();
+    },
+  );
+});
+
 describe("reset", () => {
   it("moves the database, files and settings aside, and the next start is fresh", async () => {
     const root = await userData();
@@ -949,9 +985,10 @@ describe("reset", () => {
         'const { spawn } = require("node:child_process");',
         // Like a bot command: its own process group, working in the data folder.
         'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd: process.env.DATA_DIR, detached: true, stdio: "ignore" });',
-        'process.stdout.write("command " + child.pid + "\\n");',
-        // Still draining the run when the wait ends, as a worker with a long command is.
+        // Still draining the run when the wait ends, as a worker with a long command is. Set
+        // before the test hears of the command: it quits right after that.
         "process.on('SIGINT', () => undefined);",
+        'process.stdout.write("command " + child.pid + "\\n");',
         "setInterval(() => {}, 1000);",
       ].join("\n");
       const controller = new LocalModeController(

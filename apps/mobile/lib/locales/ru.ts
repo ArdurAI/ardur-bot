@@ -1018,6 +1018,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "The server changed while starting the request": "Сервер изменился при запуске запроса",
   "This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.":
     "Это навсегда удалит аккаунт, ботов, диалоги, память, файлы и сохранённые подключения. Отменить это действие нельзя.",
+  "You own this server. If other people use it, choose a new owner first. The self-host guide says how.":
+    "Вы владелец этого сервера. Если им пользуются другие люди, сначала выберите нового владельца. Как это сделать, описано в руководстве по самостоятельному размещению.",
   "This routine no longer exists": "Эта регулярная задача больше не существует",
   Thread: "Диалог",
   Title: "Заголовок",

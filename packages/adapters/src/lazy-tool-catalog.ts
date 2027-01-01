@@ -250,7 +250,9 @@ export function loadCatalogEntry(
     assertSchemaSize(byShort[0]!);
     return byShort[0]!;
   }
-  throw new Error("Tool is unknown or not authorized for this bot");
+  throw new Error(
+    "This tool is not available now. It may be unknown or not authorized for this bot, or the service or computer that offers it cannot be reached.",
+  );
 }
 
 function assertSchemaSize(entry: CatalogEntry): void {
