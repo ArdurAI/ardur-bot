@@ -158,17 +158,57 @@ it("does not show a markdown list marker at the start of an item title", async (
 it("forgets a failed load once learning can be read again", async () => {
   api.list.mockRejectedValueOnce(new Error("offline"));
   api.list.mockRejectedValueOnce(new Error("offline"));
+  const changed = vi.fn();
+  window.addEventListener("learning-changed", changed);
   await act(async () => root.render(<LearningInbox />));
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     "Could not load learning. Try again.",
   );
   await click("Retry");
+  expect(changed).not.toHaveBeenCalled();
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(
     "Could not load learning. Try again.",
   );
   await click("Retry");
+  window.removeEventListener("learning-changed", changed);
+  // The insights below the inbox load again on this event.
+  expect(changed).toHaveBeenCalledOnce();
   expect(container.textContent).not.toContain("Could not load learning.");
   expect(container.querySelector('[data-testid="learning-item-title"]')).not.toBeNull();
+});
+it("forgets a failed load after the next good poll", async () => {
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(<LearningInbox />));
+    expect(container.textContent).toContain("Could not load learning. Try again.");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(container.textContent).not.toContain("Could not load learning.");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("ignores a failed load that ends after a newer good one", async () => {
+  let fail!: (error: Error) => void;
+  api.list.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = reject;
+    }),
+  );
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(<LearningInbox />));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(container.querySelector('[data-testid="learning-item-title"]')).not.toBeNull();
+    await act(async () => fail(new Error("too late")));
+    expect(container.textContent).not.toContain("Could not load learning.");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 it("wraps item text inside the dialog instead of clipping it", async () => {
   api.list.mockResolvedValue({

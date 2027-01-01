@@ -674,6 +674,17 @@ it("forgets a failed load once the computers can be listed again", async () => {
     const poll = intervals.mock.calls.find(([, delay]) => delay === 30000)![0] as () => void;
     await act(async () => poll());
     expect(element.textContent).not.toContain("Computers are unavailable");
+    // A request that fails after a newer one was answered says nothing about the list on the page.
+    let fail!: (error: Error) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    await act(async () => poll());
+    await act(async () => poll());
+    await act(async () => fail(new Error("too late")));
+    expect(element.textContent).not.toContain("Computers are unavailable");
   } finally {
     await act(async () => root.unmount());
   }

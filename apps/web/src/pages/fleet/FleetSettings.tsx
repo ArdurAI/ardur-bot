@@ -20,7 +20,7 @@ import {
 } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeatureDocsLink } from "../../components/FeatureDocsLink";
 import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc } from "../../lib/rpc";
@@ -87,22 +87,21 @@ export function FleetSettings() {
   const [unread, setUnread] = useState(false);
   const error =
     actionError || (unread ? t`Computers are unavailable; reconnect and try again.` : "");
-  const show = (value: Fleet) => {
-    setFleet(value);
-    setUnread(false);
+  const request = useRef(0);
+  const refresh = async () => {
+    const current = ++request.current;
+    try {
+      const value = await rpc.fleet.list();
+      if (current !== request.current) return;
+      setFleet(value);
+      setUnread(false);
+    } catch (cause) {
+      if (current === request.current) throw cause;
+    }
   };
-  const refresh = async () => show(await rpc.fleet.list());
   useEffect(() => {
     let active = true;
-    const poll = () =>
-      void rpc.fleet
-        .list()
-        .then((value) => {
-          if (active) show(value);
-        })
-        .catch(() => {
-          if (active) setUnread(true);
-        });
+    const poll = () => void refresh().catch(() => setUnread(true));
     poll();
     void rpc.fleet
       .discover()
@@ -113,9 +112,10 @@ export function FleetSettings() {
     const timer = setInterval(poll, 30000);
     return () => {
       active = false;
+      request.current++;
       clearInterval(timer);
     };
-  }, [t]);
+  }, []);
   /** False when the action failed; its reason is then on the page. */
   async function perform(action: () => Promise<unknown>) {
     setBusy(true);

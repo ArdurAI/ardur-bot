@@ -53,6 +53,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
   const [setupRetry, setSetupRetry] = useState(false);
   const [browsers, setBrowsers] = useState<ReturnType<typeof connectedBrowsers>>([]);
   const [browserError, setBrowserError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const revision = useRef(0);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [bridge]);
+  }, [bridge, attempt]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -104,7 +105,10 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
     setSetupRetry(false);
     try {
       const next = await work();
-      if (next) setState(next);
+      if (next) {
+        setState(next);
+        setUnread(false);
+      }
     } catch (error) {
       setError(
         error instanceof Error && error.message.includes("That shortcut is already in use")
@@ -115,6 +119,10 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
       revision.current += 1;
       setBusy(false);
     }
+  }
+  function readAgain() {
+    setError(null);
+    setAttempt((value) => value + 1);
   }
   async function openSetupAgain() {
     if (!bridge?.runSetupAgain || busy) return;
@@ -193,7 +201,7 @@ export function SystemPage({ bridge = systemBridge() }: { bridge?: SystemBridge 
           <Button
             variant="outline"
             disabled={busy}
-            onClick={() => void (setupRetry ? openSetupAgain() : act(() => bridge.state()))}
+            onClick={() => (setupRetry ? void openSetupAgain() : readAgain())}
           >{t`Retry`}</Button>
         </div>
       ) : null}

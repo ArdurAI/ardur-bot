@@ -95,19 +95,23 @@ export function LearningInbox({ botId }: { botId?: string }) {
   const openedProposalId = useRef<string | null>(null);
   const load = useCallback(async () => {
     const current = ++request.current;
-    const [list, config, consent, proposal] = await Promise.all([
-      rpc.learning.list({ botId }),
-      rpc.learning.settings(),
-      rpc.learning.grants(),
-      selectedId ? rpc.learning.proposal({ proposalId: selectedId }) : null,
-    ]);
-    if (current !== request.current) return;
-    setInbox(list);
-    setSelected(proposal);
-    setSettings(config);
-    setGrants(consent.grants);
-    setOffers(consent.offers);
-    setUnread(false);
+    try {
+      const [list, config, consent, proposal] = await Promise.all([
+        rpc.learning.list({ botId }),
+        rpc.learning.settings(),
+        rpc.learning.grants(),
+        selectedId ? rpc.learning.proposal({ proposalId: selectedId }) : null,
+      ]);
+      if (current !== request.current) return;
+      setInbox(list);
+      setSelected(proposal);
+      setSettings(config);
+      setGrants(consent.grants);
+      setOffers(consent.offers);
+      setUnread(false);
+    } catch (error) {
+      if (current === request.current) throw error;
+    }
   }, [botId, selectedId]);
   useEffect(() => {
     let active = true;
@@ -164,7 +168,12 @@ export function LearningInbox({ botId }: { botId?: string }) {
   }
   async function retry() {
     setError(null);
-    await load().catch(() => setUnread(true));
+    try {
+      await load();
+      window.dispatchEvent(new Event("learning-changed"));
+    } catch {
+      setUnread(true);
+    }
   }
   const renderCard = (proposal: LearningProposal) => (
     <LearningCard
