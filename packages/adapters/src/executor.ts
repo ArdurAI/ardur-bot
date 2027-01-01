@@ -431,7 +431,12 @@ import {
   modelAcceptsImageInput,
   modelIdSupportsImages,
 } from "./model-vision.js";
-import { normalizeOllamaUrl, ollamaErrorMessage, resolveOllamaRunModel } from "./ollama.js";
+import {
+  normalizeOllamaUrl,
+  ollamaCheckUnavailable,
+  ollamaErrorMessage,
+  resolveOllamaRunModel,
+} from "./ollama.js";
 import { claimPeerBoundEffect, loadPeerBoundEffect } from "./peer-bound-effect.js";
 import {
   peerArtifactWhere,
@@ -9973,9 +9978,11 @@ async function resolveOllamaKey(
     metadata = await resolveOllamaRunModel(baseUrl, modelId, signal);
   } catch (error) {
     signal?.throwIfAborted();
-    throw new RuntimePinError(
-      runtimePinProblem(requestedPin, "pin-model-unknown", ollamaErrorMessage(error)),
-    );
+    const reason = ollamaErrorMessage(error);
+    const problem = runtimePinProblem(requestedPin, "pin-model-unknown", reason);
+    // The choice is right, only the server is away.
+    if (ollamaCheckUnavailable(error)) problem.actions = ["retry", ...problem.actions];
+    throw new RuntimePinError(problem);
   }
   if (pin) {
     try {

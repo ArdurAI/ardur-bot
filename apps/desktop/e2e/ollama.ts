@@ -43,6 +43,8 @@ export async function useOllama(page: Page, email: string, picture: (name: strin
     await page.screenshot({ path: picture("stopped") });
     ollama = await startStandInModel("127.0.0.1", port);
     ollama.ollama.installed.add(OLLAMA_MODEL);
+    await problem.getByRole("button", { name: "Retry" }).click();
+    await expect(composer(page)).toHaveValue(/^Continue the interrupted run/);
     await runCommand(page, "echo teapot-$((50+5))", "teapot-55");
   } finally {
     ollama.close();

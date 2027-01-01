@@ -82,6 +82,8 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
       DATABASE_URL: postgres://${POSTGRES_USER:-ardurbot}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-ardurbot}
       API_HOST: "0.0.0.0"
+      # In this container 127.0.0.1 is not the computer that runs Ollama.
+      ARDURBOT_DEPLOYMENT_KIND: packaged
       DATA_DIR: /data
       MEMORY_GIT_ALLOWED_HOSTS: ${MEMORY_GIT_ALLOWED_HOSTS:-github.com}
       MEMORY_GIT_KNOWN_HOSTS: ${MEMORY_GIT_KNOWN_HOSTS:-}

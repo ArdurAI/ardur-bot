@@ -53,7 +53,7 @@ export function effectiveBotModel(
           ? thinkingLevel === "off"
             ? "off"
             : "on"
-          : "not applicable"
+          : ""
         : undefined,
     isDefault: !useOverride,
     unavailable: useOverride
