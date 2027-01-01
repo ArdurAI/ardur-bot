@@ -4976,12 +4976,16 @@ msgid "Hang up"
 msgstr "Завершить звонок"
 
 #: src/pages/CallView.tsx
-msgid "Hang up first, then enter the code on screen."
-msgstr "Сначала повесьте трубку, затем введите код на экране."
+msgid "Hang up first to use its screen, or say what to do instead."
+msgstr "Сначала завершите звонок, чтобы открыть его экран, или скажите, что сделать вместо этого."
 
 #: src/pages/CallView.tsx
-msgid "Hang up, then enter the code on screen."
-msgstr "Повесьте трубку, затем введите код на экране."
+msgid "Hang up first, then answer on screen."
+msgstr "Сначала завершите звонок, затем ответьте на экране."
+
+#: src/pages/CallView.tsx
+msgid "Hang up first, then enter the code on screen."
+msgstr "Сначала повесьте трубку, затем введите код на экране."
 
 #: src/components/ai/CoordinationLine.tsx
 msgid "has not answered yet"
@@ -6466,6 +6470,7 @@ msgid "Needs takeover"
 msgstr "Требуется передача управления"
 
 #: src/components/ai/CoordinationLine.tsx
+#: src/pages/CallView.tsx
 #: src/pages/GroupPanel.tsx
 #: src/pages/Shell.tsx
 msgid "Needs you"

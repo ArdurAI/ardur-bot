@@ -2922,6 +2922,19 @@ export function ShellPage({
     setCallOpen(true);
   }
 
+  async function openVoice(id: string) {
+    let status = voiceStatus;
+    if (!status) {
+      // Not read yet, or reading it failed. That does not mean that voice is not set up.
+      const answer = Promise.race([rpc.voice.status(), voiceStatusRefreshTimeout()]);
+      status = await answer.catch(() => null);
+      if (status) setVoiceStatus(status);
+      if (activeBotId.current !== id) return;
+    }
+    if (status?.ready) await openCall(id);
+    else openSettings("voice");
+  }
+
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
   const speakMessage = useCallback(
@@ -4395,11 +4408,7 @@ export function ShellPage({
               onVoice={
                 !inGroup && active
                   ? () => {
-                      if (!voiceStatus?.ready) {
-                        openSettings("voice");
-                        return;
-                      }
-                      void openCall(active.id);
+                      void openVoice(active.id);
                     }
                   : undefined
               }

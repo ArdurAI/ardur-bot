@@ -1,5 +1,11 @@
-import type { ThreadMessage, ThreadSnapshot } from "@ardurbot/contracts";
-import { isSecretAskBlock, narrateTool, speechFromBlocks, spokenDecision } from "@ardurbot/core";
+import type { MessageBlock, ThreadMessage, ThreadSnapshot } from "@ardurbot/contracts";
+import {
+  isSecretAskBlock,
+  narrateTool,
+  RESTART_ACTION_MESSAGE,
+  speechFromBlocks,
+  spokenAnswer,
+} from "@ardurbot/core";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -8,6 +14,7 @@ import { NewReplies } from "../lib/new-replies";
 import { errorMessage } from "../lib/orpc-action-message";
 import { withSpeaker } from "../lib/tts-lazy";
 
+type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 type Phase = "listening" | "thinking" | "speaking";
 
 export function CallView({
@@ -48,8 +55,15 @@ export function CallView({
   snapshotRef.current = snapshot;
   const askPromptRef = useRef(t`Say yes or no, or answer in a sentence.`);
   askPromptRef.current = t`Say yes or no, or answer in a sentence.`;
-  const secretPromptRef = useRef(t`Hang up first, then enter the code on screen.`);
-  secretPromptRef.current = t`Hang up first, then enter the code on screen.`;
+  const screenPrompts = {
+    code: t`Hang up first, then enter the code on screen.`,
+    approval: t`Hang up first, then answer on screen.`,
+    takeover: t`Hang up first to use its screen, or say what to do instead.`,
+  };
+  const screenPromptsRef = useRef(screenPrompts);
+  screenPromptsRef.current = screenPrompts;
+  const onScreen = screenAsk(snapshot);
+  const wasOnScreen = useRef(false);
 
   function setCallPhase(next: Phase) {
     phaseRef.current = next;
@@ -94,17 +108,25 @@ export function CallView({
     for (let message = news.current.next(current); message; message = news.current.next(current)) {
       const text = speechFromBlocks(message.blocks);
       if (!text) continue;
-      const ask = message.blocks.find(
-        (block) => block.kind === "ask" && block.status !== "answered",
+      const ask = message.blocks.find(isOpenAsk);
+      const takeover = message.blocks.some(
+        (block) => block.kind === "computer" && block.state === "Needs you",
       );
-      const secret = ask && isSecretAskBlock(ask);
-      const prompt = secret ? secretPromptRef.current : ask ? askPromptRef.current : null;
+      const prompt = ask ? askPrompt(ask) : takeover && screenPromptsRef.current.takeover;
       dictation.stop("cancel");
       setCallPhase("thinking");
-      say("answer", prompt ? `${text}. ${prompt}` : text, message.id);
+      const sentence = /[.!?…。！？]$/.test(text) ? text : `${text}.`;
+      say("answer", prompt ? `${sentence} ${prompt}` : text, message.id);
       return true;
     }
     return false;
+  }
+
+  function askPrompt(ask: AskBlock): string {
+    const screen = screenOnly(ask);
+    if (screen) return screenPromptsRef.current[screen];
+    if (ask.actions?.length) return ask.actions.map((action) => action.label).join(", ");
+    return askPromptRef.current;
   }
 
   function afterSpeech() {
@@ -120,7 +142,7 @@ export function CallView({
   async function listen() {
     if (closing.current) return;
     voice.current = null;
-    if (pendingSecretAsk(snapshotRef.current)) {
+    if (screenAsk(snapshotRef.current)) {
       dictation.stop("cancel");
       setCallPhase("listening");
       setHeard("");
@@ -154,10 +176,11 @@ export function CallView({
     if (current) news.current.skip(current);
     runBefore.current = current?.run?.id;
     sawRun.current = false;
-    if (pendingSecretAsk(current)) {
+    const screen = screenAsk(current);
+    if (screen) {
       setHeard("");
       setCaption("");
-      setError(t`Hang up, then enter the code on screen.`);
+      setError(screenPromptsRef.current[screen]);
       return;
     }
     setHeard(text);
@@ -166,8 +189,8 @@ export function CallView({
     const askMessage = current?.messages.find((message) => message.id === askId);
     try {
       if (askMessage) {
-        const decision = spokenDecision(text);
-        await onAnswer(askMessage, decision ?? text);
+        const ask = askMessage.blocks.find(isOpenAsk);
+        await onAnswer(askMessage, spokenAnswer(text, ask?.actions));
       } else if (runActive(current)) {
         await onFollowUp(text);
       } else {
@@ -207,7 +230,7 @@ export function CallView({
     );
     const unsubDictation = dictation.subscribe((state) => {
       if (state.status === "listening") {
-        setHeard(pendingSecretAsk(snapshotRef.current) ? "" : state.transcript);
+        setHeard(screenAsk(snapshotRef.current) ? "" : state.transcript);
       }
       if (state.error) setError(state.error);
     });
@@ -276,9 +299,24 @@ export function CallView({
   }, [snapshot, botId]);
 
   useEffect(() => {
-    if (!pendingSecretAsk(snapshot)) return;
-    dictation.stop("cancel");
-    setHeard("");
+    if (closing.current) return;
+    const waited = wasOnScreen.current;
+    wasOnScreen.current = Boolean(onScreen);
+    if (onScreen) {
+      dictation.stop("cancel");
+      setHeard("");
+      // It was held back if the microphone heard something.
+      if (readNext() || waited || voice.current === "answer") return;
+      // The choice of a computer comes without a message that could be read.
+      setCallPhase("thinking");
+      say("answer", screenPromptsRef.current[onScreen], `screen:${snapshot?.run?.id}`);
+      return;
+    }
+    // Answered somewhere else, for example on the phone. The microphone was off until now.
+    if (!waited || phaseRef.current !== "listening") return;
+    setError(null);
+    if (runActive(snapshot)) setCallPhase("thinking");
+    else void listen();
   }, [snapshot]);
 
   return (
@@ -300,7 +338,9 @@ export function CallView({
           <DialogTitle className="text-[22px]">{botName}</DialogTitle>
         </DialogHeader>
         <div className="mt-1 text-[15px] text-foreground/75">
-          {phase === "listening" ? (
+          {phase === "listening" && onScreen ? (
+            <Trans>Needs you</Trans>
+          ) : phase === "listening" ? (
             <Trans>Listening…</Trans>
           ) : phase === "speaking" ? (
             <Trans>Speaking…</Trans>
@@ -309,7 +349,11 @@ export function CallView({
           )}
         </div>
         <p className="min-h-[3.2em] text-[14.5px] leading-[1.5] text-muted-foreground">
-          {phase === "listening" ? heard || t`Say something. Silence sends it.` : caption}
+          {phase !== "listening"
+            ? caption
+            : onScreen
+              ? screenPrompts[onScreen]
+              : heard || t`Say something. Silence sends it.`}
         </p>
         {error ? (
           <p role="alert" className="text-[13px] text-destructive">
@@ -332,12 +376,23 @@ export function CallView({
   );
 }
 
-function pendingSecretAsk(snapshot: ThreadSnapshot | null) {
+function isOpenAsk(block: MessageBlock): block is AskBlock {
+  return block.kind === "ask" && block.status !== "answered";
+}
+
+/** A code must not be spoken, and an approval needs a look at what will happen. */
+function screenOnly(ask: AskBlock): "code" | "approval" | null {
+  const toConfirm = ask.actions?.some((action) => action.id === "remote-retry");
+  if (ask.approvalEffectId || toConfirm || ask.text === RESTART_ACTION_MESSAGE) return "approval";
+  return isSecretAskBlock(ask) ? "code" : null;
+}
+
+function screenAsk(snapshot: ThreadSnapshot | null): "code" | "approval" | null {
+  const run = snapshot?.run;
+  if (run?.status === "waiting_input" && run.placement?.status === "pending") return "approval";
   const askId = latestAskId(snapshot);
-  const askMessage = snapshot?.messages.find((message) => message.id === askId);
-  return askMessage?.blocks.some(
-    (block) => block.kind === "ask" && isSecretAskBlock(block) && block.status !== "answered",
-  );
+  const ask = snapshot?.messages.find((message) => message.id === askId)?.blocks.find(isOpenAsk);
+  return ask ? screenOnly(ask) : null;
 }
 
 function latestAskId(snapshot: ThreadSnapshot | null): string | null {
@@ -345,7 +400,7 @@ function latestAskId(snapshot: ThreadSnapshot | null): string | null {
   for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
     const message = snapshot.messages[index];
     if (message?.runId !== snapshot.run.id) continue;
-    if (message.blocks.some((block) => block.kind === "ask" && block.status !== "answered")) {
+    if (message.blocks.some(isOpenAsk)) {
       return message.id;
     }
   }
