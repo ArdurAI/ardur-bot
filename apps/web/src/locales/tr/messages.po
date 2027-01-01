@@ -5615,8 +5615,9 @@ msgid "Late usage arrived after acceptance."
 msgstr "Kabul sonrasında geç kullanım geldi."
 
 #: src/components/DesktopUpdates.tsx
+#: src/pages/Onboarding.tsx
 msgid "Later"
-msgstr ""
+msgstr "Daha sonra"
 
 #: src/pages/LearningInbox.tsx
 msgid "Later edits overlap this change. Review both versions in History."

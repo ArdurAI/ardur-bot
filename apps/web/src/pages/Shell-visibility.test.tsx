@@ -183,7 +183,7 @@ vi.mock("../lib/rpc", () => {
         id: "space-1",
         name: "Space",
         isDefault: true,
-        hasContent: true,
+        hasContent: state.bots.length > 0,
         bots: state.bots,
         groups: state.groups,
         botSections: [],
@@ -226,7 +226,7 @@ vi.mock("../lib/rpc", () => {
               id: "space-1",
               name: "Space",
               isDefault: true,
-              hasContent: true,
+              hasContent: state.bots.length > 0,
               bots: state.bots,
               groups: state.groups,
               botSections: [],
@@ -1159,6 +1159,111 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([
+  ["/app", "/onboarding"],
+  ["/app/bots", "/onboarding"],
+  ["/app?view=dashboard", "/app"],
+  ["/app/board", "/app/board"],
+])("without any bot, %s leads to %s", async (address, expected) => {
+  const bots = state.bots;
+  state.bots = [];
+  state.threads = {};
+  function Address() {
+    return <output data-testid="route">{useLocation().pathname}</output>;
+  }
+  try {
+    root.render(
+      <MemoryRouter initialEntries={[address]}>
+        <Address />
+        <Routes>
+          <Route path="/onboarding" element={null} />
+          <Route path="/app/bots" element={<ShellPage />} />
+          <Route path="*" element={<ShellPage dashboard />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await until(() => count("bootstrap") > 0);
+    await tick(150);
+    expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(expected);
+  } finally {
+    state.bots = bots;
+  }
+});
+
+it.each([
+  ["first", true],
+  ["late", true],
+  ["late and failed", true],
+  ["late and outdated", false],
+  ["removal", false],
+])("opens the setup on a first read only: %s", async (when, opens) => {
+  const bots = state.bots;
+  const archived = { listArchived: async () => [] };
+  Object.assign(rpc.bots, archived);
+  Object.assign(rpc.groups, archived);
+  function Address() {
+    return <output data-testid="route">{useLocation().pathname}</output>;
+  }
+  const late = when.startsWith("late");
+  const first = when === "first";
+  let answer = () => {};
+  let made: typeof state.groups = [];
+  if (late) {
+    addGroupConversation();
+    made = state.groups;
+    state.groups = [];
+    state.bots = [];
+    state.threads = {};
+    state.bootstrapGate = new Promise((resolve, reject) => {
+      const failed = when === "late and failed";
+      answer = failed ? () => reject(new TypeError("Failed to fetch")) : resolve;
+    });
+  }
+  if (first) {
+    state.bots = [];
+    // The list is read on its own when the combined first answer fails.
+    state.bootstrapGate = Promise.reject(new TypeError("Failed to fetch"));
+    state.bootstrapGate.catch(() => undefined);
+  }
+  try {
+    root.render(
+      <MemoryRouter initialEntries={["/app"]}>
+        <Address />
+        <Routes>
+          <Route path="/onboarding" element={null} />
+          <Route path="*" element={<ShellPage dashboard />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    if (late) {
+      await until(() => count("bootstrap") > 0);
+      // Another tab can have made a group after the first answer was put together.
+      if (when === "late and outdated") state.groups = made;
+      // The window gets the focus while the page loads, and that list arrives first.
+      window.dispatchEvent(new Event("focus"));
+      await until(() => count("spaces.list") > 0);
+      await tick();
+      state.groups = [];
+      answer();
+    } else if (!first) {
+      await until(() => host.querySelector('[data-roster-bot-id="bot-2"]') !== null);
+      await tick(150);
+      state.bots = [];
+      const before = count("spaces.list");
+      await chooseInChatMenu("Archive");
+      await until(() => count("spaces.list") > before);
+    } else await until(() => count("spaces.list") > 0);
+    await tick(150);
+    // The setup makes a bot by itself, so it must not follow the removal of the last one.
+    expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(
+      opens ? "/onboarding" : "/app",
+    );
+  } finally {
+    state.bots = bots;
+    for (const list of [rpc.bots, rpc.groups]) Reflect.deleteProperty(list, "listArchived");
+  }
+});
 
 it("opens the dashboard account popover on its first click with the existing actions", async () => {
   root.render(

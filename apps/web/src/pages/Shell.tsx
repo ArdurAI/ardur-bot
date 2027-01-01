@@ -505,6 +505,11 @@ export function ShellPage({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // A person who signs in after confirming their email lands on the start page, not in the setup.
+  // Team, the board and a Dashboard that was asked for stay open without a bot.
+  const startsSetup = useRef(false);
+  startsSetup.current =
+    !teamView.current || (location.pathname === "/app" && !searchParams.has("view"));
   // Mirrors searchParams for effects that only need to read it once on run,
   // not re-run on every unrelated query-param change (e.g. the SSE subscribe
   // effect below, which should only restart when the active bot changes).
@@ -716,6 +721,7 @@ export function ShellPage({
   const groupRefreshEpoch = useRef(0);
   const botsRefreshEpoch = useRef(0);
   const botsRefreshApplied = useRef(0);
+  const chatListRead = useRef(false);
   const archivedBotsRefreshEpoch = useRef(0);
   const botsRefreshInFlight = useRef(0);
   // A very fast run can finish over SSE while its threads.send response is still
@@ -1346,14 +1352,20 @@ export function ShellPage({
         setSpaces(navigation.spaces);
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
+        // Deleting the last bot on the start page must not open the setup, which makes a new one.
+        const opensSetup = chatListRead.current ? !teamView.current : startsSetup.current;
+        const hasContent = navigation.spaces.some((space) => space.hasContent);
+        // An empty list without the archived ones does not decide yet.
+        if (includeArchived || hasContent || list.length + groupList.length > 0)
+          chatListRead.current = true;
         if (
-          !teamView.current &&
+          opensSetup &&
           includeArchived &&
           list.length === 0 &&
           archived?.length === 0 &&
           groupList.length === 0 &&
           archivedGroupList?.length === 0 &&
-          !navigation.spaces.some((space) => space.hasContent)
+          !hasContent
         ) {
           // Only the very first bot everywhere needs onboarding. An empty
           // current space with content elsewhere stays in the app so the
@@ -1601,6 +1613,8 @@ export function ShellPage({
           setSpaces(bootstrap.spaces);
           setInitialBotsLoaded(true);
         }
+        const firstRead = !chatListRead.current;
+        chatListRead.current = true;
         // Bootstrap may finish after navigation or a newer snapshot/SSE update.
         // Seed only the selected DM, and use the same cursor guard as refreshes.
         const currentGroupId = routeGroupId.current;
@@ -1625,8 +1639,11 @@ export function ShellPage({
           markOnce("rk:renderer:bots-response");
           markOnce("rk:renderer:thread-response");
         }
-        if (!applyBotLists || teamView.current) return;
+        // A newer list may have come first. If it was empty, it knew no archived bots, so this
+        // answer decides. If it had something, this answer is too old to open the setup.
         if (
+          startsSetup.current &&
+          firstRead &&
           bootstrap.bots.length === 0 &&
           bootstrap.archivedBots.length === 0 &&
           groupList.length === 0 &&
@@ -1636,6 +1653,7 @@ export function ShellPage({
           navigate("/onboarding", { replace: true });
           return;
         }
+        if (!applyBotLists || teamView.current) return;
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
             navigate(firstThreadRoute(bootstrap.bots, groupList), { replace: true });
