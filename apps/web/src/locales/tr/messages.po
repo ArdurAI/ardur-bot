@@ -6166,6 +6166,7 @@ msgstr "{name} kişisine mesaj gönderildi"
 msgid "Messaging"
 msgstr ""
 
+#: src/lib/microphone-message.ts
 #: src/pages/CallView.tsx
 msgid "Microphone failed"
 msgstr "Mikrofon hatası"
@@ -6649,6 +6650,10 @@ msgstr "Henüz MCP sunucusu yok."
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "No messages with {peerBotName} yet."
 msgstr "{peerBotName} ile henüz mesaj yok."
+
+#: src/lib/microphone-message.ts
+msgid "No microphone was found. Connect one, then try again."
+msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "No model catalog is available."
@@ -9750,6 +9755,14 @@ msgstr "Son güncelleme kesintiye uğradı."
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
 
+#: src/lib/microphone-message.ts
+msgid "The microphone is blocked. Allow it for this page, then try again."
+msgstr ""
+
+#: src/lib/microphone-message.ts
+msgid "The microphone only works when the server is opened over https."
+msgstr ""
+
 #: src/lib/sign-in-message.ts
 msgid "The password needs 8 to 128 characters."
 msgstr "Parola 8 ile 128 karakter arasında olmalıdır."
@@ -9908,6 +9921,10 @@ msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
+msgstr ""
+
+#: src/lib/microphone-message.ts
+msgid "This browser's speech recognition is not available. Try again."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx

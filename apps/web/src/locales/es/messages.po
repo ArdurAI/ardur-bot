@@ -6166,6 +6166,7 @@ msgstr "Mensaje enviado a {name}"
 msgid "Messaging"
 msgstr "Mensajería"
 
+#: src/lib/microphone-message.ts
 #: src/pages/CallView.tsx
 msgid "Microphone failed"
 msgstr "Falló el micrófono"
@@ -6649,6 +6650,10 @@ msgstr "Aún no hay servidores MCP."
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "No messages with {peerBotName} yet."
 msgstr "Aún no hay mensajes con {peerBotName}."
+
+#: src/lib/microphone-message.ts
+msgid "No microphone was found. Connect one, then try again."
+msgstr "No se encontró ningún micrófono. Conecta uno e inténtalo de nuevo."
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "No model catalog is available."
@@ -9750,6 +9755,14 @@ msgstr "La última actualización se interrumpió."
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr ""
 
+#: src/lib/microphone-message.ts
+msgid "The microphone is blocked. Allow it for this page, then try again."
+msgstr "El micrófono está bloqueado. Permítelo para esta página e inténtalo de nuevo."
+
+#: src/lib/microphone-message.ts
+msgid "The microphone only works when the server is opened over https."
+msgstr "El micrófono solo funciona cuando el servidor se abre con https."
+
 #: src/lib/sign-in-message.ts
 msgid "The password needs 8 to 128 characters."
 msgstr "La contraseña debe tener entre 8 y 128 caracteres."
@@ -9909,6 +9922,10 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
 msgstr ""
+
+#: src/lib/microphone-message.ts
+msgid "This browser's speech recognition is not available. Try again."
+msgstr "El reconocimiento de voz de este navegador no está disponible. Inténtalo de nuevo."
 
 #: src/pages/shell/dialogs.tsx
 msgid "This cannot be undone."

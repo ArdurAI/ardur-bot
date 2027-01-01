@@ -1,4 +1,5 @@
 import { readBoundedResponseBytes } from "@ardurbot/core";
+import { microphoneMessage } from "./microphone-message";
 import { errorMessage } from "./orpc-action-message";
 import { selectedSpaceId, withSpaceHeaders } from "./rpc.js";
 
@@ -167,10 +168,7 @@ export class Dictation {
     rec.onerror = (event) => {
       if (this.token !== mine) return;
       if (event.error === "aborted" || event.error === "no-speech") return;
-      this.set({
-        ...IDLE,
-        error: event.error ? `Dictation failed: ${event.error}` : "Dictation failed.",
-      });
+      this.set({ ...IDLE, error: microphoneMessage(event.error) });
     };
     rec.onend = () => {
       if (this.token !== mine) return;
@@ -205,10 +203,7 @@ export class Dictation {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
       if (this.token !== mine) return;
-      this.set({
-        ...IDLE,
-        error: errorMessage(error, "Microphone failed"),
-      });
+      this.set({ ...IDLE, error: microphoneMessage(error) });
       return;
     }
     if (this.token !== mine) {
