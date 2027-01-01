@@ -10296,6 +10296,7 @@ msgstr ""
 #: src/pages/shell/computer-screen-error.tsx
 #: src/pages/shell/runtime-config-advanced.tsx
 #: src/pages/shell/runtime-settings.tsx
+#: src/pages/storage/StorageSettings.tsx
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
