@@ -30,6 +30,7 @@ import type { SettingsPageProps } from "../settings-types";
 import { ConfigureExtension } from "./ConfigureExtension";
 import { EmptyList, ListSection, LoadingList, PageError, RowMenu } from "./CustomizeControls";
 import { customizationReason, ensureCustomizationHost, settingsUnreadable } from "./native";
+import { useToolReview } from "./useToolReview";
 
 export default function ExtensionsPage({
   navigate,
@@ -86,6 +87,7 @@ export default function ExtensionsPage({
       setBusy(false);
     }
   }
+  const { reviewTools, toolReview } = useToolReview(refresh);
   const openAdd = useCallback(() => {
     if (!bridge) return;
     void action(async () => setPreview(await bridge.prepare(selectedSpaceId())));
@@ -179,6 +181,11 @@ export default function ExtensionsPage({
                   disabled={busy}
                   actions={[
                     {
+                      label: t`Review tools`,
+                      disabled: item.state !== "installed",
+                      action: () => void action(() => reviewTools("extension", item.id)),
+                    },
+                    {
                       label: t`Uninstall`,
                       action: () => void action(() => bridge.uninstall(selectedSpaceId(), item.id)),
                     },
@@ -230,8 +237,12 @@ export default function ExtensionsPage({
           }}
           onSave={async (values) => {
             await ensureCustomizationHost();
-            await bridge.install(selectedSpaceId(), preview.id, values);
-            await refresh();
+            const installed = await bridge.install(selectedSpaceId(), preview.id, values);
+            // Not part of the install: when it fails, the extension is there and the menu has it.
+            void action(async () => {
+              await refresh();
+              await reviewTools("extension", installed.id);
+            });
           }}
           pickPath={(field) =>
             bridge.selectPaths(
@@ -241,6 +252,7 @@ export default function ExtensionsPage({
           }
         />
       ) : null}
+      {toolReview}
       {configuring ? (
         <ConfigureExtension
           name={configuring.name}

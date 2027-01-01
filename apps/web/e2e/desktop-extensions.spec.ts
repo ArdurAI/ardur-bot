@@ -1,6 +1,113 @@
 import { expect, test } from "@playwright/test";
 import { captureScreenshot } from "./helpers";
-import { installPerformanceFixture } from "./performance-fixture";
+import { bots, installPerformanceFixture } from "./performance-fixture";
+
+const tea = {
+  id: "tea",
+  name: "tea-timer",
+  version: "1.0.0",
+  description: "Says how long tea needs",
+};
+const at = "2026-12-31T12:00:00.000Z";
+
+test("an installed extension shows its tools before a bot uses them", async ({
+  page,
+}, testInfo) => {
+  await installPerformanceFixture(page);
+  const server = {
+    id: "tea-server",
+    spaceId: "space",
+    slug: "extension-tea",
+    name: tea.name,
+    description: tea.description,
+    transport: "stdio",
+    endpoint: null,
+    command: "node",
+    args: [],
+    envKeys: [],
+    headerKeys: [],
+    hasSecret: false,
+    oauthStatus: "none",
+    enabled: true,
+    managedBy: "extension",
+    managedId: tea.id,
+    connectionState: "connected",
+    spaceAllowedTools: ["get_steep_time"],
+    revision: 1,
+    createdAt: at,
+    updatedAt: at,
+  };
+  const manifest = {
+    capturedAt: at,
+    serverVersion: "1.0.0",
+    account: null,
+    tools: [
+      { id: "get_steep_time", description: tea.description, inputSchemaDigest: "a".repeat(64) },
+    ],
+  };
+  const answers: Record<string, unknown> = {
+    "/rpc/bots/list": bots,
+    "/rpc/mcp/servers/list": [server],
+    "/rpc/mcp/servers/tools": [],
+    "/rpc/mcp/assignments/all": [],
+    "/rpc/integrations/toolReview": {
+      revision: 1,
+      manifest,
+      spaceAllowedTools: ["get_steep_time"],
+      spaceNeedsReview: false,
+      canApproveSpace: true,
+    },
+  };
+  for (const [path, json] of Object.entries(answers))
+    await page.route(`**${path}`, (route) => route.fulfill({ json: { json } }));
+  await page.addInitScript((extension) => {
+    let installed = false;
+    const item = { ...extension, state: "installed", fields: [], installedAt: "" };
+    Object.defineProperty(window, "ardurbotDesktop", {
+      value: {
+        platform: "linux",
+        oauth: { onCallback: () => () => {} },
+        window: {
+          close: async () => {},
+          minimize: async () => {},
+          toggleMaximize: async () => {},
+          state: async () => ({}),
+        },
+        customization: {
+          info: async () => ({ packaged: false }),
+          list: async () => (installed ? [item] : []),
+          prepare: async () => ({ ...extension, fields: [], tools: [], runtimes: {} }),
+          cancel: async () => {},
+          install: async () => {
+            installed = true;
+            return item;
+          },
+        },
+      },
+    });
+  }, tea);
+  await page.goto("/app");
+  await page.getByRole("banner").getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByTestId("user-settings");
+  await settings.getByTestId("settings-nav-extensions").click();
+  await settings.getByRole("button", { name: "Drag .MCPB or .DXT files here to install" }).click();
+  await page
+    .getByRole("dialog", { name: "Install tea-timer" })
+    .getByRole("button", { name: "Install", exact: true })
+    .click();
+  const review = page.getByRole("dialog", { name: "Review tools" });
+  await expect(review.getByLabel("Permission for get_steep_time")).toBeVisible();
+  await expect(review.getByText(bots[0]!.name).first()).toBeVisible();
+  await expect(review.getByText("tea-timer")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Install tea-timer" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "desktop-extensions-review-tools");
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+
+  await settings.getByRole("button", { name: "Actions for tea-timer" }).click();
+  await page.getByRole("menuitem", { name: "Review tools" }).click();
+  await expect(review).toBeVisible();
+});
 
 test("extensions whose settings cannot be opened can be started over", async ({
   page,
