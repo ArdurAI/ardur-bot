@@ -69,7 +69,7 @@ afterEach(async () => {
 });
 const second = () => act(async () => vi.advanceTimersByTimeAsync(1000));
 
-it("keeps the sign-in when a check is lost, and ends it when the server refuses", async () => {
+async function startSignIn() {
   await act(async () => {
     root.render(
       <RuntimeSettings
@@ -88,6 +88,10 @@ it("keeps the sign-in when a check is lost, and ends it when the server refuses"
     (button) => button.textContent === "Connect",
   )!;
   await act(async () => connect.click());
+}
+
+it("keeps the sign-in when a check is lost, and ends it when the server refuses", async () => {
+  await startSignIn();
   api.connectStatus.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await second();
   expect(api.connectStatus).toHaveBeenCalledTimes(1);
@@ -99,4 +103,22 @@ it("keeps the sign-in when a check is lost, and ends it when the server refuses"
   await second();
   expect(container.textContent).toContain("Sign-in expired. Connect Codex again.");
   expect(container.textContent).not.toContain("Continue with ChatGPT");
+});
+
+it("waits for the answer of one check before it asks again", async () => {
+  await startSignIn();
+  let answer!: (value: { status: "pending" }) => void;
+  api.connectStatus.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await second();
+  await second();
+  await second();
+  expect(api.connectStatus).toHaveBeenCalledTimes(1);
+  await act(async () => answer({ status: "pending" }));
+  api.connectStatus.mockResolvedValue({ status: "pending" });
+  await second();
+  expect(api.connectStatus).toHaveBeenCalledTimes(2);
 });

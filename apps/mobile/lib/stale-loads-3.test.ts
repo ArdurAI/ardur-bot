@@ -107,6 +107,9 @@ const runtime = {
   onExperimental: vi.fn(),
 } as const;
 
+/** What the server answers about a sign-in that it no longer knows. */
+const expired = () => Object.assign(new Error("Sign-in expired."), { code: "NOT_FOUND" });
+
 async function startConnect() {
   rpc.mockResolvedValue({ models: [], signedIn: false });
   await act(async () => root.render(createElement(RuntimeSettings, runtime)));
@@ -183,7 +186,7 @@ it("accepts a slow sign-in check while the next one is still in flight", async (
   await tick(2_000);
   rpc.mockResolvedValue({ models: [], signedIn: true });
   await act(async () => first.resolve({ status: "ready" }));
-  await act(async () => second.reject(new Error("offline")));
+  await act(async () => second.reject(expired()));
   expect(node.textContent).toContain("Signed in");
   expect(node.querySelector('[role="alert"]')).toBeNull();
 });
@@ -195,7 +198,7 @@ it("keeps the sign-in when a status check is lost, and ends it when the server r
   await tick(1_000);
   expect(node.querySelector('[role="alert"]')).toBeNull();
   expect(rpc).not.toHaveBeenCalledWith("runtimes/cancelConnect", { loginId: "current" });
-  rpc.mockRejectedValueOnce(Object.assign(new Error("Sign-in expired."), { code: "NOT_FOUND" }));
+  rpc.mockRejectedValueOnce(expired());
   await tick(1_000);
   expect(node.querySelector('[role="alert"]')?.textContent).toBe(
     "Sign-in expired. Connect Codex again.",
@@ -212,7 +215,7 @@ it("does not expire a sign-in when an older status check fails after a newer one
     ["runtimes/connectStatus", { loginId: "current" }],
     ["runtimes/connectStatus", { loginId: "current" }],
   ]);
-  await act(async () => first.reject(new Error("offline")));
+  await act(async () => first.reject(expired()));
   expect(node.querySelector('[role="alert"]')).toBeNull();
   expect(rpc).not.toHaveBeenCalledWith("runtimes/cancelConnect", { loginId: "current" });
 });

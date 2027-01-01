@@ -169,9 +169,13 @@ export function RuntimeSettings({
   useEffect(() => {
     if (!login) return;
     let active = true;
+    let checking = false;
     const timer = setInterval(() => {
+      // On a connection that hangs, waiting checks would pile up and hold back other requests.
+      if (checking) return;
+      checking = true;
       void rpc.runtimes
-        .connectStatus({ loginId: login.loginId })
+        .connectStatus({ loginId: login.loginId }, { signal: AbortSignal.timeout(10_000) })
         .then((result) => {
           if (!active) return;
           if (result.status === "ready") {
@@ -188,6 +192,9 @@ export function RuntimeSettings({
           if (!active || !refusedByServer(error)) return;
           setError(t`Sign-in expired. Connect Codex again.`);
           setLogin(null);
+        })
+        .finally(() => {
+          checking = false;
         });
     }, 1_000);
     return () => {
