@@ -1,6 +1,11 @@
 import type { ModelCatalogEntry, ModelCredential } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { catalogModelChoices, searchCatalogModels } from "./catalog-selection.js";
+import {
+  catalogModelChoices,
+  hasSeveralReadyConnections,
+  readyConnectionLabels,
+  searchCatalogModels,
+} from "./catalog-selection.js";
 
 const model = (
   provider: string,
@@ -131,6 +136,20 @@ describe("catalogModelChoices", () => {
       )[0]?.ready,
     ).toBe(false);
   });
+});
+
+it("names the ready connections once several are in use", () => {
+  const catalog = [model("first"), model("second", "other-id"), model("third", "third-id")];
+  const one = catalogModelChoices(catalog, [connection("Work")]);
+  expect(hasSeveralReadyConnections(one)).toBe(false);
+  const two = catalogModelChoices(catalog, [
+    connection("a", "first", { label: "Work" }),
+    connection("b", "first", { label: "Work" }),
+    connection("c", "second", { label: "Home" }),
+    connection("d", "third", { label: "Old", hasKey: false }),
+  ]);
+  expect(hasSeveralReadyConnections(two)).toBe(true);
+  expect(two.map(readyConnectionLabels)).toEqual([["Work"], ["Home"], []]);
 });
 
 it("preserves full namespaces when unrelated model ids share a suffix", () => {

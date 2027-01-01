@@ -1,6 +1,13 @@
 import type { ModelCatalogEntry, ModelCredential } from "@ardurbot/contracts";
 import type { ModelConnectionChoice } from "@ardurbot/core";
-import { availableCatalogModels, catalogModelChoices, searchCatalogModels } from "@ardurbot/core";
+import {
+  availableCatalogModels,
+  catalogModelChoices,
+  hasSeveralReadyConnections,
+  modelConnectionLabel,
+  readyConnectionLabels,
+  searchCatalogModels,
+} from "@ardurbot/core";
 import { useMemo, useState } from "react";
 import { Pressable, Switch, Text, TextInput, View } from "react-native";
 import { useI18n } from "../lib/i18n";
@@ -40,8 +47,8 @@ export function CatalogModelPicker({
       availableCatalogModels([model], false)[0]?.connections.length !== model.connections.length,
   );
   const visible = searchCatalogModels(models, query);
+  const severalReady = useMemo(() => hasSeveralReadyConnections(models), [models]);
   function connectionLabel(choice: ModelConnectionChoice) {
-    const name = choice.credential?.label ?? choice.entry.providerName ?? choice.entry.provider;
     const status =
       choice.requirement === "ready"
         ? t("Ready")
@@ -52,7 +59,7 @@ export function CatalogModelPicker({
             : choice.requirement === "unavailable"
               ? t("Unavailable")
               : t("API key");
-    return `${name} · ${status}`;
+    return `${modelConnectionLabel(choice)} · ${status}`;
   }
   return (
     <View style={{ gap: 8 }}>
@@ -118,7 +125,11 @@ export function CatalogModelPicker({
         >
           <Text style={{ color: tokens.foreground }}>{model.label}</Text>
           <Text style={{ color: tokens.mutedForeground }}>
-            {model.ready ? t("Ready") : model.connections.map(connectionLabel).join(" · ")}
+            {model.ready
+              ? severalReady
+                ? `${readyConnectionLabels(model).join(", ")} · ${t("Ready")}`
+                : t("Ready")
+              : model.connections.map(connectionLabel).join(" · ")}
           </Text>
         </Pressable>
       ))}

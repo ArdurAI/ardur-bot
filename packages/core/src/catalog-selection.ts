@@ -112,6 +112,21 @@ export function searchCatalogModels(models: readonly CatalogModelChoice[], query
   );
 }
 
+export function modelConnectionLabel(choice: ModelConnectionChoice): string {
+  return choice.credential?.label ?? choice.entry.providerName ?? choice.entry.provider;
+}
+
+/** The names of the connections that can run this model now, each once. */
+export function readyConnectionLabels(model: CatalogModelChoice): string[] {
+  const ready = model.connections.filter((choice) => choice.requirement === "ready");
+  return [...new Set(ready.map(modelConnectionLabel))];
+}
+
+/** With more than one connection in use, a row has to say which one it belongs to. */
+export function hasSeveralReadyConnections(models: readonly CatalogModelChoice[]): boolean {
+  return new Set(models.flatMap(readyConnectionLabels)).size > 1;
+}
+
 /** Keep plan-limited connections behind an explicit opt-in on every surface. */
 export function availableCatalogModels(
   models: readonly CatalogModelChoice[],

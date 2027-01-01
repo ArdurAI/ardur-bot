@@ -58,6 +58,8 @@ request numbers are in brackets.
   (#431).
 - The name of a deleted skill can be used again, also by a learned change (#432, #437). When a
   name is taken, the app says so (#440).
+- With more than one connected company, the model list says for each ready model which company it
+  comes from. Before, two models of the same name both only said "Ready" (#766).
 - A word such as `none` in the key field of a local model no longer counts as a secret. Before,
   it was hidden in answers, and skills that contain it were refused (#442).
 - The question before a computer change says what stays and what is removed (#438).
