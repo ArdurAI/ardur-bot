@@ -1801,7 +1801,11 @@ describe("Settings integration catalog", () => {
   it("keeps the reason of a refused action while the page reads itself again", async () => {
     vi.useFakeTimers();
     try {
-      const github = { ...catalog[0]!, authKind: "token" as const };
+      const github = {
+        ...catalog[0]!,
+        endpoint: "https://api.githubcopilot.com/mcp/",
+        authKind: "token" as const,
+      };
       api.list.mockImplementation(async () => ({ catalog: [github], connections: [] }));
       api.catalogSearch.mockResolvedValue({
         enabled: true,
