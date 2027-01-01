@@ -76,6 +76,7 @@ request numbers are in brackets.
   Before, the skill was ignored without a word (#462, #466).
 - After a marketplace was added from a folder in the desktop app, the page shows it. Before, it looked
   as if nothing had happened (#750).
+- After an import, Settings > Skills shows the new skills, also when the catalog was open (#753).
 - When a marketplace, a plugin or a skill is refused, the page says why (#463).
 - When a folder, a repository or a service for memory is refused, the reason stands next to the
   button. Only the person who runs the server sees where a memory folder lies (#464).

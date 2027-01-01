@@ -50,7 +50,8 @@ export interface DesktopCustomization {
   /** Only for settings that cannot be opened: sets them and their files aside. */
   startOver(spaceId: string | null): Promise<void>;
   selectPaths(kind: "file" | "directory", multiple: boolean): Promise<string[] | null>;
-  importSkills(spaceId: string | null): Promise<void>;
+  /** False when no folder was chosen. */
+  importSkills(spaceId: string | null): Promise<boolean>;
   /** False when no folder was chosen. */
   addMarketplace(spaceId: string | null): Promise<boolean>;
   installPlugin(spaceId: string | null, previewId: string): Promise<void>;
