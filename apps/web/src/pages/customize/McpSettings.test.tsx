@@ -255,6 +255,26 @@ it("retries failed diagnostics without exposing raw configuration", async () => 
   expect(host.textContent).toContain("Running");
 });
 
+it("names no state and no logs before the first answer", async () => {
+  let refuse: (error: Error) => void = () => undefined;
+  api.logs.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  await act(async () => root.render(<McpDiagnostics server={server()} />));
+  await press("View logs");
+  expect(host.textContent).toContain("Loading…");
+  await act(async () => refuse(new Error("Fixture failure")));
+  expect(host.textContent).toContain("Could not load server diagnostics.");
+  for (const guess of ["Stopped", "No logs yet.", "Loading…"])
+    expect(host.textContent).not.toContain(guess);
+  api.logs.mockResolvedValueOnce({ status: "stopped", lines: [], lastError: null });
+  await press("Try again");
+  expect(host.textContent).toContain("Stopped");
+  expect(host.textContent).toContain("No logs yet.");
+});
+
 it.each([
   ["MCP error -32000: Connection closed", "This program stopped. Its logs may say why."],
   ["MCP error -32001: Request timed out", "This program did not answer in time."],
