@@ -114,7 +114,7 @@ import { reconcileFleetSecretCleanup } from "./fleet.js";
 import { goalBoardDeliveryRetry } from "./goal-board.js";
 import { HostBridge } from "./host-bridge.js";
 import { mountHostMcpRoutes } from "./host-mcp-routes.js";
-import { runsToolPrograms, sourceHostStatus } from "./host-status.js";
+import { runsToolPrograms, sourceHostIntegrations } from "./host-status.js";
 import { ensureInstanceIdentity } from "./instance-identity.js";
 import { IntegrationConnections } from "./integration-connections.js";
 import { integrationOAuthReturn } from "./integration-oauth-return.js";
@@ -317,10 +317,9 @@ export async function createApp(
       hostMcp: hostBridge,
     },
     async (actor) =>
-      (
-        (await sourceHostStatus(prisma, actor.userId, env.sandboxProvider)) ??
-        (await hostBridge.status(actor.userId))
-      )?.health?.integrations ?? [],
+      (await sourceHostIntegrations(prisma, actor.userId, env.sandboxProvider)) ??
+      (await hostBridge.status(actor.userId))?.health?.integrations ??
+      [],
   );
   const stopIntegrationHealth = integrationConnections.startHealthChecks();
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);

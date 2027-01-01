@@ -14,7 +14,7 @@ vi.mock("@ardurbot/host-runtime/runtimes/codex-app-server-runtime", () => ({
   probeCodex: async () => ({ runtimeKind: "codex-app-server", available: false, models: [] }),
 }));
 
-import { runsToolPrograms, sourceHostStatus } from "./host-status.js";
+import { runsToolPrograms, sourceHostIntegrations, sourceHostStatus } from "./host-status.js";
 
 const prisma = {
   deploymentSettings: { findUnique: async () => ({ computerHost: "this-mac" }) },
@@ -30,22 +30,26 @@ it("shows source host inventory to its sole owner without offering a paired disc
     diagnostic:
       "Your login shell profile failed to load (zsh, exit 1); commands run with a default PATH",
   });
-  fake.integrations.mockResolvedValueOnce([{ id: "azure", state: "unavailable" }]);
   expect(await sourceHostStatus(prisma, "owner", "docker")).toMatchObject({
     configured: false,
     connected: true,
     health: {
       environment: { tools: [{ name: "gh", status: "signed in" }] },
-      integrations: [{ state: "unavailable" }],
     },
   });
-  // A program that was slow once must not count as failed for as long as the rest is kept.
-  fake.integrations.mockResolvedValueOnce([{ id: "azure", state: "needs-sign-in" }]);
-  expect(await sourceHostStatus(prisma, "owner", "docker")).toMatchObject({
-    health: { integrations: [{ state: "needs-sign-in" }] },
-  });
+  expect(await sourceHostStatus(prisma, "owner", "docker")).not.toBeNull();
   expect(fake.inspect).toHaveBeenCalledOnce();
   expect(fake.inspect).toHaveBeenCalledWith(expect.any(Promise), false);
+});
+it("answers the status without waiting for the sign-ins of slow tools", async () => {
+  fake.owner.mockResolvedValue(true);
+  fake.integrations.mockReturnValue(new Promise(() => undefined));
+  expect(await sourceHostStatus(prisma, "owner", "docker")).not.toBeNull();
+  // A program that was slow once must not count as failed for as long as the rest is kept.
+  for (const state of ["unavailable", "needs-sign-in"]) {
+    fake.integrations.mockResolvedValue([{ id: "azure", state }]);
+    expect(await sourceHostIntegrations(prisma, "owner", "docker")).toMatchObject([{ state }]);
+  }
 });
 it("starts tool programs only in the installed app, for its owner, with nothing paired", async () => {
   const paired = vi.fn(async (): Promise<{ id: string } | null> => null);
@@ -68,9 +72,11 @@ it("never probes a packaged API container, another user's host, or a container-o
   vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
   fake.owner.mockResolvedValue(false);
   expect(await sourceHostStatus(prisma, "other", "docker")).toBeNull();
+  expect(await sourceHostIntegrations(prisma, "other", "docker")).toBeNull();
   fake.owner.mockResolvedValue(true);
   expect(await sourceHostStatus(prisma, "owner", "fake")).toBeNull();
   expect(fake.inspect).not.toHaveBeenCalled();
+  expect(fake.integrations).not.toHaveBeenCalled();
 });
 
 vi.mock("@ardurbot/host-runtime/host-integrations", () => ({
