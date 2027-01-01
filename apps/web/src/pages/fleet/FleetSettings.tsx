@@ -93,7 +93,9 @@ export function FleetSettings() {
     const current = ++request.current;
     try {
       const value = await rpc.fleet.list();
-      if (current !== request.current) return;
+      // Slow computers can take longer than the time between two requests, so a newer request
+      // that only started does not make this answer old.
+      if (current < answered.current) return;
       answered.current = current;
       setFleet(value);
       setUnread(false);

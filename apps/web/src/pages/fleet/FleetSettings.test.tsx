@@ -672,7 +672,18 @@ it("forgets a failed load once the computers can be listed again", async () => {
     await act(async () => root.render(<FleetSettings />));
     expect(element.textContent).toContain("Computers are unavailable; reconnect and try again.");
     const poll = intervals.mock.calls.find(([, delay]) => delay === 30000)![0] as () => void;
+    // Slow computers: the next request starts before this one is answered.
+    const fleet = await api.list();
+    let answer!: (value: unknown) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    api.list.mockReturnValueOnce(new Promise(() => undefined));
     await act(async () => poll());
+    await act(async () => poll());
+    await act(async () => answer(fleet));
     expect(element.textContent).not.toContain("Computers are unavailable");
     // A request that fails after a newer one was answered says nothing about the list on the page.
     let fail!: (error: Error) => void;
