@@ -88,15 +88,18 @@ export function FleetSettings() {
   const error =
     actionError || (unread ? t`Computers are unavailable; reconnect and try again.` : "");
   const request = useRef(0);
+  const answered = useRef(0);
   const refresh = async () => {
     const current = ++request.current;
     try {
       const value = await rpc.fleet.list();
       if (current !== request.current) return;
+      answered.current = current;
       setFleet(value);
       setUnread(false);
     } catch (cause) {
-      if (current === request.current) throw cause;
+      // A failure counts unless a newer request was answered; one that only started may hang too.
+      if (current > answered.current) throw cause;
     }
   };
   useEffect(() => {
@@ -112,7 +115,7 @@ export function FleetSettings() {
     const timer = setInterval(poll, 30000);
     return () => {
       active = false;
-      request.current++;
+      answered.current = ++request.current;
       clearInterval(timer);
     };
   }, []);

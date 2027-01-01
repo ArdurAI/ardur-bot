@@ -156,6 +156,7 @@ it("does not show a markdown list marker at the start of an item title", async (
   );
 });
 it("forgets a failed load once learning can be read again", async () => {
+  api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
   api.list.mockRejectedValueOnce(new Error("offline"));
   api.list.mockRejectedValueOnce(new Error("offline"));
   const changed = vi.fn();
@@ -177,6 +178,7 @@ it("forgets a failed load once learning can be read again", async () => {
   expect(container.querySelector('[data-testid="learning-item-title"]')).not.toBeNull();
 });
 it("forgets a failed load after the next good poll", async () => {
+  api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
   api.list.mockRejectedValueOnce(new Error("offline"));
   vi.useFakeTimers();
   try {
@@ -190,7 +192,30 @@ it("forgets a failed load after the next good poll", async () => {
     vi.useRealTimers();
   }
 });
+it("shows a slow failure although the next poll has started", async () => {
+  api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
+  let fail!: (error: Error) => void;
+  api.list.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = reject;
+    }),
+  );
+  api.list.mockReturnValueOnce(new Promise(() => {}));
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(<LearningInbox />));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    await act(async () => fail(new Error("timed out")));
+    expect(container.textContent).toContain("Could not load learning. Try again.");
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("ignores a failed load that ends after a newer good one", async () => {
+  api.summary.mockResolvedValue({ pendingCount: 3, appliedThisWeek: 0 });
   let fail!: (error: Error) => void;
   api.list.mockReturnValueOnce(
     new Promise((_, reject) => {

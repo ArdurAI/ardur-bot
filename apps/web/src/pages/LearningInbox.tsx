@@ -91,6 +91,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const request = useRef(0);
+  const answered = useRef(0);
   // Set when a person opens a proposal, cleared once that open chooses the tab.
   const openedProposalId = useRef<string | null>(null);
   const load = useCallback(async () => {
@@ -103,6 +104,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
         selectedId ? rpc.learning.proposal({ proposalId: selectedId }) : null,
       ]);
       if (current !== request.current) return;
+      answered.current = current;
       setInbox(list);
       setSelected(proposal);
       setSettings(config);
@@ -110,7 +112,8 @@ export function LearningInbox({ botId }: { botId?: string }) {
       setOffers(consent.offers);
       setUnread(false);
     } catch (error) {
-      if (current === request.current) throw error;
+      // A failure counts unless a newer request was answered; one that only started may hang too.
+      if (current > answered.current) throw error;
     }
   }, [botId, selectedId]);
   useEffect(() => {
@@ -123,7 +126,7 @@ export function LearningInbox({ botId }: { botId?: string }) {
     }, 15000);
     return () => {
       active = false;
-      request.current++;
+      answered.current = ++request.current;
       window.clearInterval(timer);
     };
   }, [load]);
