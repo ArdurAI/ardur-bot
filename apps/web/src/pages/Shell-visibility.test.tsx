@@ -1191,7 +1191,7 @@ it.each([
   }
 });
 
-it.each(["first read", "removal"])("opens the setup on the first read only (%s)", async (when) => {
+it.each(["first", "late", "removal"])("opens the setup on a first read only: %s", async (when) => {
   const bots = state.bots;
   const archived = { listArchived: async () => [] };
   Object.assign(rpc.bots, archived);
@@ -1199,7 +1199,16 @@ it.each(["first read", "removal"])("opens the setup on the first read only (%s)"
   function Address() {
     return <output data-testid="route">{useLocation().pathname}</output>;
   }
-  const first = when === "first read";
+  const late = when === "late";
+  const first = when === "first";
+  let answer = () => {};
+  if (late) {
+    state.bots = [];
+    state.threads = {};
+    state.bootstrapGate = new Promise((resolve) => {
+      answer = resolve;
+    });
+  }
   if (first) {
     state.bots = [];
     // The list is read on its own when the combined first answer fails.
@@ -1216,7 +1225,14 @@ it.each(["first read", "removal"])("opens the setup on the first read only (%s)"
         </Routes>
       </MemoryRouter>,
     );
-    if (!first) {
+    if (late) {
+      await until(() => count("bootstrap") > 0);
+      // The window gets the focus while the page loads, and that list arrives first.
+      window.dispatchEvent(new Event("focus"));
+      await until(() => count("spaces.list") > 0);
+      await tick();
+      answer();
+    } else if (!first) {
       await until(() => host.querySelector('[data-roster-bot-id="bot-2"]') !== null);
       await tick(150);
       state.bots = [];
@@ -1227,7 +1243,7 @@ it.each(["first read", "removal"])("opens the setup on the first read only (%s)"
     await tick(150);
     // The setup makes a bot by itself, so it must not follow the removal of the last one.
     expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(
-      first ? "/onboarding" : "/app",
+      when === "removal" ? "/app" : "/onboarding",
     );
   } finally {
     state.bots = bots;

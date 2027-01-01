@@ -1635,9 +1635,10 @@ export function ShellPage({
           markOnce("rk:renderer:bots-response");
           markOnce("rk:renderer:thread-response");
         }
-        if (!applyBotLists) return;
+        // A plain refresh that came first knows no archived bots, so this answer decides.
         if (
           startsSetup.current &&
+          (applyBotLists || botsRef.current.length === 0) &&
           bootstrap.bots.length === 0 &&
           bootstrap.archivedBots.length === 0 &&
           groupList.length === 0 &&
@@ -1647,7 +1648,7 @@ export function ShellPage({
           navigate("/onboarding", { replace: true });
           return;
         }
-        if (teamView.current) return;
+        if (!applyBotLists || teamView.current) return;
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
             navigate(firstThreadRoute(bootstrap.bots, groupList), { replace: true });
