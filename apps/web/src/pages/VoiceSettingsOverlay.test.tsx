@@ -114,3 +114,19 @@ it("does not offer the voices of another provider when a key is refused", async 
   expect(container.textContent).not.toContain("Old voice");
   expect(button("Use this voice")).toBeUndefined();
 });
+
+it("offers Retry when the settings cannot be loaded", async () => {
+  Object.assign(state, { voiceId: "old", isDefault: true });
+  state.status.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const { container } = await renderSettings(<VoiceSettingsOverlay embedded onClose={() => {}} />);
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not load voice settings",
+  );
+  expect(container.querySelector("select")).toBeNull();
+  const retry = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Retry",
+  )!;
+  await act(async () => retry.click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector("select")!.value).toBe("old");
+});

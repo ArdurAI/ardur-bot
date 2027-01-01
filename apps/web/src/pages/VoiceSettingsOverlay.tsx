@@ -44,6 +44,7 @@ export function VoiceSettingsOverlay({
   const [apiKey, setApiKey] = useState("");
   const [voiceId, setVoiceId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"connect" | "disconnect" | "voice" | "test" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -95,6 +96,8 @@ export function VoiceSettingsOverlay({
 
   useEffect(() => {
     const abort = new AbortController();
+    setLoading(true);
+    setError(null);
     void refresh(undefined, abort.signal)
       .catch((err: unknown) => {
         if (!abort.signal.aborted) {
@@ -105,7 +108,7 @@ export function VoiceSettingsOverlay({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, []);
+  }, [attempt]);
 
   const selected = catalog.find((entry) => entry.id === provider) ?? catalog[0];
   const credential = credentials.find((entry) => entry.provider === provider);
@@ -274,6 +277,16 @@ export function VoiceSettingsOverlay({
             <p role="alert" className="mb-4 text-sm text-destructive">
               {error}
             </p>
+          ) : null}
+          {error && !status ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mb-4"
+              onClick={() => setAttempt((count) => count + 1)}
+            >
+              <Trans>Retry</Trans>
+            </Button>
           ) : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {selected ? (

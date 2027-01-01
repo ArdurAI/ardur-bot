@@ -3061,11 +3061,8 @@ msgstr "Could not load computers."
 msgid "Could not load data"
 msgstr "Could not load data"
 
-#: src/pages/ModelDestinations.tsx
-msgid "Could not load destinations; reload the page."
-msgstr "Could not load destinations; reload the page."
-
 #: src/components/integrations/catalog/ResourcePicker.tsx
+#: src/pages/ModelDestinations.tsx
 msgid "Could not load destinations."
 msgstr "Could not load destinations."
 
@@ -5831,6 +5828,8 @@ msgstr "Loading your tools."
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/LearningCurator.tsx
 #: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/PeerMessagesOverlay.tsx
 #: src/pages/RoutineHistory.tsx
@@ -8206,8 +8205,10 @@ msgstr "Resume group messages"
 msgid "Resume team messages"
 msgstr "Resume team messages"
 
+#: src/components/ApprovalRulesSettings.tsx
 #: src/components/Context.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
+#: src/components/OllamaSettings.tsx
 #: src/pages/account/AccountProfile.tsx
 #: src/pages/account/AccountSettings.tsx
 #: src/pages/board/Board.tsx
@@ -8225,6 +8226,8 @@ msgstr "Resume team messages"
 #: src/pages/memory/MemoryPage.tsx
 #: src/pages/MemoryHistory.tsx
 #: src/pages/MessagingSettingsOverlay.tsx
+#: src/pages/ModelDestinations.tsx
+#: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 #: src/pages/RoutineHistory.tsx
 #: src/pages/settings/GeneralSettings.tsx
@@ -8234,6 +8237,7 @@ msgstr "Resume team messages"
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
 #: src/pages/system/SystemPage.tsx
+#: src/pages/VoiceSettingsOverlay.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
 msgid "Retry"

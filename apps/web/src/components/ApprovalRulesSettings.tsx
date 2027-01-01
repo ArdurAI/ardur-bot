@@ -33,6 +33,7 @@ export function ApprovalRulesSettings() {
   const [rules, setRules] = useState<ActionApprovalRule[]>([]);
   const [autoReview, setAutoReview] = useState<ActionAutoReviewSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [savingPreset, setSavingPreset] = useState<"email" | "purchase" | null>(null);
   const [savingAutoReview, setSavingAutoReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export function ApprovalRulesSettings() {
     const controller = new AbortController();
     void refresh(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   async function setPreset(matchValue: "email" | "purchase") {
     if (loading || savingPreset) return;
@@ -131,14 +132,14 @@ export function ApprovalRulesSettings() {
       <div className="mt-4 flex flex-col items-start gap-2">
         <Button
           variant="outline"
-          disabled={loading || savingPreset !== null}
+          disabled={!autoReview || loading || savingPreset !== null}
           onClick={() => void setPreset("email")}
         >
           <Trans>Ask before sending external email</Trans>
         </Button>
         <Button
           variant="outline"
-          disabled={loading || savingPreset !== null}
+          disabled={!autoReview || loading || savingPreset !== null}
           onClick={() => void setPreset("purchase")}
         >
           <Trans>Ask before purchases</Trans>
@@ -178,6 +179,15 @@ export function ApprovalRulesSettings() {
         <p className="mt-4 text-[13px] text-muted-foreground">
           <Trans>Loading rules…</Trans>
         </p>
+      ) : !autoReview ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          onClick={() => setAttempt((count) => count + 1)}
+        >
+          <Trans>Retry</Trans>
+        </Button>
       ) : rules.length === 0 ? (
         <p className="mt-4 text-[13px] text-muted-foreground">{i18n._(approvalPolicyCopy)}</p>
       ) : (

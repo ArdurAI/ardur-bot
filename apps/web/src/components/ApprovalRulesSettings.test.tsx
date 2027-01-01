@@ -61,3 +61,24 @@ it.each([true, false])(
     await act(async () => root.unmount());
   },
 );
+
+it("does not act as if there were no rules when they cannot be loaded", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  get.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  get.mockResolvedValue({ enabled: false, checkerAvailable: true });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () => root.render(<ApprovalRulesSettings />));
+  const button = (text: string) =>
+    [...node.querySelectorAll("button")].find((item) => item.textContent === text);
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not load approval rules");
+  expect(node.textContent).not.toContain("Actions usually run automatically");
+  // Adding one now could save a rule a second time.
+  expect(button("Ask before purchases")!.disabled).toBe(true);
+  await act(async () => button("Retry")!.click());
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(node.textContent).toContain("Actions usually run automatically");
+  expect(button("Ask before purchases")!.disabled).toBe(false);
+  expect(button("Retry")).toBeUndefined();
+  await act(async () => root.unmount());
+});
