@@ -9266,6 +9266,10 @@ msgstr "이 답변 읽기"
 msgid "Speaking…"
 msgstr "말하는 중…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr ""
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "가져올 내용을 최대 세 개의 섹션으로 나누세요."
@@ -9926,10 +9930,6 @@ msgstr ""
 
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
-msgstr ""
-
-#: src/lib/microphone-message.ts
-msgid "This browser's speech recognition is not available. Try again."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx

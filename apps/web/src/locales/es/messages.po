@@ -9266,6 +9266,10 @@ msgstr "Leer esta respuesta"
 msgid "Speaking…"
 msgstr "Hablando…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr "El reconocimiento de voz no está disponible aquí. Conecta un proveedor de voz que pueda transcribir."
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "Divide esta importación en un máximo de tres secciones."
@@ -9927,10 +9931,6 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
 msgstr ""
-
-#: src/lib/microphone-message.ts
-msgid "This browser's speech recognition is not available. Try again."
-msgstr "El reconocimiento de voz de este navegador no está disponible. Inténtalo de nuevo."
 
 #: src/pages/shell/dialogs.tsx
 msgid "This cannot be undone."

@@ -16,7 +16,7 @@ export function microphoneMessage(error: unknown): string {
       return t`No microphone was found. Connect one, then try again.`;
     case "network":
     case "service-not-allowed":
-      return t`This browser's speech recognition is not available. Try again.`;
+      return t`Speech recognition is not available here. Connect a voice provider that can transcribe.`;
     default:
       return t`Microphone failed`;
   }

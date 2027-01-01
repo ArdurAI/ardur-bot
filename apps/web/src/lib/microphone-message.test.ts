@@ -3,6 +3,8 @@ import { microphoneMessage } from "./microphone-message";
 
 afterEach(() => vi.unstubAllGlobals());
 
+const unavailable =
+  "Speech recognition is not available here. Connect a voice provider that can transcribe.";
 const named = (name: string) => Object.assign(new Error("private diagnostic"), { name });
 
 it.each([
@@ -10,7 +12,8 @@ it.each([
   [named("NotAllowedError"), "The microphone is blocked. Allow it for this page, then try again."],
   ["audio-capture", "No microphone was found. Connect one, then try again."],
   [named("NotFoundError"), "No microphone was found. Connect one, then try again."],
-  ["network", "This browser's speech recognition is not available. Try again."],
+  ["network", unavailable],
+  ["service-not-allowed", unavailable],
   [named("AbortError"), "Microphone failed"],
   [undefined, "Microphone failed"],
 ])("says what to do about %s", (error, sentence) => {

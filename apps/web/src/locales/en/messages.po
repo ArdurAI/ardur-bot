@@ -9266,6 +9266,10 @@ msgstr "Speak this reply"
 msgid "Speaking…"
 msgstr "Speaking…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr "Speech recognition is not available here. Connect a voice provider that can transcribe."
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "Split this import into at most three sections."
@@ -9927,10 +9931,6 @@ msgstr "This bot works directly on the computer where Ardur runs, so it has no s
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
 msgstr "This bot's connection needs to be chosen. Pick the connection to use."
-
-#: src/lib/microphone-message.ts
-msgid "This browser's speech recognition is not available. Try again."
-msgstr "This browser's speech recognition is not available. Try again."
 
 #: src/pages/shell/dialogs.tsx
 msgid "This cannot be undone."

@@ -101,6 +101,39 @@ describe("Speaker", () => {
     expect(prepare.mock.calls[0]?.[3]).toBe("space-support");
   });
 
+  it("says so when the audio cannot be played, and goes from one text to the next without a stop", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("audio")),
+    );
+    vi.stubGlobal(
+      "Audio",
+      class {
+        src = "";
+        onended: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        play() {
+          return Promise.reject(new Error("private diagnostic"));
+        }
+        pause() {}
+      },
+    );
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:voice");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const speaker = new Speaker();
+    vi.spyOn(
+      speaker as unknown as { prepare: () => Promise<string[]> },
+      "prepare",
+    ).mockResolvedValue(["Hello."]);
+    const states: string[] = [];
+    speaker.subscribe((state) => states.push(state.status));
+
+    const first = speaker.speak("One.");
+    await Promise.all([first, speaker.speak("Two.")]);
+    expect(states).toEqual(["idle", "preparing", "preparing", "speaking", "idle"]);
+    expect(speaker.state.error).toBe("Could not read this aloud");
+  });
+
   it("rejects oversized audio without waiting for response cancellation", async () => {
     const cancel = vi.fn(() => new Promise<void>(() => undefined));
     vi.stubGlobal(
