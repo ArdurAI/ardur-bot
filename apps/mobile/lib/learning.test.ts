@@ -505,6 +505,30 @@ it("shows the translated retry sentence, never the server's own text, for an err
   }
 });
 
+it("forgets a failed load once learning can be read again", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  let online = false;
+  request.mockImplementation(async (path: string) => {
+    if (!online) throw new Error("offline");
+    if (path === "learning/settings")
+      return { enabled: true, reviewerPin: null, destination: null, budgets: {} };
+    return { reviews: [], proposals: [proposal], pendingCount: 1, appliedThisWeek: 0 };
+  });
+  const container = document.createElement("div"),
+    root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(Learning)));
+    expect(container.textContent).toContain("Could not load data");
+    online = true;
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    expect(container.textContent).toContain("1 suggestions to review");
+    expect(container.textContent).not.toContain("Could not load data");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 it("shows Closing on the Board until the pending close clears", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const board = {

@@ -199,6 +199,30 @@ it("unlocks capabilities after a save spans a focus change", async () => {
   expect(button("Connector search").getAttribute("aria-checked")).toBe("false");
 });
 
+it("says that capabilities could not be loaded, and loads them on Retry", async () => {
+  api.rpc.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(capabilities(true));
+  await render(h(Capabilities));
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("Could not save");
+  await act(async () => button("Retry").click());
+  expect(button("Connector search").getAttribute("aria-checked")).toBe("true");
+  expect(node.textContent).not.toContain("Could not load data");
+});
+
+it("does not call a saved capability unsaved when reading it back fails", async () => {
+  api.rpc.mockResolvedValueOnce(capabilities(true));
+  api.rpc.mockResolvedValueOnce({ connectorSearch: false });
+  api.rpc.mockRejectedValueOnce(new Error("offline"));
+  api.rpc.mockResolvedValue(capabilities(false));
+  await render(h(Capabilities));
+  await act(async () => button("Connector search").click());
+  expect(node.textContent).toContain("Could not load data");
+  expect(node.textContent).not.toContain("Could not save");
+  await act(async () => button("Retry").click());
+  expect(button("Connector search").getAttribute("aria-checked")).toBe("false");
+  expect(node.textContent).not.toContain("Could not load data");
+});
+
 it("does not offer the previous routine's conversation for a new link", async () => {
   const next = pending();
   api.params = { botId: "first", routineId: "daily" };
