@@ -8241,6 +8241,7 @@ msgstr "팀 메시지 다시 시작"
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/GitMemorySettings.tsx
+#: src/pages/ide/IdePage.tsx
 #: src/pages/import/LocalImportPage.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/LearningInbox.tsx

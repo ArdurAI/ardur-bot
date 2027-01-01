@@ -44,6 +44,26 @@ test("the owner's settings appear although the first answer was lost", async ({
   }
 });
 
+test("a chat shows its model although the model list was lost", async ({ page }, testInfo) => {
+  await signup(page, `lost-models-${Date.now()}@example.test`, "password12", "Lost models");
+  await completeOnboarding(page);
+  const model = page.getByRole("button", { name: /^Change model: / });
+  await expect(model).toBeVisible({ timeout: 30_000 });
+  const network = { down: true, lost: 0 };
+  await page.route("**/rpc/models/list", async (route) => {
+    if (!network.down) return route.fallback();
+    network.lost += 1;
+    await route.abort("connectionreset");
+  });
+  await page.reload();
+  await expect(page.getByTestId("composer-bar")).toBeVisible();
+  await expect.poll(() => network.lost).toBeGreaterThan(0);
+  await expect(model).toBeHidden();
+  network.down = false;
+  await expect(model).toBeVisible({ timeout: 30_000 });
+  await captureScreenshot(page, testInfo, "chat-model-after-a-lost-list");
+});
+
 test("settings shell is two-pane and deep-links Models Memory Voice Usage", async ({
   page,
 }, testInfo) => {

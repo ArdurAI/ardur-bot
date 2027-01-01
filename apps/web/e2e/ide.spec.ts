@@ -7,6 +7,32 @@ import { expect, test } from "@playwright/test";
 import { captureScreenshot } from "./helpers";
 import { bots, installPerformanceFixture } from "./performance-fixture";
 
+test("the IDE reads its folders again after a lost answer", async ({ page }, testInfo) => {
+  await installPerformanceFixture(page);
+  const network = { down: true };
+  const project = { id: "host-project", kind: "host", name: "Project", path: "/workspace/project" };
+  const entries = [{ path: "readme.md", kind: "file", size: 5 }];
+  const answers: Record<string, unknown> = {
+    "ide/roots": [{ ...project, computerId: null, botId: null }],
+    "ide/list": { hiddenCount: 0, entries },
+    "bots/list": bots,
+  };
+  await page.route("**/rpc/**", async (route) => {
+    const operation = new URL(route.request().url()).pathname.slice(5);
+    if (operation === "ide/roots" && network.down) return route.abort("connectionreset");
+    if (!(operation in answers)) return route.fallback();
+    await route.fulfill({ json: { json: answers[operation] } });
+  });
+  await page.goto("/app/ide");
+  const ide = page.getByTestId("ide-page");
+  await expect(ide.getByRole("alert")).toContainText("Could not load data");
+  await captureScreenshot(page, testInfo, "ide-after-a-lost-answer");
+  network.down = false;
+  await ide.getByRole("button", { name: "Retry" }).click();
+  await expect(ide.getByRole("treeitem", { name: "readme.md" })).toBeVisible();
+  await expect(ide.getByRole("alert")).toHaveCount(0);
+});
+
 /** Entirely offline: browser, real editor and terminal UI, deterministic RPC and PTY fixtures. */
 test("inbuilt IDE opens, edits, saves, hands off selections and binds the shared terminal", async ({
   page,
