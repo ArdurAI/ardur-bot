@@ -12,6 +12,8 @@ export default function AiDataSharing() {
   const { t } = useI18n();
   const [status, setStatus] = useState<AiConsentStatus | null>(null);
   const [pending, setPending] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const initialLoad = useRef<AbortController | null>(null);
   const tokens = mobileTokens();
   const error = (cause: unknown) =>
@@ -20,17 +22,28 @@ export default function AiDataSharing() {
     const controller = new AbortController();
     initialLoad.current = controller;
     const { signal } = controller;
+    setUnread(false);
     void rpc<AiConsentStatus>("aiConsent/status", {}, { signal })
       .then((value) => {
         if (!signal.aborted) setStatus(value);
       })
-      .catch((cause) => {
-        if (!signal.aborted) error(cause);
+      .catch(() => {
+        if (!signal.aborted) setUnread(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {unread && !status ? (
+        <View style={styles.recipient}>
+          <Text style={{ color: tokens.destructive }}>{t("Could not load permissions.")}</Text>
+          <Button
+            color={tokens.primary}
+            title={t("Retry")}
+            onPress={() => setAttempt((count) => count + 1)}
+          />
+        </View>
+      ) : null}
       {status?.recipients.map((recipient) => (
         <View key={recipient.key} style={styles.recipient}>
           <Text style={[styles.title, { color: tokens.foreground }]}>{recipient.name}</Text>

@@ -404,3 +404,20 @@ it("knows after a failed reading that an account may be missing", async () => {
   expect(node.textContent).toContain("Could not load integrations");
   expect(node.textContent).not.toContain("The server is away");
 });
+
+it.each([
+  ["models", Models, "Could not load model settings", "Use this model"],
+  ["voice", VoiceSettings, "Could not load voice settings", "second"],
+] as const)("offers Retry when the %s settings cannot be loaded", async (...args) => {
+  const [, screen, message, loaded] = args;
+  request.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await act(async () => root.render(createElement(screen)));
+  expect(node.textContent).toContain(message);
+  // Nobody has read which model is in use.
+  expect(node.textContent).not.toContain("Deployment default");
+  expect(button(loaded)).toBeUndefined();
+  await act(async () => button("Retry")!.click());
+  expect(node.textContent).not.toContain(message);
+  expect(button("Retry")).toBeUndefined();
+  expect(button(loaded)).toBeDefined();
+});

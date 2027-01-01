@@ -50,6 +50,7 @@ export default function VoiceSettings() {
   const [deviceVoice, setDeviceVoice] = useState(false);
   const [deviceVoiceReady, setDeviceVoiceReady] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<
     "connect" | "disconnect" | "voice" | "test" | "device-voice" | null
   >(null);
@@ -125,7 +126,7 @@ export default function VoiceSettings() {
         deviceVoiceRevision.current++;
         loadRevision.current++;
       };
-    }, [load, t]),
+    }, [attempt, load, t]),
   );
 
   async function toggleDeviceVoice() {
@@ -223,6 +224,18 @@ export default function VoiceSettings() {
       <ScrollView contentContainerStyle={styles.content}>
         {loading ? <ActivityIndicator color={native.secondaryLabel} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && !status && !loading ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setLoading(true);
+              setAttempt((count) => count + 1);
+            }}
+            style={styles.retry}
+          >
+            <Text style={styles.retryLabel}>{t("Retry")}</Text>
+          </Pressable>
+        ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         <Pressable
           accessibilityRole="button"
@@ -358,6 +371,8 @@ export default function VoiceSettings() {
 function createVoiceStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    retry: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+    retryLabel: { color: native.label, fontSize: 15, fontWeight: "600" },
     screen: { flex: 1, backgroundColor: native.page },
     content: { padding: 20, gap: 10 },
     error: { color: tokens.destructive, marginBottom: 8 },
