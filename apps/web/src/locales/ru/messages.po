@@ -9700,8 +9700,8 @@ msgid "That token was not accepted. Check it and try again."
 msgstr "Этот токен не принят. Проверьте его и попробуйте снова."
 
 #: src/pages/board/BeadsHelp.tsx
-msgid "The Board needs Beads {BEADS_VERSION}. Keep your version if other projects use it: their boards may not open with {BEADS_VERSION}."
-msgstr "Доске нужен Beads {BEADS_VERSION}. Оставьте свою версию, если её используют другие проекты: их доски могут не открыться в {BEADS_VERSION}."
+msgid "The Board needs Beads {BEADS_VERSION}. Replace your version only if no other project uses it: their boards may not open with {BEADS_VERSION}."
+msgstr "Доске нужен Beads {BEADS_VERSION}. Заменяйте свою версию, только если её не используют другие проекты: их доски могут не открыться в {BEADS_VERSION}."
 
 #: src/pages/workspace/terminal-controller.ts
 msgid "The bot is working — wait or stop it"

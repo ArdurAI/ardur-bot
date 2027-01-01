@@ -116,7 +116,8 @@ When `bd` is missing, the page shows `Beads is not installed on this computer`
 with the command `npm install -g @beads/bd@1.2.2` and a link to the
 [downloads of that version](https://github.com/gastownhall/beads/releases/tag/v1.2.2).
 `brew install beads` installs a newer version. With another version the page says which one the
-Board needs. Installation is a human action.
+Board needs. If no other project uses that version, remove it first, with `brew uninstall beads`
+or `npm uninstall -g @beads/bd`. Installation is a human action.
 
 ## Board and bot behavior
 

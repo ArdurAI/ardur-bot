@@ -207,15 +207,36 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The Board runs a separate program. All other tests use a stand-in for it. Its installer
-      # downloads nothing when CI is set.
-      - name: Board with the real Beads
-        run: |
-          env -u CI npm install -g @beads/bd@1.2.2
-          env -u CI npm install --prefix "$RUNNER_TEMP/newer" @beads/bd@1.5.1
-          ARDURBOT_TEST_BEADS=1 ARDURBOT_TEST_NEWER_BEADS="$RUNNER_TEMP/newer/node_modules/.bin/bd" \
-            ./node_modules/.bin/vitest run packages/adapters/src/board/beads.installed.test.ts
       - run: pnpm test:integration
+
+  # The Board runs a separate program. All other tests use a stand-in for it.
+  test-beads:
+    name: Board with the real Beads
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The installer of Beads has no time limit, and it downloads nothing when CI is set.
+      - name: Install Beads
+        run: |
+          install() { timeout 60 env -u CI npm install "$@"; }
+          install -g @beads/bd@1.2.2 || install -g @beads/bd@1.2.2
+          newer=(--prefix "$RUNNER_TEMP/newer" @beads/bd@1.5.1)
+          install "${newer[@]}" || install "${newer[@]}"
+      - name: Use the Board
+        env:
+          ARDURBOT_TEST_BEADS: "1"
+        run: |
+          export ARDURBOT_TEST_NEWER_BEADS="$RUNNER_TEMP/newer/node_modules/.bin/bd"
+          ./node_modules/.bin/vitest run packages/adapters/src/board/beads.installed.test.ts
 
   test-web-e2e:
     name: Web e2e (${{ matrix.shard }})
