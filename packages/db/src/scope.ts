@@ -55,6 +55,21 @@ export async function requireMembership(
   };
 }
 
+/**
+ * The membership, or null for somebody who has none. Every other error stays an error: a database
+ * that does not answer for a moment must not look like an ended sign-in.
+ */
+export async function findMembership(
+  ...input: Parameters<typeof requireMembership>
+): Promise<Actor | null> {
+  try {
+    return await requireMembership(...input);
+  } catch (error) {
+    if (error instanceof IsolationError) return null;
+    throw error;
+  }
+}
+
 export function scoped<T extends { spaceId: string; userId?: string }>(
   actor: Actor,
   record: T | null,

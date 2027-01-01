@@ -98,4 +98,11 @@ describe("local settings authority", () => {
     expect((await f.request("models/list")).status).toBe(409);
     expect(f.handle).not.toHaveBeenCalled();
   });
+
+  it("does not ask for an owner account when the database does not answer", async () => {
+    const f = fixture();
+    f.findFirst.mockRejectedValue(new Error("Connection closed"));
+    expect((await f.request("models/list")).status).toBe(500);
+    expect(f.handle).not.toHaveBeenCalled();
+  });
 });

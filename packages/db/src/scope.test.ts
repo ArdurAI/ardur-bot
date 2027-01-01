@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "./client.js";
-import { IsolationError, requireMembership } from "./scope.js";
+import { findMembership, IsolationError, requireMembership } from "./scope.js";
 
 function prismaForMembership(found: boolean) {
   return {
@@ -54,5 +54,21 @@ describe("requireMembership", () => {
         orderBy: [{ space: { isDefault: "desc" } }, { createdAt: "asc" }, { id: "asc" }],
       }),
     );
+  });
+});
+
+describe("findMembership", () => {
+  it("returns null only for somebody without a membership", async () => {
+    await expect(findMembership(prismaForMembership(true), "user-1")).resolves.toMatchObject({
+      userId: "user-1",
+    });
+    await expect(findMembership(prismaForMembership(false), "user-1")).resolves.toBeNull();
+  });
+
+  it("passes on that the database did not answer", async () => {
+    const prisma = prismaForMembership(true);
+    vi.mocked(prisma.spaceMember.findFirst).mockRejectedValue(new Error("Connection closed"));
+
+    await expect(findMembership(prisma, "user-1")).rejects.toThrow("Connection closed");
   });
 });
