@@ -84,6 +84,7 @@ describe("request model catalogs", () => {
     ["anthropic", "claude-fable-5-1"],
     ["anthropic", "claude-opus-5-5"],
     ["anthropic", "claude-opus-5-6"],
+    ["anthropic", "claude-sonnet-5"],
   ])("offers and resolves %s/%s with vision", (provider, id) => {
     const entry = listPiCatalog().find((model) => model.provider === provider && model.id === id);
     expect(entry).toBeDefined();

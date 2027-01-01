@@ -1086,6 +1086,20 @@ describe("worker provider broker translated route", () => {
     expect(f.records.at(-1)?.request?.collection?.outcome).toBe("failed");
   });
 
+  it.each([
+    ["anthropic", "anthropic-messages", true],
+    ["amazon-bedrock", "bedrock-converse-stream", false],
+  ])("gives %s a fetch of our own only if the library takes it", async (provider, api, own) => {
+    const model = { ...ANTHROPIC_CATALOG!.model, provider, api };
+    const f = translatedFixture([startEvent, doneEvent([text("ok")])], {
+      provider,
+      catalog: { ...ANTHROPIC_CATALOG!, model },
+    });
+    await f.broker.open(f.request());
+    expect(f.captured).toHaveLength(1);
+    expect(typeof f.captured[0]?.options?.fetch === "function").toBe(own);
+  });
+
   it("never lets a request-sourced key reach the provider layer", async () => {
     const f = translatedFixture([startEvent, doneEvent([text("ok")])]);
     const opened = await f.broker

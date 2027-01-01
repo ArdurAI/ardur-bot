@@ -1951,14 +1951,17 @@ export function isOpenCodeProvider(provider: string): boolean {
   return provider === "opencode" || provider === "opencode-go";
 }
 
-/** All a model library says when nothing answered at the address: no server, no network. */
-const NO_CONNECTION = /^(?:connection error|fetch failed)\.?$/i;
+/**
+ * All a model library says when nothing answered at the address: no server, no network. It can add
+ * the cause: "Connection error.: connect ECONNREFUSED 127.0.0.1:11434".
+ */
+const NO_CONNECTION = /^(?:connection error|fetch failed)\.?(?:: .+)?$/is;
 /**
  * All it says when an answer stopped half-way: the connection broke, or the service ended it without
  * finishing. A closed socket that names a reason keeps it, because a retry may not help there.
  */
 const CONNECTION_LOST =
-  /^(?:terminated|websocket closed(?: 1006)?|websocket stream closed before response\.completed|(?:[\w-]+ ){0,3}stream ended (?:without (?:a )?(?:finish[_ ]reason|stop reason|terminal event)|before (?:message_stop|a terminal response event)))\.?$/i;
+  /^(?:terminated(?:: .+)?|websocket closed(?: 1006)?|websocket stream closed before response\.completed|(?:[\w-]+ ){0,3}stream ended (?:without (?:a )?(?:finish[_ ]reason|stop reason|terminal event)|before (?:message_stop|a terminal response event))(?: after receiving \d+ chunks?)?)\.?$/is;
 
 const OPENCODE_SESSION_ERROR = "OpenCode rejected this chat session. Send the message again.";
 
@@ -2068,13 +2071,18 @@ function endToolCall(host: ToolHost) {
   maybeAbortToolCallBudget(host);
 }
 
-function modelForCompletion(model: Model<Api>, configuredMaxTokens?: number): Model<Api> {
+export function modelForCompletion(model: Model<Api>, configuredMaxTokens?: number): Model<Api> {
   const maxTokens = resolveCompletionMaxTokens(
     model.maxTokens,
     configuredMaxTokens,
     undefined,
     model.reasoning,
   );
+  if (isCodexModel(model) && configuredMaxTokens === undefined) {
+    // Our general limit counts thinking too, and would cut long answers of a ChatGPT account.
+    const compat = { ...model.compat, supportsMaxOutputTokens: false };
+    return { ...model, maxTokens, compat } as Model<Api>;
+  }
   if (maxTokens === model.maxTokens) return model;
   return { ...model, maxTokens };
 }
@@ -2133,6 +2141,10 @@ function createQueue(): EventQueue {
   };
 }
 
+function isCodexModel(model: Pick<Model<Api>, "api" | "provider">): boolean {
+  return model.provider === "openai-codex" || model.api === "openai-codex-responses";
+}
+
 export function reliableStreamOptions(
   model: Pick<Model<Api>, "api" | "provider" | "baseUrl" | "maxTokens" | "reasoning">,
   options?: SimpleStreamOptions,
@@ -2148,9 +2160,13 @@ export function reliableStreamOptions(
       options?.maxTokens,
       model.reasoning,
     ),
+    // Send the whole conversation each time, so that the provider does not have to keep it.
+    disableContinuation: true,
+    // Without this, the library names itself as the app at OpenRouter and NVIDIA.
+    identity: { ...options?.identity, attribution: null },
   };
 
-  if (model.provider === "openai-codex" || model.api === "openai-codex-responses") {
+  if (isCodexModel(model)) {
     // Pi cannot fall back after a WebSocket has emitted its start event. Long tool
     // runs then surface abnormal close 1006 as a terminal model error. SSE has
     // bounded network retries and no long-lived connection between tool turns.
@@ -2158,7 +2174,7 @@ export function reliableStreamOptions(
   }
 
   // OpenCode Go/Zen require a sticky x-opencode-session header (affinity + some
-  // models 400 without it). Pi 0.85.1 does not attach that header on its own.
+  // models 400 without it). The client header names this app.
   if (isOpenCodeProvider(model.provider)) {
     const sessionId = next.sessionId?.trim() || randomUUID();
     next = {
