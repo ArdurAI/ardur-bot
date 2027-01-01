@@ -165,6 +165,17 @@ describe("local import discovery", () => {
     expect(scanner.read(second.scanId, second.items[0]!.id).content).toBe(skill);
   });
 
+  it("says how to bring the other files of a skill, and only when it has some", async () => {
+    await file(".claude/skills/review/SKILL.md", skill);
+    await file(".claude/skills/review/.DS_Store", "view");
+    await file(".claude/skills/tea/SKILL.md", skill.replace("review", "tea"));
+    await file(".claude/skills/tea/warmth.md", "Seventy degrees.");
+    const { items } = await new LocalImportScanner({ home }).scan();
+    const left = items.filter((item) => item.category === "other");
+    expect(left.map((item) => item.name)).toEqual(["Supporting files for tea"]);
+    expect(left[0]!.reason).toContain("remove the imported skill under Settings > Skills");
+  });
+
   it("reports large text and malformed configuration without exposing contents", async () => {
     await file(".claude/CLAUDE.md", "x".repeat(LOCAL_IMPORT_BYTES + 1));
     await file(".codex/config.toml", "[malformed\nsecret = fixture-private-value");

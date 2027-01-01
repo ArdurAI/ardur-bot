@@ -307,14 +307,18 @@ export class LocalImportScanner {
         continue;
       }
       await this.add({ tool, category: "skills", file });
-      const assets = (await this.entries(folder)).filter((entry) => entry !== "SKILL.md");
+      // Hidden files, such as the .DS_Store of a Mac, are never part of a skill.
+      const assets = (await this.entries(folder)).filter(
+        (entry) => entry !== "SKILL.md" && !entry.startsWith("."),
+      );
       if (assets.length)
         await this.add({
           tool,
           category: "other",
           file: folder,
           name: `Supporting files for ${safeName(name)}`,
-          reason: "Only SKILL.md is imported; supporting files are not installed.",
+          reason:
+            "Only SKILL.md is imported here. To have these files too, remove the imported skill under Settings > Skills and add its folder there as a ZIP.",
         });
     }
   }
