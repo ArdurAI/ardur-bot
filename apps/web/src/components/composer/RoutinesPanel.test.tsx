@@ -19,7 +19,11 @@ vi.mock("../../pages/RoutineEditor", () => ({
 
 import RoutinesPanel from "./RoutinesPanel";
 
-async function mounted(routines: readonly Routine[], run: (container: HTMLDivElement) => void) {
+async function mounted(
+  routines: readonly Routine[],
+  run: (container: HTMLDivElement) => void,
+  loaded = true,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.append(container);
@@ -29,6 +33,7 @@ async function mounted(routines: readonly Routine[], run: (container: HTMLDivEle
       root.render(
         <RoutinesPanel
           routines={routines}
+          loaded={loaded}
           onCreate={() => undefined}
           onOpen={() => undefined}
           onStop={() => undefined}
@@ -52,6 +57,14 @@ it("shows one plain sentence and only the Create Routine action when there are n
     expect(buttons).toHaveLength(1);
     expect(buttons[0]!.getAttribute("aria-label")).toBe("Create Routine");
   });
+});
+
+it("does not say that there are no routines before they are loaded", async () => {
+  const check = (container: HTMLDivElement) => {
+    expect(container.textContent).not.toContain("No routines yet");
+    expect(container.querySelector("button")).not.toBeNull();
+  };
+  await mounted([], check, false);
 });
 
 it("hides the empty sentence once a routine exists", async () => {

@@ -281,7 +281,7 @@ import {
   routineChanges,
 } from "./RoutineEditor";
 import type { SettingsSection } from "./SettingsOverlay";
-import { SpaceSearchResults } from "./SpaceSearch";
+import { SpaceSearchResults, useSpaceSearch } from "./SpaceSearch";
 import { BotModelChip } from "./shell/bot-model-chip";
 import {
   initialComputerErrorState,
@@ -543,8 +543,6 @@ export function ShellPage({
     setSidebarPrefReady(true);
   }, [userId, dashboard, location.state]);
   const [query, setQuery] = useState("");
-  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
   const [snapshot, setSnapshot] = useState<ThreadSnapshot | null>(null);
   const cancelTracePaint = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
@@ -1250,7 +1248,8 @@ export function ShellPage({
     () => attachmentsForThread(pendingAttachments, inGroup ? groupId : active?.id),
     [active?.id, groupId, inGroup, pendingAttachments],
   );
-  const activeRoutines = !inGroup && routinesBotId === active?.id ? routines : [];
+  const routinesLoaded = !inGroup && routinesBotId === active?.id;
+  const activeRoutines = routinesLoaded ? routines : [];
   const activeTaughtSkills = taughtSkillsBotId === active?.id ? taughtSkills : [];
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
   const routeBotId = useRef<string | undefined>(botId);
@@ -2123,36 +2122,10 @@ export function ShellPage({
   const spaceQuery = query.trim();
   const showSpaceSearch = spaceQuery.length > 0;
 
-  useEffect(() => {
-    if (!showSpaceSearch) {
-      setSearchHits([]);
-      setSearchLoading(false);
-      return;
-    }
-    const abort = new AbortController();
-    const timer = window.setTimeout(() => {
-      setSearchLoading(true);
-      void rpc.search
-        .query({ q: spaceQuery })
-        .then((result) => {
-          if (!abort.signal.aborted) setSearchHits(result.hits);
-        })
-        .catch(() => {
-          if (!abort.signal.aborted) setSearchHits([]);
-        })
-        .finally(() => {
-          if (!abort.signal.aborted) setSearchLoading(false);
-        });
-    }, 200);
-    return () => {
-      abort.abort();
-      window.clearTimeout(timer);
-    };
-  }, [showSpaceSearch, spaceQuery]);
+  const spaceSearch = useSpaceSearch(spaceQuery);
 
   async function jumpToSearchHit(hit: SearchHit) {
     setQuery("");
-    setSearchHits([]);
     const params = new URLSearchParams();
     if (hit.messageId) params.set("m", hit.messageId);
     if (hit.routineId) params.set("routine", hit.routineId);
@@ -3639,8 +3612,8 @@ export function ShellPage({
         <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
           {showSpaceSearch ? (
             <SpaceSearchResults
-              hits={searchHits}
-              loading={searchLoading}
+              search={spaceSearch}
+              onRetry={() => sidebarSearchRef.current?.focus()}
               onSelect={(hit) => void jumpToSearchHit(hit)}
             />
           ) : (
@@ -4640,7 +4613,7 @@ export function ShellPage({
                             setPanel("routine");
                           }}
                         />
-                        {activeRoutines.length === 0 ? (
+                        {routinesLoaded && activeRoutines.length === 0 ? (
                           <p className="px-2.5 text-sm text-muted-foreground">
                             <Trans>
                               No routines yet; a routine runs this bot on a schedule or when an
@@ -4795,6 +4768,7 @@ export function ShellPage({
                 <Suspense fallback={null}>
                   <RoutinesPanel
                     routines={activeRoutines}
+                    loaded={routinesLoaded}
                     runningId={
                       snapshot?.run && isActive(snapshot.run.status)
                         ? (snapshot.run.routineId ?? undefined)

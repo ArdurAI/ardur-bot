@@ -3435,6 +3435,10 @@ msgstr ""
 msgid "Could not save. Try again."
 msgstr "Speichern fehlgeschlagen. Erneut versuchen."
 
+#: src/pages/SpaceSearch.tsx
+msgid "Could not search"
+msgstr "Suche fehlgeschlagen"
+
 #: src/components/integrations/DirectMcpSearch.tsx
 msgid "Could not search integrations."
 msgstr ""
@@ -8233,6 +8237,7 @@ msgstr "Teamnachrichten fortsetzen"
 #: src/pages/Shell.tsx
 #: src/pages/shell/provider-error-message.tsx
 #: src/pages/shell/runtime-summary.tsx
+#: src/pages/SpaceSearch.tsx
 #: src/pages/system/SystemPage.tsx
 #: src/pages/workspace/WorkspacePane.tsx
 #: src/pages/workspace/WorkspaceTasks.tsx
