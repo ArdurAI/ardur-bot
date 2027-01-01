@@ -535,6 +535,8 @@ export function IntegrationCards({
                     >{t`Use for bots on this computer`}</Button>
                   ) : (
                     <Button
+                      nativeButton={false}
+                      role="link"
                       variant="outline"
                       render={
                         <a href={entry.hostCli.installUrl} target="_blank" rel="noreferrer" />

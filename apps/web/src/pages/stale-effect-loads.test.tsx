@@ -23,6 +23,7 @@ vi.mock("../lib/rpc", () => ({ rpc }));
 
 import * as ui from "@ardurbot/ui-web";
 import { IntegrationManage } from "../components/integrations/catalog/IntegrationManage";
+import { ServerOwnerContext } from "../lib/server-owner";
 import { ChannelPairingSettings } from "./ChannelPairingSettings";
 import { ScratchpadSection } from "./ScratchpadSection";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
@@ -65,6 +66,20 @@ it("ignores a previous bot's available boards while the new bot loads", async ()
   await act(async () => first.resolve(boards));
   expect(container.textContent).not.toContain("Add from board");
   await act(async () => second.resolve(boards));
+  expect(container.textContent).toContain("Add from board");
+});
+
+it("asks for the boards only when the person owns the server", async () => {
+  rpc.board.view.mockReset().mockResolvedValue(boards);
+  const section = (owner: boolean) => (
+    <ServerOwnerContext value={owner}>
+      <ScratchpadSection botId="bot" />
+    </ServerOwnerContext>
+  );
+  const { root, container } = await renderSettings(section(false));
+  expect(rpc.board.view).not.toHaveBeenCalled();
+  expect(container.textContent).not.toContain("Add from board");
+  await act(async () => root.render(section(true)));
   expect(container.textContent).toContain("Add from board");
 });
 

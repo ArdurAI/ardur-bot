@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
+import { useServerOwner } from "../lib/server-owner";
 import { ItemForm } from "./board/ItemForm";
 
 /** The board's words for a status, so one item reads the same in both places. */
@@ -313,6 +314,7 @@ function AddFromBoardDialog({
 
 export function ScratchpadSection({ botId }: { botId: string }) {
   const { t } = useLingui();
+  const owner = useServerOwner();
   const [items, setItems] = useState<ScratchpadItem[]>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -331,6 +333,16 @@ export function ScratchpadSection({ botId }: { botId: string }) {
     void refresh().catch(() => {
       if (!cancelled) setError(t`Could not load`);
     });
+    return () => {
+      cancelled = true;
+      listGeneration.current++;
+    };
+  }, [botId]);
+
+  useEffect(() => {
+    // Boards belong to the owner of the server. The server refuses everybody else.
+    if (!owner) return;
+    let cancelled = false;
     void rpc.board
       .view({})
       .then((v) => {
@@ -347,9 +359,8 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       });
     return () => {
       cancelled = true;
-      listGeneration.current++;
     };
-  }, [botId]);
+  }, [botId, owner]);
 
   async function refresh() {
     const gen = ++listGeneration.current;
