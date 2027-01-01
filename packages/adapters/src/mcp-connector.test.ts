@@ -1000,6 +1000,34 @@ describe("MCP connector session cache", () => {
     await connector.close();
   });
 
+  it("sends the key of a sign-in to an explicitly configured localhost HTTP server", async () => {
+    const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
+    const endpoint = "http://localhost:8123/api/mcp";
+    const assignment = { ...ASSIGNMENT, server: { ...SERVER, endpoint } };
+    vi.stubGlobal("fetch", mcpFetch(state, endpoint));
+    const provider = new StoredMcpOAuthProvider(
+      "server-1",
+      { oauth: { tokens: { access_token: "signed-in", token_type: "bearer" } } },
+      async () => undefined,
+    );
+    const connector = fixtureConnector(
+      { botMcpServer: { findMany: vi.fn().mockResolvedValue([assignment]) } } as never,
+      {} as never,
+      {},
+      { providerFor: vi.fn().mockResolvedValue(provider) } as unknown as McpOAuthBroker,
+    );
+
+    await connector.discoverTools({
+      spaceId: "w1",
+      userId: "u1",
+      botId: "bot-1",
+      signal: new AbortController().signal,
+    } as never);
+
+    expect(state.headers[0]?.authorization).toBe("Bearer signed-in");
+    await connector.close();
+  });
+
   it("sends a header without Authorization and a bearer with Authorization when each is the only credential", async () => {
     const headerState = {
       failNext: false,

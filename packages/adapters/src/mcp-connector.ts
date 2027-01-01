@@ -809,10 +809,7 @@ export class McpConnector implements ConnectorProvider {
         if (!server.endpoint) throw new Error("MCP endpoint is required");
         const endpoint = new URL(server.endpoint);
         const localHttp = endpoint.protocol === "http:" && isLocalMcpHost(endpoint.hostname);
-        const authProvider =
-          !localHttp && this.oauth
-            ? await this.oauth.providerFor(server, context, loaded)
-            : undefined;
+        const authProvider = await this.oauth?.providerFor(server, context, loaded);
         // New servers hold one credential. A blob saved earlier may hold both; send both.
         const staticToken = material.secret
           ? material.secret.startsWith("Bearer ")
