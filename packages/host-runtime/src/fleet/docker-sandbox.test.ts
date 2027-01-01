@@ -339,8 +339,8 @@ it.each([
   );
 });
 
-const steps = [["volume", "create"], ["--cap-drop"], ["start"]];
-it.each(steps)("leaves no empty home behind when the run stops at %s %s", async (...step) => {
+const steps = [{ step: ["volume", "create"] }, { step: ["--cap-drop"] }, { step: ["start"] }];
+it.each(steps)("leaves no empty home behind when stopped at $step", async ({ step }) => {
   const stopped = new AbortController();
   const run = vi.fn(async (_name: string, args: string[], signal: AbortSignal) => {
     signal.throwIfAborted();
