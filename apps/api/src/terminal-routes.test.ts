@@ -447,6 +447,22 @@ it("reports an expired terminal session without blaming the caller's valid contr
   expect(f.provider.open).not.toHaveBeenCalled();
 });
 
+it("does not say that an open terminal ended when the database does not answer", async () => {
+  const f = fixture();
+  const input = { botId: "bot", computerId: "computer" };
+  const { sessionId } = await f.routes.ticket(f.actor, input, "auth", "https://app.example");
+  f.db.session.findFirst.mockRejectedValue(new Error("Connection closed"));
+  try {
+    await expect(
+      f.routes.ticket(f.actor, { ...input, sessionId }, "auth", "https://app.example"),
+    ).rejects.toThrow("Connection closed");
+    expect(f.routes.gateway!.sessions.has(sessionId)).toBe(true);
+    expect(f.provider.close).not.toHaveBeenCalled();
+  } finally {
+    await f.routes.gateway!.stop();
+  }
+});
+
 it("opens an IDE terminal at the computer root while chat retains the bot working directory", async () => {
   const ide = fixture();
   await ide.routes.ticket(

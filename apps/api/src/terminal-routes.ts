@@ -235,6 +235,8 @@ export function createTerminalRoutes(deps: {
           throw new ORPCError("BAD_REQUEST", { message: TERMINAL_UNAVAILABLE });
         if (error instanceof Error && error.message === TERMINAL_ENDED)
           throw new ORPCError("CONFLICT", { message: TERMINAL_ENDED });
+        // Says nothing about an open terminal, so the page asks for it again.
+        if (input.sessionId && !(error instanceof IsolationError)) throw error;
         throw new ORPCError("FORBIDDEN", {
           message: "Take control of the computer, then open a terminal.",
         });

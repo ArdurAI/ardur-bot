@@ -10,6 +10,7 @@ import {
   TERMINAL_REPLAY_BYTES,
   TERMINAL_WINDOW_BYTES,
 } from "@ardurbot/contracts";
+import { IsolationError } from "@ardurbot/db";
 import { FleetTerminal } from "@ardurbot/host-runtime/fleet/terminal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalGrant, TerminalSocket } from "./terminal-gateway.js";
@@ -21,6 +22,7 @@ function setup(fleet?: TerminalProvider) {
     sequence = 0;
   const output: TerminalOutput[] = [];
   let wake: (() => void) | undefined;
+  let auditFails: boolean | "hangs" = false;
   const audit: string[] = [],
     order: string[] = [];
   const provider: TerminalProvider = {
@@ -78,6 +80,8 @@ function setup(fleet?: TerminalProvider) {
     disconnected,
     now: () => now,
     audit: async (type) => {
+      if (auditFails === "hangs") await new Promise(() => {});
+      if (auditFails) throw new Error("Connection closed");
       audit.push(type);
       order.push(type);
     },
@@ -99,6 +103,9 @@ function setup(fleet?: TerminalProvider) {
     sent,
     disconnected,
     socket,
+    failAudit: (fails: boolean | "hangs") => {
+      auditFails = fails;
+    },
     setNow: (time: number) => {
       now = time;
     },
@@ -495,10 +502,78 @@ describe("human terminal gateway", () => {
     const f = setup();
     const issued = await f.gateway.request(f.grant, "https://app.example");
     const attached = await f.gateway.attach(issued.ticket, "https://app.example", 0, f.socket);
-    f.authorize.mockRejectedValue(new Error("revoked"));
+    f.authorize.mockRejectedValue(new IsolationError());
     await expect(attached.receive(encodeTerminalFrame(1, Uint8Array.of(1)))).rejects.toThrow();
     expect(f.provider.write).not.toHaveBeenCalled();
     expect(f.order.slice(-3)).toEqual(["revoked", "descendants-dead", "closed"]);
+  });
+  it("keeps the program while access cannot be checked, and lets nothing pass", async () => {
+    vi.useFakeTimers();
+    const f = setup();
+    const issued = await f.gateway.request(f.grant, "https://app.example");
+    const attached = await f.gateway.attach(issued.ticket, "https://app.example", 0, f.socket);
+    await attached.receive('{"type":"resize","cols":90,"rows":24}');
+    f.authorize.mockRejectedValue(new Error("Connection closed"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.socket.close).toHaveBeenCalledOnce();
+    expect(f.provider.resize).not.toHaveBeenCalled();
+    await expect(attached.receive(encodeTerminalFrame(1, Uint8Array.of(1)))).rejects.toThrow();
+    attached.detach();
+    await expect(
+      f.gateway.request(f.grant, "https://app.example", issued.sessionId),
+    ).rejects.toThrow("Connection closed");
+    expect(f.provider.write).not.toHaveBeenCalled();
+    expect(f.provider.close).not.toHaveBeenCalled();
+
+    f.authorize.mockResolvedValue(undefined);
+    const again = await f.gateway.request(f.grant, "https://app.example", issued.sessionId);
+    const back = await f.gateway.attach(again.ticket, "https://app.example", 0, f.socket);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await back.receive(encodeTerminalFrame(1, Uint8Array.of(1)));
+    expect(f.provider.write).toHaveBeenCalledOnce();
+    expect(f.provider.close).not.toHaveBeenCalled();
+    await f.gateway.stop();
+  });
+  it.each(["fails", "hangs"])("ends the program when the check %s for too long", async (how) => {
+    vi.useFakeTimers();
+    const f = setup();
+    const issued = await f.gateway.request(f.grant, "https://app.example");
+    await f.gateway.attach(issued.ticket, "https://app.example", 0, f.socket);
+    if (how === "fails") f.authorize.mockRejectedValue(new Error("Connection closed"));
+    else {
+      f.authorize.mockReturnValue(new Promise(() => {}));
+      f.failAudit("hangs");
+    }
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(f.provider.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(f.provider.close).toHaveBeenCalledExactlyOnceWith(issued.sessionId, "revoked");
+    // The record waits for the database, the program does not.
+    expect(f.gateway.sessions.size).toBe(how === "fails" ? 0 : 1);
+  });
+  it("finishes a close that could not be recorded, without repeating its steps", async () => {
+    vi.useFakeTimers();
+    const f = setup();
+    const issued = await f.gateway.request(f.grant, "https://app.example");
+    f.failAudit(true);
+    f.authorize.mockRejectedValue(new IsolationError());
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(f.provider.close).toHaveBeenCalledOnce();
+    expect(f.gateway.sessions.size).toBe(1);
+
+    f.failAudit(false);
+    f.authorize.mockResolvedValue(undefined);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.gateway.sessions.size).toBe(0);
+    expect(f.audit.filter((type) => type === "revoked" || type === "closed")).toEqual([
+      "revoked",
+      "closed",
+    ]);
+    expect(f.provider.close).toHaveBeenCalledOnce();
+    await expect(f.gateway.request(f.grant, "https://app.example")).resolves.toMatchObject({
+      sessionId: issued.sessionId,
+    });
+    await f.gateway.stop();
   });
   it("expires disconnected sessions within the lease, and refuses stale acknowledgements", async () => {
     vi.useFakeTimers();
