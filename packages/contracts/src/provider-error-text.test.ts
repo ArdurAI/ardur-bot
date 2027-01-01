@@ -9,7 +9,9 @@ describe("parseProviderError", () => {
     JSON.stringify({ error: { message } }),
     JSON.stringify({ message }),
     `400: ${JSON.stringify({ message, type: "invalid_request_error" })}`,
-    `400 ${JSON.stringify({ error: { message } })}`,
+    `400 ${JSON.stringify({ type: "error", error: { message } })}`,
+    `OpenAI API error (400): ${JSON.stringify({ message, code: null })}`,
+    `400: ${JSON.stringify({ message, metadata: {} })}\n{"raw":"from the provider behind it"}`,
     message,
   ])("extracts the provider sentence from %s", (text) => {
     expect(parseProviderError(text)).toEqual({ message, kind: "model-unavailable" });
