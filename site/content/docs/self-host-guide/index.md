@@ -578,9 +578,10 @@ Once the [nightly backup](#public-single-vm-deployment) is installed, this makes
 sudo systemctl start ardurbot-backup.service
 ```
 
-It prints nothing when it worked. The newest folder in `/var/backups/ardurbot` is the backup. Folders
-older than a week are deleted with every backup, so copy one you want to keep, for example the one from
-before an update. `.env` is not in it: keep your own copy.
+It prints nothing when it worked; then the newest folder in `/var/backups/ardurbot` is the backup. Only
+root can read it. Folders older than a week are deleted with every backup, so copy one you want to keep
+to another place (`sudo cp -a`), for example the one from before an update. `.env` is not in it: keep
+your own copy.
 
 ## Public single-VM deployment
 
