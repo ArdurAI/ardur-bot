@@ -1,6 +1,11 @@
 import type { ModelCatalogEntry, ModelCredential } from "@ardurbot/contracts";
 import { describe, expect, it } from "vitest";
-import { catalogModelChoices, searchCatalogModels } from "./catalog-selection.js";
+import {
+  catalogModelChoices,
+  namedConnections,
+  searchCatalogModels,
+  sharedModelNames,
+} from "./catalog-selection.js";
 
 const model = (
   provider: string,
@@ -131,6 +136,23 @@ describe("catalogModelChoices", () => {
       )[0]?.ready,
     ).toBe(false);
   });
+});
+
+it("finds the names that several models have, and the ready connections behind a row", () => {
+  const choices = catalogModelChoices(
+    [
+      model("first"),
+      model("gateway", "shared-model"),
+      model("second", "other-id"),
+      model("second", "alone", { label: "Alone" }),
+    ],
+    [connection("saved")],
+  );
+  expect([...sharedModelNames(choices)]).toEqual(["Shared model"]);
+  const names = choices.map((choice) =>
+    namedConnections(choice).map((named) => named.entry.provider),
+  );
+  expect(names).toEqual([["first"], ["second"], ["second"]]);
 });
 
 it("preserves full namespaces when unrelated model ids share a suffix", () => {

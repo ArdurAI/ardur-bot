@@ -112,6 +112,19 @@ export function searchCatalogModels(models: readonly CatalogModelChoice[], query
   );
 }
 
+/** Names that more than one listed model has. Their rows say which connection they belong to. */
+export function sharedModelNames(models: readonly CatalogModelChoice[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { label } of models) (seen.has(label) ? shared : seen).add(label);
+  return shared;
+}
+
+/** The connections a row names: of a ready model only the ready ones. */
+export function namedConnections(model: CatalogModelChoice): ModelConnectionChoice[] {
+  return model.connections.filter((choice) => !model.ready || choice.requirement === "ready");
+}
+
 /** Keep plan-limited connections behind an explicit opt-in on every surface. */
 export function availableCatalogModels(
   models: readonly CatalogModelChoice[],

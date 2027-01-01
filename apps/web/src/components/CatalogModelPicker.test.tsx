@@ -112,6 +112,37 @@ it("shows one Nova 2 Lite row and requires its exact connection", async () => {
   );
 });
 
+it("names the connection of ready models that share a name", async () => {
+  const entry = (provider: string, id: string, label: string): ModelCatalogEntry => ({
+    provider,
+    id,
+    label,
+    billing: "",
+    auth: "api-key",
+  });
+  const saved = (provider: string, label: string): ModelCredential => ({
+    id: provider,
+    provider,
+    label,
+    hasKey: true,
+    isDefault: false,
+  });
+  await render(
+    [
+      entry("anthropic", "tea-5", "Tea 5"),
+      entry("amazon-bedrock", "amazon.tea-5", "Tea 5"),
+      entry("anthropic", "cup-1", "Cup 1"),
+    ],
+    [saved("anthropic", "Anthropic"), saved("amazon-bedrock", "Amazon Bedrock")],
+  );
+  await act(async () => picker().click());
+  expect(options().map((option) => option.textContent)).toEqual([
+    "Tea 5Anthropic · Ready",
+    "Tea 5Amazon Bedrock · Ready",
+    "Cup 1Ready",
+  ]);
+});
+
 it("finds a saved demo model from connection metadata without Show all models", async () => {
   await render(
     [custom],

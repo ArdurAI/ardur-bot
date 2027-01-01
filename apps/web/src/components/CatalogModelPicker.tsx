@@ -3,7 +3,9 @@ import type { CatalogModelChoice, ModelConnectionChoice } from "@ardurbot/core";
 import {
   availableCatalogModels,
   catalogModelChoices,
+  namedConnections,
   searchCatalogModels,
+  sharedModelNames,
   unavailableSubscriptionModel,
 } from "@ardurbot/core";
 import { Input, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
@@ -155,6 +157,7 @@ function ModelListPicker({
   const [query, setQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
   const filteredOptions = useMemo(() => searchCatalogModels(options, query), [options, query]);
+  const sharedNames = useMemo(() => sharedModelNames(options), [options]);
 
   useEffect(() => {
     setHighlightedIndex(selectedIndex);
@@ -334,6 +337,7 @@ function ModelListPicker({
               <ModelOption
                 key={option.key}
                 option={option}
+                sharedName={sharedNames.has(option.label)}
                 optionDomId={optionDomId(index)}
                 index={index}
                 value={value}
@@ -357,6 +361,7 @@ function ModelListPicker({
 
 function ModelOption({
   option,
+  sharedName,
   optionDomId,
   index,
   value,
@@ -366,6 +371,8 @@ function ModelOption({
   onOptionKeyDown,
 }: {
   option: CatalogModelChoice;
+  /** Another listed model has the same name. */
+  sharedName: boolean;
   optionDomId: string;
   index: number;
   value: string;
@@ -403,12 +410,12 @@ function ModelOption({
           </span>
         ) : null}
         <span className="block text-[12px] text-muted-foreground">
-          {option.ready
+          {option.ready && !sharedName
             ? t`Ready`
-            : option.connections
+            : namedConnections(option)
                 .map(
                   (choice) =>
-                    `${connectionLabel(choice)} · ${choice.requirement === "local-server" ? t`Local server` : choice.requirement === "sign-in" ? t`Sign in` : choice.requirement === "unavailable" ? t`Unavailable` : t`API key`}`,
+                    `${connectionLabel(choice)} · ${choice.requirement === "ready" ? t`Ready` : choice.requirement === "local-server" ? t`Local server` : choice.requirement === "sign-in" ? t`Sign in` : choice.requirement === "unavailable" ? t`Unavailable` : t`API key`}`,
                 )
                 .join(" · ")}
         </span>

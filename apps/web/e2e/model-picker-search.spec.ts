@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, openUserSettings, signup } from "./helpers";
+import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
 
 test("model-first search across providers", async ({ page }, testInfo) => {
   const stamp = Date.now();
@@ -66,4 +66,42 @@ test("model-first search across providers", async ({ page }, testInfo) => {
   await modelSearch.fill("no-model-matches-this");
   await expect(page.getByText("No matching models")).toBeVisible();
   await expect(modelOptions.getByRole("option")).toHaveCount(0);
+});
+
+test("connected models of one name say which company they come from", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `same-name-${stamp}@example.test`, "password12", "Same name");
+  await completeOnboarding(page);
+  type Entry = { provider: string; id: string; label: string };
+  const catalog = await rpc<Entry[]>(page, "models/list", {});
+  const from = (provider: string) => catalog.filter((entry) => entry.provider === provider);
+  const gateway = from("vercel-ai-gateway");
+  const direct = from("anthropic").find((entry) =>
+    gateway.some((other) => other.label === entry.label),
+  );
+  if (!direct) throw new Error("No two companies offer a model of one name.");
+  const routed = gateway.find((entry) => entry.label === direct.label)!;
+  for (const [entry, label] of [
+    [direct, "Straight"],
+    [routed, "Gateway"],
+  ] as const)
+    await rpc(page, "models/connect", {
+      provider: entry.provider,
+      modelId: entry.id,
+      apiKey: "fixture-key",
+      label,
+    });
+
+  await openUserSettings(page, "models");
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("combobox", { name: "Search models" }).fill(direct.label);
+  const rows = page
+    .getByRole("listbox", { name: "Model options" })
+    .getByRole("option")
+    .filter({ has: page.getByText(direct.label, { exact: true }) });
+  await expect(rows.filter({ hasText: "Straight · Ready" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Gateway · Ready" })).toHaveCount(1);
+  await captureScreenshot(page, testInfo, "model-picker-same-name");
 });
