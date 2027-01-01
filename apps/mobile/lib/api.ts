@@ -10,6 +10,7 @@ import type {
   MessageBlock,
   ModelCatalogEntry,
   ModelCredential,
+  ProviderErrorKind,
   RuntimeInfo,
   RuntimePin,
   RuntimeProblem,
@@ -21,6 +22,7 @@ import type {
 import {
   goalDisplayText,
   HERMES_CONTEXT_LIMIT_MESSAGE,
+  ProviderErrorKindSchema,
   RuntimeProblemSchema,
 } from "@ardurbot/contracts";
 import type { SignInProblem, ThreadHistory } from "@ardurbot/core";
@@ -963,6 +965,7 @@ export type MobileSnapshot = {
     botId?: string;
     status: string;
     error?: string | null;
+    providerErrorKind?: ProviderErrorKind;
     /** When a run queued to retry a provider's rate limit wakes again; only while it waits. */
     providerRetryAt?: string | null;
     runtimeProblem?: RuntimeProblem;
@@ -1371,6 +1374,8 @@ export function applyMobileThreadEvent(
               ...(RuntimeProblemSchema.safeParse(event.payload?.runtimeProblem).success
                 ? { runtimeProblem: RuntimeProblemSchema.parse(event.payload?.runtimeProblem) }
                 : {}),
+              providerErrorKind: ProviderErrorKindSchema.safeParse(event.payload?.providerErrorKind)
+                .data,
             }
           : primaryEnded
             ? (activeRuns?.[0] ?? null)

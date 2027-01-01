@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProviderError } from "./provider-error";
+import { parseProviderError } from "./provider-errors.js";
 
 describe("parseProviderError", () => {
   const message =
@@ -8,6 +8,8 @@ describe("parseProviderError", () => {
     JSON.stringify({ detail: message }),
     JSON.stringify({ error: { message } }),
     JSON.stringify({ message }),
+    `400: ${JSON.stringify({ message, type: "invalid_request_error" })}`,
+    `400 ${JSON.stringify({ error: { message } })}`,
     message,
   ])("extracts the provider sentence from %s", (text) => {
     expect(parseProviderError(text)).toEqual({ message, kind: "model-unavailable" });
@@ -45,6 +47,8 @@ describe("parseProviderError", () => {
     '{"error":"failure"}',
     '{"message":42}',
     '{"detail":',
+    "503: overloaded",
+    '401: {"code":"invalid_api_key"}',
   ])("safely preserves unrecognized input %s", (text) => {
     expect(parseProviderError(text)).toEqual({ message: text, kind: "other" });
   });

@@ -488,6 +488,9 @@ request numbers are in brackets.
 - Reading replies aloud reads all new replies, in order, and no old ones (#704).
 - "Capability checks" no longer says "Not tested" while it loads or when the answer is missing. The
   phone's account page says when archived bots or the usage could not be loaded (#705).
+- When a model provider refuses the key, the chat says so and leads to the settings for models; after
+  that, "Retry" prepares the next message. Other failed answers offer "Retry" too, and show the
+  provider's sentence instead of its raw answer. On web and phone (#784).
 - A failed search says "Could not search" and offers "Retry", on web and phone. Before, it said
   "No results" (#706).
 - The messaging settings no longer say "No chat apps linked yet" while they load. After a failure they
