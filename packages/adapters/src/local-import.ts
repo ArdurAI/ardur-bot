@@ -120,11 +120,14 @@ export class LocalImportService {
   ) {}
   private async config(owner: ImportOwner) {
     await assertLocalImportOwner(this.deps.prisma, owner);
-    return this.deps.prisma.localImportConfig.upsert({
-      where: { spaceId_userId: owner },
-      create: owner,
-      update: {},
-    });
+    const where = { spaceId_userId: owner };
+    try {
+      return await this.deps.prisma.localImportConfig.upsert({ where, create: owner, update: {} });
+    } catch (error) {
+      // Two first reads at the same time both find nothing, and only one of them can create it.
+      if ((error as { code?: string }).code !== "P2002") throw error;
+      return this.deps.prisma.localImportConfig.findUniqueOrThrow({ where });
+    }
   }
   async status(owner: ImportOwner) {
     const config = await this.config(owner);
