@@ -156,11 +156,12 @@ it.runIf(newer)("leaves a board of a newer Beads alone", { timeout: 60_000 }, as
     await mkdir(workspace.path, { recursive: true });
     beads("init", "--non-interactive", "--skip-agents", "--skip-hooks", "--stealth");
     beads("create", "--title", "Boil water");
+    const before = JSON.parse(beads("list", "--all"));
+    expect(before).toMatchObject([{ title: "Boil water" }]);
     await expect(board.list()).rejects.toThrow("used with a newer version of Beads");
     const pour = { title: "Pour tea", type: "task" as const, priority: 2 };
     await expect(board.create(pour)).rejects.toThrow("used with a newer version of Beads");
-    const items = JSON.parse(beads("list", "--all")) as { title: string }[];
-    expect(items.map((item) => item.title)).toEqual(["Boil water"]);
+    expect(JSON.parse(beads("list", "--all"))).toEqual(before);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

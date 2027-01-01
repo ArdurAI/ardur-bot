@@ -256,6 +256,9 @@ request numbers are in brackets.
   before installed a newer one, which the Board then refused. The withdrawn versions 1.2.0 and
   1.2.1 are refused too. A board that a newer Beads has changed says so, where it said "Beads
   reported: }." (#758).
+- The server image contains Beads, so the owner can use the Board on a public server and on one that
+  Compose builds from a checkout. Before, it had to be installed in the containers again after every
+  update. Bots on such a server cannot reach the Board (#759).
 - When the Board's search and filters leave nothing to see, it says so and offers to clear them
   (#584).
 - A local tool server can be added in the desktop app by pasting the entry from its README. A

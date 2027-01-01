@@ -125,6 +125,10 @@ with the command `npm install -g @beads/bd@1.2.2` and a link to the
 Board needs. If no other project uses that version, remove it first, with `brew uninstall beads`
 or `npm uninstall -g @beads/bd`. Installation is a human action.
 
+The server image contains Beads. A public server, or one that Compose builds from a checkout, needs
+no installation. There the Board is for you alone: bots work on the server's engine and cannot reach
+it.
+
 ## Board and bot behavior
 
 The top bar contains Dashboard, Bots and IDE, with Cmd/Ctrl+1, 2 and 3. Dashboard

@@ -3,15 +3,15 @@ import { expect } from "@playwright/test";
 import { captureScreenshot, openUserSettings } from "../e2e/helpers";
 import { settingsSections, watch } from "../e2e/page-watch";
 
-/** What pages rightly say on a server without a desktop app and without a board program. */
+/** What pages rightly say on a server without a desktop app. */
 const RIGHT: Record<string, string[]> = {
   images: [
     "Open the desktop app to use this board.",
     "Import could not finish. Check this computer is connected, then re-scan.",
   ],
-  compose: ["Beads is not installed on this computer"],
+  compose: [],
   source: ["Beads is not installed on this computer"],
-  production: ["Beads is not installed on this computer"],
+  production: [],
 };
 
 /** Opens every settings page and returns what looks broken on this kind of installation. */

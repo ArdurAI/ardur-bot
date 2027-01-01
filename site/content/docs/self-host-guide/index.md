@@ -441,8 +441,9 @@ The Board runs the [Beads](https://github.com/gastownhall/beads) program (`bd`),
 depends on the server. With the published images it runs on the owner's own computer, through the
 desktop app connected to the server, so `bd` must be installed there. Without that app, the Board
 page says **Open the desktop app to use this board.**, and installing `bd` inside the containers
-does not change it. A server run from source, without `ARDURBOT_HOST_BRIDGE=api`, runs `bd` itself,
-so install it where the API and the worker run. See [Board](/docs/board/).
+does not change it. Without `ARDURBOT_HOST_BRIDGE=api`, the server runs `bd` itself. The image that
+Compose builds contains it. If you run the services without containers, install it where the API and
+the worker run. See [Board](/docs/board/).
 
 A computer keeps the engine it was created on. Moving an existing computer onto this computer is
 not available until verified migration lands; see [Fleet](/docs/fleet/).

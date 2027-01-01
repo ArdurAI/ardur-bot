@@ -4,7 +4,17 @@ import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "..");
 
+const read = (file: string) => readFileSync(resolve(root, file), "utf8");
+
 describe("server images", () => {
+  it("has the Beads that the Board asks for, as the guide and CI do", () => {
+    const version = /BEADS_VERSION = "([\d.]+)"/.exec(read("packages/contracts/src/board.ts"))?.[1];
+    expect(version).toBeTruthy();
+    expect(read("infra/compose/Dockerfile")).toContain(`ARG BEADS_VERSION=${version}\n`);
+    expect(read("docs/board.md")).toContain(`npm install -g @beads/bd@${version}`);
+    expect(read(".github/workflows/ci.yml")).toContain(`install -g @beads/bd@${version}`);
+  });
+
   // Built as root and run as node: in Corepack's default place the pnpm of the build stays
   // invisible to node, which then downloads it at every new start and fails without internet.
   it.each(["infra/compose/Dockerfile", "infra/compose/Dockerfile.topology"])(
