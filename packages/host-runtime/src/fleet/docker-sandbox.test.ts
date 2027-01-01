@@ -2,7 +2,7 @@ import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
 import { COMPUTER_IMAGE_PINS } from "@ardurbot/contracts/computer-image";
 import { expect, it, vi } from "vitest";
-import { connectionComputerImage } from "./computer-image.js";
+import { connectionComputerImage, publishedVersionsOfOneProfile } from "./computer-image.js";
 import { engineCommand, engineLimits, FleetDockerSandboxProvider } from "./docker-sandbox.js";
 import { fleetComputerKey } from "./linux-sandbox.js";
 import type { FleetProcess } from "./process.js";
@@ -308,10 +308,12 @@ function mockEngineWithContainer(existingImage: string, running = true) {
   return { name, volume, run };
 }
 
-it("recreates a legacy-tag container and keeps its home volume", async () => {
-  const legacyImage = COMPUTER_IMAGE_PINS.base.tag;
+it.each([
+  ["a legacy tag", COMPUTER_IMAGE_PINS.base.tag],
+  ["the image of an older release", "ghcr.io/ardurai/ardur-bot/computer:0.0.1"],
+])("recreates a container with %s and keeps its home volume", async (_image, oldImage) => {
   const defaultImage = connectionComputerImage("base", {});
-  const { name, run } = mockEngineWithContainer(legacyImage, false);
+  const { name, run } = mockEngineWithContainer(oldImage, false);
   const provider = new FleetDockerSandboxProvider(
     ComputerConnectionSettingsSchema.parse({
       engine: "docker",
@@ -320,7 +322,8 @@ it("recreates a legacy-tag container and keeps its home volume", async () => {
     { run, start: vi.fn() } as FleetProcess,
   );
   const computer = await provider.provision({ botId: "bot", homePath: "/ignored" }, context);
-  expect(computer.fresh).toBe(true);
+  // Fresh would mean an empty home: a failure after this would then delete it.
+  expect(computer.fresh).toBe(false);
   const rmCall = run.mock.calls.find(([, args]) => args.includes("rm") && args.includes("-f"));
   expect(rmCall?.[1]).toContain(name);
   const createCall = run.mock.calls.find(
@@ -334,6 +337,42 @@ it("recreates a legacy-tag container and keeps its home volume", async () => {
   expect(run.mock.calls.some(([, args]) => args.includes("volume") && args.includes("rm"))).toBe(
     false,
   );
+});
+
+const steps = [{ step: ["volume", "create"] }, { step: ["--cap-drop"] }, { step: ["start"] }];
+it.each(steps)("leaves no empty home behind when stopped at $step", async ({ step }) => {
+  const stopped = new AbortController();
+  const run = vi.fn(async (_name: string, args: string[], signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (step.every((word) => args.includes(word))) stopped.abort(new Error("stopped"));
+    signal.throwIfAborted();
+    return { code: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  });
+  const provider = new FleetDockerSandboxProvider(
+    ComputerConnectionSettingsSchema.parse({
+      engine: "docker",
+      endpoint: "unix:///fixture/engine.sock",
+    }),
+    { run, start: vi.fn() } as FleetProcess,
+  );
+  const during = { ...context, signal: stopped.signal };
+  await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, during)).rejects.toThrow(
+    "stopped",
+  );
+  const [computer, home] = run.mock.calls.slice(-2).map(([, args]) => args);
+  expect(computer?.at(-2)).toBe("rm");
+  expect(home?.slice(-3, -1)).toEqual(["volume", "rm"]);
+});
+
+it("does not replace a computer by another profile or by an image of unknown profile", () => {
+  const published = "ghcr.io/ardurai/ardur-bot/computer";
+  const digest = `${published}@sha256:${"a".repeat(64)}`;
+  const one = publishedVersionsOfOneProfile;
+  expect(one(`${published}:1.2.3`, `${published}:1.2.4`)).toBe(true);
+  expect(one(`${published}:dev-developer`, `${published}:1.2.4-developer`)).toBe(true);
+  expect(one(`${published}:1.2.3`, `${published}:1.2.3-developer`)).toBe(false);
+  expect(one(digest, `${published}:1.2.4`)).toBe(false);
+  expect(one("registry.example/computer:1.2.3", `${published}:1.2.4`)).toBe(false);
 });
 
 it("throws when an existing container has a user-changed image", async () => {
