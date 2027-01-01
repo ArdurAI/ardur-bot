@@ -19,7 +19,7 @@ import {
   parseModelMaxTokens,
 } from "@ardurbot/contracts";
 import type { ModelConnectionChoice } from "@ardurbot/core";
-import { createModelProbe, initialModelProbeState } from "@ardurbot/core";
+import { createModelProbe, initialModelProbeState, saveModelOAuth } from "@ardurbot/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -440,7 +440,8 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const { signal } = controller;
+    await saveModelOAuth(() => rpc("models/finishOAuth", { loginId }, { signal }), { signal });
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
