@@ -379,6 +379,9 @@ request numbers are in brackets.
   the sign-in, and for Codex the app said that it had expired (#682).
 - Integrations and the board in the phone app keep the message of a failed action until the next try.
   Before, "Enter a valid token." disappeared within seconds (#684).
+- A failed **Reconnect** on a connection's own page now shows a message (#684).
+- Comparing bots, the file panel, the IDE and Devices forget a loading error once the page can be read
+  again. Devices, Capabilities and comparing bots no longer call a finished change failed (#686).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
