@@ -6,10 +6,12 @@ name: Server install
 #   compose: "Docker Compose (single machine)" in the guide, docker-compose.yml
 #   production: "Public single-VM deployment" with HTTPS and the nightly backup. Its bots have
 #     only the built-in stand-in for a computer provider
+#   source:  "Run from source" in the README, pnpm dev
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
+# "source" is only stopped and started again.
 # The images are built here. So this does not show that the published files and images can be
-# downloaded, and it does not cover "Run from source" (pnpm dev) in the README.
+# downloaded.
 on:
   schedule:
     - cron: '20 7 * * *'
@@ -19,6 +21,7 @@ on:
       - '.github/workflows/server-install.yml'
       - '.dockerignore'
       - '.env.example'
+      - 'README.md'
       - 'docs/self-host.md'
       - 'apps/api/src/**'
       - 'apps/web/e2e-server/**'
@@ -36,6 +39,7 @@ on:
       - 'packages/db/prisma/**'
       - 'pnpm-lock.yaml'
       - 'scripts/backup.sh'
+      - 'scripts/dev.ts'
       - 'scripts/restore.sh'
   workflow_dispatch:
 permissions:
@@ -226,5 +230,47 @@ jobs:
         if: always()
         with:
           name: server-install-${{ matrix.install }}
+          path: apps/web/test-results
+          if-no-files-found: ignore
+
+  source:
+    name: Server install (source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Follow the README
+        run: infra/compose/source-from-readme.sh prepare
+      - name: Build the bots' computer
+        run: |
+          docker build --build-arg DOCKERHUB_LIBRARY_PREFIX -t ardurbot/computer:local \
+            infra/sandboxes/computer
+      - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
+      - name: Start the server
+        run: infra/compose/source-from-readme.sh start
+      - name: Use the server
+        env:
+          INSTALL: source
+          MODEL_HOST: 127.0.0.1
+          REPLACE_CONTAINERS: bash ../../infra/compose/source-from-readme.sh start
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            server-install
+      - name: Show the server's logs
+        if: failure()
+        run: |
+          docker ps -a
+          tail -n 400 "$RUNNER_TEMP/dev.log" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: server-install-source
           path: apps/web/test-results
           if-no-files-found: ignore
