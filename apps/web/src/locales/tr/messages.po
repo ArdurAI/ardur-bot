@@ -1543,6 +1543,7 @@ msgstr "bot"
 #: src/pages/IntegrationSetup.tsx
 #: src/pages/Shell.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
+#: src/pages/system/QuickComposer.tsx
 msgid "Bot"
 msgstr "Bot"
 
@@ -2689,10 +2690,6 @@ msgstr "Koordinasyon turu: {asked} soruldu, {answered} yanıtladı"
 #: src/pages/GroupPanel.tsx
 msgid "Coordinator"
 msgstr "Koordinatör"
-
-#: src/pages/system/QuickComposer.tsx
-msgid "Coordinator bot"
-msgstr ""
 
 #: src/components/RunEvidence.tsx
 #: src/pages/account/AccountSettings.tsx

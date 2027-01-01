@@ -80,7 +80,7 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
         <>
           <NativeSelect
             ref={choice}
-            aria-label={t`Coordinator bot`}
+            aria-label={t`Bot`}
             value={botId}
             disabled={busy}
             onChange={(event) => {
