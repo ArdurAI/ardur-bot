@@ -278,9 +278,7 @@ export function CallView({
           const key = `${message.id}:${block.kind}:${block.kind === "subagent" ? block.status : block.text}`;
           if (narrated.current.has(key)) continue;
           const phrase =
-            block.kind === "subagent"
-              ? narrateTool("run_subagent")
-              : speakableProgress(block.text);
+            block.kind === "subagent" ? narrateTool("run_subagent") : speakableProgress(block.text);
           if (!phrase) continue;
           narrated.current.add(key);
           phrases.push(phrase);
