@@ -237,7 +237,8 @@ it("follows and changes status through the shared authorized RPCs", async () => 
     id: "work-a",
     patch: { status: "blocked", deferUntil: null },
   });
-  expect(node.textContent).toContain("Undo");
+  // The open item covers the page, so Undo has to be inside it.
+  expect(button("Undo").closest('[role="dialog"]')).not.toBeNull();
 });
 it("shows an item's days, labels and the titles of linked items", async () => {
   const selected: WorkItem = {

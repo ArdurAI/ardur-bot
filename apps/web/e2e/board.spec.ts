@@ -51,27 +51,57 @@ test("Board route shows dependencies across five columns", async ({ page }, test
       },
     }),
   );
-  await page.route("**/rpc/board/view", (route) =>
-    route.fulfill({
+  await page.route("**/rpc/board/view", (route) => {
+    const { itemId } = route.request().postDataJSON().json ?? {};
+    return route.fulfill({
       json: {
         json: {
           workspaces: [{ id: "board", name: "Board", enabled: true, initialized: true }],
           workspaceId: "board",
-          snapshot: { items, readyIds: ["board-0"], blockedIds: ["board-2"] },
-          selected: null,
+          snapshot: {
+            items,
+            readyIds: items.filter((item) => item.status === "open").map((item) => item.id),
+            blockedIds: ["board-2"],
+          },
+          selected: items.find((item) => item.id === itemId) ?? null,
           followingIds: [],
           bots: [],
           problem: null,
         },
       },
-    }),
-  );
+    });
+  });
+  const setFirst = (status: string, closedAt: string | null) => {
+    items[0] = { ...items[0]!, status, closedAt };
+  };
+  await page.route("**/rpc/board/close", async (route) => {
+    setFirst("closed", new Date().toISOString());
+    await route.fulfill({ json: { json: {} } });
+  });
+  await page.route("**/rpc/board/update", async (route) => {
+    setFirst(route.request().postDataJSON().json.patch.status, null);
+    await route.fulfill({ json: { json: items[0] } });
+  });
   await page.goto("/app/board");
   await expect(page).toHaveURL(/\/app\/board$/);
   await expect(page.locator("[data-board-column]")).toHaveCount(5);
   await expect(page.locator('[data-board-column="ready"]')).toContainText("Prepare schema");
   await expect(page.locator('[data-board-column="blocked"]')).toContainText("Build view");
   await captureScreenshot(page, testInfo, "beads-board");
+
+  await page.getByText("Prepare schema").click();
+  const item = page.getByRole("dialog");
+  await expect(item.getByRole("button", { name: "Mark done", exact: true })).toBeEnabled();
+  // Only the button that leaves the item is called "Close".
+  await expect(item.getByRole("button", { name: "Close", exact: true })).toHaveCount(1);
+  await item.getByRole("button", { name: "Mark done", exact: true }).click();
+  await expect(page.locator('[data-board-column="done"]')).toContainText("Prepare schema");
+  await expect(item.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await captureScreenshot(page, testInfo, "beads-board-item");
+  // The click fails when the open item covers the button.
+  await item.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator('[data-board-column="ready"]')).toContainText("Prepare schema");
+  await expect(item.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
 });
 
 test("Board says which Beads it needs", async ({ page }, testInfo) => {

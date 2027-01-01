@@ -5975,6 +5975,7 @@ msgid "Mark board update handled"
 msgstr "보드 업데이트 처리 완료로 표시"
 
 #: src/lib/goal-plan-phone-copy.ts
+#: src/pages/board/Board.tsx
 msgid "Mark done"
 msgstr "완료로 표시"
 

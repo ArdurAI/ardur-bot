@@ -301,11 +301,17 @@ export function Board({
       return next;
     });
   };
+  /** Undo puts the status back that the item had before the change. */
+  const offerUndo = (before: WorkItem) => {
+    const status = BoardPatchSchema.shape.status.safeParse(before.status);
+    if (!status.success) return;
+    const patch = { status: status.data, deferUntil: before.deferUntil };
+    setUndo({ workspaceId, id: before.id, patch });
+  };
   const move = async (id: string, status: NonNullable<BoardPatch["status"]>) => {
     if (mutation.current) return;
     const item = catalog.find((row) => row.id === id);
     if (!item) return;
-    const oldStatus = BoardPatchSchema.shape.status.safeParse(item.status);
     const ticket = epoch.current;
     mutation.current = true;
     setBusy(true);
@@ -318,12 +324,7 @@ export function Board({
     });
     try {
       await rpc.board.update({ workspaceId, id, patch: { status, deferUntil: null } });
-      if (oldStatus.success)
-        setUndo({
-          workspaceId,
-          id,
-          patch: { status: oldStatus.data, deferUntil: item.deferUntil },
-        });
+      offerUndo(item);
       await reload();
     } catch {
       // A failure that lands after the selection changed belongs to the old view.
@@ -413,6 +414,31 @@ export function Board({
         .map((edge) => ({ from: item.id, to: edge.id, type: edge.type })),
     ),
   };
+  // An open item covers the page, so the way back for that item has to be inside it.
+  const undoInItem = undo?.workspaceId === workspaceId && undo?.id === selected?.id;
+  const undoBar = undo ? (
+    <div
+      role="status"
+      className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
+    >
+      <Trans>Item updated</Trans>
+      <Button
+        variant="ghost"
+        disabled={busy}
+        onClick={() =>
+          void act(async () => {
+            await rpc.board.update(undo);
+            setUndo(null);
+          })
+        }
+      >
+        <Trans>Undo</Trans>
+      </Button>
+      <Button variant="ghost" onClick={() => setUndo(null)}>
+        <Trans>Dismiss</Trans>
+      </Button>
+    </div>
+  ) : null;
   return (
     <section className="relative min-h-0 flex-1" aria-label={t`Board`}>
       <header className="mb-4 flex flex-wrap items-center gap-2">
@@ -832,10 +858,11 @@ export function Board({
                         ids: [selected.id],
                         reason: "Completed",
                       });
+                      offerUndo(selected);
                     })
                   }
                 >
-                  <Trans>Close</Trans>
+                  <Trans>Mark done</Trans>
                 </Button>
               </div>
               {chosenBot ? (
@@ -963,31 +990,10 @@ export function Board({
               </div>
             </>
           ) : null}
+          {undoInItem ? <div className="sticky bottom-0 mt-auto">{undoBar}</div> : null}
         </DialogContent>
       </Dialog>
-      {undo ? (
-        <div
-          role="status"
-          className="fixed bottom-4 end-4 z-50 flex items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
-        >
-          <Trans>Item updated</Trans>
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                await rpc.board.update(undo);
-                setUndo(null);
-              })
-            }
-          >
-            <Trans>Undo</Trans>
-          </Button>
-          <Button variant="ghost" onClick={() => setUndo(null)}>
-            <Trans>Dismiss</Trans>
-          </Button>
-        </div>
-      ) : null}
+      {undo && !undoInItem ? <div className="fixed bottom-4 end-4 z-50">{undoBar}</div> : null}
     </section>
   );
 }

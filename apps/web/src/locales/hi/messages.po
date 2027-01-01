@@ -5975,6 +5975,7 @@ msgid "Mark board update handled"
 msgstr "बोर्ड अपडेट को संभाला गया चिह्नित करें"
 
 #: src/lib/goal-plan-phone-copy.ts
+#: src/pages/board/Board.tsx
 msgid "Mark done"
 msgstr "पूर्ण चिह्नित करें"
 

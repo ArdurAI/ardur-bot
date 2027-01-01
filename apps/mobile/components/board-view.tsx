@@ -294,6 +294,24 @@ export function MobileBoard() {
       {data?.selectionProblem ? <Button title={t("Close")} onPress={() => selectItem()} /> : null}
     </View>
   ) : null;
+  // An open item covers the page, so the way back for that item has to be inside it.
+  const undoInItem = undo?.workspaceId === workspaceId && undo?.id === selected?.id;
+  const undoBar = undo ? (
+    <View style={styles.row}>
+      <Text style={foreground}>{t("Item updated")}</Text>
+      <Button
+        title={t("Undo")}
+        disabled={busy}
+        onPress={() =>
+          void work(async () => {
+            await rpc("board/update", undo);
+            setUndo(null);
+          })
+        }
+      />
+      <Button title={t("Dismiss")} onPress={() => setUndo(null)} />
+    </View>
+  ) : null;
   return (
     <View style={styles.page}>
       {!data && !error ? <ActivityIndicator /> : null}
@@ -425,22 +443,7 @@ export function MobileBoard() {
           />
         </>
       ) : null}
-      {undo ? (
-        <View style={styles.row}>
-          <Text style={foreground}>{t("Item updated")}</Text>
-          <Button
-            title={t("Undo")}
-            disabled={busy}
-            onPress={() =>
-              void work(async () => {
-                await rpc("board/update", undo);
-                setUndo(null);
-              })
-            }
-          />
-          <Button title={t("Dismiss")} onPress={() => setUndo(null)} />
-        </View>
-      ) : null}
+      {undoInItem ? null : undoBar}
       <Modal
         visible={Boolean(selected)}
         presentationStyle="pageSheet"
@@ -454,6 +457,7 @@ export function MobileBoard() {
         >
           <Button title={t("Close")} onPress={() => selectItem()} />
           {failure}
+          {undoInItem ? undoBar : null}
           {selected ? (
             <>
               <Text accessibilityRole="header" style={[styles.title, foreground]}>

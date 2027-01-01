@@ -33,6 +33,7 @@ const calls = vi.hoisted(() => ({
   view: vi.fn(),
   update: vi.fn(),
   create: vi.fn(),
+  close: vi.fn(),
   follow: vi.fn(),
   snapshot: vi.fn(),
   show: vi.fn(),
@@ -445,6 +446,32 @@ it("undoes a successful drop through the same authorized update", async () => {
   expect(
     node.querySelector('[data-board-column="ready"] [data-board-item="ready"]'),
   ).not.toBeNull();
+});
+it("marks the open item as done and offers to undo it", async () => {
+  calls.view.mockImplementation(async ({ itemId }) => ({
+    ...view(),
+    selected: itemId ? item(itemId) : null,
+  }));
+  const node = await render(<Board />, "/app/board?workspace=workspace&item=ready");
+  const button = (name: string) =>
+    [...node.querySelectorAll("button")].find((candidate) => candidate.textContent === name);
+  // The dialog's own button that leaves the item is called "Close" too.
+  expect(button("Close")).toBeUndefined();
+  await act(async () => button("Mark done")!.click());
+  expect(calls.close).toHaveBeenCalledExactlyOnceWith({
+    workspaceId: "workspace",
+    ids: ["ready"],
+    reason: "Completed",
+  });
+  // The open item covers the page, so Undo has to be inside it.
+  expect(button("Undo")!.closest('[role="dialog"]')).not.toBeNull();
+  await act(async () => button("Undo")!.click());
+  expect(calls.update).toHaveBeenCalledExactlyOnceWith({
+    workspaceId: "workspace",
+    id: "ready",
+    patch: { status: "open", deferUntil: null },
+  });
+  expect(button("Undo")).toBeUndefined();
 });
 it("keeps Undo bound to the original board after switching workspaces", async () => {
   calls.view.mockImplementation(async ({ workspaceId }) => ({
