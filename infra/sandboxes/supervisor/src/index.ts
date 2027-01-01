@@ -153,6 +153,7 @@ async function resolvedComputerImage(
     override,
     localPresent,
     appVersion,
+    imageTag: process.env.ARDURBOT_IMAGE_TAG,
     channel: process.env.ARDURBOT_COMPUTER_CHANNEL,
   });
   if (profile === "base") lastResolvedComputerImage = image;

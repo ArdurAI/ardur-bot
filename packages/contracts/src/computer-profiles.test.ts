@@ -37,6 +37,19 @@ describe("computer image registry", () => {
   });
   it.each([
     [{ appVersion: "0.1.0-alpha.2" }, "ghcr.io/ardurai/ardur-bot/computer:dev"],
+    [
+      { appVersion: "0.1.0-alpha.2", imageTag: "v0.1.0-alpha.2" },
+      "ghcr.io/ardurai/ardur-bot/computer:0.1.0-alpha.2",
+    ],
+    [
+      { profile: "developer", appVersion: "0.1.0-alpha.2", imageTag: "v0.1.0-alpha.2" },
+      "ghcr.io/ardurai/ardur-bot/computer:0.1.0-alpha.2-developer",
+    ],
+    [
+      { appVersion: "0.1.0-alpha.2", imageTag: "v0.1.0-alpha.2", channel: "dev" },
+      "ghcr.io/ardurai/ardur-bot/computer:dev",
+    ],
+    [{ appVersion: "0.1.0-alpha.2", imageTag: "edge" }, "ghcr.io/ardurai/ardur-bot/computer:dev"],
     [{ appVersion: "1.2.3" }, "ghcr.io/ardurai/ardur-bot/computer:1.2.3"],
     [
       { profile: "developer", appVersion: "0.1.0-alpha.2" },

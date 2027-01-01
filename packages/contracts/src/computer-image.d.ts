@@ -20,5 +20,6 @@ export function resolveComputerImage(input: {
   override?: string;
   localPresent?: boolean;
   appVersion: string;
+  imageTag?: string;
   channel?: string;
 }): string;

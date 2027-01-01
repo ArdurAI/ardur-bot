@@ -188,7 +188,7 @@ supervisor at startup naming the variable, rather than surfacing later as a fail
 
 On Windows, if an older clone with `core.autocrlf=true` leaves the computer pane hung on boot (`bash\r` in sandbox logs): from a clean worktree, set `git config core.autocrlf false`, run `git add --renormalize . && git checkout -- .`, then rebuild with `pnpm sandbox:build`.
 
-Compose runs Postgres, the sandbox supervisor (Docker socket), API, worker, and a Vite preview of the web app. Bot computers are sibling containers on separate per-bot networks; only the supervisor and screen proxy join each one. A local `pnpm build:computers` build provides `ardurbot/computer:local`; otherwise the supervisor pulls `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease app or the matching version tag for a release app on first use. The API process does not get an unrestricted Docker socket; the supervisor owns the lifecycle.
+Compose runs Postgres, the sandbox supervisor (Docker socket), API, worker, and a Vite preview of the web app. Bot computers are sibling containers on separate per-bot networks; only the supervisor and screen proxy join each one. A local `pnpm build:computers` build provides `ardurbot/computer:local`; otherwise the supervisor pulls `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease version or the matching version tag for a stable version on first use. The API process does not get an unrestricted Docker socket; the supervisor owns the lifecycle.
 
 Postgres stays on the Compose network only (not published on the host), matching the images
 compose. Credentials come from `.env` (`POSTGRES_PASSWORD` is required). Prefer a URI-safe value
@@ -843,17 +843,18 @@ also pull the same app tags once `ARDURBOT_IMAGE_TAG` is set to a published valu
 The installer and desktop launcher render `docker compose config` to resolve the selected computer
 image from the app version and stack settings before startup. For a direct `docker compose`
 invocation, set `ARDURBOT_COMPUTER_IMAGE_REF` to the image selected for the
-running app: `ghcr.io/ardurai/ardur-bot/computer:dev` for a prerelease, or the exact version
-tag (for example, `ghcr.io/ardurai/ardur-bot/computer:1.2.3`) for a release. If you set
+running app: the exact version tag for a published release (for example,
+`ghcr.io/ardurai/ardur-bot/computer:1.2.3`), or `ghcr.io/ardurai/ardur-bot/computer:dev` for
+`edge` while the app has a prerelease version. If you set
 `ARDURBOT_COMPUTER_IMAGE` to an explicit image reference, Compose uses that instead; the optional
 legacy `ARDURBOT_COMPUTER_IMAGE_TAG` appends a tag to an untagged image name.
 
 The organization owner must set the `computer` GHCR package visibility to **public** after its first
 publish so Docker can pull it anonymously. The workflow cannot make that org setting. The Docker
 supervisor prefers `ARDURBOT_COMPUTER_IMAGE` when set, then a locally built
-`ardurbot/computer:local`, then `ghcr.io/ardurai/ardur-bot/computer:<app version>` for a release
-or `:dev` for a prerelease. Set `ARDURBOT_COMPUTER_CHANNEL=dev|release` to select the channel
-explicitly. On a missing image, the first bot waits for one shared pull and shows download progress.
+`ardurbot/computer:local`, then `ghcr.io/ardurai/ardur-bot/computer:<app version>` for a release,
+also a prerelease if `ARDURBOT_IMAGE_TAG` is its tag, or `:dev` for other prerelease builds. Set
+`ARDURBOT_COMPUTER_CHANNEL=dev|release` to select the channel explicitly. On a missing image, the first bot waits for one shared pull and shows download progress.
 You can pre-pull the resolved name into Docker or Podman. Developer computers use the same tag
 with `-developer`, and Kubernetes pods and added engines resolve names the same way; see
 [compute profiles](/docs/compute-profiles/#decisions-and-boundaries).

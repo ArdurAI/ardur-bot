@@ -589,6 +589,7 @@ export class LocalStackController {
           ? selection.image
           : resolveComputerImage({
               appVersion: this.deps.appVersion,
+              imageTag: this.deps.imageTag,
               localPresent: false,
               channel: selection.channel,
             }));

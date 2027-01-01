@@ -631,6 +631,17 @@ describe("LocalStackController", () => {
     );
   });
 
+  it.each([
+    ["v0.1.0-alpha.1", "0.1.0-alpha.1"],
+    ["edge", "dev"],
+  ])("gives the prerelease app image %s the computer %s", async (imageTag, computer) => {
+    const probe = async () => imageTag;
+    await controller({ appVersion: "0.1.0-alpha.1", imageTag, probe }).start();
+    expect(calls.at(-1)?.env.ARDURBOT_COMPUTER_IMAGE_REF).toBe(
+      `ghcr.io/ardurai/ardur-bot/computer:${computer}`,
+    );
+  });
+
   it("uses the final Compose image when an explicit image has a legacy tag", async () => {
     const stack = controller({}, (args, options) => {
       if (!args.includes("config")) return ok(args, options);

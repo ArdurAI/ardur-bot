@@ -338,7 +338,7 @@ YAML
 }
 
 resolve_computer_image_ref() {
-  local config explicit image tag channel version reference
+  local config explicit image tag channel version reference released=false
   config=$(render_computer_config) || fail "Docker Compose could not render the settings. Check .env."
   explicit=$(printf '%s\n' "$config" | compose_field selection explicit_ref) \
     || fail "Docker Compose omitted the computer image settings."
@@ -358,6 +358,7 @@ resolve_computer_image_ref() {
       || fail "Docker Compose omitted the app version."
     if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
       version="${BASH_REMATCH[1]}"
+      released=true
     elif [[ "$tag" != "" && "$tag" != "edge" ]]; then
       fail "set ARDURBOT_COMPUTER_IMAGE_REF for this app image tag."
     elif [[ -z "$version" ]]; then
@@ -372,7 +373,8 @@ resolve_computer_image_ref() {
       release) tag="$version" ;;
       *) fail "ARDURBOT_COMPUTER_CHANNEL must be dev or release." ;;
     esac
-    if [[ "$channel" == "" && "$version" != *-* ]]; then
+    # Same rule as resolveComputerImage: a published release uses the computer of its own version.
+    if [[ "$channel" == "" && ( "$released" == true || "$version" != *-* ) ]]; then
       tag="$version"
     fi
     reference="ghcr.io/ardurai/ardur-bot/computer:$tag"
