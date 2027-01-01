@@ -410,6 +410,7 @@ it.each([
   ["voice", VoiceSettings, "Could not load voice settings", "second"],
 ] as const)("offers Retry when the %s settings cannot be loaded", async (...args) => {
   const [, screen, message, loaded] = args;
+  voices.mockResolvedValue([]);
   request.mockRejectedValueOnce(new TypeError("Network request failed"));
   await act(async () => root.render(createElement(screen)));
   expect(node.textContent).toContain(message);

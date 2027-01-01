@@ -527,12 +527,11 @@ it("does not attempt goal RPCs from a paired-device grant", async () => {
 
 it("offers Retry when the group cannot be loaded, but not when it is gone", async () => {
   const impl = vi.mocked(rpc).getMockImplementation()!;
-  const answers = [new TypeError("Network request failed"), [initialGroup], []];
+  let groups: MobileGroup[] | null = null;
   vi.mocked(rpc).mockImplementation(async (route, input, options) => {
     if (route !== "groups/list") return impl(route, input, options);
-    const answer = answers.shift();
-    if (answer instanceof Error) throw answer;
-    return answer;
+    if (!groups) throw new TypeError("Network request failed");
+    return groups;
   });
   const node = document.createElement("div");
   const root = createRoot(node);
@@ -540,11 +539,12 @@ it("offers Retry when the group cannot be loaded, but not when it is gone", asyn
     [...node.querySelectorAll("button")].find((entry) => entry.textContent === text);
   await act(async () => root.render(createElement(GroupSettingsScreen)));
   expect(node.textContent).toContain("Could not load group");
+  groups = [initialGroup];
   await act(async () => button("Retry")!.click());
   expect(node.textContent).not.toContain("Could not load group");
   expect(button("Retry")).toBeUndefined();
   expect(node.querySelector("input")!.value).toBe("Original Group");
-  groupId = "group-2";
+  groupId = "gone";
   await act(async () => root.render(createElement(GroupSettingsScreen)));
   expect(node.textContent).toContain("Group not found");
   expect(button("Retry")).toBeUndefined();

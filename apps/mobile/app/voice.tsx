@@ -78,9 +78,12 @@ export default function VoiceSettings() {
     const cred = nextCredentials.find((entry) => entry.provider === selected);
     setVoiceId(cred?.voiceId ?? "");
     setVoices([]);
-    if (!cred) return;
-    const list = await rpc<VoiceInfo[]>("voice/voices", { provider: selected });
-    if (revision === loadRevision.current) setVoices(list);
+    if (cred) {
+      const list = await rpc<VoiceInfo[]>("voice/voices", { provider: selected });
+      if (revision !== loadRevision.current) return;
+      setVoices(list);
+    }
+    setUnread(false);
   }, []);
 
   /** Reads the settings after a saved change. A failed read is not a failed change. */
