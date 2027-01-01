@@ -4,22 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { GroupGoalStrip } from "./GroupPanel";
 
+interface NamedResultProps {
+  groupId: string;
+  goalId: string;
+  revisionId: string;
+  fallback?: ReactNode;
+}
+
 /**
  * The result a board comment names. Loaded with that link, not the initial shell.
  * A stale or unknown link falls back to the group's live goal strip so the normal
  * goal view is never hidden by a result link that no longer resolves.
  */
-export function GoalNamedResult({
-  groupId,
-  goalId,
-  revisionId,
-  fallback = null,
-}: {
-  groupId: string;
-  goalId: string;
-  revisionId: string;
-  fallback?: ReactNode;
-}) {
+export function GoalNamedResult(props: NamedResultProps) {
+  // Another link starts anew, so a late answer for the previous result goes nowhere.
+  const key = [props.groupId, props.goalId, props.revisionId].join(":");
+  return <NamedResult key={key} {...props} />;
+}
+
+function NamedResult({ groupId, goalId, revisionId, fallback = null }: NamedResultProps) {
   const [view, setView] = useState<GoalRevisionView | null | undefined>(undefined);
   const asked = useRef(0);
   const answered = useRef(0);
@@ -31,9 +34,13 @@ export function GoalNamedResult({
     answered.current = request;
     setView(value);
   }
+  /** Reads the result after a change. What was asked for before the change is old by now. */
+  function readAgain() {
+    answered.current = asked.current;
+    return read();
+  }
   useEffect(() => {
     let live = true;
-    setView(undefined);
     const refresh = () =>
       void read().catch(() => {
         // A result that is already on the page stays when one read fails.
@@ -55,12 +62,12 @@ export function GoalNamedResult({
       goal={shown.goal}
       openReview
       recordedResult={!shown.current || shown.goal.status !== "completed"}
-      onRefresh={read}
+      onRefresh={readAgain}
       onStop={async () => {
         const { status } = await rpc.goals.stop({ goalId: shown.goal.id });
         // The goal is stopped, so a failed read is not a failed stop.
         setView((current) => current && { ...current, goal: { ...current.goal, status } });
-        await read().catch(() => undefined);
+        await readAgain().catch(() => undefined);
       }}
     />
   );

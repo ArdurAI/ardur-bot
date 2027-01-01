@@ -5,8 +5,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const revision = vi.hoisted(() => vi.fn());
+const stop = vi.hoisted(() => vi.fn());
 vi.mock("../lib/rpc", () => ({
-  rpc: { goals: { revision, get: vi.fn(), stop: vi.fn() } },
+  rpc: { goals: { revision, get: vi.fn(), stop } },
 }));
 vi.mock("@lingui/core/macro", () => ({
   msg: (parts: TemplateStringsArray) => ({ id: parts.join(""), message: parts.join("") }),
@@ -17,7 +18,11 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@ardurbot/ui-web", () => ({
-  Button: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
+  Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
+    <button type="button" onClick={onClick}>
+      {children}
+    </button>
+  ),
   Input: () => null,
   NativeSelect: () => null,
   NativeSelectOption: () => null,
@@ -33,6 +38,7 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   revision.mockReset();
+  stop.mockReset();
   node = document.createElement("div");
   document.body.append(node);
   root = createRoot(node);
@@ -103,6 +109,41 @@ it("keeps the named result when a later read fails, and shows the next good one"
   revision.mockResolvedValue(answer("Reviewed result"));
   await act(async () => poll());
   expect(node.textContent).toContain("Reviewed result");
+});
+
+it("keeps a late answer for one result away from the next one", async () => {
+  revision.mockImplementation(async ({ goalId }: { goalId: string }) => ({
+    current: true,
+    goal: {
+      id: goalId,
+      groupId: "group-1",
+      status: "running",
+      tokenLimit: 600,
+      untilAt: "2030-01-01T00:00:00.000Z",
+      usedTokens: 1,
+      usageComplete: true,
+      currentRevision: { id: "rev", summary: `Result of ${goalId}`, conditions: [] },
+    },
+  }));
+  let stopped!: (goal: { status: string }) => void;
+  stop.mockReturnValue(
+    new Promise((resolve) => {
+      stopped = resolve;
+    }),
+  );
+  await act(async () => {
+    root.render(<GoalNamedResult groupId="group-1" goalId="one" revisionId="rev" />);
+  });
+  const button = [...node.querySelectorAll("button")].find((item) => item.textContent === "Stop")!;
+  await act(async () => button.click());
+  expect(stop).toHaveBeenCalledWith({ goalId: "one" });
+  await act(async () => {
+    root.render(<GoalNamedResult groupId="group-1" goalId="two" revisionId="rev" />);
+  });
+  expect(node.textContent).toContain("Result of two");
+  await act(async () => stopped({ status: "stopped" }));
+  expect(node.textContent).toContain("Result of two");
+  expect(node.textContent).not.toContain("Result of one");
 });
 
 it("falls back to the live goal strip when the named result link is stale", async () => {

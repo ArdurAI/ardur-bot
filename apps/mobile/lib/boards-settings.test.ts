@@ -202,7 +202,12 @@ it("opens the loaded reviewer choices and saves the selected connection", async 
   expect(opened?.colorScheme).toBe("light");
   const choice = opened?.actions?.find((action) => action.text === "openai · Reviewer");
   expect(choice).toBeTruthy();
+  request.mockRejectedValueOnce(new Error("offline"));
   await act(async () => choice!.onPress());
+  expect(node.textContent).toContain("Could not save changes. Try again.");
+  expect(node.textContent).not.toContain("Could not load Board; retry.");
+  await act(async () => choice!.onPress());
+  expect(node.textContent).not.toContain("Could not save changes. Try again.");
   expect(request).toHaveBeenCalledWith(
     "learning/setReviewer",
     expect.objectContaining({

@@ -91,7 +91,7 @@ export default function BoardsSettings() {
   const [problem, setProblem] = useState<BoardProblem | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"load" | "save" | null>(null);
   const [owner, setOwner] = useState(false);
   const [upkeep, setUpkeep] = useState(true);
   const [learning, setLearning] = useState<SpaceLearningConfig | null>(null);
@@ -136,7 +136,7 @@ export default function BoardsSettings() {
     setBusy(true);
     setLoaded(false);
     setOwner(false);
-    setError(false);
+    setError(null);
     try {
       if (await hasPairedDevice()) {
         setLoaded(true);
@@ -147,7 +147,7 @@ export default function BoardsSettings() {
       if (me.isDeploymentOwner) await load();
       else setLoaded(true);
     } catch {
-      setError(true);
+      setError("load");
     } finally {
       setBusy(false);
     }
@@ -158,12 +158,13 @@ export default function BoardsSettings() {
   async function work(action: () => Promise<unknown>) {
     if (busy || !owner) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       await action();
-      await load();
+      // The change is saved now, so a failed read is not a failed change.
+      await load().catch(() => setError("load"));
     } catch {
-      setError(true);
+      setError("save");
     } finally {
       setBusy(false);
     }
@@ -194,7 +195,12 @@ export default function BoardsSettings() {
     >
       <Stack.Screen options={{ title: t("Boards") }} />
       {!loaded && !error ? <ActivityIndicator /> : null}
-      {error || problem ? (
+      {error === "save" ? (
+        <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
+          {t("Could not save changes. Try again.")}
+        </Text>
+      ) : null}
+      {error === "load" || problem ? (
         <View>
           <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
             {t("Could not load Board; retry.")}
@@ -416,7 +422,11 @@ export default function BoardsSettings() {
                 ? t("Not connected")
                 : t("Connected")}
           </Text>
-          <Button title={t("Refresh")} disabled={busy} onPress={() => void work(load)} />
+          <Button
+            title={t("Refresh")}
+            disabled={busy}
+            onPress={() => void work(async () => undefined)}
+          />
           <Text style={[styles.heading, foreground]}>{t("Registered folders")}</Text>
           {boards.map((row) => (
             <Button
