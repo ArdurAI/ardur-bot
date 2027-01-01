@@ -73,7 +73,7 @@ it("does not act as if there were no rules when they cannot be loaded", async ()
     [...node.querySelectorAll("button")].find((item) => item.textContent === text);
   expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not load approval rules");
   expect(node.textContent).not.toContain("Actions usually run automatically");
-  // Adding one now could save a rule a second time.
+  // The page does not know yet which rules exist.
   expect(button("Ask before purchases")!.disabled).toBe(true);
   await act(async () => button("Retry")!.click());
   expect(node.querySelector('[role="alert"]')).toBeNull();
