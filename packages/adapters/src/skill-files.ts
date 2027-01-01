@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { BundleFile } from "@ardurbot/contracts/bundles/files";
-import { DOCUMENT_MAX_BYTES } from "@ardurbot/contracts/bundles/files";
+import { bundlePath, DOCUMENT_MAX_BYTES } from "@ardurbot/contracts/bundles/files";
 import { parseSkillMd } from "@ardurbot/core";
 import { getLogger } from "@ardurbot/logging";
 
@@ -13,6 +13,8 @@ type Skill = { name: string; bundleId?: string | null };
 /** The names go into the model's context together with the skill. */
 const NAMES_MAX_CHARS = 4000;
 const DOCUMENT = "SKILL.md";
+/** Hidden files, such as .env, and private keys. Nobody means to hand these to a bot. */
+const LEFT_OUT = /(^|\/)\.|\.(pem|key|p12|pfx)$/i;
 
 /** Where the server keeps the files of a skill from an import or from a plugin. */
 export function skillFilesFolder(dataDir: string, owner: Owner, bundleId: string) {
@@ -22,7 +24,7 @@ export function skillFilesFolder(dataDir: string, owner: Owner, bundleId: string
 
 /**
  * The names below the folder of this SKILL.md, seen from there. Another skill inside keeps its own
- * files. Hidden ones, such as .env, belong to nobody.
+ * files. Only the names from here on count as hidden: a person may pick a skill below ~/.tools.
  */
 function namesOfSkill(names: string[], document: string) {
   const folder = document.slice(0, -DOCUMENT.length);
@@ -33,24 +35,20 @@ function namesOfSkill(names: string[], document: string) {
     .filter((name) => name.endsWith(`/${DOCUMENT}`))
     .map((name) => name.slice(0, -DOCUMENT.length));
   return inside.filter(
-    (name) =>
-      !name.split("/").some((part) => part.startsWith(".")) &&
-      !others.some((other) => name.startsWith(other)),
+    (name) => !LEFT_OUT.test(name) && !others.some((other) => name.startsWith(other)),
   );
 }
 
 /** The files of one skill of a bundle, with its SKILL.md at the top. */
 export function filesOfSkill(files: BundleFile[], document: string): BundleFile[] {
-  const folder = document.slice(0, -DOCUMENT.length);
-  const names = new Set(
-    namesOfSkill(
-      files.map((file) => file.path),
-      document,
-    ),
-  );
-  return files
-    .filter((file) => file.path.startsWith(folder) && names.has(file.path.slice(folder.length)))
-    .map((file) => ({ ...file, path: file.path.slice(folder.length) }));
+  // An upload may write "./more.md".
+  const byPath = new Map(files.map((file) => [bundlePath(file.path), file]));
+  const recipe = bundlePath(document);
+  const folder = recipe.slice(0, -DOCUMENT.length);
+  return namesOfSkill([...byPath.keys()], recipe).map((name) => ({
+    ...byPath.get(`${folder}${name}`)!,
+    path: name,
+  }));
 }
 
 /** Undefined for a file that is too large or no text. */
@@ -124,7 +122,9 @@ export async function readSkillFile(
   file: string,
 ): Promise<{ content: string } | { error: string }> {
   const stored = await storedFiles(dataDir, owner, skill);
-  const name = stored?.names.find((entry) => entry === file.replace(/^\.\//, ""));
+  // A Mac can store an accented letter in another way than a model writes it.
+  const wanted = file.replace(/^\.\//, "").normalize("NFC");
+  const name = stored?.names.find((entry) => entry.normalize("NFC") === wanted);
   if (!stored || !name) return { error: "This skill has no such file." };
   const content = await readText(path.join(stored.folder, name));
   if (content === undefined) return { error: "This file is too large or not a text file." };

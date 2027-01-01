@@ -20,6 +20,7 @@ const BUNDLE = [
   file("tea/scripts/brew.sh"),
   file("tea/.env", "WORD=oolong"),
   file("tea/.cache/kept.txt"),
+  file("tea/server.PEM"),
   file("tea/cups/SKILL.md", recipe("cups")),
   file("tea/cups/sizes.md"),
   file("readme.md"),
@@ -36,22 +37,27 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dataDir, { recursive: true, force: true }));
 
-it("keeps the files of one skill, without hidden ones and those of a skill inside", () => {
+it("keeps the files of one skill, without hidden ones, keys and those of a skill inside", () => {
   const names = (document: string) => filesOfSkill(BUNDLE, document).map((entry) => entry.path);
   expect(names("tea/SKILL.md")).toEqual(["SKILL.md", "more.md", "scripts/brew.sh"]);
   expect(names("tea/cups/SKILL.md")).toEqual(["SKILL.md", "sizes.md"]);
-  expect(filesOfSkill([file("SKILL.md"), file("more.md")], "SKILL.md")).toHaveLength(2);
+  expect(filesOfSkill([file("SKILL.md"), file("./more.md")], "SKILL.md")).toHaveLength(2);
+  expect(filesOfSkill([file("./SKILL.md"), file("more.md")], "./SKILL.md")).toHaveLength(2);
+  const below = [file(".tools/tea/SKILL.md"), file(".tools/tea/more.md")];
+  expect(filesOfSkill(below, ".tools/tea/SKILL.md")).toHaveLength(2);
 });
 
 it("lists and reads only what came with the skill", async () => {
   const picture = file("tea/cup.png", new Uint8Array([255, 0]));
-  await store("one", filesOfSkill([...BUNDLE, picture], "tea/SKILL.md"));
+  const accent = file("tea/wa\u0308rme.md", "Warm.");
+  await store("one", filesOfSkill([...BUNDLE, picture, accent], "tea/SKILL.md"));
   const tea = { name: "renamed tea", bundleId: "one" };
   expect(await listSkillFiles(dataDir, owner, tea)).toEqual({
-    files: ["cup.png", "more.md", "scripts/brew.sh"],
+    files: ["cup.png", "more.md", "scripts/brew.sh", "wa\u0308rme.md"],
   });
   const read = (name: string) => readSkillFile(dataDir, owner, tea, name);
   expect(await read("./more.md")).toEqual({ content: "Seventy degrees." });
+  expect(await read("w\u00e4rme.md")).toEqual({ content: "Warm." });
   expect(await read("cup.png")).toEqual({ error: "This file is too large or not a text file." });
   const refused = ["SKILL.md", ".env", "scripts", "scripts/../more.md", "../one/more.md"];
   for (const name of [...refused, path.join(dataDir, "more.md")])
