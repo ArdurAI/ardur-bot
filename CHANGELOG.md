@@ -200,6 +200,8 @@ request numbers are in brackets.
   had to be reloaded (#770).
 - A narrow chat, for example beside an open side panel, no longer scrolls sideways. There, "React"
   offers 👍 and 👎 (#786).
+- "Run history" on an open routine shows a run that its schedule or another trigger started. Before, it
+  kept saying "No runs yet" until the page was opened again (#787).
 - An open chat shows a routine that was added, changed or deleted on another device: in the list of
   routines and after "/". Before, the page had to be reloaded (#774).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an

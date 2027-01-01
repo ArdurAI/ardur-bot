@@ -39,6 +39,7 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
  * reach it only when it listens on every address. Without a port the system picks a free one.
  */
 export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
+  const keys = { refused: false };
   const server = createServer(async (request, response) => {
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -48,6 +49,12 @@ export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Body;
+    if (keys.refused) {
+      const error = { message: "Incorrect API key provided", code: "invalid_api_key" };
+      response.writeHead(401, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error }));
+      return;
+    }
     const answer = decide(body);
     const call = "name" in answer;
     const calls = [{ index: 0, id: "call_1", type: "function", function: answer }];
@@ -76,6 +83,8 @@ export async function startStandInModel(address = "127.0.0.1", wantedPort = 0) {
   return {
     port,
     url: `http://127.0.0.1:${port}/v1`,
+    /** Set "refused" to answer like a provider that no longer accepts the key. */
+    keys,
     close() {
       server.closeAllConnections();
       server.close();

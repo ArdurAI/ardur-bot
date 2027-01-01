@@ -10,6 +10,7 @@ import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
 import { useBoard } from "./board";
+import { useFirstDays } from "./first-days";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
@@ -216,6 +217,13 @@ test("a person and a bot share the Board", async () => {
   const running = await launch({ PATH: `${BEADS}${path.delimiter}${process.env.PATH}` });
   const page = await setUp(running);
   await useBoard(page, path.join(SCREENS, "26-local-app-board.png"));
+});
+
+test("files, search, a refused key and a routine work with a real bot", async () => {
+  test.setTimeout(300_000);
+  const page = await setUp(await launch());
+  const picture = (name: string) => path.join(SCREENS, `27-local-app-${name}.png`);
+  await useFirstDays(page, { folder: userData, model, picture });
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {

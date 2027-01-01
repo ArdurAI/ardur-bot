@@ -228,6 +228,7 @@ export function RoutineEditor({
   messageProviders,
   saving,
   running,
+  latestRun,
   error,
   onBack,
   onClose,
@@ -246,6 +247,7 @@ export function RoutineEditor({
   messageProviders: string[];
   saving: boolean;
   running: boolean;
+  latestRun?: string;
   error: string | null;
   onBack: () => void;
   onClose: () => void;
@@ -550,7 +552,12 @@ export function RoutineEditor({
       <div className="mt-8 text-sm text-muted-foreground">
         <Trans>Run history</Trans>
         {editing ? (
-          <RoutineHistory routineId={editing.id} running={running} />
+          <RoutineHistory
+            key={editing.id}
+            routineId={editing.id}
+            running={running}
+            latestRun={latestRun}
+          />
         ) : (
           <p>
             <Trans>No runs yet</Trans>

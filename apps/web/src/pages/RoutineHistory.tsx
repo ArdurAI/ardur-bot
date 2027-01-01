@@ -5,7 +5,16 @@ import { useEffect, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { statusLabel } from "../lib/run-status-label";
 
-export function RoutineHistory({ routineId, running }: { routineId: string; running: boolean }) {
+export function RoutineHistory({
+  routineId,
+  running,
+  latestRun,
+}: {
+  routineId: string;
+  running: boolean;
+  /** Changes when the routine's trigger starts a run and when that run ends. */
+  latestRun?: string;
+}) {
   const { i18n } = useLingui();
   const [attempts, setAttempts] = useState<RoutineRun[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -13,7 +22,6 @@ export function RoutineHistory({ routineId, running }: { routineId: string; runn
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
-    setAttempts(null);
     setFailed(false);
     const load = async () => {
       try {
@@ -34,7 +42,7 @@ export function RoutineHistory({ routineId, running }: { routineId: string; runn
       live = false;
       clearTimeout(timer);
     };
-  }, [routineId, running, retry]);
+  }, [routineId, running, latestRun, retry]);
   if (failed)
     return (
       <div role="alert">
