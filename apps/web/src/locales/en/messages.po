@@ -3054,6 +3054,7 @@ msgid "Could not load computers."
 msgstr "Could not load computers."
 
 #: src/components/Context.tsx
+#: src/pages/GroupPanel.tsx
 #: src/pages/ide/IdePage.tsx
 #: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
@@ -3091,6 +3092,7 @@ msgid "Could not load integrations"
 msgstr "Could not load integrations"
 
 #: src/pages/LearningInbox.tsx
+#: src/pages/LearningInsights.tsx
 msgid "Could not load learning. Try again."
 msgstr "Could not load learning. Try again."
 
@@ -3185,6 +3187,7 @@ msgstr "Could not load the update status. Refresh this page."
 msgid "Could not load this account’s tools."
 msgstr "Could not load this account’s tools."
 
+#: src/components/composer/composer-actions.ts
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "Could not load this chat."
 msgstr "Could not load this chat."

@@ -153,6 +153,16 @@ export function McpServersOverlay({
     return nextServers;
   }
 
+  /** Reads the list after a saved change. A failed read is not a failed change. */
+  async function readAgain(): Promise<McpServer[]> {
+    try {
+      return await refresh();
+    } catch (err) {
+      setError(errorMessage(err, t`Could not load MCP servers`));
+      return [];
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     void refresh(controller.signal).catch((err: unknown) => {
@@ -285,7 +295,7 @@ export function McpServersOverlay({
       if (mine !== oauthAttempt.current) return;
       setOauthWait(null);
       setOauthPending(null);
-      const listed = await refresh();
+      const listed = await readAgain();
       if (result === "connected") return;
       setError(
         result === "already_connected"
@@ -333,7 +343,8 @@ export function McpServersOverlay({
     setError(null);
     try {
       await rpc.mcp.servers.remove({ id: server.id });
-      await refresh();
+      setServers((current) => current.filter((item) => item.id !== server.id));
+      await readAgain();
     } catch (err) {
       setError(errorMessage(err, t`Could not delete MCP server`));
     }
@@ -344,7 +355,7 @@ export function McpServersOverlay({
     try {
       setOauthPending(server.id);
       await rpc.mcp.oauth.disconnect({ serverId: server.id });
-      await refresh();
+      await readAgain();
     } catch (err) {
       setError(errorMessage(err, t`Could not sign out`));
     } finally {
@@ -363,7 +374,7 @@ export function McpServersOverlay({
     const flags = changedMcpCredentialFlags(server, kind, name, secret);
     try {
       await rpc.mcp.servers.update({ id: server.id, credentialFlags: flags });
-      await refresh();
+      await readAgain();
     } catch {
       setError(t`Could not update this field. Retry.`);
     } finally {
@@ -415,7 +426,7 @@ export function McpServersOverlay({
               // Reading the tools starts a program, so its state may have changed.
               void refresh().catch(() => undefined);
             }}
-            onSaved={() => refresh().then(() => undefined)}
+            onSaved={() => readAgain().then(() => undefined)}
           />
         ) : null}
         {!embedded ? (
@@ -443,7 +454,7 @@ export function McpServersOverlay({
             servers={servers}
             onBusyChange={setDefaultsBusy}
             onEnabled={async (server) => {
-              await refresh();
+              await readAgain();
               setReviewing([server]);
             }}
           />
@@ -625,7 +636,7 @@ export function McpServersOverlay({
                           server={server}
                           open={credentialFor === server.id}
                           onOpenChange={(open) => setCredentialFor(open ? server.id : null)}
-                          onSaved={() => refresh().then(() => undefined)}
+                          onSaved={() => readAgain().then(() => undefined)}
                         />
                         {server.imported ? (
                           <p className="mt-1 text-xs text-muted-foreground">
@@ -636,7 +647,7 @@ export function McpServersOverlay({
                         ) : null}
                         <ImportedServerCredentials
                           server={server}
-                          onSaved={() => refresh().then(() => undefined)}
+                          onSaved={() => readAgain().then(() => undefined)}
                         />
                         <McpCredentialFields
                           server={server}
@@ -704,7 +715,7 @@ export function McpServersOverlay({
                                 onClick={() => {
                                   void rpc.mcp.servers
                                     .update({ id: server.id, enabled: !server.enabled })
-                                    .then(() => refresh())
+                                    .then(() => readAgain())
                                     .catch(() => setError(t`Could not update MCP server.`));
                                 }}
                               >

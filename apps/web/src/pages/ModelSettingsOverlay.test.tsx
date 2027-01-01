@@ -669,6 +669,25 @@ it("reuses the chosen connection when several saved connections serve a model", 
   expect(api.connect).not.toHaveBeenCalled();
 });
 
+it("does not call a new default failed when only reading the settings back fails", async () => {
+  api.list.mockResolvedValue([
+    { provider: "fixture", id: "model", label: "Model", billing: "", auth: "api-key" },
+  ]);
+  api.credentials.mockResolvedValue([
+    { id: "one", provider: "fixture", label: "one", hasKey: true, isDefault: false },
+  ]);
+  api.me.mockResolvedValue({ defaultProvider: "fixture", defaultModel: null });
+  api.setDefault.mockResolvedValue({ ok: true });
+  await render();
+  await pickModel("Model");
+  api.me.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => button("Use this model").click());
+  expect(api.setDefault).toHaveBeenCalledOnce();
+  expect(container.textContent).toContain("Now using Model.");
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(container.textContent).not.toContain("Could not change the default model");
+});
+
 it("keeps custom model entry selected while entering a free-form endpoint id", async () => {
   api.list.mockResolvedValue([
     {

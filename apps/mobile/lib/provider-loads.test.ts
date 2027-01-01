@@ -143,6 +143,19 @@ it("does not offer the previous model while loading another provider", async () 
   expect(request.mock.calls.filter(([path]) => path === "models/setDefault")).toEqual([]);
 });
 
+it("does not call a new default failed when only reading the settings back fails", async () => {
+  await act(async () => root.render(createElement(Models)));
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path, input) => {
+    if (path === "me") throw new TypeError("Network request failed");
+    return answer(path, input);
+  });
+  await act(async () => button("Use this model")!.click());
+  expect(request).toHaveBeenCalledWith("models/setDefault", expect.anything());
+  expect(node.textContent).toContain("Now using");
+  expect(node.textContent).not.toContain("Could not change the default model");
+});
+
 it("never sends a voice from a late list to the newly selected provider", async () => {
   const first = deferred();
   voices.mockReturnValueOnce(first.promise).mockResolvedValue([{ id: "new", label: "New voice" }]);

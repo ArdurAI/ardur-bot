@@ -85,6 +85,28 @@ it("lets a bot that stayed out of a group join later", async () => {
   });
 });
 
+it("does not call an answer failed when only reading the settings back fails", async () => {
+  rpc.messaging.channels.list.mockResolvedValue([
+    {
+      id: "one",
+      identityId: "i",
+      provider: "slack",
+      name: "Tea",
+      memberCount: 2,
+      status: "declined",
+    },
+  ]);
+  const { container } = await renderSettings(<MessagingSettingsOverlay onClose={vi.fn()} />);
+  const join = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Join",
+  )!;
+  rpc.messaging.channels.list.mockRejectedValue(new TypeError("Failed to fetch"));
+  await act(async () => join.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Couldn't load messaging settings",
+  );
+});
+
 it("lets the hours of a group update be emptied and typed again", async () => {
   const onSave = vi.fn(async () => {});
   const { container } = await renderSettings(

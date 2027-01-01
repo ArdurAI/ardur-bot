@@ -161,7 +161,8 @@ export function LearningInbox({ botId }: { botId?: string }) {
     setError(null);
     try {
       await action();
-      await load();
+      // The change is saved now, so a failed read is not a failed change.
+      await load().catch(() => setUnread(true));
       window.dispatchEvent(new Event("learning-changed"));
     } catch (error) {
       setError(actionMessage(error, t`Could not update learning. Try again.`));

@@ -4329,7 +4329,7 @@ export function ShellPage({
                 void (async () => {
                   try {
                     await rpc.bots.update({ botId, runtimeExperimental: true });
-                    await refreshBots();
+                    await refreshBots().catch(() => undefined);
                   } catch {
                     setSendError(t`Could not save. Try again.`);
                     return;
@@ -4914,7 +4914,8 @@ export function ShellPage({
                     setRoutineError(null);
                     try {
                       await rpc.routines.testRun({ routineId: targetRoutine.id });
-                      await refreshThread(targetBotId);
+                      // It runs now. A message about a failure would make people run it twice.
+                      await refreshThread(targetBotId).catch(() => undefined);
                     } catch (error) {
                       if (activeBotId.current === targetBotId) {
                         setRoutineError(errorMessage(error, t`Could not run routine`));

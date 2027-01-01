@@ -700,6 +700,61 @@ it("forgets a failed load once the computers can be listed again", async () => {
     await act(async () => root.unmount());
   }
 });
+it("keeps a removed computer away when an older list arrives late", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  const saved = {
+    id: "saved",
+    name: "Office",
+    kind: "docker",
+    connectionId: "saved",
+    state: "connected",
+    capacity: unknownCapacity(),
+    bots: [],
+  };
+  const placement = { mode: "manual", preferredTargetId: "host", minimumFreeGb: 4 };
+  const before = { targets: [saved], bots: [], placement };
+  api.list.mockReset();
+  api.list.mockResolvedValue(before);
+  api.discover.mockResolvedValue([]);
+  api.remove.mockReset();
+  api.remove.mockResolvedValue({});
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const root = createRoot(element);
+  const row = () => element.querySelector('[data-fleet-target="saved"]');
+  try {
+    await act(async () => root.render(<FleetSettings />));
+    expect(row()).not.toBeNull();
+    const poll = intervals.mock.calls.findLast(([, delay]) => delay === 30000)![0] as () => void;
+    let late!: (value: unknown) => void;
+    api.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        late = resolve;
+      }),
+    );
+    await act(async () => poll());
+    // The computer is removed while that list is on its way, and the new list cannot be read.
+    api.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(async () => row()!.querySelector<HTMLButtonElement>("button:last-child")!.click());
+    const dialog = document.body.querySelector('[aria-label="Remove computer"]')!;
+    const remove = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Remove",
+    )!;
+    await act(async () => remove.click());
+    expect(api.remove).toHaveBeenCalledOnce();
+    expect(element.textContent).toContain("Saved, but the list could not be refreshed.");
+    await act(async () => late(before));
+    expect(element.textContent).toContain("Saved, but the list could not be refreshed.");
+    api.list.mockResolvedValue({ targets: [], bots: [], placement });
+    await act(async () => poll());
+    expect(row()).toBeNull();
+    expect(element.textContent).not.toContain("Saved, but the list could not be refreshed.");
+  } finally {
+    await act(async () => root.unmount());
+    element.remove();
+  }
+});
 it("saves a new memory limit once, and puts back what was not saved", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const intervals = vi.spyOn(globalThis, "setInterval");
