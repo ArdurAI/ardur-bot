@@ -5,7 +5,7 @@ import {
   LOCAL_SETTINGS_RPC,
   LOCAL_SETTINGS_TOKEN_HEADER,
 } from "@ardurbot/contracts";
-import { type PrismaClient, requireMembership } from "@ardurbot/db";
+import { findMembership, type PrismaClient } from "@ardurbot/db";
 import type { RPCHandler } from "@orpc/server/fetch";
 import type { Hono } from "hono";
 
@@ -40,9 +40,7 @@ export function mountLocalSettings(
       return c.json({ error: "Not available in local settings" }, 403);
     }
     const owner = await deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } });
-    const actor = owner?.ownerUserId
-      ? await requireMembership(deps.prisma, owner.ownerUserId).catch(() => null)
-      : null;
+    const actor = owner?.ownerUserId ? await findMembership(deps.prisma, owner.ownerUserId) : null;
     if (!actor?.isDeploymentOwner) {
       return c.json(
         { error: "Create the server owner account before configuring local settings" },

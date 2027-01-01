@@ -84,6 +84,7 @@ import {
   createFilingLockPool,
   createPool,
   createThreadEvents,
+  findMembership,
   parsePositiveInteger,
   provisionMessagingIdentity,
   requireMembership,
@@ -789,7 +790,7 @@ export async function createApp(
     const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
     const requestedSpaceId = c.req.header("x-ardurbot-space-id");
     const actor = session?.user
-      ? await requireMembership(prisma, session.user.id, requestedSpaceId).catch(() => null)
+      ? await findMembership(prisma, session.user.id, requestedSpaceId)
       : null;
     if (actor) {
       enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
@@ -810,11 +811,8 @@ export async function createApp(
   mountVoiceHttpRoutes(app, { prisma, secrets }, async (c) => {
     const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
     if (!session?.user) return null;
-    const actor = await requireMembership(
-      prisma,
-      session.user.id,
-      c.req.header("x-ardurbot-space-id"),
-    ).catch(() => null);
+    const spaceId = c.req.header("x-ardurbot-space-id");
+    const actor = await findMembership(prisma, session.user.id, spaceId);
     if (actor) enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
     return actor;
   });
@@ -831,16 +829,12 @@ export async function createApp(
     },
     async (c) => {
       const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
-      return session?.user
-        ? requireMembership(prisma, session.user.id, c.req.query("spaceId")).catch(() => null)
-        : null;
+      return session?.user ? findMembership(prisma, session.user.id, c.req.query("spaceId")) : null;
     },
   );
   mountEvidenceRoutes(app, prisma, async (c) => {
     const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
-    return session?.user
-      ? requireMembership(prisma, session.user.id, c.req.query("spaceId")).catch(() => null)
-      : null;
+    return session?.user ? findMembership(prisma, session.user.id, c.req.query("spaceId")) : null;
   });
   mountWebhookHttpRoutes(app, { prisma, secrets, events, jobs });
   mountMessagingDispatch(app, { prisma, secrets, events, jobs });

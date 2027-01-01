@@ -296,6 +296,8 @@ request numbers are in brackets.
   the sign-in page at once and the phone says so. In the web app your unsent text is still there
   after you sign in again (#596, #597).
 - Changing your password on the phone no longer signs this phone out (#597).
+- When the database does not answer for a moment, the server no longer says that you are not signed
+  in. Before, the phone app could then leave the chosen space for the default one (#772).
 - The web app stays open when the server cannot be reached, and a page you opened meanwhile
   appears by itself later. Before, the app could reload and lose unsent text, and in Safari's
   engine it could stay empty (#598).
