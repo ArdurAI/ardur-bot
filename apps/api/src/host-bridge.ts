@@ -761,7 +761,6 @@ export class HostBridge {
         throw new Error("The host server is unavailable. Reconnect this computer.");
       return this.localPrograms.execute(request, AbortSignal.timeout(30_000));
     }
-    if (!this.hub.connected) throw new McpComputerNotConnectedError();
     this.settingsRequests.add(request);
     let value: unknown;
     let wire: HostWire | undefined;
@@ -776,7 +775,11 @@ export class HostBridge {
               await this.hub.fromWorker(wire!, { v: 1, type: "ack", id, seq: frame.seq });
             } else if (frame.type === "end") {
               if (frame.problem)
-                reject(new Error("The host server is unavailable. Reconnect this computer."));
+                reject(
+                  this.hub.connected
+                    ? new Error("The host server is unavailable. Reconnect this computer.")
+                    : new McpComputerNotConnectedError(),
+                );
               else resolve(value);
             } else reject(new Error("Unexpected MCP response."));
           },

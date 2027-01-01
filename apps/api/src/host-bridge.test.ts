@@ -621,6 +621,11 @@ it("keeps MCP calls tied to active bot runs and tool grants alongside settings r
       bridge.result({ op: "mcp.tools", serverId: "server", revision: 1 }, request.scope),
     ).rejects.toThrow("The computer that runs this program is not connected.");
     bridge.hub.attach(host, "owner", registration.generation);
+    const left = bridge.result({ op: "mcp.tools", serverId: "server", revision: 1 }, request.scope);
+    bridge.hub.detach();
+    await expect(left).rejects.toThrow("The computer that runs this program is not connected.");
+    bridge.hub.attach(host, "owner", registration.generation);
+    host.send.mockClear();
     await bridge.hub.request({ ...request, id: "missing-run" }, worker);
     expect(host.send).not.toHaveBeenCalled();
     prisma.run.findFirst.mockResolvedValue({ id: "run" } as never);
