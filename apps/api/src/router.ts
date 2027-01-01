@@ -332,7 +332,7 @@ import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import { guidedSetupStatus } from "./guided-setup.js";
 import { hermesAvailabilityConnectionSupported } from "./hermes-availability.js";
 import type { HostBridge } from "./host-bridge.js";
-import { sourceHostStatus } from "./host-status.js";
+import { sourceHostIntegrations, sourceHostStatus } from "./host-status.js";
 import { createIdeChanges } from "./ide-changes.js";
 import { createIdeFiles } from "./ide-files.js";
 import { searchIntegrationCatalog } from "./integration-catalog.js";
@@ -824,10 +824,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         hostMcp: deps.hostBridge,
       },
       async (actor) =>
-        (
-          (await sourceHostStatus(deps.prisma, actor.userId, deps.env.sandboxProvider)) ??
-          (await deps.hostBridge?.status(actor.userId))
-        )?.health?.integrations ?? [],
+        (await sourceHostIntegrations(deps.prisma, actor.userId, deps.env.sandboxProvider)) ??
+        (await deps.hostBridge?.status(actor.userId))?.health?.integrations ??
+        [],
     );
   const groupRepos = createGroupRepos(deps.prisma);
   const taughtSkills = createTaughtSkillsService({
