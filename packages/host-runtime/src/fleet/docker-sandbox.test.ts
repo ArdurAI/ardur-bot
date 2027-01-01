@@ -2,7 +2,7 @@ import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
 import { COMPUTER_IMAGE_PINS } from "@ardurbot/contracts/computer-image";
 import { expect, it, vi } from "vitest";
-import { connectionComputerImage } from "./computer-image.js";
+import { connectionComputerImage, publishedVersionsOfOneProfile } from "./computer-image.js";
 import { engineCommand, engineLimits, FleetDockerSandboxProvider } from "./docker-sandbox.js";
 import { fleetComputerKey } from "./linux-sandbox.js";
 import type { FleetProcess } from "./process.js";
@@ -308,10 +308,12 @@ function mockEngineWithContainer(existingImage: string, running = true) {
   return { name, volume, run };
 }
 
-it("recreates a legacy-tag container and keeps its home volume", async () => {
-  const legacyImage = COMPUTER_IMAGE_PINS.base.tag;
+it.each([
+  ["a legacy tag", COMPUTER_IMAGE_PINS.base.tag],
+  ["the image of an older release", "ghcr.io/ardurai/ardur-bot/computer:0.0.1"],
+])("recreates a container with %s and keeps its home volume", async (_image, oldImage) => {
   const defaultImage = connectionComputerImage("base", {});
-  const { name, run } = mockEngineWithContainer(legacyImage, false);
+  const { name, run } = mockEngineWithContainer(oldImage, false);
   const provider = new FleetDockerSandboxProvider(
     ComputerConnectionSettingsSchema.parse({
       engine: "docker",
@@ -334,6 +336,17 @@ it("recreates a legacy-tag container and keeps its home volume", async () => {
   expect(run.mock.calls.some(([, args]) => args.includes("volume") && args.includes("rm"))).toBe(
     false,
   );
+});
+
+it("does not replace a computer by another profile or by an image of unknown profile", () => {
+  const published = "ghcr.io/ardurai/ardur-bot/computer";
+  const digest = `${published}@sha256:${"a".repeat(64)}`;
+  const one = publishedVersionsOfOneProfile;
+  expect(one(`${published}:1.2.3`, `${published}:1.2.4`)).toBe(true);
+  expect(one(`${published}:dev-developer`, `${published}:1.2.4-developer`)).toBe(true);
+  expect(one(`${published}:1.2.3`, `${published}:1.2.3-developer`)).toBe(false);
+  expect(one(digest, `${published}:1.2.4`)).toBe(false);
+  expect(one("registry.example/computer:1.2.3", `${published}:1.2.4`)).toBe(false);
 });
 
 it("throws when an existing container has a user-changed image", async () => {

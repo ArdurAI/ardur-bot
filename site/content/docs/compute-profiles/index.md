@@ -42,6 +42,9 @@ nodes pull the resolved name once and an image loaded into kind or minikube unde
 offline. Docker and Podman engines added in Computers never pull during placement: pull the
 resolved image into the engine first, or a computer stops with **Pull {image} into this engine,
 then try again.**
+After an update of Ardur, pull the new image into each of these engines. The bots' computers there
+are then made again from it with their next message, and their home folders stay. The connection test
+in Computers names an image that is missing.
 
 When the desktop's host service reaches a cluster or engine for a server or Compose stack, it
 cannot see the server's environment. It resolves the channel from its own app version and starts

@@ -28,6 +28,18 @@ export function connectionComputerImage(
 }
 
 /**
+ * Whether two images are published versions of the same profile, as before and after an update.
+ * A digest does not tell its profile.
+ */
+export function publishedVersionsOfOneProfile(before: string, after: string) {
+  const developer = (image: string) => image.endsWith("-developer");
+  return (
+    [before, after].every((image) => isPublishedComputerImage(image) && !image.includes("@")) &&
+    developer(before) === developer(after)
+  );
+}
+
+/**
  * The owner's host cannot see the server's environment, so it starts only the connection's own
  * images or a published tag or digest.
  */

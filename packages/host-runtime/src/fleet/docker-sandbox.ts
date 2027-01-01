@@ -20,7 +20,7 @@ import {
   normalizeEngineInfo,
   parseLinuxCapacity,
 } from "./capacity.js";
-import { connectionComputerImage } from "./computer-image.js";
+import { connectionComputerImage, publishedVersionsOfOneProfile } from "./computer-image.js";
 import { FLEET_LINUX_CAPABILITIES, fleetComputerKey, LinuxFleetSandbox } from "./linux-sandbox.js";
 import { engineFailureReason } from "./probe.js";
 import type { FleetProcess } from "./process.js";
@@ -312,7 +312,11 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
     if (existing && existing.Config.Image !== image) {
       const legacyTag = COMPUTER_IMAGE_PINS[profile].tag;
       const defaultImage = connectionComputerImage(profile, {});
-      if (existing.Config.Image === legacyTag && image === defaultImage) {
+      // The owner already pulled the new image into this engine. The home is a volume and stays.
+      if (
+        (existing.Config.Image === legacyTag && image === defaultImage) ||
+        publishedVersionsOfOneProfile(existing.Config.Image, image)
+      ) {
         await this.engine(["rm", "-f", name], context);
         existing = null;
       } else {
