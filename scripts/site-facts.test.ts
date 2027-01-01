@@ -287,7 +287,8 @@ describe("site facts", () => {
 
   it("derives all trigger fields and enforced timing values from code", () => {
     const fields = Object.keys(CreateRoutineInput.shape).filter(
-      (key) => !["botId", "name", "prompt", "timezone", "notify", "active"].includes(key),
+      (key) =>
+        !["botId", "clientNonce", "name", "prompt", "timezone", "notify", "active"].includes(key),
     );
     expect(fields).toEqual(["crons", "webhookEnabled", "githubEnabled", "messageProvider"]);
     expect(routinesFromCode().triggers.map((trigger) => trigger.id)).toEqual([

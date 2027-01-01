@@ -333,6 +333,8 @@ request numbers are in brackets.
 - A link to a routine opens it also when the page loads with it, for example in a new tab (#616).
 - Saving a routine no longer undoes what was changed elsewhere meanwhile, such as a pause, and a paused one-time routine stays off when it is saved (#617).
 - Only its owner can delete a routine in a shared space (#618).
+- Pressing "Save" again on a new routine, after the answer of the server got lost, no longer makes a
+  second routine that runs at the same times (#776).
 - Editing a board item no longer undoes what a bot changed in it meanwhile (#619).
 - "New work item" in the settings of a bot works, and "Add from board" says when it fails (#620).
 - "Open in board" in a bot's list of open work opens the item instead of "Page not found" (#620).
