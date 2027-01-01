@@ -166,7 +166,13 @@ export function RowMenu({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) waiting.current = false;
+          setOpen(next);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{asked?.confirm?.title}</AlertDialogTitle>
@@ -177,8 +183,8 @@ export function RowMenu({
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                setOpen(false);
                 if (!waiting.current) return;
+                setOpen(false);
                 waiting.current = false;
                 asked?.action();
               }}

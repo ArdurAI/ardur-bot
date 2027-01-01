@@ -56,7 +56,11 @@ it("asks before an action that deletes something, and runs the others at once", 
 
   await choose("Remove");
   expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("Remove Tea?");
-  await press(button("Cancel"));
+  const late = button("Remove") as HTMLElement;
+  await act(async () => {
+    (button("Cancel") as HTMLElement).click();
+    late.click();
+  });
   expect(remove).not.toHaveBeenCalled();
 
   await choose("Remove");
