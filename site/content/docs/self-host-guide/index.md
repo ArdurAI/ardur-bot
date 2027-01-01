@@ -47,7 +47,8 @@ superuser, for example `psql "postgres://ardurbot:<POSTGRES_PASSWORD>@127.0.0.1:
 start) stops the database, the services and any bot command they started, and moves `postgres/`,
 `data/` and `secrets.env` together into `backups/local-data-<time>/` before starting fresh. If one
 of them cannot move because a file is in use, nothing moves and the app says so. To undo a reset,
-quit the app and move them back.
+quit the app, move the new `postgres/`, `data/` and `secrets.env` out of the data folder, and move
+the three from the backup into their place. Then sign in again.
 
 ### Back up, move or remove the desktop app
 

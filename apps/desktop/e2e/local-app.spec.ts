@@ -1,4 +1,5 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -32,6 +33,8 @@ const EXPECTED = [
 ];
 
 test.skip(!hasDatabase(), "The app's database program is not installed for this platform.");
+
+const PERSON = "app-person@example.test";
 
 let userData: string;
 let app: ElectronApplication | undefined;
@@ -123,8 +126,66 @@ async function useQuickAccess(running: ElectronApplication, page: Page, settings
   await expect(answers).toHaveCount(before + 1, { timeout: 60_000 });
 }
 
+/** Presses a button of the app's next questions. They are windows of the system, not pages. */
+async function answerQuestions(running: ElectronApplication, button: number) {
+  await running.evaluate(({ dialog }, response) => {
+    dialog.showMessageBox = async (...asked: unknown[]) => {
+      Object.assign(globalThis, { lastQuestion: asked.at(-1) });
+      return { response, checkboxChecked: false };
+    };
+  }, button);
+}
+
+/** Resets the local data and goes through the first start again. */
+async function resetLocalData(running: ElectronApplication, page: Page) {
+  const settings = await openUserSettings(page);
+  await settings.getByTestId("settings-nav-system").click();
+  const reset = settings.getByRole("button", { name: "Reset local data", exact: true });
+
+  await answerQuestions(running, 0);
+  await reset.click();
+  const question = () => running.evaluate(() => Reflect.get(globalThis, "lastQuestion"));
+  await expect.poll(question).toMatchObject({ message: "Reset local data?" });
+  await expect(reset).toBeEnabled();
+  expect(existsSync(path.join(userData, "backups"))).toBe(false);
+
+  await answerQuestions(running, 1);
+  const opened = running.waitForEvent("window");
+  await reset.click();
+  const setup = await opened;
+  const ready = setup.locator("#stack-phase");
+  await expect(ready).toHaveText("Ardur is ready.", { timeout: 120_000 });
+  const closed = setup.waitForEvent("close");
+  await setup.getByRole("button", { name: "Continue" }).click();
+  await closed;
+  const fresh = await readyWindow(running);
+  await fresh.screenshot({ path: path.join(SCREENS, "19-local-app-after-reset.png") });
+  // The same person again: the new database does not know them.
+  await fresh.goto(new URL("/sign-up", fresh.url()).href);
+  await firstStart(fresh, PERSON, model.url);
+  await runCommand(fresh, "echo saucer-$((60+6))", "saucer-66");
+  await expect(fresh.getByRole("main").getByText("kettle-42")).toHaveCount(0);
+  await fresh.screenshot({ path: path.join(SCREENS, "20-local-app-started-over.png") });
+}
+
+/** Undoes the reset of a closed app, as the guide says. */
+async function undoReset() {
+  const [name, ...others] = await readdir(path.join(userData, "backups"));
+  expect(name).toMatch(/^local-data-/);
+  expect(others).toEqual([]);
+  const backup = path.join(userData, "backups", name!);
+  const files = ["data", "postgres", "secrets.env"];
+  expect((await readdir(backup)).sort()).toEqual(files);
+  const aside = path.join(userData, "aside");
+  await mkdir(aside);
+  for (const file of files) {
+    await rename(path.join(userData, file), path.join(aside, file));
+    await rename(path.join(backup, file), path.join(userData, file));
+  }
+}
+
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(540_000);
   const first = await launch();
   const setup = await first.firstWindow();
   const ready = setup.locator("#stack-phase");
@@ -133,7 +194,7 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   const page = await readyWindow(first);
 
   await page.goto(new URL("/sign-up", page.url()).href);
-  await firstStart(page, "app-person@example.test", model.url);
+  await firstStart(page, PERSON, model.url);
   await page.screenshot({ path: path.join(SCREENS, "14-local-app-first-bot.png") });
 
   await runCommand(page, "echo kettle-$((40+2))", "kettle-42");
@@ -181,6 +242,23 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   // The bot works after the restart too.
   await runCommand(again, "echo teapot-$((50+5))", "teapot-55");
   await again.screenshot({ path: path.join(SCREENS, "18-local-app-reopened.png") });
+
+  await resetLocalData(second, again);
+  await second.close();
+  await undoReset();
+  const third = await launch();
+  const back = await readyWindow(third);
+  await back.goto(new URL("/sign-in", back.url()).href);
+  await back.getByPlaceholder("Your email address").fill(PERSON);
+  await back.getByPlaceholder("Password").fill("password12");
+  await back.getByRole("button", { name: "Continue with email" }).click();
+  await expect(back).not.toHaveURL(/sign-in/);
+  await back.goto(new URL(chat, back.url()).href);
+  await expect(back.getByRole("main").getByText("teapot-55").last()).toBeVisible({
+    timeout: 60_000,
+  });
+  await runCommand(back, "echo spoon-$((70+7))", "spoon-77");
+  await back.screenshot({ path: path.join(SCREENS, "21-local-app-reset-undone.png") });
   const open = seen.problems.filter((line) => !EXPECTED.some((text) => line.includes(text)));
   expect(open).toEqual([]);
 });
