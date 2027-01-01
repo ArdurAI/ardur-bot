@@ -212,9 +212,11 @@ describe("updater orchestration", () => {
     const subject = createUpdaterApp(fixture.config, { run });
     const response = await request(subject, "/plan", { repoUrl, branch: "main" });
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      error: `Could not read main from ${repoUrl}.${advice}`,
-    });
+    const answer = { error: `Could not read main from ${repoUrl}.${advice}` };
+    await expect(response.json()).resolves.toEqual(answer);
+    // The updater must survive this and take the next question.
+    const again = await request(subject, "/plan", { repoUrl, branch: "main" });
+    await expect(again.json()).resolves.toEqual(answer);
   });
 
   it("restores the previous remote when a fork update fails after repointing it", async () => {

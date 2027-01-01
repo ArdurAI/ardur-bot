@@ -186,7 +186,7 @@ export function createUpdaterApp(
     services: config.updateServices,
   };
   let running = false;
-  let planInFlight: Promise<unknown> | null = null;
+  let planning = false;
   /** Survives API recreate so Settings can confirm apply after the proxy drops. */
   let lastRun: ServerUpdateRun | null = null;
 
@@ -223,44 +223,41 @@ export function createUpdaterApp(
   });
 
   app.post("/plan", async (c) => {
+    if (planning) return refusal(c, new UpdateRefused("A plan is already running."));
+    planning = true;
     try {
-      if (planInFlight !== null) throw new UpdateRefused("A plan is already running.");
       const request = parseRequest(await body(c.req.raw));
-      const work = (async () => {
-        const tags = readTagState(await readEnvFile());
-        const decision = chooseUpdateStrategy(request);
-        const checkout = await readCheckout();
-        if (decision.strategy === "build") {
-          const targetCommit = await resolveRemoteHead(request);
-          return {
-            strategy: decision.strategy,
-            reason: decision.reason,
-            currentTag: tags.currentTag,
-            previousTag: tags.previousTag,
-            targetTag: null as string | null,
-            targetCommit,
-            upToDate: upToDateForBuild(tags.currentTag, checkout.commit, targetCommit),
-            checkout,
-          };
-        }
-        const target = await resolveRelease(request.repoUrl);
-        return {
+      const tags = readTagState(await readEnvFile());
+      const decision = chooseUpdateStrategy(request);
+      const checkout = await readCheckout();
+      if (decision.strategy === "build") {
+        const targetCommit = await resolveRemoteHead(request);
+        return c.json({
           strategy: decision.strategy,
-          reason: `${decision.reason} Latest stable release: ${target.releaseTag}.`,
+          reason: decision.reason,
           currentTag: tags.currentTag,
           previousTag: tags.previousTag,
-          targetTag: target.imageTag,
-          targetCommit: target.commit,
-          upToDate: target.imageTag === tags.currentTag,
+          targetTag: null,
+          targetCommit,
+          upToDate: upToDateForBuild(tags.currentTag, checkout.commit, targetCommit),
           checkout,
-        };
-      })();
-      planInFlight = work.finally(() => {
-        planInFlight = null;
+        });
+      }
+      const target = await resolveRelease(request.repoUrl);
+      return c.json({
+        strategy: decision.strategy,
+        reason: `${decision.reason} Latest stable release: ${target.releaseTag}.`,
+        currentTag: tags.currentTag,
+        previousTag: tags.previousTag,
+        targetTag: target.imageTag,
+        targetCommit: target.commit,
+        upToDate: target.imageTag === tags.currentTag,
+        checkout,
       });
-      return c.json(await work);
     } catch (error) {
       return refusal(c, error);
+    } finally {
+      planning = false;
     }
   });
 

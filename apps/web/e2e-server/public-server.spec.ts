@@ -103,12 +103,7 @@ test("a restored public server still has the account and the chat", async ({ pag
 test("the owner updates the public server with the button", async ({ page, context }, testInfo) => {
   test.setTimeout(720_000);
   const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
-  const git = await startStandInGit(
-    GIT_FOLDER,
-    readFileSync(`${MAIL_FILES}/mail.key`),
-    readFileSync(`${MAIL_FILES}/mail.pem`),
-    Number(GIT_PORT),
-  );
+  let git: Awaited<ReturnType<typeof startStandInGit>> | undefined;
   const nextVersion = async () => (await page.request.get("/next-version.txt")).text();
   try {
     await page.goto("/sign-in");
@@ -119,8 +114,19 @@ test("the owner updates the public server with the button", async ({ page, conte
 
     await page.goto("/app/bots");
     const settings = await openUserSettings(page, "updates");
-    await settings.getByRole("button", { name: "Check for updates" }).click();
+    const check = settings.getByRole("button", { name: "Check for updates" });
+    await check.click();
+    const noAnswer = settings.getByText(/^Could not read main from /);
+    await expect(noAnswer).toBeVisible({ timeout: 60_000 });
+    git = await startStandInGit(
+      GIT_FOLDER,
+      readFileSync(`${MAIL_FILES}/mail.key`),
+      readFileSync(`${MAIL_FILES}/mail.pem`),
+      Number(GIT_PORT),
+    );
+    await check.click();
     await expect(settings.getByText("Update available")).toBeVisible({ timeout: 60_000 });
+    await expect(noAnswer).toBeHidden();
     await captureScreenshot(page, testInfo, "server-update-available");
     await settings.getByRole("button", { name: "Update", exact: true }).click();
     const updating = settings.getByText(/^Updating — your bots will continue/);
@@ -149,10 +155,10 @@ test("the owner updates the public server with the button", async ({ page, conte
     await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
     await say(page, "tea after the update");
     await openUserSettings(page, "updates");
-    await settings.getByRole("button", { name: "Check for updates" }).click();
+    await check.click();
     await expect(settings.getByText("Up to date")).toBeVisible({ timeout: 60_000 });
   } finally {
     model.close();
-    git.close();
+    git?.close();
   }
 });
