@@ -865,7 +865,6 @@ export const RU_MESSAGES: Record<string, string> = {
     "Длительное нажатие, чтобы закрепить, переместить или отключить уведомления",
   "Enter your Ardur server address.": "Введите адрес вашего сервера Ardur.",
   "Show less": "Свернуть",
-  Members: "Участники",
   "Members ({min}–{max})": "Участники ({min}–{max})",
   "Message…": "Сообщение…",
   Message: "Сообщение",
