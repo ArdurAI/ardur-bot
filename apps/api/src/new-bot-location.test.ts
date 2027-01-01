@@ -2,7 +2,10 @@ import type { Actor } from "@ardurbot/contracts";
 import type { PrismaClient } from "@ardurbot/db";
 import { RPCHandler } from "@orpc/server/fetch";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { newBotComputerOptions } from "./computer-settings.js";
+import {
+  newBotComputerOptions,
+  validateRuntimeComputerConfiguration,
+} from "./computer-settings.js";
 import type { HostBridge } from "./host-bridge.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
@@ -163,6 +166,7 @@ it("publishes the same default and revalidates an explicit host choice after dis
   expect(await newBotComputerOptions(f.deps, owner, "docker")).toEqual({
     defaultLocation: "host",
     hostAvailable: true,
+    hostSupported: true,
     sandboxAvailable: true,
     sandboxBoundary: "container",
     container: { connectionId: null },
@@ -426,6 +430,40 @@ it.each([true, false])(
     else expect(f.create).not.toHaveBeenCalled();
   },
 );
+it("never offers or takes the owner's computer on a server in a container without the bridge", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("ARDURBOT_CONTAINER", "1");
+  const f = fixture({ computerHost: "this-mac" });
+  expect(await newBotComputerOptions(f.deps, f.actor, "docker")).toMatchObject({
+    hostAvailable: false,
+    hostSupported: false,
+    defaultLocation: "sandbox",
+  });
+  const bot = { name: "Bot", color: "#000", computerMode: "dedicated" };
+  expect((await f.call("bots/create", { ...bot, computerLocation: "host" })).status).toBe(400);
+  expect(f.create).not.toHaveBeenCalled();
+  expect((await f.call("bots/create", bot)).status).toBe(200);
+  expect(f.upsert.mock.calls[0]![0].create.kind).toBe("docker");
+  await expect(
+    validateRuntimeComputerConfiguration(
+      f.deps.prisma,
+      { runtimeKind: "pi", computer: { kind: "docker", connectionId: null, spaceId: "space" } },
+      { botId: "bot", destination: "host", confirmed: true },
+      "docker",
+      true,
+    ),
+  ).rejects.toThrow("Bots on this server cannot work on your computer.");
+  const chosen = await f.call("deployment/update", { computerHost: "this-mac" });
+  expect(chosen.status).toBe(400);
+  expect(JSON.stringify(chosen.body)).toContain(
+    "Bots on this server cannot work on your computer.",
+  );
+});
+it("a paired computer takes no bots when the worker has no bridge to it", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  const f = fixture();
+  expect((await newBotComputerOptions(f.deps, f.actor, "docker")).hostAvailable).toBe(false);
+});
 it("joins a connectionless legacy desktop Team row as host without rewriting it", async () => {
   const f = fixture({ team: { id: "team", kind: "desktop", connectionId: null } });
   const result = await f.call("bots/create", {

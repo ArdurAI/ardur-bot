@@ -126,6 +126,28 @@ it.each([
     "Only the owner of this server can use its own computer.",
   );
 });
+it("offers this computer only on a server whose bots can work on it", async () => {
+  const show = (value: "host" | "sandbox") =>
+    act(async () =>
+      root.render(
+        <ComputerLocationPicker
+          value={value}
+          hostAvailable={false}
+          hostSupported={false}
+          sandboxAvailable
+          onChange={vi.fn()}
+        />,
+      ),
+    );
+  const labels = () =>
+    [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+  await show("sandbox");
+  expect(labels()).toEqual(["Sandbox"]);
+  // A bot that was set to it keeps the tile, with the reason.
+  await show("host");
+  expect(labels()).toEqual(["This computer", "Sandbox"]);
+  expect(container.textContent).toContain("Bots on this server cannot work on your computer.");
+});
 it("keeps both unavailable options visible with their reasons", async () => {
   await act(async () =>
     root.render(

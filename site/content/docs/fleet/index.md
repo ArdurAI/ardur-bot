@@ -59,9 +59,10 @@ connectionless E2B, Daytona, or Box computer on another deployment gets its own 
 provider's key is set. E2B, Daytona, and Box report no capacity, so a registered one is listed as
 available with unknown capacity, as a Kubernetes connection is. A computer whose engine is not
 configured is not listed on any row, and a host computer is listed only where the host runs
-computers. Where bots run on the host itself, as in the installed desktop app, the local Docker
-engine is listed only when its supervisor answers. The host is where new computers start in the
-installed desktop app;
+computers. The host itself is left out on a server that cannot reach the owner's computer, and
+This computer then means the server. Where bots run on the host itself, as in the installed desktop
+app, the local Docker engine is listed only when its supervisor answers. The host is where new
+computers start in the installed desktop app;
 [where bots run](/docs/self-host-guide/#where-bots-run) covers each way of installing.
 
 Docker context discovery accepts the CLI's JSON-lines output. OrbStack and Colima sockets are

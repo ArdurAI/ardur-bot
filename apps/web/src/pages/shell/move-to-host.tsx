@@ -22,6 +22,7 @@ export function MoveToHost({
   runtimeKind,
   location,
   hostAvailable,
+  hostSupported = true,
   state,
   onChanged,
 }: {
@@ -29,6 +30,8 @@ export function MoveToHost({
   runtimeKind: RuntimeKind;
   location: RuntimeComputerLocation;
   hostAvailable: boolean;
+  /** False when bots on this server can never work on the owner's computer. */
+  hostSupported?: boolean;
   state: ComputerStatus["state"];
   onChanged: () => Promise<void>;
 }) {
@@ -48,6 +51,12 @@ export function MoveToHost({
         <Trans>
           Only the owner of this server can use its own computer. Choose another runtime.
         </Trans>
+      </p>
+    );
+  if (!hostSupported)
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>Bots on this server cannot work on your computer.</Trans>
       </p>
     );
   async function move() {

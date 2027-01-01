@@ -17,6 +17,8 @@ RUN install -d -m 750 -o node -g node /data /app/apps/web/node_modules/.vite-tem
 ARG GIT_SHA
 ENV NODE_ENV=production
 ENV GIT_SHA=$GIT_SHA
+# The services must never take this container for the owner's own computer.
+ENV ARDURBOT_CONTAINER=1
 EXPOSE 3100 5173 7091
 USER node
 CMD ["pnpm", "--filter", "@ardurbot/api", "start"]

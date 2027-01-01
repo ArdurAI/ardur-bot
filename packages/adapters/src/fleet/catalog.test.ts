@@ -1401,7 +1401,7 @@ it("resets a host computer onto Docker once This Mac is off", async () => {
   );
   try {
     await expect(provisionComputer(deps, "computer", runContext, "bot")).rejects.toThrow(
-      /^This computer runs on This (Mac|computer), which is not configured here\./,
+      /^This server is not set up to use your (Mac|own computer), so this bot cannot work there\./,
     );
     await replaceComputer(deps, "computer", "reset", runContext);
     expect(docker.provision).toHaveBeenCalledOnce();
@@ -1736,6 +1736,26 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   expect((await list(provider("docker"), null)).hostLabel).toBe(
     process.platform === "darwin" ? "This Mac" : "This computer",
   );
+});
+
+it("lists no host row on a server that cannot reach the owner's computer", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("ARDURBOT_CONTAINER", "1");
+  vi.spyOn(DockerSandboxProvider.prototype, "engineInfo").mockRejectedValue(new Error("offline"));
+  const fleet = (kind: string, paired: string) =>
+    new FleetCatalog(listingPrisma([], paired), { load: () => "" }, {}, {
+      describe: () => ({ id: kind, kind }),
+      capacity: async () => unknownCapacity(),
+    } as unknown as SandboxProvider).list(runContext);
+  const list = async (kind: string) => rows(await fleet(kind, "darwin")).map(({ id }) => id);
+  expect(await list("docker")).toEqual(["default"]);
+  expect(await list("e2b")).toEqual(["default"]);
+  // Here the bots run where the server runs, so the row is the server itself.
+  expect(await list("desktop")).toEqual(["host"]);
+  // The server's own engine is not named after the computer that is connected to it.
+  const own = process.platform === "darwin" ? "This Mac" : "This computer";
+  expect((await fleet("docker", "darwin")).hostLabel).toBe(own);
+  expect((await fleet("docker", "linux")).hostLabel).toBe(own);
 });
 
 it("leaves out the Docker row where bots run elsewhere and no supervisor answers", async () => {

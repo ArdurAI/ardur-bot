@@ -1507,6 +1507,8 @@ export const MeSchema = z.object({
   defaultModel: z.string().nullable(),
   computerHost: z.enum(["docker", "this-mac"]).nullable(),
   canChooseHostComputer: z.boolean(),
+  /** False when bots on this server can never work on the owner's computer. */
+  hostSupported: z.boolean().optional(),
   sandboxProvider: z.string(),
   avatarStyle: AvatarStyleSchema,
 });

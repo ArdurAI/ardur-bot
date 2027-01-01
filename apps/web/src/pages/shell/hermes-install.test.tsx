@@ -112,6 +112,16 @@ describe("Install Hermes", () => {
     expect(button("Try again")).toBeUndefined();
   });
 
+  it("offers no install on a server that cannot reach the computer", async () => {
+    api.availability.mockResolvedValue(
+      hermes(undefined, "Bots on this server cannot work on your computer."),
+    );
+    await renderHermes();
+    expect(container.textContent).toContain("Bots on this server cannot work on your computer.");
+    expect(button("Install Hermes")).toBeUndefined();
+    expect(button("Try again")).toBeUndefined();
+  });
+
   it("offers Install Hermes when the managed install fails its safety check", async () => {
     api.availability.mockResolvedValue(
       hermes({ state: "absent" }, "The Hermes install on this computer failed its safety check."),

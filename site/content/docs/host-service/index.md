@@ -43,7 +43,9 @@ is paired to them and connected. Otherwise the server uses the deployment's sand
 default. Explicit local desktop mode keeps its existing owner-only local host path
 without a paired registration. The deployment's existing `computerHost` setting
 overrides the preference (`this-mac` for host, `docker` for sandbox); it never bypasses
-host availability or ownership checks. No existing bot changes location automatically.
+host availability or ownership checks. Services in a container without
+`ARDURBOT_HOST_BRIDGE=api` cannot hand work to a paired host, so there the setting has no effect
+and This computer is not offered. No existing bot changes location automatically.
 
 **This computer** and **Sandbox** have equal visual weight in creation and web/desktop
 location settings. A bot on This computer runs as the person and can reach their files

@@ -61,6 +61,8 @@ and rechecks an explicit host choice when creating the bot. The existing deploym
 `computerHost` setting is the one override: `this-mac` prefers the host and `docker`
 prefers the sandbox. An unavailable host always falls back to the sandbox. If the
 sandbox preference is unavailable but the owner can use the host, creation selects the host.
+Bots on a server from the production or source Compose file cannot work on a paired computer,
+so it is not offered there.
 
 The new-bot form and **Where this bot runs → Change location** offer **This computer**
 and **Sandbox** side by side, with equal weight. A bot on This computer runs as the

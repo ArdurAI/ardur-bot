@@ -55,6 +55,7 @@ export function ComputerProfilesSettings() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [deploymentDefault, setDeploymentDefault] = useState<string | null>("docker");
   const [hostConnected, setHostConnected] = useState(false);
+  const [hostSupported, setHostSupported] = useState(true);
   const [unread, setUnread] = useState(false);
   const revision = useRef(0);
   async function refresh() {
@@ -70,7 +71,9 @@ export function ComputerProfilesSettings() {
       setComputers(computers);
       setConnections(connections);
       setDeploymentDefault(deploymentDefaultEngine(me));
-      setHostConnected(host.connected && me.isDeploymentOwner);
+      const supported = me.hostSupported !== false;
+      setHostSupported(supported);
+      setHostConnected(host.connected && me.isDeploymentOwner && supported);
       setUnread(false);
     } catch (error) {
       if (current === revision.current) throw error;
@@ -125,6 +128,7 @@ export function ComputerProfilesSettings() {
           connections={connections}
           deploymentDefault={deploymentDefault}
           hostConnected={hostConnected}
+          hostSupported={hostSupported}
           onChanged={() => refresh().catch(() => setUnread(true))}
         />
       ))}
@@ -142,6 +146,7 @@ export function ComputerProfile({
   choicesOnly = false,
   runtimeKind = "pi",
   hostConnected = false,
+  hostSupported = true,
 }: {
   botId: string;
   name: string;
@@ -152,6 +157,7 @@ export function ComputerProfile({
   choicesOnly?: boolean;
   runtimeKind?: RuntimeKind;
   hostConnected?: boolean;
+  hostSupported?: boolean;
 }) {
   const { t } = useLingui();
   const savedConnectionId = status.connectionId ?? "";
@@ -311,6 +317,7 @@ export function ComputerProfile({
           runtimeKind={runtimeKind}
           location={{ ...status, connectionSettings: savedConnection?.settings }}
           hostAvailable={hostConnected}
+          hostSupported={hostSupported}
           state={status.state}
           onChanged={onChanged}
         />
@@ -332,6 +339,7 @@ export function ComputerProfile({
         <ComputerLocationPicker
           value={selectedKind === "desktop" ? "host" : "sandbox"}
           hostAvailable={hostConnected}
+          hostSupported={hostSupported}
           sandboxAvailable={newBotSandboxAvailable(
             computerExecutionKind({ kind: deploymentDefault }) ?? "desktop",
             sandbox,

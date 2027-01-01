@@ -1618,6 +1618,12 @@ msgstr ""
 msgid "Bots on this computer: {0}"
 msgstr "Bots neste computador: {0}"
 
+#: src/pages/shell/computer-location-picker.tsx
+#: src/pages/shell/move-to-host.tsx
+#: src/pages/shell/runtime-settings.tsx
+msgid "Bots on this server cannot work on your computer."
+msgstr "Os bots deste servidor não podem trabalhar no seu computador."
+
 #: src/pages/shell/bot-panel.tsx
 #: src/pages/shell/runtime-summary.tsx
 msgid "Bots share files and installed tools"
@@ -6753,6 +6759,7 @@ msgid "No usage"
 msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
+#: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
 msgid "None"
 msgstr "Nenhum"
