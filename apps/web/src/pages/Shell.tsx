@@ -6,8 +6,6 @@ import type {
   ComputerMode,
   ComputerReleaseReason,
   ComputerStatus,
-  Connection,
-  ConnectionCatalogItem,
   Goal,
   Group,
   InsightAction,
@@ -2472,36 +2470,59 @@ export function ShellPage({
     window.addEventListener("connections:changed", changed);
     return () => window.removeEventListener("connections:changed", changed);
   }, []);
+  const [mentionListOpened, setMentionListOpened] = useState(0);
+  const connectionsUnread = useRef(false);
+  /** Routines change while the page is open. Connections only need it after a failed read. */
+  const refreshMentions = useCallback(() => {
+    setMentionListOpened((count) => count + 1);
+    if (connectionsUnread.current) setConnectionChanges((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     const bots = botsForMentionsRef.current;
     if (!initialBotsLoaded || bots.length === 0) {
       setMentionRoutines([]);
-      setMentionConnectors([]);
       return;
     }
-    let cancelled = false;
+    // With many bots, a list that opens again must not wait for the reads before it.
+    const abort = new AbortController();
     const botNameById = new Map(bots.map((bot) => [bot.id, bot.name]));
     void Promise.all(
       bots.map((bot) =>
         rpc.routines
-          .list({ botId: bot.id })
+          .list({ botId: bot.id }, { signal: abort.signal })
           .then((rows) =>
             rows.map((routine) => ({
               ...routine,
               botName: botNameById.get(bot.id) ?? bot.name,
             })),
           )
-          .catch(() => [] as Array<Routine & { botName?: string }>),
+          .catch(() => null),
       ),
     ).then((lists) => {
-      if (!cancelled) setMentionRoutines(lists.flat());
+      if (abort.signal.aborted) return;
+      // A bot whose routines could not be read keeps the ones that are known.
+      setMentionRoutines((known) => {
+        const knownOf = (botId: string) => known.filter((routine) => routine.botId === botId);
+        return bots.flatMap((bot, index) => lists[index] ?? knownOf(bot.id));
+      });
     });
+    return () => abort.abort();
+  }, [initialBotsLoaded, mentionBotsKey, mentionListOpened]);
+
+  useEffect(() => {
+    if (!initialBotsLoaded || botsForMentionsRef.current.length === 0) {
+      setMentionConnectors([]);
+      return;
+    }
+    let cancelled = false;
     void Promise.all([
-      rpc.connections.list().catch(() => [] as Connection[]),
-      rpc.connections.catalog({}).catch(() => [] as ConnectionCatalogItem[]),
+      rpc.connections.list().catch(() => null),
+      rpc.connections.catalog({}).catch(() => null),
     ]).then(([connections, catalog]) => {
       if (cancelled) return;
+      connectionsUnread.current = !connections || !catalog;
+      if (!connections) return;
       const connected = connections.filter((row) => row.status === "connected");
       const options: Array<{
         id: string;
@@ -2514,7 +2535,7 @@ export function ShellPage({
         authStatus: "connected" as const,
         connectionId: row.id,
       }));
-      for (const item of catalog) {
+      for (const item of catalog ?? []) {
         if (item.connected || item.noAuth) continue;
         if (
           connected.some(
@@ -4477,6 +4498,7 @@ export function ShellPage({
                   });
               }}
               onSlashOpen={refreshAgentSkills}
+              onMentionOpen={refreshMentions}
               onSlashAction={(action, argument) =>
                 runComposerAction(action, argument, {
                   botId: !inGroup ? active?.id : undefined,
@@ -6367,6 +6389,7 @@ export const Composer = memo(function Composer({
   onManage,
   onRoutine,
   onSlashOpen,
+  onMentionOpen,
   onSlashAction,
   botAvailable = true,
 }: {
@@ -6415,6 +6438,7 @@ export const Composer = memo(function Composer({
   onManage: (connectionId?: string) => void;
   onRoutine: (id: string) => void | Promise<void> | Promise<boolean>;
   onSlashOpen?: () => void;
+  onMentionOpen?: () => void;
   botAvailable?: boolean;
   onSlashAction: (
     action: ComposerActionId,
@@ -6510,6 +6534,7 @@ export const Composer = memo(function Composer({
     setDraft(value);
     const mentionMatch = /(?:^|\s)@([\w-]*)$/.exec(value);
     setMentionQuery(mentionMatch ? (mentionMatch[1] ?? "") : null);
+    if (mentionMatch && mentionQuery === null) onMentionOpen?.();
     commands.update(value);
     if (value.startsWith("/") && !commands.isOpen) onSlashOpen?.();
   }

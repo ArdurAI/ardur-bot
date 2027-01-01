@@ -109,6 +109,14 @@ test("routine editing updates in place, preserves timezone, and deletion persist
   );
   await captureScreenshot(page, testInfo, "routine-weekday-schedule");
 
+  // The list after "@" knows the new name without a reload.
+  const message = page.locator('textarea[name="chat-message"]');
+  await message.fill("@Week");
+  const offered = page.getByTestId("mention-picker").getByRole("option");
+  await expect(offered).toHaveText(/Weekday check-in/);
+  await captureScreenshot(page, testInfo, "mention-picker-renamed-routine");
+  await message.fill("");
+
   await updatedButton.click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("alertdialog", { name: "Delete Weekday check-in?" });
