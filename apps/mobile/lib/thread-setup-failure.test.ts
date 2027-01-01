@@ -72,7 +72,7 @@ vi.mock("./live-notifications", () => ({}));
 vi.mock("./artifact-open", () => ({}));
 vi.mock("./last-bot", () => ({}));
 vi.mock("./pick-attachments", () => ({}));
-vi.mock("./voice", () => ({}));
+vi.mock("./voice", () => ({ stopSpeaking: vi.fn() }));
 vi.mock("../components/ChoiceCard", () => ({}));
 vi.mock("../components/DispatchStatus", () => ({ DispatchStatus: () => null }));
 vi.mock("../components/native-symbol", () => ({ NativeSymbol: () => null }));

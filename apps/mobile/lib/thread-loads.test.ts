@@ -80,7 +80,7 @@ vi.mock("./live-notifications", () => ({
 vi.mock("./appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("./artifact-open", () => ({}));
 vi.mock("./pick-attachments", () => ({}));
-vi.mock("./voice", () => ({}));
+vi.mock("./voice", () => ({ stopSpeaking: vi.fn() }));
 vi.mock("@ardurbot/chat-ui/native", () => ({}));
 vi.mock("../components/AppConnectCard", () => ({}));
 vi.mock("../components/ApprovalPreview", () => ({}));
