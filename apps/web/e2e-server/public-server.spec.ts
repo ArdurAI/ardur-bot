@@ -219,7 +219,10 @@ test("the command of the guide goes back to the version before", async ({ page }
     const left = execSync(`docker inspect --format '{{.Config.Image}}' ${api}`).toString().trim();
     expect(goBack()).toMatch(/^Rolled back to /);
     expectRunning(NEXT_COMMIT);
-    await page.goto(`/app/${bot!.id}`);
+    // The browser gives up a page while Docker changes the networks of this machine.
+    await expect(async () => {
+      await page.goto(`/app/${bot!.id}`);
+    }).toPass({ timeout: 60_000 });
     await expect(
       page.getByRole("main").getByText("tea after the failed update").last(),
     ).toBeVisible();
@@ -228,7 +231,8 @@ test("the command of the guide goes back to the version before", async ({ page }
 
     // Now the other image is the one to go to. Without its newest migrations it is an older version.
     const remove = "rm -r packages/db/prisma/migrations/2*";
-    execSync(`docker run --name older --user root --entrypoint sh ${left} -c '${remove}'`);
+    const older = "docker run --name older --network none --user root --entrypoint sh";
+    execSync(`${older} ${left} -c '${remove}'`);
     execSync(`docker commit older ${left} && docker rm older`);
     expect(goBack()).toMatch(/^The update changed the database, /);
     expectRunning(NEXT_COMMIT);
