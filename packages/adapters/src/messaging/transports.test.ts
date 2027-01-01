@@ -218,6 +218,16 @@ describe("offline transport fixtures", () => {
     await run;
     expect(f.state()).toEqual({});
   });
+  it("ends only this connection when an invalid session cannot be cleared", async () => {
+    const f = ioFixture();
+    f.context.save = vi.fn(async () => Promise.reject(new Error("Database unavailable")));
+    const run = discordTransport(config, f.io).receive(f.context);
+    const rejected = expect(run).rejects.toThrow("Chat connection closed.");
+    await vi.waitFor(() => expect(f.sockets).toHaveLength(1));
+    f.sockets[0]!.close(4009);
+    await rejected;
+    expect(f.context.save).toHaveBeenCalledWith({});
+  });
   it("shows Slack's channel-wide codes as plain words", async () => {
     const f = ioFixture();
     f.fetch.mockResolvedValue(json({ ok: true, ts: "1.1" }));

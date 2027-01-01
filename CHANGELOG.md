@@ -471,6 +471,8 @@ request numbers are in brackets.
   development image, so an installed release could change later (#734).
 - On a Docker or Podman engine added in Computers, bots go on after an update once the owner has
   downloaded the new image there. A computer that is made again there keeps its home folder (#735).
+- A server keeps working when its database does not answer just as Discord closes a bot's connection.
+  Before, that could stop the work of all bots for a moment (#743).
 - Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
   part of them (#736).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers
