@@ -400,7 +400,7 @@ export function createIdeFiles(deps: Deps) {
         });
       } else {
         await deps.home.writeFile(computer.homeKey, target.path, input.content, target.context);
-        if (!(await noteSavedHomeEdit(deps, computer)))
+        if (!(await noteSavedHomeEdit(deps, computer, target.path)))
           throw new ORPCError("CONFLICT", { message: "Computer is busy" });
       }
     }

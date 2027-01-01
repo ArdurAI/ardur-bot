@@ -46,7 +46,7 @@ import {
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   restoreComputerWorkspace,
-  savedHomeIsNewer,
+  restoreEditedFiles,
 } from "./computer-workspace.js";
 import { resolveAgentHomePath } from "./home.js";
 import { owningSandbox } from "./host-aware-sandbox.js";
@@ -331,7 +331,9 @@ export async function provisionComputer(
           state: existing.state,
           ...previousRef,
           // A file that was changed since the row was read must not be missed.
-          ...(reconnecting ? {} : { homeRevision: existing.homeRevision }),
+          ...(reconnecting || !existing.homeEditedPaths
+            ? {}
+            : { homeEditedPaths: { equals: existing.homeEditedPaths } }),
         };
   // Choose the claim token before writing so a concurrent reclaim cannot make us adopt its
   // identity on a follow-up read. updatedAt still guards stale-claim admission, but ordinary
@@ -438,8 +440,7 @@ export async function provisionComputer(
       !existing.providerRef ||
       existing.providerRef !== ref.providerRef ||
       existing.kind !== ref.kind;
-    const edited = savedHomeIsNewer(existing.homeRevision);
-    if (replacement || edited) {
+    if (replacement) {
       await onProgress?.("restoring");
       await restoreComputerWorkspace(
         deps.home,
@@ -449,6 +450,8 @@ export async function provisionComputer(
         context,
         portableHost,
       );
+    } else {
+      await restoreEditedFiles(deps.home, deps.sandbox, existing, ref, context);
     }
     filesReady = true;
     await onProgress?.("reconnecting");
@@ -474,7 +477,7 @@ export async function provisionComputer(
         provisioningId: null,
         providerRef: ref.providerRef,
         kind: ref.kind,
-        ...(edited ? { homeRevision: `restored-${randomUUID()}` } : {}),
+        ...(existing.homeEditedPaths?.length ? { homeEditedPaths: [] } : {}),
         sleepFailureReason: null,
         updatedAt: activationStamp,
       },
@@ -1080,8 +1083,6 @@ export async function replaceComputer(
         ["kubernetes", "remote-docker"].includes(existing.kind) &&
         ["stopped", "suspended"].includes(existing.state)
       ) &&
-      // Its own files are older than the saved ones.
-      !savedHomeIsNewer(existing.homeRevision) &&
       (mode === "update" ||
         (computerRunsOnHost(existing) && mode === "reset") ||
         (existing.state === "running" && mode === "recover"))
@@ -1089,6 +1090,7 @@ export async function replaceComputer(
       try {
         await onProgress?.("saving");
         await source!.ensureWorkspaceReady?.(oldRef, context);
+        await restoreEditedFiles(deps.home, source!, existing, oldRef, context);
         const revision = await checkpointComputerWorkspace(
           deps.home,
           source!,
@@ -1099,7 +1101,11 @@ export async function replaceComputer(
         );
         const recorded = await deps.prisma.computer.updateMany({
           where: { id: computerId, state: "suspending", updatedAt: claimStamp },
-          data: { homeRevision: revision, updatedAt: claimStamp },
+          data: {
+            homeRevision: revision,
+            ...(existing.homeEditedPaths?.length ? { homeEditedPaths: [] } : {}),
+            updatedAt: claimStamp,
+          },
         });
         if (recorded.count !== 1) throw new ComputerBusyError();
       } catch (error) {

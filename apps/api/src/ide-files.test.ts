@@ -398,7 +398,7 @@ describe("IDE file operations", () => {
     expect(await f.files.save(actor, change)).toMatchObject({ saved: true });
     expect(f.db.computer.updateMany).toHaveBeenCalledWith({
       where: { id: "computer", state: "suspended", providerRef: f.ref.providerRef },
-      data: { homeRevision: expect.stringMatching(/^edited-/) },
+      data: { homeEditedPaths: { push: "src/main.ts" } },
     });
     // The computer started to wake before the note was there.
     f.db.computer.updateMany.mockResolvedValueOnce({ count: 0 });

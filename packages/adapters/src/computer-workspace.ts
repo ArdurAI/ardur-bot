@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -104,28 +103,39 @@ export function worksInSavedHome(
   );
 }
 
-const EDITED = "edited-";
-
-/** True when a person changed the saved files while the computer slept. */
-export function savedHomeIsNewer(homeRevision: string | undefined): boolean {
-  return homeRevision?.startsWith(EDITED) ?? false;
-}
-
 /**
- * Notes that the saved files of a sleeping computer were changed. One that keeps its own disk
- * takes them over when it wakes; without the note its older files would win at the next save.
- * False when the computer started to wake in the meantime.
+ * Notes a saved file that a person changed while the computer slept. A computer that keeps its own
+ * disk takes the file over when it wakes; without the note its older file would win at the next
+ * save. False when the computer started to wake in the meantime.
  */
 export async function noteSavedHomeEdit(
   deps: { home: AgentHomeStore; prisma: PrismaClient },
   computer: Parameters<typeof toComputerRef>[0] & { id: string; state: string },
+  filePath: string,
 ): Promise<boolean> {
   if (!computer.providerRef || worksInSavedHome(deps.home, toComputerRef(computer))) return true;
   const noted = await deps.prisma.computer.updateMany({
     where: { id: computer.id, state: computer.state, providerRef: computer.providerRef },
-    data: { homeRevision: `${EDITED}${randomUUID()}` },
+    data: { homeEditedPaths: { push: normalizeWorkspacePath(filePath) } },
   });
   return noted.count === 1;
+}
+
+/** Copies only the noted files. The others can be newer on the computer's own disk. */
+export async function restoreEditedFiles(
+  home: AgentHomeStore,
+  sandbox: SandboxProvider,
+  computerRecord: { homeKey: string; homeEditedPaths?: string[] },
+  computer: ComputerRef,
+  context: AdapterContext,
+): Promise<void> {
+  if (!computerRecord.homeEditedPaths?.length) return;
+  const edited = new Set(computerRecord.homeEditedPaths);
+  const files = async function* () {
+    for await (const file of portableHome(home, computerRecord.homeKey, context))
+      if (edited.has(file.path)) yield file;
+  };
+  await sandbox.importWorkspace(computer, files(), context);
 }
 
 export async function checkpointComputerWorkspace(
@@ -197,10 +207,11 @@ export async function checkpointRunComputerWorkspace(
 
 export async function checkpointAndRecordComputerWorkspace(
   deps: { home: AgentHomeStore; sandbox: SandboxProvider; prisma: PrismaClient },
-  computerRecord: { id: string; homeKey: string },
+  computerRecord: { id: string; homeKey: string; homeEditedPaths?: string[] },
   computer: ComputerRef,
   context: AdapterContext,
 ): Promise<string> {
+  await restoreEditedFiles(deps.home, deps.sandbox, computerRecord, computer, context);
   const revision = await checkpointComputerWorkspace(
     deps.home,
     deps.sandbox,
@@ -210,7 +221,10 @@ export async function checkpointAndRecordComputerWorkspace(
   );
   await deps.prisma.computer.updateMany({
     where: { id: computerRecord.id },
-    data: { homeRevision: revision },
+    data: {
+      homeRevision: revision,
+      ...(computerRecord.homeEditedPaths?.length ? { homeEditedPaths: [] } : {}),
+    },
   });
   return revision;
 }

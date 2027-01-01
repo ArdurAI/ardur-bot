@@ -323,7 +323,10 @@ export function createWorkspaceFiles(deps: Deps) {
         target.adapterContext,
       );
     }
-    if (target.state.files !== "live" && !(await noteSavedHomeEdit(deps, target.computer)))
+    if (
+      target.state.files !== "live" &&
+      !(await noteSavedHomeEdit(deps, target.computer, target.filePath))
+    )
       throw new ORPCError("CONFLICT", { message: computerBusyMessage });
     return { saved: true, approvalRequired: false, version: digest(bytes) };
   }
