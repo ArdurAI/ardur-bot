@@ -306,6 +306,7 @@ export function CallView({
     }
     // Answered somewhere else, for example on the phone. The microphone was off until now.
     if (!waited || phaseRef.current !== "listening") return;
+    setError(null);
     if (runActive(snapshot)) setCallPhase("thinking");
     else void listen();
   }, [snapshot]);
