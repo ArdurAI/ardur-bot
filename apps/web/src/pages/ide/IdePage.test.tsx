@@ -216,6 +216,25 @@ describe("IDE page", () => {
     expect(forgetDeletedSpace).toHaveBeenCalledWith("/app/ide");
   });
 
+  it("reads the folders again after a lost answer", async () => {
+    api.roots.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(async () => renderer.render(null));
+    await act(async () =>
+      renderer.render(
+        <BrowserRouter>
+          <IdePage />
+        </BrowserRouter>,
+      ),
+    );
+    await tick();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Could not load data");
+    expect(host.textContent).not.toContain("readme.md");
+    await click("Retry");
+    await tick();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain("readme.md");
+  });
+
   it("keeps authorized host roots editable on the legacy IDE route", async () => {
     api.roots.mockResolvedValue([
       {

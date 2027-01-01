@@ -8241,6 +8241,7 @@ msgstr "Retomar mensagens da equipe"
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/dashboard/DashboardPage.tsx
 #: src/pages/GitMemorySettings.tsx
+#: src/pages/ide/IdePage.tsx
 #: src/pages/import/LocalImportPage.tsx
 #: src/pages/KnowledgeSection.tsx
 #: src/pages/LearningInbox.tsx

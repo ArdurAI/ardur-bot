@@ -41,6 +41,9 @@ export default function IdePage() {
   const [active, setActive] = useState("");
   const [diff, setDiff] = useState<IdeChange | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The folders and bots are read once, so a failed read needs a way to read them again.
+  const [attempt, setAttempt] = useState(0);
+  const [unread, setUnread] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
   const [ask, setAsk] = useState<{ selection: EditorSelection; path: string } | null>(null);
@@ -82,11 +85,11 @@ export default function IdePage() {
       })
       .catch((error) => {
         if (abort.signal.aborted) return;
-        onError(error);
+        setUnread(errorMessage(error, t`Could not load data`));
         void forgetDeletedSpace("/app/ide");
       });
     return () => abort.abort();
-  }, [onError]);
+  }, [attempt, t]);
   useEffect(() => saveLayout(layout), [layout]);
   const list = useCallback(
     (path: string) => {
@@ -239,7 +242,8 @@ export default function IdePage() {
   }, []);
   const changes = useChanges(root?.id, drawer && drawerTab === "changes", filesChanged);
   const failure = [...unlisted.values()][0] ?? changes.failure;
-  const problem = error ?? (failure ? errorMessage(failure.error, t`Could not load data`) : null);
+  const problem =
+    error ?? unread ?? (failure ? errorMessage(failure.error, t`Could not load data`) : null);
   const close = (closing: EditorTab) => {
     if (savingRef.current) return;
     if (modified(closing) && !window.confirm(t`Unsaved changes`)) return;
@@ -284,6 +288,17 @@ export default function IdePage() {
           role={problem ? "alert" : "status"}
         >
           {problem ?? status}
+          {unread ? (
+            <Button
+              className="ms-2"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setUnread(null);
+                setAttempt((count) => count + 1);
+              }}
+            >{t`Retry`}</Button>
+          ) : null}
         </div>
       ) : null}
       {/* In a phone-size window the files are above the editor, so their names can be read. */}
