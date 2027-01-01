@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { composer, firstStart, runCommand } from "../e2e/first-start";
 import { captureScreenshot } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
+import { useScreen } from "./bot-screen";
 import { walkSettings } from "./settings-walk";
 
 const {
@@ -76,6 +77,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
 
     // The development server has no Compose file of its own.
     if (SERVER_COMPOSE) {
+      await useScreen(page, testInfo);
       await runWithoutDatabase(page, "sleep 40 && printf 'cup-%s' 1", "cup-1");
       // Nobody could record how this one ended. The bot hears that and goes on.
       await runWithoutDatabase(page, "sleep 12 && printf 'cup-%s' 2", "its outcome is unknown");

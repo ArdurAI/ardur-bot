@@ -1,0 +1,65 @@
+import type { Page, Request, TestInfo } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { composer, runCommand } from "../e2e/first-start";
+import { captureScreenshot } from "../e2e/helpers";
+import { openWorkspaceView } from "../e2e/workspace-view";
+
+/** Opens the screen for the first time. Nobody on the server may lose the connection by that. */
+async function look(page: Page, testInfo: TestInfo) {
+  const lost: string[] = [];
+  const note = (request: Request) => {
+    const reason = request.failure()?.errorText;
+    // The page itself gives up a request that it no longer needs.
+    if (reason !== "net::ERR_ABORTED") lost.push(`${request.url()} ${reason}`);
+  };
+  page.on("requestfailed", note);
+  await openWorkspaceView(page, "Screen");
+  const preview = page.frameLocator('iframe[title="Bot screen preview"]');
+  await expect(preview.locator("canvas")).toBeVisible({ timeout: 60_000 });
+  await captureScreenshot(page, testInfo, "server-bot-screen");
+  page.off("requestfailed", note);
+  expect(lost).toEqual([]);
+}
+
+/** Types a command into the terminal window on the bot's screen, like a person at the computer. */
+async function typeOnScreen(page: Page, command: string) {
+  const screen = page.frameLocator('iframe[title="Bot screen"]').locator("canvas");
+  await expect(screen).toBeVisible({ timeout: 60_000 });
+  const box = (await screen.boundingBox())!;
+  // The browser of the bot can be in front. The bar below brings the other window forward.
+  await screen.click({ position: { x: box.width * 0.33, y: box.height * 0.98 } });
+  await page.waitForTimeout(1_000);
+  await screen.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
+  await page.keyboard.type(command, { delay: 40 });
+  await page.keyboard.press("Enter");
+}
+
+/** Watches the bot's screen, takes control and gives it back. Then the bot asks for help there. */
+export async function useScreen(page: Page, testInfo: TestInfo) {
+  const terminal = "setsid -f xterm -geometry 90x30+40+40 >/dev/null 2>&1";
+  await runCommand(page, `${terminal}; printf 'open-%s' 1`, "open-1");
+  await look(page, testInfo);
+
+  const pane = page.getByTestId("side-panel");
+  const chrome = page.getByTestId("computer-chrome");
+  await pane.getByTestId("computer-preview").hover();
+  await pane.getByTestId("computer-preview-open").click();
+  await chrome.getByRole("button", { name: "Take control" }).click();
+  await expect(chrome.getByText("You have control")).toBeVisible();
+  await typeOnScreen(page, "echo written by hand > ~/hand.txt");
+  await captureScreenshot(page, testInfo, "server-bot-screen-control");
+  await chrome.getByRole("button", { name: "Release", exact: true }).click();
+  await expect(chrome.getByText("You have control")).toBeHidden();
+  await page.getByRole("button", { name: "Close computer" }).click();
+  await runCommand(page, "cat ~/hand.txt; printf 'read-%s' 2", "written by hand");
+
+  await composer(page).fill('tool: request_takeover {"reason":"Please sign in"}');
+  await composer(page).press("Enter");
+  await page.getByTestId("computer-card-open").last().click({ timeout: 60_000 });
+  await typeOnScreen(page, "echo signed in by hand > ~/sign.txt");
+  await page.getByRole("button", { name: "I’m done", exact: true }).last().click();
+  const thanks = page.getByRole("main").getByText("Thank you for signing in.");
+  await expect(thanks).toBeVisible({ timeout: 60_000 });
+  await runCommand(page, "cat ~/sign.txt; printf 'read-%s' 3", "signed in by hand");
+  await pane.getByRole("button", { name: "Close panel", exact: true }).click();
+}
