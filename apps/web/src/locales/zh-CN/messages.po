@@ -4975,6 +4975,10 @@ msgid "Hang up"
 msgstr "挂断"
 
 #: src/pages/CallView.tsx
+msgid "Hang up first to use its screen, or say what to do instead."
+msgstr "请先挂断再使用它的屏幕，或者说说改做什么。"
+
+#: src/pages/CallView.tsx
 msgid "Hang up first, then answer on screen."
 msgstr "请先挂断，然后在屏幕上回答。"
 

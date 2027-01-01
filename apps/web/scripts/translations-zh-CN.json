@@ -694,6 +694,7 @@
   "Flag unexpected actions": "标记异常操作",
   "Git event": "Git 事件",
   "Hang up first, then enter the code on screen.": "请先挂断，然后输入屏幕上的代码。",
+  "Hang up first to use its screen, or say what to do instead.": "请先挂断再使用它的屏幕，或者说说改做什么。",
   "Hang up first, then answer on screen.": "请先挂断，然后在屏幕上回答。",
   "header": "请求头",
   "Hide password": "隐藏密码",

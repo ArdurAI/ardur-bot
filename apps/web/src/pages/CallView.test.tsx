@@ -220,6 +220,7 @@ describe("CallView", () => {
       let onSpeech: (state: { status: string; caption?: string }) => void = () => {};
       const spoken: string[] = [];
       const answers: string[] = [];
+      const sent: string[] = [];
       const speaker = {
         subscribe: (callback: typeof onSpeech) => {
           onSpeech = callback;
@@ -243,7 +244,9 @@ describe("CallView", () => {
               botName="Test Bot"
               transcribe={false}
               snapshot={snapshot as ThreadSnapshot}
-              onSend={async () => {}}
+              onSend={async (text) => {
+                sent.push(text);
+              }}
               onFollowUp={async () => {}}
               onAnswer={async (_message, text) => {
                 answers.push(text);
@@ -263,7 +266,7 @@ describe("CallView", () => {
       const finishSpeaking = () => act(async () => onSpeech({ status: "idle" }));
       const say = (text: string) =>
         act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal(text));
-      return { show, spoken, answers, press, say, finishSpeaking };
+      return { show, spoken, answers, sent, press, say, finishSpeaking };
     }
 
     it("reads the steps and then the new answer, never the old one or a half-written one", async () => {
@@ -419,19 +422,31 @@ describe("CallView", () => {
       expect(fakeDictation.listen).toHaveBeenCalledOnce();
     });
 
-    it.each([
-      ["the computer", { status: "waiting_takeover" }],
-      ["a choice of computer", { status: "waiting_input", placement: { status: "pending" } }],
-    ])("says once that the bot needs the person for %s", async (_name, run) => {
+    it("says once that the bot needs the person to choose a computer", async () => {
       const call = await startCall();
       await call.show(working());
-      await call.show({ messages: [old], run: { id: "r1", ...run } });
+      const run = { id: "r1", status: "waiting_input", placement: { status: "pending" } };
+      await call.show({ messages: [old], run });
       expect(call.spoken).toEqual(["Hang up first, then answer on screen."]);
       await call.finishSpeaking();
-      await call.show({ messages: [old], run: { id: "r1", ...run } });
+      await call.show({ messages: [old], run });
       expect(call.spoken).toHaveLength(1);
       expect(container.textContent).toContain("Needs you");
       expect(fakeDictation.listen).not.toHaveBeenCalled();
+    });
+
+    it("still listens while the bot waits for the person at its screen", async () => {
+      const call = await startCall();
+      const block = { kind: "computer", state: "Needs you", text: "Please sign in." };
+      const needed = { ...answer, blocks: [block] };
+      await call.show(working(needed));
+      await call.show({ messages: [old, needed], run: { id: "r1", status: "waiting_takeover" } });
+      const hint = "Hang up first to use its screen, or say what to do instead.";
+      expect(call.spoken).toEqual([`Please sign in.. ${hint}`]);
+      await call.finishSpeaking();
+      expect(container.textContent).toContain("Listening…");
+      await call.say("Skip that");
+      expect(call.sent.at(-1)).toBe("Skip that");
     });
 
     it("says nothing more after hanging up", async () => {

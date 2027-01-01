@@ -4975,6 +4975,10 @@ msgid "Hang up"
 msgstr "Auflegen"
 
 #: src/pages/CallView.tsx
+msgid "Hang up first to use its screen, or say what to do instead."
+msgstr "Leg zuerst auf, um seinen Bildschirm zu benutzen, oder sag, was er stattdessen tun soll."
+
+#: src/pages/CallView.tsx
 msgid "Hang up first, then answer on screen."
 msgstr "Leg zuerst auf und antworte dann auf dem Bildschirm."
 

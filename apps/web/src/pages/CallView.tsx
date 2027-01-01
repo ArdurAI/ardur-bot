@@ -58,6 +58,7 @@ export function CallView({
   const screenPrompts = {
     code: t`Hang up first, then enter the code on screen.`,
     approval: t`Hang up first, then answer on screen.`,
+    takeover: t`Hang up first to use its screen, or say what to do instead.`,
   };
   const screenPromptsRef = useRef(screenPrompts);
   screenPromptsRef.current = screenPrompts;
@@ -108,7 +109,10 @@ export function CallView({
       const text = speechFromBlocks(message.blocks);
       if (!text) continue;
       const ask = message.blocks.find(isOpenAsk);
-      const prompt = ask && askPrompt(ask);
+      const takeover = message.blocks.some(
+        (block) => block.kind === "computer" && block.state === "Needs you",
+      );
+      const prompt = ask ? askPrompt(ask) : takeover && screenPromptsRef.current.takeover;
       dictation.stop("cancel");
       setCallPhase("thinking");
       say("answer", prompt ? `${text}. ${prompt}` : text, message.id);
@@ -302,7 +306,7 @@ export function CallView({
       setHeard("");
       // It was held back if the microphone heard something.
       if (readNext() || waited || voice.current === "answer") return;
-      // Taking over the computer, or choosing one, is no message that could be read.
+      // The choice of a computer comes without a message that could be read.
       setCallPhase("thinking");
       say("answer", screenPromptsRef.current[onScreen], `screen:${snapshot?.run?.id}`);
       return;
@@ -384,7 +388,6 @@ function screenOnly(ask: AskBlock): "code" | "approval" | null {
 
 function screenAsk(snapshot: ThreadSnapshot | null): "code" | "approval" | null {
   const run = snapshot?.run;
-  if (run?.status === "waiting_takeover") return "approval";
   if (run?.status === "waiting_input" && run.placement?.status === "pending") return "approval";
   const askId = latestAskId(snapshot);
   const ask = snapshot?.messages.find((message) => message.id === askId)?.blocks.find(isOpenAsk);
