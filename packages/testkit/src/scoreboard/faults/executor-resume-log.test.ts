@@ -823,6 +823,9 @@ it("links a resumed call and pairs the killed start with the resumed finish", as
   });
   stopTrace = recovered.stop;
   await h.resume([{ name: "shell", args: ARGS_A, executionId: MINTED }]);
+  // The killed attempt may have run the command, so this one only says so.
+  expect(h.executions).toHaveLength(1);
+  expect(projectedCommands(h.log).at(-1)).toMatchObject({ outcome: "unknown" });
   const resumed = h.toolEvents();
   // The runtime's id is kept; the link joins it to the call the killed worker left open.
   expect(executionIds(resumed, "agent.tool.called")).toEqual([A, MINTED]);
@@ -846,7 +849,7 @@ it("links a resumed call and pairs the killed start with the resumed finish", as
   });
   const operations = paired.derived[0]!.operations;
   expect(operations.find((operation) => operation.attempt === 1)).toMatchObject({
-    outcome: "success",
+    outcome: "failed",
     duration: { reason: "wall-clock" },
   });
   expect(operations.every((operation) => !crashSpanUnmeasured(operation.duration.reason))).toBe(
@@ -968,6 +971,8 @@ it("finishes a card killed after it started on the same id under the recovering 
   expect(killedBlock.attemptId).toBe("attempt-1");
   await new Promise((resolve) => setTimeout(resolve, 40));
   const gapMs = Date.now() - Date.parse(preCrashStart);
+  // An older version left a running command marked as intended, and then it runs again.
+  for (const effect of h.effects) effect.status = "intended";
   await h.resume([{ name: "shell", args: ARGS_A, executionId: A }]);
   expect(links(h.log)).toEqual([]);
   const running = commandBlockOf(h.log.filter(at("command.started")).at(-1));
@@ -1109,7 +1114,7 @@ it("keeps a resumed helper command in the helper workspace, checks and approval"
   const helperCwd = taskWorkspacePath(HELPER_WORKSPACE, ".");
 
   const approval = harness("production");
-  await approval.kill([helperCall(A)], "interrupted-worker", 1_700_000_000_000);
+  await approval.killAt([helperCall(A)], at("command.intent"));
   expect(approval.executions.at(-1)?.cwd).toBe(helperCwd);
   expect(approval.log.find(at("agent.tool.called", A))?.payload).toMatchObject({
     delegationId: HELPER,
@@ -1139,7 +1144,7 @@ it("keeps a resumed helper command in the helper workspace, checks and approval"
   expect(ask?.actions?.map((action) => action.id)).not.toContain("always");
 
   const ran = harness("production");
-  await ran.kill([helperCall(A)], "interrupted-worker", 1_700_000_000_000);
+  await ran.killAt([helperCall(A)], at("command.intent"));
   const executionsBefore = ran.executions.length;
   await ran.resume([helperCall(B)]);
   expect(links(ran.log)).toEqual([{ from: A, to: B }]);
@@ -1266,7 +1271,7 @@ it("keeps an earlier call's card when a later call on its id was killed before i
 it("gives a later call that reuses a resumed call's id its own card", async () => {
   const h = harness("production");
   const build = { command: "pnpm build" };
-  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.started"));
+  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.intent"));
   h.askAfter();
   await h.resume([{ name: "shell", args: build, executionId: SECOND }]);
   expect(h.pauses).toHaveLength(1);
@@ -1292,7 +1297,7 @@ it("links the card the killed call left open, never an earlier card its id had",
   expect(h.pauses).toHaveLength(1);
   await h.killAt(
     [{ name: "shell", args: { command: "pwd" }, executionId: FIRST }],
-    at("command.started"),
+    at("command.intent"),
   );
   await h.resume([{ name: "shell", args: { command: "pwd" }, executionId: SECOND }]);
   expect(links(h.log)).toEqual([{ from: FIRST, to: SECOND }]);
@@ -1308,13 +1313,12 @@ it("links the card the killed call left open, never an earlier card its id had",
 it("runs a call again under its own card once a link took its earlier card", async () => {
   const h = harness("production");
   const build = { command: "pnpm build" };
-  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.started"));
-  await h.killAt([{ name: "shell", args: build, executionId: SECOND }], at("command.started"));
+  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.intent"));
+  await h.killAt([{ name: "shell", args: build, executionId: SECOND }], at("command.intent"));
   expect(links(h.log)).toEqual([{ from: FIRST, to: SECOND }]);
   // A runtime that numbers its calls from zero again repeats the first call on its own id.
   await h.resume([{ name: "shell", args: build, executionId: FIRST }]);
-  // The killed attempts left the effect executing, so this attempt's outcome is unknown too, but
-  // it shows on a card of its own rather than under the id the link took over.
+  // It shows on a card of its own rather than under the id the link took over.
   const cards = projectedCommands(h.log);
   expect(cards.map((card) => [card.executionId, card.attemptId])).toEqual([
     [SECOND, "attempt-2"],
@@ -1326,8 +1330,8 @@ it("runs a call again under its own card once a link took its earlier card", asy
 it("hands a card on again when the call that took it over is itself killed before publishing one", async () => {
   const h = harness("production");
   const build = { command: "pnpm build" };
-  // Attempt 1 is killed while running, leaving its card open.
-  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.started"));
+  // Attempt 1 is killed before the command starts, leaving its card open.
+  await h.killAt([{ name: "shell", args: build, executionId: FIRST }], at("command.intent"));
   // Attempt 2 links to that open card, then is killed right there, before it publishes a card
   // of its own for the call that resumes it.
   await h.killAt(

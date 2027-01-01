@@ -614,6 +614,29 @@ describePostgres("goal desk inbox (PostgreSQL)", () => {
     await prisma.$transaction((tx) =>
       acceptDelegation(tx, { spaceId, userId }, f.parent.delegationId!, f.coordinator.id),
     );
+    // An interrupted send keeps the draft back. An interrupted command does not.
+    const interrupted = await prisma.externalEffect.create({
+      data: {
+        spaceId,
+        runId: f.workerRun.id,
+        kind: "fixture_send",
+        idempotencyKey: `interrupted-${randomUUID()}`,
+        status: "uncertain",
+        request: {},
+      },
+    });
+    expect(
+      await publishChiefDraftResult(prisma, {
+        spaceId,
+        userId,
+        chiefBotId: f.coordinator.id,
+        delegationId: f.parent.delegationId!,
+      }),
+    ).toBeUndefined();
+    await prisma.externalEffect.update({
+      where: { id: interrupted.id },
+      data: { kind: "shell" },
+    });
     expect(
       await publishChiefDraftResult(prisma, {
         spaceId,

@@ -377,6 +377,8 @@ request numbers are in brackets.
   during the build. Update the server and its updater by hand once to get this (#646).
 - With the built-in engine, an answer that is complete when the server restarts is delivered. Before, the bot asked
   the model for it again after the restart (#647).
+- When the server crashes while a bot runs a command, the command does not run a second time by itself.
+  The bot is told that the outcome is unknown and has to check first (#777).
 - Only the first person who registers becomes the owner of a server. When the owner deleted their account, the next
   person who registered used to become the owner. Now that happens only when nobody else has an account. The guide
   says how to change the owner (#648).

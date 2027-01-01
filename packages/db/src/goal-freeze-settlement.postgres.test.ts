@@ -665,6 +665,52 @@ describePostgres("Goal admission freeze and settlement (PostgreSQL)", () => {
     }
   });
 
+  it("accepts a goal after an interrupted command, but not after an interrupted send", async () => {
+    const goal = await createGoal();
+    const task = await prisma.task.create({
+      data: {
+        spaceId,
+        userId,
+        botId: coordinatorBotId,
+        threadId: goal.threadId,
+        prompt: "Interrupted fixture",
+        status: "completed",
+      },
+    });
+    const run = await prisma.run.create({
+      data: {
+        spaceId,
+        userId,
+        botId: coordinatorBotId,
+        threadId: goal.threadId,
+        taskId: task.id,
+        status: "completed",
+        trigger: "follow_up",
+        goalId: goal.id,
+        delegationRootTaskId: goal.rootTaskId,
+      },
+    });
+    const interrupted = (kind: string) =>
+      prisma.externalEffect.create({
+        data: {
+          spaceId,
+          runId: run.id,
+          kind,
+          idempotencyKey: `interrupted-${kind}-${goal.id}`,
+          status: "uncertain",
+          request: {},
+        },
+      });
+    await interrupted("shell");
+    const send = await interrupted("fixture_send");
+    const revision = await submit(goal.id);
+    await passConditions(goal.id, revision.id);
+    const accept = () => acceptGoal(prisma, actor, { goalId: goal.id, revisionId: revision.id });
+    await expect(accept()).rejects.toMatchObject({ reason: "effects-open" });
+    await prisma.externalEffect.delete({ where: { id: send.id } });
+    await expect(accept()).resolves.toMatchObject({ type: "accept" });
+  });
+
   it("requires terminal attempts and requests to finish collecting without inventing unknown counts", async () => {
     const goal = await createGoal();
     const task = await prisma.task.create({

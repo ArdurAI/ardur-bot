@@ -5125,6 +5125,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
             }
             const cwd = shellCwd(args.cwd ? String(args.cwd) : undefined, executionId);
+            if (applied && !claimedEffect) {
+              // From here on the command may have run. A later attempt must not run it again.
+              if (!(await claimIntendedEffect(deps.prisma, applied.effect.id)))
+                return settleUncertainEffect(deps.prisma, applied.effect.id, name);
+              claimedEffect = true;
+            }
             workspaceCheckpoint.markDirty();
             const result = await withComputerAdmission(deps.prisma, storedComputer.id, () =>
               commandRecording.execute(
@@ -5141,8 +5147,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 cwd,
                 computerRunsOnHost(computer) ? {} : agentEnvironment,
               ),
-            ).catch((error) => {
+            ).catch(async (error) => {
               if (error instanceof ComputerAdmissionError) return { error: error.message };
+              if (applied)
+                await settleUncertainEffect(deps.prisma, applied.effect.id, name).catch(() => {});
               throw error;
             });
             return finish(
