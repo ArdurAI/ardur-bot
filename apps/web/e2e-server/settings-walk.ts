@@ -10,6 +10,7 @@ const RIGHT: Record<string, string[]> = {
     "Import could not finish. Check this computer is connected, then re-scan.",
   ],
   compose: ["Beads is not installed on this computer"],
+  source: ["Beads is not installed on this computer"],
   production: ["Beads is not installed on this computer"],
 };
 

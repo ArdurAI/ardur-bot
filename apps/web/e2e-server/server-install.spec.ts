@@ -5,7 +5,12 @@ import { captureScreenshot } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 import { walkSettings } from "./settings-walk";
 
-const { INSTALL = "", MODEL_PORT = "0", REPLACE_CONTAINERS = "" } = process.env;
+const {
+  INSTALL = "",
+  MODEL_HOST = "host.docker.internal",
+  MODEL_PORT = "0",
+  REPLACE_CONTAINERS = "",
+} = process.env;
 
 /** The computers of the bots. They are not part of the Compose file. */
 function computers() {
@@ -21,7 +26,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
   const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
   try {
     await page.goto("/sign-up");
-    const address = `http://host.docker.internal:${model.port}/v1`;
+    const address = `http://${MODEL_HOST}:${model.port}/v1`;
     await firstStart(page, "owner@example.test", address);
     await captureScreenshot(page, testInfo, "server-first-bot");
 
@@ -34,6 +39,12 @@ test("a new server answers, runs a command in a container, and keeps it all", as
     const chat = new URL(page.url()).pathname;
     // Before the new containers below cut connections, which is no finding.
     const problems = await walkSettings(page, testInfo, INSTALL);
+
+    // The engine that runs the bots is in the list already. The search must not offer it again.
+    const search = page.waitForResponse((answer) => answer.url().endsWith("/rpc/fleet/discover"));
+    await page.getByTestId("settings-nav-computer").click();
+    const { json: found } = (await (await search).json()) as { json: { kind: string }[] };
+    expect(found.filter((engine) => engine.kind === "docker")).toEqual([]);
 
     // As in an update, every service gets a new container. What is not in a volume is gone.
     await page.goto("about:blank");
