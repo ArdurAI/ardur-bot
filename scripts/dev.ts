@@ -177,10 +177,10 @@ export async function runDev(options: DevOptions = {}): Promise<ChildProcess> {
         await initialisePrivately(postgres, path.join(rootDir, ".ardur"));
       }
       await postgres.start();
-      await writePersistedPort(path.join(dataDir, "port"), port);
     }
 
     try {
+      if (!serves) await writePersistedPort(path.join(dataDir, "port"), port);
       await ensureDatabase({ adminUrl, databaseUrl });
     } catch (error) {
       // The script ends here, and the database library does not stop Postgres on a plain exit.
