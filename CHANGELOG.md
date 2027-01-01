@@ -436,6 +436,8 @@ request numbers are in brackets.
 - Two first visits to Settings > Import at the same moment no longer end in an error (#718).
 - On a server whose desktop app is not connected, Settings > Boards says so and its other settings
   can be used, and the search for computers finds nothing instead of failing (#720).
+- `scripts/backup.sh` and `scripts/restore.sh` work from every account on the machine; before, they
+  needed the account with the number 1000 or root (#724).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
   search field (#721).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
