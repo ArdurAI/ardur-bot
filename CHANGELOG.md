@@ -476,6 +476,8 @@ request numbers are in brackets.
   the updater by hand once to get this (#740).
 - Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
   part of them (#736).
+- When a database change of an update fails, a server keeps nothing of it, and the version from before
+  starts again. Before, the first part stayed in the database and no version started (#745).
 - While a server with the **Update** button starts a new version for more than three minutes, the page
   says what happens and keeps asking. Before, it said that the server did not come back (#742).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers

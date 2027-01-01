@@ -195,6 +195,11 @@ test("the old version comes back when the new one cannot start", async ({ page }
     expectRunning(NEXT_COMMIT);
     const log = execSync(`${SERVER_COMPOSE} logs updater`).toString();
     expect(log).toContain("This version cannot start");
+    // The version that runs again does not know the first change. Nothing is left of the second.
+    const list = `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT tablename FROM pg_tables"`;
+    const tables = execSync(`${SERVER_COMPOSE} exec -T postgres sh -c '${list}'`).toString();
+    expect(tables.split("\n")).toContain("Cup");
+    expect(tables.split("\n")).not.toContain("Plate");
     await page.goto(`/app/${bot!.id}`);
     await expect(page.getByRole("main").getByText("tea after the update").last()).toBeVisible();
     await say(page, "tea after the failed update");

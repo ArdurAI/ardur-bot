@@ -71,7 +71,7 @@ services:
     command:
       - bash
       - -lc
-      - pnpm --filter @ardurbot/db exec prisma migrate deploy && cd apps/api && exec node --import tsx src/index.ts
+      - cd apps/api && node --import tsx ../../packages/db/src/migrate-server.ts && exec node --import tsx src/index.ts
     environment: &app-environment
       NODE_ENV: production
       DATABASE_URL: postgres://ardurbot:topology-only-password@postgres:5432/ardurbot

@@ -843,10 +843,10 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env -f infra/compose/do
 ```
 
 `up --wait` does not report success until the new API is healthy and the worker and web containers
-are running. The API's start command runs `prisma migrate deploy` before it serves, so migration
-failure keeps health red. A failed CLI recreate does not auto-roll back. If it failed before the
-database was changed, recover with the previous `ARDURBOT_IMAGE_TAG` (or rebuild `local`) and
-`up -d --wait --pull never`; otherwise go back as described [above](#upgrade).
+are running. The API applies database changes before it serves, so a change that fails keeps health
+red. Each change is applied completely or not at all. A failed CLI recreate does not auto-roll back.
+If it failed before the database was changed, recover with the previous `ARDURBOT_IMAGE_TAG` (or
+rebuild `local`) and `up -d --wait --pull never`; otherwise go back as described [above](#upgrade).
 
 The updater sidecar has its own image and tag so an update never recreates the process performing
 it. Move it deliberately by setting `ARDURBOT_UPDATER_IMAGE_TAG` to the full `sha-<commit>` tag, then
