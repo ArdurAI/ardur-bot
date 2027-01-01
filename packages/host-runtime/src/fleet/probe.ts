@@ -52,10 +52,20 @@ export function engineFailureReason(error: unknown): FleetReachabilityReason | n
   return null;
 }
 
+/** Podman reports no id. */
+function engineIdOf(info: string) {
+  try {
+    const { ID } = JSON.parse(info) as { ID?: unknown };
+    return typeof ID === "string" && ID ? ID : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function probeEngineEndpoint(
   target: Pick<FleetTarget, "kind" | "endpoint" | "context">,
   processes: FleetProcess,
-): Promise<NonNullable<FleetTarget["reachability"]>> {
+): Promise<Pick<FleetTarget, "reachability" | "engineId">> {
   const checkedAt = new Date().toISOString();
   const remote = target.endpoint?.startsWith("ssh://") || target.endpoint?.startsWith("tcp://");
   const name = target.kind === "podman" ? "podman" : "docker";
@@ -77,13 +87,16 @@ export async function probeEngineEndpoint(
       undefined,
       512 * 1024,
     );
-    if (result.code === 0) return { status: "running", checkedAt };
+    if (result.code === 0) {
+      const engineId = engineIdOf(result.stdout.toString());
+      return { reachability: { status: "running", checkedAt }, ...(engineId ? { engineId } : {}) };
+    }
     const reason =
       engineFailureReason(result.stderr.toString()) ??
       (remote ? "not-reachable" : "engine-not-running");
-    return { status: unreachableStatus(target, reason), reason, checkedAt };
+    return { reachability: { status: unreachableStatus(target, reason), reason, checkedAt } };
   } catch (error) {
     const reason = engineFailureReason(error) ?? (remote ? "not-reachable" : "engine-not-running");
-    return { status: unreachableStatus(target, reason), reason, checkedAt };
+    return { reachability: { status: unreachableStatus(target, reason), reason, checkedAt } };
   }
 }

@@ -116,6 +116,21 @@ export function parseTailscalePeers(
     });
 }
 
+/**
+ * Lists each engine of this computer once, and leaves out the ones that are already in use. Two
+ * addresses can lead to one engine, such as a socket and a link to it. Only local addresses count,
+ * because copies of a remote machine can share an id.
+ */
+export function withoutEngines(targets: FleetTarget[], inUse: string[]): FleetTarget[] {
+  const seen = new Set(inUse);
+  return targets.filter((target) => {
+    if (!target.engineId || /^(ssh|tcp):/.test(target.endpoint ?? "")) return true;
+    if (seen.has(target.engineId)) return false;
+    seen.add(target.engineId);
+    return true;
+  });
+}
+
 export interface FleetDiscoveryReport {
   targets: FleetTarget[];
   timedOut: boolean;
@@ -237,7 +252,7 @@ export async function discoverFleetReport(
       ) === index,
   );
   const engines = unique.filter((target) => target.kind === "docker" || target.kind === "podman");
-  const probed: Array<readonly [string, NonNullable<FleetTarget["reachability"]>]> = [];
+  const probed: Array<readonly [string, Awaited<ReturnType<typeof probeEngineEndpoint>>]> = [];
   for (let offset = 0; offset < engines.length; offset += 4)
     probed.push(
       ...(await Promise.all(
@@ -249,8 +264,9 @@ export async function discoverFleetReport(
       )),
     );
   const byId = new Map(probed);
-  const probedTargets = unique.map((target) =>
-    byId.has(target.id) ? { ...target, reachability: byId.get(target.id) } : target,
+  const probedTargets = withoutEngines(
+    unique.map((target) => ({ ...target, ...byId.get(target.id) })),
+    [],
   );
   return {
     targets: probedTargets,

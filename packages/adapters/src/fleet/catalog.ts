@@ -219,6 +219,15 @@ export class FleetCatalog {
       return error instanceof ComputerEngineUnavailableError;
     }
   }
+  /** The id of the engine behind the built-in Docker row, when there is one and it answers. */
+  async builtinEngineId(context: AdapterContext) {
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(3000)]);
+    try {
+      return (await this.docker.engineInfo({ ...context, signal })).id;
+    } catch {
+      return undefined;
+    }
+  }
   /** A row for connectionless computers of a kind this deployment runs beside its default. */
   private async kindTarget(
     kind: FleetTarget["kind"],

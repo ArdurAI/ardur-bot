@@ -167,6 +167,8 @@ export const FleetTargetSchema = /* @__PURE__ */ (() =>
     os: z.string().optional(),
     missingImages: MissingComputerImagesSchema.optional(),
     endpoint: z.string().optional(),
+    /** The id an engine gives itself. It is the same whichever address leads to the engine. */
+    engineId: z.string().optional(),
     context: z.string().optional(),
     ssh: SshSettingsSchema.optional(),
     bots: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
