@@ -160,6 +160,7 @@ async function main() {
         "packages/db/src/bot-presence.postgres.test.ts",
         "packages/db/src/newest-per-bot.postgres.test.ts",
         "packages/db/src/learning.postgres.test.ts",
+        "packages/db/src/lost-database.postgres.test.ts",
         "packages/adapters/src/learning-insights.postgres.test.ts",
         "packages/adapters/src/bot-comms.postgres.test.ts",
         "packages/adapters/src/delegation-lock-timeout.postgres.test.ts",

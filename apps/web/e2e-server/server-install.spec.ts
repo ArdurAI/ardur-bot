@@ -1,5 +1,5 @@
 import { execFileSync, execSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { composer, firstStart, runCommand } from "../e2e/first-start";
 import { captureScreenshot } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
@@ -10,6 +10,7 @@ const {
   MODEL_HOST = "host.docker.internal",
   MODEL_PORT = "0",
   REPLACE_CONTAINERS = "",
+  SERVER_COMPOSE = "",
 } = process.env;
 
 /** The computers of the bots. They are not part of the Compose file. */
@@ -17,6 +18,21 @@ function computers() {
   const filter = "label=ardurbot.managed=true";
   const args = ["ps", "--filter", filter, "--format", "{{.ID}}"];
   return execFileSync("docker", args, { encoding: "utf8" }).split("\n").filter(Boolean);
+}
+
+/** Long enough that a running turn asks the database in vain. */
+const AWAY_MS = 15_000;
+
+/** Sends a command and stops the database for a while as soon as the command runs. */
+async function runWithoutDatabase(page: Page, command: string, answer: string) {
+  await composer(page).fill(`run: ${command}`);
+  await composer(page).press("Enter");
+  await page.waitForTimeout(6_000);
+  execSync(`${SERVER_COMPOSE} stop postgres`, { stdio: "inherit" });
+  await page.waitForTimeout(AWAY_MS);
+  execSync(`${SERVER_COMPOSE} start postgres`, { stdio: "inherit" });
+  const said = page.getByRole("main").getByText(answer).last();
+  await expect(said).toBeVisible({ timeout: 120_000 });
 }
 
 test("a new server answers, runs a command in a container, and keeps it all", async ({
@@ -57,6 +73,15 @@ test("a new server answers, runs a command in a container, and keeps it all", as
     await runCommand(page, "sed s/^/teapot-/ ~/tea.txt", "teapot-kettle-42", 240_000);
     expect(computers()).toEqual(before);
     await captureScreenshot(page, testInfo, "server-new-containers");
+
+    // The development server has no Compose file of its own.
+    if (SERVER_COMPOSE) {
+      await runWithoutDatabase(page, "sleep 40 && printf 'cup-%s' 1", "cup-1");
+      // Nobody could record how this one ended. The bot hears that and goes on.
+      await runWithoutDatabase(page, "sleep 12 && printf 'cup-%s' 2", "its outcome is unknown");
+      await runCommand(page, "printf 'cup-%s' 3", "cup-3");
+      await captureScreenshot(page, testInfo, "server-database-was-away");
+    }
     expect(problems).toEqual([]);
   } finally {
     model.close();

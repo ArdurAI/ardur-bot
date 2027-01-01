@@ -5,6 +5,7 @@ import {
   createFilingLockPool,
   createPool,
   isDatabaseUnreachable,
+  isLostDatabaseQuery,
   isTooManyDatabaseConnections,
   parsePositiveInteger,
   retryOnTooManyConnections,
@@ -170,6 +171,25 @@ describe("isDatabaseUnreachable", () => {
     expect(isDatabaseUnreachable(coded("23505"))).toBe(false);
     expect(isDatabaseUnreachable(coded("53300"))).toBe(false);
     expect(isDatabaseUnreachable(undefined)).toBe(false);
+  });
+});
+
+describe("isLostDatabaseQuery", () => {
+  it("recognises a real query to a port where nothing listens", async () => {
+    const { prisma, pool } = createDb("postgres://ardurbot:ardurbot@127.0.0.1:9/ardurbot");
+    pools.push(pool);
+    const plain = await prisma.run.findFirst().catch((error: unknown) => error);
+    const inside = await prisma
+      .$transaction((tx) => tx.run.findFirst())
+      .catch((error: unknown) => error);
+    expect([plain, inside].map(isLostDatabaseQuery)).toEqual([true, true]);
+    await prisma.$disconnect();
+  });
+
+  it("does not mistake a model or a computer that refuses a connection for the database", () => {
+    const refused = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+    expect(isLostDatabaseQuery(new Error("fetch failed", { cause: refused }))).toBe(false);
+    expect(isDatabaseUnreachable(refused)).toBe(true);
   });
 });
 

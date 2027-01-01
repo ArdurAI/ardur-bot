@@ -58,6 +58,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   ollamaThink,
   RoutingRuleSchema,
+  RUN_STALLED_MESSAGE,
   RuntimeKindSchema,
   RuntimePinError,
   resolveCompletionMaxTokens,
@@ -169,6 +170,7 @@ import {
   goalExhaustionReason,
   InvalidSpaceNameError,
   isGoalRunEffectFrozen,
+  isLostDatabaseQuery,
   isSteeringContinuationClientNonce,
   isTooManyDatabaseConnections,
   listDelegations,
@@ -352,6 +354,7 @@ import {
 } from "./context/metrics.js";
 import { fitContextRecall, recallLocalDocuments } from "./context/recall.js";
 import { formatCurrentTimeInstruction } from "./current-time.js";
+import { waitForDatabase } from "./database-wait.js";
 import type { DelegationResolver } from "./delegation.js";
 import { completeHelper } from "./delegation.js";
 import { checkDelegationExecution } from "./delegation-execution.js";
@@ -1160,6 +1163,12 @@ export function buildApprovalContinuation(
   ].join("\n");
 }
 
+/** How long a run belongs to its worker without a renewal. */
+const RUN_HOLD_MS = 5 * 60_000;
+/** Marks an attempt that ended because the database was away. */
+const LOST_DATABASE = "Lost the database";
+/** As many turns of one run may end that way in this time. The next one ends with its error. */
+const LOST_DATABASE_LIMIT = { attempts: 5, withinMs: 30 * 60_000 };
 const SHUTDOWN_SCREEN_RELEASE_MS = 1_000;
 /** Shorter than the 5 seconds the worker gives its jobs to return after the drain deadline. */
 const SHUTDOWN_CLEANUP_MS = 3_000;
@@ -2001,7 +2010,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               status: "leased",
               leaseOwner: workerId,
               leaseFence: fence,
-              leaseExpiresAt: new Date(Date.now() + 5 * 60_000),
+              leaseExpiresAt: new Date(Date.now() + RUN_HOLD_MS),
               error: null,
               checkpoint: null,
               providerRetryAt: null,
@@ -2117,7 +2126,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 leaseOwner: workerId,
                 leaseFence: fence,
               },
-              data: { leaseExpiresAt: new Date(Date.now() + 5 * 60_000) },
+              data: { leaseExpiresAt: new Date(Date.now() + RUN_HOLD_MS) },
             });
             if (active.count !== 1) return null;
             return tx.attempt.create({ data: { runId, fence, status: "running" } });
@@ -2225,6 +2234,33 @@ export function createRunExecutor(deps: ExecutorDeps) {
       let suspendedForRestart = false;
       let leaseValid = true;
       let endedElsewhere = false;
+      // The database went away under this turn. The turn ends here and continues from its last
+      // saved state once the database is back.
+      let lostDatabase = false;
+      /** True when it happened so often that the turn has to end with an error. */
+      const loseDatabase = async (error: unknown) => {
+        // A provider can write anything into its own error.
+        if (lostDatabase || error instanceof ProviderError || !isLostDatabaseQuery(error))
+          return false;
+        // A query that ends the database each time must not repeat the turn without an end. The
+        // earlier losses can only be counted, and an error only be shown, once it answers again.
+        await waitForDatabase(deps.prisma, {
+          timeoutMs: RUN_HOLD_MS,
+          signal: deps.shutdownSignal,
+        });
+        const before = await deps.prisma.attempt
+          .count({
+            where: {
+              runId,
+              error: LOST_DATABASE,
+              startedAt: { gt: new Date(Date.now() - LOST_DATABASE_LIMIT.withinMs) },
+            },
+          })
+          .catch(() => 0);
+        const tooOften = before >= LOST_DATABASE_LIMIT.attempts;
+        if (!tooOften) lostDatabase = true;
+        return tooOften;
+      };
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
       let provisioningComputer = false;
@@ -2271,8 +2307,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               leaseValid = false;
               runAbortController?.abort(new DispatchStopRequested());
             }
-          } catch {
-            // A failed stop check aborts the run but keeps the lease valid, as before.
+          } catch (error) {
+            // Nobody can record a stop meanwhile, and the next tick asks again. The renewal
+            // ends the turn when the database stays away.
+            if (isLostDatabaseQuery(error)) return;
+            // Any other failed stop check aborts the run but keeps the lease valid.
             runAbortController?.abort();
           }
         },
@@ -2286,7 +2325,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             runAbortController?.abort();
           }
         },
-        onFailure: () => {
+        onFailure: ({ databaseLost }) => {
+          if (databaseLost) lostDatabase = true;
           leaseValid = false;
           runAbortController?.abort();
         },
@@ -8138,7 +8178,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
 
           tracePoint(runId, "runtime.finished", { attempt: fence });
-          if (approvalPausePending || !leaseValid || suspendedForRestart) return;
+          if (approvalPausePending || !leaseValid || suspendedForRestart || lostDatabase) return;
           if (deps.shutdownSignal?.aborted && (await suspendAtBoundary())) return;
           approvedEffectReplays.assertDrained();
           pendingProgress += progressRedactor.finish();
@@ -8331,7 +8371,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               throw error;
           });
         } catch (error) {
-          if (suspendedForRestart || deps.shutdownSignal?.aborted) return;
+          const lostTooOften = await loseDatabase(error);
+          if (suspendedForRestart || lostDatabase || deps.shutdownSignal?.aborted) return;
           const stopping = await runStep("failure-state", () =>
             deps.prisma.run.findUnique({
               where: { id: runId },
@@ -8369,10 +8410,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await runStep("workspace", () => workspaceCheckpoint.flush()).catch(() => undefined);
           }
           await flushProgressSaves();
-          const message = redactSecrets(
-            error instanceof Error ? error.message : String(error),
-            runSecrets,
-          );
+          const message = lostTooOften
+            ? RUN_STALLED_MESSAGE
+            : redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
           const providerErrorKind = classifyProviderError(error);
           if (error instanceof ProviderError) {
             // A rate limit is the provider saying "not now": a run it refused before it
@@ -8519,7 +8559,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
         }
       } catch (setupError) {
-        if (deps.shutdownSignal?.aborted) return;
+        await loseDatabase(setupError);
+        if (lostDatabase || deps.shutdownSignal?.aborted) return;
         await flushProgressSaves();
         if (preparationSignal?.aborted) {
           await requeueComputerRun(deps, runId, workerId, fence, resumeCheckpoint, heldForTakeover);
@@ -8703,6 +8744,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Start lease cleanup even after the drain expired; bound the wait, not its start.
         const cleanup = (async () => {
           await controlWatcher;
+          // Every step below needs the database. Longer than the run's own hold makes no sense:
+          // then any worker may continue it.
+          if (lostDatabase)
+            await waitForDatabase(deps.prisma, {
+              timeoutMs: RUN_HOLD_MS,
+              signal: deps.shutdownSignal,
+            });
           // The async runtime iterator has returned (including its finally blocks),
           // and every awaited usage callback finished. A terminal status alone is not
           // this proof: acceptance checks this separate, per-attempt collection cut.
@@ -8757,10 +8805,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           // A turn that outlived the shutdown wait was interrupted, not saved at a boundary. Its
           // work has ended here, so another worker may continue it now instead of when the hold
-          // runs out. The claim guards the write: a finished, waiting or taken-over run keeps its
-          // state, and a run the user stopped keeps its owner until the stop is confirmed.
-          if (deps.shutdownSignal?.aborted && !suspendedForRestart)
-            await deps.prisma.run
+          // runs out. The same holds for a turn that lost the database. The claim guards the
+          // write: a finished, waiting or taken-over run keeps its state, and a run the user
+          // stopped keeps its owner until the stop is confirmed.
+          if ((deps.shutdownSignal?.aborted || lostDatabase) && !suspendedForRestart) {
+            const freed = await deps.prisma.run
               .updateMany({
                 where: {
                   id: runId,
@@ -8777,6 +8826,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   error: error instanceof Error ? error.message : String(error),
                 }),
               );
+            // The reconciler would find the run too, but only at its next round. Only a run
+            // that was freed here may be queued: one that waits for a person stays as it is.
+            if (freed?.count && !deps.shutdownSignal?.aborted)
+              await deps.jobs
+                .enqueue({
+                  ...runContinueJob(runId),
+                  availableAt: new Date(Date.now() + computerRetryDelay(fence)),
+                })
+                .catch((error) => getLogger().error("run continuation enqueue", error));
+          }
           if (
             stopConfirmed &&
             (await confirmDispatchStop(deps.prisma, runId, undefined, deps.jobs))
@@ -8804,7 +8863,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           await deps.prisma.attempt
             .updateMany({
               where: { id: attempt.id, status: "running" },
-              data: { status: "interrupted", finishedAt: new Date() },
+              data: {
+                status: "interrupted",
+                finishedAt: new Date(),
+                ...(lostDatabase ? { error: LOST_DATABASE } : {}),
+              },
             })
             .catch(() => undefined);
         })();
@@ -8968,7 +9031,7 @@ async function renewRunLease(
 ): Promise<boolean> {
   const renewed = await deps.prisma.run.updateMany({
     where: { id: runId, status: "running", leaseOwner: workerId, leaseFence: fence },
-    data: { leaseExpiresAt: new Date(Date.now() + 5 * 60_000) },
+    data: { leaseExpiresAt: new Date(Date.now() + RUN_HOLD_MS) },
   });
   return renewed.count === 1;
 }

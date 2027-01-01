@@ -21,7 +21,7 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import type { CommandBlock as FixtureCommandBlock, MessageBlock } from "@ardurbot/contracts";
-import { RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
+import { RUN_STALLED_MESSAGE, RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
 import {
   legacyScopedToolEffectIdempotencyKey,
@@ -2547,6 +2547,92 @@ describe("bounded run finalization without a database", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  const away = Object.assign(new Error("Can't reach database server"), { code: "P1001" });
+  it.each([
+    ["in a query", away],
+    ["while something else fails", new Error("socket closed")],
+  ])("gives back a turn that lost the database %s", async (_when, failure) => {
+    vi.useFakeTimers();
+    const f = fixture("lost-database");
+    const findRun = f.prisma.run.findUnique.getMockImplementation()!;
+    const answer = f.prisma.$queryRaw.getMockImplementation()!;
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      f.prisma.run.findUnique.mockRejectedValue(away);
+      f.prisma.$queryRaw.mockRejectedValue(away);
+      throw failure;
+    });
+    const freed = expect.objectContaining({
+      data: { leaseOwner: null, leaseExpiresAt: new Date(0) },
+    });
+    const running = f.executor.continueRun(f.runRecord.id, "worker");
+    try {
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(f.prisma.run.updateMany).not.toHaveBeenCalledWith(freed);
+
+      f.prisma.run.findUnique.mockImplementation(findRun);
+      f.prisma.$queryRaw.mockImplementation(answer);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await running;
+
+      expect(f.prisma.run.updateMany).toHaveBeenCalledWith(freed);
+      expect(f.jobs.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "run.continue", payload: { runId: f.runRecord.id } }),
+      );
+      expect(f.runRecord.status).toBe("running");
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [4, "interrupted"],
+    [5, "failed"],
+  ])("after %i losses of the database in a row, the next turn is %s", async (before, ending) => {
+    const f = fixture(`lost-database-${before}`);
+    // The losses cannot be counted before the database answers again.
+    let back = true;
+    f.prisma.attempt.count.mockImplementation(async () => {
+      if (!back) throw away;
+      return before;
+    });
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      back = false;
+      f.prisma.$queryRaw.mockImplementationOnce(async () => {
+        back = true;
+        throw away;
+      });
+      throw away;
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker");
+    const failed = expect.objectContaining({
+      outcome: "failed",
+      error: RUN_STALLED_MESSAGE,
+    });
+    const marked = expect.objectContaining({
+      data: expect.objectContaining({ status: "interrupted", error: "Lost the database" }),
+    });
+    if (ending === "failed") {
+      expect(f.finalizeRun).toHaveBeenCalledWith(failed);
+      expect(f.prisma.attempt.updateMany).not.toHaveBeenCalledWith(marked);
+    } else {
+      expect(f.finalizeRun).not.toHaveBeenCalled();
+      expect(f.prisma.attempt.updateMany).toHaveBeenCalledWith(marked);
+    }
+  });
+
+  it("does not take a provider's own words for a lost database", async () => {
+    const f = fixture("provider-database");
+    f.runtimeRun.mockImplementation(async function* () {
+      yield { type: "text", text: "Partial reply" };
+      throw new ProviderError("Can't reach database server", "other");
+    });
+    await f.executor.continueRun(f.runRecord.id, "worker");
+    expect(f.finalizeRun).toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
   });
 
   it("fails a stale runtime with a plain Retry sentence instead of renewing it forever", async () => {
