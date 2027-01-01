@@ -225,7 +225,11 @@ export default function PluginsPage({
             ? [
                 {
                   label: t`From folder`,
-                  action: () => void action(() => native.addMarketplace(selectedSpaceId())),
+                  action: () =>
+                    void action(async () => {
+                      const added = await native.addMarketplace(selectedSpaceId());
+                      if (added) setTab("catalog");
+                    }),
                 },
               ]
             : []),

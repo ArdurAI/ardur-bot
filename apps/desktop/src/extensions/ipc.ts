@@ -248,8 +248,9 @@ export function installCustomizationIpc(options: {
     register(name, async (event, [spaceId]) => {
       const { window, request } = connection(event, spaceId);
       const selected = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
-      if (!selected.canceled && selected.filePaths[0])
-        await request(procedure, { files: upload(await readBundleFolder(selected.filePaths[0])) });
+      if (selected.canceled || !selected.filePaths[0]) return false;
+      await request(procedure, { files: upload(await readBundleFolder(selected.filePaths[0])) });
+      return true;
     });
   register("installPlugin", async (event, [spaceId, id]) =>
     (await scoped(event, spaceId)).plugins.install(identifier(id)),

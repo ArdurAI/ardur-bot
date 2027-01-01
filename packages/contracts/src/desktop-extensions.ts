@@ -51,7 +51,8 @@ export interface DesktopCustomization {
   startOver(spaceId: string | null): Promise<void>;
   selectPaths(kind: "file" | "directory", multiple: boolean): Promise<string[] | null>;
   importSkills(spaceId: string | null): Promise<void>;
-  addMarketplace(spaceId: string | null): Promise<void>;
+  /** False when no folder was chosen. */
+  addMarketplace(spaceId: string | null): Promise<boolean>;
   installPlugin(spaceId: string | null, previewId: string): Promise<void>;
   recoverPlugins(spaceId: string | null): Promise<void>;
   uninstallPlugin(spaceId: string | null, id: string): Promise<void>;

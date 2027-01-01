@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { BrowserWindow } from "electron";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -99,4 +102,21 @@ it("starts over although the store is already in use", async () => {
   fake.failure = locked;
   await f.call("startOver", "space");
   expect(fake.failure).toBe("");
+});
+
+it("says whether a folder was chosen for a marketplace", async () => {
+  const f = fixture();
+  fake.open.mockResolvedValue({ canceled: true, filePaths: [] });
+  await expect(f.call("addMarketplace", "space")).resolves.toBe(false);
+  expect(f.fetch).not.toHaveBeenCalled();
+
+  const folder = await mkdtemp(path.join(tmpdir(), "marketplace-fixture-"));
+  try {
+    await writeFile(path.join(folder, "marketplace.json"), "{}");
+    fake.open.mockResolvedValue({ canceled: false, filePaths: [folder] });
+    await expect(f.call("addMarketplace", "space")).resolves.toBe(true);
+    expect(f.fetch.mock.calls[0]![0]).toBe(`${target}/rpc/plugins/addMarketplace`);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
