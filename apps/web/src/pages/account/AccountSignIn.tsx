@@ -30,6 +30,7 @@ export function AccountSignIn({
 
   async function changePassword() {
     if (pending) return;
+    setSaved(false);
     if (newPassword.length < 8 || newPassword.length > 128) {
       setError(t`The password needs 8 to 128 characters.`);
       return;
@@ -39,7 +40,6 @@ export function AccountSignIn({
       return;
     }
     setPending(true);
-    setSaved(false);
     setError(null);
     try {
       const result = await authClient.changePassword({
