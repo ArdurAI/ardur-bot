@@ -1694,6 +1694,28 @@ export function ShellPage({
     };
   }, []);
 
+  // The first answer also says who this person is. Without it the owner's settings stay hidden,
+  // so ask for that part again until it is known.
+  useEffect(() => {
+    if (bootstrapMe !== null) return;
+    let cancelled = false;
+    const readMe = () => {
+      if (document.visibilityState !== "visible") return;
+      void rpc.me().then(
+        (me) => {
+          if (!cancelled) setBootstrapMe((current) => current ?? me);
+        },
+        () => undefined,
+      );
+    };
+    readMe();
+    const retry = window.setInterval(readMe, 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(retry);
+    };
+  }, [bootstrapMe]);
+
   useEffect(() => {
     let cancelled = false;
     void rpc.agentSkills

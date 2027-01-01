@@ -3,11 +3,46 @@ import { expect, test } from "@playwright/test";
 import {
   asServerOwner,
   captureScreenshot,
+  claimDeploymentOwner,
   completeOnboarding,
   openUserSettings,
   rpc,
   signup,
 } from "./helpers";
+
+test("the owner's settings appear although the first answer was lost", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  await signup(page, `lost-answer-${Date.now()}@example.test`, "password12", "Lost answer");
+  await completeOnboarding(page);
+  const release = await claimDeploymentOwner(page);
+  try {
+    // The network drops both the first answer and the first try to make up for it.
+    const lost = { bootstrap: 0, me: 0 };
+    await page.route("**/rpc/bootstrap", async (route) => {
+      lost.bootstrap += 1;
+      await route.abort("networkchanged");
+    });
+    await page.route(
+      "**/rpc/me",
+      async (route) => {
+        lost.me += 1;
+        await route.abort("networkchanged");
+      },
+      { times: 1 },
+    );
+    await page.reload();
+    const settings = await openUserSettings(page);
+    expect(lost.bootstrap).toBeGreaterThan(0);
+    await expect(settings.getByTestId("settings-nav-computer")).toBeVisible({ timeout: 30_000 });
+    expect(lost.me).toBe(1);
+    await expect(settings.getByTestId("settings-nav-import")).toBeVisible();
+    await captureScreenshot(page, testInfo, "owner-settings-after-a-lost-answer");
+  } finally {
+    await release();
+  }
+});
 
 test("settings shell is two-pane and deep-links Models Memory Voice Usage", async ({
   page,
