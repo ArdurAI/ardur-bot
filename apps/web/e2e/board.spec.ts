@@ -103,7 +103,9 @@ test("Board says which Beads it needs", async ({ page }, testInfo) => {
     message: "Beads version 1.5.1 is not supported yet",
   };
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText(/^The Board needs Beads 1\.2\.2\. Replace your version/)).toBeVisible();
+  await expect(
+    page.getByText(/^The Board needs Beads 1\.2\.2\. Replace your version/),
+  ).toBeVisible();
   await expect(command).toHaveCount(0);
   await captureScreenshot(page, testInfo, "board-with-newer-beads");
 });
