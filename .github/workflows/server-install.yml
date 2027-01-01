@@ -11,7 +11,8 @@ name: Server install
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # "source" is only stopped and started again.
-# "production" then updates itself with the button in its settings, to a version of somebody's own.
+# "production" then updates itself with the button in its settings, to a version of somebody's own,
+# and then to one that cannot start, after which the old version has to be back.
 # "update" ends after the update. At the end "compose" is opened by a name of the home network over plain http.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded.
@@ -286,6 +287,22 @@ jobs:
           export NEXT_COMMIT
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/updated public-server --grep "with the button"
+      - name: Update the public server to a version that cannot start
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          export MAIL_FILES="$RUNNER_TEMP" GIT_FOLDER="$RUNNER_TEMP/git"
+          cd "$RUNNER_TEMP/next"
+          NEXT_COMMIT="$(git rev-parse HEAD)"
+          export NEXT_COMMIT
+          echo 'throw new Error("This version cannot start");' >> apps/api/src/app-env.ts
+          git -c user.name="Test person" -c user.email=person@example.test \
+            commit -qam "A version that cannot start"
+          git push -q origin main
+          git -C "$GIT_FOLDER/person/ardur-bot.git" update-server-info
+          cd "$GITHUB_WORKSPACE"
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/not-updated public-server --grep "cannot start"
       - name: Use the last release, update it and use it again
         if: matrix.install == 'update'
         run: |

@@ -39,6 +39,14 @@ async function say(page: Page, text: string) {
   await expect(answers).toHaveCount(before + 1, { timeout: 90_000 });
 }
 
+/** Asked inside the containers, because the page reads its version from the checkout. */
+function expectRunning(commit: string) {
+  for (const service of ["api", "worker", "web"]) {
+    const running = execSync(`${SERVER_COMPOSE} exec -T ${service} printenv GIT_SHA`);
+    expect(running.toString().trim(), service).toBe(commit);
+  }
+}
+
 test("a new public server lets only invited people in, answers, and keeps the chat", async ({
   page,
 }, testInfo) => {
@@ -147,11 +155,7 @@ test("the owner updates the public server with the button", async ({ page, conte
 
     await page.goto(`/app/${bot!.id}`);
     expect((await nextVersion()).trim()).toBe("The next version");
-    // Asked inside the containers, because the page reads its version from the checkout.
-    for (const service of ["api", "worker", "web"]) {
-      const commit = execSync(`${SERVER_COMPOSE} exec -T ${service} printenv GIT_SHA`);
-      expect(commit.toString().trim(), service).toBe(NEXT_COMMIT);
-    }
+    expectRunning(NEXT_COMMIT);
     await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
     await say(page, "tea after the update");
     await openUserSettings(page, "updates");
@@ -160,5 +164,42 @@ test("the owner updates the public server with the button", async ({ page, conte
   } finally {
     model.close();
     git?.close();
+  }
+});
+
+test("the old version comes back when the new one cannot start", async ({ page }, testInfo) => {
+  test.setTimeout(720_000);
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  const git = await startStandInGit(
+    GIT_FOLDER,
+    readFileSync(`${MAIL_FILES}/mail.key`),
+    readFileSync(`${MAIL_FILES}/mail.pem`),
+    Number(GIT_PORT),
+  );
+  const failure =
+    "The update did not work. The server still runs the version it had. The updater's log says why.";
+  try {
+    await page.goto("/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    await page.goto("/app/bots");
+    const settings = await openUserSettings(page, "updates");
+    await settings.getByRole("button", { name: "Check for updates" }).click();
+    await settings.getByRole("button", { name: "Update", exact: true }).click({ timeout: 60_000 });
+    await expect(settings.getByText(/^Updating — your bots will continue/)).toBeVisible();
+    await expect(settings.getByRole("alert")).toBeVisible({ timeout: 600_000 });
+    await captureScreenshot(page, testInfo, "server-update-failed");
+    await expect(settings.getByRole("alert")).toHaveText(failure);
+
+    expectRunning(NEXT_COMMIT);
+    const log = execSync(`${SERVER_COMPOSE} logs updater`).toString();
+    expect(log).toContain("This version cannot start");
+    await page.goto(`/app/${bot!.id}`);
+    await expect(page.getByRole("main").getByText("tea after the update").last()).toBeVisible();
+    await say(page, "tea after the failed update");
+  } finally {
+    model.close();
+    git.close();
   }
 });
