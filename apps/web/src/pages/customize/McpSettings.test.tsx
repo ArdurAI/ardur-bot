@@ -196,13 +196,32 @@ it("reviews the servers a configuration adds, one after the other", async () => 
   window.ardurbotDesktop = { customization: {} } as NonNullable<Window["ardurbotDesktop"]>;
   await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
   await press("Edit config");
-  api.list.mockResolvedValue(["old", "one", "two"].map((id) => server({ id })));
+  api.list.mockResolvedValue([
+    ...["old", "one", "two"].map((id) => server({ id })),
+    server({ id: "off", enabled: false }),
+    server({ id: "extension", managedBy: "extension" }),
+  ]);
   await press("Configuration review");
   expect(reviewed()).toBe("one");
   await press("Close review");
   expect(reviewed()).toBe("two");
   await press("Close review");
   expect(reviewed()).toBeUndefined();
+});
+
+it("reviews nothing after a configuration when the list was never loaded", async () => {
+  api.list.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  window.ardurbotDesktop = { customization: {} } as NonNullable<Window["ardurbotDesktop"]>;
+  await act(async () => root.render(<McpServersOverlay embedded onClose={() => undefined} />));
+  const press = (label: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")].find((button) => button.textContent === label)!.click(),
+    );
+  await press("Edit config");
+  api.list.mockResolvedValue([server({ id: "old" })]);
+  await press("Configuration review");
+  expect(host.textContent).toContain("Local fixture");
+  expect(host.querySelector("[data-review]")).toBeNull();
 });
 
 it("lets the owner unmark a plain MCP entry without revealing its value", async () => {

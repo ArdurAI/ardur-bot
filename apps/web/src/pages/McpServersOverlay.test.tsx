@@ -439,6 +439,19 @@ it("stays busy with Cancel while sign-in waits, and stops waiting when the page 
   expect(signal?.aborted).toBe(true);
 });
 
+it("closes the form once the server is saved, even when the list cannot be read", async () => {
+  const container = await mount();
+  await click("Add MCP server");
+  await fill("mcp-name", "Reports");
+  await fill("mcp-endpoint", "https://tools.example.test/mcp");
+  fake.create.mockResolvedValue(unchecked);
+  fake.tools.mockResolvedValue({ tools: [] });
+  fake.list.mockRejectedValue({});
+  await click("Add server");
+  expect(container.querySelector("#mcp-name")).toBeNull();
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("Could not load MCP servers");
+});
+
 it.each([
   ["needs_sign_in", ""],
   ["oauth_unavailable", "This server did not offer browser sign-in. Enter a token instead."],

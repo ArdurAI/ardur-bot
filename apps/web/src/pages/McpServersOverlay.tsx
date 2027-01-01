@@ -205,6 +205,7 @@ export function McpServersOverlay({
       return;
     }
     setSaving(true);
+    let stored = false;
     try {
       const slug = deriveMcpSlug(name);
       const headers = headerValue.trim()
@@ -235,8 +236,8 @@ export function McpServersOverlay({
         () => true,
         () => false,
       );
-      const listed = await refresh();
-      const added = listed.find((item) => item.id === created.id);
+      // The server is saved: a list that cannot be read must not ask for it a second time.
+      stored = true;
       setName("");
       setEndpoint("");
       setSecret("");
@@ -244,6 +245,8 @@ export function McpServersOverlay({
       setCommand("");
       setArgs("");
       setAdding(false);
+      const listed = await refresh();
+      const added = listed.find((item) => item.id === created.id);
       if (checked) {
         if (added) setReviewing([added]);
         return;
@@ -253,7 +256,9 @@ export function McpServersOverlay({
       if (givenCredential || mcpSignIn(added?.lastError)?.credential !== false)
         setError(mcpFailureSentence(added?.lastError) ?? t`Could not load this account’s tools.`);
     } catch (err) {
-      setError(errorMessage(err, t`Could not add MCP server`));
+      setError(
+        errorMessage(err, stored ? t`Could not load MCP servers` : t`Could not add MCP server`),
+      );
     } finally {
       setSaving(false);
     }
@@ -376,8 +381,17 @@ export function McpServersOverlay({
               const known = new Set(servers.map((server) => server.id));
               void refresh()
                 .then((listed) =>
+                  // Without a loaded list, nobody can tell which servers are new.
                   setReviewing(
-                    listed.filter((server) => !server.catalogId && !known.has(server.id)),
+                    loaded
+                      ? listed.filter(
+                          (server) =>
+                            server.enabled &&
+                            !server.catalogId &&
+                            !server.managedBy &&
+                            !known.has(server.id),
+                        )
+                      : [],
                   ),
                 )
                 .catch(() => undefined);
