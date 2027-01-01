@@ -166,17 +166,22 @@ export class ExtensionStore {
       id: entry.id,
       name: entry.manifest.display_name ?? entry.manifest.name,
       description: entry.manifest.description,
-      secretValues: Object.entries(entry.manifest.user_config)
-        .filter(([, field]) => field.sensitive)
-        .flatMap(([key]) => {
-          const value = entry.config[key];
-          const values = value === undefined ? [] : Array.isArray(value) ? value : [String(value)];
-          // The launch fills in a default such as "${HOME}/vault", so that value is private too.
-          return values.flatMap((text) => [
-            text,
-            text.replace(/\$\{([^}]+)\}/g, (match, name) => this.variables[name] ?? match),
-          ]);
-        }),
+      secretValues: [
+        ...new Set(
+          Object.entries(entry.manifest.user_config)
+            .filter(([, field]) => field.sensitive)
+            .flatMap(([key]) => {
+              const value = entry.config[key];
+              const values =
+                value === undefined ? [] : Array.isArray(value) ? value : [String(value)];
+              // The launch fills in a default such as "${HOME}/vault", so that value is private too.
+              return values.flatMap((text) => [
+                text,
+                text.replace(/\$\{([^}]+)\}/g, (match, name) => this.variables[name] ?? match),
+              ]);
+            }),
+        ),
+      ],
       launch: resolveMcpbLaunch(entry.manifest, {
         directory: path.join(this.directory, entry.id),
         platform: this.platform,
