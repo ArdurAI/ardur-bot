@@ -118,7 +118,7 @@ export function savedHomeIsNewer(homeRevision: string | undefined): boolean {
  */
 export async function noteSavedHomeEdit(
   deps: { home: AgentHomeStore; prisma: PrismaClient },
-  computer: Parameters<typeof toComputerRef>[0] & { state: string },
+  computer: Parameters<typeof toComputerRef>[0] & { id: string; state: string },
 ): Promise<boolean> {
   if (!computer.providerRef || worksInSavedHome(deps.home, toComputerRef(computer))) return true;
   const noted = await deps.prisma.computer.updateMany({
