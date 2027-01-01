@@ -65,6 +65,7 @@ export default function NewGroup() {
         <TextInput
           value={name}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Name this group")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -98,6 +99,7 @@ export default function NewGroup() {
         ) : null}
         {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void create()}
           disabled={
             !name.trim() ||

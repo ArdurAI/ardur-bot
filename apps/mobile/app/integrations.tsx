@@ -506,6 +506,13 @@ export default function Integrations() {
     );
   }
 
+  const credentialLabel =
+    sourceKind === "treg"
+      ? t("Treg token")
+      : sourceKind === "executor"
+        ? t("Executor token")
+        : t("Bearer token");
+
   function renderDetail(item: ConnectionCatalogItem) {
     const accounts = accountsFor(item);
     const key = itemKey(item);
@@ -764,6 +771,7 @@ export default function Integrations() {
                         <TextInput
                           value={name}
                           onChangeText={setName}
+                          accessibilityLabel={t("Display name")}
                           placeholder={t("Display name")}
                           placeholderTextColor={native.tertiaryLabel}
                           style={styles.input}
@@ -774,6 +782,7 @@ export default function Integrations() {
                             onChangeText={setUrl}
                             autoCapitalize="none"
                             autoCorrect={false}
+                            accessibilityLabel={t("Server URL")}
                             placeholder={
                               sourceKind === "mcp"
                                 ? t("https://example.com/mcp")
@@ -805,13 +814,8 @@ export default function Integrations() {
                             secureTextEntry
                             autoCapitalize="none"
                             autoCorrect={false}
-                            placeholder={
-                              sourceKind === "treg"
-                                ? t("Treg token")
-                                : sourceKind === "executor"
-                                  ? t("Executor token")
-                                  : t("Bearer token")
-                            }
+                            accessibilityLabel={credentialLabel}
+                            placeholder={credentialLabel}
                             placeholderTextColor={native.tertiaryLabel}
                             style={styles.input}
                           />

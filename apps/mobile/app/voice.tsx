@@ -220,6 +220,8 @@ export default function VoiceSettings() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: deviceVoice }}
           disabled={pending !== null || !deviceVoiceReady}
           onPress={() => void toggleDeviceVoice()}
           style={[
@@ -240,6 +242,8 @@ export default function VoiceSettings() {
           return (
             <Pressable
               key={entry.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: provider === entry.id }}
               disabled={pending !== null}
               onPress={() => {
                 setError(null);
@@ -290,6 +294,7 @@ export default function VoiceSettings() {
               textContentType="none"
             />
             <Pressable
+              accessibilityRole="button"
               disabled={pending !== null || apiKey.trim().length < 8}
               onPress={() => void connect()}
               style={[
@@ -301,6 +306,7 @@ export default function VoiceSettings() {
             </Pressable>
             {credential ? (
               <Pressable
+                accessibilityRole="button"
                 disabled={pending !== null}
                 onPress={() => void disconnect()}
                 style={[styles.secondary, pending !== null && styles.disabled]}
@@ -315,6 +321,8 @@ export default function VoiceSettings() {
                 {voices.map((voice) => (
                   <Pressable
                     key={voice.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: voiceId === voice.id }}
                     disabled={pending !== null}
                     onPress={() => void chooseVoice(voice.id)}
                     style={[styles.voiceRow, pending !== null && styles.disabled]}
@@ -329,6 +337,7 @@ export default function VoiceSettings() {
         ) : null}
         {deviceVoice || status?.ready ? (
           <Pressable
+            accessibilityRole="button"
             disabled={pending !== null}
             onPress={() => void testVoice()}
             style={styles.secondary}

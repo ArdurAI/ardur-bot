@@ -56,6 +56,7 @@ export function ComputerMaintenanceActions({
   return (
     <View style={{ marginTop: 16, gap: 10 }}>
       <Pressable
+        accessibilityRole="button"
         disabled={busy || pending !== null}
         onPress={() => void run("recover")}
         style={{ opacity: busy || pending !== null ? 0.4 : 1 }}
@@ -65,6 +66,7 @@ export function ComputerMaintenanceActions({
         </Text>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
         disabled={busy || pending !== null}
         onPress={confirmReset}
         style={{ opacity: busy || pending !== null ? 0.4 : 1 }}
@@ -75,6 +77,7 @@ export function ComputerMaintenanceActions({
       </Pressable>
       {computer.canUpdate ? (
         <Pressable
+          accessibilityRole="button"
           disabled={busy || pending !== null}
           onPress={() => void run("update")}
           style={{ opacity: busy || pending !== null ? 0.4 : 1 }}

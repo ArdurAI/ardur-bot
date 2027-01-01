@@ -79,6 +79,7 @@ export function MarkdownArtifactPreview({
             {target.name}
           </Text>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Share {name}", { name: target.name })}
             hitSlop={8}
             onPress={() =>
@@ -101,6 +102,7 @@ export function MarkdownArtifactPreview({
             />
           </Pressable>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Close preview")}
             hitSlop={8}
             onPress={onClose}

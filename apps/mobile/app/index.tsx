@@ -525,6 +525,7 @@ export default function Home() {
           autoFocus
           value={query}
           onChangeText={setQuery}
+          accessibilityLabel={t("Search")}
           placeholder={t("Search")}
           placeholderTextColor={tokens.mutedForeground}
           autoCorrect={false}
@@ -912,6 +913,7 @@ function SearchRow({ hit, onPress }: { hit: SearchHit; onPress: () => void }) {
   const styles = useThemedStyles(createHomeStyles);
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >

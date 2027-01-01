@@ -262,6 +262,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
         <TextInput
           value={name}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Group name")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -365,6 +366,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
         {canReadGoal && groupId ? <GoalBudgetDetails groupId={groupId} /> : null}
         {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void save()}
           disabled={
             !name.trim() ||
@@ -392,6 +394,7 @@ function GroupSettings({ groupId }: { groupId: string }) {
           </Text>
         </Pressable>
         <Pressable
+          accessibilityRole="button"
           onPress={remove}
           style={{
             marginTop: 16,

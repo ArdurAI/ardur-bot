@@ -198,6 +198,7 @@ export default function SignIn() {
                   {mode === "up" ? (
                     <TextInput
                       autoComplete="name"
+                      accessibilityLabel={t("Name")}
                       placeholder={t("Name")}
                       placeholderTextColor={tokens.mutedForeground}
                       value={name}
@@ -215,6 +216,7 @@ export default function SignIn() {
                     autoCapitalize="none"
                     autoComplete="email"
                     keyboardType="email-address"
+                    accessibilityLabel={t("Email")}
                     placeholder={t("Email")}
                     placeholderTextColor={tokens.mutedForeground}
                     value={email}
@@ -230,6 +232,7 @@ export default function SignIn() {
                   {mode !== "forgot" ? (
                     <TextInput
                       autoComplete={mode === "in" ? "current-password" : "new-password"}
+                      accessibilityLabel={t("Password")}
                       placeholder={t("Password")}
                       placeholderTextColor={tokens.mutedForeground}
                       returnKeyType="go"
@@ -450,13 +453,18 @@ function ServerSheet({
               justifyContent: "space-between",
             }}
           >
-            <Pressable onPress={onClose} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
               <Text style={{ color: tokens.mutedForeground, fontSize: 17 }}>{t("Cancel")}</Text>
             </Pressable>
             <Text style={{ color: tokens.foreground, fontSize: 17, fontWeight: "600" }}>
               {t("Server")}
             </Text>
-            <Pressable onPress={() => void save()} disabled={pending} hitSlop={8}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void save()}
+              disabled={pending}
+              hitSlop={8}
+            >
               <Text style={{ color: tokens.foreground, fontSize: 17, fontWeight: "600" }}>
                 {pending ? t("Checking…") : t("Save")}
               </Text>
@@ -475,6 +483,7 @@ function ServerSheet({
             textContentType="URL"
             returnKeyType="go"
             onSubmitEditing={() => void save()}
+            accessibilityLabel={t("Server URL")}
             placeholder={defaultApiBase()}
             placeholderTextColor={tokens.mutedForeground}
             value={draft}
@@ -499,6 +508,7 @@ function ServerSheet({
           {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
           {usesCustomApiBase(current) || draft.trim() !== current ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => void restoreDefault()}
               disabled={pending}
               style={{ marginTop: 28, alignItems: "center" }}

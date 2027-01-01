@@ -678,6 +678,7 @@ function Thread() {
       headerRight: () =>
         inGroup ? (
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Group settings")}
             hitSlop={8}
             onPress={() =>
@@ -695,7 +696,12 @@ function Thread() {
             />
           </Pressable>
         ) : (
-          <Pressable accessibilityLabel={t("Bot actions")} hitSlop={8} onPress={showBotActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Bot actions")}
+            hitSlop={8}
+            onPress={showBotActions}
+          >
             <NativeSymbol
               ios="ellipsis"
               android="ellipsis-horizontal"
@@ -1953,6 +1959,7 @@ function Thread() {
   const loadEarlierControl =
     snap?.olderCursor != null ? (
       <Pressable
+        accessibilityRole="button"
         disabled={loadingOlder}
         onPress={() => void loadOlderMessages()}
         style={{
@@ -2188,7 +2195,11 @@ function Thread() {
                 {previewMessageText(replyTarget)}
               </Text>
             </View>
-            <Pressable accessibilityLabel={t("Cancel reply")} onPress={() => setReplyTarget(null)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Cancel reply")}
+              onPress={() => setReplyTarget(null)}
+            >
               <Text style={{ color: tokens.mutedForeground }}>✕</Text>
             </Pressable>
           </View>
@@ -2234,6 +2245,7 @@ function Thread() {
                   {attachment.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove {name}", { name: attachment.name })}
                   onPress={() =>
                     setPendingAttachments((current) =>
@@ -2267,6 +2279,7 @@ function Thread() {
             {mentionOptions.map((mention) => (
               <Pressable
                 key={mentionChipKey(mention)}
+                accessibilityRole="button"
                 accessibilityLabel={t("@{name}", { name: mention.name })}
                 onPress={() => insertMention(mention)}
                 style={{
@@ -2346,6 +2359,7 @@ function Thread() {
           }}
         >
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Add files or photos")}
             onPress={showAttachMenu}
             style={{
@@ -2401,6 +2415,7 @@ function Thread() {
                   {selectedSkill.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove skill {name}", { name: selectedSkill.name })}
                   hitSlop={8}
                   onPress={() => setSelectedSkill(null)}
@@ -2437,6 +2452,7 @@ function Thread() {
                   {mention.name}
                 </Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel={t("Remove mention {name}", { name: mention.name })}
                   hitSlop={8}
                   onPress={() =>
@@ -2495,6 +2511,7 @@ function Thread() {
             />
           </View>
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Send")}
             disabled={sending || !canSend}
             onPress={() => void send()}
@@ -2517,6 +2534,7 @@ function Thread() {
           </Pressable>
           {working ? (
             <Pressable
+              accessibilityRole="button"
               accessibilityLabel={t("Stop")}
               disabled={sending}
               onPress={() => void stop()}
@@ -2551,6 +2569,7 @@ function Thread() {
           }}
         >
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t("Cancel")}
             onPress={() => setBotActionsOpen(false)}
             style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}

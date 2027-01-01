@@ -246,6 +246,7 @@ export default function Computer() {
           </View>
         )}
         <Pressable
+          accessibilityRole="button"
           disabled={computerScreenUnavailable(computer)}
           accessibilityLabel={t("Open computer")}
           onPress={() => void openComputer()}
@@ -275,6 +276,7 @@ export default function Computer() {
           />
         ) : (
           <Pressable
+            accessibilityRole="button"
             onPress={() => void openComputer()}
             style={{
               backgroundColor: tokens.muted,
@@ -412,6 +414,7 @@ export default function Computer() {
                     />
                   ) : (
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() =>
                         void bootComputer({ takeControl: true, overlay: false }).catch(
                           () => undefined,
@@ -432,6 +435,7 @@ export default function Computer() {
                     </Pressable>
                   )}
                   <Pressable
+                    accessibilityRole="button"
                     accessibilityLabel={t("Close computer")}
                     hitSlop={8}
                     onPress={() => setComputerOpen(false)}
@@ -502,6 +506,7 @@ function ComputerReleaseActions({
       {actions.map((action) => (
         <Pressable
           key={action.label}
+          accessibilityRole="button"
           accessibilityLabel={action.label}
           onPress={() => void onRelease(action.reason)}
           hitSlop={8}

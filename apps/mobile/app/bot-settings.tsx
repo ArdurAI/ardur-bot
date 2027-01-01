@@ -481,6 +481,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={name}
           maxLength={BOT_NAME_MAX_LENGTH}
           onChangeText={setName}
+          accessibilityLabel={t("Name")}
           placeholder={t("Name this bot")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -498,6 +499,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={title}
           maxLength={BOT_TITLE_MAX_LENGTH}
           onChangeText={setTitle}
+          accessibilityLabel={t("Title")}
           placeholder={t("Describe what this bot does")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
@@ -515,6 +517,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           value={description}
           maxLength={BOT_DESCRIPTION_MAX_LENGTH}
           onChangeText={setDescription}
+          accessibilityLabel={t("Description")}
           placeholder={t("What this bot is for")}
           placeholderTextColor={tokens.mutedForeground}
           multiline
@@ -744,6 +747,7 @@ function BotSettings({ botId, focus }: { botId: string; focus?: string }) {
           </Pressable>
         ) : null}
         <Pressable
+          accessibilityRole="button"
           onPress={() => void save()}
           disabled={
             !name.trim() ||
