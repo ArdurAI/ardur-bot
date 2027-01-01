@@ -175,6 +175,35 @@ it("keeps asking and says what happens when the server stays away", async () => 
       await wait(3);
       expect(host.querySelector('[role="alert"]')?.textContent).toContain("did not come back");
       expect(host.querySelector('[role="status"]')).toBeNull();
+
+      updater.status.mockResolvedValue(opened);
+      updater.check.mockResolvedValue({ status: "available" });
+      updater.apply.mockReset().mockReturnValue(new Promise(() => {}));
+      for (const label of ["Check for updates", "Update"]) {
+        const button = [...host.querySelectorAll("button")].find(
+          (item) => item.textContent === label,
+        );
+        await act(async () => button?.click());
+      }
+      expect(host.querySelector('[role="status"]')?.textContent).toContain("Updating");
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not wait long for an updater that stays silent while the server answers", async () => {
+  vi.useFakeTimers();
+  try {
+    updater.status.mockReset().mockResolvedValueOnce({ ...opened, running: true });
+    updater.status.mockResolvedValue({ ...opened, supported: false, installKind: "compose" });
+    await withSection(async (host) => {
+      await act(async () => vi.advanceTimersByTimeAsync(2 * 60_000));
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(2 * 60_000));
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "its update service does not answer",
+      );
     });
   } finally {
     vi.useRealTimers();

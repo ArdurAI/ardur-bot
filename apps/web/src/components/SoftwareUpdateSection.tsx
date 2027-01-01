@@ -126,8 +126,8 @@ export function SoftwareUpdatePanel({
         <p role="status" className="text-sm text-muted-foreground">
           {slow ? (
             <Trans>
-              The new version has not started yet. If it cannot, the updater puts the old one back.
-              This can take up to 15 minutes. Keep this page open.
+              The server does not answer yet. If the new version cannot start, the updater puts the
+              old one back. This can take up to 15 minutes. Keep this page open.
             </Trans>
           ) : (
             <Trans>Updating — your bots will continue after the update</Trans>
@@ -302,6 +302,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
 
   async function runApply() {
     setBusy("apply");
+    setSlow(false);
     setError(null);
     setDone(null);
     try {
