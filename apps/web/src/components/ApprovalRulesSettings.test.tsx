@@ -7,10 +7,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ApprovalRulesSettings } from "./ApprovalRulesSettings";
 
 const get = vi.hoisted(() => vi.fn());
+const rules = vi.hoisted(() => ({ list: vi.fn(async (): Promise<object[]> => []), set: vi.fn() }));
 vi.mock("../lib/rpc", () => ({
   rpc: {
     autoReview: { get },
-    approvalRules: { list: async () => [] },
+    approvalRules: rules,
     bots: { list: async () => [] },
   },
 }));
@@ -80,5 +81,30 @@ it("does not act as if there were no rules when they cannot be loaded", async ()
   expect(node.textContent).toContain("Actions usually run automatically");
   expect(button("Ask before purchases")!.disabled).toBe(false);
   expect(button("Retry")).toBeUndefined();
+  await act(async () => root.unmount());
+});
+
+it("shows one rule after a new one replaced the opposite one", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  get.mockResolvedValue({ enabled: false, checkerAvailable: true });
+  const purchase = { matchKind: "category", matchValue: "purchase", botId: null };
+  rules.list.mockResolvedValueOnce([
+    { ...purchase, id: "old", effect: "always_allow" },
+    { ...purchase, id: "other", effect: "always_allow", botId: "bot" },
+  ]);
+  rules.set.mockResolvedValueOnce({ ...purchase, id: "new", effect: "require_approval" });
+  const node = document.createElement("div");
+  const root = createRoot(node);
+  await act(async () => root.render(<ApprovalRulesSettings />));
+  const before = [...node.querySelectorAll("li")].map((row) => row.textContent);
+  const button = [...node.querySelectorAll("button")].find(
+    (item) => item.textContent === "Ask before purchases",
+  )!;
+  await act(async () => button.click());
+  const after = [...node.querySelectorAll("li")].map((row) => row.textContent);
+  expect(before).toHaveLength(2);
+  expect(after).toHaveLength(2);
+  expect(after).not.toContain(before[0]);
+  expect(after).toContain(before[1]);
   await act(async () => root.unmount());
 });

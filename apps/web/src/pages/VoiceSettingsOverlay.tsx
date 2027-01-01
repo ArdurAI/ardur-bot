@@ -45,6 +45,7 @@ export function VoiceSettingsOverlay({
   const [voiceId, setVoiceId] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [unread, setUnread] = useState(false);
   const [pending, setPending] = useState<"connect" | "disconnect" | "voice" | "test" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,10 +98,12 @@ export function VoiceSettingsOverlay({
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
+    setUnread(false);
     setError(null);
     void refresh(undefined, abort.signal)
       .catch((err: unknown) => {
         if (!abort.signal.aborted) {
+          setUnread(true);
           setError(errorMessage(err, t`Could not load voice settings`));
         }
       })
@@ -228,6 +231,7 @@ export function VoiceSettingsOverlay({
                     // Should reading fail, the voices of the other provider must not stay.
                     setVoices([]);
                     setVoiceId("");
+                    setUnread(false);
                     setError(null);
                     setNotice(null);
                     markPending("voice");
@@ -278,7 +282,7 @@ export function VoiceSettingsOverlay({
               {error}
             </p>
           ) : null}
-          {error && !status ? (
+          {error && unread ? (
             <Button
               size="sm"
               variant="outline"

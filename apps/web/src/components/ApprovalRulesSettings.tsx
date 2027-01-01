@@ -87,7 +87,10 @@ export function ApprovalRulesSettings() {
         matchKind: "category",
         matchValue,
       });
-      setRules((current) => [...current, saved]);
+      // The server removes an opposite rule for the same actions of all bots.
+      const replaced = (rule: ActionApprovalRule) =>
+        !rule.botId && rule.matchKind === saved.matchKind && rule.matchValue === saved.matchValue;
+      setRules((current) => [...current.filter((rule) => !replaced(rule)), saved]);
     } catch (err) {
       setError(errorMessage(err, t`Could not save rule`));
     } finally {
