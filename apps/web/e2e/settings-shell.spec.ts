@@ -22,13 +22,13 @@ test("the owner's settings appear although the first answer was lost", async ({
     const lost = { bootstrap: 0, me: 0 };
     await page.route("**/rpc/bootstrap", async (route) => {
       lost.bootstrap += 1;
-      await route.abort("networkchanged");
+      await route.abort("connectionreset");
     });
     await page.route(
       "**/rpc/me",
       async (route) => {
         lost.me += 1;
-        await route.abort("networkchanged");
+        await route.abort("connectionreset");
       },
       { times: 1 },
     );
