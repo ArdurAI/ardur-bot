@@ -455,9 +455,10 @@ export function ScratchpadSection({ botId }: { botId: string }) {
       <div className="mb-3 text-[14px] text-muted-foreground">
         <Trans>Open work</Trans>
       </div>
-      {!items ? null : items.length === 0 ? (
+      {!items?.length ? (
+        // The empty line keeps the buttons below in place while the list loads.
         <div className="py-1 text-[13.5px] text-muted-foreground">
-          <Trans>None yet</Trans>
+          {items ? <Trans>None yet</Trans> : "\u00a0"}
         </div>
       ) : (
         items.map((item) => (

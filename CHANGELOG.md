@@ -301,6 +301,8 @@ request numbers are in brackets.
 - Renaming a bot that another bot made no longer erases its instructions, and leaving the name of a
   bot no longer saves other choices that still wait for "Save" (#606).
 - Messages in the settings of a group stand at the button you pressed (#608).
+- "Add from board" and the other buttons below "Open work" no longer jump down while an empty list
+  loads, which could make a press miss (#768).
 - Messages about a failed action stay in view in routines and board items, "Rotate key" says so when
   it fails, and a long board item opens at its title (#609).
 - A chat says so when its earlier messages could not be loaded (#610).
