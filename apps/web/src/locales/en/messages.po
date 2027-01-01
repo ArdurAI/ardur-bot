@@ -6170,6 +6170,7 @@ msgstr "Messaged {name}"
 msgid "Messaging"
 msgstr "Messaging"
 
+#: src/lib/microphone-message.ts
 #: src/pages/CallView.tsx
 msgid "Microphone failed"
 msgstr "Microphone failed"
@@ -6653,6 +6654,10 @@ msgstr "No MCP servers yet."
 #: src/pages/PeerMessagesOverlay.tsx
 msgid "No messages with {peerBotName} yet."
 msgstr "No messages with {peerBotName} yet."
+
+#: src/lib/microphone-message.ts
+msgid "No microphone was found. Connect one, then try again."
+msgstr "No microphone was found. Connect one, then try again."
 
 #: src/pages/ModelSettingsOverlay.tsx
 msgid "No model catalog is available."
@@ -9754,6 +9759,14 @@ msgstr "The last update was interrupted."
 msgid "The memory changed since this suggestion. Open History before trying again."
 msgstr "The memory changed since this suggestion. Open History before trying again."
 
+#: src/lib/microphone-message.ts
+msgid "The microphone is blocked. Allow it for this page, then try again."
+msgstr "The microphone is blocked. Allow it for this page, then try again."
+
+#: src/lib/microphone-message.ts
+msgid "The microphone only works when the server is opened over https."
+msgstr "The microphone only works when the server is opened over https."
+
 #: src/lib/sign-in-message.ts
 #: src/pages/account/AccountSignIn.tsx
 msgid "The password needs 8 to 128 characters."
@@ -9914,6 +9927,10 @@ msgstr "This bot works directly on the computer where Ardur runs, so it has no s
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
 msgstr "This bot's connection needs to be chosen. Pick the connection to use."
+
+#: src/lib/microphone-message.ts
+msgid "This browser's speech recognition is not available. Try again."
+msgstr "This browser's speech recognition is not available. Try again."
 
 #: src/pages/shell/dialogs.tsx
 msgid "This cannot be undone."
