@@ -927,6 +927,11 @@ function hasAppBehindSetup() {
   return mainWindow !== null && !mainWindow.isDestroyed() && currentTargetUrl !== null;
 }
 
+/** Not after a reset: the page behind setup still shows data that has been moved away. */
+function canLeaveSetup() {
+  return hasAppBehindSetup() && !setupResumesLocal;
+}
+
 function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
@@ -1953,7 +1958,7 @@ const startup = app.whenReady().then(async () => {
       defaultLocalUrl: legacyCompose ? localStack.webUrl() : localMode.origin(),
       saved: currentSetup,
       resume: setupResumesLocal,
-      canGoBack: hasAppBehindSetup(),
+      canGoBack: canLeaveSetup(),
       // A local mode failure is already the stack line; show that sentence once.
       error: (setupError !== localMode.state().message && setupError) || undefined,
     };
@@ -1972,7 +1977,7 @@ const startup = app.whenReady().then(async () => {
 
   ipcMain.handle("desktop.setup.back", (event) => {
     // Closing setup without saving shows the connected app again.
-    if (fromSetupWindow(event) && !setupSaveInProgress && hasAppBehindSetup()) setupWindow?.close();
+    if (fromSetupWindow(event) && !setupSaveInProgress && canLeaveSetup()) setupWindow?.close();
   });
 
   ipcMain.handle("desktop.setup.quit", (event) => {

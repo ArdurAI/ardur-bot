@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { type ElectronApplication, _electron as electron, expect, test } from "@playwright/test";
+import type { ElectronApplication, Page } from "@playwright/test";
+import { _electron as electron, expect, test } from "@playwright/test";
 
 const APP_MARKER = "Existing Ardur instance ready";
 const execFileAsync = promisify(execFile);
@@ -525,32 +527,51 @@ test("an unreachable saved server falls back to setup with a recovery message", 
 });
 
 test("the native application menu can reopen setup without exposing setup IPC to the server", async () => {
-  app = await launch({ ARDURBOT_WEB_URL: serverUrl });
-  const appWindow = await app.firstWindow();
+  test.setTimeout(60_000);
+  const running = await launch({ ARDURBOT_WEB_URL: serverUrl });
+  app = running;
+  const appWindow = await running.firstWindow();
   await expect(appWindow.getByText(APP_MARKER)).toBeVisible();
 
-  const setupPromise = app.waitForEvent("window");
-  await app.evaluate(({ Menu }) => {
-    const item = Menu.getApplicationMenu()?.getMenuItemById("change-ardurbot-server");
-    if (!item) throw new Error("Change server menu item is missing");
-    item.click();
-  });
-  const setup = await setupPromise;
-
-  await expect(setup.getByRole("heading", { name: "Welcome to Ardur" })).toBeVisible();
-  await expect(setup.locator("#status")).toBeEmpty();
-
-  // Back closes setup without saving and shows the connected instance again.
   const visibleWindows = () =>
-    app!.evaluate(({ BrowserWindow }) =>
+    running.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .filter((win) => win.isVisible())
         .map((win) => win.webContents.getURL()),
     );
-  await expect(setup.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  // The page can be visible shortly before the app counts as connected, so open setup until it
+  // offers the way back.
+  const openFromMenu = async () => {
+    let opened: Page | undefined;
+    await expect(async () => {
+      const setupPromise = running.waitForEvent("window", { timeout: 5_000 });
+      await running.evaluate(({ Menu }) => {
+        const item = Menu.getApplicationMenu()?.getMenuItemById("change-ardurbot-server");
+        if (!item) throw new Error("Change server menu item is missing");
+        item.click();
+      });
+      const setup = await setupPromise;
+      try {
+        await expect(setup.getByRole("heading", { name: "Welcome to Ardur" })).toBeVisible();
+        await expect(setup.getByRole("button", { name: "Back", exact: true })).toBeVisible({
+          timeout: 2_000,
+        });
+      } catch (error) {
+        await setup.close().catch(() => undefined);
+        throw error;
+      }
+      opened = setup;
+    }).toPass({ timeout: 20_000 });
+    return opened!;
+  };
+
+  const setup = await openFromMenu();
+  await expect(setup.locator("#status")).toBeEmpty();
   await setup.screenshot({
     path: path.join(import.meta.dirname, "screenshots", "10-change-server.png"),
   });
+
+  // Back closes setup without saving and shows the connected instance again.
   await Promise.all([
     setup.waitForEvent("close"),
     // The window may be gone before the click reports back.
@@ -563,11 +584,7 @@ test("the native application menu can reopen setup without exposing setup IPC to
   await expect(appWindow.getByText(APP_MARKER)).toBeVisible();
 
   // Closing the window does the same.
-  const again = app.waitForEvent("window");
-  await app.evaluate(({ Menu }) => {
-    Menu.getApplicationMenu()?.getMenuItemById("change-ardurbot-server")?.click();
-  });
-  await (await again).close();
+  await (await openFromMenu()).close();
   await expect.poll(visibleWindows).toEqual([expect.stringContaining(serverUrl)]);
 });
 

@@ -336,6 +336,7 @@
    */
   async function resetLocalData() {
     resetting = true;
+    backButton.disabled = true;
     setBusy(true);
     setStatus("");
     const reset = await bridge.stack
@@ -343,12 +344,15 @@
       .catch(() => "Could not reset local data. Try again.")
       .finally(() => {
         resetting = false;
+        backButton.disabled = false;
       });
     if (reset !== true) {
       if (typeof reset === "string") setStatus(reset, "error");
       setBusy(false);
       return;
     }
+    // The app behind this window may still show the data that was just moved away.
+    backButton.hidden = true;
     await runStack();
   }
 

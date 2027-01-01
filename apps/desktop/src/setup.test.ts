@@ -192,6 +192,33 @@ it("holds Back while a save is in flight", async () => {
   await vi.waitFor(() => expect(back.disabled).toBe(false));
 });
 
+it("takes Back away once local data was reset, and keeps it when the reset was declined", async () => {
+  const failed = { ...modes["local mode"].stack("failed"), message: "Failed.", offerReset: true };
+  const setup = openSetup({ stack: failed, canGoBack: true });
+  const back = document.getElementById("back") as HTMLButtonElement;
+  const reset = document.getElementById("reset") as HTMLButtonElement;
+  await vi.waitFor(() => expect(reset.hidden).toBe(false));
+
+  let answer = (_done: boolean) => {};
+  const ask = () =>
+    new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+  setup.bridge.stack.reset.mockImplementationOnce(ask);
+  reset.click();
+  expect(back.disabled).toBe(true);
+  answer(false);
+  await vi.waitFor(() => expect(reset.disabled).toBe(false));
+  expect(back.disabled).toBe(false);
+  expect(back.hidden).toBe(false);
+
+  setup.bridge.stack.reset.mockImplementationOnce(ask);
+  reset.click();
+  answer(true);
+  await vi.waitFor(() => expect(setup.bridge.stack.start).toHaveBeenCalledOnce());
+  expect(back.hidden).toBe(true);
+});
+
 it("sends Retry from a resumed saved-local failure to the stack bridge", async () => {
   const failed: Stack = {
     ...modes["local mode"].stack("failed"),
