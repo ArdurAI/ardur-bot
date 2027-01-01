@@ -401,6 +401,7 @@ request numbers are in brackets.
   "Dictation failed: not-allowed" (#696).
 - `ardur send` with a wrong bot name says so and lists your bots (#697).
 - The phone app says that a group needs two to six bots (#698).
+- The phone app reads one message aloud at a time, and you can stop it (#699).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
