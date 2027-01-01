@@ -995,7 +995,14 @@ describe("lingui catalogs", () => {
   });
 
   it("translates open-work board links in every shipped catalog", () => {
-    const sentences = ["Add from board", "New work item", "Open in board"];
+    const sentences = [
+      "Add from board",
+      "New work item",
+      "Open in board",
+      "In progress",
+      "Deferred",
+      "Parked",
+    ];
     for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {
       const catalog = readFileSync(
         fileURLToPath(new URL(`../locales/${locale}/messages.po`, import.meta.url)),

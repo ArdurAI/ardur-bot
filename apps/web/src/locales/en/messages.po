@@ -1471,6 +1471,7 @@ msgstr "Block link copied."
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Blocked"
 msgstr "Blocked"
 
@@ -3845,6 +3846,7 @@ msgstr "Defer until"
 
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Deferred"
 msgstr "Deferred"
 
@@ -4183,6 +4185,7 @@ msgstr "Don’t have an account?"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/GroupPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 #: src/pages/shell/avatar-studio-popover.tsx
 msgid "Done"
 msgstr "Done"
@@ -5192,6 +5195,7 @@ msgstr "Imported from {0}"
 #: src/pages/board/Board.tsx
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "In progress"
 msgstr "In progress"
 
@@ -7231,6 +7235,10 @@ msgstr "Parent page"
 msgid "Park"
 msgstr "Park"
 
+#: src/pages/ScratchpadSection.tsx
+msgid "Parked"
+msgstr "Parked"
+
 #: src/pages/board/Board.tsx
 msgid "Part of"
 msgstr "Part of"
@@ -7636,6 +7644,7 @@ msgstr "Reads can run without asking once you allow them. Writes always ask."
 #: src/pages/board/BoardColumns.tsx
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/dashboard/WorkPanel.tsx
+#: src/pages/ScratchpadSection.tsx
 msgid "Ready"
 msgstr "Ready"
 

@@ -331,6 +331,36 @@ describe("ScratchpadSection", () => {
     expect(alerts()).toEqual(["Could not load"]);
   });
 
+  it("names each status in the board's words", async () => {
+    const names = {
+      open: "Ready",
+      ready: "Ready",
+      in_progress: "In progress",
+      blocked: "Blocked",
+      deferred: "Deferred",
+      parked: "Parked",
+      done: "Done",
+      closed: "Done",
+    };
+    vi.mocked(rpc.scratchpad.list).mockResolvedValue(
+      Object.keys(names).map((status) => ({ id: status, title: `Tea ${status}`, status })) as any,
+    );
+    vi.mocked(rpc.board.view).mockResolvedValue({ bots: [], workspaces: [] } as any);
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <ScratchpadSection botId="bot1" />
+        </MemoryRouter>,
+      );
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const shown = [...container.querySelectorAll("span")].map(text);
+    for (const [status, name] of Object.entries(names)) {
+      expect(shown).toContain(name);
+      expect(shown).not.toContain(status);
+    }
+  });
+
   it("shows an item that was added although the answer was lost, with a link to its board", async () => {
     vi.mocked(rpc.scratchpad.list).mockRejectedValueOnce(new TypeError("Failed to fetch"));
     vi.mocked(rpc.board.view).mockResolvedValue({

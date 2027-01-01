@@ -20,6 +20,28 @@ import { errorMessage } from "../lib/orpc-action-message";
 import { rpc } from "../lib/rpc";
 import { ItemForm } from "./board/ItemForm";
 
+/** The board's words for a status, so one item reads the same in both places. */
+function StatusName({ status }: { status: ScratchpadItem["status"] | WorkItem["status"] }) {
+  switch (status) {
+    case "open":
+    case "ready":
+      return <Trans>Ready</Trans>;
+    case "in_progress":
+      return <Trans>In progress</Trans>;
+    case "blocked":
+      return <Trans>Blocked</Trans>;
+    case "deferred":
+      return <Trans>Deferred</Trans>;
+    case "parked":
+      return <Trans>Parked</Trans>;
+    case "done":
+    case "closed":
+      return <Trans>Done</Trans>;
+    default:
+      return status;
+  }
+}
+
 function NewWorkItemDialog({
   botId,
   open,
@@ -254,8 +276,8 @@ function AddFromBoardDialog({
                   </div>
                 </div>
                 <span className="shrink-0 text-[12px] text-muted-foreground">{item.type}</span>
-                <span className="shrink-0 text-[12px] text-muted-foreground shrink-0">
-                  {item.status}
+                <span className="shrink-0 text-[12px] text-muted-foreground">
+                  <StatusName status={item.status} />
                 </span>
               </label>
             );
@@ -442,7 +464,9 @@ export function ScratchpadSection({ botId }: { botId: string }) {
                 </div>
               ) : null}
             </div>
-            <span className="shrink-0 text-[12px] text-muted-foreground">{item.status}</span>
+            <span className="shrink-0 text-[12px] text-muted-foreground">
+              <StatusName status={item.status} />
+            </span>
             {item.boardWorkspaceId && item.boardItemId ? (
               <Button
                 variant="ghost"
