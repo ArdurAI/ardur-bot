@@ -463,6 +463,8 @@ request numbers are in brackets.
   downloaded the new image there. A computer that is made again there keeps its home folder (#735).
 - Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
   part of them (#736).
+- In the desktop app, one slow command-line tool no longer holds up the settings page for computers
+  and the file view (#737).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
