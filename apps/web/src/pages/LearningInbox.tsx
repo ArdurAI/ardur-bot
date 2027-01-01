@@ -239,13 +239,21 @@ export function LearningInbox({ botId }: { botId?: string }) {
           <summary>
             <Trans>Review destination</Trans>
           </summary>
-          <p>
-            {settings.destination?.provider} · {settings.destination?.modelId} ·{" "}
-            {settings.destination?.effort}
-          </p>
-          <p>
-            <Trans>Reviews use this connection and may incur model charges.</Trans>
-          </p>
+          {settings.destination?.modelId ? (
+            <>
+              <p>
+                {settings.destination.provider} · {settings.destination.modelId} ·{" "}
+                {settings.destination.effort}
+              </p>
+              <p>
+                <Trans>Reviews use this connection and may incur model charges.</Trans>
+              </p>
+            </>
+          ) : (
+            <p>
+              <Trans>Connect a model</Trans>
+            </p>
+          )}
         </details>
       ) : null}
       {error ? (
