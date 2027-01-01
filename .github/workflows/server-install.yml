@@ -12,7 +12,8 @@ name: Server install
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
 # "source" is only stopped and started again.
 # "production" then updates itself with the button in its settings, to a version of somebody's own,
-# and then to one that cannot start, after which the old version has to be back.
+# and then to one that cannot start, after which the old version has to be back. At the end it goes
+# back to its first version with the command of the guide.
 # "update" ends after the update. At the end "compose" is opened by a name of the home network over plain http.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded.
@@ -309,6 +310,19 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/not-updated public-server --grep "cannot start"
+      - name: Go back to the version before with the command of the guide
+        if: matrix.install == 'production'
+        run: |
+          set -euo pipefail
+          command="$(awk '/^### /{here = $0 == "### Go back with the updater"}
+            here && /^```$/{exit} here && code {print} here && /^```bash$/{code = 1}' docs/self-host.md)"
+          test -n "$command"
+          export GO_BACK="cd $RUNNER_TEMP/fork && $command"
+          # The first version was built from this checkout.
+          NEXT_COMMIT="$(git rev-parse HEAD)"
+          export NEXT_COMMIT
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/went-back public-server --grep "goes back"
       - name: Use the last release, update it and use it again
         if: matrix.install == 'update'
         run: |

@@ -12,6 +12,7 @@ import { startStandInMail } from "./stand-in-mail";
 const {
   GIT_FOLDER = "",
   GIT_PORT = "0",
+  GO_BACK = "",
   INSTALL = "",
   MAIL_FILES = "",
   MAIL_PORT = "0",
@@ -206,5 +207,42 @@ test("the old version comes back when the new one cannot start", async ({ page }
   } finally {
     model.close();
     git.close();
+  }
+});
+
+test("the command of the guide goes back to the version before", async ({ page }, testInfo) => {
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  try {
+    await page.goto("/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    await page.goto("about:blank");
+
+    const goBack = () => execSync(GO_BACK, { shell: "/bin/bash" }).toString();
+    const api = execSync(`${SERVER_COMPOSE} ps -q api`).toString().trim();
+    const left = execSync(`docker inspect --format '{{.Config.Image}}' ${api}`).toString().trim();
+    expect(goBack()).toMatch(/^Rolled back to /);
+    expectRunning(NEXT_COMMIT);
+    // The browser gives up a page while Docker changes the networks of this machine.
+    await expect(async () => {
+      await page.goto(`/app/${bot!.id}`);
+    }).toPass({ timeout: 60_000 });
+    await expect(
+      page.getByRole("main").getByText("tea after the failed update").last(),
+    ).toBeVisible();
+    await say(page, "tea after going back");
+    await captureScreenshot(page, testInfo, "server-went-back");
+
+    // Now the other image is the one to go to. Without its newest migrations it is an older version.
+    const remove = "rm -r packages/db/prisma/migrations/2*";
+    const older = "docker run --name older --network none --user root --entrypoint sh";
+    execSync(`${older} ${left} -c '${remove}'`);
+    execSync(`docker commit older ${left} && docker rm older`);
+    expect(goBack()).toMatch(/^The update changed the database, /);
+    expectRunning(NEXT_COMMIT);
+    await say(page, "tea after the refusal");
+  } finally {
+    model.close();
   }
 });

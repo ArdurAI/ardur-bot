@@ -378,15 +378,51 @@ describe("updater orchestration", () => {
     const calls: string[][] = [];
     const run: UpdaterCommandRunner = async (_command, args) => {
       calls.push(args);
-      return ok();
+      return ok(args.includes("ls") ? "0001_init\nmigration_lock.toml\n" : "");
     };
     const response = await request(createUpdaterApp(fixture.config, { run }), "/rollback");
     const record = (await response.json()) as ServerUpdateRun;
     expect(record.ok).toBe(true);
+    expect(record.restartAdvice).toBe("Rolled back to v0.9.0. Running this again starts v1.0.0.");
     expect(calls.some((args) => args.includes("pull"))).toBe(false);
     expect(calls.find((args) => args.includes("up"))).toEqual(
       expect.arrayContaining(["--pull", "never"]),
     );
+  });
+
+  it("does not go back when the update changed the database", async () => {
+    const fixture = await deployment();
+    const calls: string[][] = [];
+    const run: UpdaterCommandRunner = async (_command, args) => {
+      calls.push(args);
+      const newer = args.some((arg) => arg.endsWith(":v1.0.0"));
+      return ok(newer ? "0001_init\nadd-tea\n" : "0001_init\n");
+    };
+    const response = await request(createUpdaterApp(fixture.config, { run }), "/rollback");
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error:
+        "The update changed the database, and v0.9.0 may not work with it. Restore a backup instead.",
+    });
+    expect(calls.every((args) => args.includes("ls") && args.includes("never"))).toBe(true);
+    expect(await readFile(path.join(fixture.deployDir, ".env"), "utf8")).toContain("TAG=v1.0.0");
+  });
+
+  it("does not go back when it cannot read the database changes of an image", async () => {
+    const fixture = await deployment();
+    for (const answer of [failed("No such image"), ok("migration_lock.toml\n")]) {
+      const calls: string[][] = [];
+      const run: UpdaterCommandRunner = async (_command, args) => {
+        calls.push(args);
+        return answer;
+      };
+      const response = await request(createUpdaterApp(fixture.config, { run }), "/rollback");
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: expect.stringMatching(/^Could not read which database changes .+:v0\.9\.0 has/),
+      });
+      expect(calls).toHaveLength(1);
+    }
   });
 
   it("preserves the environment owner and surrounding values with mode 0600", async () => {

@@ -1004,6 +1004,27 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
   --profile updater logs updater
 ```
 
+### Go back with the updater
+
+The updater can start the version from before the last update with the button again, from the image that
+is still on this machine. When the update changed the database, it refuses: then restore a backup, as
+described [above](#upgrade). Do not use it after an update by hand. Run this in the checkout:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  --profile updater exec -T updater node -e '
+    const headers = { authorization: `Bearer ${process.env.ARDURBOT_UPDATER_TOKEN}` };
+    fetch("http://127.0.0.1:7092/rollback", { method: "POST", headers })
+      .then((answer) => answer.json())
+      .then((run) => console.log([run.error, run.restartAdvice].filter(Boolean).join(" ")));'
+```
+
+It prints which version runs now, or why it did not go back. Run it only once: a second time starts the
+newer version again. If you update from a repository of your own, the checkout stays at the newer
+version.
+
+### How the updater works
+
 The updater also exposes `/health`, `/state`, `/plan`, `/apply`, and `/rollback` at `http://updater:7092` with
 `ARDURBOT_UPDATER_TOKEN`. Operator CLI upgrades above do not need it; the sidecar is for automated
 apply/rollback over that private HTTP API.
