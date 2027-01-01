@@ -17,7 +17,7 @@ request numbers are in brackets.
 - A bot on a source-built Compose server that was set to "This computer" has to be reset once (#673).
 - A computer that was added as an SSH machine on a Docker server needs its key file once more (#652).
 - If you copied the example for servers behind Cloudflare, copy it again (#633).
-- Update a server with the updater once by hand, and the updater too (#646).
+- Update a server with the updater once by hand, and the updater too (#646, #763).
 - "Always allow" rules for some calls of added APIs have to be set again (#626).
 - On an engine added in Computers, download the new image yourself after the update (#735).
 
@@ -645,6 +645,7 @@ request numbers are in brackets.
 ### Security
 
 - Dependency updates for published advisories (#319, #361, #583, #587).
+- The updater of a public server has a current Docker client: 29 in place of 27 (#763).
 - The export of your data leaves out the certificate and key store of a bot's browser (#454) and
   the sign-in files of command-line tools, such as SSH keys and cloud credentials (#460).
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
