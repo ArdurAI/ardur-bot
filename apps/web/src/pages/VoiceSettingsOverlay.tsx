@@ -84,6 +84,7 @@ export function VoiceSettingsOverlay({
     } else {
       setVoices([]);
     }
+    setUnread(false);
   }
 
   /** Reads the settings after a saved change. A failed read is not a failed change. */
