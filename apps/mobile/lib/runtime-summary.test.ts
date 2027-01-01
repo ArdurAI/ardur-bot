@@ -243,6 +243,19 @@ it("points a saved runtime/location mismatch to desktop rather than moving on ph
   expect(Alert.alert).toHaveBeenCalledWith("Move to This computer", "Change location on desktop.");
   expect(request.mock.calls.some((call) => call[0] === "computer/configure")).toBe(false);
 });
+it("does not offer the owner a move that this server can never make", async () => {
+  request.mockImplementation(async (procedure) => {
+    if (procedure === "me") return { hostSupported: false };
+    return procedure === "computer/status" ? { ...status, kind: "docker" } : [];
+  });
+  await act(async () =>
+    root.render(
+      createElement(BotRuntimeSettings, { botId: "bot", mode: "dedicated", runtimeKind: "hermes" }),
+    ),
+  );
+  expect(container.textContent).toContain("Bots on this server cannot work on your computer.");
+  expect(container.textContent).not.toContain("Move to This computer");
+});
 it("does not send others to a change of location that only the owner can make", async () => {
   person.owner = false;
   request.mockImplementation(async (procedure) =>
