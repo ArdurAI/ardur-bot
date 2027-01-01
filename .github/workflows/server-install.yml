@@ -57,8 +57,10 @@ env:
   # Fixed, because the restored server looks for the model at the same address.
   MODEL_PORT: '18090'
   MAIL_PORT: '18465'
-  # The newest release whose images are published. Change it after each release.
+  # The newest release with published images. Change both after each release: the app tags after
+  # 0.1.0-alpha.2 start with a "v", the computer tags do not.
   LAST_RELEASE: 0.1.0-alpha.2
+  LAST_RELEASE_TAG: 0.1.0-alpha.2
 
 jobs:
   install:
@@ -164,7 +166,7 @@ jobs:
           cd "$server"
           sed -i -e 's|^ARDURBOT_IMAGE=.*|ARDURBOT_IMAGE=ardurbot-install/app|' \
             -e 's|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=test|' \
-            -e 's|^ARDURBOT_COMPUTER_IMAGE_REF=.*|ARDURBOT_COMPUTER_IMAGE_REF=ardurbot-install/computer:test|' .env
+            -e 's|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=ardurbot-install/computer:test|' .env
           bash install-images.sh --offline
           EOF
           cd "$server"
@@ -173,8 +175,8 @@ jobs:
           curl -fsSLO "$ARDURBOT_DOWNLOAD_BASE/install-images.sh"
           bash install-images.sh --prepare-only
           computer="ghcr.io/ardurai/ardur-bot/computer:$LAST_RELEASE"
-          sed -i -e "s|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=$LAST_RELEASE|" \
-            -e "s|^ARDURBOT_COMPUTER_IMAGE_REF=.*|ARDURBOT_COMPUTER_IMAGE_REF=$computer|" .env
+          sed -i -e "s|^ARDURBOT_IMAGE_TAG=.*|ARDURBOT_IMAGE_TAG=$LAST_RELEASE_TAG|" \
+            -e "s|^ARDURBOT_COMPUTER_IMAGE=.*|ARDURBOT_COMPUTER_IMAGE=$computer|" .env
           docker pull "$computer"
           bash install-images.sh --local
           compose="docker compose --env-file $server/.env -f $server/docker-compose.images.yml"

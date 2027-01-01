@@ -390,6 +390,18 @@ resolve_computer_image_ref() {
   export ARDURBOT_COMPUTER_IMAGE_REF="$reference"
 }
 
+# The app downloads a computer image only when it is missing. This fetches what is new behind the
+# moving tags that bots here already use; the app then renews their computers.
+refresh_computer_images() {
+  local image
+  for image in ghcr.io/ardurai/ardur-bot/computer:dev ghcr.io/ardurai/ardur-bot/computer:dev-developer; do
+    docker image inspect "$image" >/dev/null 2>&1 || continue
+    echo "Checking for a newer ${image}."
+    docker pull "$image" \
+      || echo "Could not check ${image}. The bots keep the computer image they have." >&2
+  done
+}
+
 download "$COMPOSE_FILE"
 download "$ENV_EXAMPLE"
 
@@ -414,6 +426,7 @@ else
   if ! docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull; then
     fail "could not pull images. Shell HTTP_PROXY often does not reach the Docker daemon. Configure daemon proxy/registry-mirrors, set image env vars to a reachable registry, or preload images then compose up with --pull never."
   fi
+  refresh_computer_images
 fi
 # `--wait` without `--wait-timeout` can hang on one-shot services (Compose < 2.7)
 # or never return if a healthcheck stays red (Compose < 2.17). Prefer both flags.

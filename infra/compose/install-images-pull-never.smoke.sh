@@ -61,6 +61,11 @@ log="${STUB_DOCKER_LOG:?}"
   printf '\n'
 } >> "$log"
 
+case "${1:-} ${2:-}" in
+  "image inspect") [[ " ${STUB_PRESENT_IMAGES:-} " == *" $3 "* ]]; exit ;;
+  "pull "*) exit "${STUB_PULL_EXIT:-0}" ;;
+esac
+
 if [[ "${1:-}" != compose ]]; then
   echo "STUB: unexpected docker $*" >&2
   exit 1
@@ -331,5 +336,24 @@ set -e
 [[ "$default_out" != *"unbound variable"* ]] || fail "empty array expansion aborted: $default_out"
 has_compose_pull "$tmp/default" || fail "default install should run compose pull"
 grep -q 'VERB=up' "$tmp/default/docker.log" || fail "default install should run compose up"
+grep -q '^docker pull ' "$tmp/default/docker.log" && fail "a first install should leave computer images to the app"
+
+# An update fetches the computer image that bots here use, and goes on when that fails.
+computer=ghcr.io/ardurai/ardur-bot/computer
+for pull_exit in 0 1; do
+  setup_work "$tmp/update-$pull_exit"
+  printf 'export STUB_PRESENT_IMAGES=%q STUB_PULL_EXIT=%q\n' "$computer:dev" "$pull_exit" \
+    > "$tmp/update-$pull_exit/stub-config"
+  update_out="$(run_install "$tmp/update-$pull_exit" 2>&1)" || fail "update failed: $update_out"
+  pulled="$(grep '^docker pull ' "$tmp/update-$pull_exit/docker.log")" || true
+  [[ "$pulled" == "docker pull $computer:dev" ]] || fail "update fetched: $pulled"
+  [[ "$update_out" == *"Ardur is starting"* ]] || fail "update did not start: $update_out"
+done
+[[ "$update_out" == *"The bots keep the computer image they have."* ]] \
+  || fail "a failed computer image download is not mentioned: $update_out"
+setup_work "$tmp/update-offline"
+printf 'export STUB_PRESENT_IMAGES=%q\n' "$computer:dev" > "$tmp/update-offline/stub-config"
+run_install "$tmp/update-offline" --offline >/dev/null
+grep -q '^docker pull ' "$tmp/update-offline/docker.log" && fail "--offline should not fetch a computer image"
 
 echo "ok"
