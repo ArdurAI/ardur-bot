@@ -363,6 +363,8 @@ request numbers are in brackets.
 - The desktop app says when an address is not an Ardur server, instead of showing "HTTP 405" (#671).
 - A bot's open work names a status in the same words as the board, in your language, instead of
   "in_progress" (#675).
+- The details of a local tool server and the learning curator say "Loading…" until the first answer,
+  instead of "Stopped" or "No checks yet" (#676).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
