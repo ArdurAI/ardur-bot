@@ -1190,23 +1190,30 @@ describe("computer provisioning", () => {
       fresh: true,
     };
     const updateMany = vi.fn();
+    const stop = vi.fn();
     const destroy = vi.fn();
 
     beforeEach(() => {
+      stop.mockReset().mockRejectedValue(new Error("run stopped"));
       updateMany.mockReset().mockResolvedValue({ count: 1 });
       destroy.mockReset().mockRejectedValue(new Error("run stopped"));
     });
 
-    async function start(providerRef: string | null, importWorkspace: () => Promise<void>) {
+    async function start(
+      providerRef: string | null,
+      importWorkspace: () => Promise<void>,
+      fresh = true,
+    ) {
       const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-new-home-"));
       const found = { ...row, providerRef };
       const prisma = {
         computer: { findUniqueOrThrow: vi.fn().mockResolvedValue(found), updateMany },
       } as unknown as PrismaClient;
       const sandbox = {
-        provision: vi.fn().mockResolvedValue(ref),
+        provision: vi.fn().mockResolvedValue({ ...ref, fresh }),
         prepare: vi.fn(),
         importWorkspace: vi.fn(importWorkspace),
+        stop,
         destroy,
       } as unknown as SandboxProvider;
       try {
@@ -1244,6 +1251,13 @@ describe("computer provisioning", () => {
       updateMany.mockResolvedValue({ count: 0 }).mockResolvedValueOnce({ count: 1 });
       const result = start("named-1", async () => undefined);
       await expect(result).rejects.toBeInstanceOf(ComputerBusyError);
+      expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it("is not deleted when it was there before and cannot be stopped", async () => {
+      updateMany.mockResolvedValue({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+      await expect(start(null, async () => undefined, false)).rejects.toThrow();
+      expect(stop).toHaveBeenCalledOnce();
       expect(destroy).not.toHaveBeenCalled();
     });
 
