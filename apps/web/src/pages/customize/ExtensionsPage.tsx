@@ -187,6 +187,10 @@ export default function ExtensionsPage({
                     },
                     {
                       label: t`Uninstall`,
+                      confirm: {
+                        title: t`Uninstall ${item.name}?`,
+                        description: t`Its settings are deleted, and bots can no longer use its tools.`,
+                      },
                       action: () => void action(() => bridge.uninstall(selectedSpaceId(), item.id)),
                     },
                   ]}

@@ -82,6 +82,9 @@ test("an installed extension shows its tools before a bot uses them", async ({
             installed = true;
             return item;
           },
+          uninstall: async () => {
+            installed = false;
+          },
         },
       },
     });
@@ -107,6 +110,22 @@ test("an installed extension shows its tools before a bot uses them", async ({
   await settings.getByRole("button", { name: "Actions for tea-timer" }).click();
   await page.getByRole("menuitem", { name: "Review tools" }).click();
   await expect(review).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+
+  await settings.getByRole("button", { name: "Actions for tea-timer" }).click();
+  await page.getByRole("menuitem", { name: "Uninstall" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Uninstall tea-timer?" });
+  await expect(ask).toBeVisible();
+  await captureScreenshot(page, testInfo, "desktop-extensions-uninstall");
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(settings.getByText("tea-timer")).toBeVisible();
+
+  await settings.getByRole("button", { name: "Actions for tea-timer" }).click();
+  await page.getByRole("menuitem", { name: "Uninstall" }).click();
+  await ask.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(settings.getByText("tea-timer")).toHaveCount(0);
 });
 
 test("extensions whose settings cannot be opened can be started over", async ({

@@ -220,6 +220,10 @@ export default function SkillsPage({
                         },
                         {
                           label: t`Remove`,
+                          confirm: {
+                            title: t`Remove ${skill.name}?`,
+                            description: t`The skill is deleted. This cannot be undone.`,
+                          },
                           disabled: Boolean(skill.pluginId),
                           action: () =>
                             void action(() =>

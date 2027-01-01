@@ -1598,6 +1598,10 @@ msgstr "同时应答的机器人"
 msgid "Bots are working"
 msgstr "Bot 正在工作"
 
+#: src/pages/customize/PluginsPage.tsx
+msgid "Bots can no longer use its skills, commands, and tools."
+msgstr ""
+
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
 msgid "Bots keep the board and memory current"
@@ -1701,6 +1705,7 @@ msgstr "无法连接服务器。"
 #: src/pages/capabilities/CapabilitiesPage.tsx
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/customize/ConfigureExtension.tsx
+#: src/pages/customize/CustomizeControls.tsx
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/McpConfigEditor.tsx
 #: src/pages/customize/McpCredentialFix.tsx
@@ -5418,6 +5423,14 @@ msgstr ""
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "它的对话、文件和例行任务将被永久删除。它创建的 Bot 仍留在列表中。"
 
+#: src/pages/customize/PluginsPage.tsx
+msgid "Its plugins leave this list. You can add the marketplace again later."
+msgstr ""
+
+#: src/pages/customize/ExtensionsPage.tsx
+msgid "Its settings are deleted, and bots can no longer use its tools."
+msgstr ""
+
 #: src/components/ApprovalRulesSettings.tsx
 msgid "Jev needs a TypeSafe API key."
 msgstr ""
@@ -7844,6 +7857,13 @@ msgstr "移除"
 msgid "Remove {0}"
 msgstr "移除 {0}"
 
+#. placeholder {0}: marketplace.name
+#. placeholder {0}: skill.name
+#: src/pages/customize/PluginsPage.tsx
+#: src/pages/customize/SkillsPage.tsx
+msgid "Remove {0}?"
+msgstr ""
+
 #. placeholder {0}: targetName(removing)
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remove {0}? Its saved connection and credentials will be deleted. Past run history remains."
@@ -9758,6 +9778,10 @@ msgstr ""
 msgid "The sign-in did not work"
 msgstr ""
 
+#: src/pages/customize/SkillsPage.tsx
+msgid "The skill is deleted. This cannot be undone."
+msgstr ""
+
 #: src/components/SoftwareUpdateSection.tsx
 msgid "The update did not work. The server still runs the version it had. The updater's log says why."
 msgstr ""
@@ -10337,6 +10361,13 @@ msgstr "取消关注"
 #: src/pages/customize/ExtensionsPage.tsx
 #: src/pages/customize/PluginsPage.tsx
 msgid "Uninstall"
+msgstr ""
+
+#. placeholder {0}: item.name
+#. placeholder {0}: row.name
+#: src/pages/customize/ExtensionsPage.tsx
+#: src/pages/customize/PluginsPage.tsx
+msgid "Uninstall {0}?"
 msgstr ""
 
 #: src/components/ai/CompactWorkRecord.tsx
