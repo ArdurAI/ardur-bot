@@ -698,7 +698,9 @@ describe("catalog connection lifecycle", () => {
     vi.spyOn(McpSession.prototype, "listTools").mockResolvedValue({ tools: [] });
     const disabled = fixture();
     disabled.setRow({ catalogId: null, transport: "stdio", command: "/synthetic/server" });
-    await expect(disabled.service.tools(actor, "connection")).rejects.toThrow("disabled");
+    await expect(disabled.service.tools(actor, "connection")).rejects.toThrow(
+      "does not allow this program",
+    );
     expect(connect).not.toHaveBeenCalled();
     const enabled = fixture({ stdioEnabled: true, allowedCommands: ["/synthetic/server"] });
     enabled.setRow({ catalogId: null, transport: "stdio", command: "/synthetic/server" });
@@ -745,6 +747,26 @@ describe("catalog connection lifecycle", () => {
     if (state === "connected")
       expect(f.row().lastError).toBe("Could not reach this integration. Try again.");
     expect(JSON.stringify(f.row())).not.toContain("fake-secret");
+  });
+  it.each([
+    ["programs are off", {}],
+    ["only other programs are allowed", { stdioEnabled: true, allowedCommands: ["/bin/other"] }],
+  ])("says that the installation does not allow a program when %s", async (_, stdio) => {
+    const f = fixture(stdio);
+    f.setRow({
+      catalogId: null,
+      connectionState: "disconnected",
+      transport: "stdio",
+      command: "/bin/tea",
+      endpoint: null,
+    });
+    const message =
+      "This server does not allow this program to run. The self-hosting guide says how to allow it.";
+    await expect(f.service.capture(actor, "connection")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message,
+    });
+    expect(f.row()).toMatchObject({ connectionState: "discovery-failed", lastError: message });
   });
   it("keeps a connected custom server connected when re-authorization starts", async () => {
     const f = fixture();

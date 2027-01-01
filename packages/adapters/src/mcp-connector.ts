@@ -45,7 +45,7 @@ import {
 } from "./lazy-tool-catalog.js";
 import type { McpOAuthBroker, OAuthMaterial } from "./mcp-oauth.js";
 import { McpReauthorizationRequiredError, oauthMaterialSecrets } from "./mcp-oauth.js";
-import { McpSession } from "./mcp-transport.js";
+import { McpProgramNotAllowedError, McpSession } from "./mcp-transport.js";
 import type { McpHostClient, McpSessionPort } from "./remote-host-mcp.js";
 import { RemoteHostMcpSession } from "./remote-host-mcp.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
@@ -796,7 +796,7 @@ export class McpConnector implements ConnectorProvider {
       diagnostics.setSecrets([...oauthMaterialSecrets(material), ...argumentSecrets(args)]);
       const env = { ...(material.env ?? {}) };
       if (server.transport === "stdio") {
-        if (!this.options.stdioEnabled) throw new Error("MCP stdio is disabled");
+        if (!this.options.stdioEnabled) throw new McpProgramNotAllowedError();
         await session.connectStdio({
           command: material.command ?? String(server.command ?? ""),
           args,
@@ -843,7 +843,12 @@ export class McpConnector implements ConnectorProvider {
       // the secrets: the session never reached `sessions`. Sanitizing per caller would
       // cover only whoever looked first.
       const failure = connectionError(error, server, material);
-      if (!material || failure instanceof McpReauthorizationRequiredError) throw failure;
+      if (
+        !material ||
+        failure instanceof McpReauthorizationRequiredError ||
+        failure instanceof McpProgramNotAllowedError
+      )
+        throw failure;
       if (transientIntegrationError(error))
         throw Object.assign(new Error("Could not reach this integration. Try again."), {
           code: "ECONNRESET",

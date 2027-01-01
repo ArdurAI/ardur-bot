@@ -216,10 +216,21 @@ export function withEndpointOriginFallback(
   };
 }
 
+/** Trying again cannot help here: the installation itself has to allow the program first. */
+export class McpProgramNotAllowedError extends Error {
+  readonly code = "MCP_PROGRAM_NOT_ALLOWED";
+  constructor() {
+    super(
+      "This server does not allow this program to run. The self-hosting guide says how to allow it.",
+    );
+    this.name = "McpProgramNotAllowedError";
+  }
+}
+
 function stdioParams(options: McpStdioOptions): StdioServerParameters {
   const command = options.command.trim();
   if (!command || !options.allowedCommands.includes(command)) {
-    throw new Error("MCP stdio command is not in the configured allowlist");
+    throw new McpProgramNotAllowedError();
   }
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(options.env ?? {})) {

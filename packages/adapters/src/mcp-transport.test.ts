@@ -45,7 +45,7 @@ describe("MCP transport seam", () => {
         command: process.execPath,
         allowedCommands: ["/definitely-not-node"],
       }),
-    ).rejects.toThrow("allowlist");
+    ).rejects.toThrow("does not allow this program");
     await session.close();
     assert.ok(true);
   });
