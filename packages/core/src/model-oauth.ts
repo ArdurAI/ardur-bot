@@ -47,6 +47,28 @@ export async function waitForModelOAuthCompletion(
   throw new Error("Sign-in timed out. Try again.");
 }
 
+/**
+ * Saves the account of a finished sign-in. The server repeats its answer, so a lost one is asked
+ * for again. A conflict means that the first request is still being worked on.
+ */
+export async function saveModelOAuth<T>(
+  finish: () => Promise<T>,
+  options: { signal?: AbortSignal; attempts?: number; pollIntervalMs?: number } = {},
+): Promise<T> {
+  const attempts = options.attempts ?? 6;
+  for (let attempt = 1; ; attempt += 1) {
+    throwIfAborted(options.signal);
+    try {
+      return await finish();
+    } catch (error) {
+      throwIfAborted(options.signal);
+      const working = (error as { code?: unknown } | null)?.code === "CONFLICT";
+      if (attempt >= attempts || (refusedByServer(error) && !working)) throw error;
+    }
+    await abortableDelay(options.pollIntervalMs ?? 5000, options.signal);
+  }
+}
+
 function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw signal.reason ?? new Error("OAuth polling cancelled");
 }
