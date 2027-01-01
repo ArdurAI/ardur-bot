@@ -93,4 +93,25 @@ describe("shared command and takeover admission", () => {
       "person",
     );
   });
+  it("keeps the result and frees the computer later when the database is away", async () => {
+    vi.useFakeTimers();
+    try {
+      const deleteMany = vi.fn(async (_input: unknown) => ({ count: 1 }));
+      const prisma = {
+        computerAdmission: { deleteMany },
+        $transaction: async () => {},
+      } as unknown as PrismaClient;
+      deleteMany.mockRejectedValueOnce(new Error("Connection closed"));
+      await expect(withComputerAdmission(prisma, "computer", async () => "done")).resolves.toBe(
+        "done",
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(deleteMany).toHaveBeenCalledTimes(2);
+      expect(deleteMany.mock.calls[1]).toEqual(deleteMany.mock.calls[0]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(deleteMany).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

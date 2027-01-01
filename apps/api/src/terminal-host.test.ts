@@ -7,6 +7,7 @@ import {
   TERMINAL_GRACE_MS,
   TERMINAL_REPLAY_BYTES,
 } from "@ardurbot/contracts";
+import { IsolationError } from "@ardurbot/db";
 import { HostTerminalProvider } from "@ardurbot/host-runtime/host-terminal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalGrant, TerminalSocket } from "./terminal-gateway.js";
@@ -171,7 +172,7 @@ describe("host processes through the terminal gateway", () => {
     const f = await fixture();
     const ticket = await f.gateway.request(f.grant, "https://app.example");
     const attached = await f.gateway.attach(ticket.ticket, "https://app.example", 0, f.socket);
-    f.authorize.mockRejectedValueOnce(new Error("lease lost"));
+    f.authorize.mockRejectedValueOnce(new IsolationError());
     await expect(attached.receive(encodeTerminalFrame(1, Uint8Array.of(1)))).rejects.toThrow();
     expect(f.process.write).not.toHaveBeenCalled();
     expect(f.process.killTree).toHaveBeenCalledOnce();

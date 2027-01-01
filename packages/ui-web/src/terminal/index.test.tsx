@@ -418,3 +418,78 @@ it("shows the admission reason when a terminal cannot open", async () => {
     host.remove();
   }
 });
+
+it.each(["comes back", "is refused", "stays away"])(
+  "asks for its open terminal again until it %s",
+  async (end) => {
+    vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let socket!: { onclose(): void; onmessage(event: { data: string }): void };
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 1;
+        send() {}
+        constructor() {
+          socket = this as unknown as typeof socket;
+        }
+        close() {}
+      },
+    );
+    const grant = { sessionId: "open", ticket: "ticket", path: "/api/terminal/socket" };
+    const ticket = vi.fn(async (_sessionId?: string) => grant);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const ready = () =>
+      act(async () => socket.onmessage({ data: JSON.stringify({ type: "ready", inputSeq: 0 }) }));
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    try {
+      await act(async () =>
+        root.render(<ComputerTerminal ticket={ticket} close={async () => {}} labels={labels} />),
+      );
+      await ready();
+      ticket.mockRejectedValue(new TypeError("Failed to fetch"));
+      await act(async () => socket.onclose());
+      await pass(2_500);
+      const busy = Object.assign(new Error("Busy."), { code: "TOO_MANY_REQUESTS" });
+      ticket.mockRejectedValue(busy);
+      await pass(3_000);
+      expect(ticket).toHaveBeenCalledTimes(6);
+      expect(ticket).toHaveBeenLastCalledWith("open");
+      expect(host.textContent).toContain("Connecting");
+
+      if (end === "comes back") {
+        ticket.mockResolvedValue(grant);
+        await pass(1_000);
+        await ready();
+        expect(host.textContent).not.toContain("Connecting");
+      } else if (end === "is refused") {
+        ticket.mockRejectedValue(Object.assign(new Error("It ended."), { code: "CONFLICT" }));
+        await pass(1_000);
+        expect(host.textContent).toContain("It ended.");
+      } else {
+        ticket.mockRejectedValue(new TypeError("Failed to fetch"));
+        await pass(30_000);
+        expect(host.textContent).toContain("Session ended");
+      }
+      const calls = ticket.mock.calls.length;
+      await pass(5_000);
+      expect(ticket).toHaveBeenCalledTimes(calls);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      random.mockRestore();
+      vi.useRealTimers();
+    }
+  },
+);

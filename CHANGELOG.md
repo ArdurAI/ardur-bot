@@ -437,6 +437,8 @@ request numbers are in brackets.
 - More pages on the web and on the phone no longer call a saved change failed when only loading the page
   again fails: MCP servers, models, learning, group goals, voice, messaging, routines, new chats,
   computers and integrations (#688).
+- An open terminal comes back by itself after a short loss of the network, and a database that does not
+  answer for a moment no longer ends it together with the program in it (#773).
 - A sent answer or a message in a voice call is no longer reported as failed when only reading the chat
   fails. In a call, people repeated what they had said and the bot got it twice (#689).
 - On a server opened over plain http from another computer, adding files, sending board items, notes,

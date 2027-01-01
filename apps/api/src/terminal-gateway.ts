@@ -12,6 +12,13 @@ import {
   TERMINAL_SESSION_LIMIT,
   TERMINAL_WINDOW_BYTES,
 } from "@ardurbot/contracts";
+import { IsolationError } from "@ardurbot/db";
+
+/** How often access is checked, and how soon an unfinished close is tried again. */
+const CHECK_MS = 1_000;
+const CLOSE_AGAIN_MS = 5_000;
+/** Checks without an answer after which the connection is cut. The program stays longer. */
+const CUT_AFTER = 3;
 
 export type TerminalGrant = {
   actor: Actor;
@@ -62,10 +69,18 @@ type Entry = {
   resize?: ReturnType<typeof setTimeout>;
   resizing?: Promise<void>;
   cleanup?: Promise<void>;
+  closeAgain?: ReturnType<typeof setTimeout>;
+  /** Why it was closed first, and why access ended, if it did. */
+  ending?: { reason: string; revoked?: string };
+  /** Steps of the close that are done, so that trying again does not repeat them. */
+  done: Set<string>;
+  /** Checks in a row without an answer about the access. */
+  unconfirmed: number;
 };
 type Ticket = { session: Entry; expires: number };
 export interface TerminalGatewayDeps {
   provider: TerminalProvider;
+  /** Throws an IsolationError when access ended. Any other error says nothing about it. */
   authorize(grant: TerminalGrant): Promise<void>;
   audit(
     type: TerminalAuditType,
@@ -148,6 +163,8 @@ export class TerminalGateway {
         closed: false,
         pumping: false,
         attachments: 0,
+        done: new Set(),
+        unconfirmed: 0,
       };
       if (siblings.some((sibling) => sibling.grant.releaseOnDisconnect))
         s.grant.releaseOnDisconnect = true;
@@ -160,19 +177,29 @@ export class TerminalGateway {
       }
       this.armGrace(s);
       s.monitor = setInterval(() => {
-        if (s.monitoring || s.closed) return;
+        if (s.closed) return;
+        // Counts checks, not time: after the computer slept, access is asked for first.
+        if (s.unconfirmed >= TERMINAL_GRACE_MS / CHECK_MS) {
+          void this.close(s, "revoked", true).catch(() => {});
+          return;
+        }
+        if (s.unconfirmed >= CUT_AFTER) s.socket?.close();
+        s.unconfirmed += 1;
+        if (s.monitoring) return;
         s.monitoring = true;
         void this.validate(s)
           .catch(() => {})
           .finally(() => {
             s.monitoring = false;
           });
-      }, 1_000);
+      }, CHECK_MS);
       s.monitor.unref?.();
       void this.collect(s);
       return this.issue(s);
-    } catch {
+    } catch (error) {
       await this.deps.audit("denied", grant, sessionId ?? "", "authorization-or-session");
+      // The session may still be there: only say that it ended when that is known.
+      if (sessionId && !isRefusal(error)) throw error;
       throw new Error(TERMINAL_ENDED);
     }
   }
@@ -222,9 +249,13 @@ export class TerminalGateway {
     if (s.attachments++) {
       try {
         await this.deps.audit("reconnected", s.grant, s.id, "new-ticket");
-      } catch {
-        await this.close(s, "audit-failed");
-        throw new Error(TERMINAL_ENDED);
+      } catch (error) {
+        // No connection without its record. The program stays for the next try.
+        if (!s.closed && s.socket === socket) {
+          s.socket = undefined;
+          this.armGrace(s);
+        }
+        throw error;
       }
     }
     s.ack = ack;
@@ -286,12 +317,19 @@ export class TerminalGateway {
           s.resize = setTimeout(() => {
             s.resizing = (s.resizing ?? Promise.resolve())
               .then(() => this.validate(s))
-              .then(() => this.deps.provider.resize(s.id, frame.cols, frame.rows))
-              .then(() => {
-                s.cols = frame.cols;
-                s.rows = frame.rows;
-              })
-              .catch(() => this.close(s, "resize-failed"));
+              .then(
+                async () => {
+                  try {
+                    await this.deps.provider.resize(s.id, frame.cols, frame.rows);
+                    s.cols = frame.cols;
+                    s.rows = frame.rows;
+                  } catch {
+                    await this.close(s, "resize-failed").catch(() => {});
+                  }
+                },
+                // The page connects again and sends its size then.
+                () => socket.close(),
+              );
           }, 50);
         } else if (frame.type === "close") await this.close(s, "human-closed");
         else await socket.send(JSON.stringify({ type: "pong" }));
@@ -308,9 +346,12 @@ export class TerminalGateway {
   private async validate(s: Entry) {
     if (s.closed) throw new Error(TERMINAL_ENDED);
     try {
-      if (s.grant.context.expiresAt <= this.now()) throw new Error("expired");
+      if (s.grant.context.expiresAt <= this.now()) throw new IsolationError();
       await this.deps.authorize(s.grant);
-    } catch {
+      s.unconfirmed = 0;
+    } catch (error) {
+      // Without an answer nothing passes, but the program stays until the monitor gives up.
+      if (!isRefusal(error)) throw error;
       await this.close(s, "revoked", true);
       throw new Error(TERMINAL_ENDED);
     }
@@ -404,21 +445,33 @@ export class TerminalGateway {
   }
   async close(s: Entry, reason: string, revoked = false): Promise<void> {
     s.closed = true;
+    // Closing again, by a retry or by a person, must not change what the records say.
+    s.ending ??= { reason };
+    if (revoked) s.ending.revoked ??= reason;
+    const ending = s.ending;
     s.wake?.();
     clearTimeout(s.grace);
     clearTimeout(s.resize);
     clearInterval(s.monitor);
+    clearTimeout(s.closeAgain);
     s.socket?.close();
     s.socket = undefined;
     for (const [key, value] of this.tickets) if (value.session === s) this.tickets.delete(key);
     if (s.cleanup) return s.cleanup;
+    const once = async (step: string, work: () => Promise<unknown>) => {
+      if (s.done.has(step)) return;
+      await work();
+      s.done.add(step);
+    };
     s.cleanup = (async () => {
-      try {
-        if (revoked) await this.deps.audit("revoked", s.grant, s.id, reason);
-      } finally {
-        await this.deps.provider.close(s.id, reason);
-      }
-      await this.deps.audit("closed", s.grant, s.id, reason);
+      // The program ends even when its record has to wait for the database.
+      const steps = await Promise.allSettled([
+        ending.revoked &&
+          once("revoked", () => this.deps.audit("revoked", s.grant, s.id, ending.revoked!)),
+        once("process", () => this.deps.provider.close(s.id, ending.reason)),
+      ]);
+      for (const step of steps) if (step.status === "rejected") throw step.reason;
+      await once("closed", () => this.deps.audit("closed", s.grant, s.id, ending.reason));
       s.output = [];
       s.retained = 0;
       const remaining = [...this.sessions.values()].filter(
@@ -426,7 +479,8 @@ export class TerminalGateway {
       );
       if (s.grant.releaseOnDisconnect) {
         for (const other of remaining) other.grant.releaseOnDisconnect = true;
-        if (!remaining.length && reason === "disconnected") await this.deps.disconnected?.(s.grant);
+        if (!remaining.length && ending.reason === "disconnected")
+          await this.deps.disconnected?.(s.grant);
       }
       this.sessions.delete(s.id);
     })();
@@ -434,6 +488,12 @@ export class TerminalGateway {
       await s.cleanup;
     } catch (error) {
       s.cleanup = undefined;
+      // A session that stays half closed would keep this computer from opening a new terminal.
+      clearTimeout(s.closeAgain);
+      s.closeAgain = setTimeout(() => {
+        void this.close(s, ending.reason).catch(() => {});
+      }, CLOSE_AGAIN_MS);
+      s.closeAgain.unref?.();
       throw error;
     }
   }
@@ -464,6 +524,11 @@ export class TerminalGateway {
 }
 function hash(value: string) {
   return createHash("sha256").update(value).digest("hex");
+}
+function isRefusal(error: unknown) {
+  return (
+    error instanceof IsolationError || (error instanceof Error && error.message === TERMINAL_ENDED)
+  );
 }
 function sameGrant(a: TerminalGrant, b: TerminalGrant) {
   return (

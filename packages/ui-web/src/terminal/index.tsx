@@ -2,7 +2,9 @@ import {
   decodeTerminalFrame,
   encodeTerminalFrame,
   parseTerminalReplaySize,
+  refusedByServer,
   TERMINAL_FRAME_BYTES,
+  TERMINAL_GRACE_MS,
   terminalWebLink,
   validateTerminalSize,
 } from "@ardurbot/core";
@@ -215,6 +217,18 @@ export default function ComputerTerminal({
       attributes: true,
       attributeFilter: ["data-theme", "class"],
     });
+    // The server keeps an open terminal for a while after the connection is lost.
+    const tryAgain = () => {
+      lostAt ||= Date.now();
+      if (Date.now() - lostAt >= TERMINAL_GRACE_MS) return false;
+      setState("connecting");
+      // Several terminals lose the connection together and would keep meeting each other.
+      const wait = 1_000 + Math.random() * 500;
+      retry = setTimeout(() => {
+        void connect();
+      }, wait);
+      return true;
+    };
     const connect = async () => {
       if (disposed || connecting) return;
       connecting = true;
@@ -222,6 +236,7 @@ export default function ComputerTerminal({
       ready = false;
       terminal.options.disableStdin = true;
       setState(sessionId ? "connecting" : "opening");
+      let answered = false;
       try {
         const grant = await serialize(async () => {
           if (disposed) return;
@@ -234,6 +249,7 @@ export default function ComputerTerminal({
           admitted = true;
           return granted;
         });
+        answered = true;
         if (!grant || disposed) return;
         sessionId = grant.sessionId;
         currentSession.current = sessionId;
@@ -339,23 +355,17 @@ export default function ComputerTerminal({
           ready = false;
           terminal.options.disableStdin = true;
           if (disposed || socket !== next) return;
-          lostAt ||= Date.now();
-          if (Date.now() - lostAt >= 30_000) {
-            setState("ended");
-            return;
-          }
-          setState("connecting");
-          retry = setTimeout(() => {
-            void connect();
-          }, 1_000);
+          if (!tryAgain()) setState("ended");
         };
         next.onerror = () => next.close();
       } catch (cause) {
         if (!disposed) {
+          const unanswered = sessionId && !answered && !refusedByServer(cause);
+          if (unanswered && tryAgain()) return;
           setError(
             initialSession && fresh && labelsRef.current.expired
               ? labelsRef.current.expired
-              : cause instanceof Error
+              : !unanswered && cause instanceof Error
                 ? cause.message
                 : null,
           );

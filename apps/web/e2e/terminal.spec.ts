@@ -71,8 +71,12 @@ test("Terminal loads on demand and shell shortcuts stay in the terminal", async 
   await page.route("**/rpc/terminal/available", (route) =>
     route.fulfill({ json: { json: { available: true } } }),
   );
-  await page.route("**/rpc/terminal/ticket", (route) =>
-    route.fulfill({
+  const lost = { answers: 0 };
+  const asked: unknown[] = [];
+  await page.route("**/rpc/terminal/ticket", (route) => {
+    asked.push(route.request().postDataJSON().json.sessionId);
+    if (lost.answers-- > 0) return route.abort("connectionreset");
+    return route.fulfill({
       json: {
         json: {
           sessionId: "terminal-session",
@@ -80,12 +84,14 @@ test("Terminal loads on demand and shell shortcuts stay in the terminal", async 
           path: "/api/terminal/socket",
         },
       },
-    }),
-  );
+    });
+  });
   await page.route("**/rpc/terminal/close", (route) =>
     route.fulfill({ json: { json: { ok: true } } }),
   );
+  let drop = async () => {};
   await page.routeWebSocket("**/api/terminal/socket", (socket) => {
+    drop = () => socket.close();
     socket.onMessage((message) => {
       if (typeof message === "string" && JSON.parse(message).type === "connect") {
         socket.send(JSON.stringify({ type: "ready", inputSeq: 0 }));
@@ -135,6 +141,16 @@ test("Terminal loads on demand and shell shortcuts stay in the terminal", async 
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("computer-viewport")).toBeVisible();
   await captureScreenshot(page, testInfo, "terminal-tab");
+
+  // The network is away for a moment: the open terminal comes back by itself.
+  lost.answers = 2;
+  const before = asked.length;
+  await drop();
+  await expect(page.getByText("Reconnecting terminal", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "terminal-reconnecting");
+  await expect(page.getByText("Reconnecting terminal", { exact: true })).toBeHidden();
+  await expect(page.getByText(/^Session ended/)).toBeHidden();
+  expect(asked.slice(before)).toEqual(Array(3).fill("terminal-session"));
 });
 
 test("workspace keeps four distinct terminals and releases only at the final close", async ({
