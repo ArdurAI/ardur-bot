@@ -207,11 +207,10 @@ export async function checkpointRunComputerWorkspace(
 
 export async function checkpointAndRecordComputerWorkspace(
   deps: { home: AgentHomeStore; sandbox: SandboxProvider; prisma: PrismaClient },
-  computerRecord: { id: string; homeKey: string; homeEditedPaths?: string[] },
+  computerRecord: { id: string; homeKey: string },
   computer: ComputerRef,
   context: AdapterContext,
 ): Promise<string> {
-  await restoreEditedFiles(deps.home, deps.sandbox, computerRecord, computer, context);
   const revision = await checkpointComputerWorkspace(
     deps.home,
     deps.sandbox,
@@ -221,10 +220,7 @@ export async function checkpointAndRecordComputerWorkspace(
   );
   await deps.prisma.computer.updateMany({
     where: { id: computerRecord.id },
-    data: {
-      homeRevision: revision,
-      ...(computerRecord.homeEditedPaths?.length ? { homeEditedPaths: [] } : {}),
-    },
+    data: { homeRevision: revision },
   });
   return revision;
 }
