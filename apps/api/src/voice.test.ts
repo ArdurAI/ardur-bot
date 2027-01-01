@@ -186,6 +186,10 @@ describe("listConnectedVoices", () => {
       code: "PRECONDITION_FAILED",
       message: "ElevenLabs rejected that key. Check the key and that it has speech permissions.",
     });
+    const long = { message: "busy ".repeat(1000) };
+    const error = await answer(async () => Response.json(long, { status: 503 })).catch((e) => e);
+    expect(error.message).toContain("busy busy");
+    expect(error.message.length).toBeLessThan(400);
     const lost = async () => Promise.reject(new TypeError("fetch failed"));
     await expect(answer(lost)).rejects.toMatchObject({
       message: "Could not reach ElevenLabs. Try again.",

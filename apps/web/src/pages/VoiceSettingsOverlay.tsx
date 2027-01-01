@@ -222,6 +222,9 @@ export function VoiceSettingsOverlay({
                   onClick={() => {
                     setProvider(entry.id);
                     setApiKey("");
+                    // Should reading fail, the voices of the other provider must not stay.
+                    setVoices([]);
+                    setVoiceId("");
                     setError(null);
                     setNotice(null);
                     markPending("voice");
