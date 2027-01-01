@@ -1191,6 +1191,50 @@ it.each([
   }
 });
 
+it.each(["first read", "removal"])("opens the setup on the first read only (%s)", async (when) => {
+  const bots = state.bots;
+  const archived = { listArchived: async () => [] };
+  Object.assign(rpc.bots, archived);
+  Object.assign(rpc.groups, archived);
+  function Address() {
+    return <output data-testid="route">{useLocation().pathname}</output>;
+  }
+  const first = when === "first read";
+  if (first) {
+    state.bots = [];
+    // The list is read on its own when the combined first answer fails.
+    state.bootstrapGate = Promise.reject(new TypeError("Failed to fetch"));
+    state.bootstrapGate.catch(() => undefined);
+  }
+  try {
+    root.render(
+      <MemoryRouter initialEntries={["/app"]}>
+        <Address />
+        <Routes>
+          <Route path="/onboarding" element={null} />
+          <Route path="*" element={<ShellPage dashboard />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    if (!first) {
+      await until(() => host.querySelector('[data-roster-bot-id="bot-2"]') !== null);
+      await tick(150);
+      state.bots = [];
+      const before = count("spaces.list");
+      await chooseInChatMenu("Archive");
+      await until(() => count("spaces.list") > before);
+    } else await until(() => count("spaces.list") > 0);
+    await tick(150);
+    // The setup makes a bot by itself, so it must not follow the removal of the last one.
+    expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(
+      first ? "/onboarding" : "/app",
+    );
+  } finally {
+    state.bots = bots;
+    for (const list of [rpc.bots, rpc.groups]) Reflect.deleteProperty(list, "listArchived");
+  }
+});
+
 it("opens the dashboard account popover on its first click with the existing actions", async () => {
   root.render(
     <StrictMode>

@@ -165,6 +165,9 @@ function retryButton() {
     (button) => button.textContent === "Retry",
   )!;
 }
+function laterButton() {
+  return [...container.querySelectorAll("button")].find((button) => button.textContent === "Later");
+}
 
 it.each(["account", "catalog"] as const)(
   "a failed %s read never creates a bot and retry recovers",
@@ -180,6 +183,8 @@ it.each(["account", "catalog"] as const)(
     expect(container.querySelector("select")).toBeNull();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.navigate).not.toHaveBeenCalled();
+    await act(async () => laterButton()!.click());
+    expect(api.navigate).toHaveBeenCalledExactlyOnceWith("/app?view=dashboard");
     await act(async () => retryButton().click());
     expect(api.me).toHaveBeenCalledTimes(2);
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -196,6 +201,7 @@ it("retry recovers to model selection when the confirmed account needs a model",
   await act(async () => root.render(<OnboardingPage />));
   await act(async () => retryButton().click());
   expect(container.querySelector("h1")?.textContent).toBe("Connect a model");
+  expect(laterButton()).toBeDefined();
   expect(api.create).not.toHaveBeenCalled();
 });
 

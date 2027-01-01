@@ -721,6 +721,7 @@ export function ShellPage({
   const groupRefreshEpoch = useRef(0);
   const botsRefreshEpoch = useRef(0);
   const botsRefreshApplied = useRef(0);
+  const chatListRead = useRef(false);
   const archivedBotsRefreshEpoch = useRef(0);
   const botsRefreshInFlight = useRef(0);
   // A very fast run can finish over SSE while its threads.send response is still
@@ -1351,8 +1352,11 @@ export function ShellPage({
         setSpaces(navigation.spaces);
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
+        // Deleting the last bot on the start page must not open the setup, which makes a new one.
+        const opensSetup = chatListRead.current ? !teamView.current : startsSetup.current;
+        chatListRead.current = true;
         if (
-          startsSetup.current &&
+          opensSetup &&
           includeArchived &&
           list.length === 0 &&
           archived?.length === 0 &&
@@ -1605,6 +1609,7 @@ export function ShellPage({
           setGroups(groupList);
           setSpaces(bootstrap.spaces);
           setInitialBotsLoaded(true);
+          chatListRead.current = true;
         }
         // Bootstrap may finish after navigation or a newer snapshot/SSE update.
         // Seed only the selected DM, and use the same cursor guard as refreshes.

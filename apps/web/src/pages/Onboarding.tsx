@@ -411,11 +411,17 @@ export function OnboardingPage() {
   return (
     <div className="min-h-full bg-background px-6 py-12">
       <div className="mx-auto w-full max-w-[560px]">
-        {step === "model" || step === "integrations" || step === "bot" ? (
-          <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-end gap-4">
+          {step === "model" || step === "integrations" || step === "bot" ? (
             <FeatureDocsLink featureId="onboarding" title={t`Connect a model`} />
-          </div>
-        ) : null}
+          ) : null}
+          {step !== "bot" || error ? (
+            // The Dashboard has the settings and the account menu, also without a bot.
+            <Button variant="ghost" size="sm" onClick={() => navigate("/app?view=dashboard")}>
+              <Trans>Later</Trans>
+            </Button>
+          ) : null}
+        </div>
         {step === "loading" ? (
           <p className="text-muted-foreground">
             <Trans>Loading…</Trans>

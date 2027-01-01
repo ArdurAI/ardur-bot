@@ -44,6 +44,12 @@ test("onboarding requires a model when the deployment has none", async ({ page }
   await expect(page.getByRole("heading", { name: "Connect a model" })).toBeVisible();
   await expect(page).toHaveURL(/\/onboarding$/);
   await captureScreenshot(page, testInfo, "start-page-without-a-bot");
+
+  // The Dashboard has the account menu, so nobody is held in the setup.
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(page.getByTestId("dashboard")).toBeVisible();
+  await expect(page.getByTestId("user-menu-trigger")).toBeVisible();
+  await expect(page).toHaveURL(/\/app\?view=dashboard$/);
 });
 
 for (const unavailable of ["empty", "failed"] as const) {

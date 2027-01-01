@@ -5609,8 +5609,9 @@ msgid "Late usage arrived after acceptance."
 msgstr "Llegó uso tardío después de la aceptación."
 
 #: src/components/DesktopUpdates.tsx
+#: src/pages/Onboarding.tsx
 msgid "Later"
-msgstr ""
+msgstr "Más tarde"
 
 #: src/pages/LearningInbox.tsx
 msgid "Later edits overlap this change. Review both versions in History."
