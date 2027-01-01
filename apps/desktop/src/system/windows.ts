@@ -19,6 +19,7 @@ export function createQuickAccessWindow(input: {
     minWidth: 400,
     minHeight: 180,
     alwaysOnTop: true,
+    autoHideMenuBar: true,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
