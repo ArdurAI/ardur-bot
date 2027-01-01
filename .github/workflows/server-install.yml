@@ -4,6 +4,8 @@ name: Server install
 # the bot's own container, every settings page, and new containers for all services as in an update.
 #   images:  install-images.sh with docker-compose.images.yml
 #   compose: "Docker Compose (single machine)" in the guide, docker-compose.yml
+# Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
+# "compose" with scripts/backup.sh and scripts/restore.sh.
 # The images are built here. So this does not show that the published files and images can be
 # downloaded, and it does not cover "Run from source" (pnpm dev) in the README.
 on:
@@ -15,6 +17,7 @@ on:
       - '.github/workflows/server-install.yml'
       - '.dockerignore'
       - '.env.example'
+      - 'docs/self-host.md'
       - 'apps/api/src/**'
       - 'apps/web/e2e-server/**'
       - 'apps/web/e2e/catalog-model-picker.ts'
@@ -29,6 +32,8 @@ on:
       - 'packages/*/src/**'
       - 'packages/db/prisma/**'
       - 'pnpm-lock.yaml'
+      - 'scripts/backup.sh'
+      - 'scripts/restore.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,6 +45,8 @@ env:
   DOCKERHUB_LIBRARY_PREFIX: mirror.gcr.io/library/
   POSTGRES_IMAGE: mirror.gcr.io/library/postgres:16
   BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
+  # Fixed, because the restored server looks for the model at the same address.
+  MODEL_PORT: '18090'
 
 jobs:
   install:
@@ -112,7 +119,29 @@ jobs:
           INSTALL: ${{ matrix.install }}
         run: |
           export REPLACE_CONTAINERS="$SERVER_COMPOSE up -d --force-recreate --pull never"
-          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            server-install
+      - name: Back up, remove and restore with the commands of the guide
+        if: matrix.install == 'images'
+        run: |
+          restored="$RUNNER_TEMP/restored"
+          bash infra/compose/restore-from-guide.sh "$RUNNER_TEMP/server" "$restored"
+          compose="docker compose --env-file $restored/.env -f $restored/docker-compose.images.yml"
+          echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
+      - name: Back up, remove and restore with the scripts
+        if: matrix.install == 'compose'
+        run: |
+          set -euo pipefail
+          ./scripts/backup.sh
+          $SERVER_COMPOSE stop
+          docker ps -aq --filter label=ardurbot.managed=true | xargs -r docker rm -f
+          $SERVER_COMPOSE down -v
+          sudo rm -rf data
+          ./scripts/restore.sh backups/*
+      - name: Use the restored server
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/restored server-restored
       - name: Show the server's logs
         if: failure()
         run: |

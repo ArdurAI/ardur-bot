@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@ardurbot/db";
 import { afterEach, expect, it, vi } from "vitest";
 
-const fake = vi.hoisted(() => ({ inspect: vi.fn(), owner: vi.fn() }));
+const fake = vi.hoisted(() => ({ inspect: vi.fn(), owner: vi.fn(), integrations: vi.fn() }));
 vi.mock("@ardurbot/adapters", () => ({ nativeHostOwner: fake.owner }));
 vi.mock("@ardurbot/host-runtime/host-environment", () => ({
   getHostEnvironment: async () => ({ env: { PATH: "/fixture/bin" } }),
@@ -30,12 +30,20 @@ it("shows source host inventory to its sole owner without offering a paired disc
     diagnostic:
       "Your login shell profile failed to load (zsh, exit 1); commands run with a default PATH",
   });
+  fake.integrations.mockResolvedValueOnce([{ id: "azure", state: "unavailable" }]);
   expect(await sourceHostStatus(prisma, "owner", "docker")).toMatchObject({
     configured: false,
     connected: true,
-    health: { environment: { tools: [{ name: "gh", status: "signed in" }] } },
+    health: {
+      environment: { tools: [{ name: "gh", status: "signed in" }] },
+      integrations: [{ state: "unavailable" }],
+    },
   });
-  await sourceHostStatus(prisma, "owner", "docker");
+  // A program that was slow once must not count as failed for as long as the rest is kept.
+  fake.integrations.mockResolvedValueOnce([{ id: "azure", state: "needs-sign-in" }]);
+  expect(await sourceHostStatus(prisma, "owner", "docker")).toMatchObject({
+    health: { integrations: [{ state: "needs-sign-in" }] },
+  });
   expect(fake.inspect).toHaveBeenCalledOnce();
   expect(fake.inspect).toHaveBeenCalledWith(expect.any(Promise), false);
 });
@@ -66,5 +74,5 @@ it("never probes a packaged API container, another user's host, or a container-o
 });
 
 vi.mock("@ardurbot/host-runtime/host-integrations", () => ({
-  inspectHostIntegrations: async () => [],
+  inspectHostIntegrations: fake.integrations,
 }));

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { runContinueJob } from "@ardurbot/adapter-kit";
-import { discoverFleet, FleetCatalog, localFleetService } from "@ardurbot/adapters";
+import { discoverFleet, FleetCatalog, localFleetService, withoutEngines } from "@ardurbot/adapters";
 import type { FleetTarget } from "@ardurbot/contracts";
 import {
   ComputerConnectionSettingsSchema,
@@ -67,7 +67,7 @@ export async function fleetList(deps: RouterDeps, context: AdapterContext) {
 }
 const discoveries = new WeakMap<PrismaClient, { expires: number; value: Promise<FleetTarget[]> }>();
 export async function fleetDiscover(
-  deps: Pick<RouterDeps, "prisma" | "hostBridge">,
+  deps: Parameters<typeof fleetCatalog>[0],
   context: AdapterContext,
 ) {
   const bridge = process.env.ARDURBOT_HOST_BRIDGE === "api" ? deps.hostBridge : undefined;
@@ -76,11 +76,14 @@ export async function fleetDiscover(
   if (bridge && !(await bridge.status(context.userId)).connected) return [];
   const cached = discoveries.get(deps.prisma);
   if (cached && cached.expires > Date.now()) return cached.value;
-  const value = bridge
+  const found = bridge
     ? bridge
         .fleetResult({ op: "computer.remote.discover" }, context)
         .then((value) => FleetTargetSchema.array().parse(value))
     : discoverFleet();
+  const value = Promise.all([found, fleetCatalog(deps).builtinEngineId(context)]).then(
+    ([targets, builtin]) => withoutEngines(targets, builtin ? [builtin] : []),
+  );
   discoveries.set(deps.prisma, { expires: Date.now() + 30000, value });
   return value;
 }

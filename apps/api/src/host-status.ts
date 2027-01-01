@@ -64,14 +64,12 @@ export async function sourceHostStatus(
       probeClaude(),
       probeCodex(),
       probeAntigravity(),
-      inspectHostIntegrations(),
     ])
-      .then(([environment, claude, codex, antigravity, integrations]) => ({
+      .then(([environment, claude, codex, antigravity]) => ({
         platform: process.platform as HostHealth["platform"],
         roots: [],
         load: 0,
         environment,
-        integrations,
         claude,
         codex,
         antigravity,
@@ -82,10 +80,12 @@ export async function sourceHostStatus(
       });
   }
   const file = process.env.ARDURBOT_HOST_ROOTS_FILE;
-  const [current, roots] = await Promise.all([
+  const [current, integrations, roots] = await Promise.all([
     health,
+    // These answers have their own rule for how long they are kept.
+    inspectHostIntegrations(),
     file ? readRegisteredFolders(file) : [homedir()],
   ]);
   // There is no paired registration to disconnect in source mode.
-  return { configured: false, connected: true, roots, health: { ...current, roots } };
+  return { configured: false, connected: true, roots, health: { ...current, integrations, roots } };
 }

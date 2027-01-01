@@ -7,6 +7,7 @@ import {
   dockerContextName,
   parseDockerContexts,
   parseTailscalePeers,
+  withoutEngines,
 } from "./discovery.js";
 import { engineCommand } from "./docker-sandbox.js";
 import { engineFailureReason, probeEngineEndpoint } from "./probe.js";
@@ -99,6 +100,46 @@ it("distinguishes empty local discovery from timeout and never probes a Tailscal
   }
 });
 
+it("lists an engine once when two local addresses lead to it", async () => {
+  const contexts = [
+    ["one", "unix:///fixture/engine.sock"],
+    ["link", "unix:///fixture/link.sock"],
+    ["other", "unix:///fixture/other.sock"],
+    ["remote", "ssh://runner@computer.invalid"],
+    ["silent", "unix:///fixture/silent.sock"],
+  ];
+  const ids: Record<string, string> = { one: "A", link: "A", other: "B", remote: "A" };
+  const processes: FleetProcess = {
+    start: vi.fn(),
+    run: vi.fn(async (name, argv) => {
+      const reply = (code: number, text = "") => ({
+        code,
+        stdout: Buffer.from(text),
+        stderr: Buffer.alloc(0),
+      });
+      if (name !== "docker") return reply(1);
+      if (argv[0] === "context") {
+        const lines = contexts.map(([Name, DockerEndpoint]) => ({ Name, DockerEndpoint }));
+        return reply(0, lines.map((line) => JSON.stringify(line)).join("\n"));
+      }
+      const id = ids[argv[1] ?? ""];
+      return id ? reply(0, JSON.stringify({ ID: id })) : reply(1);
+    }),
+  };
+  const report = await discoverFleetReport(processes, undefined, () => false);
+  expect(report.targets.map((target) => target.context)).toEqual([
+    "one",
+    "other",
+    "remote",
+    "silent",
+  ]);
+  expect(withoutEngines(report.targets, ["A"]).map((target) => target.context)).toEqual([
+    "other",
+    "remote",
+    "silent",
+  ]);
+});
+
 it("names Docker contexts by their actual engine and profile", () => {
   expect(dockerContextName("desktop-linux")).toContain("Docker Desktop");
   expect(dockerContextName("orbstack")).toContain("OrbStack");
@@ -183,7 +224,8 @@ it.each([
     { kind: "docker", endpoint: "unix:///fixture/engine.sock" },
     { run, start: vi.fn() } as FleetProcess,
   );
-  expect(probed).toMatchObject({ status, ...(reason ? { reason } : {}) });
+  expect(probed.reachability).toMatchObject({ status, ...(reason ? { reason } : {}) });
+  expect(probed.engineId).toBeUndefined();
   expect(run.mock.calls[0]?.[1]).toEqual([
     "--host",
     "unix:///fixture/engine.sock",

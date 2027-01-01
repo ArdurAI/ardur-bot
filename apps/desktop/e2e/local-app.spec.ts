@@ -114,6 +114,9 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
       await settings.getByTestId(`settings-nav-${section}`).click();
       await expect(settings).toHaveAttribute("data-settings-section", section);
       await seen.settle(settings);
+      // A command-line tool can be slow on its first start. The page has to ask it again by itself.
+      const slow = settings.getByText("Could not check this computer.");
+      if (section === "integrations") await expect(slow).toHaveCount(0, { timeout: 45_000 });
       await seen.inspect(settings, width);
       await page.screenshot({ path: path.join(SCREENS, `16-local-app-${section}.png`) });
     });
