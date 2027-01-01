@@ -652,8 +652,10 @@ describe("lingui catalogs", () => {
       for (const sentence of sentences) {
         const entries = catalog.split(`msgid ${JSON.stringify(sentence)}\n`).length - 1;
         expect(entries, `${locale}: ${sentence}`).toBe(1);
-        expect(catalog, `${locale}: ${sentence}`).toContain(
-          `#: src/lib/goal-plan-phone-copy.ts\nmsgid ${JSON.stringify(sentence)}`,
+        // A page of the web app may use the same sentence and is listed below the shared definition.
+        const [references = ""] = catalog.split(`msgid ${JSON.stringify(sentence)}\n`);
+        expect(references.split("\n\n").at(-1), `${locale}: ${sentence}`).toContain(
+          "#: src/lib/goal-plan-phone-copy.ts\n",
         );
         expect(catalog, `${locale}: ${sentence}`).not.toContain(
           `msgid ${JSON.stringify(sentence)}\nmsgstr ""`,
