@@ -463,6 +463,8 @@ it("marks the open item as done and offers to undo it", async () => {
     ids: ["ready"],
     reason: "Completed",
   });
+  // The open item covers the page, so Undo has to be inside it.
+  expect(button("Undo")!.closest('[role="dialog"]')).not.toBeNull();
   await act(async () => button("Undo")!.click());
   expect(calls.update).toHaveBeenCalledExactlyOnceWith({
     workspaceId: "workspace",
