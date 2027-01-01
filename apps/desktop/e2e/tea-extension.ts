@@ -126,7 +126,8 @@ export async function installExtension(running: ElectronApplication, page: Page,
   await form.getByLabel("Secret word").fill("oolong-word");
   await form.getByRole("button", { name: "Install", exact: true }).click();
   const review = page.getByRole("dialog", { name: "Review tools" });
-  await expect(review.getByText("get_steep_time").first()).toBeVisible({ timeout: 60_000 });
+  const permission = review.getByLabel("Permission for get_steep_time");
+  await expect(permission).toBeVisible({ timeout: 60_000 });
   await review.getByRole("button", { name: "Save", exact: true }).click();
   await expect(review).toBeHidden();
   await expect(settings.getByText("Says how long tea needs")).toBeVisible();
