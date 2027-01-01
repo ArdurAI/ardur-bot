@@ -1460,18 +1460,25 @@ function Thread() {
     [router],
   );
 
-  const [spokenId, setSpokenId] = useState<string | null>(null);
+  // A new object per start, so that the end of an earlier start does not clear a later one.
+  const [spoken, setSpoken] = useState<{ id: string } | null>(null);
   const speak = useCallback(
     (message: MobileMessage) => {
-      setSpokenId(message.id);
+      const started = { id: message.id };
+      setSpoken(started);
       void speakMessage(message.botId ?? botId ?? snap?.members?.[0]?.botId ?? "", message)
         .catch((err) => Alert.alert(t("Could not speak"), errorMessage(err, t("Try again."))))
-        .finally(() => setSpokenId((current) => (current === message.id ? null : current)));
+        .finally(() => setSpoken((current) => (current === started ? null : current)));
     },
     [botId, snap?.members],
   );
-  // Nothing outside this chat can stop the voice, so it ends with the chat.
-  useEffect(() => stopSpeaking, [botId, groupId]);
+  const stopReading = useCallback(() => {
+    stopSpeaking();
+    setSpoken(null);
+  }, []);
+  // Nothing outside this chat can stop the voice, so it ends when the person leaves the chat,
+  // also when another chat opens on top and this one stays mounted.
+  useFocusEffect(useCallback(() => stopReading, [stopReading, botId, groupId]));
 
   function selectComposerAction(option: ComposerMenuOption) {
     setComposerSheet(null);
@@ -1698,8 +1705,8 @@ function Thread() {
         : []),
       ...(message.role === "bot" && blockText(message)
         ? [
-            message.id === spokenId
-              ? { name: "speak", text: t("Stop reading aloud"), onPress: stopSpeaking }
+            message.id === spoken?.id
+              ? { name: "speak", text: t("Stop reading aloud"), onPress: stopReading }
               : { name: "speak", text: t("Speak message"), onPress: () => speak(message) },
           ]
         : []),
