@@ -6,11 +6,11 @@ import {
   type JobPublisher,
   type JobWorkerHost,
 } from "@ardurbot/adapter-kit";
-import { isTooManyDatabaseConnections } from "@ardurbot/db";
+import { isDatabaseUnreachable, isTooManyDatabaseConnections } from "@ardurbot/db";
 import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@ardurbot/logging";
 import type { WorkerEvents } from "graphile-worker";
 import { makeWorkerUtils, type Runner, run, type WorkerUtils } from "graphile-worker";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { tracePoint } from "./scoreboard-trace.js";
 
 function memoryDeliveryQueue(job: BackgroundJob): string | undefined {
@@ -78,6 +78,11 @@ export function databaseCapacityBackoffMs(attempt: number): number {
   return Math.min(30_000, 200 * 2 ** Math.min(attempt, 8));
 }
 
+/** The database is full or away. Both pass without a change to this process. */
+function canRestartRunner(error: unknown): boolean {
+  return isTooManyDatabaseConnections(error) || isDatabaseUnreachable(error);
+}
+
 export class GraphileJobWorkerHost implements JobWorkerHost {
   private admissionClosed = false;
   private readonly activeJobs = new Set<Promise<void>>();
@@ -87,7 +92,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
   private handlers: BackgroundJobHandlers | undefined;
   private stopping = false;
   private superviseTask: Promise<void> | undefined;
-  private wakeSleep: (() => void) | undefined;
+  private readonly sleepers = new Set<() => void>();
 
   constructor(
     private readonly pgPool: Pool,
@@ -99,7 +104,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
        * while the worker is still saving, and makes the worker's `stop()` fail.
        */
       noHandleSignals?: boolean;
-      /** Test seam: delay between 53300 restart attempts. */
+      /** Test seam: delay between attempts to restart the runner or to reach the database. */
       sleep?: (ms: number) => Promise<void>;
     } = {},
   ) {}
@@ -120,14 +125,14 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     this.handlers = handlers;
     await this.launchRunner();
     // run() resolves once the runner is up; runner.promise can still reject later
-    // (e.g. Postgres 53300). Observe it so a dead runner cannot leave the worker
-    // process idle forever while unhandledRejection swallows that same error.
+    // (e.g. Postgres 53300, or a database that is away). Observe it so a dead runner cannot
+    // leave the worker process idle forever while unhandledRejection swallows that same error.
     this.superviseTask = this.supervise();
   }
 
   async stop(): Promise<void> {
     this.stopping = true;
-    this.wakeSleep?.();
+    for (const wake of this.sleepers) wake();
     try {
       await this.runner?.stop();
     } finally {
@@ -190,7 +195,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     const events: WorkerEvents = new EventEmitter();
     events.on("pool:create", ({ workerPool }) => this.poolIds.add(workerPool.id));
     const runner = await run({
-      pgPool: this.pgPool,
+      pgPool: this.waitingPool(),
       events,
       concurrency: this.options.concurrency ?? 4,
       pollInterval: this.options.pollInterval ?? 500,
@@ -219,6 +224,35 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
     this.runner = runner;
   }
 
+  /**
+   * The library records a finished job once and drops the promise. Without a database that record
+   * is lost: the job keeps its lock for four hours, and the rejection reaches nobody. This pool
+   * hands out a connection as soon as the database is back.
+   */
+  private waitingPool(): Pool {
+    const connect = async (): Promise<PoolClient> => {
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await this.pgPool.connect();
+        } catch (error) {
+          if (this.stopping || !isDatabaseUnreachable(error)) throw error;
+          await this.delay(Math.min(5_000, databaseCapacityBackoffMs(attempt)));
+          if (this.stopping) throw error;
+        }
+      }
+    };
+    return new Proxy(this.pgPool, {
+      get: (pool, key) => {
+        const value = Reflect.get(pool, key, pool);
+        if (key === "connect")
+          // The library's listener for new jobs passes a callback and repeats by itself.
+          return (callback?: Parameters<Pool["connect"]>[0]) =>
+            callback ? pool.connect(callback) : connect();
+        return typeof value === "function" ? value.bind(pool) : value;
+      },
+    });
+  }
+
   private delay(ms: number): Promise<void> {
     if (this.stopping) return Promise.resolve();
     const sleep =
@@ -229,10 +263,10 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       const finish = () => {
         if (settled) return;
         settled = true;
-        this.wakeSleep = undefined;
+        this.sleepers.delete(finish);
         resolve();
       };
-      this.wakeSleep = finish;
+      this.sleepers.add(finish);
       void Promise.resolve(sleep(ms)).then(finish, finish);
     });
   }
@@ -247,10 +281,10 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       } catch (error) {
         if (this.stopping) return;
         if (this.runner === runner) this.runner = undefined;
-        if (!isTooManyDatabaseConnections(error)) throw error;
-        // Back off after every lifecycle 53300 (runner death or failed relaunch),
+        if (!canRestartRunner(error)) throw error;
+        // Back off after every lifecycle failure (runner death or failed relaunch),
         // not only when launchRunner rejects — otherwise a runner that starts then
-        // dies again under saturation reconnects with no delay.
+        // dies again under saturation or without a database reconnects with no delay.
         for (let attempt = 0; ; attempt += 1) {
           if (this.stopping) return;
           await this.delay(databaseCapacityBackoffMs(attempt));
@@ -260,7 +294,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
             if (this.stopping || !this.runner) return;
             break;
           } catch (startError) {
-            if (!isTooManyDatabaseConnections(startError)) throw startError;
+            if (!canRestartRunner(startError)) throw startError;
           }
         }
       }

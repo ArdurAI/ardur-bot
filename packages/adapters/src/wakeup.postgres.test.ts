@@ -86,6 +86,66 @@ describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
     }
   });
 
+  it.each([
+    ["finished", undefined],
+    ["failed", "intentional failure"],
+  ])("records a %s job after the database was away at its end", async (end, failure) => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const workerPool = new Pool({ connectionString: databaseUrl, max: 4 });
+    const host = new GraphileJobWorkerHost(workerPool, { concurrency: 1, pollInterval: 25 });
+    const entered = deferred();
+    const release = deferred();
+    const job = historyCompactJob(`contract:away:${end}:${Date.now()}`, "run");
+    const key = job.replaceKey!;
+    const connect = workerPool.connect.bind(workerPool);
+    let refused = 0;
+    let away = false;
+    // The pool's own query() and the library's listener pass a callback.
+    workerPool.connect = ((callback?: (error: Error) => void) => {
+      if (!away) return callback ? connect(callback as never) : connect();
+      refused += 1;
+      const error = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+      return callback ? callback(error) : Promise.reject(error);
+    }) as Pool["connect"];
+
+    try {
+      await host.start(
+        handlers({
+          "history.compact": async () => {
+            entered.resolve();
+            await release.promise;
+            if (failure) throw new Error(failure);
+          },
+        }),
+      );
+      await publisher.enqueue(job);
+      await entered.promise;
+      away = true;
+      release.resolve();
+      await waitFor(() => expect(refused).toBeGreaterThan(1));
+      expect((await readKeyedJob(key)).locked_at).not.toBeNull();
+
+      away = false;
+      await vi.waitFor(
+        async () => {
+          const { rows } = await testPool().query(
+            "select last_error, locked_at from graphile_worker._private_jobs where key = $1",
+            [key],
+          );
+          expect(rows).toEqual(failure ? [{ last_error: failure, locked_at: null }] : []);
+        },
+        { timeout: 10_000, interval: 25 },
+      );
+    } finally {
+      away = false;
+      release.resolve();
+      await host.stop();
+      await publisher.cancel(key);
+      await publisher.close();
+      await workerPool.end();
+    }
+  });
+
   it.each(["history.compact", "hermes.install"] as const)(
     "leaves a running and then failed %s job intact with ifAbsent",
     async (name) => {

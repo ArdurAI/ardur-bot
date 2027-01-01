@@ -78,7 +78,8 @@ export function createFilingLockPool(
   });
 }
 
-export function isTooManyDatabaseConnections(error: unknown): boolean {
+/** Looks through causes and aggregate members, because drivers and callers wrap the first error. */
+function someCause(error: unknown, matches: (code: unknown, message: string) => boolean): boolean {
   const seen = new Set<unknown>();
   const pending = [error];
   while (pending.length) {
@@ -86,20 +87,62 @@ export function isTooManyDatabaseConnections(error: unknown): boolean {
     if (!current || typeof current !== "object" || seen.has(current)) continue;
     seen.add(current);
     const code = "code" in current ? current.code : undefined;
-    if (code === "P2037" || code === "53300") return true;
-    const message = current instanceof Error ? current.message : String(current);
-    if (
-      message.includes("Too many database connections opened") ||
-      message.includes("sorry, too many clients already")
-    ) {
-      return true;
-    }
+    if (matches(code, current instanceof Error ? current.message : String(current))) return true;
     if (current instanceof Error) pending.push(current.cause);
     if (current instanceof AggregateError) {
       for (const member of current.errors) pending.push(member);
     }
   }
   return false;
+}
+
+export function isTooManyDatabaseConnections(error: unknown): boolean {
+  return someCause(
+    error,
+    (code, message) =>
+      code === "P2037" ||
+      code === "53300" ||
+      message.includes("Too many database connections opened") ||
+      message.includes("sorry, too many clients already"),
+  );
+}
+
+const UNREACHABLE_CODES: ReadonlySet<unknown> = new Set([
+  // The network between this process and the server.
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "EPIPE",
+  "ETIMEDOUT",
+  // Postgres stops, crashed or still starts, and its connection failures.
+  "57P01",
+  "57P02",
+  "57P03",
+  "08000",
+  "08001",
+  "08003",
+  "08006",
+  // Prisma: not reachable, timed out, or closed the connection.
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+]);
+
+/** True while the database is stopped, restarting or cut off. It can be back at any moment. */
+export function isDatabaseUnreachable(error: unknown): boolean {
+  return someCause(
+    error,
+    (code, message) =>
+      UNREACHABLE_CODES.has(code) ||
+      // These come from pg and pg-pool without a code.
+      message.startsWith("Connection terminated") ||
+      message.includes("timeout exceeded when trying to connect") ||
+      message.includes("Client has encountered a connection error and is not queryable"),
+  );
 }
 
 export async function retryOnTooManyConnections<T>(
