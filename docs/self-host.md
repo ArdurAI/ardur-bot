@@ -425,6 +425,8 @@ computer starts depends on how Ardur was installed:
   host on shared or public servers. The services of a Compose stack run in containers and reach your
   computer only through the connected app, which the published images support. The production and
   source Compose files do not: there the app does not ask, and bots always use the server's engine.
+  Claude Code, Codex, Antigravity and Hermes need your computer, so they are not available there.
+  Tool programs on the connected computer still work.
 
 The Board runs the [Beads](https://github.com/gastownhall/beads) program (`bd`), and where it runs
 depends on the server. With the published images it runs on the owner's own computer, through the

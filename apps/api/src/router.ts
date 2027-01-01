@@ -1361,6 +1361,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         registeredRuntimeCapabilityReport(input.runtimeKind),
       ),
       availability: authed.runtimes.availability.handler(async ({ context, input }) => {
+        // These runtimes work on the owner's computer, never in the container of this service.
+        if (input.runtimeKind !== "pi" && !hostSupported(deps.env.sandboxProvider))
+          return {
+            runtimeKind: input.runtimeKind,
+            available: false,
+            models: [],
+            reason: context.actor.isDeploymentOwner
+              ? HOST_UNSUPPORTED_MESSAGE
+              : NATIVE_HOST_OWNER_MESSAGE,
+          };
         if (input.runtimeKind === "hermes") {
           const bot = input.botId ? await repos.getBot(context.actor, input.botId) : null;
           const host = await deps.hostBridge?.status(context.actor.userId);
@@ -1514,6 +1524,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       connectCodex: authed.runtimes.connectCodex.handler(async ({ context }) => {
         if (!(await nativeHostOwner(deps.prisma, context.actor.userId)))
           throw new ORPCError("FORBIDDEN", { message: NATIVE_HOST_OWNER_MESSAGE });
+        if (!hostSupported(deps.env.sandboxProvider))
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         return nativeConnections.begin(context.actor.userId);
       }),
       installHermes: authed.runtimes.installHermes.handler(async ({ context }) => {
@@ -1521,6 +1533,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw new ORPCError("FORBIDDEN", { message: HERMES_INSTALL_BRIDGE });
         if (!(await nativeHostOwner(deps.prisma, context.actor.userId)))
           throw new ORPCError("FORBIDDEN", { message: NATIVE_HOST_OWNER_MESSAGE });
+        if (!hostSupported(deps.env.sandboxProvider))
+          throw new ORPCError("BAD_REQUEST", { message: HOST_UNSUPPORTED_MESSAGE });
         const current = await nativeRuntimeAvailability("hermes");
         if (current.reason === HERMES_HOST_UNAVAILABLE)
           throw new ORPCError("BAD_REQUEST", { message: HERMES_HOST_UNAVAILABLE });

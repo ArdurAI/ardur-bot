@@ -350,7 +350,10 @@ it("explains a computer saved while the server had no computers", () => {
 it("names the paired desktop, not the server's own platform, when the host is missing", async () => {
   // Disagrees with this test runner's own platform, so a fallback to process.platform is
   // caught regardless of which OS runs the suite.
-  const injectedLabel = process.platform === "darwin" ? "This computer" : "This Mac";
+  const [injectedLabel, named] =
+    process.platform === "darwin"
+      ? (["This computer", "your own computer"] as const)
+      : (["This Mac", "your Mac"] as const);
   const sandbox = new HostAwareSandbox(
     new FakeSandboxProvider(),
     new FakeSandboxProvider(),
@@ -360,7 +363,7 @@ it("names the paired desktop, not the server's own platform, when the host is mi
   await expect(
     owningSandbox(sandbox, { kind: "desktop", connectionId: null }, context),
   ).rejects.toThrow(
-    `This computer runs on ${injectedLabel}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${injectedLabel} again.`,
+    `This bot works on ${named}, which this server is not set up to use. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
   );
 });
 
@@ -368,7 +371,7 @@ it("names the paired desktop, not the server's own platform, for a stale host co
   // Pick a paired platform that always disagrees with this test runner's own platform, so a
   // fallback to process.platform is caught regardless of which OS runs the suite.
   const pairedPlatform = process.platform === "darwin" ? "linux" : "darwin";
-  const expectedLabel = pairedPlatform === "darwin" ? "This Mac" : "This computer";
+  const named = pairedPlatform === "darwin" ? "your Mac" : "your own computer";
   const sandbox = createRunSandbox("e2b", {
     e2bApiKey: "e2b-test",
     prisma: {
@@ -377,7 +380,7 @@ it("names the paired desktop, not the server's own platform, for a stale host co
     secrets: { load: () => "" },
   }) as ConnectedSandboxProvider;
   await expect(owningSandbox(sandbox, { kind: "desktop" }, context)).rejects.toThrow(
-    `This computer runs on ${expectedLabel}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${expectedLabel} again.`,
+    `This bot works on ${named}, which this server is not set up to use. Reset its computer in Settings, Computers to start it on this deployment's engine.`,
   );
 });
 

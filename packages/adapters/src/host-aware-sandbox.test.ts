@@ -412,8 +412,8 @@ describe("host-aware sandbox", () => {
         // every other deployment here has a real destination Reset can reach.
         await expect(owner).rejects.toThrow(
           kind === "none"
-            ? /^This computer runs on This (Mac|computer), which is not configured here\. Configure This (Mac|computer) again\.$/
-            : /^This computer runs on This (Mac|computer), which is not configured here\. Reset it in Settings, Computers to start it on this deployment's engine, or configure This (Mac|computer) again\.$/,
+            ? /^This bot works on your (Mac|own computer), which this server is not set up to use\. Choose another computer for it in Settings, Computers\.$/
+            : /^This bot works on your (Mac|own computer), which this server is not set up to use\. Reset its computer in Settings, Computers to start it on this deployment's engine\.$/,
         );
         await expect(
           sandbox.provision(

@@ -116,19 +116,31 @@ export async function deploymentHostLabel(prisma: PrismaClient): Promise<HostLab
   return hostLabel(paired?.platform ?? process.platform);
 }
 
-/** A computer whose engine is not configured here: one sentence with the fix. */
+function missingHostMessage(label: HostLabel, resetAvailable: boolean) {
+  const host = label === "This Mac" ? "your Mac" : "your own computer";
+  const fix = resetAvailable
+    ? "Reset its computer in Settings, Computers to start it on this deployment's engine."
+    : "Choose another computer for it in Settings, Computers.";
+  return `This bot works on ${host}, which this server is not set up to use. ${fix}`;
+}
+
+function missingEngineMessage(kind: string, resetAvailable: boolean) {
+  const engine = ENGINE_LABELS[kind] ?? kind;
+  return resetAvailable
+    ? `This computer runs on ${engine}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${engine} again.`
+    : `This computer runs on ${engine}, which is not configured here. Configure ${engine} again.`;
+}
+
+/** A computer whose engine is not configured here: what is missing, and the fix. */
 export class MissingComputerProviderError extends Error {
   constructor(kind: string, options: { resetAvailable?: boolean; hostLabel?: HostLabel } = {}) {
-    const engine =
-      kind === "desktop"
-        ? (options.hostLabel ?? hostLabel(process.platform))
-        : (ENGINE_LABELS[kind] ?? kind);
+    const resetAvailable = options.resetAvailable !== false;
     super(
       kind === NO_COMPUTER_KIND
         ? "This bot was created while the server had no computers. Once a computer provider is set up, reset the bot's computer in Settings, Computers."
-        : options.resetAvailable === false
-          ? `This computer runs on ${engine}, which is not configured here. Configure ${engine} again.`
-          : `This computer runs on ${engine}, which is not configured here. Reset it in Settings, Computers to start it on this deployment's engine, or configure ${engine} again.`,
+        : kind === "desktop"
+          ? missingHostMessage(options.hostLabel ?? hostLabel(process.platform), resetAvailable)
+          : missingEngineMessage(kind, resetAvailable),
     );
     this.name = "MissingComputerProviderError";
   }
