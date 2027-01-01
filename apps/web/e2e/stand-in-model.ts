@@ -27,8 +27,11 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   return { name: shell.function.name, arguments: JSON.stringify({ [key]: command }) };
 }
 
-/** A model server on this computer that speaks the OpenAI protocol and needs no key. */
-export async function startStandInModel() {
+/**
+ * A model server on this computer that speaks the OpenAI protocol and needs no key. Containers
+ * reach it only when it listens on every address.
+ */
+export async function startStandInModel(address = "127.0.0.1") {
   const server = createServer(async (request, response) => {
     if (request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
@@ -61,9 +64,11 @@ export async function startStandInModel() {
     send({}, reason);
     response.end("data: [DONE]\n\n");
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(0, address, resolve));
+  const { port } = server.address() as AddressInfo;
   return {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    port,
+    url: `http://127.0.0.1:${port}/v1`,
     close() {
       server.closeAllConnections();
       server.close();

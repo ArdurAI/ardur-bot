@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { _electron as electron, expect, test } from "@playwright/test";
-import { selectCatalogModel } from "../../web/e2e/catalog-model-picker";
+import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
-import { STAND_IN_MODEL, startStandInModel } from "./stand-in-model";
+import { startStandInModel } from "../../web/e2e/stand-in-model";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
@@ -85,25 +85,6 @@ async function readyWindow(running: ElectronApplication): Promise<Page> {
   return ready!;
 }
 
-async function signUp(page: Page) {
-  await page.goto(new URL("/sign-up", page.url()).href);
-  await page.getByPlaceholder("Your name").fill("App Person");
-  await page.getByPlaceholder("Your email address").fill("app-person@example.test");
-  await page.getByPlaceholder("Password").fill("password12");
-  await page.getByRole("button", { name: "Create account" }).click();
-}
-
-async function connectModel(page: Page) {
-  const heading = page.getByRole("heading", { name: "Connect a model" });
-  await expect(heading).toBeVisible({ timeout: 30_000 });
-  await selectCatalogModel(page, "openai-compatible");
-  await page.getByLabel("OpenAI-compatible server URL").fill(model.url);
-  await page.getByRole("button", { name: "Find models" }).click();
-  const found = page.getByRole("combobox", { name: "Models from server" });
-  await expect(found).toContainText(STAND_IN_MODEL, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-}
-
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
   test.setTimeout(420_000);
   const first = await launch();
@@ -113,18 +94,11 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await setup.getByRole("button", { name: "Continue" }).click();
   const page = await readyWindow(first);
 
-  await signUp(page);
-  await connectModel(page);
-  const composer = page.locator('textarea[name="chat-message"]');
-  const skip = page.getByRole("button", { name: "Skip", exact: true });
-  await expect(composer.or(skip).first()).toBeVisible({ timeout: 30_000 });
-  if (await skip.isVisible()) await skip.click();
-  await expect(composer).toBeEnabled({ timeout: 30_000 });
+  await page.goto(new URL("/sign-up", page.url()).href);
+  await firstStart(page, "app-person@example.test", model.url);
   await page.screenshot({ path: path.join(SCREENS, "14-local-app-first-bot.png") });
 
-  await composer.fill("run: echo kettle-$((40+2))");
-  await composer.press("Enter");
-  await expect(page.getByText("kettle-42").last()).toBeVisible({ timeout: 90_000 });
+  await runCommand(page, "echo kettle-$((40+2))", "kettle-42");
   await page.screenshot({ path: path.join(SCREENS, "15-local-app-command.png") });
   const chat = new URL(page.url()).pathname;
 
@@ -158,13 +132,10 @@ test("a fresh install answers, runs a command, opens every page and keeps it all
   await first.close();
   const again = await readyWindow(await launch());
   await again.goto(new URL(chat, again.url()).href);
-  await expect(again.locator('textarea[name="chat-message"]')).toBeVisible({ timeout: 60_000 });
+  await expect(composer(again)).toBeVisible({ timeout: 60_000 });
   await expect(again.getByRole("main").getByText("kettle-42").last()).toBeVisible();
   // The bot works after the restart too.
-  await again.locator('textarea[name="chat-message"]').fill("run: echo teapot-$((50+5))");
-  await again.locator('textarea[name="chat-message"]').press("Enter");
-  const answer = again.getByRole("main").getByText("teapot-55").last();
-  await expect(answer).toBeVisible({ timeout: 90_000 });
+  await runCommand(again, "echo teapot-$((50+5))", "teapot-55");
   await again.screenshot({ path: path.join(SCREENS, "17-local-app-reopened.png") });
   const open = seen.problems.filter((line) => !EXPECTED.some((text) => line.includes(text)));
   expect(open).toEqual([]);
