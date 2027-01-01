@@ -141,6 +141,20 @@ it("shows the fingerprint, pairing and per-device revoke and confirmation contro
   );
   expect(api.rename).toHaveBeenCalledWith({ id: "phone", deviceName: "Phone" });
 });
+it("forgets a failed load once the devices can be listed again", async () => {
+  vi.useFakeTimers();
+  api.list.mockRejectedValueOnce(new Error("offline"));
+  try {
+    await act(async () => root.render(<DevicesSettings owner />));
+    const alert = () => container.querySelector('[role="alert"]');
+    expect(alert()?.textContent).toBe("Devices are unavailable; reconnect to your home.");
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(container.textContent).toContain("Pending phone");
+    expect(alert()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 it("keeps device management with the owner", async () => {
   await act(async () => root.render(<DevicesSettings owner={false} />));
   expect(api.list).not.toHaveBeenCalled();

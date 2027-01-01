@@ -54,11 +54,13 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
   const [delegate, setDelegate] = useState(false);
   const [rename, setRename] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState(false);
   const desktop = window.ardurbotDesktop?.devices;
   async function refresh(signal?: AbortSignal) {
     const state = await rpc.devices.list(undefined, { signal });
     if (signal?.aborted) return;
+    setUnread(false);
     setDevices(state.devices);
     setPending(state.pending);
     setFingerprint(state.fingerprint);
@@ -108,7 +110,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
     if (!owner) return;
     const controller = new AbortController();
     void refresh(controller.signal).catch(() => {
-      if (!controller.signal.aborted) setError(t`Devices are unavailable; reconnect to your home.`);
+      if (!controller.signal.aborted) setUnread(true);
     });
     const timer = setInterval(() => {
       void refresh(controller.signal).catch(() => undefined);
@@ -118,12 +120,13 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
       clearInterval(timer);
     };
   }, [owner, desktop, t]);
+  const problem = error ?? (unread ? t`Devices are unavailable; reconnect to your home.` : null);
   if (!owner) return <p>{t`Manage devices from the home owner account.`}</p>;
   return (
     <div data-testid="devices-settings" className="space-y-5">
-      {error ? (
+      {problem ? (
         <p role="alert" className="text-destructive">
-          {error}
+          {problem}
         </p>
       ) : null}
       <details>
