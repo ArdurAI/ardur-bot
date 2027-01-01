@@ -22,7 +22,12 @@ export async function runComposerAction(
       case "new":
         if (context.botId) {
           await rpc.threads.restart({ botId: context.botId });
-          await context.onRefresh(context.botId);
+          try {
+            await context.onRefresh(context.botId);
+          } catch {
+            // The new chat exists. Starting another one would not help.
+            context.onError(t`Could not load this chat.`);
+          }
         }
         return true;
       case "stop":

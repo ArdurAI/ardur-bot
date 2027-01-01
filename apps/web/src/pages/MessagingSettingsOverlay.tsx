@@ -69,7 +69,10 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
     setLinkCode(null);
     try {
       await action();
-      await refresh();
+      // The change is saved now, so a failed read is not a failed change.
+      await refresh().catch((cause) =>
+        setError(errorMessage(cause, t`Couldn't load messaging settings`)),
+      );
     } catch (cause) {
       setError(errorMessage(cause, t`Couldn't update messaging settings`));
     }

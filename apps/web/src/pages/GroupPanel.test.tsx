@@ -227,10 +227,19 @@ it("surfaces a refresh failure after a saved decision", async () => {
   );
   await act(async () => button("Accept result").click());
   expect(decisions.accept).toHaveBeenCalledTimes(1);
-  expect(node.querySelector('[role="alert"]')?.textContent).toBe(
-    "Could not review result. Try again.",
-  );
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not load data");
   expect(button("Accept result").disabled).toBe(false);
+  // The page reads the goal every few seconds. The next one removes the message.
+  await act(async () =>
+    root.render(
+      <GroupGoalStrip
+        goal={{ ...goal, status: "accepted" }}
+        onStop={vi.fn()}
+        onRefresh={onRefresh}
+      />,
+    ),
+  );
+  expect(node.querySelector('[role="alert"]')).toBeNull();
 });
 
 it("shows late usage as a discrepancy on an accepted goal", async () => {
@@ -533,7 +542,7 @@ it("does not call a board update failed when only reading the goal back fails", 
   );
   await act(async () => button("Retry board update").click());
   expect(onRefresh).toHaveBeenCalledOnce();
-  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe("Could not load data");
 });
 
 it.each([

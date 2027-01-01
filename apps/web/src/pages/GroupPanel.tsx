@@ -541,8 +541,17 @@ export function GroupGoalStrip({
   const [supportChoice, setSupportChoice] = useState<Record<string, string[]>>({});
   const reviewPending = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  // The goal is read again every few seconds anyway, so a failed read is not a failed change.
-  const readAgain = () => onRefresh().catch(() => undefined);
+  // Set when a change was saved but the goal could not be read. The next goal clears it.
+  const [unread, setUnread] = useState(false);
+  useEffect(() => setUnread(false), [goal]);
+  const problem = error ?? (unread ? t`Could not load data` : null);
+  async function readAgain() {
+    try {
+      await onRefresh();
+    } catch {
+      setUnread(true);
+    }
+  }
   const conditionSupportLinks = (condition: GoalCondition) => {
     const links = new Map<string, GoalCondition["support"][number]>();
     for (const link of condition.support ?? []) links.set(goalSupportLinkKey(link), link);
@@ -912,9 +921,9 @@ export function GroupGoalStrip({
           <Trans>Stop</Trans>
         </Button>
       ) : null}
-      {error ? (
+      {problem ? (
         <span role="alert" className="text-destructive">
-          {error}
+          {problem}
         </span>
       ) : null}
     </div>

@@ -343,6 +343,7 @@ export function McpServersOverlay({
     setError(null);
     try {
       await rpc.mcp.servers.remove({ id: server.id });
+      setServers((current) => current.filter((item) => item.id !== server.id));
       await readAgain();
     } catch (err) {
       setError(errorMessage(err, t`Could not delete MCP server`));

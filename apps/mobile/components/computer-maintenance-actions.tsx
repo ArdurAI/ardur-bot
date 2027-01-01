@@ -34,7 +34,8 @@ export function ComputerMaintenanceActions({
       if (action === "recover") await computerUpdates.start(botId, "recover");
       else if (action === "reset") await rpc("computer/reset", { botId });
       else await computerUpdates.start(botId);
-      await onChanged();
+      // The page reads the computer again by itself, so a failed read is not a failed change.
+      await onChanged().catch(() => undefined);
     } catch (err) {
       setError(errorMessage(err, t("Could not update computer")));
     } finally {

@@ -194,10 +194,14 @@ function ModelForm({ provider: requestedProvider, botId }: { provider?: string; 
 
   /** Reads the settings after a saved change. A failed read is not a failed change. */
   async function readAgain(preferred: ModelSelection) {
+    const request = load(preferred);
+    const revision = loadRevision.current;
     try {
-      await load(preferred);
+      await request;
     } catch (err) {
-      setError(errorMessage(err, t("Could not load model settings")));
+      // Somebody may have left the page or chosen another provider meanwhile.
+      if (revision === loadRevision.current)
+        setError(errorMessage(err, t("Could not load model settings")));
     }
   }
 

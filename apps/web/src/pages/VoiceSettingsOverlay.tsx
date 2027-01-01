@@ -84,6 +84,15 @@ export function VoiceSettingsOverlay({
     }
   }
 
+  /** Reads the settings after a saved change. A failed read is not a failed change. */
+  async function readAgain(nextProvider?: string) {
+    try {
+      await refresh(nextProvider);
+    } catch (err) {
+      setError(errorMessage(err, t`Could not load voice settings`));
+    }
+  }
+
   useEffect(() => {
     const abort = new AbortController();
     void refresh(undefined, abort.signal)
@@ -117,7 +126,7 @@ export function VoiceSettingsOverlay({
         voiceId: voiceId || undefined,
       });
       setApiKey("");
-      await refresh(selected.id);
+      await readAgain(selected.id);
       setNotice(t`Connected ${selected.name}.`);
     } catch (err) {
       setError(errorMessage(err, t`Could not connect this voice provider`));
@@ -134,7 +143,7 @@ export function VoiceSettingsOverlay({
     try {
       await rpc.voice.disconnect({ provider: credential.provider });
       setApiKey("");
-      await refresh(credential.provider);
+      await readAgain(credential.provider);
     } catch (err) {
       setError(errorMessage(err, t`Could not disconnect this voice provider`));
     } finally {
@@ -148,16 +157,12 @@ export function VoiceSettingsOverlay({
     if (!credential) return;
     markPending("voice");
     setError(null);
-    let saved = false;
     try {
       await rpc.voice.setVoice({ voiceId: nextVoiceId, provider: selected?.id });
-      saved = true;
-      await refresh(selected?.id);
+      await readAgain(selected?.id);
     } catch (err) {
-      if (!saved) setVoiceId(previous);
-      setError(
-        errorMessage(err, saved ? t`Could not load voice settings` : t`Could not save that voice`),
-      );
+      setVoiceId(previous);
+      setError(errorMessage(err, t`Could not save that voice`));
     } finally {
       markPending(null);
     }

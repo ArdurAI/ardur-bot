@@ -1172,7 +1172,8 @@ function Thread() {
     if (action === "new" && botId && !inGroup) {
       try {
         await rpc("threads/restart", { botId });
-        await refresh();
+        // The new chat exists, so a failed load is not a failed start.
+        await refresh().catch(() => setError(t("Could not load this chat.")));
       } catch {
         setError(t("Could not start a new chat"));
       }

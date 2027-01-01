@@ -33,6 +33,12 @@ describe("composer action dispatch", () => {
     expect(fake.restart).toHaveBeenCalledWith({ botId: "bot" });
     expect(ctx.onRefresh).toHaveBeenCalledWith("bot");
   });
+  it("does not call a new chat failed when only loading it fails", async () => {
+    const ctx = context();
+    ctx.onRefresh.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await runComposerAction("new", undefined, ctx)).toBe(true);
+    expect(ctx.onError).toHaveBeenCalledExactlyOnceWith("Could not load this chat.");
+  });
   it("saves /remember through the memory RPC without sending an agent run", async () => {
     await runComposerAction("remember", "Keep the source links", context());
     expect(fake.remember).toHaveBeenCalledWith({
