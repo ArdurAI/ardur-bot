@@ -2,9 +2,9 @@ import type { Bot, IdeEntry, WorkspaceContext } from "@ardurbot/contracts";
 import { ideHandoffText } from "@ardurbot/contracts";
 import {
   COMPUTER_CHANGED_MESSAGE,
+  newClientNonce,
   WorkspaceReadCancelled,
   WorkspaceReads,
-  newClientNonce,
   workspaceBindingKey,
 } from "@ardurbot/core";
 import { Button } from "@ardurbot/ui-web";
