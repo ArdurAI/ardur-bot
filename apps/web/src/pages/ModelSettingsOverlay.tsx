@@ -228,6 +228,14 @@ export function ModelSettingsOverlay({
   const currentEntry = catalog.find(
     (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
   );
+  // Without a connection the server still names the model it would use.
+  const active =
+    me && !me.needsModel
+      ? {
+          model: currentEntry?.label ?? me.defaultModel ?? t`Deployment default`,
+          provider: currentEntry?.providerName ?? me.defaultProvider ?? t`Configured by deployment`,
+        }
+      : null;
   const isActive =
     credential?.isDefault === true &&
     credential.connectionIssue === undefined &&
@@ -465,13 +473,11 @@ export function ModelSettingsOverlay({
         {me ? (
           <>
             <div className="mt-1 break-all text-[16px] text-foreground">
-              {currentEntry?.label ?? me.defaultModel ?? t`Deployment default`}
+              {active?.model ?? t`Not connected`}
             </div>
-            <div className="mt-1 text-[13px] text-muted-foreground">
-              {currentEntry?.providerName ?? me.defaultProvider ?? (
-                <Trans>Configured by deployment</Trans>
-              )}
-            </div>
+            {active ? (
+              <div className="mt-1 text-[13px] text-muted-foreground">{active.provider}</div>
+            ) : null}
           </>
         ) : (
           <div className="mt-1 text-[13px] text-muted-foreground">
