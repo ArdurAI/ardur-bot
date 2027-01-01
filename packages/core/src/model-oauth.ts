@@ -1,4 +1,5 @@
 import { abortableDelay } from "./async.js";
+import { refusedByServer } from "./rpc-error-message.js";
 
 export type ModelOAuthCompletion =
   | { status: "pending" }
@@ -33,10 +34,14 @@ export async function waitForModelOAuthCompletion(
   const pollIntervalMs = options.pollIntervalMs ?? 5000;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     throwIfAborted(options.signal);
-    const result = await complete();
+    // One lost request must not end a sign-in that goes on in the browser.
+    const result = await complete().catch((error: unknown) => {
+      if (refusedByServer(error)) throw error;
+      return null;
+    });
     throwIfAborted(options.signal);
-    if (result.status === "ready") return result;
-    if (result.status === "error") throw new Error(result.error);
+    if (result?.status === "ready") return result;
+    if (result?.status === "error") throw new Error(result.error);
     if (attempt < attempts) await abortableDelay(pollIntervalMs, options.signal);
   }
   throw new Error("Sign-in timed out. Try again.");

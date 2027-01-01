@@ -1,6 +1,6 @@
 import type { ModelOAuthBegin, RuntimeAvailability, RuntimeKind } from "@ardurbot/contracts";
 import { nativeRuntimeProviders } from "@ardurbot/contracts";
-import { modelPinOptionKey, parseModelPinOptionKey } from "@ardurbot/core";
+import { modelPinOptionKey, parseModelPinOptionKey, refusedByServer } from "@ardurbot/core";
 import { Button, NativeSelect, NativeSelectOption, Switch } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useRef, useState } from "react";
@@ -169,9 +169,13 @@ export function RuntimeSettings({
   useEffect(() => {
     if (!login) return;
     let active = true;
+    let checking = false;
     const timer = setInterval(() => {
+      // On a connection that hangs, waiting checks would pile up and hold back other requests.
+      if (checking) return;
+      checking = true;
       void rpc.runtimes
-        .connectStatus({ loginId: login.loginId })
+        .connectStatus({ loginId: login.loginId }, { signal: AbortSignal.timeout(10_000) })
         .then((result) => {
           if (!active) return;
           if (result.status === "ready") {
@@ -183,10 +187,14 @@ export function RuntimeSettings({
             setLogin(null);
           }
         })
-        .catch(() => {
-          if (!active) return;
+        .catch((error: unknown) => {
+          // A lost check must not end the sign-in: ending it here also cancels it on the server.
+          if (!active || !refusedByServer(error)) return;
           setError(t`Sign-in expired. Connect Codex again.`);
           setLogin(null);
+        })
+        .finally(() => {
+          checking = false;
         });
     }, 1_000);
     return () => {
