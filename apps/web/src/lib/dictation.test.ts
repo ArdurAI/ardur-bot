@@ -421,6 +421,19 @@ describe("Dictation recorder fallback", () => {
     level.current = 0;
     await vi.advanceTimersByTimeAsync(240);
     await vi.waitFor(() => expect(onFinal).toHaveBeenCalledWith("hello"));
+
+    // A noise without words, and then a failure: a call hears about both and can listen again.
+    for (const response of [Response.json({ text: "" }), Response.json({}, { status: 502 })]) {
+      fetchMock.mockResolvedValueOnce(response);
+      onFinal.mockClear();
+      level.current = 0.6;
+      await dictation.listen({ mode: "endpoint", transcribe: true, endpointMs: 240, onFinal });
+      await vi.advanceTimersByTimeAsync(80);
+      level.current = 0;
+      await vi.advanceTimersByTimeAsync(240);
+      await vi.waitFor(() => expect(onFinal).toHaveBeenCalledWith(""));
+    }
+    expect(dictation.state.error).toBe("Could not transcribe that recording.");
     vi.useRealTimers();
   });
 
@@ -525,6 +538,41 @@ function stubWebSpeech() {
   vi.stubGlobal("window", { SpeechRecognition: FakeRecognition });
   return instances;
 }
+
+describe("Dictation recorder problems", () => {
+  it("lets go of the microphone when the recorder cannot start", async () => {
+    stubRecorderFallback(vi.fn());
+    const track = { stop: vi.fn() };
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+    });
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        constructor() {
+          throw new Error("private diagnostic");
+        }
+      },
+    );
+    const dictation = new Dictation();
+    await dictation.listen({ mode: "hold", transcribe: true, onFinal: () => undefined });
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(dictation.state).toMatchObject({ status: "idle", error: "Microphone failed" });
+  });
+
+  it("does not throw a recording away when the shortcut is pressed while it is sent", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    stubRecorderFallback(vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    const dictation = new Dictation();
+    const onFinal = vi.fn();
+    await dictation.listen({ mode: "hold", transcribe: true, onFinal });
+    dictation.submitHold();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    dictation.submitHold();
+    answer(Response.json({ text: "hello" }));
+    await vi.waitFor(() => expect(onFinal).toHaveBeenCalledWith("hello"));
+  });
+});
 
 describe("Dictation web speech", () => {
   it("goes on with the voice provider when the browser's own service does not work", async () => {

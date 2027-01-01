@@ -65,6 +65,7 @@ export class Dictation {
   private audioContext: AudioContext | null = null;
   private vadTimer: ReturnType<typeof setInterval> | undefined;
   private onFinal: ((text: string) => void) | null = null;
+  private mode: DictationMode = "hold";
   /** The browser has speech recognition, but the service behind it did not work on this page. */
   private webSpeechFailed = false;
 
@@ -119,6 +120,7 @@ export class Dictation {
     if (this.snapshot.status !== "idle" || this.snapshot.error) this.set(IDLE);
   }
 
+  /** In endpoint mode `onFinal` gets "" when nothing was understood, so a call can listen again. */
   async listen(opts: {
     mode: DictationMode;
     transcribe?: boolean;
@@ -129,6 +131,7 @@ export class Dictation {
     const mine = this.token;
     const spaceId = selectedSpaceId();
     this.onFinal = opts.onFinal;
+    this.mode = opts.mode;
     this.set({ status: "listening", transcript: "" });
     const record = () => this.listenRecorder(mine, opts.mode, opts.endpointMs ?? 850, spaceId);
     if (webSpeechAvailable() && !(opts.transcribe && this.webSpeechFailed)) {
@@ -238,7 +241,18 @@ export class Dictation {
       this.set({ ...IDLE, error: ENDPOINT_UNSUPPORTED });
       return;
     }
-    const media = new MediaRecorder(stream);
+    const release = () => {
+      for (const track of stream.getTracks()) track.stop();
+    };
+    let media: MediaRecorder;
+    try {
+      media = new MediaRecorder(stream);
+    } catch (error) {
+      release();
+      this.stopVad();
+      this.set({ ...IDLE, error: microphoneMessage(error) });
+      return;
+    }
     this.media = media;
     this.chunks = [];
     media.ondataavailable = (event) => {
@@ -246,12 +260,19 @@ export class Dictation {
       if (event.data.size) this.chunks.push(event.data);
     };
     media.onstop = () => {
-      for (const track of stream.getTracks()) track.stop();
+      release();
       if (this.token !== mine) return;
       this.stopVad();
       void this.transcribeChunks(mine, spaceId);
     };
-    media.start(mode === "endpoint" ? 250 : undefined);
+    try {
+      media.start(mode === "endpoint" ? 250 : undefined);
+    } catch (error) {
+      release();
+      this.stopVad();
+      this.media = null;
+      this.set({ ...IDLE, error: microphoneMessage(error) });
+    }
   }
 
   private armSilence(stream: MediaStream, mine: number, endpointMs: number): boolean {
@@ -313,7 +334,7 @@ export class Dictation {
     const blob = new Blob(this.chunks, { type: this.chunks[0]?.type || "audio/webm" });
     this.chunks = [];
     if (!blob.size) {
-      this.set(IDLE);
+      this.finish("", mine);
       return;
     }
     this.set({ status: "transcribing", transcript: this.snapshot.transcript });
@@ -343,7 +364,7 @@ export class Dictation {
       const body = await readTranscriptionBody(res, abort.signal);
       if (this.token !== mine) return;
       if (!res.ok) {
-        this.set({ ...IDLE, error: body.error ?? "Could not transcribe that recording." });
+        this.failTranscription(body.error ?? "Could not transcribe that recording.");
         return;
       }
       // Words that the browser understood before its speech recognition failed come first.
@@ -358,20 +379,26 @@ export class Dictation {
           abort.signal.reason.message === "Transcription request timed out.") ||
         (error instanceof Error && error.message === "Transcription request timed out.");
       if (timedOut || (error instanceof Error && error.name === "AbortError")) {
-        this.set({ ...IDLE, error: "Transcription request timed out." });
+        this.failTranscription("Transcription request timed out.");
         return;
       }
-      this.set({
-        ...IDLE,
-        error: errorMessage(error, "Could not transcribe that recording."),
-      });
+      this.failTranscription(errorMessage(error, "Could not transcribe that recording."));
     } finally {
       clearTimeout(timer);
       if (this.transcribeAbort === abort) this.transcribeAbort = null;
     }
   }
 
+  private failTranscription(error: string) {
+    // The browser's own recognition gets another try; its failure may have been a short one.
+    this.webSpeechFailed = false;
+    this.set({ ...IDLE, error });
+    if (this.mode === "endpoint") this.onFinal?.("");
+  }
+
   submitHold() {
+    // The recording is on its way. Ending it here would throw it away.
+    if (this.snapshot.status === "transcribing") return;
     if (this.media && this.media.state !== "inactive") {
       this.media.stop();
       return;
@@ -384,7 +411,7 @@ export class Dictation {
     const trimmed = text.trim();
     const onFinal = this.onFinal;
     this.stop("submit");
-    if (trimmed) onFinal?.(trimmed);
+    if (trimmed || this.mode === "endpoint") onFinal?.(trimmed);
   }
 }
 

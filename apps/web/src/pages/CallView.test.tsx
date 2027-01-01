@@ -204,6 +204,87 @@ describe("CallView", () => {
     expect(container.textContent).not.toContain("Interrupted sentence");
   });
 
+  describe("in a chat that already has a reply", () => {
+    const old = { id: "old", role: "bot", runId: "r0", blocks: [{ kind: "text", text: "Old." }] };
+    const answer = { ...old, id: "new", runId: "r1", blocks: [{ kind: "text", text: "New." }] };
+    const live = (block: object) => ({ ...old, id: "progress:r1", runId: "r1", blocks: [block] });
+    const before = { messages: [old], run: { id: "r0", status: "completed" } };
+    const working = (...messages: object[]) => ({
+      messages: [old, ...messages],
+      run: { id: "r1", status: "running" },
+    });
+
+    async function startCall() {
+      let onSpeech: (state: { status: string; caption?: string }) => void = () => {};
+      const spoken: string[] = [];
+      const speaker = {
+        subscribe: (callback: typeof onSpeech) => {
+          onSpeech = callback;
+          return () => {};
+        },
+        stop: () => {},
+        speak: (text: string) => {
+          spoken.push(text);
+          onSpeech({ status: "preparing" });
+          onSpeech({ status: "speaking", caption: text });
+        },
+      };
+      fakeTtsLazy.withSpeaker.mockImplementation(async (action: (speaker: any) => void) =>
+        action(speaker),
+      );
+      const show = (snapshot: object) =>
+        act(async () =>
+          root.render(
+            <CallView
+              botId="bot-1"
+              botName="Test Bot"
+              transcribe={false}
+              snapshot={snapshot as ThreadSnapshot}
+              onSend={async () => {}}
+              onFollowUp={async () => {}}
+              onAnswer={async () => {}}
+              onClose={() => {}}
+            />,
+          ),
+        );
+      await show(before);
+      await act(async () => fakeDictation.listen.mock.calls.at(-1)?.[0].onFinal("Hello"));
+      fakeDictation.listen.mockClear();
+      return { show, spoken, finishSpeaking: () => act(async () => onSpeech({ status: "idle" })) };
+    }
+
+    it("reads the steps and then the new answer, never the old one or a half-written one", async () => {
+      const call = await startCall();
+      await call.show({ ...before, messages: [old, { id: "me", role: "user", blocks: [] }] });
+      await call.show(working(live({ kind: "progress", text: "Ne", streaming: true })));
+      expect(call.spoken).toEqual([]);
+
+      await call.show(working(live({ kind: "progress", text: "Opening a page", activity: true })));
+      expect(call.spoken).toEqual(["Opening a page"]);
+      await call.finishSpeaking();
+      expect(container.textContent).toContain("Working…");
+      expect(fakeDictation.listen).not.toHaveBeenCalled();
+
+      await call.show(working(answer));
+      await call.show({ messages: [old, answer], run: { id: "r1", status: "completed" } });
+      expect(call.spoken).toEqual(["Opening a page", "New."]);
+      expect(fakeDictation.listen).not.toHaveBeenCalled();
+      await call.finishSpeaking();
+      expect(container.textContent).toContain("Listening…");
+      expect(fakeDictation.listen).toHaveBeenCalledOnce();
+    });
+
+    it("listens again when the bot stops without an answer", async () => {
+      const call = await startCall();
+      await call.show(working());
+      expect(container.textContent).toContain("Working…");
+      await call.show({ messages: [old], run: null });
+      expect(call.spoken).toEqual([]);
+      expect(container.textContent).toContain("Listening…");
+      expect(fakeDictation.listen).toHaveBeenCalledOnce();
+    });
+  });
+
   it("does not restart dictation when a pending request fails after unmount", async () => {
     let rejectSend: ((error: Error) => void) | undefined;
     fakeTtsLazy.withSpeaker.mockImplementation(async () => {});

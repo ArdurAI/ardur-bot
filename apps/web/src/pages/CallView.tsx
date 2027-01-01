@@ -1,5 +1,11 @@
 import type { ThreadMessage, ThreadSnapshot } from "@ardurbot/contracts";
-import { isSecretAskBlock, narrateTool, speechFromBlocks, spokenDecision } from "@ardurbot/core";
+import {
+  isDurableMessage,
+  isSecretAskBlock,
+  narrateTool,
+  speechFromBlocks,
+  spokenDecision,
+} from "@ardurbot/core";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +42,11 @@ export function CallView({
   const phaseRef = useRef<Phase>("listening");
   const spokenMessage = useRef<string | null>(null);
   const narrated = useRef(new Set<string>());
+  /** True from the moment something is given to the voice until it has been said. */
+  const voiceBusy = useRef(false);
+  /** The run before the person spoke, and whether a run was seen at work since. */
+  const runBefore = useRef<string | undefined>(undefined);
+  const sawRun = useRef(false);
   const closing = useRef(false);
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -63,8 +74,30 @@ export function CallView({
     void listen();
   }
 
+  function say(text: string, messageId: string) {
+    voiceBusy.current = true;
+    void withSpeaker(
+      (speaker) => speaker.speak(text, { botId, messageId }),
+      (error) => {
+        if (closing.current) return;
+        console.error(error);
+        setError(t`Voice failed`);
+        afterSpeech();
+      },
+    );
+  }
+
+  function afterSpeech() {
+    voiceBusy.current = false;
+    setCaption("");
+    // What was said may only have been a step. The answer still follows while the bot works.
+    if (runActive(snapshotRef.current)) setCallPhase("thinking");
+    else void listen();
+  }
+
   async function listen() {
     if (closing.current) return;
+    voiceBusy.current = false;
     if (pendingSecretAsk(snapshotRef.current)) {
       dictation.stop("cancel");
       setCallPhase("listening");
@@ -91,7 +124,12 @@ export function CallView({
       return;
     }
     dictation.stop("submit");
+    setError(null);
     const current = snapshotRef.current;
+    // Only what the bot says from now on is an answer. The chat may hold older replies.
+    spokenMessage.current = lastReply(current)?.id ?? null;
+    runBefore.current = current?.run?.id;
+    sawRun.current = false;
     if (pendingSecretAsk(current)) {
       setHeard("");
       setCaption("");
@@ -106,7 +144,7 @@ export function CallView({
       if (askMessage) {
         const decision = spokenDecision(text);
         await onAnswer(askMessage, decision ?? text);
-      } else if (current?.run && ["running", "queued", "leased"].includes(current.run.status)) {
+      } else if (runActive(current)) {
         await onFollowUp(text);
       } else {
         await onSend(text);
@@ -132,8 +170,7 @@ export function CallView({
             setCallPhase("speaking");
             setCaption(state.caption ?? "");
           } else if (state.status === "idle" && phaseRef.current !== "listening") {
-            setCaption("");
-            void listen();
+            afterSpeech();
           }
           if (state.error) setError(state.error);
         });
@@ -179,7 +216,9 @@ export function CallView({
   useEffect(() => {
     if (closing.current || phaseRef.current === "listening") return;
     const messages = snapshot?.messages ?? [];
-    const lastBot = [...messages].reverse().find((message) => message.role === "bot");
+    const lastBot = lastReply(snapshot);
+    const active = runActive(snapshot);
+    if (active) sawRun.current = true;
     if (lastBot && lastBot.id !== spokenMessage.current) {
       const text = speechFromBlocks(lastBot.blocks);
       const ask = lastBot.blocks.find(
@@ -189,49 +228,41 @@ export function CallView({
       if (text) {
         spokenMessage.current = lastBot.id;
         dictation.stop("cancel");
-        void withSpeaker(
-          (speaker) =>
-            speaker.speak(
-              secretAsk
-                ? `${text}. ${secretPromptRef.current}`
-                : ask
-                  ? `${text}. ${askPromptRef.current}`
-                  : text,
-              {
-                botId,
-                messageId: lastBot.id,
-              },
-            ),
-          (error) => {
-            if (closing.current) return;
-            console.error(error);
-            setError(t`Voice failed`);
-            setCaption("");
-            void listen();
-          },
-        );
+        const prompt = secretAsk ? secretPromptRef.current : ask ? askPromptRef.current : null;
+        say(prompt ? `${text}. ${prompt}` : text, lastBot.id);
         return;
       }
-      const runActive =
-        snapshot?.run && ["running", "queued", "leased"].includes(snapshot.run.status);
-      if (!runActive) {
+      if (!active) {
         spokenMessage.current = lastBot.id;
         void listen();
         return;
       }
     }
-    if (snapshot?.run && ["running", "queued", "leased"].includes(snapshot.run.status)) {
+    const run = snapshot?.run;
+    if (!active) {
+      // The run ended without a word, for example because it failed.
+      const ended = sawRun.current || (run && run.id !== runBefore.current);
+      // A waiting run has a question, which comes as a message of its own.
+      const asks = run?.status === "waiting_input";
+      if (ended && !asks && !voiceBusy.current) void listen();
+      return;
+    }
+    // A step is never worth cutting off what is being said.
+    if (run && !voiceBusy.current) {
       const phrases: string[] = [];
       let lastKey = "";
       for (const message of messages) {
+        if (message.runId !== run.id) continue;
         for (const block of message.blocks) {
-          if (block.kind !== "progress" && block.kind !== "subagent") continue;
+          // Other progress is the reply itself while it is being written.
+          const step = block.kind === "progress" && block.activity === true;
+          if (!step && block.kind !== "subagent") continue;
           const key = `${message.id}:${block.kind}:${block.kind === "subagent" ? block.status : block.text}`;
           if (narrated.current.has(key)) continue;
           const phrase =
             block.kind === "subagent"
               ? narrateTool("run_subagent")
-              : (narrateTool(block.text.split(/\s+/)[0] ?? "") ?? speakableProgress(block.text));
+              : speakableProgress(block.text);
           if (!phrase) continue;
           narrated.current.add(key);
           phrases.push(phrase);
@@ -239,17 +270,7 @@ export function CallView({
         }
       }
       if (phrases.length) {
-        void withSpeaker(
-          (speaker) =>
-            speaker.speak(phrases.join(". "), { botId, messageId: `narrate:${lastKey}` }),
-          (error) => {
-            if (closing.current) return;
-            console.error(error);
-            setError(t`Voice failed`);
-            setCaption("");
-            void listen();
-          },
-        );
+        say(phrases.join(". "), `narrate:${lastKey}`);
       }
     }
   }, [snapshot, botId]);
@@ -331,8 +352,21 @@ function latestAskId(snapshot: ThreadSnapshot | null): string | null {
   return null;
 }
 
+function runActive(snapshot: ThreadSnapshot | null): boolean {
+  const status = snapshot?.run?.status;
+  return status === "running" || status === "queued" || status === "leased";
+}
+
+/** The bot's last finished message. A reply that is still being written is not one yet. */
+function lastReply(snapshot: ThreadSnapshot | null): ThreadMessage | undefined {
+  return snapshot?.messages.findLast(
+    (message) => message.role === "bot" && isDurableMessage(message),
+  );
+}
+
 function speakableProgress(text: string): string | null {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 80) return null;
-  return trimmed;
+  // One word is the name of a tool.
+  return /\s/.test(trimmed) ? trimmed : narrateTool(trimmed);
 }

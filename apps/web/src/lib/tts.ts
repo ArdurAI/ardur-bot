@@ -58,12 +58,17 @@ export class Speaker {
   }
 
   stop() {
+    this.halt();
+    if (this.snapshot.status !== "idle" || this.snapshot.error) this.set(IDLE);
+  }
+
+  /** Ends what is being said without telling watchers, because something else follows at once. */
+  private halt() {
     this.token += 1;
     this.request?.abort();
     this.request = null;
     if (this.settlePlayback) this.settlePlayback(false);
     else this.teardownAudio();
-    if (this.snapshot.status !== "idle" || this.snapshot.error) this.set(IDLE);
   }
 
   private teardownAudio() {
@@ -79,7 +84,7 @@ export class Speaker {
   }
 
   async speak(text: string, opts: SpeakOptions = {}): Promise<void> {
-    this.stop();
+    this.halt();
     const mine = this.token;
     const controller = new AbortController();
     this.request = controller;
@@ -137,7 +142,7 @@ export class Speaker {
       });
       const finished = await this.play(rendered.blob, live);
       if (!finished || !live()) {
-        if (live()) this.set(IDLE);
+        if (live()) this.set({ ...IDLE, error: t`Could not read this aloud` });
         if (this.request === controller) this.request = null;
         return;
       }
