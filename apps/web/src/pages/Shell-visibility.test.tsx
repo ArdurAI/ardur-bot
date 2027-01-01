@@ -1265,6 +1265,21 @@ it.each([
   }
 });
 
+it("asks again who the person is when the first answer is lost", async () => {
+  state.bootstrapGate = Promise.reject(new TypeError("Failed to fetch"));
+  state.bootstrapGate.catch(() => undefined);
+  root.render(
+    <MemoryRouter initialEntries={["/app/bot-1"]}>
+      <Routes>
+        <Route path="/app/:botId" element={<ShellPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await until(() => count("bootstrap") > 0);
+  // The list of models is only read once the person is known.
+  await until(() => count("models.list") > 0);
+});
+
 it("opens the dashboard account popover on its first click with the existing actions", async () => {
   root.render(
     <StrictMode>

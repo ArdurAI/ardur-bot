@@ -1694,6 +1694,33 @@ export function ShellPage({
     };
   }, []);
 
+  // The first answer also says who this person is. Without it the owner's settings stay hidden,
+  // so ask for that part again until it is known.
+  useEffect(() => {
+    if (bootstrapMe !== null) return;
+    let cancelled = false;
+    let reading = false;
+    const readMe = () => {
+      if (reading || document.visibilityState !== "visible") return;
+      reading = true;
+      void rpc
+        .me()
+        .then((me) => {
+          if (!cancelled) setBootstrapMe((current) => current ?? me);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          reading = false;
+        });
+    };
+    readMe();
+    const retry = window.setInterval(readMe, 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(retry);
+    };
+  }, [bootstrapMe]);
+
   useEffect(() => {
     let cancelled = false;
     void rpc.agentSkills
@@ -4096,7 +4123,6 @@ export function ShellPage({
           >
             <Suspense fallback={<Skeleton className="m-4 h-20 rounded-lg" />}>
               <TaskPage
-                key={bootstrapMe?.spaceId}
                 navigation={
                   <Button
                     variant="ghost"
@@ -4181,7 +4207,6 @@ export function ShellPage({
               </button>
               {active ? (
                 <BotModelChip
-                  key={bootstrapMe?.spaceId}
                   bot={active}
                   settings={modelSettings}
                   run={activeSnapshot?.run?.botId === active.id ? activeSnapshot.run : null}

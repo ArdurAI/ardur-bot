@@ -56,6 +56,9 @@ request numbers are in brackets.
 - The model gets an explanation of every tool setting, so it guesses less (#428).
 - A bot's browser continues on the page that a click opened, and says why an action was refused
   (#431).
+- The owner of a server keeps the pages Computers, Devices, Import, Boards and Updates in Settings
+  when the network drops the first request of the page. Before, they were missing until a reload
+  (#767).
 - The name of a deleted skill can be used again, also by a learned change (#432, #437). When a
   name is taken, the app says so (#440).
 - With more than one connected company, the model list says for each ready model which company it
