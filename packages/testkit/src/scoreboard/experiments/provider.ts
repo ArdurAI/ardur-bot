@@ -428,7 +428,6 @@ export async function rateLimitExperiment(): Promise<MatrixResult> {
     gaps: [
       "The fixture seeds fault-injection jitter; production retry jitter stays random and is not asserted.",
       "No shared account admission gate exists in the runtime retry helper. Fleet-wide reset windows remain unmeasured.",
-      "A non-numeric Retry-After is not given a finite fallback delay before the runtime's single retry.",
     ],
   };
 }

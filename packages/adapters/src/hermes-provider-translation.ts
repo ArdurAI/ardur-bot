@@ -9,7 +9,7 @@ import type {
   ThinkingLevel as PiThinkingLevel,
   Tool as PiTool,
 } from "@earendil-works/pi-ai";
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 
 /**
  * Translation between Hermes's Chat Completions requests and Ardur's

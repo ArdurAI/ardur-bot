@@ -39,7 +39,7 @@ export const PROVIDER_METADATA: Record<string, ProviderMetadata> = {
   "amazon-bedrock": { name: "Amazon Bedrock", access: "api-key", status: "available" },
   "ant-ling": { name: "Ant Ling", access: "api-key", status: "available" },
   anthropic: { name: "Anthropic", access: "api-key", status: "available", accountHint: "API key" },
-  "azure-openai-responses": { name: "Azure OpenAI", access: "api-key", status: "available" },
+  azure: { name: "Azure", access: "api-key", status: "available" },
   baseten: { name: "Baseten", access: "api-key", status: "available" },
   cerebras: { name: "Cerebras", access: "api-key", status: "available" },
   "cloudflare-ai-gateway": {
@@ -87,6 +87,11 @@ export const PROVIDER_METADATA: Record<string, ProviderMetadata> = {
   "qwen-token-plan-cn": { name: "Qwen Token Plan CN", access: "api-key", status: "available" },
   "qwen-token-plan-individual": {
     name: "Qwen Token Plan Individual",
+    access: "api-key",
+    status: "available",
+  },
+  "qwen-token-plan-individual-cn": {
+    name: "Qwen Token Plan Individual CN",
     access: "api-key",
     status: "available",
   },

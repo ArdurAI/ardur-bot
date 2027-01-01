@@ -61,7 +61,7 @@ maintenance/callback dependencies. They do not substitute for integrated executo
 | O5 | W0-6 / W1-2 | Real document/revision scaling and denied scope. A head read that materializes unrelated revisions is a finding (exit 1). No observed read is incomplete (`no-reads-observed`) and exits 2, not a pass. Query count, lock wait and peak heap remain open. |
 | O6 | W0-6 / W1-3 / robust integrations | Real catalog/session code with durable grants, revisions, pagination, slow/unavailable transport and execute-after-revoke; full task-level required/optional semantics remain open. |
 | O7 | W0-6 / Chief of Staff / fleet | Real Graphile open-loop/fixed-concurrency work and saturated callback negative control; real maintenance/delegation/native placement remains open. |
-| O8 | W0-6 / robust integrations | Real Pi HTTP failures for two bots. Auth is not retried and Retry-After of one second is honored. There is no shared admission budget, and a non-numeric Retry-After retries immediately. Both are findings. |
+| O8 | W0-6 / robust integrations | Real Pi HTTP failures for two bots. Auth is not retried and Retry-After of one second is honored. A non-numeric Retry-After waits for the library's own delay. There is no shared admission budget, which is a finding. |
 | O9 | W0-6 | All ten SIGKILL boundaries below plus grant revocation and pin mutation controls. |
 | O10 | W0-6 / W1-9 / robust integrations | Durable native binding changes, bounded queue overflow, host transport disconnect; installed CLI/login/version/leak acceptance remains open. |
 | O11 | W0-6 / fleet | Fake and actual desktop workspace lifecycle. The result passes or fails from those checks. Docker, Podman, SSH and Kubernetes remain gaps until an isolated runner calls `runComputerLifecycle`. |

@@ -20,6 +20,8 @@ request numbers are in brackets.
 - Update a server with the updater once by hand, and the updater too (#646, #763).
 - "Always allow" rules for some calls of added APIs have to be set again (#626).
 - On an engine added in Computers, download the new image yourself after the update (#735).
+- Providers no longer list some older models. A bot that uses one says that its model is not
+  available: choose another. Connect Azure again if you used it (#760).
 
 ### Fixed
 
@@ -624,6 +626,8 @@ request numbers are in brackets.
 
 ### Changed
 
+- The model lists, also the one for Claude Code, contain the models that came out since September.
+  A test now fails when the list for Claude Code misses one (#760).
 - The preview on Settings > Import no longer shows checksums and sizes in bytes (#757).
 - After a bot has read your notes, your files or something from a connected app, it shows you each message to other
   people and waits for your yes: to a group chat, another person's bot or a connected app, also in routines and for tools

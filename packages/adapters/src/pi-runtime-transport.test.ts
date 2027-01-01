@@ -1,7 +1,12 @@
 import { DEFAULT_MODEL_MAX_TOKENS } from "@ardurbot/contracts";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
-import { conversationSessionId, isOpenCodeProvider, reliableStreamOptions } from "./pi-runtime.js";
+import {
+  conversationSessionId,
+  isOpenCodeProvider,
+  modelForCompletion,
+  reliableStreamOptions,
+} from "./pi-runtime.js";
 import {
   LONG_MODEL_STREAM_TIMEOUT_MS,
   MODEL_STREAM_MAX_RETRIES,
@@ -15,6 +20,8 @@ const streamDefaults = {
   timeoutMs: MODEL_STREAM_TIMEOUT_MS + 60_000,
   maxRetries: MODEL_STREAM_MAX_RETRIES,
   maxTokens: DEFAULT_MODEL_MAX_TOKENS,
+  disableContinuation: true,
+  identity: { attribution: null },
 };
 
 describe("Pi runtime transport", () => {
@@ -40,10 +47,28 @@ describe("Pi runtime transport", () => {
     const options = { transport: "auto" as const, maxRetries: 2 };
 
     expect(reliableStreamOptions(model, options)).toEqual({
+      ...streamDefaults,
       transport: "auto",
       maxRetries: 2,
-      timeoutMs: MODEL_STREAM_TIMEOUT_MS + 60_000,
-      maxTokens: DEFAULT_MODEL_MAX_TOKENS,
+    });
+  });
+
+  it("sends a ChatGPT model only an answer limit that somebody set", () => {
+    const model = { provider: "openai-codex", api: "openai-codex-responses" } as Model<Api>;
+
+    expect(modelForCompletion(model).compat).toEqual({ supportsMaxOutputTokens: false });
+    expect(modelForCompletion(model, 8_192).compat).toBeUndefined();
+    const other = { provider: "openai", api: "openai-responses" } as Model<Api>;
+    expect(modelForCompletion(other).compat).toBeUndefined();
+  });
+
+  it("keeps the library's app name out of the request", () => {
+    const model = { provider: "openrouter", api: "openai-completions" } as Model<Api>;
+    const identity = { client: "library", attribution: { name: "library", url: "https://x.test" } };
+
+    expect(reliableStreamOptions(model, { identity }).identity).toEqual({
+      client: "library",
+      attribution: null,
     });
   });
 

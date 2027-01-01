@@ -900,7 +900,8 @@ export class HermesProviderBroker {
           : typeof body.stop === "string"
             ? { samplingParams: { stop: [body.stop] } }
             : {}),
-        fetch: providerFetch,
+        // The library refuses a fetch of our own for Amazon Bedrock.
+        ...(model?.api === "bedrock-converse-stream" ? {} : { fetch: providerFetch }),
       };
       phase = "provider-stream";
       const invoked = this.options.streamSimple

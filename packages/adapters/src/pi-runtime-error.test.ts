@@ -57,6 +57,14 @@ describe("Pi runtime errors", () => {
     ["Connection error.", "other", MODEL_UNREACHABLE_MESSAGE],
     ["fetch failed", "other", MODEL_UNREACHABLE_MESSAGE],
     ["terminated", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    ["Connection error.: connect ECONNREFUSED 127.0.0.1:11434", "other", MODEL_UNREACHABLE_MESSAGE],
+    ["fetch failed: getaddrinfo ENOTFOUND model.test", "other", MODEL_UNREACHABLE_MESSAGE],
+    ["terminated: other side closed", "other", MODEL_CONNECTION_LOST_MESSAGE],
+    [
+      "Google stream ended without a finish reason after receiving 3 chunks",
+      "other",
+      MODEL_CONNECTION_LOST_MESSAGE,
+    ],
     ["The page said: Connection error.", "other"],
     ["The account was terminated", "other"],
   ])("propagates and classifies %s", async (message, providerErrorKind, shown = message) => {

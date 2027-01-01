@@ -115,8 +115,8 @@
       "featured": false
     },
     {
-      "id": "azure-openai-responses",
-      "name": "Azure OpenAI",
+      "id": "azure",
+      "name": "Azure",
       "access": "api-key",
       "status": "available",
       "featured": false
@@ -301,6 +301,13 @@
     {
       "id": "qwen-token-plan-individual",
       "name": "Qwen Token Plan Individual",
+      "access": "api-key",
+      "status": "available",
+      "featured": false
+    },
+    {
+      "id": "qwen-token-plan-individual-cn",
+      "name": "Qwen Token Plan Individual CN",
       "access": "api-key",
       "status": "available",
       "featured": false

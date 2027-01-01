@@ -1429,7 +1429,7 @@ describe("model credential persistence", () => {
     },
   );
 
-  it.each([undefined, "gpt-5.3-codex-spark", "gpt-6-sol"])(
+  it.each([undefined, "gpt-5.6-luna", "gpt-6-sol"])(
     "preserves an explicit completed Codex OAuth choice %s",
     async (modelId) => {
       const { upsert, finish, handler } = persistDeps();
@@ -1459,7 +1459,7 @@ describe("model credential persistence", () => {
     },
   );
 
-  it.each([undefined, "", "gpt-5.3-codex-spark", "gpt-6-sol"])(
+  it.each([undefined, "", "gpt-5.6-luna", "gpt-6-sol"])(
     "sets a default without replacing explicit choice %s",
     async (modelId) => {
       const { tx, upsert, handler } = persistDeps();

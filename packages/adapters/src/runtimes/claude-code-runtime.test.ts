@@ -231,13 +231,12 @@ describe("Claude stream-json boundary", () => {
 });
 
 it("keeps the host compatibility catalog aligned with the pinned built-in catalog", () => {
+  // Every model since 4.6, so that an update of the catalog with a new one fails here.
   const expected = listPiCatalog()
     .filter(
       (model) =>
         model.provider === "anthropic" &&
-        /^(claude-(?:opus-(?:5(?:-5)?|4-[678])|sonnet-(?:5|4-6)|fable-5(?:-1)?))(?:-\d{8})?$/.test(
-          model.id,
-        ) &&
+        !/-(?:4-5|\d{8})$/.test(model.id) &&
         model.thinkingLevels?.includes("low") &&
         !model.placeholder,
     )
