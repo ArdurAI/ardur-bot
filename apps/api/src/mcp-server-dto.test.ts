@@ -42,3 +42,21 @@ it("retains import provenance and managed host metadata without exposing credent
     }).lastError,
   ).toBe("Could not reach this integration. Try again.");
 });
+
+it.each([
+  ["not-connected", "none"],
+  ["cancelled", "none"],
+  ["discovery-failed", "none"],
+  ["needs-sign-in", "reconnect"],
+  ["connected", "reconnect"],
+])("calls a sign-in expired only if there was one: %s", (connectionState, shown) => {
+  const row = {
+    ...localImportServerFixture,
+    connectionState,
+    secretId: "secret",
+    createdAt: new Date(localImportServerFixture.createdAt),
+    updatedAt: new Date(localImportServerFixture.updatedAt),
+  };
+  expect(mcpServerDto(row, "reconnect").oauthStatus).toBe(shown);
+  expect(mcpServerDto(row, "connected").oauthStatus).toBe("connected");
+});
