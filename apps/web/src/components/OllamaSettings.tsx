@@ -29,9 +29,12 @@ export function OllamaSettings({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<OllamaPullProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const operation = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    setUnread(false);
     void rpc.models
       .ollama(credentialId ? { credentialId } : undefined, { signal: controller.signal })
       .then((state) => {
@@ -43,13 +46,13 @@ export function OllamaSettings({
         );
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(t`Could not load Ollama.`);
+        if (!controller.signal.aborted) setUnread(true);
       });
     return () => {
       controller.abort();
       operation.current?.abort();
     };
-  }, [credentialId, modelId]);
+  }, [credentialId, modelId, attempt]);
 
   async function run(action: (signal: AbortSignal) => Promise<void>, savesModel = false) {
     operation.current?.abort();
@@ -57,6 +60,7 @@ export function OllamaSettings({
     operation.current = controller;
     if (savesModel) onSavePendingChange?.(true);
     setBusy(true);
+    setUnread(false);
     setError(null);
     try {
       await action(controller.signal);
@@ -138,6 +142,20 @@ export function OllamaSettings({
           <Trans>Save</Trans>
         </Button>
       </div>
+      {unread ? (
+        <div role="alert" className="text-sm text-destructive">
+          <p>{t`Could not load Ollama.`}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            disabled={busy}
+            onClick={() => setAttempt((count) => count + 1)}
+          >
+            <Trans>Retry</Trans>
+          </Button>
+        </div>
+      ) : null}
       {error || status?.issue ? (
         <p role="alert" className="text-sm text-destructive">
           {error ?? status?.issue}

@@ -198,3 +198,12 @@ it("keeps a refused address in the field so it can be corrected", async () => {
   expect(input.value).toBe("http://ollama:11434");
   expect(button("Save").disabled).toBe(true);
 });
+
+it("offers Retry when the saved address cannot be loaded", async () => {
+  api.ollama.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(async () => root.render(<OllamaSettings onChanged={changed} />));
+  expect(node.querySelector('[role="alert"]')?.textContent).toContain("Could not load Ollama.");
+  await act(async () => button("Retry").click());
+  expect(node.querySelector('[role="alert"]')).toBeNull();
+  expect(node.querySelector("input")?.value).toBe(state.baseUrl);
+});
