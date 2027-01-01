@@ -922,10 +922,15 @@ async function resetLocalDataAndStart(parent: BrowserWindow): Promise<boolean> {
   return true;
 }
 
+/** A connected app waits behind setup, so leaving setup shows it again. */
+function hasAppBehindSetup() {
+  return mainWindow !== null && !mainWindow.isDestroyed() && currentTargetUrl !== null;
+}
+
 function restoreAppWindowAfterSetup() {
   if (quitting) return;
   if (setupWindow !== null && !setupWindow.isDestroyed()) return;
-  if (mainWindow === null || mainWindow.isDestroyed() || currentTargetUrl === null) return;
+  if (mainWindow === null || !hasAppBehindSetup()) return;
   clearTimeout(warmWindowTimer);
   mainWindow.show();
   mainWindow.focus();
@@ -1948,6 +1953,7 @@ const startup = app.whenReady().then(async () => {
       defaultLocalUrl: legacyCompose ? localStack.webUrl() : localMode.origin(),
       saved: currentSetup,
       resume: setupResumesLocal,
+      canGoBack: hasAppBehindSetup(),
       // A local mode failure is already the stack line; show that sentence once.
       error: (setupError !== localMode.state().message && setupError) || undefined,
     };
@@ -1962,6 +1968,11 @@ const startup = app.whenReady().then(async () => {
   ipcMain.handle("desktop.setup.save", async (event, payload: unknown) => {
     if (!fromSetupWindow(event)) return { ok: false, error: "Setup is not active." };
     return saveSetup(payload, userDataDir);
+  });
+
+  ipcMain.handle("desktop.setup.back", (event) => {
+    // Closing setup without saving shows the connected app again.
+    if (fromSetupWindow(event) && !setupSaveInProgress && hasAppBehindSetup()) setupWindow?.close();
   });
 
   ipcMain.handle("desktop.setup.quit", (event) => {

@@ -540,9 +540,35 @@ test("the native application menu can reopen setup without exposing setup IPC to
   await expect(setup.getByRole("heading", { name: "Welcome to Ardur" })).toBeVisible();
   await expect(setup.locator("#status")).toBeEmpty();
 
-  // Closing setup without saving restores the connected instance.
-  await setup.close();
+  // Back closes setup without saving and shows the connected instance again.
+  const visibleWindows = () =>
+    app!.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .filter((win) => win.isVisible())
+        .map((win) => win.webContents.getURL()),
+    );
+  await expect(setup.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await setup.screenshot({
+    path: path.join(import.meta.dirname, "screenshots", "10-change-server.png"),
+  });
+  await Promise.all([
+    setup.waitForEvent("close"),
+    // The window may be gone before the click reports back.
+    setup
+      .getByRole("button", { name: "Back", exact: true })
+      .click()
+      .catch(() => undefined),
+  ]);
+  await expect.poll(visibleWindows).toEqual([expect.stringContaining(serverUrl)]);
   await expect(appWindow.getByText(APP_MARKER)).toBeVisible();
+
+  // Closing the window does the same.
+  const again = app.waitForEvent("window");
+  await app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu()?.getMenuItemById("change-ardurbot-server")?.click();
+  });
+  await (await again).close();
+  await expect.poll(visibleWindows).toEqual([expect.stringContaining(serverUrl)]);
 });
 
 test("servers on the same host but different ports do not share login cookies", async () => {

@@ -250,6 +250,7 @@ describe("setup preload bridge", () => {
     expect(globalName).toBe("ardurbotSetup");
     expect(bridge.platform).toBe("linux");
     expect(Object.keys(bridge).sort()).toEqual([
+      "back",
       "openLink",
       "platform",
       "quit",
@@ -263,6 +264,7 @@ describe("setup preload bridge", () => {
     await bridge.state();
     await bridge.test("http://127.0.0.1:5173");
     await bridge.save({ mode: "new", serverUrl: "http://127.0.0.1:5173" });
+    await bridge.back();
     await bridge.quit();
     await bridge.openLink("orbstack");
     await bridge.stack.state();
@@ -271,6 +273,7 @@ describe("setup preload bridge", () => {
       "desktop.setup.state",
       "desktop.setup.test",
       "desktop.setup.save",
+      "desktop.setup.back",
       "desktop.setup.quit",
       "desktop.setup.openLink",
       "desktop.setup.stack.state",

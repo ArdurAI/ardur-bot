@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 /** The setup window's real markup and script, with the preload bridge faked. */
-function openSetup(input: { stack: Stack; resume?: boolean }) {
+function openSetup(input: { stack: Stack; resume?: boolean; canGoBack?: boolean }) {
   let current = input.stack;
   const listeners: ((state: Stack) => void)[] = [];
   const bridge = {
@@ -55,9 +55,11 @@ function openSetup(input: { stack: Stack; resume?: boolean }) {
       defaultLocalUrl: localUrl,
       saved: { mode: "new", serverUrl: localUrl },
       resume: input.resume ?? false,
+      canGoBack: input.canGoBack ?? false,
     })),
     test: vi.fn(),
     save: vi.fn(async () => ({ ok: true })),
+    back: vi.fn(),
     quit: vi.fn(),
     openLink: vi.fn(),
     stack: {
@@ -154,6 +156,40 @@ it("takes no press until the window knows its state, then starts and saves", asy
   setup.push(stack("ready"));
   await settle();
   expect(setup.bridge.save).toHaveBeenCalledOnce();
+});
+
+it("offers Back only when a connected app waits behind setup", async () => {
+  const idle = modes["local mode"].stack("idle");
+  const first = openSetup({ stack: idle });
+  await vi.waitFor(() => expect(first.continueButton().disabled).toBe(false));
+  expect((document.getElementById("back") as HTMLButtonElement).hidden).toBe(true);
+
+  const setup = openSetup({ stack: idle, canGoBack: true });
+  await vi.waitFor(() => expect(setup.continueButton().disabled).toBe(false));
+  const back = document.getElementById("back") as HTMLButtonElement;
+  expect(back.hidden).toBe(false);
+  back.click();
+  expect(setup.bridge.back).toHaveBeenCalledOnce();
+  expect(setup.bridge.save).not.toHaveBeenCalled();
+  expect(setup.bridge.quit).not.toHaveBeenCalled();
+});
+
+it("holds Back while a save is in flight", async () => {
+  const setup = openSetup({ stack: modes["local mode"].stack("ready"), canGoBack: true });
+  await vi.waitFor(() => expect(setup.continueButton().disabled).toBe(false));
+  let finish = (_result: { ok: boolean }) => {};
+  setup.bridge.save.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const back = document.getElementById("back") as HTMLButtonElement;
+  setup.continueButton().click();
+  await vi.waitFor(() => expect(setup.bridge.save).toHaveBeenCalledOnce());
+  expect(back.disabled).toBe(true);
+  finish({ ok: false });
+  await vi.waitFor(() => expect(back.disabled).toBe(false));
 });
 
 it("sends Retry from a resumed saved-local failure to the stack bridge", async () => {
