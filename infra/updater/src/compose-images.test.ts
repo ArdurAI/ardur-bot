@@ -70,6 +70,19 @@ it.each([
     expect(services[service]?.init).toBe(true);
   }
 });
+
+const SERVER_FILES = ["docker-compose.yml", "docker-compose.images.yml", "docker-compose.prod.yml"];
+it.each(SERVER_FILES)("starts every service in %s again after a crash or a reboot", (file) => {
+  const { services } = parse(
+    readFileSync(path.resolve(repoRoot, "infra/compose", file), "utf8"),
+  ) as typeof compose;
+  const policies = ["postgres", "supervisor", "api", "worker", "web", "caddy"]
+    .filter((name) => services[name])
+    .map((name) => [name, services[name]?.restart]);
+  expect(policies.length).toBeGreaterThanOrEqual(5);
+  expect(policies.filter(([, restart]) => restart !== "unless-stopped")).toEqual([]);
+});
+
 const publishWorkflow = parse(readFileSync(publishWorkflowFile, "utf8")) as {
   jobs?: {
     build?: {

@@ -1,6 +1,7 @@
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:16}
+    restart: unless-stopped
     environment:
       # USER/PASSWORD/DB apply only on first pgdata init. Keep existing values in
       # .env, or ALTER ROLE / rename in place. Recreate pgdata only after backup
@@ -17,6 +18,7 @@ services:
       retries: 20
 
   supervisor:
+    restart: unless-stopped
     build:
       context: ../..
       dockerfile: infra/sandboxes/supervisor/Dockerfile
@@ -61,6 +63,7 @@ services:
       - ../../data:/data
 
   api:
+    restart: unless-stopped
     stop_grace_period: 90s
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -107,6 +110,7 @@ services:
         condition: service_completed_successfully
 
   worker:
+    restart: unless-stopped
     stop_grace_period: 90s
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -153,6 +157,7 @@ services:
         condition: service_completed_successfully
 
   web:
+    restart: unless-stopped
     build:
       context: ../..
       dockerfile: infra/compose/Dockerfile

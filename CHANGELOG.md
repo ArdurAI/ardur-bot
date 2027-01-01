@@ -37,6 +37,8 @@ request numbers are in brackets.
 - A server keeps working when its database was stopped or restarted at the moment a bot finished
   something. Before, the background service could end, and on a server built from source no bot
   answered until somebody started it again (#779).
+- The services of a server built from source start again after a crash or a reboot, as they already
+  do with the published images (#781).
 - After a server restart, a bot that was busy with something long continues at the next check
   instead of about five minutes later (#418).
 - After a restart with several bots on one computer, a bot continues its saved task. Before, it
