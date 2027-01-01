@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BotSettingsScreen from "../app/bot-settings";
 import { rpc } from "./api";
 import { activateUiLocale, t } from "./i18n";
+import { RpcError } from "./rpc-error";
 
 const fixture = vi.hoisted(() => ({
   botId: "bot",
@@ -183,6 +184,51 @@ it("keeps the current bot's profile and validation when an earlier load finishes
     "models/validatePin",
     expect.objectContaining({ botId: "first" }),
   );
+});
+
+it("keeps Reload until the changed settings are there", async () => {
+  const impl = api.getMockImplementation()!;
+  let online = true;
+  api.mockImplementation(async (procedure, input, options) => {
+    if (procedure === "bots/update") {
+      online = false;
+      throw new RpcError("Changed elsewhere.", "CONFLICT");
+    }
+    if (procedure === "bots/get") {
+      if (!online) throw new TypeError("Network request failed");
+      if (node.textContent?.includes(t("Reload"))) return { ...fixture.bot, name: "Newer" };
+    }
+    return impl(procedure, input, options);
+  });
+  await render();
+  const input = node.querySelector("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Mine");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => saveButton().click());
+  const alerts = () => node.querySelector('[role="alert"]')?.textContent;
+  const reload = () => node.querySelector<HTMLButtonElement>('button[aria-label="Reload"]');
+  expect(alerts()).toBe("Changed elsewhere.");
+  await act(async () => reload()!.click());
+  expect(alerts()).toBe("Could not load bot");
+  online = true;
+  let answer!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const fast = api.getMockImplementation()!;
+  api.mockImplementation(async (procedure, input, options) => {
+    if (procedure === "bots/get") await slow;
+    return fast(procedure, input, options);
+  });
+  await act(async () => reload()!.click());
+  expect(reload()!.disabled).toBe(true);
+  expect(saveButton().disabled).toBe(true);
+  await act(async () => answer());
+  expect(node.querySelector("input")?.value).toBe("Newer");
+  expect(alerts()).toBeUndefined();
+  expect(reload()).toBeNull();
 });
 
 it("cannot save the previous bot's draft while the next bot is loading", async () => {
