@@ -1,5 +1,11 @@
 import type { MessageBlock, ThreadMessage, ThreadSnapshot } from "@ardurbot/contracts";
-import { isSecretAskBlock, narrateTool, speechFromBlocks, spokenAnswer } from "@ardurbot/core";
+import {
+  isSecretAskBlock,
+  narrateTool,
+  RESTART_ACTION_MESSAGE,
+  speechFromBlocks,
+  spokenAnswer,
+} from "@ardurbot/core";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
@@ -56,6 +62,7 @@ export function CallView({
   const screenPromptsRef = useRef(screenPrompts);
   screenPromptsRef.current = screenPrompts;
   const onScreen = screenAsk(snapshot);
+  const wasOnScreen = useRef(false);
 
   function setCallPhase(next: Phase) {
     phaseRef.current = next;
@@ -287,9 +294,20 @@ export function CallView({
   }, [snapshot, botId]);
 
   useEffect(() => {
-    if (!screenAsk(snapshot)) return;
-    dictation.stop("cancel");
-    setHeard("");
+    if (closing.current) return;
+    const waited = wasOnScreen.current;
+    wasOnScreen.current = Boolean(onScreen);
+    if (onScreen) {
+      dictation.stop("cancel");
+      setHeard("");
+      // It was held back if the microphone heard something.
+      readNext();
+      return;
+    }
+    // Answered somewhere else, for example on the phone. The microphone was off until now.
+    if (!waited || phaseRef.current !== "listening") return;
+    if (runActive(snapshot)) setCallPhase("thinking");
+    else void listen();
   }, [snapshot]);
 
   return (
@@ -355,7 +373,8 @@ function isOpenAsk(block: MessageBlock): block is AskBlock {
 
 /** A code must not be spoken, and an approval needs a look at what will happen. */
 function screenOnly(ask: AskBlock): "code" | "approval" | null {
-  if (ask.approvalEffectId) return "approval";
+  const toConfirm = ask.actions?.some((action) => action.id === "remote-retry");
+  if (ask.approvalEffectId || toConfirm || ask.text === RESTART_ACTION_MESSAGE) return "approval";
   return isSecretAskBlock(ask) ? "code" : null;
 }
 

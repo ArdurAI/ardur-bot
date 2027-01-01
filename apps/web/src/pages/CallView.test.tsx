@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ThreadSnapshot } from "@ardurbot/contracts";
+import { RESTART_ACTION_MESSAGE } from "@ardurbot/core";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -362,18 +363,55 @@ describe("CallView", () => {
       expect(call.answers.at(-1)).toBe("2");
     });
 
-    it("leaves an approval to the screen and does not listen for it", async () => {
-      const call = await startCall();
-      const actions = [
+    const approval = {
+      text: "Run it?",
+      approvalEffectId: "effect",
+      actions: [
         { id: "allow", label: "Allow once" },
         { id: "deny", label: "Deny" },
-      ];
-      await call.show(asks({ text: "Run it?", approvalEffectId: "effect", actions }));
-      expect(call.spoken).toEqual(["Run it?. Hang up first, then answer on screen."]);
+      ],
+    };
+
+    it.each([
+      ["an approval", approval],
+      ["a task to confirm", { text: "Run it?", actions: [{ id: "remote-retry", label: "Go" }] }],
+      ["an action that may have happened", { text: RESTART_ACTION_MESSAGE }],
+    ])("leaves %s to the screen and does not listen for it", async (_name, ask) => {
+      const call = await startCall();
+      await call.show(asks(ask));
+      expect(call.spoken).toEqual([`${ask.text}. Hang up first, then answer on screen.`]);
       await call.finishSpeaking();
       expect(fakeDictation.listen).not.toHaveBeenCalled();
       expect(container.textContent).toContain("Needs you");
       expect(container.textContent).toContain("Hang up first, then answer on screen.");
+    });
+
+    it("reads an approval that came while the person spoke, and sends no word to it", async () => {
+      const call = await startCall();
+      await call.show(working());
+      await call.press("Interrupt");
+      fakeDictation.hearsSpeech = true;
+      fakeDictation.stop.mockImplementationOnce(() => {
+        fakeDictation.hearsSpeech = false;
+      });
+      await call.show(asks(approval));
+      expect(call.spoken).toEqual(["Run it?. Hang up first, then answer on screen."]);
+      await call.finishSpeaking();
+      await call.say("Yes");
+      expect(call.answers).toEqual([]);
+      expect(container.querySelector("[role=alert]")?.textContent).toContain("Hang up first");
+    });
+
+    it("goes on when the approval was given somewhere else", async () => {
+      const call = await startCall();
+      await call.show(asks(approval));
+      await call.finishSpeaking();
+      const given = asks({ ...approval, status: "answered" });
+      await call.show({ ...given, run: { id: "r1", status: "running" } });
+      expect(container.textContent).toContain("Working…");
+      await call.show({ ...given, run: { id: "r1", status: "completed" } });
+      expect(container.textContent).toContain("Listening…");
+      expect(fakeDictation.listen).toHaveBeenCalledOnce();
     });
 
     it("says nothing more after hanging up", async () => {

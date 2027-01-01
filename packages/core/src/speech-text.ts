@@ -227,15 +227,18 @@ export function speechFromBlocks(blocks: MessageBlock[]): string {
 const YES =
   /^(?:(?:yes|yeah|yep|yup|ok|okay|sure|do it|go ahead|approve|confirmed|affirmative|please|thanks|thank you)[\s.,!]*)+$/i;
 const NO =
-  /^(?:(?:no|nope|nah|cancel|stop|don't|do not|reject|deny|negative|please|thanks|thank you)[\s.,!]*)+$/i;
+  /^(?:(?:no|nope|nah|cancel|stop|reject|deny|negative|please|thanks|thank you)[\s.,!]*)+$/i;
+/** "Don't" says no by itself only. "Don't stop" means the opposite. */
+const DONT =
+  /^(?:(?:no|please)[\s.,!]*)*(?:don't|do not)[\s.,!]*(?:(?:please|thanks|thank you)[\s.,!]*)*$/i;
 const ONLY_POLITE = /^(?:(?:please|thanks|thank you)[\s.,!]*)+$/i;
 
 /** "Yes, but not the second one" is no yes. Only an answer without anything else counts. */
 export function spokenDecision(transcript: string): "yes" | "no" | null {
-  const text = transcript.trim();
+  const text = transcript.trim().replaceAll("’", "'");
   if (!text || ONLY_POLITE.test(text)) return null;
   if (YES.test(text)) return "yes";
-  if (NO.test(text)) return "no";
+  if (NO.test(text) || DONT.test(text)) return "no";
   return null;
 }
 

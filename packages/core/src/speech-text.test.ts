@@ -170,6 +170,8 @@ describe("spokenDecision", () => {
   it("accepts a clear yes or no and refuses a sentence that merely contains one", () => {
     expect(spokenDecision("yes")).toBe("yes");
     expect(spokenDecision("No thanks")).toBe("no");
+    expect(spokenDecision("No, don’t.")).toBe("no");
+    expect(spokenDecision("Please do not!")).toBe("no");
     expect(spokenDecision("I'm sure that's fine, go look at the logs")).toBeNull();
     expect(spokenDecision("")).toBeNull();
   });
@@ -180,6 +182,9 @@ describe("spokenDecision", () => {
     "ok no",
     "No problem, go ahead",
     "Thanks.",
+    "Don't stop",
+    "don’t cancel",
+    "Do not reject.",
   ])("does not shorten %s", (said) => {
     expect(spokenDecision(said)).toBeNull();
     expect(spokenAnswer(said, [{ id: "1", label: "Yes" }])).toBe(said);
