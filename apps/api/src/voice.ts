@@ -121,8 +121,8 @@ export async function listConnectedVoices(
 ): Promise<VoiceInfo[]> {
   const row = await loadVoiceCredential(deps, actor, provider);
   if (!row) return [];
-  const provider = createVoiceProvider(row.cred.provider);
-  const voices = provider.listVoices(row.apiKey, voiceContext(actor, signal));
+  const connected = createVoiceProvider(row.cred.provider);
+  const voices = connected.listVoices(row.apiKey, voiceContext(actor, signal));
   return askProvider(row.cred.provider, voices);
 }
 
