@@ -70,8 +70,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
         const next = await desktop.state();
         if (!signal?.aborted) setListener(next);
       } catch {
-        if (signal?.aborted) return;
-        if (!state.listener.enabled) setError(t`Restart the desktop app to update it.`);
+        // Without an answer the page itself says to restart the app.
       }
     }
   }
@@ -80,7 +79,8 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
     setError(null);
     try {
       await work();
-      await refresh();
+      // The action is done here, so a failed read must not say otherwise.
+      await refresh().catch(() => setUnread(true));
     } catch (error) {
       setError(
         knownActionError(

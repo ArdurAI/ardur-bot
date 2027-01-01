@@ -3054,6 +3054,8 @@ msgid "Could not load computers."
 msgstr ""
 
 #: src/components/Context.tsx
+#: src/pages/ide/IdePage.tsx
+#: src/pages/workspace/WorkspaceChanges.tsx
 msgid "Could not load data"
 msgstr "No se pudieron cargar los datos"
 

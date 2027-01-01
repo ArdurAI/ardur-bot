@@ -14,7 +14,7 @@ const rpc = vi.hoisted(() => ({
   },
   integrations: { resourceTools: vi.fn(), searchResources: vi.fn(), toolReview: vi.fn() },
   integrationSetup: { get: vi.fn() },
-  capabilities: { settings: vi.fn(), configure: vi.fn() },
+  capabilities: { settings: vi.fn(), configure: vi.fn(), network: vi.fn() },
   artifacts: { uploaded: vi.fn() },
 }));
 vi.mock("../lib/rpc", () => ({ rpc, selectedSpaceId: () => "space" }));
@@ -225,6 +225,44 @@ it("sends only the switched server when toggling access after an abandoned refre
     serverId: "reports",
     enabled: true,
   });
+});
+
+it("does not call a changed computer unchanged when reading it back fails", async () => {
+  const data = {
+    settings: { toolAccessMode: "when-needed", connectorSearch: false, inlineVisualizations: true },
+    canConfigure: true,
+    computers: [{ id: "computer", name: "Computer", networkEgress: true, supported: true }],
+    unsupportedRuntimes: [],
+  };
+  rpc.capabilities.settings.mockResolvedValueOnce(data);
+  rpc.capabilities.network.mockResolvedValue({ ok: true });
+  const { container } = await renderSettings(
+    <CapabilitiesSettings
+      name="Owner"
+      avatarStyle="robot"
+      onAvatarStyleChange={vi.fn()}
+      memoryConfig={null}
+      onMemoryConfigChange={vi.fn()}
+      onClose={vi.fn()}
+      onBusyChange={vi.fn()}
+      navigate={vi.fn()}
+    />,
+  );
+  const toggle = container.querySelector<HTMLButtonElement>(
+    '[aria-label="Internet access for Computer"]',
+  )!;
+  await act(async () => toggle.click());
+  rpc.capabilities.settings.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(async () => button(container, "Continue").click());
+  expect(rpc.capabilities.network).toHaveBeenCalledOnce();
+  expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(container.textContent).not.toContain("Could not change the computer");
+  expect(container.textContent).toContain("Could not load capabilities.");
+  const changed = { ...data.computers[0], networkEgress: false };
+  rpc.capabilities.settings.mockResolvedValueOnce({ ...data, computers: [changed] });
+  await act(async () => button(container, "Retry").click());
+  expect(container.textContent).not.toContain("Could not load capabilities.");
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
 });
 
 it("keeps a saved capability when a pending computer poll returns the previous setting", async () => {
