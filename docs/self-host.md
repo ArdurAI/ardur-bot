@@ -786,9 +786,9 @@ bash install-images.sh
 ```
 
 The script keeps your `.env`. It downloads the new `docker-compose.images.yml`, so changes you made in
-that file are lost. Then it pulls the images, also a newer one for the bots' computers, and starts the
-new version in place of the old one. The backup has the old `.env` and the old
-`docker-compose.images.yml`: use both to go back.
+that file are lost. Then it pulls the images and starts the new version in place of the old one. The
+bots' computers get their new image at the next message, which can take some minutes. The backup has
+the old `.env` and the old `docker-compose.images.yml`: use both to go back.
 
 ### Upgrade Docker Compose on a single machine
 
@@ -803,19 +803,23 @@ docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
 If you checked out a release tag, use `git fetch --tags && git checkout <new tag>` in place of
 `git pull`.
 
-To go back, run this in the checkout. **It deletes everything that came after the backup.** The second
-line also removes the bots' computers of other Ardur installations on this machine; they get new ones
-with their files on the next message.
+To go back, run this in the checkout. **It deletes everything that came after the backup.** It also
+removes the bots' computers of other Ardur installations on this machine; they get new ones with their
+files on the next message.
 
 ```bash
+test -s backups/<stamp>/ardurbot.sql &&
+git checkout <old version> &&
+docker compose --env-file .env -f infra/compose/docker-compose.yml build &&
 docker compose --env-file .env -f infra/compose/docker-compose.yml stop &&
 docker ps -aq --filter label=ardurbot.managed=true | xargs -r docker rm -f &&
 docker compose --env-file .env -f infra/compose/docker-compose.yml down -v &&
 sudo rm -rf data &&
-git checkout <old version> &&
-docker compose --env-file .env -f infra/compose/docker-compose.yml build &&
 ./scripts/restore.sh backups/<stamp>
 ```
+
+If the last line stops with a database error, run that line again: an old version can start to restore
+before the new database is ready. Before the next update, go back to your branch with `git checkout`.
 
 ### Upgrade a public single-VM deployment
 

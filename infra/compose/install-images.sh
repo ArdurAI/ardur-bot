@@ -394,6 +394,8 @@ resolve_computer_image_ref() {
 # moving tags that bots here already use; the app then renews their computers.
 refresh_computer_images() {
   local image
+  # Any other tag stays the same image, and a new one is downloaded when a bot first needs it.
+  [[ "$ARDURBOT_COMPUTER_IMAGE_REF" == *:dev ]] || return 0
   for image in ghcr.io/ardurai/ardur-bot/computer:dev ghcr.io/ardurai/ardur-bot/computer:dev-developer; do
     docker image inspect "$image" >/dev/null 2>&1 || continue
     echo "Checking for a newer ${image}."

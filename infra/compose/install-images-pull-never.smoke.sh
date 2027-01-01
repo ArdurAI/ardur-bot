@@ -351,6 +351,11 @@ for pull_exit in 0 1; do
 done
 [[ "$update_out" == *"The bots keep the computer image they have."* ]] \
   || fail "a failed computer image download is not mentioned: $update_out"
+setup_work "$tmp/update-release"
+printf 'export STUB_PRESENT_IMAGES=%q STUB_CONFIG_IMAGE_TAG=v1.2.3 STUB_CONFIG_APP_VERSION=1.2.3\n' \
+  "$computer:dev" > "$tmp/update-release/stub-config"
+run_install "$tmp/update-release" >/dev/null
+grep -q '^docker pull ' "$tmp/update-release/docker.log" && fail "a release should not fetch computer:dev"
 setup_work "$tmp/update-offline"
 printf 'export STUB_PRESENT_IMAGES=%q\n' "$computer:dev" > "$tmp/update-offline/stub-config"
 run_install "$tmp/update-offline" --offline >/dev/null
