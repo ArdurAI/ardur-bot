@@ -106,6 +106,24 @@ describe("toComputerStatus", () => {
     );
   });
 
+  it("keeps a computer running for the person in control while a turn starts on it", () => {
+    const computer = {
+      kind: "docker",
+      state: "booting",
+      scope: "team",
+      providerRef: "container",
+      controlHolder: "user",
+      controlBotId: "bot-1",
+      controlLeaseId: "lease",
+      controlLeaseExpiresAt: new Date(Date.now() + 60_000),
+      homeRevision: "revision-1",
+    };
+    expect(toComputerStatus("bot-1", computer).state).toBe("running");
+    const released = { ...computer, controlHolder: "none" };
+    expect(toComputerStatus("bot-1", released).state).toBe("booting");
+    expect(toComputerStatus("bot-1", { ...computer, providerRef: null }).state).toBe("booting");
+  });
+
   it("passes through the busy bot name when takeover is blocked", () => {
     const computer = {
       kind: "fake",

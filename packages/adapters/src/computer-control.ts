@@ -55,6 +55,23 @@ export function hasActiveComputerControl(
   );
 }
 
+/**
+ * Every turn of a bot claims its running computer as "booting" for a moment. A person who has
+ * control at that time keeps it, so for that person the computer still runs.
+ */
+export function runsForPersonInControl(
+  computer: NonNullable<Parameters<typeof hasActiveComputerControl>[0]> & {
+    state: string;
+    providerRef: string | null;
+  },
+): boolean {
+  return (
+    computer.state === "booting" &&
+    Boolean(computer.providerRef) &&
+    hasActiveComputerControl(computer)
+  );
+}
+
 export function scheduleComputerControlExpiry(
   jobs: JobPublisher,
   computerId: string,

@@ -2,6 +2,7 @@ import type { SandboxProvider } from "@ardurbot/adapter-kit";
 import {
   ComputerAdmissionError,
   hasActiveComputerControl,
+  runsForPersonInControl,
   toComputerRef,
   withComputerAdmission,
 } from "@ardurbot/adapters";
@@ -86,7 +87,7 @@ export function createTerminalRoutes(deps: {
             !session ||
             computer.screenGeneration !== grant.computerGeneration ||
             !(await availableOn(computer, grant.actor)) ||
-            computer.state !== "running" ||
+            (computer.state !== "running" && !runsForPersonInControl(computer)) ||
             computer.maintenanceId ||
             !hasActiveComputerControl(computer) ||
             computer.controlBotId !== grant.botId ||

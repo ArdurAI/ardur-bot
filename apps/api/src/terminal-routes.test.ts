@@ -378,6 +378,26 @@ describe("terminal authorization", () => {
       );
     },
   );
+  it("keeps the terminal of the person in control when a turn starts on the computer", async () => {
+    const f = fixture();
+    const open = () =>
+      f.routes.ticket(
+        f.actor,
+        { botId: "bot", computerId: "computer" },
+        "auth",
+        "https://app.example",
+      );
+    const socket = { send: async () => {}, close: () => {} };
+    const origin = "https://app.example";
+    const first = await open();
+    f.computer.state = "booting";
+    await f.routes.gateway!.attach(first.ticket, origin, 0, socket);
+    expect(f.provider.close).not.toHaveBeenCalled();
+    const second = await open();
+    f.computer.controlHolder = "none";
+    await expect(f.routes.gateway!.attach(second.ticket, origin, 0, socket)).rejects.toThrow();
+  });
+
   it("revalidates the session, computer generation and control fence on input", async () => {
     const f = fixture();
     const issued = await f.routes.ticket(

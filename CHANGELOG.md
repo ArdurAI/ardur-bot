@@ -60,6 +60,8 @@ request numbers are in brackets.
   between bots in private chats (#445).
 - On a Docker server, the first look at the screen of a bot no longer fails, and no longer cuts the
   connection of everybody who uses the server at that moment (#788).
+- A terminal that you opened on the computer of a bot no longer closes when you send the bot a
+  message (#789).
 - With six or more bots, the Team page no longer blocks the rest of the app (#443), and it stays
   quick after many runs (#449).
 - A bot that another bot created with a first task shows its answer in its own chat (#446).
