@@ -143,12 +143,12 @@ export async function skillReadFromTool(
 ): Promise<Record<string, unknown>> {
   const skill = await findOwnedSkill(prisma, owner, input, documents);
   if (!skill) return { error: "Skill not found." };
+  const offset = Math.max(0, Math.trunc(input.offset ?? 0) || 0);
   if (input.file) {
     if (!dataDir) return { error: "This skill has no such file." };
     const read = await readSkillFile(dataDir, owner, skill, input.file);
     if ("error" in read) return read;
     const text = redactSecrets(read.content, [...(owner.knownSecrets ?? [])]);
-    const offset = Math.max(0, Math.trunc(input.offset ?? 0) || 0);
     const part = (content: string) => {
       const nextOffset = offset + content.length;
       const more = nextOffset < text.length ? { nextOffset } : {};
@@ -156,27 +156,33 @@ export async function skillReadFromTool(
     };
     return part(boundedKnowledgeText(text.slice(offset), part));
   }
-  const files = dataDir ? await listSkillFiles(dataDir, owner, skill) : [];
-  const content = redactSecrets(skill.content, [...(owner.knownSecrets ?? [])]);
-  const result = {
+  const files = dataDir && !offset ? await listSkillFiles(dataDir, owner, skill) : {};
+  const full = redactSecrets(skill.content, [...(owner.knownSecrets ?? [])]);
+  const content = full.slice(offset);
+  const result: Record<string, unknown> & { content: string; truncated: boolean } = {
     name: skill.name,
     description: skill.description.slice(0, 500),
     source: skill.source,
     readOnly: skill.readOnly,
     documentId: skill.documentId,
     activeRevision: skill.activeRevision,
-    ...(files.length ? { files } : {}),
+    ...files,
     content,
     truncated: false,
   };
-  result.content = boundedKnowledgeText(content, (text) => ({ ...result, content: text }));
+  const nextOffset = (text: string) => offset + text.length;
+  result.content = boundedKnowledgeText(content, (text) => {
+    const more = text === content ? {} : { nextOffset: nextOffset(text) };
+    return { ...result, content: text, ...more };
+  });
   result.truncated = result.content !== content;
+  if (result.truncated) result.nextOffset = nextOffset(result.content);
   if (skill.documentId && skill.activeRevision)
     await recordKnowledgeExposure(prisma, owner, {
       documentId: skill.documentId,
       activeRevision: skill.activeRevision,
       content: result.content,
-      truncated: result.truncated,
+      truncated: result.truncated || offset > 0,
       kind: "read",
     });
   return result;

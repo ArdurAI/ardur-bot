@@ -167,8 +167,8 @@ export function createCustomizationSkills(deps: RouterDeps) {
         }
         return (await list(actor)).filter((row) => created.includes(row.id));
       } catch (error) {
-        for (const id of created) await agents.remove(actor, id);
         for (const directory of directories) await rm(directory, { recursive: true, force: true });
+        for (const id of created) await agents.remove(actor, id);
         throw error;
       }
     },

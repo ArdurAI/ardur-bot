@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { BundleFile } from "@ardurbot/contracts/bundles/files";
 import { writeBundleFiles } from "@ardurbot/contracts/bundles/files";
 import { memoryServiceFixture } from "@ardurbot/testkit/memory-fakes";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -25,7 +26,7 @@ const BUNDLE = [
 ];
 
 let dataDir: string;
-const store = async (id: string, files: typeof BUNDLE) => {
+const store = async (id: string, files: BundleFile[]) => {
   const folder = skillFilesFolder(dataDir, owner, id);
   await mkdir(path.dirname(folder), { recursive: true });
   await writeBundleFiles(folder, files);
@@ -46,38 +47,45 @@ it("lists and reads only what came with the skill", async () => {
   const picture = file("tea/cup.png", new Uint8Array([255, 0]));
   await store("one", filesOfSkill([...BUNDLE, picture], "tea/SKILL.md"));
   const tea = { name: "renamed tea", bundleId: "one" };
-  expect(await listSkillFiles(dataDir, owner, tea)).toEqual([
-    "cup.png",
-    "more.md",
-    "scripts/brew.sh",
-  ]);
+  expect(await listSkillFiles(dataDir, owner, tea)).toEqual({
+    files: ["cup.png", "more.md", "scripts/brew.sh"],
+  });
   const read = (name: string) => readSkillFile(dataDir, owner, tea, name);
   expect(await read("./more.md")).toEqual({ content: "Seventy degrees." });
   expect(await read("cup.png")).toEqual({ error: "This file is too large or not a text file." });
   const refused = ["SKILL.md", ".env", "scripts", "scripts/../more.md", "../one/more.md"];
   for (const name of [...refused, path.join(dataDir, "more.md")])
     expect(await read(name)).toEqual({ error: "This skill has no such file." });
-  expect(await listSkillFiles(dataDir, { ...owner, userId: "user-2" }, tea)).toEqual([]);
-  expect(await listSkillFiles(dataDir, owner, { name: "tea" })).toEqual([]);
+  expect(await listSkillFiles(dataDir, { ...owner, userId: "user-2" }, tea)).toEqual({});
+  expect(await listSkillFiles(dataDir, owner, { name: "tea" })).toEqual({});
 });
 
 it("tells the skills of an older import apart by their names", async () => {
   await store("old", BUNDLE);
   const list = (name: string) => listSkillFiles(dataDir, owner, { name, bundleId: "old" });
-  expect(await list("tea")).toEqual(["more.md", "scripts/brew.sh"]);
-  expect(await list("cups")).toEqual(["sizes.md"]);
-  expect(await list("renamed")).toEqual([]);
+  expect(await list("tea")).toEqual({ files: ["more.md", "scripts/brew.sh"] });
+  expect(await list("cups")).toEqual({ files: ["sizes.md"] });
+  expect(await list("renamed")).toEqual({});
 });
 
-it("names the files with the recipe, and reads a long one in parts", async () => {
+it("says how many names did not fit", async () => {
+  const many = Array.from({ length: 1000 }, (_, cup) => file(`${cup}.md`));
+  await store("one", [file("SKILL.md"), ...many]);
+  const list = await listSkillFiles(dataDir, owner, { name: "tea", bundleId: "one" });
+  expect(JSON.stringify(list.files).length).toBeLessThanOrEqual(4_001);
+  expect(list.files!.length + list.moreFiles!).toBe(1000);
+});
+
+it("names the files with the recipe, and reads long texts in parts", async () => {
   const long = Array.from({ length: 3000 }, (_, line) => `Cup ${line}`).join("\n");
-  await store("one", [file("SKILL.md", recipe("tea")), file("more.md", long)]);
+  const text = `${recipe("tea")}${long}`;
+  await store("one", [file("SKILL.md", text), file("more.md", long)]);
   const row = {
     id: "skill-1",
     ...owner,
     name: "tea",
     description: "How to",
-    content: recipe("tea"),
+    content: text,
     source: "user",
     origin: "user",
     bundleId: "one",
@@ -88,18 +96,20 @@ it("names the files with the recipe, and reads a long one in parts", async () =>
   const { service } = memoryServiceFixture(owner);
   const ask = (input: { file?: string; offset?: number }) =>
     skillReadFromTool(prisma, owner, { name: "tea", ...input }, service, dataDir);
-  expect(await ask({})).toMatchObject({ files: ["more.md"], truncated: false });
+  expect(await ask({})).toMatchObject({ files: ["more.md"], truncated: true });
 
-  let text = "";
-  let offset: number | undefined = 0;
-  let parts = 0;
-  while (offset !== undefined) {
-    const part = await ask({ file: "more.md", offset });
-    expect(JSON.stringify(part).length).toBeLessThanOrEqual(12_000);
-    text += part.content;
-    offset = part.nextOffset as number | undefined;
-    parts += 1;
-  }
-  expect(text).toBe(long);
-  expect(parts).toBeGreaterThan(1);
+  const readAll = async (input: { file?: string }) => {
+    let all = "";
+    let offset: number | undefined = 0;
+    while (offset !== undefined) {
+      const part = await ask({ ...input, offset });
+      expect(JSON.stringify(part).length).toBeLessThanOrEqual(12_000);
+      expect(String(part.content).length).toBeLessThan(long.length);
+      all += part.content;
+      offset = part.nextOffset as number | undefined;
+    }
+    return all;
+  };
+  expect(await readAll({ file: "more.md" })).toBe(long);
+  expect((await readAll({})).trim()).toBe(text.trim());
 });

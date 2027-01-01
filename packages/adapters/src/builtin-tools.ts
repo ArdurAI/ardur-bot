@@ -758,7 +758,7 @@ export const builtinAgentTools: ConnectorTool[] = [
         },
         offset: {
           type: "number",
-          description: "Where to go on reading a long file: nextOffset of the last answer.",
+          description: "Where to go on reading a long text: nextOffset of the last answer.",
         },
       },
       required: ["name"],

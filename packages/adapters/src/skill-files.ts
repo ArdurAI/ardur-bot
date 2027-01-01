@@ -5,6 +5,7 @@ import path from "node:path";
 import type { BundleFile } from "@ardurbot/contracts/bundles/files";
 import { DOCUMENT_MAX_BYTES } from "@ardurbot/contracts/bundles/files";
 import { parseSkillMd } from "@ardurbot/core";
+import { getLogger } from "@ardurbot/logging";
 
 type Owner = { spaceId: string; userId: string };
 type Skill = { name: string; bundleId?: string | null };
@@ -94,14 +95,25 @@ async function storedFiles(dataDir: string, owner: Owner, skill: Skill) {
   return { folder: path.join(root, path.dirname(document)), names: names.sort() };
 }
 
-/** The files that came with a skill, without its SKILL.md. */
-export async function listSkillFiles(dataDir: string, owner: Owner, skill: Skill) {
-  const names = (await storedFiles(dataDir, owner, skill))?.names ?? [];
+/** The files that came with a skill, without its SKILL.md, and how many did not fit. */
+export async function listSkillFiles(
+  dataDir: string,
+  owner: Owner,
+  skill: Skill,
+): Promise<{ files?: string[]; moreFiles?: number }> {
+  // The recipe is worth reading even when the disk does not give the names.
+  const stored = await storedFiles(dataDir, owner, skill).catch((error: unknown) => {
+    getLogger().error("skill files could not be listed", error);
+    return undefined;
+  });
+  if (!stored?.names.length) return {};
   let size = 0;
-  return names.filter((name) => {
-    size += name.length;
+  const files = stored.names.filter((name) => {
+    size += JSON.stringify(name).length + 1;
     return size <= NAMES_MAX_CHARS;
   });
+  const moreFiles = stored.names.length - files.length;
+  return moreFiles ? { files, moreFiles } : { files };
 }
 
 /** The text of one of these files. Only a name that is stored with the skill opens a file. */
