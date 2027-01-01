@@ -199,6 +199,26 @@ describe("updater orchestration", () => {
     expect((await first).status).toBe(200);
   });
 
+  it.each([
+    ["https://github.com/example/fork", ""],
+    [
+      "git@github.com:example/fork.git",
+      " The updater has no SSH key. Give the checkout's origin the https:// address.",
+    ],
+  ])("says what to do when it cannot read %s", async (repoUrl, advice) => {
+    const fixture = await deployment();
+    const run: UpdaterCommandRunner = async (_command, args) =>
+      args.includes("ls-remote") ? failed("no answer") : ok();
+    const subject = createUpdaterApp(fixture.config, { run });
+    const response = await request(subject, "/plan", { repoUrl, branch: "main" });
+    expect(response.status).toBe(400);
+    const answer = { error: `Could not read main from ${repoUrl}.${advice}` };
+    await expect(response.json()).resolves.toEqual(answer);
+    // The updater must survive this and take the next question.
+    const again = await request(subject, "/plan", { repoUrl, branch: "main" });
+    await expect(again.json()).resolves.toEqual(answer);
+  });
+
   it("restores the previous remote when a fork update fails after repointing it", async () => {
     const fixture = await deployment();
     await mkdir(path.join(fixture.deployDir, ".git"));

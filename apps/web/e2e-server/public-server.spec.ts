@@ -3,18 +3,23 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { composer, connectModel, signUp } from "../e2e/first-start";
-import { captureScreenshot, rpc } from "../e2e/helpers";
+import { captureScreenshot, openUserSettings, rpc } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 import { walkSettings } from "./settings-walk";
+import { startStandInGit } from "./stand-in-git";
 import { startStandInMail } from "./stand-in-mail";
 
 const {
+  GIT_FOLDER = "",
+  GIT_PORT = "0",
   INSTALL = "",
   MAIL_FILES = "",
   MAIL_PORT = "0",
   MODEL_HOST = "",
   MODEL_PORT = "0",
+  NEXT_COMMIT = "",
   REPLACE_CONTAINERS = "",
+  SERVER_COMPOSE = "",
 } = process.env;
 const ANSWER = "Hello from the stand-in model.";
 const OWNER = "owner@example.test";
@@ -92,5 +97,68 @@ test("a restored public server still has the account and the chat", async ({ pag
     await captureScreenshot(page, testInfo, "server-restored");
   } finally {
     model.close();
+  }
+});
+
+test("the owner updates the public server with the button", async ({ page, context }, testInfo) => {
+  test.setTimeout(720_000);
+  const model = await startStandInModel("0.0.0.0", Number(MODEL_PORT));
+  let git: Awaited<ReturnType<typeof startStandInGit>> | undefined;
+  const nextVersion = async () => (await page.request.get("/next-version.txt")).text();
+  try {
+    await page.goto("/sign-in");
+    await signIn(page);
+    await page.waitForURL((url) => url.pathname.startsWith("/app"));
+    const [bot] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
+    expect((await nextVersion()).trim()).not.toBe("The next version");
+
+    await page.goto("/app/bots");
+    const settings = await openUserSettings(page, "updates");
+    const check = settings.getByRole("button", { name: "Check for updates" });
+    await check.click();
+    const noAnswer = settings.getByText(/^Could not read main from /);
+    await expect(noAnswer).toBeVisible({ timeout: 60_000 });
+    git = await startStandInGit(
+      GIT_FOLDER,
+      readFileSync(`${MAIL_FILES}/mail.key`),
+      readFileSync(`${MAIL_FILES}/mail.pem`),
+      Number(GIT_PORT),
+    );
+    await check.click();
+    await expect(settings.getByText("Update available")).toBeVisible({ timeout: 60_000 });
+    await expect(noAnswer).toBeHidden();
+    await captureScreenshot(page, testInfo, "server-update-available");
+    await settings.getByRole("button", { name: "Update", exact: true }).click();
+    const updating = settings.getByText(/^Updating — your bots will continue/);
+    await expect(updating).toBeVisible();
+
+    // The guide says that bots keep working while the new version is built.
+    const chat = await context.newPage();
+    await chat.goto(`/app/${bot!.id}`);
+    await expect(chat.getByRole("main").getByText("third tea").last()).toBeVisible();
+    await say(chat, "tea during the update");
+    await chat.close();
+    await expect(updating).toBeVisible();
+
+    const done = settings.getByText("Updated", { exact: true });
+    await expect(done.or(settings.getByRole("alert")).first()).toBeVisible({ timeout: 600_000 });
+    await captureScreenshot(page, testInfo, "server-updated");
+    await expect(done).toBeVisible();
+
+    await page.goto(`/app/${bot!.id}`);
+    expect((await nextVersion()).trim()).toBe("The next version");
+    // Asked inside the containers, because the page reads its version from the checkout.
+    for (const service of ["api", "worker", "web"]) {
+      const commit = execSync(`${SERVER_COMPOSE} exec -T ${service} printenv GIT_SHA`);
+      expect(commit.toString().trim(), service).toBe(NEXT_COMMIT);
+    }
+    await expect(page.getByRole("main").getByText("tea during the update").last()).toBeVisible();
+    await say(page, "tea after the update");
+    await openUserSettings(page, "updates");
+    await check.click();
+    await expect(settings.getByText("Up to date")).toBeVisible({ timeout: 60_000 });
+  } finally {
+    model.close();
+    git?.close();
   }
 });
