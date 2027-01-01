@@ -120,7 +120,7 @@ describe("encrypted extension install lifecycle", () => {
     const { root, storage, registry, store } = await setup();
     storage.getSelectedStorageBackend = () => "basic_text";
     expect(() => new ExtensionStore(root, storage, registry, {}, "linux").prepare(files())).toThrow(
-      "Unlock secure storage",
+      "Unlock this computer's password store",
     );
     storage.getSelectedStorageBackend = () => "test-keyring";
     await store.install(store.prepare(files()).id, {});

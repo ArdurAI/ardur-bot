@@ -10,7 +10,7 @@ const fromDesktop = (text: string) =>
   new Error(`Error invoking remote method 'desktop.customization.list': ${text}`);
 
 it("keeps a reason written for people and drops what the system says", () => {
-  const locked = "Unlock secure storage, then try again.";
+  const locked = "Unlock this computer's password store, then quit and reopen the app.";
   expect(customizationReason(fromDesktop(`Error: ${locked}`))).toBe(locked);
   expect(customizationReason(fromDesktop("Error: A bundle file replaces a directory."))).toBe(
     "A bundle file replaces a directory.",
@@ -43,9 +43,11 @@ it("knows settings that this computer cannot open", () => {
   const error = fromDesktop(`SettingsUnreadable: ${reason}`);
   expect(settingsUnreadable(error)).toBe(true);
   expect(customizationReason(error)).toBe(reason);
-  expect(settingsUnreadable(fromDesktop("Error: Unlock secure storage, then try again."))).toBe(
-    false,
-  );
+  expect(
+    settingsUnreadable(
+      fromDesktop("Error: Unlock this computer's password store, then quit and reopen the app."),
+    ),
+  ).toBe(false);
 });
 
 it("asks for a pairing only when the app is connected to another server", async () => {

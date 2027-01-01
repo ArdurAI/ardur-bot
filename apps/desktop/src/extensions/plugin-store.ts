@@ -29,7 +29,7 @@ export class NativePluginStore {
   }
   private async read(): Promise<Installed[]> {
     if (!hostStorageAvailable(this.storage))
-      throw new Error("Unlock secure storage, then try again.");
+      throw new Error("Unlock this computer's password store, then quit and reopen the app.");
     const filename = path.join(this.directory, "plugins.enc");
     const text = await readPrivateFile(filename, 256_000);
     if (text === null) {
@@ -69,7 +69,7 @@ export class NativePluginStore {
   }
   private async write(rows: Installed[]) {
     if (!hostStorageAvailable(this.storage))
-      throw new Error("Unlock secure storage, then try again.");
+      throw new Error("Unlock this computer's password store, then quit and reopen the app.");
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
     await writePrivateFile(
       path.join(this.directory, "plugins.enc"),

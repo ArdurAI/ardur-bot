@@ -158,7 +158,7 @@ export function installHostService(options: {
     if (options.local.owns(target)) throw new Error("Host service is unavailable here.");
     if (!secureHostTarget(target)) throw new Error("Connect through HTTPS first.");
     if (!hostStorageAvailable(safeStorage))
-      throw new Error("Unlock secure storage, then try again.");
+      throw new Error("Unlock this computer's password store, then quit and reopen the app.");
     const existing = await store.read();
     const response = await window.webContents.session.fetch(
       new URL("/api/host-bridge/pair", target).toString(),

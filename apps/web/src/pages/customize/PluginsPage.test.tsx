@@ -149,7 +149,7 @@ it("shows why a marketplace was refused inside the open dialog, and forgets it a
 });
 
 it("still lists the plugins when this computer's storage is locked, and says why", async () => {
-  const reason = "Unlock secure storage, then try again.";
+  const reason = "Unlock this computer's password store, then quit and reopen the app.";
   const recoverPlugins = vi
     .fn()
     .mockRejectedValueOnce(

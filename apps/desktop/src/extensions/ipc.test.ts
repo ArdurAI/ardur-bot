@@ -15,7 +15,7 @@ vi.mock("electron", () => ({
   },
   safeStorage: {},
 }));
-const locked = "Unlock secure storage, then try again.";
+const locked = "Unlock this computer's password store, then quit and reopen the app.";
 vi.mock("./store.js", () => ({
   ExtensionStore: class {
     async recover() {
