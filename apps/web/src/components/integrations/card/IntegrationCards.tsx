@@ -45,7 +45,9 @@ export function IntegrationCards({
   const [selected, setSelected] = useState<string | null>(reconnectId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [changingApis, setChangingApis] = useState(false);
-  const [error, setError] = useState<"load" | "token" | null>(null);
+  const [error, setError] = useState<"failed" | "token" | null>(null);
+  // The page reads itself again every few seconds. That clears this, and never an action's error.
+  const [unread, setUnread] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [oauthWait, setOauthWait] = useState<McpOauthWait | null>(null);
   const [findWaiting, setFindWaiting] = useState(false);
@@ -79,13 +81,18 @@ export function IntegrationCards({
     },
     [],
   );
+  // Runs after actions that are done, so a failed read must not make them look failed.
   const refresh = async () => {
-    const value = await readLatestIntegrationPage(requests.current);
-    if (!value) return;
-    setData(value.catalog);
-    setLoaded(true);
-    setRemoteServers(value.servers);
-    setError(null);
+    try {
+      const value = await readLatestIntegrationPage(requests.current);
+      if (!value) return;
+      setData(value.catalog);
+      setLoaded(true);
+      setRemoteServers(value.servers);
+      setUnread(false);
+    } catch {
+      setUnread(true);
+    }
   };
   useEffect(() => {
     let active = true;
@@ -96,15 +103,19 @@ export function IntegrationCards({
           setData(value.catalog);
           setLoaded(true);
           setRemoteServers(value.servers);
-          setError(null);
+          setUnread(false);
         })
         .catch(() => {
-          if (active) setError("load");
+          if (active) setUnread(true);
         });
     };
     load();
     const channel = new BroadcastChannel(MCP_OAUTH_CHANNEL);
-    channel.onmessage = load;
+    // A sign-in in another window ended, so what this page said about it is old.
+    channel.onmessage = () => {
+      setError(null);
+      load();
+    };
     const timer = window.setInterval(() => {
       if (!requests.current.inFlight) load();
     }, 5000);
@@ -156,7 +167,7 @@ export function IntegrationCards({
       return current.state === "connected";
     } catch (caught) {
       if (mine === catalogAttempt.current) {
-        setError(errorDataCode(caught) === MCP_INVALID_TOKEN_CODE ? "token" : "load");
+        setError(errorDataCode(caught) === MCP_INVALID_TOKEN_CODE ? "token" : "failed");
       }
       return false;
     } finally {
@@ -200,7 +211,7 @@ export function IntegrationCards({
       if (outcome.result !== "connected")
         setNotice(mcpOutcomeSentence(outcome.result, userCancelled.current, outcome.recorded));
     } catch {
-      if (mine === oauthAttempt.current) setError("load");
+      if (mine === oauthAttempt.current) setError("failed");
     } finally {
       if (mine === oauthAttempt.current) {
         setBusy(null);
@@ -216,8 +227,6 @@ export function IntegrationCards({
     try {
       await rpc.mcp.servers.tools({ serverId: server.id }).catch(() => undefined);
       await refresh();
-    } catch {
-      setError("load");
     } finally {
       setBusy(null);
     }
@@ -234,7 +243,7 @@ export function IntegrationCards({
       await rpc.mcp.servers.remove({ id: server.id });
       await refresh();
     } catch {
-      setError("load");
+      setError("failed");
     } finally {
       setBusy(null);
     }
@@ -325,6 +334,7 @@ export function IntegrationCards({
           // else unfinished (cancelled, failed, awaiting consent, needs registration) is
           // continued instead of piling up a second row for the same app.
           onConnectCatalog={async (descriptor, accessToken, hooks, connection) => {
+            setError(null);
             try {
               return await connectIntegration(descriptor, connection, {
                 token: accessToken,
@@ -347,16 +357,13 @@ export function IntegrationCards({
                 signal: hooks.signal,
               });
             } catch (caught) {
-              setError(errorDataCode(caught) === MCP_INVALID_TOKEN_CODE ? "token" : "load");
+              setError(errorDataCode(caught) === MCP_INVALID_TOKEN_CODE ? "token" : "failed");
               return null;
             }
           }}
-          onConnected={async () => {
-            try {
-              await refresh();
-            } catch {
-              setError("load");
-            }
+          onConnected={() => {
+            setError(null);
+            return refresh();
           }}
           onWaitingChange={setFindWaiting}
         />
@@ -387,7 +394,7 @@ export function IntegrationCards({
           {notice}
         </p>
       ) : null}
-      {error ? (
+      {error || unread ? (
         <div role="alert">
           <p className="text-sm text-destructive">
             {error === "token"
@@ -396,13 +403,16 @@ export function IntegrationCards({
           </p>
           <Button
             variant="outline"
-            onClick={() => void refresh().catch(() => setError("load"))}
+            onClick={() => {
+              setError(null);
+              void refresh();
+            }}
           >{t`Try again`}</Button>
         </div>
       ) : null}
       <IntegrationTable
         rows={rows}
-        waiting={loaded ? undefined : error ? "failed" : "loading"}
+        waiting={loaded ? undefined : unread ? "failed" : "loading"}
         busy={busy}
         onConnect={(row) => {
           const entry = data.catalog.find((item) => item.id === row.catalogId);

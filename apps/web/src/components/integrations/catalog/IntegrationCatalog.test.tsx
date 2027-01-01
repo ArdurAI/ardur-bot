@@ -1786,6 +1786,49 @@ describe("Settings integration catalog", () => {
     expect(container.textContent).not.toContain("Could not connect or load integrations.");
   });
 
+  it("keeps the reason of a refused action while the page reads itself again", async () => {
+    vi.useFakeTimers();
+    try {
+      const github = { ...catalog[0]!, authKind: "token" as const };
+      api.list.mockImplementation(async () => ({ catalog: [github], connections: [] }));
+      api.catalogSearch.mockResolvedValue({
+        enabled: true,
+        results: [listing("GitHub directory", "https://api.githubcopilot.com/mcp/")],
+      });
+      api.connect.mockRejectedValue(
+        new ORPCError("BAD_REQUEST", {
+          message: "Enter a valid token.",
+          data: { code: MCP_INVALID_TOKEN_CODE },
+        }),
+      );
+      await mount();
+      await click(button("Find apps"));
+      await fill("Search apps", "GitHub");
+      await click(button("Search integrations.sh"));
+      await click(resultConnect("GitHub")!);
+      await fill("Credential", "synthetic-token");
+      await click(resultConnect("GitHub")!);
+      expect(container.textContent).toContain("Enter a valid token.");
+      const reads = api.list.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(api.list.mock.calls.length).toBeGreaterThan(reads);
+      expect(container.textContent).toContain("Enter a valid token.");
+      await click(button("Try again"));
+      expect(container.textContent).not.toContain("Enter a valid token.");
+      await fill("Credential", "synthetic-token");
+      await click(resultConnect("GitHub")!);
+      expect(container.textContent).toContain("Enter a valid token.");
+      api.connect.mockReturnValue(new Promise(() => undefined));
+      await fill("Credential", "another-token");
+      await click(resultConnect("GitHub")!);
+      expect(container.textContent).not.toContain("Enter a valid token.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("re-enables Connect when sign-in does not finish", async () => {
     api.catalogSearch.mockResolvedValue({ enabled: true, results: [publicResult] });
     createdServers();

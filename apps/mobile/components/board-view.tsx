@@ -59,6 +59,8 @@ export function MobileBoard() {
   const [data, setData] = useState<BoardView | null>(null);
   const [column, setColumn] = useState("ready");
   const [error, setError] = useState(false);
+  // An action failed. Reading the board again says nothing about it, so only the person clears it.
+  const [unsaved, setUnsaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [readOnly, setReadOnly] = useState(true);
   const [retry, setRetry] = useState(0);
@@ -92,6 +94,7 @@ export function MobileBoard() {
     });
     setComment("");
     setError(false);
+    setUnsaved(false);
   }, [key, params.workspace, params.item]);
   useLayoutEffect(() => {
     let active = true;
@@ -176,12 +179,12 @@ export function MobileBoard() {
     if (mutation.current || readOnly) return;
     mutation.current = true;
     setBusy(true);
-    setError(false);
+    setUnsaved(false);
     try {
       await action();
       setRetry((n) => n + 1);
     } catch {
-      setError(true);
+      setUnsaved(true);
     } finally {
       setBusy(false);
       mutation.current = false;
@@ -268,16 +271,29 @@ export function MobileBoard() {
       (!filters.bot || item.assignee === `bot:${filters.bot}`),
   );
   const foreground = { color: tokens.foreground };
-  const failure =
-    error || data?.problem || data?.selectionProblem ? (
-      <View>
-        <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
-          {data?.selectionProblem ? t("Could not load") : t("Could not load Board; retry.")}
-        </Text>
-        <Button title={t("Retry")} disabled={busy} onPress={() => setRetry((n) => n + 1)} />
-        {data?.selectionProblem ? <Button title={t("Close")} onPress={() => selectItem()} /> : null}
-      </View>
-    ) : null;
+  const failure = unsaved ? (
+    <View>
+      <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
+        {t("Could not update the board. Try again.")}
+      </Text>
+      <Button
+        title={t("Dismiss")}
+        disabled={busy}
+        onPress={() => {
+          setUnsaved(false);
+          setRetry((n) => n + 1);
+        }}
+      />
+    </View>
+  ) : error || data?.problem || data?.selectionProblem ? (
+    <View>
+      <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
+        {data?.selectionProblem ? t("Could not load") : t("Could not load Board; retry.")}
+      </Text>
+      <Button title={t("Retry")} disabled={busy} onPress={() => setRetry((n) => n + 1)} />
+      {data?.selectionProblem ? <Button title={t("Close")} onPress={() => selectItem()} /> : null}
+    </View>
+  ) : null;
   return (
     <View style={styles.page}>
       {!data && !error ? <ActivityIndicator /> : null}
