@@ -6726,6 +6726,7 @@ msgid "No usage"
 msgstr ""
 
 #: src/pages/customize/McpDiagnostics.tsx
+#: src/pages/fleet/FleetSettings.tsx
 #: src/pages/GroupPanel.tsx
 msgid "None"
 msgstr "Ninguno"

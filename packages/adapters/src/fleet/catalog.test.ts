@@ -1729,6 +1729,23 @@ it("keys the built-in rows and labels the host from the paired desktop, else the
   );
 });
 
+it("lists no host row on a server that cannot reach the owner's computer", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "");
+  vi.stubEnv("ARDURBOT_CONTAINER", "1");
+  vi.spyOn(DockerSandboxProvider.prototype, "engineInfo").mockRejectedValue(new Error("offline"));
+  const list = async (kind: string) =>
+    rows(
+      await new FleetCatalog(listingPrisma([], "darwin"), { load: () => "" }, {}, {
+        describe: () => ({ id: kind, kind }),
+        capacity: async () => unknownCapacity(),
+      } as unknown as SandboxProvider).list(runContext),
+    ).map(({ id }) => id);
+  expect(await list("docker")).toEqual(["default"]);
+  expect(await list("e2b")).toEqual(["default", "docker"]);
+  // Here the bots run where the server runs, so the row is the server itself.
+  expect(await list("desktop")).toEqual(["host", "default"]);
+});
+
 it("clarifies old generated engine names without changing owner names", () => {
   const settings = (endpoint: string) =>
     ComputerConnectionSettingsSchema.parse({ engine: "docker", endpoint });

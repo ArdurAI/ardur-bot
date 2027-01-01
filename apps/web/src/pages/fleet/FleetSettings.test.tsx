@@ -656,6 +656,36 @@ it("names built-in rows by their key and the API's host label, and saved connect
     await act(async () => root.unmount());
   }
 });
+it("shows that no computer is preferred when the chosen one is not listed", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const engine = {
+    id: "default",
+    name: "Workshop",
+    kind: "docker",
+    connectionId: null,
+    state: "connected",
+    capacity: unknownCapacity(),
+    bots: [],
+  };
+  api.list.mockResolvedValue({
+    targets: [engine],
+    placement: { mode: "threshold", preferredTargetId: "host", minimumFreeGb: 4 },
+    bots: [],
+  });
+  const element = document.createElement("div"),
+    root = createRoot(element);
+  try {
+    await act(async () => root.render(<FleetSettings />));
+    const preferred = element.querySelector<HTMLSelectElement>("#placement-preferred")!;
+    expect(preferred.selectedOptions[0]?.textContent).toBe("None");
+    expect([...preferred.options].map((option) => option.textContent)).toEqual([
+      "None",
+      "Workshop",
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
 it("saves a new memory limit once, and puts back what was not saved", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const intervals = vi.spyOn(globalThis, "setInterval");

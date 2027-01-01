@@ -13,7 +13,7 @@ import {
   unknownCapacity,
   unreachableStatus,
 } from "@ardurbot/contracts/fleet";
-import { sandboxKindForBot } from "@ardurbot/core";
+import { reachesHostComputer, sandboxKindForBot } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import type { ComputerIdentity, ComputerSecretLoader } from "../computer-connections.js";
@@ -253,8 +253,10 @@ export class FleetCatalog {
         : usesHostBridge()
           ? (host?.capacity ?? unknownCapacity())
           : await hostCapacity();
-    const targets: FleetTarget[] = [
-      {
+    const targets: FleetTarget[] = [];
+    // A server that cannot reach the owner's computer only knows its own container's numbers.
+    if (defaultTargetId === "host" || reachesHostComputer())
+      targets.push({
         id: "host",
         name: hostLabel,
         kind: "host",
@@ -263,8 +265,7 @@ export class FleetCatalog {
         state: usesHostBridge() && !host ? "unavailable" : "connected",
         capacity: hostSnapshot,
         bots: [],
-      },
-    ];
+      });
     // Keep the deployment default visible even when the owner has selected a host computer.
     // Desktop already has a separate Docker row. Any other non-Docker default needs one too,
     // so a local Docker computer is not listed on the fallback's capacity.

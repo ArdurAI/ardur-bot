@@ -527,6 +527,11 @@ function PlacementControls({
               value={value.preferredTargetId}
               onChange={(event) => void save({ ...value, preferredTargetId: event.target.value })}
             >
+              {targets.some((target) => target.id === value.preferredTargetId) ? null : (
+                <NativeSelectOption value={value.preferredTargetId}>
+                  <Trans>None</Trans>
+                </NativeSelectOption>
+              )}
               {targets
                 .filter(
                   (target) => target.state === "connected" || target.id === value.preferredTargetId,
