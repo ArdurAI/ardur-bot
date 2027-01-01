@@ -12,6 +12,14 @@ request numbers are in brackets.
   longer starts, and the Compose file now requires `BETTER_AUTH_SECRET` and `ENCRYPTION_KEY`.
   Replace them with your own values, then reconnect model providers and integrations, because
   stored credentials were encrypted with the old key (#371).
+- A server whose address is not only the computer's own (`localhost`, `127.0.0.1` or `::1`) needs
+  your own secrets before the update, also in a home network (#635).
+- A bot on a source-built Compose server that was set to "This computer" has to be reset once (#673).
+- A computer that was added as an SSH machine on a Docker server needs its key file once more (#652).
+- If you copied the example for servers behind Cloudflare, copy it again (#633).
+- Update a server with the updater once by hand, and the updater too (#646).
+- "Always allow" rules for some calls of added APIs have to be set again (#626).
+- On an engine added in Computers, download the new image yourself after the update (#735).
 
 ### Fixed
 
@@ -168,8 +176,6 @@ request numbers are in brackets.
   sleep although routines were on (#546).
 - The desktop app's menu offers "Local Server Settings…" and "Stop Local Stack" only when Ardur runs
   in Docker. Without it, the first showed an error and the second stopped everything (#547).
-- The desktop app lets you choose a folder for memory, such as one in an Obsidian vault, also when it
-  runs Ardur without Docker (#548).
 - A Mac shows the memory that it can really give to new work. Before, it looked almost full, and a
   bot could be moved away from it for no reason (#542).
 - In the desktop app, Extensions and Plugins say why they cannot be read, for example because the
@@ -297,39 +303,43 @@ request numbers are in brackets.
 - On the phone, "Uninstall" for a connected app no longer closes without a word when the accounts could not be read (#622).
 - Apps connected from a chat can be seen, renamed and removed in Settings → Integrations (#623).
 - Bots no longer take a connected computer for an app with tools (#623).
-- The setup waits for a whole API key, and says when the output tokens are above the context limit (#624).
-- An API can be added from an ordinary OpenAPI document, also with a relative server address or shared definitions (#626).
+- The setup waits for at least 8 characters of an API key, and says when the output tokens are above the context limit (#624).
+- An API can be added from an ordinary OpenAPI 3 document in JSON (up to 2 MB), also with a relative server address
+  or shared definitions (#626).
 - Settings → Integrations has a section "Your APIs" on the web and in the desktop app. It adds an API by the address of
   its OpenAPI document or GraphQL endpoint, and removes it again (#627).
 - A board item opens at once and the board stays on screen, also when the board needs seconds to answer.
   Pressing Back while you edit an item no longer saves your text into the other item (#628).
 - The sign-in pages of the web and the phone app say in plain words, and in your language, why a sign-in,
-  a sign-up or a new password was refused (#632).
+  a sign-up or a new password was refused. Two messages about closed or limited registration stay English (#632).
 - On the phone, a chat that cannot load says so in plain words, and a slow server gives "The server took too
   long to answer." The app's own messages about a paired home computer are translated, and the note
   "Home unreachable" goes away once the home computer answers again (#631, #634).
 - On the phone, the question before your data goes to an AI service, the page about it and the states of
   connected apps are translated (#636).
-- A server with a public address limits quick wrong passwords in every mode, and does not start with the built-in
-  development secrets or the mail test inbox (#635).
+- A server whose address is not only the computer's own limits quick wrong passwords in every mode, and does not
+  start with the built-in development secrets or the mail test inbox. That includes addresses in a home network.
+  Set your own secrets first; the guide says how (#635).
 - A server behind an HTTPS proxy answers to its own web address without `ARDURBOT_HOST`, and other websites can no
-  longer show the app inside their own page (#637).
+  longer show the app inside their own page (#637). An existing install needs the new Compose file for this.
 - The self-host guide explains how to back up and restore an installation from the published images (#638).
 - Confirming an email address no longer waits for the mail server, and a confirmation link that is invalid or expired says so (#639).
 - People who do not own the server are no longer offered a board they cannot open (#640).
 - The backup scripts also work with your own database user and name, and only you can read the backup files (#641).
 - When a bot's computer was stopped from outside, for example by a restart of the machine, its files open again.
   Before, they gave an error until the next message to the bot (#642).
-- The server starts without an internet connection. Before, it downloaded a tool at every new start (#643).
+- An installed server starts without an internet connection. Before, it downloaded a tool at every new start (#643).
 - On its first start, a server waits until its database is really ready (#644).
 - People who share a server are only offered computers, runtimes and settings they can use. What needs the owner's computer is no longer shown to them (#645).
-- The Update button of a server works. Before, it always answered "A repository URL is required.". When an update
-  fails, the old version comes back and the page says so. A server that builds its own copy keeps its bots working
+- The Update button of a server works. Before, it always answered "A repository URL is required.". It offers
+  stable releases only, so it finds nothing until the first one is out. When an update fails, the updater puts the
+  old version back, and the page says whether that worked. A server that builds its own copy keeps its bots working
   during the build. Update the server and its updater by hand once to get this (#646).
-- An answer that is complete when the server restarts is delivered. Before, the bot asked the model for it again
-  after the restart (#647).
+- With the built-in engine, an answer that is complete when the server restarts is delivered. Before, the bot asked
+  the model for it again after the restart (#647).
 - Only the first person who registers becomes the owner of a server. When the owner deleted their account, the next
-  person who registered used to become the owner. The guide says how to change the owner (#648).
+  person who registered used to become the owner. Now that happens only when nobody else has an account. The guide
+  says how to change the owner (#648).
 - The guide says how to remove a server completely, including the bots' computers and files (#649).
 - Logs also hide passwords in JSON inside a string and in nested shell quotes (#650).
 - The command-line tool says why a request was refused, prints readable lists, and no longer puts a
@@ -341,7 +351,7 @@ request numbers are in brackets.
 - The Linux package names every library it needs, so the app also starts on slim systems such as
   a plain Debian, and the arm64 AppImage no longer needs a developer package. The release check
   for Linux now really opens the app (#653).
-- The guide says how to back up, move and remove the desktop app (#654).
+- The guide says how to back up, move and remove the desktop app (#654), and how to undo "Reset local data" (#739).
 - The desktop app starts again when its data was copied over a drive that loses file permissions (#656).
 - After a move to another computer, or with a new password store, the Extensions page offers to start
   over instead of only showing an error. The Plugins page repairs itself (#660).
@@ -377,7 +387,7 @@ request numbers are in brackets.
   works (#681).
 - Connecting Codex or a model account goes on when one request is lost. Before, one lost answer ended
   the sign-in, and for Codex the app said that it had expired (#682).
-- Integrations and the board in the phone app keep the message of a failed action until the next try.
+- The Integrations page on the web and the board in the phone app keep the message of a failed action until the next try.
   Before, "Enter a valid token." disappeared within seconds (#684).
 - A failed **Reconnect** on a connection's own page now shows a message (#684).
 - Comparing bots, the file panel, the IDE and Devices forget a loading error once the page can be read
@@ -394,7 +404,7 @@ request numbers are in brackets.
   button was grey without a reason, or the form blamed the deadline (#692).
 - The last step of connecting a model account is asked for again when its answer gets lost. Before, the
   app reported an error although the account was connected (#693).
-- After sleep or a change of network, an open chat connects again within about 20 seconds, and an
+- On the web and in the desktop app, after sleep or a change of network, an open chat connects again within about 20 seconds, and an
   answered card closes at once (#694).
 - Changing your password says how long the new one must be. Before, the button just stayed grey (#695).
 - A voice call says why the microphone does not work: no https, blocked, or none found. Before, it said
@@ -451,8 +461,8 @@ request numbers are in brackets.
   (#728).
 - The Computers page lists a container engine once when two addresses on the computer lead to it
   (#729).
-- Settings → Integrations no longer shows "Could not check this computer." for half a minute because
-  a command-line tool was slow on its first start (#730).
+- In the desktop app, Settings → Integrations no longer shows "Could not check this computer." for half
+  a minute because a command-line tool was slow on its first start (#730).
 - The self-host guide says how to upgrade an installation with the published images and one with Docker
   Compose on a single machine, and how to go back (#733).
 - Running the install script again for an update also fetches the newer image for the bots' computers.
@@ -580,7 +590,8 @@ request numbers are in brackets.
   that you always allow. Once a chat holds something private, messages from it to other people keep asking. The short
   receipt for something a bot just created does not count as private. For a group chat the card shows everything the bot
   would post, and an answer that arrives while you are away waits for you. Web searches, websites, commands and cloud
-  agents are not covered. What a bot read before the update is not known (#625, #630).
+  agents are not covered. Notes that every bot gets with its instructions do not count as read, and what a bot read
+  before the update is not known (#625, #630).
 - The web app starts in English instead of following the browser's language, because the other
   eight languages are only partly translated. Pick one in Settings, General; a language you
   already picked is kept (#402).
@@ -601,9 +612,6 @@ request numbers are in brackets.
 - Tool choices can only be saved for the tools you were shown. If a server changed its tools in the
   meantime, you review them again. Other clients of `integrations.assign` and
   `mcp.servers.permissions` must now send `revision` (#498).
-- Bots that work on your own computer can no longer read or change the folder you chose for memory,
-  memory kept through Git, or notes that were set aside. On macOS this holds for commands and file
-  tools, on Linux and Windows for file tools. "Reset local data" keeps this protection (#549).
 - `SECURITY.md` promises a reply within 5 working days and names the supported versions (#403).
 
 ### Earlier
