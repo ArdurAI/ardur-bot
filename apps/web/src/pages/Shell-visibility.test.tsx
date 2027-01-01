@@ -183,7 +183,7 @@ vi.mock("../lib/rpc", () => {
         id: "space-1",
         name: "Space",
         isDefault: true,
-        hasContent: true,
+        hasContent: state.bots.length > 0,
         bots: state.bots,
         groups: state.groups,
         botSections: [],
@@ -226,7 +226,7 @@ vi.mock("../lib/rpc", () => {
               id: "space-1",
               name: "Space",
               isDefault: true,
-              hasContent: true,
+              hasContent: state.bots.length > 0,
               bots: state.bots,
               groups: state.groups,
               botSections: [],
@@ -1159,6 +1159,37 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([
+  ["/app", "/onboarding"],
+  ["/app/bots", "/onboarding"],
+  ["/app?view=dashboard", "/app"],
+  ["/app/board", "/app/board"],
+])("without any bot, %s leads to %s", async (address, expected) => {
+  const bots = state.bots;
+  state.bots = [];
+  state.threads = {};
+  function Address() {
+    return <output data-testid="route">{useLocation().pathname}</output>;
+  }
+  try {
+    root.render(
+      <MemoryRouter initialEntries={[address]}>
+        <Address />
+        <Routes>
+          <Route path="/onboarding" element={null} />
+          <Route path="/app/bots" element={<ShellPage />} />
+          <Route path="*" element={<ShellPage dashboard />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await until(() => count("bootstrap") > 0);
+    await tick(150);
+    expect(host.querySelector('[data-testid="route"]')?.textContent).toBe(expected);
+  } finally {
+    state.bots = bots;
+  }
+});
 
 it("opens the dashboard account popover on its first click with the existing actions", async () => {
   root.render(

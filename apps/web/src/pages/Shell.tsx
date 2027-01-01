@@ -505,6 +505,11 @@ export function ShellPage({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // A person who signs in after confirming their email lands on the start page, not in the setup.
+  // Team, the board and a Dashboard that was asked for stay open without a bot.
+  const startsSetup = useRef(false);
+  startsSetup.current =
+    !teamView.current || (location.pathname === "/app" && !searchParams.has("view"));
   // Mirrors searchParams for effects that only need to read it once on run,
   // not re-run on every unrelated query-param change (e.g. the SSE subscribe
   // effect below, which should only restart when the active bot changes).
@@ -1347,7 +1352,7 @@ export function ShellPage({
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
         if (
-          !teamView.current &&
+          startsSetup.current &&
           includeArchived &&
           list.length === 0 &&
           archived?.length === 0 &&
@@ -1625,8 +1630,9 @@ export function ShellPage({
           markOnce("rk:renderer:bots-response");
           markOnce("rk:renderer:thread-response");
         }
-        if (!applyBotLists || teamView.current) return;
+        if (!applyBotLists) return;
         if (
+          startsSetup.current &&
           bootstrap.bots.length === 0 &&
           bootstrap.archivedBots.length === 0 &&
           groupList.length === 0 &&
@@ -1636,6 +1642,7 @@ export function ShellPage({
           navigate("/onboarding", { replace: true });
           return;
         }
+        if (teamView.current) return;
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
             navigate(firstThreadRoute(bootstrap.bots, groupList), { replace: true });

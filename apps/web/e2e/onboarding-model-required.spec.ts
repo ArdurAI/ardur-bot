@@ -38,6 +38,12 @@ test("onboarding requires a model when the deployment has none", async ({ page }
   await expect(continueButton).toBeEnabled();
   await page.getByLabel("API key", { exact: true }).fill("");
   await captureScreenshot(page, testInfo, "onboarding-model-required");
+
+  // After confirming an email address, signing in opens the start page instead of the setup.
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Connect a model" })).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await captureScreenshot(page, testInfo, "start-page-without-a-bot");
 });
 
 for (const unavailable of ["empty", "failed"] as const) {
