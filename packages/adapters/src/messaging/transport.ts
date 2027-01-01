@@ -170,7 +170,11 @@ export async function socketSession(
     signal.addEventListener("abort", abort, { once: true });
     socket.addEventListener("open", () => onOpen?.(socket));
     socket.addEventListener("close", (event) => {
-      chain = chain.then(() => onClose?.(event.code));
+      chain = chain
+        .then(() => onClose?.(event.code))
+        .catch(() => {
+          failed = true;
+        });
       finish(false);
     });
     socket.addEventListener("error", () => finish(true));

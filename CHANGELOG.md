@@ -480,6 +480,8 @@ request numbers are in brackets.
   says what happens and keeps asking. Before, it said that the server did not come back (#742).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers
   and the file view (#737).
+- A server keeps working when its database does not answer just as Discord closes a bot's connection.
+  Before, that could stop the work of all bots for a moment (#743).
 - The Models page has more room between its first rows, and all its parts start at the same edge
   (#723).
 - "+" and the buttons next to it stay in place while the bots load; "Team" now stands below the
