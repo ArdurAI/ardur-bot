@@ -36,6 +36,8 @@ const context = {
   botId: "bot-1",
   signal: new AbortController().signal,
 } satisfies AdapterContext;
+/** The rollback has its own time limit. */
+const rollbackContext = { ...context, signal: expect.any(AbortSignal) };
 
 describe("computer provisioning", () => {
   it("stops a provider when archive invalidates its boot claim", async () => {
@@ -1081,8 +1083,8 @@ describe("computer provisioning", () => {
         ),
       ).rejects.toThrow("provider preparation failed");
       expect(prepare).toHaveBeenCalledWith(ref, context);
-      expect(releaseScreen).toHaveBeenCalledWith(ref, context);
-      expect(cleanup === "destroy" ? destroy : stop).toHaveBeenCalledWith(ref, context);
+      expect(releaseScreen).toHaveBeenCalledWith(ref, rollbackContext);
+      expect(cleanup === "destroy" ? destroy : stop).toHaveBeenCalledWith(ref, rollbackContext);
       expect(cleanup === "destroy" ? stop : destroy).not.toHaveBeenCalled();
     } finally {
       await rm(dataDir, { recursive: true, force: true });
@@ -1155,8 +1157,8 @@ describe("computer provisioning", () => {
           ),
         ).rejects.toThrow("Computer is busy");
         expect(sandbox.execute).toHaveBeenCalled();
-        expect(releaseScreen).toHaveBeenCalledWith(ref, context);
-        expect(stop).toHaveBeenCalledWith(ref, context);
+        expect(releaseScreen).toHaveBeenCalledWith(ref, rollbackContext);
+        expect(stop).toHaveBeenCalledWith(ref, rollbackContext);
         expect(append.mock.calls.map(([input]) => input.payload)).toEqual([
           { status: "booting", imagePulling: true, imagePullPercent: null },
           { status: "booting", imagePulling: true, imagePullPercent: 45 },
@@ -1171,6 +1173,64 @@ describe("computer provisioning", () => {
       }
     },
   );
+
+  it("removes an unfinished computer although its run was stopped", async () => {
+    const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-stopped-rollback-"));
+    const run = new AbortController();
+    const prisma = {
+      computer: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: "computer-1",
+          homeKey: "bot-1",
+          providerRef: null,
+          kind: "fake",
+          scope: "dedicated",
+          state: "stopped",
+          controlLeaseId: null,
+          updatedAt: new Date("2024-01-01T00:00:00.000Z"),
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    } as unknown as PrismaClient;
+    const removed = vi.fn();
+    const sandbox = {
+      provision: vi.fn().mockResolvedValue({
+        id: "provider-1",
+        botId: "bot-1",
+        kind: "fake",
+        providerRef: "provider-1",
+        fresh: true,
+      }),
+      prepare: vi.fn(async () => {
+        run.abort(new Error("stopped"));
+        throw run.signal.reason;
+      }),
+      destroy: vi.fn(async (_ref: unknown, { signal }: AdapterContext) => {
+        signal.throwIfAborted();
+        removed();
+      }),
+    } as unknown as SandboxProvider;
+
+    try {
+      await expect(
+        provisionComputer(
+          {
+            prisma,
+            sandbox,
+            home: {} as AgentHomeStore,
+            jobs: {} as JobPublisher,
+            events: {} as ThreadEvents,
+            dataDir,
+          },
+          "computer-1",
+          { ...context, signal: run.signal },
+        ),
+      ).rejects.toThrow("stopped");
+      expect(removed).toHaveBeenCalledOnce();
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
 
   it("retains a fresh provider reference when rollback also fails", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-prepare-rollback-failure-"));

@@ -554,12 +554,18 @@ async function waitForComputerReady(
   return prisma.computer.findUniqueOrThrow({ where: { id: computerId } });
 }
 
+/** Time for removing or stopping a computer that could not be finished. */
+const ROLLBACK_TIMEOUT_MS = 60_000;
+
 async function rollbackProvisionedComputer(
   sandbox: SandboxProvider,
   computer: ComputerRef,
-  context: AdapterContext,
+  runContext: AdapterContext,
   cause: unknown,
 ): Promise<unknown | undefined> {
+  // A stopped run's signal would refuse the removal. A new home that is only partly filled would
+  // then stay and count as the bot's own, so its saved files would not come back.
+  const context = { ...runContext, signal: AbortSignal.timeout(ROLLBACK_TIMEOUT_MS) };
   try {
     await sandbox.releaseScreen?.(computer, context).catch(() => undefined);
     if (computer.fresh) {
