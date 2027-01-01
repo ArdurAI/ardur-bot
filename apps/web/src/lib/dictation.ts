@@ -65,6 +65,8 @@ export class Dictation {
   private audioContext: AudioContext | null = null;
   private vadTimer: ReturnType<typeof setInterval> | undefined;
   private onFinal: ((text: string) => void) | null = null;
+  /** The browser has speech recognition, but the service behind it did not work on this page. */
+  private webSpeechFailed = false;
 
   subscribe(fn: (s: DictationSnapshot) => void): () => void {
     this.watchers.add(fn);
@@ -128,22 +130,33 @@ export class Dictation {
     const spaceId = selectedSpaceId();
     this.onFinal = opts.onFinal;
     this.set({ status: "listening", transcript: "" });
-    if (webSpeechAvailable()) {
-      this.listenWebSpeech(opts.mode, opts.endpointMs ?? 850, mine);
+    const record = () => this.listenRecorder(mine, opts.mode, opts.endpointMs ?? 850, spaceId);
+    if (webSpeechAvailable() && !(opts.transcribe && this.webSpeechFailed)) {
+      this.listenWebSpeech(
+        opts.mode,
+        opts.endpointMs ?? 850,
+        mine,
+        opts.transcribe ? record : undefined,
+      );
       return;
     }
     if (opts.transcribe) {
-      await this.listenRecorder(mine, opts.mode, opts.endpointMs ?? 850, spaceId);
+      await record();
       return;
     }
     this.set({
       ...IDLE,
       error:
-        "This browser has no on-device dictation. Connect a voice provider with transcription, or use Chrome / the desktop app.",
+        "This browser has no on-device dictation. Connect a voice provider with transcription, or use Chrome.",
     });
   }
 
-  private listenWebSpeech(mode: DictationMode, endpointMs: number, mine: number) {
+  private listenWebSpeech(
+    mode: DictationMode,
+    endpointMs: number,
+    mine: number,
+    record?: () => Promise<void>,
+  ) {
     const Ctor = speechRecognitionCtor();
     if (!Ctor) return;
     const rec = new Ctor();
@@ -168,6 +181,16 @@ export class Dictation {
     rec.onerror = (event) => {
       if (this.token !== mine) return;
       if (event.error === "aborted" || event.error === "no-speech") return;
+      if (record && (event.error === "network" || event.error === "service-not-allowed")) {
+        // The connected voice provider takes over, for the rest of this page too.
+        this.webSpeechFailed = true;
+        this.recognition = null;
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        void record();
+        return;
+      }
       this.set({ ...IDLE, error: microphoneMessage(event.error) });
     };
     rec.onend = () => {
@@ -323,7 +346,8 @@ export class Dictation {
         this.set({ ...IDLE, error: body.error ?? "Could not transcribe that recording." });
         return;
       }
-      this.finish(body.text ?? "", mine);
+      // Words that the browser understood before its speech recognition failed come first.
+      this.finish(`${this.snapshot.transcript} ${body.text ?? ""}`, mine);
     } catch (error) {
       // User cancel bumps token in stop() before aborting, so a matching token
       // means the deadline timer fired. Browsers may reject fetch as AbortError

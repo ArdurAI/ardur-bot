@@ -506,24 +506,66 @@ describe("Dictation recorder fallback", () => {
   });
 });
 
-describe("Dictation web speech", () => {
-  it("restarts endpoint recognition after a quiet end", async () => {
-    const instances: FakeRecognition[] = [];
-    class FakeRecognition {
-      continuous = false;
-      interimResults = false;
-      lang = "";
-      onresult: ((event: unknown) => void) | null = null;
-      onerror: ((event: { error?: string }) => void) | null = null;
-      onend: (() => void) | null = null;
-      start = vi.fn();
-      stop = vi.fn();
-      abort = vi.fn();
-      constructor() {
-        instances.push(this);
-      }
+function stubWebSpeech() {
+  const instances: FakeRecognition[] = [];
+  class FakeRecognition {
+    continuous = false;
+    interimResults = false;
+    lang = "";
+    onresult: ((event: unknown) => void) | null = null;
+    onerror: ((event: { error?: string }) => void) | null = null;
+    onend: (() => void) | null = null;
+    start = vi.fn();
+    stop = vi.fn();
+    abort = vi.fn();
+    constructor() {
+      instances.push(this);
     }
-    vi.stubGlobal("window", { SpeechRecognition: FakeRecognition });
+  }
+  vi.stubGlobal("window", { SpeechRecognition: FakeRecognition });
+  return instances;
+}
+
+describe("Dictation web speech", () => {
+  it("goes on with the voice provider when the browser's own service does not work", async () => {
+    stubRecorderFallback(vi.fn(async () => new Response(JSON.stringify({ text: "water" }))));
+    const instances = stubWebSpeech();
+    const dictation = new Dictation();
+    const heard: string[] = [];
+    const listen = () =>
+      dictation.listen({ mode: "hold", transcribe: true, onFinal: (text) => heard.push(text) });
+
+    await listen();
+    instances[0]?.onresult?.({ results: [[{ transcript: "boil" }]] });
+    instances[0]?.onerror?.({ error: "network" });
+    // The microphone opens a moment later.
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(dictation.state).toEqual({ status: "listening", transcript: "boil" });
+    dictation.submitHold();
+    await vi.waitFor(() => expect(heard).toEqual(["boil water"]));
+
+    // The next recording does not try the broken service again.
+    await listen();
+    dictation.submitHold();
+    await vi.waitFor(() => expect(heard).toEqual(["boil water", "water"]));
+    expect(instances).toHaveLength(1);
+  });
+
+  it("says what is missing when there is no voice provider either", async () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    const instances = stubWebSpeech();
+    const dictation = new Dictation();
+    await dictation.listen({ mode: "hold", transcribe: false, onFinal: () => undefined });
+    instances[0]?.onerror?.({ error: "network" });
+    expect(dictation.state).toMatchObject({
+      status: "idle",
+      error:
+        "Speech recognition is not available here. Connect a voice provider that can transcribe.",
+    });
+  });
+
+  it("restarts endpoint recognition after a quiet end", async () => {
+    const instances = stubWebSpeech();
     vi.stubGlobal("navigator", { language: "en-US" });
 
     const dictation = new Dictation();

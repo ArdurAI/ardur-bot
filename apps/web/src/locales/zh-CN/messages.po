@@ -9266,6 +9266,10 @@ msgstr "朗读这条回复"
 msgid "Speaking…"
 msgstr "正在朗读…"
 
+#: src/lib/microphone-message.ts
+msgid "Speech recognition is not available here. Connect a voice provider that can transcribe."
+msgstr "此处无法使用语音识别。请连接支持转录的语音提供商。"
+
 #: src/pages/memory/MemoryImport.tsx
 msgid "Split this import into at most three sections."
 msgstr "请将导入内容分为最多三个部分。"
@@ -9927,10 +9931,6 @@ msgstr ""
 #: src/pages/shell/bot-panel.tsx
 msgid "This bot's connection needs to be chosen. Pick the connection to use."
 msgstr ""
-
-#: src/lib/microphone-message.ts
-msgid "This browser's speech recognition is not available. Try again."
-msgstr "此浏览器的语音识别不可用。请重试。"
 
 #: src/pages/shell/dialogs.tsx
 msgid "This cannot be undone."
