@@ -1208,7 +1208,11 @@ it.each([
   const late = when.startsWith("late");
   const first = when === "first";
   let answer = () => {};
+  let made: typeof state.groups = [];
   if (late) {
+    addGroupConversation();
+    made = state.groups;
+    state.groups = [];
     state.bots = [];
     state.threads = {};
     state.bootstrapGate = new Promise((resolve, reject) => {
@@ -1235,7 +1239,7 @@ it.each([
     if (late) {
       await until(() => count("bootstrap") > 0);
       // Another tab can have made a group after the first answer was put together.
-      if (when === "late and outdated") addGroupConversation();
+      if (when === "late and outdated") state.groups = made;
       // The window gets the focus while the page loads, and that list arrives first.
       window.dispatchEvent(new Event("focus"));
       await until(() => count("spaces.list") > 0);
