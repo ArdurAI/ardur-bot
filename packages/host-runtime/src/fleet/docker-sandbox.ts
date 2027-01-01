@@ -341,7 +341,9 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
           ],
           context,
         );
-      try {
+    }
+    try {
+      if (!existing)
         await this.engine(
           [
             "create",
@@ -369,14 +371,17 @@ export class FleetDockerSandboxProvider extends LinuxFleetSandbox {
           ],
           context,
         );
-      } catch (error) {
-        // An empty home left behind would count as the bot's own home the next time.
-        if (madeHome)
-          await this.engine(["volume", "rm", `${name}-home`], context).catch(() => undefined);
-        throw error;
+      if (!existing?.State?.Running) await this.engine(["start", name], context);
+    } catch (error) {
+      // An empty home left behind would count as the bot's own home the next time. Both commands
+      // refuse if the computer runs after all. They need their own time when the run was stopped.
+      if (madeHome) {
+        const cleanup = { ...context, signal: AbortSignal.timeout(10_000) };
+        await this.engine(["rm", name], cleanup).catch(() => undefined);
+        await this.engine(["volume", "rm", `${name}-home`], cleanup).catch(() => undefined);
       }
+      throw error;
     }
-    if (!existing?.State?.Running) await this.engine(["start", name], context);
     return {
       id: name,
       providerRef: name,

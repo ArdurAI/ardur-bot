@@ -339,12 +339,14 @@ it.each([
   );
 });
 
-it("leaves no empty home behind when the computer cannot be created", async () => {
-  const run = vi.fn(async (_name: string, args: string[]) => ({
-    code: args.includes("--cap-drop") ? 1 : 0,
-    stdout: Buffer.alloc(0),
-    stderr: Buffer.alloc(0),
-  }));
+it.each(["--cap-drop", "start"])("leaves no empty home behind when %s fails", async (step) => {
+  const stopped = new AbortController();
+  const run = vi.fn(async (_name: string, args: string[], signal: AbortSignal) => {
+    signal.throwIfAborted();
+    if (args.includes(step)) stopped.abort(new Error("stopped"));
+    signal.throwIfAborted();
+    return { code: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  });
   const provider = new FleetDockerSandboxProvider(
     ComputerConnectionSettingsSchema.parse({
       engine: "docker",
@@ -352,11 +354,13 @@ it("leaves no empty home behind when the computer cannot be created", async () =
     }),
     { run, start: vi.fn() } as FleetProcess,
   );
-  await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, context)).rejects.toThrow(
-    "Engine command failed.",
+  const during = { ...context, signal: stopped.signal };
+  await expect(provider.provision({ botId: "bot", homePath: "/ignored" }, during)).rejects.toThrow(
+    "stopped",
   );
-  const volumes = run.mock.calls.filter(([, args]) => args.includes("volume"));
-  expect(volumes.at(-1)?.[1].slice(-3, -1)).toEqual(["volume", "rm"]);
+  const [computer, home] = run.mock.calls.slice(-2).map(([, args]) => args);
+  expect(computer?.at(-2)).toBe("rm");
+  expect(home?.slice(-3, -1)).toEqual(["volume", "rm"]);
 });
 
 it("does not replace a computer by another profile or by an image of unknown profile", () => {
