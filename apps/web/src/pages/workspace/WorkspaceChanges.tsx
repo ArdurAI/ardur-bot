@@ -38,7 +38,7 @@ export function WorkspaceChanges({
         : undefined,
     [context.botId, context.rootId, context.computerId, context.generation],
   );
-  const history = useChanges(context.rootId, visible && !!target, onError, unchanged, target);
+  const history = useChanges(context.rootId, visible && !!target, unchanged, target);
   const open = useCallback(
     async (location: Omit<ChangeLocation, "requestId">) => {
       if (!target) return;
@@ -70,6 +70,8 @@ export function WorkspaceChanges({
     <div className="flex h-full min-h-0 flex-col" data-workspace-changes>
       {error ? (
         <p role="alert" className="p-2 text-xs text-destructive">{t`Could not open file`}</p>
+      ) : history.failure ? (
+        <p role="alert" className="p-2 text-xs text-destructive">{t`Could not load data`}</p>
       ) : null}
       {loading ? (
         <p role="status" className="p-2 text-xs text-muted-foreground">{t`Loading…`}</p>

@@ -29,7 +29,7 @@ let result: ReturnType<typeof useChanges>;
 let host: HTMLDivElement;
 let renderer: ReturnType<typeof createRoot>;
 function Harness({ rootId, enabled }: { rootId: string; enabled: boolean }) {
-  result = useChanges(rootId, enabled, onError, onFilesChanged);
+  result = useChanges(rootId, enabled, onFilesChanged);
   return null;
 }
 async function render(enabled = true, rootId = "root") {
@@ -54,7 +54,7 @@ afterEach(async () => {
 describe("Changes refresh", () => {
   it("says that there is nothing only after the list was read", async () => {
     function List() {
-      const { items, more, loaded } = useChanges("root", true, onError, onFilesChanged);
+      const { items, more, loaded } = useChanges("root", true, onFilesChanged);
       return (
         <Changes items={items} more={more} loaded={loaded} onOpen={vi.fn()} onError={onError} />
       );
@@ -78,6 +78,15 @@ describe("Changes refresh", () => {
     api.changes.mockRejectedValue(new Error("offline"));
     await render();
     expect(result.loaded).toBe(false);
+  });
+  it("forgets a failed read once the list can be read again", async () => {
+    const offline = new Error("offline");
+    api.changes.mockRejectedValueOnce(offline);
+    await render();
+    expect(result.failure).toEqual({ error: offline });
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(result.items.map(({ id }) => id)).toEqual(["first"]);
+    expect(result.failure).toBeNull();
   });
   it.each([null, "older-cursor"])(
     "keeps a missing interval reachable after a disjoint head replaces exhausted cursor %s",

@@ -217,7 +217,10 @@ export default function IdePage() {
     directories.current.clear();
     setTreeRevision((value) => value + 1);
   }, []);
-  const changes = useChanges(root?.id, drawer && drawerTab === "changes", onError, filesChanged);
+  const changes = useChanges(root?.id, drawer && drawerTab === "changes", filesChanged);
+  const problem =
+    error ??
+    (changes.failure ? errorMessage(changes.failure.error, t`Could not load data`) : null);
   const close = (closing: EditorTab) => {
     if (savingRef.current) return;
     if (modified(closing) && !window.confirm(t`Unsaved changes`)) return;
@@ -256,12 +259,12 @@ export default function IdePage() {
           >{t`Ask a bot`}</Button>
         </div>
       </header>
-      {error || status ? (
+      {problem || status ? (
         <div
-          className={`shrink-0 px-3 py-1 text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}
-          role={error ? "alert" : "status"}
+          className={`shrink-0 px-3 py-1 text-xs ${problem ? "text-destructive" : "text-muted-foreground"}`}
+          role={problem ? "alert" : "status"}
         >
-          {error ?? status}
+          {problem ?? status}
         </div>
       ) : null}
       {/* In a phone-size window the files are above the editor, so their names can be read. */}
