@@ -153,7 +153,6 @@ export function StartGoalForm({
         disabled={
           submitting ||
           !objective.trim() ||
-          doneWhen.split("\n").filter(Boolean).length > 10 ||
           tokens < 1 ||
           tokens > 5000000 ||
           Boolean(itemId.trim()) !== Boolean(workspaceId.trim())
