@@ -7,10 +7,13 @@ import { startStandInModel } from "../e2e/stand-in-model";
 
 const { INSTALL = "", REPLACE_CONTAINERS = "" } = process.env;
 
-/** What the Boards page rightly says on a server without a board program. */
-const BOARDS: Record<string, string> = {
-  images: "Open the desktop app to use this board.",
-  compose: "Beads is not installed on this computer",
+/** What pages rightly say on a server without a desktop app and without a board program. */
+const RIGHT: Record<string, string[]> = {
+  images: [
+    "Open the desktop app to use this board.",
+    "Import could not finish. Check this computer is connected, then re-scan.",
+  ],
+  compose: ["Beads is not installed on this computer"],
 };
 
 /** The computers of the bots. They are not part of the Compose file. */
@@ -23,7 +26,7 @@ function computers() {
 test("a new server answers, runs a command in a container, and keeps it all", async ({
   page,
 }, testInfo) => {
-  expect(Object.keys(BOARDS)).toContain(INSTALL);
+  expect(Object.keys(RIGHT)).toContain(INSTALL);
   // The containers reach this machine only when the model listens on every address.
   const model = await startStandInModel("0.0.0.0");
   try {
@@ -51,7 +54,9 @@ test("a new server answers, runs a command in a container, and keeps it all", as
       });
     }
     // New containers below cut connections, which is no finding.
-    const problems = seen.problems.filter((line) => !line.includes(BOARDS[INSTALL]!));
+    const problems = seen.problems.filter(
+      (line) => !RIGHT[INSTALL]!.some((sentence) => line.includes(sentence)),
+    );
     console.log(JSON.stringify({ problems: seen.problems, doubts: seen.doubts }, null, 2));
 
     // As in an update, every service gets a new container. What is not in a volume is gone.
