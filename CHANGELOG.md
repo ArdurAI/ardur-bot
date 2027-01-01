@@ -121,7 +121,7 @@ request numbers are in brackets.
   file. A model on your own computer gets ten minutes to start answering (#478).
 - A server that runs in containers built from the source suggests an address where it can reach
   Ollama on the same computer. When Ollama is not running, the chat offers "Retry", and the name of
-  a model without thinking levels no longer ends with "not applicable" (#789).
+  a model without thinking levels no longer ends with "not applicable" (#790).
 - Slack: without a team bot, the app no longer posts its introduction or an invitation for each
   message in a channel. Personal bots answer direct messages there (#479).
 - The messaging settings and the pairing of a chat account say why something was refused, and
