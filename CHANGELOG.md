@@ -390,8 +390,8 @@ request numbers are in brackets.
 - On a server opened over plain http from another computer, adding files, sending board items, notes,
   the terminal and connecting your own tool server work (#690). So does "Copy code" in a chat (#692).
 - The phone app names its buttons and text fields for screen readers (#691).
-- The goal form says when there are more than ten conditions or a text is too long. Before, it blamed
-  the deadline (#692).
+- The goal form says when there are more than ten conditions or a text is too long. Before, the
+  button was grey without a reason, or the form blamed the deadline (#692).
 - "Change Ardur Server…" in the desktop app has a Back button. Before, Quit was the only visible way
   out (#674).
 - For a tool program on a computer whose desktop app is closed, "Review tools" says that the computer
