@@ -43,16 +43,18 @@ export function McpDiagnostics({ server }: { server: McpServer }) {
   }, [server.id, server.revision, server.updatedAt, expanded, retry]);
   return (
     <div className="mt-3 space-y-2">
-      <Badge variant="secondary">
-        {diagnostics?.status === "error" ? (
-          <AlertTriangle className="size-3 text-destructive" />
-        ) : null}
-        {diagnostics?.status === "running"
-          ? t`Running`
-          : diagnostics?.status === "error"
-            ? t`Error`
-            : t`Stopped`}
-      </Badge>
+      {diagnostics ? (
+        <Badge variant="secondary">
+          {diagnostics.status === "error" ? (
+            <AlertTriangle className="size-3 text-destructive" />
+          ) : null}
+          {diagnostics.status === "running"
+            ? t`Running`
+            : diagnostics.status === "error"
+              ? t`Error`
+              : t`Stopped`}
+        </Badge>
+      ) : null}
       {diagnostics?.lastError ? (
         <p className="break-words text-xs text-destructive">{failureText(diagnostics.lastError)}</p>
       ) : null}
@@ -85,10 +87,10 @@ export function McpDiagnostics({ server }: { server: McpServer }) {
         <Button variant="outline" size="sm" onClick={() => setShowLogs(!showLogs)}>
           {showLogs ? t`Hide logs` : t`View logs`}
         </Button>
-        {showLogs ? (
+        {showLogs && (diagnostics || !failed) ? (
           <section aria-label={t`Server logs`}>
             <pre className="mt-2 max-h-80 overflow-auto rounded bg-muted p-3 text-xs">
-              {diagnostics?.lines.join("\n") || t`No logs yet.`}
+              {diagnostics ? diagnostics.lines.join("\n") || t`No logs yet.` : t`Loading…`}
             </pre>
           </section>
         ) : null}
