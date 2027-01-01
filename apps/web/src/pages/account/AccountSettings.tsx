@@ -142,6 +142,16 @@ export function AccountSettings({
       setBusy(false);
     }
   }
+  // Copying saves nothing, so the settings window can still be closed meanwhile.
+  async function copySpaceId(spaceId: string) {
+    setError("");
+    try {
+      await copyText(spaceId);
+      setCopied(true);
+    } catch {
+      setError(t`Could not update account settings. Try again.`);
+    }
+  }
   async function revoke(session: AccountSession) {
     await rpc.account.revokeSession({ id: session.id });
     if (session.current) {
@@ -215,12 +225,7 @@ export function AccountSettings({
               <Button
                 variant="ghost"
                 aria-label={t`Copy Space ID`}
-                onClick={() =>
-                  void perform(async () => {
-                    await copyText(account.spaceId);
-                    setCopied(true);
-                  })
-                }
+                onClick={() => void copySpaceId(account.spaceId)}
               >
                 {copied ? t`Copied` : t`Copy`}
               </Button>
