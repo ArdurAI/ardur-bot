@@ -3884,6 +3884,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (!existing) throw new IsolationError();
         await deps.prisma.routine.delete({ where: { id: existing.id } });
         await deps.jobs.cancel(routineJobKey(existing.id));
+        // Only tells open pages. The routine is gone either way.
+        const thread = await deps.prisma.thread
+          .findUnique({ where: { botId: existing.botId }, select: { id: true } })
+          .catch(() => null);
+        if (thread) {
+          await deps.events
+            .append({
+              spaceId: context.actor.spaceId,
+              threadId: thread.id,
+              botId: existing.botId,
+              type: "routine.updated",
+              payload: { routineId: existing.id, active: false },
+            })
+            .catch(() => undefined);
+        }
         return { ok: true as const };
       }),
       testRun: authed.routines.testRun.handler(async ({ context, input }) => {

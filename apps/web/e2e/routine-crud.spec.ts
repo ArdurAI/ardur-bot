@@ -117,6 +117,25 @@ test("routine editing updates in place, preserves timezone, and deletion persist
   await captureScreenshot(page, testInfo, "mention-picker-renamed-routine");
   await message.fill("");
 
+  // Another device changes the routines while this list is open.
+  const added = await rpc<Routine>(page, "routines/create", {
+    botId,
+    name: "Evening tea",
+    prompt: "Remind me of the tea",
+    crons: ["0 18 * * *"],
+    timezone: "Asia/Tokyo",
+    active: true,
+    notify: true,
+  });
+  const addedButton = page.getByRole("button", { name: /Evening tea/ });
+  await expect(addedButton).toBeVisible();
+  await message.fill("/Even");
+  await expect(page.getByRole("option", { name: /Evening tea/ })).toBeVisible();
+  await captureScreenshot(page, testInfo, "routine-from-another-device");
+  await message.fill("");
+  await rpc(page, "routines/remove", { routineId: added.id });
+  await expect(addedButton).toHaveCount(0);
+
   await updatedButton.click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("alertdialog", { name: "Delete Weekday check-in?" });
