@@ -1,8 +1,30 @@
 import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { FleetTestResultSchema, unknownCapacity } from "@ardurbot/contracts/fleet";
-import { expect, it, vi } from "vitest";
-import { fleetCatalog, testFleetTarget } from "./fleet.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { fleetCatalog, fleetDiscover, testFleetTarget } from "./fleet.js";
 import type { RouterDeps } from "./router.js";
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("searches for computers only while the owner's computer is connected", async () => {
+  vi.stubEnv("ARDURBOT_HOST_BRIDGE", "api");
+  const status = vi.fn(async () => ({ connected: false }));
+  const fleetResult = vi.fn(async () => []);
+  const deps = { prisma: {}, hostBridge: { status, fleetResult } } as unknown as RouterDeps;
+  const context: AdapterContext = {
+    userId: "owner",
+    spaceId: "space",
+    operationId: "test",
+    traceId: "test",
+    signal: new AbortController().signal,
+  };
+  expect(await fleetDiscover(deps, context)).toEqual([]);
+  expect(status).toHaveBeenCalledWith("owner");
+  expect(fleetResult).not.toHaveBeenCalled();
+  status.mockResolvedValue({ connected: true });
+  expect(await fleetDiscover(deps, context)).toEqual([]);
+  expect(fleetResult).toHaveBeenCalledOnce();
+});
 
 it("returns a typed connection failure while leaving unexpected faults as errors", async () => {
   const prisma = {
