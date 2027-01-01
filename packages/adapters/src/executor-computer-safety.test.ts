@@ -84,6 +84,29 @@ describe("computer lifecycle command guard", () => {
     "cat <<-EOF\n\tbuilt on $(date)\n\tEOF",
     "python3 - <<'EOF'\nprint('it works')\nEOF",
     'git commit -m "Do not kill the process"',
+    'timeout 30 curl "$URL"',
+    'sudo cp "$FILE" /opt',
+    "sudo -E bash scripts/build.sh",
+    'nohup python app.py --port "$PORT" &',
+    'ls | xargs grep "$PATTERN"',
+    'ls | xargs -0 rm -f "$FILE"',
+    'systemctl status "$SERVICE"',
+    'if command -v "$TOOL" > /dev/null; then echo yes; fi',
+    "[[ -f $A && -f $B ]] && echo both",
+    "[[ $A == x || $A == y ]]",
+    "(( $COUNT > 5 )) && echo many",
+    'if (( "$COUNT" > 5 )); then echo many; fi',
+    "for ((i = 0; i < $N; i++)); do echo $i; done",
+    "echo $((1 << (N - 1)))",
+    "((FLAGS << 2))\nls",
+    'bash "$DIR/build.sh"',
+    "sh -c 'echo \"$1\"' _ \"$NAME\"",
+    "cd source && make",
+    "grep -r eval src",
+    "curl https://example.test/$VERSION/install.sh | sh",
+    "echo $$",
+    "echo $# arguments",
+    "cat > README.md <<'EOF'\nThe service will restart\nkill switch: none\nEOF",
   ])("reads the usual forms of a shell command: %s", (command) => {
     expect(isProtectedComputerLifecycleCommand(command)).toBe(false);
   });
@@ -123,8 +146,51 @@ describe("computer lifecycle command guard", () => {
     "echo $(ls",
     'echo "unclosed $(ls"',
     "DIR=.browser-profiles; rm -rf ~/$DIR",
+    "cat > /tmp/s.sh <<'EOF'\nkill $(pgrep chromium)\nEOF\nbash /tmp/s.sh",
+    "cat > /tmp/s.sh <<'EOF'\nsystemctl restart chromium\nEOF",
+    "cat > /tmp/s.sh <<'EOF'\nif true; then sudo service chromium stop; fi\nEOF",
+    "for n in 1 2; do rm -f /tmp/.X$n-lock; done",
+    "rm -f /tmp/.X${DISPLAY#:}-lock",
+    "rm -rf ~/.browser-$NAME",
+    'bash < "$FILE"',
+    'cat "$FILE" | bash',
+    '(cat "$FILE") | bash',
+    'echo "$PROGRAM" | sudo sh -s',
+    'bash <<< "$PROGRAM"',
+    "echo $(ls)#b; pkill chromium",
+    "echo \\ #x; pkill chromium",
+    "echo a\\\n#b; pkill chromium",
+    '$"pkill" chromium',
+    "echo ${X:-'}'}; pkill chromium; echo \"'\"",
+    'echo "$(case $1 in a) pkill chromium ;; esac)"',
+    "echo \"$(echo $'\\'')\"; pkill chromium; echo \"')\"",
+    "echo $$'\\'; pkill chromium; echo ''",
+    "echo \"$(cat <(ls)#b)\"; pkill chromium",
+    '((echo "(" ) ; pkill chromium ))',
+    "((echo a); pkill chromium)",
+    'cat <<E"O"F\nEOF\nkill 12\nE',
+    "cat <<'EOF' |\nkill 12\nEOF\nsh",
+    "exec -a name $STOP",
+    "flock /tmp/file $STOP",
+    "strace -f $STOP",
+    "sudo -u person $STOP",
+    "su person -c 'pkill chromium'",
+    "service chromium $ACTION",
+    "systemctl $ACTION chromium",
+    "echo 'unclosed",
+    "[[ -f a ; ls",
+    "case x in $(pkill chromium)) ls ;; esac",
   ])("finds what stops the desktop inside those forms: %s", (command) => {
     expect(isProtectedComputerLifecycleCommand(command)).toBe(true);
+  });
+
+  it("answers quickly for long and deeply nested commands", () => {
+    expect(isProtectedComputerLifecycleCommand(`echo ${"$a ".repeat(20_000)}`)).toBe(false);
+    for (const part of ["(", "((", "(( ", "$(", "$((", "${a:-", "`", "<("]) {
+      const command = part.repeat(Math.floor(60_000 / part.length));
+      expect(isProtectedComputerLifecycleCommand(`${command}$X`)).toBe(true);
+    }
+    expect(isProtectedComputerLifecycleCommand("a".repeat(65_537))).toBe(true);
   });
 
   it.each([
