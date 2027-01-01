@@ -32,6 +32,29 @@ describe("computer screen requests", () => {
     });
   });
 
+  it("asks once more when the request got no answer", async () => {
+    vi.useFakeTimers();
+    const commit = vi.fn();
+    const load = vi
+      .fn<() => Promise<{ url: string | null }>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ url: "https://screen.example/vnc.html" });
+    const opened = loadComputerScreen({
+      load,
+      isCurrent: () => true,
+      commit,
+      fallbackError: "Could not connect",
+    });
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    await expect(opened).resolves.toBe("https://screen.example/vnc.html");
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledExactlyOnceWith({
+      url: "https://screen.example/vnc.html",
+      error: null,
+    });
+  });
+
   it.each(["success", "failure"])(
     "ignores a stale %s after a newer screen failure",
     async (outcome) => {
