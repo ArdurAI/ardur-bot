@@ -471,6 +471,8 @@ request numbers are in brackets.
   development image, so an installed release could change later (#734).
 - On a Docker or Podman engine added in Computers, bots go on after an update once the owner has
   downloaded the new image there. A computer that is made again there keeps its home folder (#735).
+- While a server with the **Update** button starts a new version for more than three minutes, the page
+  says what happens and keeps asking. Before, it said that the server did not come back (#742).
 - Stopping a bot while its saved files are copied into a new computer no longer leaves it with only
   part of them (#736).
 - In the desktop app, one slow command-line tool no longer holds up the settings page for computers

@@ -213,7 +213,9 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       );
     } catch (waitError) {
       setDone(null);
-      setError(errorMessage(waitError, t`The server did not come back. The updater's log says why.`));
+      setError(
+        errorMessage(waitError, t`The server did not come back. The updater's log says why.`),
+      );
     } finally {
       if (!gone.aborted) setBusy(null);
     }
