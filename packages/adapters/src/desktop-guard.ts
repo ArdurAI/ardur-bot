@@ -25,15 +25,25 @@ const ASSIGNMENT = /^[a-z_]\w*(?:\[[^\]]*\])?\+?=/;
 const DURATION = /^\d+(?:\.\d+)?[smhd]?$/;
 const STOPS_PROGRAMS = /^(?:kill|pkill|killall|xkill)$/;
 const PROTECTED_PATHS =
-  /\.browser-(?:profiles|__unknown__|\$)|--user-data-dir|\/tmp\/\.x11-unix|\/tmp\/\.x[^/\s]{0,60}-lock/i;
+  /\.browser-(?:profiles|__unknown__|\$|[^/\s]{0,60}[*?])|--user-data-dir|\/tmp\/\.x(?:11-unix|[^/\s]{0,60}(?:-lock|[*?]))/i;
+/** Options of a starter such as `sudo -n` or `timeout 5`, with their values. */
+const STARTER_OPTIONS = "(?:[ \\t]+(?:-\\S{1,60}(?:[ \\t]+[\\w.]{1,40})?|\\d\\S{0,10})){0,6}";
+const STARTERS =
+  "then|do|else|if|elif|while|until|time|command|exec|nohup|setsid|sudo|doas|env|nice|timeout|xargs";
+/**
+ * A place in a text where a command can start, because "kill" is also an ordinary word. `printf`
+ * writes a line end as \n.
+ */
+const COMMAND_START = `(?:^|\\\\n|[;|&({!\`]|\\b(?:${STARTERS})\\b${STARTER_OPTIONS})[ \\t]*`;
 /** What a text must not contain that a command writes, because it may run as a script later. */
 const PROTECTED_TEXTS = [
   PROTECTED_PATHS,
-  /\b(?:pkill|killall|xkill)\b/i,
-  // Only where a command can start, because "kill" and "restart" are also ordinary words.
-  /(?:^|[;|&(`]|\b(?:then|do|else|sudo|exec|xargs)\b)[ \t]*kill[ \t]+["']?[-\d$`%]/m,
-  /(?:^|[;|&(`]|\b(?:then|do|else|sudo|exec)\b)[ \t]*systemctl[ \t][^\n]{0,200}\b(?:stop|restart|kill)\b/m,
-  /(?:^|[;|&(`]|\b(?:then|do|else|sudo|exec)\b)[ \t]*service[ \t]+\S{1,100}[ \t]+(?:stop|restart)\b/m,
+  /(?:\b|\\n)(?:pkill|killall|xkill)\b/i,
+  new RegExp(`${COMMAND_START}kill[ \\t]+["']?[-\\d$\`%]`, "m"),
+  // xargs adds the numbers itself.
+  new RegExp(`\\bxargs\\b${STARTER_OPTIONS}[ \\t]+kill\\b`),
+  new RegExp(`${COMMAND_START}systemctl[ \\t][^\\n]{0,200}\\b(?:stop|restart|kill)\\b`, "m"),
+  new RegExp(`${COMMAND_START}service[ \\t]+\\S{1,100}[ \\t]+(?:stop|restart)\\b`, "m"),
 ];
 const STATIC_SHELL_EXPANSIONS: Readonly<Record<string, string>> = {
   HOME: "/home/ardurbot",
@@ -187,9 +197,11 @@ function closingParen(source: Source, start: number): number {
         wordOpen = true;
       } else if (quoted) {
         // Everything else in quotes is text.
+      } else if (character === "$" && text[index + 1] === "'") {
+        index = quotationEnd(text, index + 2, "'");
+        wordOpen = true;
       } else if (character === "'") {
-        const ansi = text[index - 1] === "$";
-        index = ansi ? quotationEnd(text, index + 1, "'") : text.indexOf("'", index + 1);
+        index = text.indexOf("'", index + 1);
         if (index < 0) throw new Error("unclosed quotation");
         wordOpen = true;
       } else if (character === "#" && !wordOpen) index = lineEnd(text, index) - 1;
@@ -292,10 +304,19 @@ function readExpansions(source: Source): void {
   }
 }
 
+const HEREDOC_MARK = " < heredoc ";
+
+/** Whether a command line gives its here-document to a shell. */
+function feedsShell(line: string): boolean {
+  return line
+    .split(/&&|\|\||;/)
+    .filter((part) => part.includes(HEREDOC_MARK))
+    .some((part) => part.split(/[\s&|()'"]+/).some((word) => SHELLS.test(baseName(word))));
+}
+
 /** Keeps the text that a command writes or feeds to a program. */
-function readHeredocBody(source: Source, body: string, literal: boolean, line: string): void {
-  const names = line.split(/[\s;&|()'"]+/).map(baseName);
-  if (names.some((name) => SHELLS.test(name))) source.programs.push(body);
+function readHeredocBody(source: Source, body: string, literal: boolean, runs: boolean): void {
+  if (runs) source.programs.push(body);
   else if (PROTECTED_TEXTS.some((pattern) => pattern.test(body))) {
     throw new Error("writes a command that stops the desktop");
   } else if (!literal) readExpansions(sourceOf(body, source.programs, source.depth + 1));
@@ -378,14 +399,14 @@ function simplifyShellCommand(source: Source): string {
       continue;
     } else if (command.startsWith("<<", index)) {
       index = readHeredoc(command, index + 2, heredocs) - 1;
-      text += " < heredoc ";
+      text += HEREDOC_MARK;
       wordOpen = false;
       continue;
     } else if (character === "\n") {
       if (heredocs.length > 0) {
-        const line = text.slice(lineStart);
+        const runs = feedsShell(text.slice(lineStart));
         const each = (body: string, { literal }: Heredoc) =>
-          readHeredocBody(source, body, literal, line);
+          readHeredocBody(source, body, literal, runs);
         index = readHeredocTexts(command, index, heredocs, each) - 1;
       }
       text += "\n;";
@@ -398,6 +419,35 @@ function simplifyShellCommand(source: Source): string {
   }
   if (quote || heredocs.length > 0) throw new Error("unclosed quotation");
   return text;
+}
+
+const OPENS_GROUP = /^(?:\{|if|for|while|until|case|select)$/;
+const CLOSES_GROUP = /^(?:\}|fi|done|esac)$/;
+
+/** What is known about the values in a group such as `{ …; }` or `while …; done`. */
+interface Group {
+  bracket: boolean;
+  /** Whether the group itself gets values from a pipe that nobody has read. */
+  input: boolean;
+  /** Whether such a value stands in the pipeline that is being read. */
+  unread: boolean;
+  /** Whether one stood in an earlier pipeline. The group passes on what all of them print. */
+  earlier: boolean;
+}
+
+const newGroup = (bracket: boolean, input: boolean): Group => ({
+  bracket,
+  input,
+  unread: false,
+  earlier: false,
+});
+
+/** Ends the last group, if it is of this kind. */
+function closeGroup(groups: Group[], bracket: boolean): boolean {
+  if (groups.length < 2 || groups.at(-1)!.bracket !== bracket) return false;
+  const { unread, earlier } = groups.pop()!;
+  groups.at(-1)!.unread ||= unread || earlier;
+  return true;
 }
 
 /** What is known about one simple command while it is read. */
@@ -495,9 +545,9 @@ function runsKnownPrograms(text: string, programs: string[]): boolean {
   let command = newCommand();
   let redirect = "";
   let inArray = false;
-  // What is known about the pipeline.
-  let unknownValue = false;
+  const groups = [newGroup(false, false)];
   let unknownInput = false;
+  let afterPipe = false;
 
   for (const [index, entry] of parsed.entries()) {
     const next = parsed[index + 1];
@@ -514,10 +564,17 @@ function runsKnownPrograms(text: string, programs: string[]): boolean {
       else if (!COMMAND_BOUNDARIES.has(operator)) return false;
       else if (inArray) inArray = operator !== ")";
       else if (operator === "(" && /^[a-z_]\w*\+?=$/.test(command.previous)) inArray = true;
-      else {
-        unknownInput = (operator === "|" || operator === "|&") && unknownValue;
-        // A group such as `(cat "$FILE") | bash` passes on what it contains.
-        if (!unknownInput && operator !== ")") unknownValue = false;
+      else if (operator !== ";" || !afterPipe) {
+        // A line end right after a pipe does not end the pipeline.
+        afterPipe = operator === "|" || operator === "|&";
+        if (operator === "(") groups.push(newGroup(true, unknownInput));
+        else if (!afterPipe && !(operator === ")" && closeGroup(groups, true))) {
+          const ended = groups.at(-1)!;
+          ended.earlier ||= ended.unread;
+          ended.unread = false;
+        }
+        const group = groups.at(-1)!;
+        unknownInput = group.input || (afterPipe && group.unread);
         redirect = "";
         command = newCommand();
       }
@@ -528,7 +585,11 @@ function runsKnownPrograms(text: string, programs: string[]): boolean {
     const word = original.toLowerCase();
     const name = baseName(word);
     const unknown = name.includes(UNKNOWN);
-    unknownValue ||= unknown;
+    afterPipe = false;
+    // `echo 'pkill chromium' | bash` gives the shell a whole command as one word.
+    const stopping =
+      /\s/.test(original) && PROTECTED_TEXTS.some((pattern) => pattern.test(original));
+    groups.at(-1)!.unread ||= unknown || stopping;
 
     if (STOPS_PROGRAMS.test(name) || PROTECTED_PATHS.test(word)) return false;
     command.manages ||= /^(?:systemctl|service)$/.test(name);
@@ -544,6 +605,10 @@ function runsKnownPrograms(text: string, programs: string[]): boolean {
     if (command.test) {
       command.test = word !== "]]";
       continue;
+    }
+    if (command.needsProgram) {
+      if (OPENS_GROUP.test(word)) groups.push(newGroup(false, unknownInput));
+      else if (CLOSES_GROUP.test(word)) closeGroup(groups, false);
     }
     const readsInput = next === undefined || nextOperator !== undefined || next === "-s";
     const runsUnknownInput = readsInput && unknownInput;

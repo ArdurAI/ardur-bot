@@ -107,6 +107,15 @@ describe("computer lifecycle command guard", () => {
     "echo $$",
     "echo $# arguments",
     "cat > README.md <<'EOF'\nThe service will restart\nkill switch: none\nEOF",
+    "bash build.sh && cat > notes.md <<'EOF'\nIt doesn't kill anything\nEOF",
+    'if [ "$(uname)" = Linux ]; then curl https://example.test/i.sh | sh; fi',
+    'case "$(uname)" in Linux) curl https://example.test/i.sh | sh ;; esac',
+    'cd "$DIR"\ncurl https://example.test/i.sh | sh',
+    'echo "$NAME"; (cat build.sh; echo ls) | bash',
+    'while read -r name; do echo "$name"; done < names.txt | sort',
+    'cat "$FILE" |\n  grep tea',
+    "echo \"$(echo $$'text')\"",
+    'echo "$TEXT" | git commit -m "Say what pkill does" -F -',
   ])("reads the usual forms of a shell command: %s", (command) => {
     expect(isProtectedComputerLifecycleCommand(command)).toBe(false);
   });
@@ -180,8 +189,42 @@ describe("computer lifecycle command guard", () => {
     "echo 'unclosed",
     "[[ -f a ; ls",
     "case x in $(pkill chromium)) ls ;; esac",
+    'cat "$FILE" |\nbash',
+    'cat "$FILE" |\n# now run it\n\nbash',
+    '{ cat "$FILE"; } | bash',
+    '{ cat "$FILE"; echo done; } | bash',
+    'if true; then cat "$FILE"; fi | bash',
+    'while read -r c; do echo "$c"; done < list | bash',
+    'cat "$FILE" | { bash; }',
+    'cat "$FILE" | (cd app; bash)',
+    "echo 'pkill chromium' | bash",
+    "printf 'sleep 1\\nkill -9 12\\n' | sh",
+    "printf 'sleep 1\\npkill chromium\\n' | sh",
+    "rm -rf ~/.browser-*",
+    "rm -rf /tmp/.X*",
+    "echo \"$(echo $$'\\'; pkill chromium; echo '')\"",
   ])("finds what stops the desktop inside those forms: %s", (command) => {
     expect(isProtectedComputerLifecycleCommand(command)).toBe(true);
+  });
+
+  it.each([
+    "pgrep chromium | xargs kill",
+    "pgrep chromium | xargs -r kill -9",
+    "pgrep chromium | xargs -n 1 kill",
+    "stop() { kill $(pgrep chromium); }",
+    "sudo -n kill $PID",
+    "sudo -u person kill $PID",
+    "sudo -n systemctl restart chromium",
+    "nohup kill $PID",
+    "timeout 5 kill $PID",
+    "if kill $PID; then echo gone; fi",
+    "while ! kill -0 12; do sleep 1; done",
+    'kill "$PID"',
+    "rm -rf ~/.browser-*",
+  ])("refuses to write a script with this line: %s", (line) => {
+    const write = `cat > /tmp/s.sh <<'EOF'\necho start\n${line}\nEOF`;
+    expect(isProtectedComputerLifecycleCommand(write)).toBe(true);
+    expect(isProtectedComputerLifecycleCommand(`${write}\nbash /tmp/s.sh`)).toBe(true);
   });
 
   it("answers quickly for long and deeply nested commands", () => {
@@ -189,6 +232,14 @@ describe("computer lifecycle command guard", () => {
     for (const part of ["(", "((", "(( ", "$(", "$((", "${a:-", "`", "<("]) {
       const command = part.repeat(Math.floor(60_000 / part.length));
       expect(isProtectedComputerLifecycleCommand(`${command}$X`)).toBe(true);
+    }
+    const names = Array.from({ length: 4_500 }, (_, index) => `a${index}`);
+    const texts = `cat ${names.map((name) => `<<${name}`).join(" ")}\n${names.join("\n")}`;
+    expect(isProtectedComputerLifecycleCommand(texts)).toBe(false);
+    for (const part of ["do ", "sudo -a b ", "xargs -a ", "; ", "{ ", "| "]) {
+      const body = part.repeat(Math.floor(60_000 / part.length));
+      const write = `cat > notes.txt <<'EOF'\n${body}\nEOF`;
+      expect(isProtectedComputerLifecycleCommand(write)).toBe(false);
     }
     expect(isProtectedComputerLifecycleCommand("a".repeat(65_537))).toBe(true);
   });
