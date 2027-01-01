@@ -40,8 +40,13 @@ export async function restoreComputerWorkspace(
 }
 
 /** An older saved copy can still hold browser files that are no longer saved. */
-async function* portableHome(home: AgentHomeStore, homeKey: string, context: AdapterContext) {
-  for await (const file of home.exportHome(homeKey, context))
+async function* portableHome(
+  home: AgentHomeStore,
+  homeKey: string,
+  context: AdapterContext,
+  only?: ReadonlySet<string>,
+) {
+  for await (const file of home.exportHome(homeKey, context, only))
     if (!shouldSkipPortableWorkspaceFile(file.path)) yield file;
 }
 
@@ -131,11 +136,8 @@ export async function restoreEditedFiles(
 ): Promise<void> {
   if (!computerRecord.homeEditedPaths?.length) return;
   const edited = new Set(computerRecord.homeEditedPaths);
-  const files = async function* () {
-    for await (const file of portableHome(home, computerRecord.homeKey, context))
-      if (edited.has(file.path)) yield file;
-  };
-  await sandbox.importWorkspace(computer, files(), context);
+  const files = portableHome(home, computerRecord.homeKey, context, edited);
+  await sandbox.importWorkspace(computer, files, context);
 }
 
 export async function checkpointComputerWorkspace(

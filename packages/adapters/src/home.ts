@@ -102,13 +102,17 @@ export class LocalAgentHomeStore implements AgentHomeStore {
     await this.checkout(botId, dest, context);
   }
 
-  async *exportHome(botId: string, _context: AdapterContext): AsyncIterable<PortableFile> {
+  async *exportHome(
+    botId: string,
+    _context: AdapterContext,
+    only?: ReadonlySet<string>,
+  ): AsyncIterable<PortableFile> {
     await this.waitForBotWrite(botId);
     await this.recoverInterruptedCommit(botId);
     const dir = this.botDir(botId);
     await mkdir(dir, { recursive: true });
     const root = await realpath(dir);
-    yield* walkFiles(root, root);
+    yield* walkFiles(root, root, only);
   }
 
   async *streamHome(
@@ -532,6 +536,7 @@ async function copyDir(
 async function* walkFiles(
   root: string,
   current: string,
+  only?: ReadonlySet<string>,
   outputPath = "",
   visited = new Set<string>(),
 ): AsyncGenerator<PortableFile> {
@@ -547,8 +552,8 @@ async function* walkFiles(
     const info = await stat(full);
     const portablePath = path.posix.join(outputPath, entry.name);
     if (info.isDirectory()) {
-      yield* walkFiles(root, full, portablePath, visited);
-    } else if (info.isFile()) {
+      yield* walkFiles(root, full, only, portablePath, visited);
+    } else if (info.isFile() && (!only || only.has(portablePath))) {
       const { content, mode } = await readTraversalFile(root, full);
       yield {
         path: portablePath,

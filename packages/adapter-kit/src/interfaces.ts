@@ -338,7 +338,12 @@ export interface AgentHomeStore {
   checkout(botId: string, dest: string, context: AdapterContext): Promise<string>;
   commit(botId: string, src: string, context: AdapterContext): Promise<string>;
   restore(botId: string, revision: string, dest: string, context: AdapterContext): Promise<void>;
-  exportHome(botId: string, context: AdapterContext): AsyncIterable<PortableFile>;
+  /** With `only`, no other file is read. */
+  exportHome(
+    botId: string,
+    context: AdapterContext,
+    only?: ReadonlySet<string>,
+  ): AsyncIterable<PortableFile>;
   streamHome?(
     homeKey: string,
     context: AdapterContext,
