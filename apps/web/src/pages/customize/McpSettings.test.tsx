@@ -235,7 +235,8 @@ it("keeps the review waiting while the configuration is open again", async () =>
   await press("Edit config");
   await act(async () => answer(["old", "one"].map((id) => server({ id }))));
   expect(reviewed()).toBeUndefined();
-  api.list.mockResolvedValue(["old", "one", "two"].map((id) => server({ id })));
+  // The list is sorted by name, so the newer server can come first.
+  api.list.mockResolvedValue(["old", "two", "one"].map((id) => server({ id })));
   await press("Configuration review");
   expect(reviewed()).toBe("one");
   await press("Close review");
