@@ -138,6 +138,10 @@ jobs:
           put ARDURBOT_DEPLOY_DIR "$PWD"
           put POSTGRES_IMAGE "$POSTGRES_IMAGE"
           put CADDY_IMAGE mirror.gcr.io/library/caddy:2
+          # Some of these machines run a program of their own on 127.0.0.2:443. The test needs the
+          # ports on 127.0.0.1 only.
+          sed -i -E 's/^( +- ")(80:80|443:443)/\1127.0.0.1:\2/' infra/compose/docker-compose.prod.yml
+          test "$(grep -c '"127.0.0.1:' infra/compose/docker-compose.prod.yml)" = 3
           compose="docker compose --env-file $PWD/.env -f $PWD/infra/compose/docker-compose.prod.yml"
           echo "SERVER_COMPOSE=$compose" >> "$GITHUB_ENV"
           $compose build --build-arg DOCKERHUB_LIBRARY_PREFIX --build-arg "GIT_SHA=$(git rev-parse HEAD)"
