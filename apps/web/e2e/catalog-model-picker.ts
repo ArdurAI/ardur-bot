@@ -58,10 +58,16 @@ export async function selectCatalogModel(
     showAll = true;
   }
   const search = page.getByRole("combobox", { name: "Search models" });
+  // Two companies can offer models of the same name. A row names them until one is connected.
+  const target = model.connections.find(
+    (choice) => choice.entry.provider === provider && choice.entry.id === id,
+  );
+  const company = target?.credential?.label ?? target?.entry.providerName ?? provider;
   const option = page
     .getByRole("listbox", { name: "Model options", exact: true })
     .getByRole("option")
-    .filter({ has: page.getByText(model.label, { exact: true }) });
+    .filter({ has: page.getByText(model.label, { exact: true }) })
+    .filter(model.ready ? {} : { hasText: company });
   await picker.click();
   await search.fill(model.label);
   if (!(await option.isVisible()) && !showAll && (await showAllToggle.isVisible())) {
