@@ -494,6 +494,8 @@ request numbers are in brackets.
   offer "Retry" (#707).
 - Settings that cannot be loaded offer "Retry": models, allowed model destinations, Ollama, voice and
   approval rules. Models no longer says "Deployment default" before the setting is read (#708).
+- A file you attach keeps its name in the bot's folder, followed by an id. The bot finds it again in a
+  later message, and you recognize it in Files (#785).
 - In the phone app, models, voice, group settings, a routine and AI data sharing offer "Retry" when
   they cannot be loaded (#709).
 - In a voice call the bot gets everything that was said. Before, "Yes, but not the second one" arrived
