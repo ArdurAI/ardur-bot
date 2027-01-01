@@ -209,8 +209,10 @@ async function setUp(running: ElectronApplication) {
 const BEADS = process.env.ARDURBOT_TEST_BEADS_FOLDER;
 
 test("a person and a bot share the Board", async () => {
-  test.skip(!BEADS, "ARDURBOT_TEST_BEADS_FOLDER does not name the folder of Beads.");
-  test.setTimeout(540_000);
+  // CI always brings Beads along, so a renamed variable must not skip this test in silence.
+  test.skip(!BEADS && !process.env.CI, "ARDURBOT_TEST_BEADS_FOLDER names no folder.");
+  expect(BEADS).toBeTruthy();
+  test.setTimeout(300_000);
   const running = await launch({ PATH: `${BEADS}${path.delimiter}${process.env.PATH}` });
   const page = await setUp(running);
   await useBoard(page, path.join(SCREENS, "26-local-app-board.png"));
