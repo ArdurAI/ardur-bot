@@ -34,6 +34,7 @@ import { rpc } from "../../lib/rpc";
 import type { ModelSettings } from "../../lib/use-model-settings";
 import type { SettingsPageProps } from "../settings-types";
 import { ModelEffortSelect, ModelPinSelect } from "../shell/model-pin-select";
+import { BeadsHelp } from "./BeadsHelp";
 
 const REVIEWER_PROBE_KINDS = ["claude-code", "codex-app-server", "antigravity", "hermes"] as const;
 type ReviewerProbeKind = (typeof REVIEWER_PROBE_KINDS)[number];
@@ -520,16 +521,7 @@ export default function BoardsSettings({ onBusyChange, navigate }: SettingsPageP
           problem ? (
             <div role="alert" className="space-y-2 py-2">
               <p>{problem.message}</p>
-              {problem.code === "not_installed" ? (
-                <a
-                  className="underline"
-                  href="https://github.com/gastownhall/beads#installation"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Trans>Install Beads</Trans>
-                </a>
-              ) : null}
+              <BeadsHelp problem={problem} />
             </div>
           ) : actionError?.target === "refresh" ? (
             <p role="alert">{actionError.message}</p>

@@ -57,7 +57,8 @@ export async function serializeBoard<T>(
 }
 export function supportedBeadsVersion(output: string) {
   const version = /(?:bd version\s+)?(\d+\.\d+\.\d+)/.exec(output)?.[1];
-  if (!version || !/^1\.2\./.test(version))
+  // 1.2.0 and 1.2.1 were withdrawn: they change a board so that 1.2.2 can no longer open it.
+  if (!version || !/^1\.2\.([2-9]|\d{2,})$/.test(version))
     return fail(
       "unsupported_version",
       `Beads version ${version ?? "unknown"} is not supported yet`,

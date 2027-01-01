@@ -252,6 +252,9 @@ request numbers are in brackets.
 - A board name cannot be saved blank, and a rename made elsewhere is no longer undone (#581).
 - The card of a local tool server says when its program stopped, did not answer or was not found. It
   claims a saved credential only when there is one (#582).
+- The Board page shows the command for the version of Beads that the Board works with. The commands
+  before installed a newer one, which the Board then refused. The withdrawn versions 1.2.0 and
+  1.2.1 are refused too (#758).
 - When the Board's search and filters leave nothing to see, it says so and offers to clear them
   (#584).
 - A local tool server can be added in the desktop app by pasting the entry from its README. A

@@ -74,6 +74,40 @@ test("Board route shows dependencies across five columns", async ({ page }, test
   await captureScreenshot(page, testInfo, "beads-board");
 });
 
+test("Board says which Beads it needs", async ({ page }, testInfo) => {
+  await asServerOwner(page);
+  await signup(page, `beads-${Date.now()}@example.test`, "password12", "Board owner");
+  await completeOnboarding(page);
+  let problem = { code: "not_installed", message: "Beads is not installed on this computer" };
+  await page.route("**/rpc/board/view", (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          workspaces: [],
+          workspaceId: null,
+          snapshot: { items: [], readyIds: [], blockedIds: [] },
+          selected: null,
+          followingIds: [],
+          bots: [],
+          problem,
+        },
+      },
+    }),
+  );
+  await page.goto("/app/board");
+  const command = page.getByText("npm install -g @beads/bd@1.2.2", { exact: true });
+  await expect(command).toBeVisible();
+  await captureScreenshot(page, testInfo, "board-without-beads");
+  problem = {
+    code: "unsupported_version",
+    message: "Beads version 1.5.1 is not supported yet",
+  };
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByText(/^The Board needs Beads 1\.2\.2\. Keep your version/)).toBeVisible();
+  await expect(command).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "board-with-newer-beads");
+});
+
 test("a person who does not own the server is offered no board", async ({ page }, testInfo) => {
   await signup(page, `no-board-${Date.now()}@example.test`, "password12", "Second person");
   await completeOnboarding(page);
