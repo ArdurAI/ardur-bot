@@ -23,7 +23,7 @@
       "id": "remember",
       "eyebrow": "MEMORY",
       "title": "Memory you can inspect",
-      "body": "Keep documents in the built-in database, or connect a Git repository for a space's shared notes. Bots can recall saved private facts in later direct and group conversations. Local recall uses cited excerpts so long imported notes share the context budget with shorter saved facts. A bot can also read the text files that come with an imported skill or with a skill of a plugin; a plugin installed before this needs a new installation. Failed brief refreshes back off from 10 minutes to daily; known model or connection refusals wait daily. Open a brief to see its last reason and next try time.",
+      "body": "Keep documents in the built-in database, or connect a Git repository for a space's shared notes. Bots can recall saved private facts in later direct and group conversations. Local recall uses cited excerpts so long imported notes share the context budget with shorter saved facts. A bot can also read the text files that come with an imported skill or with a skill of a plugin; a plugin installed with an earlier version needs to be installed again. Failed brief refreshes back off from 10 minutes to daily; known model or connection refusals wait daily. Open a brief to see its last reason and next try time.",
       "source": "README.md#Memory"
     },
     {
