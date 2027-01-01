@@ -13,7 +13,11 @@
   <body>
     <header class="titlebar">
       <span class="titlebar-name">Ardur</span>
-      <button id="quit" class="titlebar-quit" type="button" title="Quit Ardur">Quit</button>
+      <div>
+        <!-- Shown when setup was opened from a working app: closes setup and changes nothing. -->
+        <button id="back" class="titlebar-quit" type="button" hidden>Back</button>
+        <button id="quit" class="titlebar-quit" type="button" title="Quit Ardur">Quit</button>
+      </div>
     </header>
 
     <main class="shell">

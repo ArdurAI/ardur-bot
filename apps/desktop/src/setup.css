@@ -68,6 +68,11 @@ html[data-platform="darwin"] .titlebar {
   background: var(--accent);
 }
 
+.titlebar-quit:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .shell {
   flex: 1;
   width: 100%;
