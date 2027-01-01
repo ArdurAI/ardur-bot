@@ -152,6 +152,7 @@ export default function ExtensionsPage({
           <AlertDialogFooter>
             <AlertDialogCancel>{t`Cancel`}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={!startingOver}
               onClick={() => {
                 setStartingOver(false);
                 void action(() => bridge.startOver(selectedSpaceId()));

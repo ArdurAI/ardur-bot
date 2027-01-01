@@ -30,7 +30,7 @@ it("asks before an action that deletes something, and runs the others at once", 
           {
             label: "Remove",
             action: remove,
-            confirm: { title: "Remove Tea?", description: "The skill is deleted." },
+            confirm: { title: "Remove Tea?", description: "Bots can no longer use this skill." },
           },
         ]}
       />,
@@ -60,8 +60,16 @@ it("asks before an action that deletes something, and runs the others at once", 
   expect(remove).not.toHaveBeenCalled();
 
   await choose("Remove");
-  await press(button("Remove"));
+  const confirm = button("Remove") as HTMLElement;
+  await act(async () => {
+    confirm.click();
+    confirm.click();
+  });
   expect(remove).toHaveBeenCalledOnce();
+
+  await choose("Remove");
+  await press(button("Remove"));
+  expect(remove).toHaveBeenCalledTimes(2);
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();

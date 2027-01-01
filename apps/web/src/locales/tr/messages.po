@@ -1602,6 +1602,10 @@ msgstr "Botlar çalışıyor"
 msgid "Bots can no longer use its skills, commands, and tools."
 msgstr ""
 
+#: src/pages/customize/SkillsPage.tsx
+msgid "Bots can no longer use this skill."
+msgstr ""
+
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
 msgid "Bots keep the board and memory current"
@@ -9776,10 +9780,6 @@ msgstr ""
 
 #: src/pages/McpOAuthCallback.tsx
 msgid "The sign-in did not work"
-msgstr ""
-
-#: src/pages/customize/SkillsPage.tsx
-msgid "The skill is deleted. This cannot be undone."
 msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx

@@ -1602,6 +1602,10 @@ msgstr "Bots are working"
 msgid "Bots can no longer use its skills, commands, and tools."
 msgstr "Bots can no longer use its skills, commands, and tools."
 
+#: src/pages/customize/SkillsPage.tsx
+msgid "Bots can no longer use this skill."
+msgstr "Bots can no longer use this skill."
+
 #: src/pages/board/BoardsSettings.tsx
 #: src/pages/settings-sections.ts
 msgid "Bots keep the board and memory current"
@@ -9777,10 +9781,6 @@ msgstr "The service may use its own embedding providers. Check its settings befo
 #: src/pages/McpOAuthCallback.tsx
 msgid "The sign-in did not work"
 msgstr "The sign-in did not work"
-
-#: src/pages/customize/SkillsPage.tsx
-msgid "The skill is deleted. This cannot be undone."
-msgstr "The skill is deleted. This cannot be undone."
 
 #: src/components/SoftwareUpdateSection.tsx
 msgid "The update did not work. The server still runs the version it had. The updater's log says why."

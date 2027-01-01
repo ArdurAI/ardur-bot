@@ -20,7 +20,7 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDownAZ, ArrowDownWideNarrow, Ellipsis, ListFilter, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export type CatalogTab = "yours" | "catalog";
 export type ListSort = "name" | "recent";
@@ -138,6 +138,8 @@ export function RowMenu({
   const { t } = useLingui();
   const [asked, setAsked] = useState<RowAction | null>(null);
   const [open, setOpen] = useState(false);
+  // The dialog fades out with its button still there: a second press must not run it again.
+  const waiting = useRef(false);
   return (
     <>
       <DropdownMenu>
@@ -155,6 +157,7 @@ export function RowMenu({
               onClick={() => {
                 if (!item.confirm) return item.action();
                 setAsked(item);
+                waiting.current = true;
                 setOpen(true);
               }}
             >
@@ -175,6 +178,8 @@ export function RowMenu({
               variant="destructive"
               onClick={() => {
                 setOpen(false);
+                if (!waiting.current) return;
+                waiting.current = false;
                 asked?.action();
               }}
             >
