@@ -14,6 +14,22 @@ function textOf(content: unknown): string {
   return content.map((part: { text?: string }) => part.text ?? "").join("");
 }
 
+/** Suggests to remember what the person said after "remember:", as the review of a turn does. */
+function review(asked: string): string {
+  const { scope, evidence } = JSON.parse(asked) as {
+    scope: object;
+    evidence: { id: string; excerpt?: string }[];
+  };
+  const proposals = evidence.flatMap(({ id, excerpt }) => {
+    const wish = /^remember: (.+)$/.exec(excerpt ?? "")?.[1];
+    if (!wish) return [];
+    const confidence = { label: "model estimate", value: 0.9 };
+    const about = { rationale: "The person asked for it.", evidenceIds: [id], confidence };
+    return [{ type: "memory", scope, target: {}, proposedContent: `Learned: ${wish}`, ...about }];
+  });
+  return JSON.stringify({ proposals });
+}
+
 /**
  * "run: <command>" asks for one shell command, "tool: <name> <JSON>" for one use of that tool.
  * "repeat: <words>" repeats the line of its instructions that starts with these words.
@@ -24,6 +40,9 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   const last = messages.at(-1);
   if (last?.role === "tool") return { text: `The command said: ${textOf(last.content)}` };
   const said = textOf(messages.findLast((message) => message.role === "user")?.content);
+  if (messages.some((message) => textOf(message.content).includes('return JSON {"proposals"'))) {
+    return { text: review(said) };
+  }
   const wanted = /repeat:\s*([^"\n]+)/.exec(said)?.[1]?.trim();
   if (wanted) {
     const lines = messages.flatMap((message) => textOf(message.content).split("\n"));
