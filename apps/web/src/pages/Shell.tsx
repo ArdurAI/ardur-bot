@@ -795,7 +795,7 @@ export function ShellPage({
     SpaceMemoryConfig | null | undefined
   >(undefined);
   const memoryProviderConfigRevision = useRef(0);
-  const [callOpen, setCallOpen] = useState(false);
+  const [callBotId, setCallBotId] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [dismissedRunErrorIds, setDismissedRunErrorIds] =
@@ -1744,6 +1744,12 @@ export function ShellPage({
     );
     return unsubscribe;
   }, []);
+
+  // Leaving the chat ends its call. Otherwise the microphone would be on again on the way back.
+  const callOpen = callBotId !== null && callBotId === active?.id;
+  useEffect(() => {
+    if (!callOpen) setCallBotId(null);
+  }, [callOpen, callBotId]);
 
   useEffect(() => {
     if (!active || !snapshot || snapshot.botId !== active.id) return;
@@ -2976,7 +2982,7 @@ export function ShellPage({
       await refreshThread(id).catch(() => undefined);
       if (activeBotId.current !== id) return;
     }
-    setCallOpen(true);
+    setCallBotId(id);
   }
 
   async function openVoice(id: string) {
@@ -3269,10 +3275,11 @@ export function ShellPage({
     inputRef: sidebarSearchRef,
   });
   const shortcutHandlers = {
-    // Over a call, Escape would close them and also hang up.
-    commandPalette: callOpen
-      ? undefined
-      : () => setCommandPaletteState(!commandPaletteOpenRef.current),
+    // Nothing opens over a call, where Escape would also hang up. The browser must not get the
+    // key either: its address bar would take Space and Escape away from the call.
+    commandPalette: () => {
+      if (!callOpen) setCommandPaletteState(!commandPaletteOpenRef.current);
+    },
     newBot: () => {
       setCreateMenuOpen(false);
       setMobileSidebarOpen(false);
@@ -3305,7 +3312,9 @@ export function ShellPage({
       if (typeof index === "number" && index > 0) navigate(-1);
     },
     forward: () => navigate(1),
-    settings: callOpen ? undefined : () => openSettings("general"),
+    settings: () => {
+      if (!callOpen) openSettings("general");
+    },
   } satisfies AppShortcutHandlers;
   useAppShortcuts(shortcutHandlers);
 
@@ -5556,7 +5565,7 @@ export function ShellPage({
             }}
             onFollowUp={followUpMessage}
             onAnswer={answerMessage}
-            onClose={() => setCallOpen(false)}
+            onClose={() => setCallBotId(null)}
           />
         ) : null}
       </Suspense>

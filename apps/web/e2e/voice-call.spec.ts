@@ -132,8 +132,18 @@ test("a call sends the whole answer and leaves an approval to the screen", async
     .click();
   await speak(page, "Say hello");
   await expect(call).toContainText("Working…");
+  await page.evaluate(() => {
+    const keys: string[] = [];
+    Object.assign(window, { keptFromBrowser: keys });
+    window.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented) keys.push(event.key.toLowerCase());
+    });
+  });
   await page.keyboard.press("ControlOrMeta+K");
   await page.keyboard.press("ControlOrMeta+,");
+  expect(
+    await page.evaluate(() => (window as unknown as { keptFromBrowser: string[] }).keptFromBrowser),
+  ).toEqual(["k", ","]);
   await captureScreenshot(page, testInfo, "voice-call-keys");
   await expect(page.getByTestId("command-palette")).toHaveCount(0);
   await expect(page.getByTestId("user-settings")).toHaveCount(0);
@@ -143,4 +153,48 @@ test("a call sends the whole answer and leaves an approval to the screen", async
   sent.resolve();
   await page.keyboard.press("ControlOrMeta+K");
   await expect(page.getByTestId("command-palette")).toBeVisible();
+});
+
+test("leaving the chat ends its call", async ({ page }) => {
+  test.setTimeout(120_000);
+  await installVoice(page);
+  const stamp = Date.now();
+  await signup(page, `voice-leave-${stamp}@example.test`, "password12", `Leave ${stamp}`);
+  await completeOnboarding(page);
+  const botId = activeBotId(page);
+  await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
+  const other = await rpc<{ id: string }>(page, "bots/create", {
+    name: "Helper",
+    title: "",
+    description: "",
+    instructions: "",
+    notifyOnFinish: true,
+  });
+  const group = await rpc<{ id: string }>(page, "groups/create", {
+    name: "Tea group",
+    botIds: [botId, other.id],
+  });
+  await page.goto(`/app/${botId}`);
+  const voice = page
+    .getByTestId("composer-bar")
+    .getByRole("button", { name: "Voice", exact: true });
+  const call = page.getByTestId("call-view");
+  // The way a click on a notification changes the chat: without loading the page again.
+  const show = (path: string) =>
+    page.evaluate((to) => {
+      window.history.pushState(null, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, path);
+  await voice.click();
+  await expect(call).toContainText("Listening…");
+  await show(`/app/g/${group.id}`);
+  await expect(page.getByPlaceholder(/^Message Tea group/)).toBeVisible();
+  await expect(call).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+K");
+  await expect(page.getByTestId("command-palette")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await show(`/app/${botId}`);
+  await expect(voice).toBeVisible();
+  await expect(call).toHaveCount(0);
+  expect(await hear(page, "Nobody should hear this")).toBe(false);
 });
