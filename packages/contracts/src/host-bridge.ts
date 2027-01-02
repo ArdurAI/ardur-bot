@@ -68,6 +68,8 @@ export const HostRuntimeInfoSchema = z.union([
 export const HostRuntimeProblemSchema = RuntimeProblemSchema.extend({
   pin: HostRuntimePinSchema,
   refusalId: z.string().optional(),
+  /** Why another computer could not be used: a `FleetReachabilityReason`. */
+  engineReason: z.string().optional(),
 });
 export type HostRuntimeProblem = z.infer<typeof HostRuntimeProblemSchema>;
 export const HOST_TOOLS = [

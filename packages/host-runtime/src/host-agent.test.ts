@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRuntime, AgentRuntimeEvent } from "@ardurbot/adapter-kit";
-import { COMMAND_REFUSALS } from "@ardurbot/contracts";
+import { COMMAND_REFUSALS, ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
 import type { HostFrame, HostOperation, HostRequest } from "@ardurbot/contracts/host-bridge";
 import {
   decodeHostFrame,
@@ -21,6 +21,7 @@ import { BoardRunner } from "./board/runner.js";
 import type { HostWire } from "./bridge-wire.js";
 import { wsWire } from "./bridge-wire.js";
 import { DesktopSandboxProvider } from "./desktop-sandbox.js";
+import { FleetService } from "./fleet/service.js";
 import { HostAgent } from "./host-agent.js";
 import { HostMcpServers } from "./host-mcp.js";
 import type { GuardedHostTerminalFactory } from "./host-terminal.js";
@@ -651,6 +652,27 @@ describe("host process operations", () => {
       },
     });
     expect(JSON.stringify(frames)).not.toContain("never transmitted");
+  });
+  it("names why another computer could not be used, without what its program said", async () => {
+    const { agent, frames, completed } = await fixture();
+    vi.spyOn(FleetService.prototype, "call").mockRejectedValueOnce(
+      new Error("ssh: connect to host tea-room port 22: Connection refused"),
+    );
+    await agent.receive(
+      request({
+        op: "computer.remote.call",
+        connectionId: "connection",
+        homeKey: "home",
+        settings: ComputerConnectionSettingsSchema.parse({ engine: "docker" }),
+        action: { type: "provision", imageProfile: "base" },
+      }),
+    );
+    await completed("req");
+    expect(frames.at(-1)).toMatchObject({
+      type: "end",
+      problem: { code: "runtime-unavailable", engineReason: "not-reachable" },
+    });
+    expect(JSON.stringify(frames)).not.toContain("tea-room");
   });
   it("keeps homes separate when space and computer identifiers contain separators", async () => {
     const { agent, frames } = await fixture();

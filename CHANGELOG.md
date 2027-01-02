@@ -700,6 +700,8 @@ request numbers are in brackets.
   only said "Computer failed to boot" (#803).
 - When that computer refuses the sign-in, or its key is new, changed or missing, the chat says where
   the owner of the server can see the cause (#807).
+- On a server whose bots use other computers through the host service, the chat names the same cause.
+  Before, it said "Host operation could not finish" (#809).
 
 ### Added
 

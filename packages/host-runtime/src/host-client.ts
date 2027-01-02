@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { CommandRefusalError, CommandRefusalIdSchema } from "@ardurbot/contracts";
+import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import type {
   HostFrame,
   HostHealth,
@@ -118,6 +119,9 @@ export class HostClient {
           if (frame.problem) {
             const refusal = CommandRefusalIdSchema.safeParse(frame.problem.refusalId);
             if (refusal.success) throw new CommandRefusalError(refusal.data);
+            // The host works. The error is the same as without a host in between.
+            const engine = FleetReachabilityReasonSchema.safeParse(frame.problem.engineReason);
+            if (engine.success) throw new Error(engine.data);
             throw new RuntimePinError(frame.problem);
           }
           return;
