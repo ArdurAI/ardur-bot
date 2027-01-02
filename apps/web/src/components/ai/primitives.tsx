@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import "./beautiful-ui.css";
 
 /* Beautiful UI primitives — hand-ported from beautifului.dev
-   (github.com/TurboKach/ai-native-react-components, MIT © 2026 Turbo).
+   (github.com/TurboKach/ai-native-react-components, MIT © 2026 Turbo;
+   the full text is in public/licenses/adapted-code.txt).
    The upstream components are demo showcases; these ports keep their visual
    and motion language (pixel-grid loader, shimmer sweep, pop-in success) and
    expose real props. */
