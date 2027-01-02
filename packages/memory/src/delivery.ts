@@ -9,6 +9,7 @@ import type {
   SemanticMemoryResult,
 } from "@ardurbot/adapter-kit";
 import { DocumentDeliverySchema } from "@ardurbot/contracts";
+import { isStartingMemory } from "@ardurbot/core";
 import { assertMemorySafe } from "./redaction.js";
 import type { MemoryOperationContext, MemoryService } from "./service.js";
 
@@ -146,13 +147,15 @@ export async function recallDocuments(
       access: s.access,
       generation: s.generation,
       documents: bundle.documents
+        .map((doc) => ({ ...doc.revisions.at(-1)!, id: doc.id }))
         .filter(
           (doc) =>
-            doc.revisions.at(-1)!.scopeKey.kind !== "group" &&
-            !doc.revisions.at(-1)!.deletedAt &&
-            !doc.revisions.at(-1)!.path.startsWith("preferences/"),
+            doc.scopeKey.kind !== "group" &&
+            !doc.deletedAt &&
+            !doc.path.startsWith("preferences/") &&
+            !isStartingMemory({ ...doc, scope: doc.scopeKey.kind }),
         )
-        .map((doc) => semanticDocument({ ...doc.revisions.at(-1)!, id: doc.id })),
+        .map(semanticDocument),
     };
   });
   if (!selected) return { ok: false, error: "This memory is not available to you." };
