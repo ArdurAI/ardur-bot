@@ -22,6 +22,7 @@ vi.mock("./MemoryControls", () => ({
   MemoryIntentControls: () => null,
 }));
 vi.mock("./i18n", () => ({
+  t: i18n.t.bind(i18n),
   useI18n: () => ({ t: i18n.t.bind(i18n) }),
 }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({ border: "gray", destructive: "red" }) }));

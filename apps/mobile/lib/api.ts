@@ -644,7 +644,6 @@ async function removeAccount(password: string) {
 }
 
 /** The message came from the server's own response body, not a client-side transport failure. */
-export { RpcServerError } from "./rpc-error";
 
 let onSessionEnded: (() => void) | undefined;
 let endedAuthorization: string | undefined;
