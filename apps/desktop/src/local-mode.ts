@@ -17,6 +17,7 @@ import {
   FORBIDDEN_PORTS,
   initialisePrivately,
   MissingDatabaseBinariesError,
+  missingLanguage,
   POSTGRES_USER,
   postgresProcess,
   postgresServesFolder,
@@ -56,6 +57,8 @@ const DATABASE_STOPPED = "The database stopped.";
 const DATABASE_NOT_STARTED =
   "The database could not start. Retry, or restart the computer if it happens again.";
 const DISK_FULL = "The disk is full. Free some space, then Retry.";
+const languageMissing = (language: string) =>
+  `The database needs the system language ${language}. Add it to this computer, then Retry.`;
 /** Postgres writes its log in files of 16 MB, and needs a new one to start after a full disk. */
 const DATABASE_START_BYTES = 32 * 1024 * 1024;
 /** A new database takes more, and what a failed one took can be free again when this is asked. */
@@ -603,6 +606,8 @@ export class LocalModeController {
       this.adoptedPostgres = this.postgres;
       return;
     }
+    let said = "";
+    let starting = true;
     const postgres = await this.deps.postgresFactory({
       databaseDir,
       port: this.postgresPort,
@@ -617,6 +622,7 @@ export class LocalModeController {
       initdbFlags: embeddedInitdbFlags(this.deps.platform),
       postgresFlags: [...EMBEDDED_POSTGRES_FLAGS],
       onLog: (message) => {
+        if (starting) said += message;
         void writeServiceLog(path.join(this.deps.userDataDir, "logs", "postgres.log"), message);
       },
       onError: (error) => {
@@ -644,8 +650,11 @@ export class LocalModeController {
       if (this.stopped) return;
       await this.releaseDatabase();
       const full = await this.freeBelow(existing ? DATABASE_START_BYTES : NEW_DATABASE_BYTES);
-      throw new LocalModeFailure(full ? DISK_FULL : DATABASE_NOT_STARTED);
+      if (full) throw new LocalModeFailure(DISK_FULL);
+      const language = missingLanguage(said);
+      throw new LocalModeFailure(language ? languageMissing(language) : DATABASE_NOT_STARTED);
     } finally {
+      starting = false;
       signal.removeEventListener("abort", onAbort);
     }
     this.watchDatabase(postgres);

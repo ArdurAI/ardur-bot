@@ -1,6 +1,16 @@
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import type { Server } from "node:net";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -14,6 +24,7 @@ import { LocalModeController, migrationsDir } from "./local-mode.js";
 import type { EmbeddedPostgresBinaries, EmbeddedPostgresLike } from "./local-postgres.js";
 import {
   countEnabledRoutines,
+  embeddedInitdbFlags,
   loadEmbeddedPostgres,
   loopbackPortAvailable,
   MissingDatabaseBinariesError,
@@ -138,6 +149,53 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
     await controller.resetData();
     expect(await controller.start()).toMatchObject({ phase: "ready" });
     expect(await query(databaseUrl, "SHOW server_encoding")).toEqual([{ server_encoding: "UTF8" }]);
+    await controller.stop();
+  });
+
+  it.skipIf(process.platform === "win32")("needs no system language, and finds and sorts words of any", {
+    timeout: 120_000,
+  }, async () => {
+    const databaseDir = path.join(await temporary("pg-"), "data");
+    const { url } = await cluster({ databaseDir });
+    await ensureApplicationDatabase({ adminUrl: url, databaseUrl: url });
+    const settings = await readFile(path.join(databaseDir, "postgresql.conf"), "utf8");
+    const languages = [...settings.matchAll(/^lc_\w+ = '?([^'\s]+)/gm)].map((line) => line[1]);
+    expect(languages).toEqual(["C", "C", "C", "C"]);
+    expect(
+      await query(url, "SELECT 'Über' ILIKE '%über%' AS german, 'Чай' ILIKE 'чай' AS russian"),
+    ).toEqual([{ german: true, russian: true }]);
+    expect(
+      await query(
+        url,
+        "SELECT string_agg(w, ' ' ORDER BY w) AS words FROM unnest(ARRAY['b','Z','ä','C','A']) w",
+      ),
+    ).toEqual([{ words: "A ä b C Z" }]);
+  });
+
+  it("names the system language an older database needs and this computer does not have", {
+    timeout: 120_000,
+  }, async () => {
+    const userData = await temporary("local-mode-");
+    const controller = new LocalModeController(
+      dependencies(userData, {
+        allocatePort: freePort,
+        portAvailable: loopbackPortAvailable,
+        postgresFactory: (options) => {
+          const postgres = new real.EmbeddedPostgres(options);
+          clusters.push(postgres);
+          return postgres;
+        },
+      }),
+    );
+    expect(await controller.start()).toMatchObject({ phase: "ready" });
+    await controller.stop();
+    const settings = path.join(userData, "postgres", "postgresql.conf");
+    await appendFile(settings, "\nlc_time = 'xx_XX.UTF-8'\n");
+    expect(await controller.start()).toMatchObject({
+      phase: "failed",
+      message:
+        "The database needs the system language xx_XX.UTF-8. Add it to this computer, then Retry.",
+    });
     await controller.stop();
   });
 
@@ -598,7 +656,7 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
       password,
       persistent: true,
       authMethod: "scram-sha-256",
-      initdbFlags: ["--encoding=UTF8"],
+      initdbFlags: embeddedInitdbFlags(process.platform),
       postgresFlags: ["-c", "listen_addresses=127.0.0.1"],
       onLog: () => undefined,
       onError: () => undefined,
