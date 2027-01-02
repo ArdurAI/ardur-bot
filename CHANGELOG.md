@@ -542,6 +542,7 @@ request numbers are in brackets.
   later message, and you recognize it in Files (#785).
 - On the phone, a tap on a message about a bot's answer or question opens that chat, also when it
   is in another space. Before, the app opened on the page it was on (#797).
+- When a bot's model is not available, the phone offers "Change model" too, as the web does (#813).
 - In the phone app, models, voice, group settings, a routine and AI data sharing offer "Retry" when
   they cannot be loaded (#709).
 - In a voice call the bot gets everything that was said. Before, "Yes, but not the second one" arrived

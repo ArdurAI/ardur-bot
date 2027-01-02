@@ -1612,6 +1612,7 @@ function Thread() {
   const failureMessage = snap?.run?.error;
   const failureKind = snap?.run?.runtimeProblem ? undefined : snap?.run?.providerErrorKind;
   const keyRefused = failureKind === "auth";
+  const modelBotId = failureKind === "model-unavailable" ? (snap?.run?.botId ?? botId) : null;
   const computerFailed =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
     failureMessage === COMPUTER_UNREACHABLE_MESSAGE ||
@@ -2031,6 +2032,20 @@ function Thread() {
               }
             >
               {t("Open bot settings")}
+            </Text>
+          ) : null}
+          {modelBotId ? (
+            <Text
+              accessibilityRole="button"
+              style={{ color: tokens.destructive, marginTop: 8 }}
+              onPress={() =>
+                router.push({
+                  pathname: "/bot-settings",
+                  params: { botId: modelBotId, focus: "model" },
+                })
+              }
+            >
+              {t("Change model")}
             </Text>
           ) : null}
           {keyRefused ? (

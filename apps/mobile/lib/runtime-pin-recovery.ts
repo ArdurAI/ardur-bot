@@ -69,7 +69,7 @@ export function runtimePinRecovery(problem: RuntimeProblem, botId: string) {
         : { pathname: "/bot-settings" as const, params: { botId } },
     changePin: groupId
       ? { pathname: "/group-settings" as const, params: { groupId } }
-      : { pathname: "/bot-settings" as const, params: { botId } },
+      : { pathname: "/bot-settings" as const, params: { botId, focus: "model" } },
   };
 }
 

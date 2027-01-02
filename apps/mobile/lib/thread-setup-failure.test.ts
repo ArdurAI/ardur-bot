@@ -133,7 +133,7 @@ it.each([
 it.each([
   ["auth", "Ardur's model provider rejected the connection key", ["Open Settings", "Retry"]],
   ["other", "Incorrect API key provided", ["Retry"]],
-  ["model-unavailable", "Incorrect API key provided", []],
+  ["model-unavailable", "Incorrect API key provided", ["Change model"]],
 ] as const)("says what to do after a failed answer of kind %s", async (kind, sentence, actions) => {
   error = '401: {"message":"Incorrect API key provided","code":"invalid_api_key"}';
   providerErrorKind = kind;
@@ -146,9 +146,16 @@ it.each([
     expect(element.textContent).not.toContain("invalid_api_key");
     const offered = Array.from(element.querySelectorAll("button"));
     const named = (label: string) => offered.find((button) => button.textContent === label);
-    expect(["Open Settings", "Retry"].filter(named)).toEqual(actions);
+    expect(["Open Settings", "Change model", "Retry"].filter(named)).toEqual(actions);
     await act(async () => named("Open Settings")?.click());
-    expect(router.push.mock.calls).toEqual(kind === "auth" ? [["/models"]] : []);
+    await act(async () => named("Change model")?.click());
+    expect(router.push.mock.calls).toEqual(
+      kind === "auth"
+        ? [["/models"]]
+        : kind === "model-unavailable"
+          ? [[{ pathname: "/bot-settings", params: { botId: "failed", focus: "model" } }]]
+          : [],
+    );
   } finally {
     await act(async () => root.unmount());
     providerErrorKind = undefined;
