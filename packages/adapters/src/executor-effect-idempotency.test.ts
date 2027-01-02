@@ -1929,12 +1929,21 @@ it.each([
   ["credentials-missing", "Could not connect to this bot's"],
   ["Cannot connect to the Docker daemon. Is it running?", "Computer failed to boot"],
   ["private boot diagnostic", "Computer failed to boot"],
+  [
+    new AggregateError(
+      [new Error("not-reachable"), new Error("private diagnostic")],
+      "Computer provisioning failed and its sandbox could not be rolled back",
+    ),
+    "Could not reach this bot's",
+  ],
 ])("says what is wrong with the bot's other computer: %s", async (cause, told) => {
   const f = fixture();
   Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
   f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
   f.prisma.attempt.count.mockResolvedValue(2);
-  vi.mocked(provisionComputer).mockRejectedValueOnce(new Error(cause));
+  vi.mocked(provisionComputer).mockRejectedValueOnce(
+    typeof cause === "string" ? new Error(cause) : cause,
+  );
 
   await f.executor.continueRun(f.runRecord.id, "worker-1");
 

@@ -1,10 +1,10 @@
 import {
   computerConnectionMessage,
+  isComputerConnectionError,
   isSandboxGoneError,
   toComputerRef,
   worksInSavedHome,
 } from "@ardurbot/adapters";
-import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import { getLogger } from "@ardurbot/logging";
 import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "./router.js";
@@ -60,10 +60,7 @@ export function lostConnection(
   computer: { connectionId?: string | null },
   error: unknown,
 ): ORPCError<"BAD_REQUEST", undefined> | null {
-  const named =
-    computer.connectionId &&
-    error instanceof Error &&
-    FleetReachabilityReasonSchema.safeParse(error.message).success;
+  const named = computer.connectionId && isComputerConnectionError(error);
   const message = named ? computerConnectionMessage(error) : null;
   return message ? new ORPCError("BAD_REQUEST", { message, cause: error }) : null;
 }

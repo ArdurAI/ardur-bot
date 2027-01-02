@@ -6,9 +6,20 @@ import {
 import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 
+/** A failed start whose cleanup failed too gives both errors. The first one is the cause. */
+function causeOf(error: unknown): unknown {
+  return error instanceof AggregateError ? error.errors[0] : error;
+}
+
+/** The connection to a computer elsewhere gives only the short name of what went wrong. */
+export function isComputerConnectionError(error: unknown): boolean {
+  const cause = causeOf(error);
+  return cause instanceof Error && FleetReachabilityReasonSchema.safeParse(cause.message).success;
+}
+
 /** What to say when the connection to a computer elsewhere failed; null for any other error. */
 export function computerConnectionMessage(error: unknown): string | null {
-  switch (engineFailureReason(error)) {
+  switch (engineFailureReason(causeOf(error))) {
     case "not-reachable":
     case "timed-out":
       return COMPUTER_UNREACHABLE_MESSAGE;
@@ -28,9 +39,7 @@ export function computerFailureMessage(error: unknown): string {
   return (error ? computerConnectionMessage(error) : null) ?? COMPUTER_BOOT_FAILED_MESSAGE;
 }
 
-/** The connection to a computer elsewhere gives only the short name of what went wrong. */
+/** What the chat says when a computer elsewhere is lost in a turn; null for any other error. */
 export function lostComputerMessage(error: unknown): string | null {
-  return error instanceof Error && FleetReachabilityReasonSchema.safeParse(error.message).success
-    ? computerFailureMessage(error)
-    : null;
+  return isComputerConnectionError(error) ? computerFailureMessage(error) : null;
 }
