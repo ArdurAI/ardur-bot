@@ -1405,6 +1405,53 @@ describeIntegration("run executor lifecycle", () => {
       expect(await answerForOthers(handles.prisma, run.id)).toBeUndefined();
     });
 
+    const lookUp = (query: string): Array<[string, Record<string, unknown>]> => [
+      ["recall_memory", { query }],
+    ];
+    it.each([
+      { name: "a question that brings one", asked: "Which cup is for tea?", knows: true },
+      { name: "a question without one", asked: "Where is the ladder?", knows: false },
+      { name: "a search that finds one", asked: "Lay it", tools: lookUp("tea cup"), knows: true },
+      { name: "a search without one", asked: "Fix it", tools: lookUp("ladder"), knows: false },
+    ])("counts a note as read after $name", async ({ asked, tools = [], knows }) => {
+      const { run, bot, cookie } = await seedRun(`note-${asked.split(" ")[0]}`, asked);
+      const text = "Tea goes into the blue cup.";
+      await rpc(cookie, "memory/remember", { botId: bot.id, text, nonce: crypto.randomUUID() });
+      await turn(run.id, tools);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: knows,
+      });
+      // The learning review looks there for the notes that the bot used.
+      const used = await handles.prisma.runKnowledgeExposure.count({ where: { runId: run.id } });
+      expect(used).toBe(knows ? 1 : 0);
+    });
+
+    it("counts every search in the notes for another person's bot", async () => {
+      const { run, thread } = await seedRun("note-for-mia", "Is there a note about a ladder?");
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [
+          {
+            kind: "bot_message_received",
+            fromBotId: "mia",
+            fromBotName: "Mia",
+            fromAnotherPerson: true,
+            text: "Is there a note about a ladder?",
+          },
+        ],
+      });
+      await handles.prisma.run.update({
+        where: { id: run.id },
+        data: { trigger: "bot_message", sourceMessageId: source.id },
+      });
+      await turn(run.id, lookUp("ladder"));
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({ readPrivate: true });
+    });
+
     it.each([
       {
         name: "an answer",

@@ -3136,6 +3136,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         });
         const audience = await answerAudience(deps.prisma, run, thread, sourceBlocks ?? []);
         const forOthers = audience !== undefined || approvalRequester !== undefined;
+        /** The owner's own chats, groups and routines, where the notes of the bot belong. */
+        const withNotes =
+          !peerReadOnly &&
+          !comparisonRun &&
+          !messagingChannelRun &&
+          !agentRun &&
+          !thread.externalConversationId;
         const markReadPrivate = async () => {
           await deps.prisma.run.updateMany({
             where: { id: runId, readPrivate: false },
@@ -3361,7 +3368,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             trigger: run.trigger,
             semanticMemoryEnabled,
-            recallLocalNotes: agentRun,
+            recallLocalNotes: agentRun || (withNotes && !forOthers),
             cloudAgentEnabled: cloudAgentsEnabled(cloudAgent, run.spaceId),
             messagingChannelRun,
             goalCoordinator: Boolean(goalRoom),
@@ -4719,8 +4726,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
           // Saved before the bot sees the result, so no pause or crash can lose it.
+          // The owner's own search in the notes counts only when it finds something, see below.
           const readsPrivate = toolReadsPrivate(name, viaConnector, forOthers, args);
-          if (readsPrivate && (forOthers || !isCatalogLookupRoute(connectorCall.route)))
+          if (
+            readsPrivate &&
+            (viaConnector || forOthers || name !== "recall_memory") &&
+            (forOthers || !isCatalogLookupRoute(connectorCall.route))
+          )
             await markReadPrivate();
           // One approval allows one execution, claimed atomically just before dispatch.
           let peerBoundClaimed = false;
@@ -5589,6 +5601,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "recall_memory") {
             await recordRecallCall?.();
+            const recordRead = async (notes: Parameters<typeof recalledKnowledgeExposures>[0]) => {
+              const owner = { ...context, attempt: fence };
+              for (const exposure of recalledKnowledgeExposures(notes, "read"))
+                await recordKnowledgeExposure(deps.prisma, owner, exposure);
+            };
             if (!semanticMemory || !memoryScope) {
               const notes = await recallLocalDocuments(
                 deps.memory,
@@ -5596,10 +5613,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 String(args.query ?? ""),
                 context,
               );
-              return {
-                ok: true,
-                value: fitContextRecall(notes, contextBudgets.recall, runSecrets).text,
-              };
+              const found = fitContextRecall(notes, contextBudgets.recall, runSecrets);
+              if (found.text) await markReadPrivate();
+              await recordRead(found.results);
+              return { ok: true, value: found.text || "No note has any of these words." };
             }
             const result = await recallRunMemory(
               deps.memoryDocuments,
@@ -5615,13 +5632,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               },
               context,
             );
-            if (result.ok)
-              for (const exposure of recalledKnowledgeExposures(result.value, "read"))
-                await recordKnowledgeExposure(
-                  deps.prisma,
-                  { ...context, attempt: fence },
-                  exposure,
-                );
+            if (result.ok && result.value.length) await markReadPrivate();
+            if (result.ok) await recordRead(result.value);
             return result;
           }
           if (name === "save_memory") {
@@ -7373,11 +7385,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             budgets: contextBudgets,
             routingRule: RoutingRuleSchema.safeParse(run.routingRule).data ?? null,
             queueWaitMs: current.queueWaitMs ?? Math.max(0, Date.now() - run.createdAt.getTime()),
-            ...(!peerReadOnly &&
-            !comparisonRun &&
-            !messagingChannelRun &&
-            !agentRun &&
-            !thread.externalConversationId
+            ...(withNotes
               ? {
                   recall: async () => {
                     const response =
@@ -7409,6 +7417,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       contextBudgets.recall,
                       runSecrets,
                     );
+                    // Found for this message, so it counts like a note the bot looks up itself.
+                    if (fitted.text) await markReadPrivate();
                     pendingExposures.push(
                       ...recalledKnowledgeExposures(fitted.results, "injected", true),
                     );
