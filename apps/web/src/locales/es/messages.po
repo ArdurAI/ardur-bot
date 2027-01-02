@@ -1385,10 +1385,11 @@ msgstr ""
 msgid "Back to chat"
 msgstr "Volver al chat"
 
+#: src/components/CrashBoundary.tsx
 #: src/pages/NotFound.tsx
 #: src/pages/SharedCommand.tsx
 msgid "Back to home"
-msgstr ""
+msgstr "Volver al inicio"
 
 #: src/pages/memory/MemorySettings.tsx
 msgid "Back to memory"
@@ -7873,9 +7874,10 @@ msgid "Release interrupted computer?"
 msgstr "¿Liberar el ordenador tras la interrupción?"
 
 #: src/App.tsx
+#: src/components/CrashBoundary.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
-msgstr ""
+msgstr "Volver a cargar"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remote base directory"
@@ -9228,6 +9230,10 @@ msgstr "Algunas entradas tienen nombres no compatibles y están ocultas ({hidden
 msgid "Some items exceeded the scan limits."
 msgstr ""
 
+#: src/components/CrashBoundary.tsx
+msgid "Something went wrong"
+msgstr "Algo salió mal"
+
 #: src/pages/customize/CustomizeControls.tsx
 msgid "Sort by name"
 msgstr ""
@@ -10120,6 +10126,10 @@ msgstr ""
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
 msgstr ""
+
+#: src/components/CrashBoundary.tsx
+msgid "This page stopped working. Your bots keep running. Text that you did not send or save may be lost."
+msgstr "Esta página dejó de funcionar. Tus bots siguen en marcha. Es posible que se pierda el texto que no enviaste o guardaste."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

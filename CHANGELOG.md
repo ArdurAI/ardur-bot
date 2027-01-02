@@ -687,6 +687,8 @@ request numbers are in brackets.
 - The composer says when a file type is not supported (#377).
 - Narrow screens: a side panel leaves room for the chat, and the Theme label and the IDE header
   fit (#397, #398, #399).
+- When a part of the app fails, the window no longer stays empty: a message with "Reload" and "Back to
+  home" appears. In the phone app the failed screen shows one with "Try again" (#804).
 - The workspace panel says when a bot has no routines, and New group on the phone says when the
   bot list could not be loaded (#395, #400).
 - Command line: `ardur --version`, `--help` after any command, and both ids in `runs show` and

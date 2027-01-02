@@ -32,6 +32,9 @@ export function chatNotificationRoute(data: Record<string, unknown>) {
   return { pathname: "/thread" as const, params: { botId, spaceId } };
 }
 
+/** The phone keeps the last tap, so a layout that starts again must not open it once more. */
+let lastOpened = "";
+
 /** Opens what a tapped notification is about: the board item, or the chat. */
 export function useNotificationTaps(ready: boolean) {
   const router = useRouter();
@@ -43,7 +46,8 @@ export function useNotificationTaps(ready: boolean) {
     let selection = Promise.resolve();
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response || !active || lastId === response.notification.request.identifier) return;
-      lastId = response.notification.request.identifier;
+      const id = response.notification.request.identifier;
+      lastId = id;
       const data = response.notification.request.content.data ?? {};
       const target = boardNotificationTarget(data);
       const chat = target ? null : chatNotificationRoute(data);
@@ -54,20 +58,24 @@ export function useNotificationTaps(ready: boolean) {
         .then(async () => {
           if (!active || current !== revision) return;
           // Unlike push, this does not put a chat that is already open on top of itself.
-          if (chat) router.navigate(chat);
+          if (chat) {
+            router.navigate(chat);
+            lastOpened = id;
+          }
           if (!target) return;
           if ((await selectSpace(target.spaceId)) && active && current === revision) {
             router.push({
               pathname: "/overview",
               params: { view: "board", workspace: target.workspace, item: target.item },
             });
+            lastOpened = id;
           }
         })
         .catch(() => undefined);
     };
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (!lastId) open(response);
+        if (!lastId && response?.notification.request.identifier !== lastOpened) open(response);
       })
       .catch(() => undefined);
     const subscription = Notifications.addNotificationResponseReceivedListener(open);

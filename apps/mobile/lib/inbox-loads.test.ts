@@ -5,6 +5,7 @@ import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Home from "../app/index";
+import { ErrorPage } from "../components/error-page";
 import { useNotificationTaps } from "./board-notifications";
 
 const api = vi.hoisted(() => ({
@@ -251,6 +252,35 @@ it("opens the chat that a tapped message is about, also over a slow board", asyn
   // A server from before this change does not name the space.
   await act(async () => notify(tap("old", { kind: "completion", botId: "tea" })));
   expect(api.router.navigate).toHaveBeenCalledTimes(2);
+});
+
+it("does not open a tapped message again when the layout starts again", async () => {
+  api.last.mockResolvedValue(tap("once", { botId: "tea", spaceId: "kitchen" }));
+  await act(async () => root.render(h(Listener)));
+  expect(api.router.navigate).toHaveBeenCalledOnce();
+  await act(async () => root.render(null));
+  await act(async () => root.render(h(Listener)));
+  expect(api.last).toHaveBeenCalledTimes(2);
+  expect(api.router.navigate).toHaveBeenCalledOnce();
+});
+
+it("opens a tapped message after all when the layout stopped before its page was open", async () => {
+  api.last.mockResolvedValue(response("late"));
+  api.select.mockReturnValueOnce(new Promise(() => undefined));
+  await act(async () => root.render(h(Listener)));
+  await act(async () => root.render(null));
+  expect(api.router.push).not.toHaveBeenCalled();
+  await act(async () => root.render(h(Listener)));
+  expect(api.router.push).toHaveBeenCalledOnce();
+});
+
+it("offers to draw a failed screen again", async () => {
+  const retry = vi.fn(async () => undefined);
+  await act(async () => root.render(h(ErrorPage, { error: new Error("private detail"), retry })));
+  expect(node.textContent).toContain("Something went wrong");
+  expect(node.textContent).not.toContain("private detail");
+  await act(async () => node.querySelector("button")!.click());
+  expect(retry).toHaveBeenCalledOnce();
 });
 
 it.each(["startup lookup", "space selection"])(

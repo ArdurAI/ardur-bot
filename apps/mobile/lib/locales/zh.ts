@@ -416,6 +416,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not load integrations.": "无法加载集成。",
   "Other integrations": "其他集成",
   "Reconnect with an API key": "使用 API 密钥重新连接",
+  "Something went wrong": "出了点问题",
+  "This page stopped working. Your bots keep running. Text that you did not send or save may be lost.":
+    "此页面已停止工作。您的机器人仍在运行。未发送或未保存的文字可能会丢失。",
   "Try again": "重试",
   "Certificate fingerprint": "指纹（证书）",
   "Confirm this phone fingerprint in Devices at home.": "在主机的“设备”中确认此手机指纹。",

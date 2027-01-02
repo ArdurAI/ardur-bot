@@ -1385,6 +1385,7 @@ msgstr "Back to capabilities"
 msgid "Back to chat"
 msgstr "Back to chat"
 
+#: src/components/CrashBoundary.tsx
 #: src/pages/NotFound.tsx
 #: src/pages/SharedCommand.tsx
 msgid "Back to home"
@@ -7873,6 +7874,7 @@ msgid "Release interrupted computer?"
 msgstr "Release interrupted computer?"
 
 #: src/App.tsx
+#: src/components/CrashBoundary.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
 msgstr "Reload"
@@ -9228,6 +9230,10 @@ msgstr "Some entries have unsupported names and are hidden ({hiddenCount})."
 msgid "Some items exceeded the scan limits."
 msgstr "Some items exceeded the scan limits."
 
+#: src/components/CrashBoundary.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
 #: src/pages/customize/CustomizeControls.tsx
 msgid "Sort by name"
 msgstr "Sort by name"
@@ -10120,6 +10126,10 @@ msgstr "This model is not available on your account. Choose another model."
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
 msgstr "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
+
+#: src/components/CrashBoundary.tsx
+msgid "This page stopped working. Your bots keep running. Text that you did not send or save may be lost."
+msgstr "This page stopped working. Your bots keep running. Text that you did not send or save may be lost."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

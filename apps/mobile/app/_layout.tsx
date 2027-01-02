@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AvatarStyleProvider } from "../components/avatar-style";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
+import { ErrorPage } from "../components/error-page";
 import { currentApiBase, loadApiBase, loadSessionToken, selectedSpaceId } from "../lib/api";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance";
 import { useNotificationTaps } from "../lib/board-notifications";
@@ -19,6 +20,11 @@ import { native, openDocumentationUrl, useResolvedAppearance } from "../lib/nati
 import { useSessionEndAlert } from "../lib/session-end-alert";
 
 configureForegroundNotifications();
+
+/** The page around a failing screen. Navigation and the other screens stay. Expo may rename this. */
+export const unstable_settings = { screenErrorBoundary: ErrorPage };
+/** The last net, for a failure in this layout itself. */
+export { ErrorPage as ErrorBoundary };
 
 export default function Layout() {
   const { t } = useI18n();
