@@ -5589,6 +5589,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "recall_memory") {
             await recordRecallCall?.();
+            const recordRead = async (notes: Parameters<typeof recalledKnowledgeExposures>[0]) => {
+              const owner = { ...context, attempt: fence };
+              for (const exposure of recalledKnowledgeExposures(notes, "read"))
+                await recordKnowledgeExposure(deps.prisma, owner, exposure);
+            };
             if (!semanticMemory || !memoryScope) {
               const notes = await recallLocalDocuments(
                 deps.memory,
@@ -5596,10 +5601,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 String(args.query ?? ""),
                 context,
               );
-              return {
-                ok: true,
-                value: fitContextRecall(notes, contextBudgets.recall, runSecrets).text,
-              };
+              const found = fitContextRecall(notes, contextBudgets.recall, runSecrets);
+              await recordRead(found.results);
+              return { ok: true, value: found.text || "No note has any of these words." };
             }
             const result = await recallRunMemory(
               deps.memoryDocuments,
@@ -5615,13 +5619,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               },
               context,
             );
-            if (result.ok)
-              for (const exposure of recalledKnowledgeExposures(result.value, "read"))
-                await recordKnowledgeExposure(
-                  deps.prisma,
-                  { ...context, attempt: fence },
-                  exposure,
-                );
+            if (result.ok) await recordRead(result.value);
             return result;
           }
           if (name === "save_memory") {
@@ -7409,6 +7407,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       contextBudgets.recall,
                       runSecrets,
                     );
+                    // Found for this message, so it counts like a note the bot looks up itself.
+                    if (fitted.text) await markReadPrivate();
                     pendingExposures.push(
                       ...recalledKnowledgeExposures(fitted.results, "injected", true),
                     );

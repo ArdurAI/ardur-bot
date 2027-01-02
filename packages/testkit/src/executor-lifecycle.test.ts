@@ -1405,6 +1405,60 @@ describeIntegration("run executor lifecycle", () => {
       expect(await answerForOthers(handles.prisma, run.id)).toBeUndefined();
     });
 
+    const saveNote = (cookie: string, botId: string) =>
+      rpc(cookie, "memory/remember", {
+        botId,
+        text: "Tea goes into the blue cup.",
+        nonce: crypto.randomUUID(),
+      });
+    /** The learning review looks there for the notes that the bot used. */
+    const notesUsed = (runId: string) =>
+      handles.prisma.runKnowledgeExposure.count({ where: { runId } });
+
+    it.each([
+      { asked: "Which cup is for tea?", found: 1 },
+      { asked: "Where is the ladder?", found: 0 },
+    ])("counts $found notes as read for: $asked", async ({ asked, found }) => {
+      const { run, bot, cookie } = await seedRun(`note-${asked.split(" ")[0]}`, asked);
+      await saveNote(cookie, bot.id);
+      await turn(run.id, []);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: found > 0,
+      });
+      expect(await notesUsed(run.id)).toBe(found);
+    });
+
+    it.each([
+      { query: "cup", found: 1 },
+      { query: "ladder", found: 0 },
+    ])("counts a search for another person's bot: $query", async ({ query, found }) => {
+      const { run, bot, cookie, thread } = await seedRun(`mia-${query}`, "A question from Mia");
+      await saveNote(cookie, bot.id);
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [
+          {
+            kind: "bot_message_received",
+            fromBotId: "mia",
+            fromBotName: "Mia",
+            fromAnotherPerson: true,
+            text: "Is there a note about it?",
+          },
+        ],
+      });
+      await handles.prisma.run.update({
+        where: { id: run.id },
+        data: { trigger: "bot_message", sourceMessageId: source.id },
+      });
+      await turn(run.id, [["recall_memory", { query }]]);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({ readPrivate: true });
+      expect(await notesUsed(run.id)).toBe(found);
+    });
+
     it.each([
       {
         name: "an answer",
