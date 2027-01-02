@@ -10,6 +10,7 @@ import type {
 } from "@ardurbot/contracts";
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_STATES,
   COMPUTER_UNREACHABLE_MESSAGE,
   canReactToThreadMessage,
@@ -1613,7 +1614,8 @@ function Thread() {
   const keyRefused = failureKind === "auth";
   const computerFailed =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
-    failureMessage === COMPUTER_UNREACHABLE_MESSAGE;
+    failureMessage === COMPUTER_UNREACHABLE_MESSAGE ||
+    failureMessage === COMPUTER_NOT_CONNECTED_MESSAGE;
   const bootBotId = computerFailed ? (snap?.run?.botId ?? botId) : null;
   const retryableError =
     computerFailed ||

@@ -924,6 +924,7 @@ describe("lingui catalogs", () => {
       "Computer is asleep. Open it to wake.",
       "Computer failed to boot",
       "Could not reach this bot's computer. Check that it is on and connected, then retry.",
+      "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.",
       "Computer",
     ];
     for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {

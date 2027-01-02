@@ -6,6 +6,7 @@ import type {
 } from "@ardurbot/contracts";
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_STATES,
   COMPUTER_UNREACHABLE_MESSAGE,
   FailureCategoryIdSchema,
@@ -61,13 +62,19 @@ export function ProviderErrorMessage({
   onOpenSpaceModels?: () => void;
 }) {
   const { t, i18n } = useLingui();
-  if (text === COMPUTER_BOOT_FAILED_MESSAGE || text === COMPUTER_UNREACHABLE_MESSAGE) {
+  if (
+    text === COMPUTER_BOOT_FAILED_MESSAGE ||
+    text === COMPUTER_UNREACHABLE_MESSAGE ||
+    text === COMPUTER_NOT_CONNECTED_MESSAGE
+  ) {
     return (
       <>
         <span className="min-w-0 flex-1">
           {text === COMPUTER_UNREACHABLE_MESSAGE
             ? t`Could not reach this bot's computer. Check that it is on and connected, then retry.`
-            : t`Computer failed to boot`}
+            : text === COMPUTER_NOT_CONNECTED_MESSAGE
+              ? t`Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.`
+              : t`Computer failed to boot`}
         </span>
         {onOpenBotComputer ? (
           <Button variant="link" size="xs" onClick={onOpenBotComputer}>

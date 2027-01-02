@@ -48,6 +48,14 @@ async function addMachine(page: Page, { data, machine, picture }: Walk) {
   return settings;
 }
 
+/** Sends a command that cannot run, and waits for the message that says why. */
+async function expectProblem(page: Page, command: string, message: string) {
+  await composer(page).fill(`run: ${command}`);
+  await composer(page).press("Enter");
+  const problem = page.getByTestId("composer-error");
+  await expect(problem).toContainText(message, { timeout: 120_000 });
+}
+
 /** A bot moves to the second machine with its files and works there. */
 export async function useSecondComputer(page: Page, walk: Walk) {
   const { machine, picture } = walk;
@@ -72,13 +80,17 @@ export async function useSecondComputer(page: Page, walk: Walk) {
 
   // The machine is switched off for a while.
   machine.stop();
-  await composer(page).fill("run: printf 'lost-%s' 5");
-  await composer(page).press("Enter");
-  const problem = page.getByTestId("composer-error");
-  await expect(problem).toContainText("Could not reach this bot's computer", { timeout: 120_000 });
+  await expectProblem(page, "printf 'lost-%s' 5", "Could not reach this bot's computer");
   await page.screenshot({ path: picture("off") });
   machine.start();
   await runCommand(page, "printf 'again-%s' 4", "again-4");
   await expect(file).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: picture("again") });
+
+  // It is on, but it no longer takes the key.
+  await machine.refuse();
+  await expectProblem(page, "printf 'shut-%s' 6", "Could not connect to this bot's computer");
+  await page.screenshot({ path: picture("refused") });
+  await machine.allow();
+  await runCommand(page, "printf 'open-%s' 7", "open-7");
 }

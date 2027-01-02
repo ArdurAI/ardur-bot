@@ -1703,6 +1703,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "The bot stopped responding. Retry the run.": "Бот перестал отвечать. Повторите запуск.",
   "The connection to the model was lost before the answer was complete. Retry the run.":
     "Соединение с моделью прервалось до завершения ответа. Повторите запуск.",
+  "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.":
+    "Не удалось подключиться к компьютеру этого бота. Чтобы узнать причину, владелец этого сервера может проверить его в разделе «Настройки → Компьютеры».",
   "Could not reach this bot's computer. Check that it is on and connected, then retry.":
     "Не удалось связаться с компьютером этого бота. Проверьте, что он включён и подключён, и повторите попытку.",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":

@@ -43,6 +43,7 @@ import {
   ChiefPlanStepOutcomeInputSchema,
   ChiefPlanUpdateInputSchema,
   COMPUTER_BOOT_FAILED_MESSAGE,
+  COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_STATES,
   COMPUTER_UNREACHABLE_MESSAGE,
   ContextBudgetsSchema,
@@ -1203,6 +1204,23 @@ function isStopEcho(error: ProviderError): boolean {
   return /^(?:(?:this|the) )?(?:operation|request) (?:was )?aborted\.?$/i.test(
     error.message.trim(),
   );
+}
+
+/** What the chat says when a computer did not start. The error is from a computer elsewhere. */
+function computerFailureMessage(error: unknown) {
+  switch (error ? engineFailureReason(error) : null) {
+    case "not-reachable":
+    case "timed-out":
+      return COMPUTER_UNREACHABLE_MESSAGE;
+    case "sign-in-refused":
+    case "host-key-unknown":
+    case "host-key-changed":
+    case "credentials-missing":
+      return COMPUTER_NOT_CONNECTED_MESSAGE;
+    // An engine that is not running can be on this computer, so it keeps the general message.
+    default:
+      return COMPUTER_BOOT_FAILED_MESSAGE;
+  }
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {
@@ -8657,10 +8675,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             provisioningComputer &&
             setupError instanceof Error &&
             /^connect ENOENT \/(?:.*\/)?(?:docker|podman)\.sock$/.test(setupError.message);
-          // An engine that is not running can be on this computer, so it keeps the general message.
-          const unreachable =
-            computerElsewhere &&
-            ["not-reachable", "timed-out"].includes(engineFailureReason(setupError) ?? "");
           // Count errors on the run, since reconciliation can replace a failed queue job.
           // Busy computers, database capacity waits and restarts leave a null attempt error.
           if (
@@ -8673,9 +8687,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const message = parseAskWakeNonce(run.clientNonce)
               ? "Could not sum up the answers. Ask again."
               : provisioningComputer
-                ? unreachable
-                  ? COMPUTER_UNREACHABLE_MESSAGE
-                  : COMPUTER_BOOT_FAILED_MESSAGE
+                ? computerFailureMessage(computerElsewhere ? setupError : null)
                 : COMPUTER_STATES.error;
             const finalized = await finalizeTurn({
               onCommitted: () =>

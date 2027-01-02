@@ -16,6 +16,9 @@ export type RunFailurePayload = z.infer<typeof RunFailurePayloadSchema>;
 export const COMPUTER_BOOT_FAILED_MESSAGE = "Computer failed to boot";
 export const COMPUTER_UNREACHABLE_MESSAGE =
   "Could not reach this bot's computer. Check that it is on and connected, then retry.";
+/** It answers, but the sign-in or its key is the problem. Computers names the cause. */
+export const COMPUTER_NOT_CONNECTED_MESSAGE =
+  "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.";
 export const RUN_STALLED_MESSAGE = "The bot stopped responding. Retry the run.";
 export const MODEL_UNREACHABLE_MESSAGE =
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.";

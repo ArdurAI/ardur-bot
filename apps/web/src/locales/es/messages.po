@@ -2922,6 +2922,10 @@ msgstr "No se pudo conectar este proveedor de voz"
 msgid "Could not connect to the computer screen"
 msgstr "No se pudo conectar a la pantalla de la computadora"
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
+msgstr "No se pudo conectar con la computadora de este bot. Para ver el motivo, el propietario de este servidor puede probarla en Configuración → Computadoras."
+
 #: src/pages/Auth.tsx
 #: src/pages/Shell.tsx
 msgid "Could not continue"

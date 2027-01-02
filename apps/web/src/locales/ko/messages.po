@@ -2922,6 +2922,10 @@ msgstr "음성 서비스에 연결하지 못했습니다."
 msgid "Could not connect to the computer screen"
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
+msgstr "이 봇의 컴퓨터에 접속하지 못했습니다. 이 서버의 소유자가 설정 → 컴퓨터에서 테스트하면 이유를 볼 수 있습니다."
+
 #: src/pages/Auth.tsx
 #: src/pages/Shell.tsx
 msgid "Could not continue"

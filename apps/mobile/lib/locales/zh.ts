@@ -1623,6 +1623,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "The bot stopped responding. Retry the run.": "机器人停止响应。请重试此次运行。",
   "The connection to the model was lost before the answer was complete. Retry the run.":
     "与模型的连接在回答完成前中断。请重试此次运行。",
+  "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.":
+    "无法连接到此机器人的电脑。如需查看原因，此服务器的所有者可在“设置 → 电脑”中进行测试。",
   "Could not reach this bot's computer. Check that it is on and connected, then retry.":
     "无法连接到此机器人的电脑。请确认它已开机并已联网，然后重试。",
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.":
