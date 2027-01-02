@@ -478,6 +478,9 @@ request numbers are in brackets.
 - A failed **Reconnect** on a connection's own page now shows a message (#684).
 - Comparing bots, the file panel, the IDE and Devices forget a loading error once the page can be read
   again. Devices, Capabilities and comparing bots no longer call a finished change failed (#686).
+- A file that is open beside the chat no longer takes what you type somewhere else when the bot has
+  finished. Before, the words of your next message could land in the file. When you type in the file
+  itself, the cursor stays where it was, and "Undo" still works (#800).
 - With an unsaved file or an open terminal beside the chat, the app asks before it opens another space.
   Before, it changed the space first, and after "Cancel" the file could not be saved (#799).
 - More pages on the web and on the phone no longer call a saved change failed when only loading the page
