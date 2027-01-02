@@ -296,6 +296,48 @@ test("a bot uses a tool server that wants a sign-in", async () => {
   }
 });
 
+test("the person stays signed in when the app is killed and started again", async () => {
+  test.skip(process.platform === "win32", "Reads the processes with ps.");
+  test.setTimeout(300_000);
+  /** The server and worker with this process as their parent. */
+  const services = (parent: number) =>
+    execFileSync("ps", ["-A", "-o", "pid=,ppid=,args="], { encoding: "utf8" })
+      .split("\n")
+      .filter((line) => /apps\/(api|worker)\/src/.test(line))
+      .map((line) => line.trim().split(/\s+/).map(Number))
+      .filter(([, ppid]) => ppid === parent)
+      .map(([pid]) => pid!);
+  const runs = (pid: number) => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  const first = await launch();
+  const page = await setUp(first);
+  await runCommand(page, "echo cold-$((40+2))", "cold-42");
+  const chat = new URL(page.url());
+  // Chromium writes a new sign-in to the disk up to half a minute later.
+  await first.evaluate(({ BrowserWindow }) =>
+    Promise.all(
+      BrowserWindow.getAllWindows().map((one) => one.webContents.session.cookies.flushStore()),
+    ),
+  );
+  const killed = first.process().pid!;
+  const left = services(killed);
+  expect(left).toHaveLength(2);
+  process.kill(killed, "SIGKILL");
+
+  const again = await readyWindow(await launch());
+  expect(new URL(again.url()).origin).toBe(chat.origin);
+  await again.goto(chat.href);
+  await expect(again.getByText("cold-42").first()).toBeVisible();
+  await expect.poll(() => left.filter(runs), { timeout: 30_000 }).toEqual([]);
+  await runCommand(again, "echo warm-$((50+5))", "warm-55");
+  await again.screenshot({ path: path.join(SCREENS, "36-local-app-after-a-kill.png") });
+});
+
 test("the backup of the guide brings everything to another data folder", async () => {
   test.setTimeout(480_000);
   const first = await launch();
@@ -332,7 +374,7 @@ test("a routine whose time passes while the app is closed runs once at the next 
   const page = await setUp(first);
   const chat = new URL(page.url()).pathname;
   // The next full minute that leaves enough time to save and to close the app.
-  const due = new Date(Date.now() + 90_000);
+  const due = new Date(Date.now() + 120_000);
   due.setSeconds(0, 0);
   await saveRoutine(page, `${due.getMinutes()} ${due.getHours()} * * *`);
   await expect(page.getByRole("button", { name: "Test run", exact: true })).toBeVisible();

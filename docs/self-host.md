@@ -68,7 +68,8 @@ type, and the same or a newer version of the app.
 
 1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
 2. Unpack the archive so that the folder is in the place shown above, under the same name.
-3. Start the app. Your bots, chats and files are there. On Linux, the app can name a system language
+3. Start the app. Your bots, chats and files are there. The app can ask you to sign in again.
+   On Linux, the app can name a system language
    that its database needs: version 0.1.0-alpha.2 and older tied the database to it. Add that language
    and press **Retry**. For German that is `sudo locale-gen de_DE.UTF-8` on Ubuntu,
    `sudo dpkg-reconfigure locales` on Debian and `sudo dnf install glibc-langpack-de` on Fedora.

@@ -13,6 +13,7 @@ import {
   seatbeltArgv,
   seatbeltProfile,
 } from "../host-guardrails.js";
+import { toolLeadsGroup } from "../tool-group.js";
 import { type HermesLaunch, type HermesLaunchSpec, HermesRuntime } from "./hermes-runtime.js";
 import { stopNative } from "./native-process.js";
 
@@ -268,7 +269,7 @@ export function pinnedHermesLaunch(
       shell: false,
       stdio: "pipe",
       windowsHide: true,
-      detached: process.platform !== "win32" && !process.send,
+      detached: toolLeadsGroup(),
     });
     return { child, teardown: async () => stopNative(child) };
   };

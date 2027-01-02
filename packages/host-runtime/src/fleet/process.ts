@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import type { ProcessEvent } from "@ardurbot/adapter-kit";
 import { getHostEnvironment, resolveHostBinary } from "../host-environment.js";
 import { RuntimeQueue, stopNative } from "../runtimes/native-process.js";
+import { toolLeadsGroup } from "../tool-group.js";
 
 export interface FleetProcess {
   start(name: string, argv: string[]): Promise<ChildProcessWithoutNullStreams>;
@@ -25,7 +26,7 @@ export const systemFleetProcess: FleetProcess = {
       shell: false,
       windowsHide: true,
       stdio: "pipe",
-      detached: process.platform !== "win32" && !process.send,
+      detached: toolLeadsGroup(),
     });
   },
   async run(name, argv, signal, input, limit = 16 * 1024 * 1024) {

@@ -45,10 +45,7 @@ try {
 
   installTerminal(server);
 
-  // Every caller waits for the same stop.
-  let stopping: Promise<void> | undefined;
-  const shutdown = () => (stopping ??= stopOnce());
-  const stopOnce = async () => {
+  const shutdown = async () => {
     await stop();
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
     const grace = setTimeout(() => {
@@ -58,7 +55,12 @@ try {
     clearTimeout(grace);
     await logger.flush({ timeoutMs: 2_000 });
   };
-  const stopAndExit = () =>
+  // One stop and one report of its failure, however often it is asked for: when nobody reads the
+  // output any more, each failed log line asks again.
+  let stopping = false;
+  const stopAndExit = () => {
+    if (stopping) return;
+    stopping = true;
     void shutdown().then(
       // A call this process made can stay open for longer than anybody waits: the updater answers
       // only after it has replaced this very server.
@@ -69,9 +71,15 @@ try {
         process.exit(1);
       },
     );
+  };
   // Not `once`: without a listener, a second signal would end the process in the middle of this.
   process.on("SIGTERM", stopAndExit);
   process.on("SIGINT", stopAndExit);
+  // The desktop app that started this process is gone: it must not keep the port. Its output has
+  // no reader any more either, and a failed log line must not cut the stop short.
+  process.on("disconnect", stopAndExit);
+  if (process.connected === false) stopAndExit();
+  for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);
 } catch (error) {
   logger.error("api startup failed", error);
   await logger.flush({ timeoutMs: 2_000 });
