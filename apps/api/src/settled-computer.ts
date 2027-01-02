@@ -25,18 +25,13 @@ async function lookUntil<T>(
   }
 }
 
-/** Gives a running computer a moment when a turn has marked it. The caller checks the state. */
+/** Waits a moment when a turn has marked the computer. The caller checks the state after that. */
 export function afterMoment<T extends Target>(
   resolve: () => Promise<T>,
   signal?: AbortSignal,
   forMs?: number,
 ): Promise<T> {
-  return lookUntil(
-    resolve,
-    ({ computer }) => !computer?.providerRef || !isChanging(computer),
-    signal,
-    forMs,
-  );
+  return lookUntil(resolve, ({ computer }) => !isChanging(computer), signal, forMs);
 }
 
 /** Until a turn is done with the mark, a change could go to files that are about to be overwritten. */

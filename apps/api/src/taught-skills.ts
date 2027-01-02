@@ -42,7 +42,7 @@ import {
   teachRecordingTtlMs,
 } from "@ardurbot/core";
 import {
-  type createRepos,
+  createRepos,
   expireComputerExecutionLeases,
   IsolationError,
   type PrismaClient,

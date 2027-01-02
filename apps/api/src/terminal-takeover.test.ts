@@ -67,10 +67,10 @@ describe("screen and terminal takeover", () => {
       await expect(guardComputerTakeover(db, handler)(request)).resolves.toBe("running");
     },
   );
-  it("does not wait for a computer that was not started yet", async () => {
+  it("does not wait for a stopped computer", async () => {
     const findFirst = vi.fn(async () => ({
       id: "bot",
-      computer: { id: "computer", providerRef: null, state: "booting" },
+      computer: { id: "computer", providerRef: null, state: "stopped" },
     }));
     const db = {
       bot: { findFirst },

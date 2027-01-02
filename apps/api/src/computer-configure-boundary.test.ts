@@ -154,18 +154,19 @@ it("returns the paired desktop's host label with the computer list", async () =>
 });
 
 it.each([
-  "running",
-  // A turn of a bot is starting it, or has marked the running computer for a moment.
-  "booting",
-])("returns the paired desktop's host label from computer.boot while %s", async (state) => {
+  { state: "running", providerRef: "ref" },
+  // A turn has marked the running computer for a moment.
+  { state: "booting", providerRef: "ref" },
+  // A turn starts it for the first time.
+  { state: "booting", providerRef: null },
+])("returns the paired desktop's host label from computer.boot: %j", async (found) => {
   const computer = {
     id: "computer",
     kind: "desktop",
-    state,
     scope: "dedicated",
     controlHolder: "none",
     homeRevision: "saved",
-    providerRef: "ref",
+    ...found,
   };
   const prisma = {
     bot: {
@@ -181,7 +182,7 @@ it.each([
     hostRegistration: { findUnique: async () => ({ platform: "darwin" }) },
     computerExecutionLease: { findUnique: async () => null },
   } as unknown as PrismaClient;
-  setTimeout(() => Object.assign(computer, { state: "running" }), 50);
+  setTimeout(() => Object.assign(computer, { state: "running", providerRef: "ref" }), 50);
   const handler = new RPCHandler(
     createRouter({
       prisma,

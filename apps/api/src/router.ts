@@ -3158,7 +3158,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       takeover: authed.computer.takeover.handler(
         guardComputerTakeover(deps.prisma, async ({ context, input }) => {
           let bot = await repos.getBot(context.actor, input.botId);
-          if (bot.computer?.providerRef && isChanging(bot.computer)) {
+          if (isChanging(bot.computer)) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
           }
           if (!bot.computer?.providerRef || bot.computer.state !== "running") {
