@@ -1418,6 +1418,8 @@ describeIntegration("run executor lifecycle", () => {
     it.each([
       { asked: "Which cup is for tea?", found: 1 },
       { asked: "Where is the ladder?", found: 0 },
+      // The app's own first documents name the bot and say "here".
+      { asked: "Does Executor look here?", found: 0 },
     ])("counts $found notes as read for: $asked", async ({ asked, found }) => {
       const { run, bot, cookie } = await seedRun(`note-${asked.split(" ")[0]}`, asked);
       await saveNote(cookie, bot.id);

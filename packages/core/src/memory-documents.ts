@@ -2,6 +2,25 @@ import type { MemoryDocumentHead } from "@ardurbot/contracts";
 
 export type CategorizedMemoryDocument = MemoryDocumentHead;
 
+const SPACE_MEMORY_HEADING = "# Space memory";
+/** What the app writes into `MEMORY.md` of a further space, and of a person's first space. */
+export const SPACE_MEMORY_START = `${SPACE_MEMORY_HEADING}\n\n`;
+export const FIRST_SPACE_MEMORY_START = `${SPACE_MEMORY_START}Preferences and context kept within this space live here.\n`;
+
+/** Whether a document still holds only what the app wrote when it made the space or the bot. */
+export function isStartingMemory(document: {
+  scope: string;
+  path: string;
+  content: string;
+  revision: number;
+}): boolean {
+  if (document.path !== "MEMORY.md" || document.revision !== 1) return false;
+  const content = document.content.trim();
+  // A bot starts with its name as the heading, and it may have another name by now.
+  if (document.scope === "bot") return /^# .*$/.test(content);
+  return content === SPACE_MEMORY_HEADING || content === FIRST_SPACE_MEMORY_START.trim();
+}
+
 /** Memory kept from a deleted bot lies in a folder with that bot's name and id. */
 export function keptMemorySource(
   document: Pick<MemoryDocumentHead, "path" | "scopeKey">,

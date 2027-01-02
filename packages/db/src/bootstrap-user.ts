@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { signupPolicyFromEnv } from "@ardurbot/core";
+import { FIRST_SPACE_MEMORY_START, signupPolicyFromEnv } from "@ardurbot/core";
 import type { PrismaClient } from "./client.js";
 
 export interface SignupPolicyEnv {
@@ -134,7 +134,7 @@ export async function bootstrapUserSpace(
           userId: user.id,
           scope: "user",
           path: "MEMORY.md",
-          content: "# Space memory\n\nPreferences and context kept within this space live here.\n",
+          content: FIRST_SPACE_MEMORY_START,
         },
       })
       .catch((error: unknown) => {
