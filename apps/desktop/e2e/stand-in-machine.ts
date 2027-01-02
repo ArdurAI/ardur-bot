@@ -44,6 +44,8 @@ export async function startStandInMachine(folder: string) {
     "UsePAM no",
     "StrictModes no",
     "PidFile none",
+    // It would stop answering this machine for a while after a few refused sign-ins.
+    "PerSourcePenalties no",
     "Subsystem sftp internal-sftp",
   ];
   await writeFile(config, `${lines.join("\n")}\n`);
