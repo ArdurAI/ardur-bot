@@ -9,6 +9,7 @@ import {
   RestartDrain,
 } from "@ardurbot/adapters";
 import { loadRootEnv } from "@ardurbot/core/node/load-root-env";
+import { stopWhenParentIsGone } from "@ardurbot/core/node/parent-is-gone";
 import { secretEnvironment } from "@ardurbot/core/node/service-secrets";
 import { createMessagingReceivers } from "./messaging-receivers.js";
 
@@ -398,8 +399,7 @@ async function main() {
   process.on("SIGTERM", stopAndExit);
   process.on("SIGINT", stopAndExit);
   // The desktop app that started this process is gone: the next one brings its own worker.
-  process.on("disconnect", stopAndExit);
-  if (process.connected === false) stopAndExit();
+  stopWhenParentIsGone(stopAndExit);
   // When the program that started this one is gone, nobody reads the output any more. Each log line
   // then fails, and logging that failure fails again, without an end.
   for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);

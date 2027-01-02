@@ -480,7 +480,8 @@ request numbers are in brackets.
 - Settings ask before they remove an extension, a plugin, a marketplace or a skill. Before, one press was
   enough (#669).
 - When the desktop app is killed or crashes, its server and worker stop as well, and after the next
-  start you are still signed in. Before, they kept running, and the app asked you to sign in again (#830).
+  start you are still signed in. Before, they kept running, and the app asked you to sign in again
+  (#830, #833).
 - When the password store of the computer is locked, the desktop app says to unlock it and to reopen the
   app, because trying again did not help (#665).
 - Quick access in the desktop app sends to the only bot without asking for one. With several bots and
