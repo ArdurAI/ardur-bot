@@ -597,6 +597,13 @@ describe("workspace generation recovery", () => {
     await tick();
     expect(button("green")).toBeDefined();
     expect(button("mint.md")).toBeUndefined();
+
+    // The bot made a file with the name of the open folder.
+    rows[""] = [{ path: "tea", kind: "file", size: 5 }];
+    api.list.mockClear();
+    await click("Refresh");
+    expect(button("tea")).toBeDefined();
+    expect(api.list).not.toHaveBeenCalledWith(expect.objectContaining({ path: "tea" }));
   });
 
   it("coalesces parallel stale tree and file reads into one describe", async () => {

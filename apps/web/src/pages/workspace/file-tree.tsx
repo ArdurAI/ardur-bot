@@ -80,7 +80,9 @@ function TreeEntry({
   selected?: string;
   openFolders: Set<string>;
 }) {
-  const [expanded, setExpanded] = useState(() => openFolders.has(entry.path));
+  const [expanded, setExpanded] = useState(
+    () => entry.kind === "dir" && openFolders.has(entry.path),
+  );
   const [children, setChildren] = useState<IdeEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
