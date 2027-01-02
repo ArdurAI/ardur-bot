@@ -2,6 +2,7 @@ import type { Actor, DashboardNow, RoutineOverview, RuntimeReliability } from "@
 import { MessageBlock, RuntimeKindSchema, RuntimePinSchema } from "@ardurbot/contracts";
 import { isApprovalAskBlock } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
+import { storedRunFailures } from "./run-failure-kind.js";
 import { activityRunFailure, listSpaceRuns } from "./runs.js";
 import { teamBoard } from "./team.js";
 
@@ -49,10 +50,10 @@ type ReliabilityRun = {
   error: string | null;
 };
 
-/** Terminal run rows, not usage-record counts or the capped activity list. */
-export function runtimeReliabilityRows(rows: ReliabilityRun[], now: Date): RuntimeReliability {
+/** The runs that ended in the last seven days, with the runtime each one used. */
+function endedRuns<T extends ReliabilityRun>(rows: T[], now: Date) {
   const from = new Date(now.getTime() - 7 * DAY);
-  const recent = rows.flatMap((run) => {
+  return rows.flatMap((run) => {
     const pin = RuntimePinSchema.safeParse(run.runtimePin);
     return pin.success &&
       run.completedAt &&
@@ -62,8 +63,25 @@ export function runtimeReliabilityRows(rows: ReliabilityRun[], now: Date): Runti
       ? [{ ...run, completedAt: run.completedAt, kind: pin.data.runtimeKind }]
       : [];
   });
+}
+
+function lastFailure<T extends { id: string; status: string; completedAt: Date }>(runs: T[]) {
+  return runs
+    .filter((run) => run.status === "failed")
+    .sort(
+      (a, b) => b.completedAt.getTime() - a.completedAt.getTime() || b.id.localeCompare(a.id),
+    )[0];
+}
+
+/** Terminal run rows, not usage-record counts or the capped activity list. */
+export function runtimeReliabilityRows(
+  rows: ReliabilityRun[],
+  now: Date,
+  failures?: Awaited<ReturnType<typeof storedRunFailures>>,
+): RuntimeReliability {
+  const recent = endedRuns(rows, now);
   return {
-    from: from.toISOString(),
+    from: new Date(now.getTime() - 7 * DAY).toISOString(),
     asOf: now.toISOString(),
     runtimes: RuntimeKindSchema.options.map((runtimeKind) => {
       const own = recent.filter((run) => run.kind === runtimeKind);
@@ -80,12 +98,10 @@ export function runtimeReliabilityRows(rows: ReliabilityRun[], now: Date): Runti
         )
         .sort((a, b) => a - b);
       const middle = Math.floor(samples.length / 2);
-      const failure = own
-        .filter((run) => run.status === "failed")
-        .sort(
-          (a, b) => b.completedAt.getTime() - a.completedAt.getTime() || b.id.localeCompare(a.id),
-        )[0];
-      const failureCategory = failure ? activityRunFailure(failure) : null;
+      const failure = lastFailure(own);
+      const failureCategory = failure
+        ? activityRunFailure({ ...failure, ...failures?.get(failure.id) })
+        : null;
       return {
         runtimeKind,
         completed,
@@ -127,6 +143,7 @@ export async function runtimeReliabilitySummary(
     },
     select: {
       id: true,
+      threadId: true,
       status: true,
       runtimePin: true,
       startedAt: true,
@@ -135,7 +152,11 @@ export async function runtimeReliabilitySummary(
       error: true,
     },
   });
-  return runtimeReliabilityRows(rows, now);
+  const recent = endedRuns(rows, now);
+  const shown = RuntimeKindSchema.options.flatMap(
+    (kind) => lastFailure(recent.filter((run) => run.kind === kind)) ?? [],
+  );
+  return runtimeReliabilityRows(rows, now, await storedRunFailures(prisma, shown));
 }
 
 export { providerUsage, usageSummary, usageWindows } from "./usage-summary.js";
