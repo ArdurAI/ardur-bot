@@ -399,6 +399,7 @@ async function main() {
   process.on("SIGINT", stopAndExit);
   // The desktop app that started this process is gone: the next one brings its own worker.
   process.on("disconnect", stopAndExit);
+  if (process.connected === false) stopAndExit();
   // When the program that started this one is gone, nobody reads the output any more. Each log line
   // then fails, and logging that failure fails again, without an end.
   for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);

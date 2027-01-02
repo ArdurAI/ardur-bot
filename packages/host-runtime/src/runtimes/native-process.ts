@@ -14,6 +14,7 @@ import {
   seatbeltArgv,
   seatbeltProfile,
 } from "../host-guardrails.js";
+import { toolLeadsGroup } from "../tool-group.js";
 
 export { nativeEnvironment } from "../host-environment.js";
 
@@ -41,7 +42,7 @@ export const spawnNative: NativeSpawn = (binary, args, cwd) =>
     shell: false,
     stdio: "pipe",
     windowsHide: true,
-    detached: process.platform !== "win32" && !process.send,
+    detached: toolLeadsGroup(),
   });
 
 /**

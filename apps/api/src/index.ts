@@ -75,6 +75,7 @@ try {
   // The desktop app that started this process is gone: it must not keep the port. Its output has
   // no reader any more either, and a failed log line must not cut the stop short.
   process.on("disconnect", stopAndExit);
+  if (process.connected === false) stopAndExit();
   for (const output of [process.stdout, process.stderr]) output.on("error", stopAndExit);
 } catch (error) {
   logger.error("api startup failed", error);

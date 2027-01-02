@@ -27,6 +27,7 @@ import {
   redactChildText,
 } from "../child-output.js";
 import { argumentSecrets, mcpConfigSecrets, redactMcpText } from "../mcp-diagnostics.js";
+import { toolLeadsGroup } from "../tool-group.js";
 import { AcpClient, AcpClientError } from "./acp-client.js";
 import { startArdurMcpServer } from "./ardur-mcp-server.js";
 import { createArdurToolBridge } from "./claude-mcp-bridge.js";
@@ -66,7 +67,7 @@ export async function launchUnconfinedProcess(spec: HermesLaunchSpec): Promise<H
     shell: false,
     stdio: "pipe",
     windowsHide: true,
-    detached: process.platform !== "win32" && !process.send,
+    detached: toolLeadsGroup(),
   });
   return { child, teardown: async () => stopNative(child) };
 }

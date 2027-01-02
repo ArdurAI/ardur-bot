@@ -11,6 +11,7 @@ import { receiveFrames, wsWire } from "@ardurbot/host-runtime/bridge-wire";
 import { installWin32NativeApi } from "@ardurbot/host-runtime/desktop-sandbox-win32-path";
 import { HostAgent } from "@ardurbot/host-runtime/host-agent";
 import { waitForTerminalCleanup } from "@ardurbot/host-runtime/terminal-cleanup";
+import { keepToolsInThisGroup } from "@ardurbot/host-runtime/tool-group";
 import WebSocket from "ws";
 import * as z from "zod";
 import { HostMcpAuthorizationError, readHostMcpConfiguration } from "./mcp-configuration.js";
@@ -21,6 +22,8 @@ export { loadHostPty, macOSHostTerminalFactory } from "./host-terminal-pty.js";
 // platform-admission step. Shipping this adapter does not enable the capability.
 export { linuxHostTerminalFactory } from "./host-terminal-pty-linux.js";
 export { win32HostTerminalFactory, windowsTerminalJob } from "./host-terminal-pty-win32.js";
+
+keepToolsInThisGroup();
 
 // esbuild preserves the CJS bundle's own filename. ESM source mode has no packaged addon.
 installWin32NativeApi(() =>
