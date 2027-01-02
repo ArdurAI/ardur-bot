@@ -3,6 +3,13 @@ import { UNSAFE_NavigationContext } from "react-router-dom";
 import { desktopBridge } from "../../lib/desktop";
 import { setPopstateGuard } from "../../lib/navigation-guard";
 
+let leaving = false;
+
+/** The person has just agreed to lose their work, so the browser does not ask once more. */
+export function leaveWithoutAsking() {
+  leaving = true;
+}
+
 export function useUnsavedChanges(dirty: boolean, label: string, saving = false) {
   const { navigator } = useContext(UNSAFE_NavigationContext);
   useLayoutEffect(() => {
@@ -72,6 +79,7 @@ export function useUnsavedChanges(dirty: boolean, label: string, saving = false)
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (leaving) return;
       event.preventDefault();
       event.returnValue = label;
     };

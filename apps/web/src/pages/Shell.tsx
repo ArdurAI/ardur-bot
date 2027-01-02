@@ -317,7 +317,7 @@ import { useTakeControl } from "./shell/use-take-control";
 import { handleWorkspaceOpenRun } from "./shell/workspace-run";
 import { SystemDictation } from "./system/SystemDictation";
 import { WindowChrome } from "./WindowChrome";
-import { resetWorkspaceFileSessions, workspaceFilesSnapshot } from "./workspace/file-sessions";
+import { workspaceFilesSnapshot } from "./workspace/file-sessions";
 import {
   closeWorkspaceView,
   openWorkspaceView,
@@ -330,6 +330,7 @@ import {
   workspaceIntentFromHref,
 } from "./workspace/open-intent";
 import { terminalSupported } from "./workspace/terminal-controller";
+import { leaveWithoutAsking } from "./workspace/unsaved";
 import { availableWorkspaceViews, isWorkspaceViewId } from "./workspace/view-registry";
 import { WorkspaceFileGuard } from "./workspace/WorkspaceFileGuard";
 
@@ -2050,10 +2051,7 @@ export function ShellPage({
   const mayChangeSpace = useCallback(() => {
     const files = workspaceFilesSnapshot();
     if (files.saving || (files.dirty && !window.confirm(t`Unsaved changes`))) return false;
-    if (terminalCloseGuard.current && !terminalCloseGuard.current()) return false;
-    // The browser would ask the same question once more.
-    if (files.dirty) flushSync(resetWorkspaceFileSessions);
-    return true;
+    return !terminalCloseGuard.current || terminalCloseGuard.current();
   }, [t]);
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
@@ -2067,6 +2065,7 @@ export function ShellPage({
       // Soft-navigate within the same space; reload only when the auth boundary changes
       // so bootstrapped bots/groups match the request header.
       if (boundaryChanged) {
+        leaveWithoutAsking();
         window.location.assign(path);
         return;
       }
@@ -5401,6 +5400,7 @@ export function ShellPage({
                   await refreshBots();
                   return;
                 }
+                leaveWithoutAsking();
                 window.location.assign("/onboarding");
               }}
             />

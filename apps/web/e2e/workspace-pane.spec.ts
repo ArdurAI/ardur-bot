@@ -41,6 +41,42 @@ function fileBody(context: { files: string }, content: string) {
   };
 }
 
+const teaRoom = {
+  id: "tea-room",
+  name: "Tea room",
+  isDefault: false,
+  hasContent: false,
+  bots: [],
+  groups: [],
+  externalConversations: [],
+  botSections: [],
+};
+
+/** Opens the second space twice. A no keeps this page in its space, and a yes is enough once. */
+async function leaveForTeaRoom(page: Page, question: string, stillHere: () => Promise<void>) {
+  const space = () => page.evaluate(() => localStorage.getItem("ardurbot:space-id"));
+  const before = await space();
+  const url = page.url();
+  const asked: string[] = [];
+  let leave = false;
+  page.on("dialog", (dialog) => {
+    asked.push(`${dialog.type()}: ${dialog.message()}`);
+    return leave ? dialog.accept() : dialog.dismiss();
+  });
+  const other = page.locator("aside").first().getByRole("button", { name: "Open Tea room" });
+  await other.click();
+  await expect.poll(() => asked).toEqual([`confirm: ${question}`]);
+  expect(await space()).toBe(before);
+  await expect(page).toHaveURL(url);
+  await stillHere();
+  leave = true;
+  const loaded = page.waitForEvent("load");
+  await other.click();
+  await loaded;
+  expect(await space()).toBe("tea-room");
+  expect(asked).toEqual([`confirm: ${question}`, `confirm: ${question}`]);
+}
+
 async function installWorkspace(
   page: Page,
   files: "live" | "saved",
@@ -461,10 +497,7 @@ test("git changes show the bot's real worktree changes beside chat", async ({ pa
 test("changing the space asks about an unsaved file first, and only once", async ({
   page,
 }, testInfo) => {
-  const empty = { bots: [], groups: [], externalConversations: [], botSections: [] };
-  const teaRoom = { id: "tea-room", name: "Tea room", isDefault: false, hasContent: false };
-  const more = [{ ...teaRoom, ...empty }];
-  const { botId } = await installWorkspace(page, "live", undefined, false, false, more);
+  const { botId } = await installWorkspace(page, "live", undefined, false, false, [teaRoom]);
   await page.goto(`/app/${botId}`);
   await expect(page.getByTestId("shell-root")).toHaveAttribute("data-ready", "true");
   await openView(page, "Files");
@@ -472,27 +505,10 @@ test("changing the space asks about an unsaved file first, and only once", async
   await pane.getByRole("button", { name: "notes.md", exact: true }).click();
   const editor = pane.locator("[data-ide-editor]");
   await editor.fill("Workspace notes changed");
-  const space = () => page.evaluate(() => localStorage.getItem("ardurbot:space-id"));
-  const before = await space();
-  const asked: string[] = [];
-  let leave = false;
-  page.on("dialog", (dialog) => {
-    asked.push(`${dialog.type()}: ${dialog.message()}`);
-    return leave ? dialog.accept() : dialog.dismiss();
+  await leaveForTeaRoom(page, "Unsaved changes", async () => {
+    await expect(editor).toContainText("Workspace notes changed");
+    await captureScreenshot(page, testInfo, "workspace-unsaved-other-space");
   });
-  const other = page.locator("aside").first().getByRole("button", { name: "Open Tea room" });
-  await other.click();
-  await expect.poll(() => asked).toEqual(["confirm: Unsaved changes"]);
-  // After a no, the file can still be saved, because the page stays in its own space.
-  expect(await space()).toBe(before);
-  await expect(page).toHaveURL(`/app/${botId}`);
-  await expect(editor).toContainText("Workspace notes changed");
-  await captureScreenshot(page, testInfo, "workspace-unsaved-other-space");
-  leave = true;
-  await other.click();
-  await expect.poll(space).toBe("tea-room");
-  await expect(editor).toHaveCount(0);
-  expect(asked).toHaveLength(2);
 });
 
 test("workspace pane opens Tasks and bot files without starting the computer", async ({
@@ -651,7 +667,7 @@ test("workspace pane Terminal keeps its shell across views and releases explicit
     observedAt: "2026-09-28T00:00:00.000Z",
   };
   const calls: string[] = [];
-  await installPerformanceFixture(page, false, false, {}, computer);
+  await installPerformanceFixture(page, false, false, {}, computer, undefined, [teaRoom]);
   await page.route("**/rpc/**", async (route) => {
     const url = new URL(route.request().url());
     const name = url.pathname.slice(5);
@@ -751,6 +767,11 @@ test("workspace pane Terminal keeps its shell across views and releases explicit
   await expect.poll(() => calls.filter((name) => name === "computer/release").length).toBe(1);
   await expect.poll(() => calls.filter((name) => name === "terminal/close").length).toBe(1);
   await expect(pane.getByText("You control the computer", { exact: true })).toHaveCount(0);
+
+  await pane.getByRole("button", { name: "Take control" }).click();
+  const terminal = pane.getByRole("region", { name: "Terminal", exact: true });
+  await expect(terminal).toBeVisible();
+  await leaveForTeaRoom(page, "End this terminal?", () => expect(terminal).toBeVisible());
 });
 
 test("workspace pane Terminal reports an ended session instead of a dead terminal", async ({
