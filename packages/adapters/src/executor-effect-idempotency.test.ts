@@ -2255,7 +2255,7 @@ describe("command rerun through the authoritative executor", () => {
         payload: expect.objectContaining({
           block: expect.objectContaining({
             outcome: "cancelled",
-            error: expect.stringContaining("desktop-protection"),
+            error: expect.stringContaining("browser or desktop"),
           }),
         }),
       }),
