@@ -25,6 +25,9 @@ try {
     process.stdout.write(
       `This link sets a new password for ${email}. It works once, within an hour:\n${link}\n`,
     );
+    if (/^(localhost|127\.|\[::1\])/.test(new URL(link).hostname)) {
+      process.stdout.write("Open it on the computer that runs the server.\n");
+    }
   } else {
     process.stderr.write(`No account uses ${email}.\n`);
     process.exitCode = 1;

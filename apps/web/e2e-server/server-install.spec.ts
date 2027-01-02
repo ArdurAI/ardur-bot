@@ -51,7 +51,8 @@ async function forgetPassword(page: Page, email: string) {
   await page.getByLabel("Confirm password").fill("third-kettle-123");
   await page.getByRole("button", { name: "Reset password" }).click();
   await expect(page.getByRole("alert")).toHaveText("This reset link is invalid or expired");
-  await page.goto("/sign-in");
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/sign-in/);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("another-kettle-12");
   await page.getByRole("button", { name: "Continue with email" }).click();
