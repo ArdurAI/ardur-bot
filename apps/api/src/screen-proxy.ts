@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { hasActiveComputerControl } from "@ardurbot/adapters";
+import { hasActiveComputerControl, runsForPersonInControl } from "@ardurbot/adapters";
 import type { ScreenCapabilityScope } from "@ardurbot/core/node/screen-capability";
 import {
   openScreenCapability,
@@ -62,7 +62,7 @@ export function mountScreenTarget(app: Hono, prisma: PrismaClient, secret: strin
       !computer ||
       computer.screenGeneration !== scope.computerGeneration ||
       !computer.providerRef ||
-      !["running", "booting"].includes(computer.state) ||
+      !(["running", "booting"].includes(computer.state) || runsForPersonInControl(computer)) ||
       (target.interactive &&
         (!hasActiveComputerControl(computer) ||
           !scope.controlLeaseId ||

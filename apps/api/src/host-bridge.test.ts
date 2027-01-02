@@ -119,6 +119,8 @@ describe("host pairing and grants", () => {
     "bot-control",
     "maintenance",
     "sleeping",
+    "turn-starts",
+    "turn-saves",
     "cleanup-after-lease",
   ])("checks owner and terminal control at the bridge: %s", async (scenario) => {
     const { bridge, prisma } = fixture();
@@ -185,6 +187,8 @@ describe("host pairing and grants", () => {
     if (scenario === "maintenance") computer.maintenanceId = "maintenance";
     if (scenario === "bot-control") computer.controlHolder = "bot";
     if (scenario === "sleeping") computer.state = "sleeping";
+    if (scenario === "turn-starts") computer.state = "booting";
+    if (scenario === "turn-saves") computer.state = "suspending";
     if (scenario === "cleanup-after-lease")
       request.operation = {
         op: "computer.terminal",
@@ -194,7 +198,7 @@ describe("host pairing and grants", () => {
     try {
       await bridge.hub.request(request, worker);
       expect(host.send).toHaveBeenCalledTimes(
-        scenario === "valid" || scenario === "cleanup-after-lease" ? 1 : 0,
+        ["valid", "turn-starts", "turn-saves", "cleanup-after-lease"].includes(scenario) ? 1 : 0,
       );
       if (host.send.mock.calls.length)
         await bridge.hub.fromHost(host, { v: 1, type: "end", id: request.id });

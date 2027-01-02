@@ -1,5 +1,7 @@
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type { PrismaClient } from "@ardurbot/db";
+import { ComputerBusyError } from "./computer-lifecycle.js";
+import { HUMAN_TERMINAL_CONTROL } from "./terminal-ownership.js";
 
 /**
  * Workspaces keep task files apart. They do not restrict shell or filesystem authority.
@@ -39,6 +41,7 @@ export async function prepareDelegationWorkspace(
   // Every value is a positional argument. No prompt or repository text becomes shell syntax.
   const script = DELEGATION_WORKSPACE_SCRIPT;
   let kind = "";
+  let problem = "";
   let success = false;
   for await (const event of sandbox.execute(
     computer,
@@ -49,8 +52,11 @@ export async function prepareDelegationWorkspace(
     context,
   )) {
     if (event.type === "stdout") kind += event.data;
+    if (event.type === "stderr") problem += event.data;
     if (event.type === "exit") success = event.code === 0;
   }
+  // The task works in this folder, so it waits until the person closes the terminal.
+  if (!success && problem.includes(HUMAN_TERMINAL_CONTROL)) throw new ComputerBusyError();
   if (!success)
     throw new Error("The task workspace could not be prepared; check the computer and retry.");
   await prisma.delegation.update({

@@ -50,7 +50,6 @@ function setup(fleet?: TerminalProvider) {
     actor: { userId: "user-test", spaceId: "space-test", role: "owner" },
     botId: "bot-test",
     computerId: "computer-test",
-    computerGeneration: 2,
     authSessionId: "auth-test",
     computer: {
       id: "container-test",
@@ -342,9 +341,6 @@ describe("human terminal gateway", () => {
         f.gateway.request({ ...f.grant, authSessionId: "another" }, "https://app.example"),
       ).rejects.toThrow();
       await expect(
-        f.gateway.request({ ...f.grant, computerGeneration: 3 }, "https://app.example"),
-      ).rejects.toThrow();
-      await expect(
         f.gateway.request(
           { ...f.grant, context: { ...f.grant.context, leaseId: "another" } },
           "https://app.example",
@@ -475,29 +471,22 @@ describe("human terminal gateway", () => {
     expect(f.audit).toEqual(["requested", "opened", "requested", "reconnected"]);
     await f.gateway.stop();
   });
-  it.each([
-    "userId",
-    "spaceId",
-    "botId",
-    "computerId",
-    "authSessionId",
-    "fence",
-    "generation",
-    "computerGeneration",
-  ])("binds reconnect to %s", async (field) => {
-    const f = setup();
-    const issued = await f.gateway.request(f.grant, "https://app.example");
-    const changed = { ...f.grant, actor: { ...f.grant.actor }, context: { ...f.grant.context } };
-    if (field === "userId" || field === "spaceId") changed.actor[field] = "different";
-    else if (field === "fence") changed.context.fence++;
-    else if (field === "generation") changed.context.generation = "different";
-    else if (field === "computerGeneration") changed.computerGeneration++;
-    else Object.assign(changed, { [field]: "different" });
-    await expect(
-      f.gateway.request(changed, "https://app.example", issued.sessionId),
-    ).rejects.toThrow();
-    await f.gateway.stop();
-  });
+  it.each(["userId", "spaceId", "botId", "computerId", "authSessionId", "fence", "generation"])(
+    "binds reconnect to %s",
+    async (field) => {
+      const f = setup();
+      const issued = await f.gateway.request(f.grant, "https://app.example");
+      const changed = { ...f.grant, actor: { ...f.grant.actor }, context: { ...f.grant.context } };
+      if (field === "userId" || field === "spaceId") changed.actor[field] = "different";
+      else if (field === "fence") changed.context.fence++;
+      else if (field === "generation") changed.context.generation = "different";
+      else Object.assign(changed, { [field]: "different" });
+      await expect(
+        f.gateway.request(changed, "https://app.example", issued.sessionId),
+      ).rejects.toThrow();
+      await f.gateway.stop();
+    },
+  );
   it("fences revoked input and waits for descendant cleanup before returning", async () => {
     const f = setup();
     const issued = await f.gateway.request(f.grant, "https://app.example");

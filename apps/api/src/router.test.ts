@@ -1063,14 +1063,18 @@ describe("computer screen url", () => {
     controlRunId: null,
   };
 
-  const callScreenUrl = async (connectScreen: () => Promise<unknown>, updateMany = vi.fn()) => {
+  const callScreenUrl = async (
+    connectScreen: () => Promise<unknown>,
+    updateMany = vi.fn(),
+    change = {},
+  ) => {
     const prisma = {
       bot: {
         findFirst: vi.fn().mockResolvedValue({
           id: "bot-1",
           screenGeneration: 2,
           thread: { id: "thread-1" },
-          computer: computerRow,
+          computer: { ...computerRow, ...change },
         }),
       },
       computer: { updateMany },
@@ -1119,6 +1123,21 @@ describe("computer screen url", () => {
       },
       target: { hostname: "screen.example", interactive: false },
     });
+  });
+
+  it("keeps the screen for the person in control while a turn saves the files", async () => {
+    const connect = async () => ({ url: "desktop://screen/computer-1" });
+    const saving = await callScreenUrl(connect, vi.fn(), { state: "suspending" });
+    await expect(saving.response.json()).resolves.toEqual({ json: { url: null } });
+    const inControl = await callScreenUrl(connect, vi.fn(), {
+      state: "suspending",
+      controlHolder: "user",
+      controlLeaseId: "lease-1",
+      controlLeaseExpiresAt: new Date(Date.now() + 60_000),
+      controlBotId: "bot-1",
+    });
+    const { json } = await inControl.response.json();
+    expect(json.url).toContain("desktop://screen/computer-1");
   });
 
   it("returns desktop provider screen URLs without sealing them", async () => {

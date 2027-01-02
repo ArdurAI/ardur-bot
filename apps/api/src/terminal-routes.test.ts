@@ -378,7 +378,38 @@ describe("terminal authorization", () => {
       );
     },
   );
-  it("revalidates the session, computer generation and control fence on input", async () => {
+  it("keeps the terminal of the person in control when a turn starts on the computer", async () => {
+    const f = fixture();
+    const open = () =>
+      f.routes.ticket(
+        f.actor,
+        { botId: "bot", computerId: "computer" },
+        "auth",
+        "https://app.example",
+      );
+    const socket = { send: async () => {}, close: () => {} };
+    const origin = "https://app.example";
+    const first = await open();
+    // The database counts these changes, so that old addresses of the screen stop working.
+    Object.assign(f.computer, { state: "booting", screenGeneration: 3 });
+    const connection = await f.routes.gateway!.attach(first.ticket, origin, 0, socket);
+    Object.assign(f.computer, { state: "suspending", screenGeneration: 4 });
+    await connection.receive(JSON.stringify({ type: "ping" }));
+    expect(f.provider.close).not.toHaveBeenCalled();
+    const second = await open();
+    await expect(
+      f.routes.ticket(
+        f.actor,
+        { botId: "bot", computerId: "computer", sessionId: first.sessionId },
+        "auth",
+        origin,
+      ),
+    ).resolves.toMatchObject({ sessionId: first.sessionId });
+    f.computer.controlHolder = "none";
+    await expect(f.routes.gateway!.attach(second.ticket, origin, 0, socket)).rejects.toThrow();
+  });
+
+  it("revalidates the session, the computer and the control fence on input", async () => {
     const f = fixture();
     const issued = await f.routes.ticket(
       f.actor,
@@ -386,7 +417,7 @@ describe("terminal authorization", () => {
       "auth",
       "https://app.example",
     );
-    f.computer.screenGeneration++;
+    f.computer.providerRef = "another";
     await expect(
       f.routes.gateway!.attach(issued.ticket, "https://app.example", 0, {
         send: async () => {},

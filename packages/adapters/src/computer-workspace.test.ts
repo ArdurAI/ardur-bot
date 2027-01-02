@@ -10,6 +10,7 @@ import {
 } from "./computer-workspace.js";
 import { FakeSandboxProvider } from "./fake-sandbox.js";
 import { LocalAgentHomeStore } from "./home.js";
+import { HUMAN_TERMINAL_CONTROL } from "./terminal-ownership.js";
 
 const context = {
   operationId: "workspace-test",
@@ -72,6 +73,26 @@ describe("provider-neutral computer workspace", () => {
       { argv: ["mkdir", "-p", "shared", "bots/bot-1"] },
       context,
     );
+  });
+
+  it("lets a bot answer while a person has a terminal open on the Team Computer", async () => {
+    const provider = new FakeSandboxProvider();
+    const computer = await provider.provision(
+      { botId: "team-workspace", homePath: "/ignored" },
+      context,
+    );
+    const prepare = () =>
+      ensureComputerWorkspaceLayout(provider, computer, "team", "bot-1", context);
+    const refuse = (reason: string) =>
+      vi.spyOn(provider, "execute").mockImplementation(async function* () {
+        yield { type: "stderr", data: reason };
+        yield { type: "exit", code: 1 };
+      });
+
+    refuse(HUMAN_TERMINAL_CONTROL);
+    await expect(prepare()).resolves.toBeUndefined();
+    refuse("No space left on device");
+    await expect(prepare()).rejects.toThrow("Could not prepare Team Computer folders: No space");
   });
 
   it("restores a checkpoint into a replacement provider machine", async () => {

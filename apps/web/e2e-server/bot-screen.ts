@@ -40,6 +40,17 @@ async function typeOnScreen(page: Page, command: string) {
   await page.keyboard.press("Enter");
 }
 
+async function typeInTerminal(page: Page, command: string, answer: string) {
+  const pane = page.getByTestId("side-panel");
+  await expect(pane.getByRole("region", { name: "Terminal", exact: true })).toBeVisible();
+  const shown = pane.locator(".xterm-accessibility-tree");
+  await expect(shown).toContainText("$", { timeout: 30_000 });
+  await page.getByRole("textbox", { name: "Terminal", exact: true }).focus();
+  await page.keyboard.type(command, { delay: 30 });
+  await page.keyboard.press("Enter");
+  await expect(shown).toContainText(answer);
+}
+
 /** Watches the bot's screen, takes control and gives it back. Then the bot asks for help there. */
 export async function walkScreen(page: Page, testInfo: TestInfo) {
   const terminal = "setsid -f xterm -geometry 90x30+40+40 >/dev/null 2>&1";
@@ -66,5 +77,18 @@ export async function walkScreen(page: Page, testInfo: TestInfo) {
   const thanks = page.getByRole("main").getByText("Thank you for signing in.");
   await expect(thanks).toBeVisible({ timeout: 60_000 });
   await runCommand(page, "cat ~/sign.txt; printf 'read-%s' 3", "signed in by hand");
+
+  await openWorkspaceView(page, "Terminal");
+  await pane.getByRole("button", { name: "Take control" }).click();
+  await typeInTerminal(page, "cat ~/sign.txt", "signed in by hand");
+  await typeInTerminal(page, "KEPT=here; expr 40 + 1", "41");
+  // A message starts a turn of the bot. The person keeps control, and the terminal stays. A new
+  // terminal would not know the word.
+  await runCommand(page, "printf 'while-%s' 4", "A person has control of this computer");
+  await typeInTerminal(page, "echo $KEPT-still", "here-still");
+  await captureScreenshot(page, testInfo, "server-bot-terminal");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await pane.getByRole("button", { name: "Release", exact: true }).click();
+  await expect(pane.getByRole("button", { name: "Take control" })).toBeVisible();
   await pane.getByRole("button", { name: "Close panel", exact: true }).click();
 }

@@ -43,7 +43,6 @@ async function fixture() {
     actor: { userId: "owner", spaceId: "space", role: "owner" },
     botId: "bot",
     computerId: "computer",
-    computerGeneration: 1,
     authSessionId: "auth",
     releaseOnDisconnect: true,
     computer: { id: "computer", botId: "bot", providerRef: root, kind: "desktop" },

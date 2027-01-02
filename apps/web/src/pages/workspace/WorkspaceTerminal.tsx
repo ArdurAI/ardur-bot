@@ -44,13 +44,12 @@ export function WorkspaceTerminal({
 }) {
   const { t } = useLingui();
   const storageKey =
-    userId && computer?.computerId && computer.computerGeneration !== undefined
+    userId && computer?.computerId
       ? terminalCollectionKey({
           userId,
           spaceId: bot.spaceId,
           botId: bot.id,
           computerId: computer.computerId,
-          generation: computer.computerGeneration,
         })
       : undefined;
   const controller = useTerminalController({
@@ -69,7 +68,7 @@ export function WorkspaceTerminal({
     keepControlWhileHidden: true,
     preserveOnReload: Boolean(storageKey),
   });
-  const identity = `${storageKey ?? "unscoped"}:${bot.id}:${computer?.computerId}:${computer?.computerGeneration ?? "unknown"}`;
+  const identity = `${storageKey ?? "unscoped"}:${bot.id}:${computer?.computerId}`;
   const [opened, setOpened] = useState<string | null>(null);
   if (visible && controller.ready && opened !== identity) setOpened(identity);
   const sessionOpen = opened === identity && controller.ready;

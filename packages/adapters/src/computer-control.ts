@@ -55,6 +55,23 @@ export function hasActiveComputerControl(
   );
 }
 
+/**
+ * A turn of a bot claims its running computer as "booting" for a moment, and as "suspending" while
+ * it saves the files. A person who has control keeps it, so for that person the computer runs.
+ */
+export function runsForPersonInControl(
+  computer: NonNullable<Parameters<typeof hasActiveComputerControl>[0]> & {
+    state: string;
+    providerRef: string | null;
+  },
+): boolean {
+  return (
+    ["running", "booting", "suspending"].includes(computer.state) &&
+    Boolean(computer.providerRef) &&
+    hasActiveComputerControl(computer)
+  );
+}
+
 export function scheduleComputerControlExpiry(
   jobs: JobPublisher,
   computerId: string,
@@ -154,16 +171,14 @@ export async function expireComputerControl(
   computerId: string,
   leaseId: string,
   now = new Date(),
-  ended?: { fence: number; providerRef: string; screenGeneration: number },
+  ended?: { fence: number; providerRef: string },
 ): Promise<boolean> {
   const computer = await deps.prisma.computer.findUnique({ where: { id: computerId } });
   if (!computer || computer.controlLeaseId !== leaseId) return false;
   // A terminal grace expiry can end only the exact generation whose processes were cleaned up.
   if (
     ended &&
-    (computer.controlFence !== ended.fence ||
-      computer.providerRef !== ended.providerRef ||
-      computer.screenGeneration !== ended.screenGeneration)
+    (computer.controlFence !== ended.fence || computer.providerRef !== ended.providerRef)
   )
     return false;
   const botId = computer.controlBotId;
@@ -211,13 +226,7 @@ export async function expireComputerControl(
       where: {
         id: computer.id,
         controlLeaseId: leaseId,
-        ...(ended
-          ? {
-              controlFence: ended.fence,
-              providerRef: ended.providerRef,
-              screenGeneration: ended.screenGeneration,
-            }
-          : {}),
+        ...(ended ? { controlFence: ended.fence, providerRef: ended.providerRef } : {}),
       },
       data: {
         controlHolder: "none",
@@ -250,13 +259,7 @@ export async function expireComputerControl(
     where: {
       id: computer.id,
       controlLeaseId: leaseId,
-      ...(ended
-        ? {
-            controlFence: ended.fence,
-            providerRef: ended.providerRef,
-            screenGeneration: ended.screenGeneration,
-          }
-        : {}),
+      ...(ended ? { controlFence: ended.fence, providerRef: ended.providerRef } : {}),
     },
     data: { controlHolder: "none" },
   });

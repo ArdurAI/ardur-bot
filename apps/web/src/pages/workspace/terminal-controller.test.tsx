@@ -352,6 +352,13 @@ describe("useTerminalController", () => {
     expect(onTakeControl).not.toHaveBeenCalled();
   });
 
+  it("keeps the terminal open while the bot works for the person in control", async () => {
+    await render(baseProps({ hasControl: true }));
+    await vi.waitFor(() => expect(state?.ready).toBe(true));
+    await render(baseProps({ hasControl: true, working: true }));
+    expect(state?.ready).toBe(true);
+  });
+
   it("lets the bot's takeover request through while it is working", async () => {
     await render(baseProps({ working: true, computer: computer({ takeoverRequested: true }) }));
     expect(state?.state).toBe("take-control");

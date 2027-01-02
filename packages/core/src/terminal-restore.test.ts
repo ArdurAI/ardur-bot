@@ -6,7 +6,6 @@ const scope = {
   spaceId: "space",
   botId: "bot",
   computerId: "computer",
-  generation: 2,
 };
 const snapshot = {
   version: 1,
@@ -32,14 +31,13 @@ describe("transient terminal restoration", () => {
     expect(restoreTerminalCollection(snapshot, 31_001)).toBeNull();
     expect(restoreTerminalCollection(snapshot, 999)).toBeNull();
   });
-  it("separates account, space, bot, computer and generation", () => {
+  it("separates account, space, bot and computer", () => {
     const key = terminalCollectionKey(scope);
     for (const change of [
       { userId: "another" },
       { spaceId: "another" },
       { botId: "another" },
       { computerId: "another" },
-      { generation: 3 },
     ])
       expect(terminalCollectionKey({ ...scope, ...change })).not.toBe(key);
   });

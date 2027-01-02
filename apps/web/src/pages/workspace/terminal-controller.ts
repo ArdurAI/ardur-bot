@@ -158,7 +158,8 @@ export function useTerminalController({
     releaseAcquired?.();
   }, [lifetime, visible, keepControlWhileHidden, releaseOnLeave]);
 
-  const busy = working && !computer?.takeoverRequested;
+  // A bot can also work on a message while the person keeps control.
+  const busy = working && !hasControl && !computer?.takeoverRequested;
   const ready =
     Boolean(botId && computerId) &&
     available &&

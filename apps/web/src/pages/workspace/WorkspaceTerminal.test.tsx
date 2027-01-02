@@ -132,7 +132,6 @@ describe("WorkspaceTerminal", () => {
       spaceId: "space",
       botId: "bot",
       computerId: "computer",
-      generation: 2,
     });
     const stored = JSON.parse(window.sessionStorage.getItem(key)!);
     expect(stored.sessions.map((value: { id: string }) => value.id)).toEqual([
@@ -154,6 +153,10 @@ describe("WorkspaceTerminal", () => {
       ...props,
       computer: computer({ computerGeneration: 3, controlHolder: "user", controlBotId: "bot" }),
     });
+    // A turn of the bot raises the number. The terminals stay.
+    expect(calls.session.mock.lastCall![0].initialSession).toBe("shell-two");
+    expect(window.sessionStorage.getItem(key)).not.toBeNull();
+    await render({ ...props, userId: "another" });
     expect(calls.session.mock.lastCall![0].initialSession).toBeUndefined();
     expect(window.sessionStorage.getItem(key)).toBeNull();
   });

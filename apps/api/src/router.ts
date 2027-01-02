@@ -106,6 +106,7 @@ import {
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
   revokeScreenControl,
+  runsForPersonInControl,
   runtimeComputerLocation,
   sanitizeComposioError,
   savePushToken,
@@ -3470,7 +3471,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (
           bot.computer?.kind === "kubernetes" ||
           !bot.computer?.providerRef ||
-          (bot.computer.state !== "running" && bot.computer.state !== "booting")
+          (!["running", "booting"].includes(bot.computer.state) &&
+            !runsForPersonInControl(bot.computer))
         ) {
           return { url: null };
         }

@@ -1,4 +1,4 @@
-import { computerSupportsUpdate } from "@ardurbot/adapters";
+import { computerSupportsUpdate, runsForPersonInControl } from "@ardurbot/adapters";
 import type { ComputerLimitsObservation, ComputerStatus, HostLabel } from "@ardurbot/contracts";
 import {
   COMPUTER_STATES,
@@ -72,6 +72,9 @@ export function toComputerStatus(
     controlHolder: string;
     controlBotId?: string | null;
     controlRunId?: string | null;
+    controlLeaseId?: string | null;
+    controlLeaseExpiresAt?: Date | null;
+    providerRef?: string | null;
     homeRevision: string;
     maintenanceId?: string | null;
   } | null,
@@ -79,11 +82,21 @@ export function toComputerStatus(
   hostLabel?: HostLabel,
   appliedLimits?: ComputerLimitsObservation | null,
 ): ComputerStatus {
+  const inUse =
+    computer &&
+    runsForPersonInControl({
+      ...computer,
+      providerRef: computer.providerRef ?? null,
+      controlLeaseId: computer.controlLeaseId ?? null,
+      controlLeaseExpiresAt: computer.controlLeaseExpiresAt ?? null,
+    });
   const state = computer?.maintenanceId
     ? "suspending"
-    : computer && Object.hasOwn(COMPUTER_STATES, computer.state)
-      ? (computer.state as ComputerStatus["state"])
-      : "stopped";
+    : inUse
+      ? "running"
+      : computer && Object.hasOwn(COMPUTER_STATES, computer.state)
+        ? (computer.state as ComputerStatus["state"])
+        : "stopped";
   const screen = computerScreenSize(computer?.kind);
   const savedKind = computer?.kind ?? "fake";
   const kind = (

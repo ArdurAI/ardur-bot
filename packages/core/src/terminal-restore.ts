@@ -10,9 +10,8 @@ export function terminalCollectionKey(scope: {
   spaceId: string;
   botId: string;
   computerId: string;
-  generation: number;
 }): string {
-  return `ardurbot:terminal-collection:${JSON.stringify([scope.userId, scope.spaceId, scope.botId, scope.computerId, scope.generation])}`;
+  return `ardurbot:terminal-collection:${JSON.stringify([scope.userId, scope.spaceId, scope.botId, scope.computerId])}`;
 }
 
 /** Construct only opaque identity and viewport fields from untrusted transient storage. */

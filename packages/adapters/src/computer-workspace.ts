@@ -15,6 +15,7 @@ import type { PrismaClient } from "@ardurbot/db";
 import { shouldSkipPortableWorkspaceFile } from "@ardurbot/host-runtime/fleet/portable-files";
 import { normalizeWorkspacePath, teamBotWorkspaceDirectory } from "./computer-support.js";
 import { LocalAgentHomeStore } from "./home.js";
+import { HUMAN_TERMINAL_CONTROL } from "./terminal-ownership.js";
 
 export { shouldSkipPortableWorkspaceFile };
 export const PORTABLE_TRANSFER_BATCH_BYTES = 8 * 1024 * 1024;
@@ -82,6 +83,9 @@ export async function ensureComputerWorkspaceLayout(
     if (event.type === "stderr") stderr += event.data;
     if (event.type === "exit") exitCode = event.code;
   }
+  // A person has a terminal open there. The bot can still answer, and its folder comes with the
+  // next turn, if it is missing at all.
+  if (exitCode !== 0 && stderr.includes(HUMAN_TERMINAL_CONTROL)) return;
   if (exitCode !== 0) {
     throw new Error(`Could not prepare Team Computer folders${stderr ? `: ${stderr.trim()}` : ""}`);
   }

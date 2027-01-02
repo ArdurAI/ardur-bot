@@ -5,7 +5,9 @@ import path from "node:path";
 import type { AdapterContext, ComputerRef, SandboxProvider } from "@ardurbot/adapter-kit";
 import type { PrismaClient } from "@ardurbot/db";
 import { describe, expect, it, vi } from "vitest";
+import { ComputerBusyError } from "./computer-lifecycle.js";
 import { DELEGATION_WORKSPACE_SCRIPT, prepareDelegationWorkspace } from "./delegation-workspace.js";
+import { HUMAN_TERMINAL_CONTROL } from "./terminal-ownership.js";
 
 it("creates a durable task-owned workspace through positional sandbox arguments and reuses it", async () => {
   const row = { rootTaskId: "root", workspacePath: null as string | null };
@@ -35,6 +37,23 @@ it("creates a durable task-owned workspace through positional sandbox arguments 
   });
   await prepareDelegationWorkspace(db, sandbox, computer, context, "handoff", source);
   expect(execute).toHaveBeenCalledOnce();
+});
+
+it("lets a task wait while a person has a terminal open, and fails for another reason", async () => {
+  const db = {
+    delegation: { findUniqueOrThrow: vi.fn(async () => ({ rootTaskId: "root" })) },
+  } as unknown as PrismaClient;
+  const prepare = (reason: string) => {
+    const execute = async function* () {
+      yield { type: "stderr", data: reason };
+      yield { type: "exit", code: 1 };
+    };
+    const sandbox = { execute } as unknown as SandboxProvider;
+    const context = {} as AdapterContext;
+    return prepareDelegationWorkspace(db, sandbox, {} as ComputerRef, context, "handoff", ".");
+  };
+  await expect(prepare(HUMAN_TERMINAL_CONTROL)).rejects.toThrow(ComputerBusyError);
+  await expect(prepare("No space left on device")).rejects.toThrow("could not be prepared");
 });
 
 describe("the repository a helper starts from", () => {

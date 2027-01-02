@@ -72,7 +72,7 @@ describe("screen capability lifecycle authorization", () => {
     computer.screenGeneration++;
     expect((await request()).status).toBe(403);
   });
-  it.each(["suspending", "error", "stopped"])("rejects computer state %s", async (state) => {
+  it.each(["error", "stopped"])("rejects computer state %s", async (state) => {
     const { request, computer } = fixture();
     computer.state = state;
     expect((await request()).status).toBe(403);
@@ -101,6 +101,13 @@ describe("screen capability lifecycle authorization", () => {
       expect((await request()).status).toBe(403);
     },
   );
+  it("keeps the screen for the person in control while a turn saves the files", async () => {
+    const { request, computer } = fixture(true);
+    computer.state = "suspending";
+    expect((await request()).status).toBe(200);
+    computer.controlHolder = "none";
+    expect((await request()).status).toBe(403);
+  });
   it("rejects legacy stateless capabilities", async () => {
     expect(
       (await fixture().request("/novnc/MTI3LjAuMC4x/49152/view/9999999999999.fake/embed.html"))
