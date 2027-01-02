@@ -54,6 +54,13 @@ async function turnEnds(page: Page) {
   await expect(stop).toHaveCount(0, { timeout: 60_000 });
 }
 
+/** The Files panel asks the machine itself, so it names the same problem. */
+async function expectFilesProblem(page: Page, message: string) {
+  const files = page.getByTestId("side-panel");
+  await files.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(files.getByRole("alert")).toContainText(message, { timeout: 60_000 });
+}
+
 /** Sends a command that cannot run, and waits for the message that says why. */
 async function expectProblem(page: Page, command: string, message: string) {
   await composer(page).fill(`run: ${command}`);
@@ -87,6 +94,8 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   // The machine is switched off for a while.
   await turnEnds(page);
   machine.stop();
+  await expectFilesProblem(page, "Could not reach this bot's computer");
+  await page.screenshot({ path: picture("files-off") });
   await expectProblem(page, "printf 'lost-%s' 5", "Could not reach this bot's computer");
   await page.screenshot({ path: picture("off") });
   machine.start();
@@ -97,6 +106,7 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   // It is on, but it no longer takes the key.
   await turnEnds(page);
   await machine.refuse();
+  await expectFilesProblem(page, "Could not connect to this bot's computer");
   await expectProblem(page, "printf 'shut-%s' 6", "Could not connect to this bot's computer");
   await page.screenshot({ path: picture("refused") });
   await machine.allow();

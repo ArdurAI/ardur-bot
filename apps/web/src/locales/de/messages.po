@@ -2922,7 +2922,7 @@ msgstr "Stimmanbieter konnte nicht verbunden werden"
 msgid "Could not connect to the computer screen"
 msgstr ""
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
 msgstr "Die Verbindung zum Computer dieses Bots ist fehlgeschlagen. Um den Grund zu sehen, kann der Besitzer dieses Servers ihn unter Einstellungen → Computer testen."
 
@@ -3267,7 +3267,7 @@ msgstr ""
 msgid "Could not reach the server"
 msgstr "Server konnte nicht erreicht werden"
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
 msgstr "Der Computer dieses Bots ist nicht erreichbar. Prüfe, ob er eingeschaltet und verbunden ist, und versuche es dann erneut."
 

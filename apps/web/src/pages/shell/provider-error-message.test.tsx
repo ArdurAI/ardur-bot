@@ -19,9 +19,6 @@ import { ProviderErrorMessage } from "./provider-error-message";
 vi.mock("@ardurbot/ui-web", () => ({
   Button: (props: ComponentProps<"button">) => <button {...props} />,
 }));
-vi.mock("@lingui/core/macro", () => ({
-  msg: (parts: TemplateStringsArray) => ({ id: parts.join(""), message: parts.join("") }),
-}));
 vi.mock("@lingui/react/macro", async () => {
   const { i18n } = await import("@lingui/core");
   const translate = (

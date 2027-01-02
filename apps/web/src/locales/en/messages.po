@@ -2922,7 +2922,7 @@ msgstr "Could not connect this voice provider"
 msgid "Could not connect to the computer screen"
 msgstr "Could not connect to the computer screen"
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
 msgstr "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
 
@@ -3267,7 +3267,7 @@ msgstr "Could not reach the model. Check your internet connection, or start the 
 msgid "Could not reach the server"
 msgstr "Could not reach the server"
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
 msgstr "Could not reach this bot's computer. Check that it is on and connected, then retry."
 

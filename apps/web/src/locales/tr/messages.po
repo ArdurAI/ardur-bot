@@ -2922,7 +2922,7 @@ msgstr "Bu ses sağlayıcısı bağlanamadı"
 msgid "Could not connect to the computer screen"
 msgstr ""
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
 msgstr "Bu botun bilgisayarına bağlanılamadı. Nedenini görmek için bu sunucunun sahibi onu Ayarlar → Bilgisayarlar bölümünde test edebilir."
 
@@ -3267,7 +3267,7 @@ msgstr ""
 msgid "Could not reach the server"
 msgstr "Sunucuya ulaşılamadı"
 
-#: src/pages/shell/provider-error-message.tsx
+#: src/lib/computer-failure.ts
 msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
 msgstr "Bu botun bilgisayarına ulaşılamadı. Açık ve bağlı olduğunu kontrol edip yeniden dene."
 

@@ -702,6 +702,8 @@ request numbers are in brackets.
   the owner of the server can see the cause (#807).
 - On a server whose bots use other computers through the host service, the chat names the same cause.
   Before, it said "Host operation could not finish" (#809).
+- The Files panel and "Open screen" name that cause too, on web and phone. Before, they said only
+  that the files could not be loaded or the screen could not be opened (#811).
 
 ### Added
 

@@ -1,8 +1,11 @@
 import type { AdapterContext } from "@ardurbot/adapter-kit";
 import { DockerSandboxProvider, FleetCatalog } from "@ardurbot/adapters";
+import { ComputerConnectionSettingsSchema } from "@ardurbot/contracts";
 import { unknownCapacity } from "@ardurbot/contracts/fleet";
 import type { HostFrame, HostRequest } from "@ardurbot/contracts/host-bridge";
 import type { PrismaClient } from "@ardurbot/db";
+import type { HostWire } from "@ardurbot/host-runtime/bridge-wire";
+import { hostLostProblem } from "@ardurbot/host-runtime/bridge-wire";
 import { afterEach, expect, it, vi } from "vitest";
 import { HostBridge } from "./host-bridge.js";
 
@@ -111,5 +114,59 @@ it("keeps execution capacity while the real fleet catalog probes four saved comp
   } finally {
     bridge.hub.detach();
     await listing;
+  }
+});
+
+it.each([
+  ["sign-in-refused", "sign-in-refused"],
+  ["future-reason", "Host operation is unavailable; test the host connection."],
+])("keeps why another computer could not be used: %s", async (engineReason, message) => {
+  const prisma = {
+    connection: {
+      findFirst: vi.fn(async () => ({
+        id: "tea-room",
+        status: "connected",
+        metadata: { engine: "ssh", ssh: { host: "computer.invalid", user: "runner" } },
+      })),
+    },
+    hostRegistration: {
+      findUnique: vi.fn(async () => ({ userId: "owner", generation: "generation" })),
+    },
+    deploymentSettings: { findUnique: vi.fn(async () => ({ ownerUserId: "owner" })) },
+    spaceMember: { findFirst: vi.fn(async () => ({})) },
+  };
+  const bridge = new HostBridge(prisma as unknown as PrismaClient, "fixture-material");
+  const host: HostWire = {
+    send: vi.fn(async (frame: HostFrame) => {
+      if (frame.type !== "request") return;
+      const problem = {
+        ...hostLostProblem(frame, "Host operation could not finish."),
+        engineReason,
+      };
+      queueMicrotask(() => {
+        void bridge.hub.fromHost(host, { v: 1, type: "end", id: frame.id, problem });
+      });
+    }),
+    close: vi.fn(),
+  };
+  bridge.hub.attach(host, "owner", "generation");
+  try {
+    await expect(
+      bridge.fleetResult(
+        {
+          op: "computer.remote.call",
+          connectionId: "tea-room",
+          homeKey: "home",
+          settings: ComputerConnectionSettingsSchema.parse({
+            engine: "ssh",
+            ssh: { host: "computer.invalid", user: "runner" },
+          }),
+          action: { type: "test" },
+        },
+        { userId: "owner", spaceId: "space" },
+      ),
+    ).rejects.toThrow(message);
+  } finally {
+    bridge.hub.detach();
   }
 });

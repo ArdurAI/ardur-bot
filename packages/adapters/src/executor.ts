@@ -42,10 +42,7 @@ import {
   ChiefPlanStepActionInputSchema,
   ChiefPlanStepOutcomeInputSchema,
   ChiefPlanUpdateInputSchema,
-  COMPUTER_BOOT_FAILED_MESSAGE,
-  COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_STATES,
-  COMPUTER_UNREACHABLE_MESSAGE,
   ContextBudgetsSchema,
   computerCapabilities,
   computerProfileNote,
@@ -72,7 +69,6 @@ import {
   ToolResumedPayloadSchema,
 } from "@ardurbot/contracts";
 import { BoardError } from "@ardurbot/contracts/board";
-import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import { HOST_TURN_MAX_IMAGES } from "@ardurbot/contracts/host-bridge";
 import {
   type ActionApprovalRule,
@@ -202,7 +198,6 @@ import {
   startDelegation,
   type ThreadEvents,
 } from "@ardurbot/db";
-import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { hermesContextDocument } from "@ardurbot/host-runtime/runtimes/hermes-runtime";
 import { getLogger } from "@ardurbot/logging";
 import type { BriefMaintenanceDeps, MemoryOperationContext, MemoryService } from "@ardurbot/memory";
@@ -325,6 +320,7 @@ import {
   planLiveConnectionSync,
 } from "./composio-connector.js";
 import { MissingComputerProviderError } from "./computer-connections.js";
+import { computerFailureMessage, lostComputerMessage } from "./computer-failure.js";
 import { backgroundShellArgv, scheduleComputerSleep } from "./computer-idle.js";
 import {
   acquireComputerExecutionLease,
@@ -1205,30 +1201,6 @@ function isStopEcho(error: ProviderError): boolean {
   return /^(?:(?:this|the) )?(?:operation|request) (?:was )?aborted\.?$/i.test(
     error.message.trim(),
   );
-}
-
-/** What the chat says when a computer did not start. The error is from a computer elsewhere. */
-function computerFailureMessage(error: unknown) {
-  switch (error ? engineFailureReason(error) : null) {
-    case "not-reachable":
-    case "timed-out":
-      return COMPUTER_UNREACHABLE_MESSAGE;
-    case "sign-in-refused":
-    case "host-key-unknown":
-    case "host-key-changed":
-    case "credentials-missing":
-      return COMPUTER_NOT_CONNECTED_MESSAGE;
-    // An engine that is not running can be on this computer, so it keeps the general message.
-    default:
-      return COMPUTER_BOOT_FAILED_MESSAGE;
-  }
-}
-
-/** The connection to a computer elsewhere gives only the short name of what went wrong. */
-function lostComputerMessage(error: unknown) {
-  return error instanceof Error && FleetReachabilityReasonSchema.safeParse(error.message).success
-    ? computerFailureMessage(error)
-    : null;
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {

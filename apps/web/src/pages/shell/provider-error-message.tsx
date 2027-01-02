@@ -20,6 +20,7 @@ import {
 } from "@ardurbot/contracts";
 import { Button } from "@ardurbot/ui-web";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { computerFailureText } from "../../lib/computer-failure";
 import { failureCategoryMessages } from "../../lib/failure-category-copy";
 
 /**
@@ -70,11 +71,7 @@ export function ProviderErrorMessage({
     return (
       <>
         <span className="min-w-0 flex-1">
-          {text === COMPUTER_UNREACHABLE_MESSAGE
-            ? t`Could not reach this bot's computer. Check that it is on and connected, then retry.`
-            : text === COMPUTER_NOT_CONNECTED_MESSAGE
-              ? t`Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.`
-              : t`Computer failed to boot`}
+          {computerFailureText(text) ?? t`Computer failed to boot`}
         </span>
         {onOpenBotComputer ? (
           <Button variant="link" size="xs" onClick={onOpenBotComputer}>

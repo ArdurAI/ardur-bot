@@ -8,6 +8,7 @@ import type { Actor } from "@ardurbot/contracts";
 import { ComputerConnectionSettingsSchema, computerRunsOnHost } from "@ardurbot/contracts";
 import type { BoardRun, BoardRunResult } from "@ardurbot/contracts/board";
 import { BoardError, BoardRunResultSchema } from "@ardurbot/contracts/board";
+import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import type { HostFrame, HostOperation, HostRequest } from "@ardurbot/contracts/host-bridge";
 import {
   HOST_HEALTH_ACCEPT_HEADER,
@@ -198,9 +199,14 @@ export class HostBridge {
         if (frame.type === "stream") queue.push(frame);
         else if (frame.type === "end") {
           ended = true;
+          const engine = FleetReachabilityReasonSchema.safeParse(frame.problem?.engineReason);
           queue.end(
             frame.problem
-              ? new Error("Host operation is unavailable; test the host connection.")
+              ? new Error(
+                  engine.success
+                    ? engine.data
+                    : "Host operation is unavailable; test the host connection.",
+                )
               : undefined,
           );
         }

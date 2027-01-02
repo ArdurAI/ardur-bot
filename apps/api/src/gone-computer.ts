@@ -1,5 +1,12 @@
-import { isSandboxGoneError, toComputerRef, worksInSavedHome } from "@ardurbot/adapters";
+import {
+  computerConnectionMessage,
+  isSandboxGoneError,
+  toComputerRef,
+  worksInSavedHome,
+} from "@ardurbot/adapters";
+import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import { getLogger } from "@ardurbot/logging";
+import { ORPCError } from "@orpc/server";
 import type { RouterDeps } from "./router.js";
 
 type Deps = Pick<RouterDeps, "prisma" | "home">;
@@ -45,6 +52,22 @@ export async function forgetGoneComputer(
   });
 }
 
+/**
+ * What to tell the person when a computer elsewhere gives no answer; null for any other error.
+ * Its connection gives only the short name of the cause. A longer text can be from the database.
+ */
+export function lostConnection(
+  computer: { connectionId?: string | null },
+  error: unknown,
+): ORPCError<"BAD_REQUEST", undefined> | null {
+  const named =
+    computer.connectionId &&
+    error instanceof Error &&
+    FleetReachabilityReasonSchema.safeParse(error.message).success;
+  const message = named ? computerConnectionMessage(error) : null;
+  return message ? new ORPCError("BAD_REQUEST", { message, cause: error }) : null;
+}
+
 /** Use a computer that should be running. Pair it with `rereadWhenGone`. */
 export async function onRunningComputer<T>(
   deps: Deps,
@@ -54,7 +77,7 @@ export async function onRunningComputer<T>(
   try {
     return await use();
   } catch (error) {
-    if (!isSandboxGoneError(error)) throw error;
+    if (!isSandboxGoneError(error)) throw lostConnection(computer, error) ?? error;
     await forgetGoneComputer(deps, computer, error);
     throw new ComputerWentAway(error);
   }

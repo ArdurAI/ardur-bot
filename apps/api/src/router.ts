@@ -329,7 +329,12 @@ import {
   testFleetTarget,
 } from "./fleet.js";
 import { authorizeGoalBoardLink, goalBoardService } from "./goal-board.js";
-import { forgetGoneComputer, onRunningComputer, rereadWhenGone } from "./gone-computer.js";
+import {
+  forgetGoneComputer,
+  lostConnection,
+  onRunningComputer,
+  rereadWhenGone,
+} from "./gone-computer.js";
 import { updateGroupMemberModelPin } from "./group-model-pin.js";
 import { guidedSetupStatus } from "./guided-setup.js";
 import { hermesAvailabilityConnectionSupported } from "./hermes-availability.js";
@@ -2972,7 +2977,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (error instanceof ComputerBusyError) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
           }
-          throw engineRefusal(error);
+          throw lostConnection(bot.computer, error) ?? engineRefusal(error);
         } finally {
           await releaseComputerExecutionLease(deps.prisma, lease);
         }
@@ -7373,7 +7378,7 @@ async function runComputerReplace(
     if (error instanceof ComputerBusyError) {
       throw new ORPCError("CONFLICT", { message: "Computer is busy" });
     }
-    throw engineRefusal(error);
+    throw lostConnection(bot.computer, error) ?? engineRefusal(error);
   } finally {
     await releaseComputerExecutionLease(deps.prisma, lease);
   }
