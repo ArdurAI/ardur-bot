@@ -188,13 +188,32 @@ describe("run activity failure cause", () => {
     const [row] = await listSpaceRuns(
       prismaWith({
         runtimePin: { ...pin, runtimeKind: "pi" },
-        providerErrorKind: "rate-limit",
-        error: "429 too many requests",
+        providerErrorKind: "model-unavailable",
+        error: "404 model not found",
       }),
       actor,
       "recent",
     );
-    expect(row).toMatchObject({ failureCategory: "usage-limit", failureRuntime: "Ardur" });
+    expect(row).toMatchObject({ failureCategory: "model-unavailable", failureRuntime: "Ardur" });
+  });
+
+  it("names whose limit was reached", () => {
+    const failure = { status: "failed", providerErrorKind: "rate-limit" };
+    const built = (provider: string) => ({ ...pin, runtimeKind: "pi", provider });
+    expect(activityRunFailure({ ...failure, runtimePin: built("anthropic") })).toEqual({
+      failureCategory: "provider-rate-limit",
+      failureRuntime: "Ardur",
+      failureProvider: expect.stringContaining("Anthropic"),
+    });
+    // A provider without a name here is "This connection" in the apps.
+    expect(activityRunFailure({ ...failure, runtimePin: built("fixture") })).toEqual({
+      failureCategory: "provider-rate-limit",
+      failureRuntime: "Ardur",
+    });
+    expect(activityRunFailure({ ...failure, runtimePin: pin })).toEqual({
+      failureCategory: "usage-limit",
+      failureRuntime: "Claude Code",
+    });
   });
 
   it("says on the activity row that the provider refused the key", async () => {

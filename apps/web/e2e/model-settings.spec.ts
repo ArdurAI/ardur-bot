@@ -28,7 +28,11 @@ test("runtime reliability keeps cancellations separate and textless results unme
               successRate: 2 / 3,
               measuredRuns: 2,
               firstReplyMedianMs: 2500,
-              lastFailure: { category: "usage-limit", at: "2030-01-08T00:00:00Z" },
+              lastFailure: {
+                category: "provider-rate-limit",
+                provider: "OpenRouter",
+                at: "2030-01-08T00:00:00Z",
+              },
             },
             {
               runtimeKind: "codex-app-server",
@@ -51,7 +55,7 @@ test("runtime reliability keeps cancellations separate and textless results unme
   await expect(builtIn.getByText("67%", { exact: true })).toBeVisible();
   await expect(builtIn.getByText("2 measured runs", { exact: true })).toBeVisible();
   await expect(
-    builtIn.getByText("Ardur's usage limit is reached.", { exact: false }),
+    builtIn.getByText("OpenRouter is refusing requests right now", { exact: false }),
   ).toBeVisible();
   await expect(
     page

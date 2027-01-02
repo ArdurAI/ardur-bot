@@ -1,3 +1,4 @@
+import { listPiCatalog } from "@ardurbot/adapters";
 import type { Actor, FailureCategoryId, RunActivityRow } from "@ardurbot/contracts";
 import {
   FailureCategoryIdSchema,
@@ -76,11 +77,19 @@ export function activityRunFailure(row: {
         failureRuntime: runtimeNames[problem.data.pin.runtimeKind] ?? pinRuntime,
       };
   }
-  if (row.providerErrorKind === "rate-limit")
-    return { failureCategory: "usage-limit", failureRuntime: pinRuntime };
+  // The built-in runtime has no sign-in and no limit of its own, only the connections under Models.
+  const builtIn = pin.success && pin.data.runtimeKind === "pi";
+  if (row.providerErrorKind === "rate-limit") {
+    if (!builtIn) return { failureCategory: "usage-limit", failureRuntime: pinRuntime };
+    const { provider } = pin.data;
+    const name = listPiCatalog().find((entry) => entry.provider === provider)?.providerName;
+    return {
+      failureCategory: "provider-rate-limit",
+      failureRuntime: pinRuntime,
+      ...(name ? { failureProvider: name } : {}),
+    };
+  }
   if (row.providerErrorKind === "auth") {
-    // The built-in runtime has no sign-in of its own, only the keys under Models.
-    const builtIn = pin.success && pin.data.runtimeKind === "pi";
     const failureCategory = builtIn ? "provider-auth-failed" : "signed-out";
     return { failureCategory, failureRuntime: pinRuntime };
   }

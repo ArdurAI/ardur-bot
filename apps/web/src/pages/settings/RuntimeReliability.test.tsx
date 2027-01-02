@@ -36,7 +36,11 @@ const report = {
       successRate: 2 / 3,
       firstReplyMedianMs: 2500,
       measuredRuns: 2,
-      lastFailure: { category: "usage-limit" as const, at: "2030-01-08T00:00:00Z" },
+      lastFailure: {
+        category: "provider-rate-limit" as const,
+        provider: "OpenRouter",
+        at: "2030-01-08T00:00:00Z",
+      },
     },
     {
       runtimeKind: "codex-app-server" as const,
@@ -65,7 +69,7 @@ it("loads only expanded recorded outcomes and leaves textless cancellations unme
     expect(rpc.runtimes.reliability).toHaveBeenCalledOnce();
     expect(node.textContent).toContain("67%");
     expect(node.textContent).toContain("2 measured runs");
-    expect(node.textContent).toContain("Ardur's usage limit is reached");
+    expect(node.textContent).toContain("OpenRouter is refusing requests right now");
     expect(node.querySelector('section[aria-label="Codex"]')?.textContent).toContain(
       "Not measured",
     );

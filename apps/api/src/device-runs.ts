@@ -43,9 +43,11 @@ async function detail(
         ? "The model provider rejected the saved connection key; check it at home, under Models."
         : category === "usage-limit"
           ? "The saved model usage limit was reached; try again after it resets."
-          : category === "model-unavailable"
-            ? "The saved model is unavailable; check the bot's model at home."
-            : "The bot run failed; check its saved model and computer at home.";
+          : category === "provider-rate-limit"
+            ? "The model provider is refusing requests right now; try again later."
+            : category === "model-unavailable"
+              ? "The saved model is unavailable; check the bot's model at home."
+              : "The bot run failed; check its saved model and computer at home.";
   const failure =
     run.status === "failed"
       ? { category, message }

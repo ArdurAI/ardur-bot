@@ -34,7 +34,7 @@ it("reveals read-only reliability without setup, preserves null measurements and
         successRate: 2 / 3,
         firstReplyMedianMs: 2500,
         measuredRuns: 2,
-        lastFailure: { category: "usage-limit" },
+        lastFailure: { category: "provider-rate-limit", provider: "OpenRouter" },
       },
       {
         runtimeKind: "codex-app-server",
@@ -57,7 +57,7 @@ it("reveals read-only reliability without setup, preserves null measurements and
     expect(rpc).toHaveBeenCalledExactlyOnceWith("runtimes/reliability");
     expect(node.textContent).toContain("67%");
     expect(node.textContent).toContain("2 measured runs");
-    expect(node.textContent).toContain("Ardur's usage limit is reached");
+    expect(node.textContent).toContain("OpenRouter is refusing requests right now");
     expect(node.textContent).toContain("Not measured");
     expect(node.textContent).not.toContain("0%");
     await act(async () => node.querySelector("button")!.click());

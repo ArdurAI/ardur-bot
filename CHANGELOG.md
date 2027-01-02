@@ -534,6 +534,8 @@ request numbers are in brackets.
   Before, the answer disappeared and only the error was left (#810).
 - A failed search says "Could not search" and offers "Retry", on web and phone. Before, it said
   "No results" (#706).
+- When a model provider's limit is reached, Activity and "Last 7 days" in the settings name the
+  provider. Before, they said that Ardur's own limit was reached, or gave no reason (#812).
 - The messaging settings no longer say "No chat apps linked yet" while they load. After a failure they
   offer "Retry" (#707).
 - Settings that cannot be loaded offer "Retry": models, allowed model destinations, Ollama, voice and

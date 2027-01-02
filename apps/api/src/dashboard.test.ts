@@ -105,6 +105,35 @@ describe("durable runtime reliability", () => {
     expect(JSON.stringify(result)).not.toContain("private fixture content");
     expect(JSON.stringify(result)).not.toContain("error");
   });
+  it("reads why the last run of a runtime failed from its saved failure", async () => {
+    const failed = (id: string, minutes: number) => ({
+      ...run("failed"),
+      id,
+      threadId: "thread",
+      completedAt: new Date(now.getTime() - minutes * 60_000),
+      error: "429 private fixture content",
+    });
+    const event = {
+      findMany: vi.fn(async () => [
+        { runId: "last", payload: { error: "429", providerErrorKind: "rate-limit" } },
+      ]),
+    };
+    const result = await runtimeReliabilitySummary(
+      {
+        run: { findMany: vi.fn(async () => [failed("before", 5), failed("last", 1)]) },
+        event,
+      } as unknown as PrismaClient,
+      { userId: "owner", spaceId: "space" } as Actor,
+      now,
+    );
+    expect(result.runtimes[0]?.lastFailure?.category).toBe("provider-rate-limit");
+    expect(event.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: { type: "run.failed", OR: [{ runId: "last", threadId: "thread" }] },
+      }),
+    );
+    expect(JSON.stringify(result)).not.toContain("private");
+  });
   it("uses the actor's user, space and visible-run scope with no recent-list cap", async () => {
     const findMany = vi.fn(async () => []);
     await runtimeReliabilitySummary(
@@ -122,6 +151,7 @@ describe("durable runtime reliability", () => {
       },
       select: {
         id: true,
+        threadId: true,
         status: true,
         runtimePin: true,
         startedAt: true,

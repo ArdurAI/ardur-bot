@@ -511,6 +511,26 @@ it.each(["auth", "rate-limit", "model-unavailable", null])(
     );
   },
 );
+it("tells a device that the provider of a built-in bot refuses requests", async () => {
+  const f = scopedFixture();
+  Object.assign(f.runs[0]!, {
+    status: "failed",
+    providerErrorKind: "rate-limit",
+    runtimePin: {
+      runtimeKind: "pi",
+      provider: "openrouter",
+      modelId: "fixture",
+      effort: null,
+      credentialId: null,
+      revision: 1,
+    },
+  });
+  const response = await f.call(f.signed("runs/get", { runId: "run-0" }));
+  expect((await response.json()).run.failure).toEqual({
+    category: "provider-rate-limit",
+    message: "The model provider is refusing requests right now; try again later.",
+  });
+});
 it("routes message reads through the same bounded redacted projection", async () => {
   const f = scopedFixture();
   const response = await f.call(

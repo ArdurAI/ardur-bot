@@ -92,7 +92,10 @@ retryable precondition sentence, not an invalid-settings refusal.
    non-empty `msgstr` in all nine) and add the ru and zh mobile catalog entries.
 4. Add the row above.
 
-## Hermes provider refusals
+## Provider refusals
+
+When the provider of a built-in bot reports a rate or usage limit, the failure uses
+`provider-rate-limit`. The built-in runtime has no usage allowance of its own.
 
 Hermes provider HTTP 429 failures use `provider-rate-limit` and name the public provider
 catalog label, resolved by the worker when a local or paired host reports the failure. They do not claim the runtime exhausted its
