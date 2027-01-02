@@ -11,10 +11,12 @@ import {
   rm,
   stat,
   symlink,
+  writeFile,
 } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { postgresNotices, removeUnusedModules } from "./postgres-notices.mjs";
 
 /**
  * electron-builder's `${platform}` macro expands to darwin, linux, or win32
@@ -40,6 +42,8 @@ const PACKAGES = {
   "linux-arm64": "@embedded-postgres/linux-arm64",
   "win32-x64": "@embedded-postgres/windows-x64",
 };
+
+const LICENCES = fileURLToPath(new URL("../licenses/postgres", import.meta.url));
 
 export function embeddedPostgresPackageName(platform, arch) {
   const name = PACKAGES[`${platform}-${arch}`];
@@ -99,6 +103,7 @@ function assertPackageMatches(source, platform, arch) {
       `Refusing to stage ${manifest.name ?? "an unknown package"} for ${platform} ${arch}.`,
     );
   }
+  return manifest.version;
 }
 
 function inside(root, candidate) {
@@ -183,20 +188,22 @@ export async function stageEmbeddedPostgres(options = {}) {
   if (!found) throw new Error(`Cannot find ${packageName} to stage beside the desktop app.`);
   // pnpm links the package folder itself; copy what it points at.
   const source = await realpath(found);
-  assertPackageMatches(source, platform, arch);
+  const version = assertPackageMatches(source, platform, arch);
   const destination = path.join(stagedRoot, ...packageName.split("/"));
   await mkdir(path.dirname(destination), { recursive: true });
   await cp(source, destination, { recursive: true, verbatimSymlinks: true });
   await linkLibraries(destination);
+  const native = path.join(destination, "native");
   // On Windows, creating a link needs a right that a person may not have.
-  if (platform !== "win32") await linkCopies(path.join(destination, "native", "lib"));
+  if (platform !== "win32") await linkCopies(path.join(native, "lib"));
   await assertLinksStayInside(destination);
-  const binary = path.join(
-    destination,
-    "native",
-    "bin",
-    platform === "win32" ? "postgres.exe" : "postgres",
-  );
+  // The list of libraries does not cover the Windows package yet.
+  if (platform !== "win32") {
+    await removeUnusedModules(native);
+    const notices = await postgresNotices({ native, version, platform, licences: LICENCES });
+    await writeFile(path.join(stagedRoot, "THIRD_PARTY_NOTICES.txt"), notices);
+  }
+  const binary = path.join(native, "bin", platform === "win32" ? "postgres.exe" : "postgres");
   if (!(await lstat(binary)).isFile()) throw new Error(`${packageName} has no postgres binary.`);
   return { packageName, source, destination, binary };
 }

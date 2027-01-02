@@ -242,6 +242,7 @@ request numbers are in brackets.
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
 - The Mac app carries each library of its database once. Since the update of that database it had
   some of them two or three times, about 160 MB too much (#818).
+- The Mac and Linux apps carry the licence texts of their database and its libraries (#819).
 - The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
   a Mac, Command+W closes the window, and a window closed in full screen leaves full screen first
   (#553).

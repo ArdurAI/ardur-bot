@@ -27,6 +27,13 @@ afterEach(() => {
 });
 
 const LIBRARY = "L".repeat(64 * 1024);
+const licences = path.resolve(import.meta.dirname, "../licenses/postgres");
+const LIST = JSON.parse(readFileSync(path.join(licences, "libraries.json"), "utf8")) as {
+  package: string;
+  postgres: { texts: string[] };
+  own: Record<"darwin" | "linux", string[]>;
+} & Record<"darwin" | "linux", { name: string; files: string[]; texts: string[] }[]>;
+const MAC_LIBRARIES = [...LIST.own.darwin, ...LIST.darwin.flatMap((library) => library.files)];
 
 /**
  * A platform package as a package cache can hold it: one listed link still a relative
@@ -43,24 +50,29 @@ function fakePackage(root: string, name: string, cpu: string) {
   symlinkSync(path.relative(path.dirname(linked), dir), linked);
   writeFileSync(
     path.join(dir, "package.json"),
-    JSON.stringify({ name, os: ["darwin"], cpu: [cpu] }),
+    JSON.stringify({ name, version: LIST.package, os: ["darwin"], cpu: [cpu] }),
   );
   writeFileSync(path.join(dir, "native", "bin", "postgres"), "fixture-binary");
-  writeFileSync(path.join(dir, "native", "lib", "libicu.68.2.dylib"), LIBRARY);
-  symlinkSync("libicu.68.2.dylib", path.join(dir, "native", "lib", "libicu.dylib"));
-  writeFileSync(path.join(dir, "native", "lib", "libz.1.3.dylib"), LIBRARY);
-  writeFileSync(path.join(dir, "native", "lib", "libz.dylib"), LIBRARY);
-  for (const name of ["libzstd.1.5.7.dylib", "libzstd.1.dylib", "libzstd.dylib"]) {
-    writeFileSync(path.join(dir, "native", "lib", name), LIBRARY);
+  for (const library of [...MAC_LIBRARIES, "libz.dylib", "libzstd.1.dylib", "libzstd.dylib"]) {
+    writeFileSync(path.join(dir, "native", "lib", library), LIBRARY);
   }
-  // Two different files with related names both stay.
-  writeFileSync(path.join(dir, "native", "lib", "libssl.3.dylib"), "three");
-  writeFileSync(path.join(dir, "native", "lib", "libssl.dylib"), "other");
+  symlinkSync("libicuuc.68.2.dylib", path.join(dir, "native", "lib", "libicuuc.dylib"));
+  for (const file of [
+    "lib/postgresql/plpgsql.dylib",
+    "lib/postgresql/plugin_debugger.dylib",
+    "lib/postgresql/system_stats.dylib",
+    "share/postgresql/extension/plpgsql.control",
+    "share/postgresql/extension/pldbgapi.control",
+    "share/postgresql/extension/uninstall_system_stats.sql",
+  ]) {
+    mkdirSync(path.dirname(path.join(dir, "native", file)), { recursive: true });
+    writeFileSync(path.join(dir, "native", file), "");
+  }
   writeFileSync(
     path.join(dir, "native", "pg-symlinks.json"),
     JSON.stringify([
-      { source: "native/lib/libicu.68.2.dylib", target: "native/lib/libicu.dylib" },
-      { source: "native/lib/libz.1.3.dylib", target: "native/lib/libz.dylib" },
+      { source: "native/lib/libicuuc.68.2.dylib", target: "native/lib/libicuuc.dylib" },
+      { source: "native/lib/libz.1.4.dylib", target: "native/lib/libz.dylib" },
     ]),
   );
 }
@@ -117,7 +129,7 @@ describe("stage embedded postgres", () => {
     const files = walk(installed);
     const links = files.filter((file) => lstatSync(file).isSymbolicLink());
     expect(links.map((file) => path.basename(file)).sort()).toEqual([
-      "libicu.dylib",
+      "libicuuc.dylib",
       "libz.dylib",
       "libzstd.1.dylib",
       "libzstd.dylib",
@@ -132,11 +144,62 @@ describe("stage embedded postgres", () => {
     const libraryBytes = files
       .filter((file) => file.includes(`${path.sep}lib${path.sep}`) && lstatSync(file).isFile())
       .reduce((total, file) => total + lstatSync(file).size, 0);
-    expect(libraryBytes).toBe(3 * LIBRARY.length + "three".length + "other".length);
+    expect(libraryBytes).toBe(MAC_LIBRARIES.length * LIBRARY.length);
     expect(
       existsSync(path.join(installed, "@embedded-postgres", "darwin-arm64", "native", "bin")),
     ).toBe(true);
     expect(existsSync(path.join(installed, "@embedded-postgres", "darwin-x64"))).toBe(false);
+  });
+
+  it("ships the licence texts and leaves out the two modules that are not PostgreSQL's", () => {
+    const root = fakeDesktop();
+    const result = run(root, ["--platform", "darwin", "--arch", "arm64"]);
+    expect(result.status, result.stderr).toBe(0);
+    const staged = path.join(root, "build", "postgres-modules");
+    const notices = readFileSync(path.join(staged, "THIRD_PARTY_NOTICES.txt"), "utf8");
+    for (const library of LIST.darwin) expect(notices).toContain(`\n${library.name} `);
+    expect(notices).toContain("PostgreSQL Global Development Group");
+    expect(notices).toContain("GNU LESSER GENERAL PUBLIC LICENSE");
+    expect(notices).toContain("libiconv-1.19.tar.gz");
+    const native = path.join(staged, "@embedded-postgres", "darwin-arm64", "native");
+    expect(readdirSync(path.join(native, "lib", "postgresql"))).toEqual(["plpgsql.dylib"]);
+    expect(readdirSync(path.join(native, "share", "postgresql", "extension"))).toEqual([
+      "plpgsql.control",
+    ]);
+  });
+
+  it("stops at a library or a version that the licence list does not know", () => {
+    const root = fakeDesktop();
+    const dir = path.join(
+      root,
+      "store",
+      "@embedded-postgres+darwin-arm64",
+      "@embedded-postgres",
+      "darwin-arm64",
+    );
+    // A second name with other content is another library, so it does not become a link.
+    writeFileSync(path.join(dir, "native", "lib", "libssl.dylib"), "other");
+    rmSync(path.join(dir, "native", "lib", "libedit.0.dylib"));
+    const args = ["--platform", "darwin", "--arch", "arm64"];
+    const changed = run(root, args);
+    expect(changed.status).not.toBe(0);
+    expect(changed.stderr).toContain("Not in the list: libssl.dylib");
+    expect(changed.stderr).toContain("Not in the package: libedit.0.dylib");
+
+    const manifest = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ ...manifest, version: "17.0" }));
+    const newer = run(root, args);
+    expect(newer.status).not.toBe(0);
+    expect(newer.stderr).toContain("not 17.0");
+  });
+
+  it("has a list for the version in use, and every text in the folder is used", () => {
+    const desktop = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, "../package.json"), "utf8"),
+    );
+    expect(desktop.dependencies["embedded-postgres"]).toBe(LIST.package);
+    const used = [LIST.postgres, ...LIST.darwin, ...LIST.linux].flatMap((entry) => entry.texts);
+    expect([...used, "libraries.json"].sort()).toEqual(readdirSync(licences).sort());
   });
 
   it("clears a folder staged for another architecture before staging this one", () => {
