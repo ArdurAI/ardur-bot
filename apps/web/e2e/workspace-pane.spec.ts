@@ -41,12 +41,49 @@ function fileBody(context: { files: string }, content: string) {
   };
 }
 
+const teaRoom = {
+  id: "tea-room",
+  name: "Tea room",
+  isDefault: false,
+  hasContent: false,
+  bots: [],
+  groups: [],
+  externalConversations: [],
+  botSections: [],
+};
+
+/** Opens the second space twice. A no keeps this page in its space, and a yes is enough once. */
+async function leaveForTeaRoom(page: Page, question: string, stillHere: () => Promise<void>) {
+  const space = () => page.evaluate(() => localStorage.getItem("ardurbot:space-id"));
+  const before = await space();
+  const url = page.url();
+  const asked: string[] = [];
+  let leave = false;
+  page.on("dialog", (dialog) => {
+    asked.push(`${dialog.type()}: ${dialog.message()}`);
+    return leave ? dialog.accept() : dialog.dismiss();
+  });
+  const other = page.locator("aside").first().getByRole("button", { name: "Open Tea room" });
+  await other.click();
+  await expect.poll(() => asked).toEqual([`confirm: ${question}`]);
+  expect(await space()).toBe(before);
+  await expect(page).toHaveURL(url);
+  await stillHere();
+  leave = true;
+  const loaded = page.waitForEvent("load");
+  await other.click();
+  await loaded;
+  expect(await space()).toBe("tea-room");
+  expect(asked).toEqual([`confirm: ${question}`, `confirm: ${question}`]);
+}
+
 async function installWorkspace(
   page: Page,
   files: "live" | "saved",
   saveReason?: string,
   legacyContainer = false,
   hostBot = false,
+  moreSpaces: object[] = [],
 ) {
   const botId = bots[0]!.id;
   const context = {
@@ -79,6 +116,7 @@ async function installWorkspace(
       since: "2026-09-28T00:00:00.000Z",
       until: "2026-09-29T00:00:00.000Z",
     })})`,
+    moreSpaces,
   );
   const run = {
     runId: "fixture-run",
@@ -456,6 +494,23 @@ test("git changes show the bot's real worktree changes beside chat", async ({ pa
   expect(unexpected).toEqual([]);
 });
 
+test("changing the space asks about an unsaved file first, and only once", async ({
+  page,
+}, testInfo) => {
+  const { botId } = await installWorkspace(page, "live", undefined, false, false, [teaRoom]);
+  await page.goto(`/app/${botId}`);
+  await expect(page.getByTestId("shell-root")).toHaveAttribute("data-ready", "true");
+  await openView(page, "Files");
+  const pane = page.getByTestId("side-panel");
+  await pane.getByRole("button", { name: "notes.md", exact: true }).click();
+  const editor = pane.locator("[data-ide-editor]");
+  await editor.fill("Workspace notes changed");
+  await leaveForTeaRoom(page, "Unsaved changes", async () => {
+    await expect(editor).toContainText("Workspace notes changed");
+    await captureScreenshot(page, testInfo, "workspace-unsaved-other-space");
+  });
+});
+
 test("workspace pane opens Tasks and bot files without starting the computer", async ({
   page,
 }, testInfo) => {
@@ -612,7 +667,7 @@ test("workspace pane Terminal keeps its shell across views and releases explicit
     observedAt: "2026-09-28T00:00:00.000Z",
   };
   const calls: string[] = [];
-  await installPerformanceFixture(page, false, false, {}, computer);
+  await installPerformanceFixture(page, false, false, {}, computer, undefined, [teaRoom]);
   await page.route("**/rpc/**", async (route) => {
     const url = new URL(route.request().url());
     const name = url.pathname.slice(5);
@@ -712,6 +767,11 @@ test("workspace pane Terminal keeps its shell across views and releases explicit
   await expect.poll(() => calls.filter((name) => name === "computer/release").length).toBe(1);
   await expect.poll(() => calls.filter((name) => name === "terminal/close").length).toBe(1);
   await expect(pane.getByText("You control the computer", { exact: true })).toHaveCount(0);
+
+  await pane.getByRole("button", { name: "Take control" }).click();
+  const terminal = pane.getByRole("region", { name: "Terminal", exact: true });
+  await expect(terminal).toBeVisible();
+  await leaveForTeaRoom(page, "End this terminal?", () => expect(terminal).toBeVisible());
 });
 
 test("workspace pane Terminal reports an ended session instead of a dead terminal", async ({

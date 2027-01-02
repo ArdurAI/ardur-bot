@@ -13,7 +13,7 @@ import {
 } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installNavigationGuard } from "../../lib/navigation-guard";
-import { useUnsavedChanges } from "./unsaved";
+import { leaveWithoutAsking, useUnsavedChanges } from "./unsaved";
 
 const desktop = vi.hoisted(() => ({ setUnsavedChanges: vi.fn().mockResolvedValue(undefined) }));
 const bridge = vi.hoisted(() => ({ current: undefined as { window?: unknown } | undefined }));
@@ -198,6 +198,18 @@ describe("IDE guard with BrowserRouter", () => {
     expect(navigator.replace).toBe(replace);
     expect(unload()).toBe(false);
     expect(desktop.setUnsavedChanges).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lets the page go after a yes, and asks again about newer work", async () => {
+    await click("button");
+    expect(unload()).toBe(true);
+    leaveWithoutAsking();
+    expect(unload()).toBe(false);
+    expect(desktop.setUnsavedChanges).toHaveBeenLastCalledWith(false);
+    await click("button");
+    await click("button");
+    expect(unload()).toBe(true);
+    expect(desktop.setUnsavedChanges).toHaveBeenLastCalledWith(true);
   });
 
   it("keeps editing when a desktop bridge has no window controls", async () => {

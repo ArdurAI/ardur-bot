@@ -66,6 +66,7 @@ export async function installPerformanceFixture(
   account: Partial<Record<keyof typeof me, unknown>> = {},
   computer?: unknown,
   conversationText?: string,
+  moreSpaces: object[] = [],
 ) {
   const current = { ...me, ...account };
   let sent = false;
@@ -116,6 +117,7 @@ export async function installPerformanceFixture(
       externalConversations: [],
       botSections: [],
     },
+    ...moreSpaces,
   ];
   await page.addInitScript(
     ({ tokenEvent, trace, manualTrace }) => {

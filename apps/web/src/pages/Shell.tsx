@@ -330,6 +330,7 @@ import {
   workspaceIntentFromHref,
 } from "./workspace/open-intent";
 import { terminalSupported } from "./workspace/terminal-controller";
+import { leaveWithoutAsking } from "./workspace/unsaved";
 import { availableWorkspaceViews, isWorkspaceViewId } from "./workspace/view-registry";
 import { WorkspaceFileGuard } from "./workspace/WorkspaceFileGuard";
 
@@ -2045,24 +2046,31 @@ export function ShellPage({
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, query]);
 
+  /** Changing the space loads the page anew. Whether the person gives up what is open here. */
+  const mayChangeSpace = useCallback(() => {
+    const files = workspaceFilesSnapshot();
+    if (files.saving || (files.dirty && !window.confirm(t`Unsaved changes`))) return false;
+    return !terminalCloseGuard.current || terminalCloseGuard.current();
+  }, [t]);
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
       setMobileSidebarOpen(false);
-      const previousSpaceId = selectedSpaceId();
+      const boundaryChanged = (selectedSpaceId() ?? bootstrapMe?.spaceId) !== spaceId;
+      // Ask first: after a no, the requests of this page still have to name its own space.
+      if (boundaryChanged && !mayChangeSpace()) return;
       // Persist the active space (including primary) so voice/RPC headers match the chat.
       const selectionStored = selectSpace(spaceId);
       if (!selectionStored) return;
-      const previousEffective = previousSpaceId ?? bootstrapMe?.spaceId;
-      const boundaryChanged = previousEffective !== spaceId;
       // Soft-navigate within the same space; reload only when the auth boundary changes
       // so bootstrapped bots/groups match the request header.
       if (boundaryChanged) {
+        leaveWithoutAsking();
         window.location.assign(path);
         return;
       }
       navigate(path);
     },
-    [bootstrapMe?.spaceId, navigate],
+    [bootstrapMe?.spaceId, mayChangeSpace, navigate],
   );
   useNotifications(({ spaceId, path }) => {
     setSettingsOpen(false);
@@ -5390,11 +5398,12 @@ export function ShellPage({
               onCancel={() => setNewSpaceOpen(false)}
               onConfirm={async (name) => {
                 const space = await rpc.spaces.create({ name });
-                if (!selectSpace(space.id)) {
+                if (!mayChangeSpace() || !selectSpace(space.id)) {
                   setNewSpaceOpen(false);
                   await refreshBots();
                   return;
                 }
+                leaveWithoutAsking();
                 window.location.assign("/onboarding");
               }}
             />
