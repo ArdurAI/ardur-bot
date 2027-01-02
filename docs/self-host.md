@@ -501,7 +501,8 @@ The Electron desktop app is a client of the same API; [where bots run](#where-bo
   Optional: set `e2b`, `daytona`, or `box` plus the matching API key for remote computers.
 - **Docker** is the quick-start default for published images and for a source checkout / full local
   Compose stack. Workspace bots share a persistent Team Computer by default; Private computers are
-  optional. Keep the supervisor private, as the included Compose files do.
+  optional. Keep the supervisor private, as the included Compose files do. The Compose file for a
+  public server, `docker-compose.prod.yml`, has no supervisor: with it, choose E2B, Daytona or Box.
 - **E2B** runs bot computers away from the Ardur host and is a good choice for public or multi-user
   production deployments. Ardur checkpoints the portable workspace and browser-profile directory to
   `DATA_DIR`; the E2B disk is a runtime cache, not the durable source of truth.

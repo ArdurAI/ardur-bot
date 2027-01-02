@@ -2384,14 +2384,14 @@ msgstr ""
 msgid "Computers"
 msgstr "컴퓨터"
 
-#: src/components/ComputersUnavailableHint.tsx
-msgid "Computers are off. Set SANDBOX_PROVIDER=docker with SANDBOX_SUPERVISOR_TOKEN, or set SANDBOX_PROVIDER to e2b, daytona, or box with its API key. Recreate the stack after changing .env."
-msgstr "컴퓨터가 꺼져 있습니다. SANDBOX_PROVIDER=docker와 SANDBOX_SUPERVISOR_TOKEN을 설정하거나, SANDBOX_PROVIDER를 e2b, daytona, box 중 하나로 두고 해당 API 키를 넣으세요. .env 변경 후 스택을 다시 만드세요."
-
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Computers are unavailable; reconnect and try again."
 msgstr ""
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "Computers are switched off on this server."
+msgstr "이 서버에서는 컴퓨터가 꺼져 있습니다."
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Computers that can run tasks with access to local files, computer use, browser use, and local MCPs"
@@ -5138,6 +5138,10 @@ msgstr "완료 확인 방법"
 #: src/pages/DevicesSettings.tsx
 msgid "How to switch it on"
 msgstr "켜는 방법"
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "How to switch them on"
+msgstr "컴퓨터를 켜는 방법"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"

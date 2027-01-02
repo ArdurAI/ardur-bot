@@ -10,12 +10,10 @@ import { copyText } from "@ardurbot/ui-web/lib/copy-text";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { toQR } from "toqr";
+import { ServerGuideLink } from "../components/ServerGuideLink";
 import { knownActionError } from "../lib/known-action-error";
 import { rpc } from "../lib/rpc";
 import { ChannelPairingSettings } from "./ChannelPairingSettings";
-
-const GUIDE =
-  "https://github.com/ArdurAI/ardur-bot/blob/dev/docs/self-host.md#pair-a-phone-or-command-line-device-with-a-server";
 
 export function PairingQr({ payload }: { payload: PairingPayload }) {
   const { t } = useLingui();
@@ -146,9 +144,9 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
           {desktop && (listener?.available === undefined || listener?.mode === "new") ? null : (
             <>
               {" "}
-              <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">
+              <ServerGuideLink section="pair-a-phone-or-command-line-device-with-a-server">
                 {t`How to switch it on`}
-              </a>
+              </ServerGuideLink>
             </>
           )}
         </p>

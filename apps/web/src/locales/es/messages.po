@@ -2384,14 +2384,14 @@ msgstr ""
 msgid "Computers"
 msgstr "Computadoras"
 
-#: src/components/ComputersUnavailableHint.tsx
-msgid "Computers are off. Set SANDBOX_PROVIDER=docker with SANDBOX_SUPERVISOR_TOKEN, or set SANDBOX_PROVIDER to e2b, daytona, or box with its API key. Recreate the stack after changing .env."
-msgstr "Las computadoras están apagadas. Configura SANDBOX_PROVIDER=docker con SANDBOX_SUPERVISOR_TOKEN, o establece SANDBOX_PROVIDER en e2b, daytona o box con su clave de API. Recrea el stack después de cambiar .env."
-
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Computers are unavailable; reconnect and try again."
 msgstr ""
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "Computers are switched off on this server."
+msgstr "Las computadoras están desactivadas en este servidor."
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Computers that can run tasks with access to local files, computer use, browser use, and local MCPs"
@@ -5138,6 +5138,10 @@ msgstr "Cómo comprobar"
 #: src/pages/DevicesSettings.tsx
 msgid "How to switch it on"
 msgstr "Cómo activarla"
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "How to switch them on"
+msgstr "Cómo activarlas"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"
