@@ -11,7 +11,7 @@ async function openLearning(page: Page) {
   return page.getByTestId("learning-inbox");
 }
 
-/** Asks the bot for the note in its instructions, and waits for this answer. */
+/** Asks the bot for the note, which comes with the question, and waits for this answer. */
 async function expectAnswer(page: Page, answer: string) {
   const answers = page.getByRole("main").getByText(answer, { exact: true });
   const before = await answers.count();

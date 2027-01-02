@@ -32,7 +32,7 @@ function review(asked: string): string {
 
 /**
  * "run: <command>" asks for one shell command, "tool: <name> <JSON>" for one use of that tool.
- * "repeat: <words>" repeats the line of its instructions that starts with these words.
+ * "repeat: <words>" repeats the line it was given that starts with these words.
  * Everything else gets a short answer.
  */
 function decide(body: Body): { text: string } | { name: string; arguments: string } {
@@ -45,7 +45,7 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   }
   const wanted = /repeat:\s*([^"\n]+)/.exec(said)?.[1]?.trim();
   if (wanted) {
-    const given = messages.filter(({ role }) => role === "system" || role === "developer");
+    const given = messages.filter(({ role }) => role !== "assistant");
     const lines = given.flatMap((message) => textOf(message.content).split("\n"));
     return { text: lines.find((line) => line.startsWith(wanted)) ?? "No such line." };
   }
