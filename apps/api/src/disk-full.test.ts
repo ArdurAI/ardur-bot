@@ -32,6 +32,10 @@ it.each([
       meta: { driverAdapterError: { cause: { originalCode: "53100" } } },
     }),
   ],
+  [
+    "the text of the database library",
+    new Error("Invalid `prisma.run.updateMany()` invocation: Database error. Code: `53100`."),
+  ],
 ])("names a full disk when %s says so, and logs the error itself", async (_who, error) => {
   const result = await answer(error);
   expect(result).toMatchObject({
