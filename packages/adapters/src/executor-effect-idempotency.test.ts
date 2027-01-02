@@ -368,7 +368,7 @@ function fixture(
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     deviceApprovalBinding: { findUnique: vi.fn(async () => null) },
-    connection: { findMany: vi.fn(async () => []) },
+    connection: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
     spaceModelPreference: {
       findFirst: vi.fn(async () => ({
         credential: modelCredential,
