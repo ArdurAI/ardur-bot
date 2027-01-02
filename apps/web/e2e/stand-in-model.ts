@@ -16,6 +16,7 @@ function textOf(content: unknown): string {
 
 /**
  * "run: <command>" asks for one shell command, "tool: <name> <JSON>" for one use of that tool.
+ * "repeat: <words>" repeats the line of its instructions that starts with these words.
  * Everything else gets a short answer.
  */
 function decide(body: Body): { text: string } | { name: string; arguments: string } {
@@ -23,6 +24,11 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   const last = messages.at(-1);
   if (last?.role === "tool") return { text: `The command said: ${textOf(last.content)}` };
   const said = textOf(messages.findLast((message) => message.role === "user")?.content);
+  const wanted = /repeat:\s*([^"\n]+)/.exec(said)?.[1]?.trim();
+  if (wanted) {
+    const lines = messages.flatMap((message) => textOf(message.content).split("\n"));
+    return { text: lines.find((line) => line.startsWith(wanted)) ?? "No such line." };
+  }
   // The bot hears that the person is done, and does not ask for the same again.
   if (JSON.stringify(messages).includes("The user finished the login")) {
     return { text: "Thank you for signing in." };

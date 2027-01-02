@@ -9,10 +9,12 @@ import { composer, firstStart, runCommand } from "../../web/e2e/first-start";
 import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
+import { startStandInTools } from "../../web/e2e/stand-in-tools";
 import { useBoard } from "./board";
 import { useFirstDays } from "./first-days";
 import { chatWithOllama } from "./ollama";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
+import { useToolServer } from "./tool-server";
 
 const desktopDir = path.resolve(import.meta.dirname, "..");
 const SCREENS = path.join(import.meta.dirname, "screenshots");
@@ -239,6 +241,19 @@ test("a person starts with Ollama, pulls a model and chats", async () => {
   await chatWithOllama(page, PERSON, (name) =>
     path.join(SCREENS, `28-local-app-ollama-${name}.png`),
   );
+});
+
+test("a bot uses a tool server that wants a sign-in", async () => {
+  test.setTimeout(480_000);
+  const tools = await startStandInTools();
+  try {
+    const running = await launch();
+    const page = await setUp(running);
+    const picture = (name: string) => path.join(SCREENS, `29-local-app-tools-${name}.png`);
+    await useToolServer(running, page, tools, picture);
+  } finally {
+    tools.close();
+  }
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {

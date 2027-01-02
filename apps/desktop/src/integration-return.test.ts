@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  bringForward,
   focusIntegration,
   integrationReturnId,
   registerIntegrationProtocol,
@@ -42,5 +43,19 @@ describe("desktop integration return", () => {
       "desktop.integrations.return",
       "connection",
     );
+  });
+  it("brings the window forward without opening another page", () => {
+    const window = {
+      isDestroyed: () => false,
+      isMinimized: () => false,
+      restore: vi.fn(),
+      show: vi.fn(),
+      focus: vi.fn(),
+      webContents: { send: vi.fn() },
+    };
+    bringForward(window);
+    expect(window.restore).not.toHaveBeenCalled();
+    expect(window.focus).toHaveBeenCalledOnce();
+    expect(window.webContents.send).not.toHaveBeenCalled();
   });
 });

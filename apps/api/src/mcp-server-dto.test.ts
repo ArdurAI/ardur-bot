@@ -42,3 +42,14 @@ it("retains import provenance and managed host metadata without exposing credent
     }).lastError,
   ).toBe("Could not reach this integration. Try again.");
 });
+
+it("does not call what a failed sign-in left behind a saved credential", () => {
+  const row = {
+    ...localImportServerFixture,
+    secretId: "secret",
+    createdAt: new Date(localImportServerFixture.createdAt),
+    updatedAt: new Date(localImportServerFixture.updatedAt),
+  };
+  expect(mcpServerDto(row, "none", false, undefined, true).hasSecret).toBe(false);
+  expect(mcpServerDto(row, "none").hasSecret).toBe(true);
+});

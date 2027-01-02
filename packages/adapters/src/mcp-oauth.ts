@@ -299,12 +299,15 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
   ): Promise<void> {
     if (scope === "all") {
       const redirectUri = this.redirectUrl;
-      this.material.oauth = redirectUri ? { redirectUri } : undefined;
+      const obtainedAt = this.material.oauth?.obtainedAt;
+      this.material.oauth =
+        redirectUri || obtainedAt
+          ? { ...(redirectUri ? { redirectUri } : {}), ...(obtainedAt ? { obtainedAt } : {}) }
+          : undefined;
     } else if (this.material.oauth) {
       if (scope === "client") delete this.material.oauth.clientInformation;
       if (scope === "tokens") {
         delete this.material.oauth.tokens;
-        delete this.material.oauth.obtainedAt;
       }
       if (scope === "verifier") delete this.material.oauth.codeVerifier;
       if (scope === "discovery") delete this.material.oauth.discoveryState;
@@ -338,6 +341,39 @@ type Pending = {
 
 const PENDING_TTL_MS = 10 * 60_000;
 const MAX_PENDING_SESSIONS = 100;
+
+/** A key that the person gave, not a sign-in. */
+function hasOwnCredential({ secret, env, headers, credentialFlags }: OAuthMaterial): boolean {
+  return (
+    Boolean(secret) ||
+    Object.keys(env ?? {}).some((name) => mcpEntryIsSecret(credentialFlags, "env", name)) ||
+    Object.keys(headers ?? {}).some((name) => mcpEntryIsSecret(credentialFlags, "headers", name))
+  );
+}
+
+/**
+ * A typed key goes out in place of a sign-in. An old sign-in that cannot be renewed, or what a
+ * failed one left behind, must not keep it from being sent.
+ */
+export function typedKeyComesFirst(material: OAuthMaterial): boolean {
+  const names = Object.keys(material.headers ?? {});
+  if (material.secret || names.some((name) => name.toLowerCase() === "authorization")) return true;
+  return !material.oauth?.tokens && hasOwnCredential(material);
+}
+
+type SignIn = { oauthStatus: "none" | "connected" | "reconnect"; unfinishedSignIn: boolean };
+
+/** The time of the last key stays after the key is gone: only then did a sign-in expire.
+ * A sign-in that never worked out leaves the registration of this app, and no time. */
+function signInOf(material: OAuthMaterial): SignIn {
+  const { oauth } = material;
+  if (oauth?.tokens) return { oauthStatus: "connected", unfinishedSignIn: false };
+  if (!oauth || typedKeyComesFirst(material))
+    return { oauthStatus: "none", unfinishedSignIn: false };
+  return oauth.obtainedAt
+    ? { oauthStatus: "reconnect", unfinishedSignIn: false }
+    : { oauthStatus: "none", unfinishedSignIn: true };
+}
 
 /** OAuth traffic runs through the same URL policy as runtime MCP requests
  * (HTTPS enforced, redirects rejected), with the endpoint-origin fallback
@@ -467,23 +503,23 @@ export class McpOAuthBroker {
     private readonly network: RemoteTransportDependencies = {},
   ) {}
 
-  async statusFor(
-    server: ServerRef,
-    context: ActorRef,
-  ): Promise<"none" | "connected" | "reconnect"> {
+  async statusFor(server: ServerRef, context: ActorRef): Promise<SignIn["oauthStatus"]> {
+    return (await this.signInFor(server, context)).oauthStatus;
+  }
+
+  async signInFor(server: ServerRef, context: ActorRef): Promise<SignIn> {
     const { material } = await this.loadMaterial(server, context);
-    if (material.oauth?.tokens) return "connected";
-    return material.oauth ? "reconnect" : "none";
+    return signInOf(material);
   }
 
   /** What a server listing may say about stored material, without returning any of it. */
   statusForCiphertext(
     ciphertext: string | undefined,
     recordId: string | undefined,
-  ): { oauthStatus: "none" | "connected" | "reconnect"; credentialConflict: boolean } {
+  ): SignIn & { credentialConflict: boolean } {
     const material = ciphertext && recordId ? this.read(ciphertext, recordId) : {};
     return {
-      oauthStatus: material.oauth?.tokens ? "connected" : material.oauth ? "reconnect" : "none",
+      ...signInOf(material),
       // Saved before one credential was enforced; both are still sent until one is removed.
       credentialConflict: mcpCredentialConflict(material) !== null,
     };

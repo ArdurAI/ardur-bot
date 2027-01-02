@@ -12,11 +12,17 @@ export function integrationReturnId(value: string): string | null {
   return route ? (route[1] ?? "") : null;
 }
 
-export function focusIntegration(window: IntegrationWindow | null, id: string) {
+/** The page that started a sign-in goes on by itself, so it only needs its window back. */
+export function bringForward(window: IntegrationWindow | null) {
   if (!window || window.isDestroyed()) return;
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
+}
+
+export function focusIntegration(window: IntegrationWindow | null, id: string) {
+  if (!window || window.isDestroyed()) return;
+  bringForward(window);
   window.webContents.send("desktop.integrations.return", id);
 }
 

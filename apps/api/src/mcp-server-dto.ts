@@ -36,6 +36,8 @@ export function mcpServerDto(
   oauthStatus: McpServer["oauthStatus"] = "none",
   credentialConflict = false,
   credentialFlags?: McpCredentialFlags,
+  /** All that is saved comes from a sign-in that never worked out. */
+  unfinishedSignIn = false,
 ): McpServer {
   const args = Array.isArray(row.args)
     ? row.args.filter((item): item is string => typeof item === "string")
@@ -73,7 +75,7 @@ export function mcpServerDto(
     envKeys,
     headerKeys,
     ...(credentialFlags ? { credentialFlags } : {}),
-    hasSecret: row.secretId !== null,
+    hasSecret: row.secretId !== null && !unfinishedSignIn,
     ...(credentialConflict ? { credentialConflict } : {}),
     ...(row.imported ? { imported: ImportedProvenanceSchema.parse(row.imported) } : {}),
     oauthStatus,

@@ -161,3 +161,22 @@ it.each([
     expect(rows[0]?.state).toBe(expected);
   },
 );
+
+it("asks for a sign-in that was closed half-way, although the tools were reviewed before", () => {
+  const server = { id: "tea", name: "Tea", enabled: true, needsReview: false };
+  const rows = connectionOverview({
+    integrations: { catalog: [], connections: [] },
+    servers: [
+      {
+        ...server,
+        oauthStatus: "none",
+        unfinishedSignIn: true,
+        connectionState: "not-connected",
+        spaceAllowedTools: ["pour_tea"],
+      },
+    ],
+    devices: [],
+    channels: [],
+  });
+  expect(rows[0]?.state).toBe("needs-sign-in");
+});

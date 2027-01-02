@@ -23,7 +23,7 @@ type OverviewServer = Pick<
   | "needsReview"
   | "spaceAllowedTools"
   | "connectionState"
->;
+> & { unfinishedSignIn?: boolean };
 
 /** A server that was only added has not answered yet. Switched on does not mean connected. */
 function serverState(row: OverviewServer): ConnectionOverview["state"] {
@@ -31,6 +31,7 @@ function serverState(row: OverviewServer): ConnectionOverview["state"] {
   // Tools reviewed before stay stored, so a sign-in closed half-way must be asked for first.
   if (
     row.oauthStatus === "reconnect" ||
+    row.unfinishedSignIn ||
     row.connectionState === "cancelled" ||
     SIGN_IN_STATES.includes(row.connectionState ?? "")
   )
@@ -65,7 +66,9 @@ export function connectionOverview(input: {
         state:
           servers.get(row.id)?.enabled === false
             ? "not-connected"
-            : servers.get(row.id)?.oauthStatus === "reconnect" || SIGN_IN_STATES.includes(row.state)
+            : servers.get(row.id)?.oauthStatus === "reconnect" ||
+                servers.get(row.id)?.unfinishedSignIn ||
+                SIGN_IN_STATES.includes(row.state)
               ? "needs-sign-in"
               : row.state === "discovery-failed"
                 ? "error"
