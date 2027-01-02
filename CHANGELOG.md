@@ -109,6 +109,8 @@ request numbers are in brackets.
   Before, the skill was ignored without a word (#462, #466).
 - After a marketplace was added from a folder in the desktop app, the page shows it. Before, it looked
   as if nothing had happened (#750).
+- The "New skill" button appears together with the list of skills. Before, it moved when the list
+  arrived, and a click at that moment did nothing (#826).
 - After an import, Settings > Skills shows the new skills, also when the catalog was open (#753).
 - A bot can read the other files of an imported skill or of a plugin's skill, such as a page the
   recipe refers to. Before, they were stored but out of its reach. A long recipe or file can be read

@@ -55,6 +55,24 @@ vi.mock("@ardurbot/ui-web", () => {
 
 import { KnowledgeSection, SpaceMemorySection } from "./KnowledgeSection";
 
+it("offers a new skill once the list is there, so the button does not move", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let arrive!: (skills: unknown[]) => void;
+  api.list.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(<KnowledgeSection botId="bot-fixture" onSkillsChange={() => undefined} />),
+    );
+    expect(container.textContent).not.toContain("New skill");
+    await act(async () => arrive([]));
+    expect(container.textContent).toContain("New skill");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 it("disables skill rows while a completed save is refreshing the catalog", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const skill = {
