@@ -2922,6 +2922,10 @@ msgstr "无法连接此语音提供方"
 msgid "Could not connect to the computer screen"
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
+msgstr "无法连接到此机器人的电脑。如需查看原因，此服务器的所有者可在“设置 → 电脑”中进行测试。"
+
 #: src/pages/Auth.tsx
 #: src/pages/Shell.tsx
 msgid "Could not continue"

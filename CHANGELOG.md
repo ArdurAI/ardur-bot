@@ -696,6 +696,8 @@ request numbers are in brackets.
   `tasks show` (#376, #380).
 - When a bot works on another computer that is off or not connected, the chat says so. Before, it
   only said "Computer failed to boot" (#803).
+- When that computer refuses the sign-in, or its key is new, changed or missing, the chat says where
+  the owner of the server can see the cause (#807).
 
 ### Added
 

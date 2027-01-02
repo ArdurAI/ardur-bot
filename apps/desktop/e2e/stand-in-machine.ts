@@ -31,17 +31,21 @@ export async function startStandInMachine(folder: string) {
   const config = path.join(folder, "sshd_config");
   makeKey(key);
   makeKey(hostKey);
-  await copyFile(`${key}.pub`, path.join(folder, "authorized"));
+  const authorized = path.join(folder, "authorized");
+  const allow = () => copyFile(`${key}.pub`, authorized);
+  await allow();
   const lines = [
     `Port ${port}`,
     "ListenAddress 127.0.0.1",
     `HostKey ${hostKey}`,
-    `AuthorizedKeysFile ${path.join(folder, "authorized")}`,
+    `AuthorizedKeysFile ${authorized}`,
     "PasswordAuthentication no",
     "KbdInteractiveAuthentication no",
     "UsePAM no",
     "StrictModes no",
     "PidFile none",
+    // It would stop answering this machine for a while after a few refused sign-ins.
+    "PerSourcePenalties no",
     "Subsystem sftp internal-sftp",
   ];
   await writeFile(config, `${lines.join("\n")}\n`);
@@ -62,5 +66,8 @@ export async function startStandInMachine(folder: string) {
     knownHost: `[127.0.0.1]:${port} ${type} ${publicKey}\n`,
     start,
     stop: () => server?.kill(),
+    /** The machine no longer takes the key, until it is allowed again. */
+    refuse: () => writeFile(authorized, ""),
+    allow,
   };
 }

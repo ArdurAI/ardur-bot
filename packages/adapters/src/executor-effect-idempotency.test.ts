@@ -1923,14 +1923,38 @@ it("ends repeated setup failures with a safe error and releases the chat", async
 
 it.each([
   ["ssh: connect to host tea-room port 22: Connection refused", "Could not reach this bot's"],
+  ["sign-in-refused", "Could not connect to this bot's"],
+  ["Host key verification failed.", "Could not connect to this bot's"],
+  ["host-key-changed", "Could not connect to this bot's"],
+  ["credentials-missing", "Could not connect to this bot's"],
   ["Cannot connect to the Docker daemon. Is it running?", "Computer failed to boot"],
   ["private boot diagnostic", "Computer failed to boot"],
-])("says when the bot's other computer gives no answer: %s", async (cause, told) => {
+])("says what is wrong with the bot's other computer: %s", async (cause, told) => {
   const f = fixture();
   Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
   f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
   f.prisma.attempt.count.mockResolvedValue(2);
   vi.mocked(provisionComputer).mockRejectedValueOnce(new Error(cause));
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({ outcome: "failed", error: expect.stringContaining(told) }),
+  );
+});
+
+it.each([
+  ["sign-in-refused", "Could not connect to this bot's"],
+  ["not-reachable", "Could not reach this bot's"],
+  ["Connection refused by the model", "Connection refused by the model"],
+])("says what is wrong when the other computer is lost in a turn: %s", async (cause, told) => {
+  const f = fixture();
+  Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
+  f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
+  f.runtimeRun.mockImplementation(async function* () {
+    yield { type: "text", text: "Started work" };
+    throw new Error(cause);
+  });
 
   await f.executor.continueRun(f.runRecord.id, "worker-1");
 

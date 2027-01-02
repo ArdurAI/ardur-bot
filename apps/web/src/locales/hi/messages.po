@@ -2922,6 +2922,10 @@ msgstr "यह आवाज़ प्रोवाइडर कनेक्ट �
 msgid "Could not connect to the computer screen"
 msgstr ""
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers."
+msgstr "इस बॉट के कंप्यूटर से कनेक्ट नहीं हो सका। कारण देखने के लिए इस सर्वर का मालिक सेटिंग्स → कंप्यूटर में उसकी जाँच कर सकता है।"
+
 #: src/pages/Auth.tsx
 #: src/pages/Shell.tsx
 msgid "Could not continue"

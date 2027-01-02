@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_UNREACHABLE_MESSAGE,
   MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
@@ -57,6 +58,7 @@ afterEach(() => {
 it.each([
   ["Computer failed to boot", "Open bot settings"],
   [COMPUTER_UNREACHABLE_MESSAGE, "Open bot settings"],
+  [COMPUTER_NOT_CONNECTED_MESSAGE, "Open bot settings"],
   ["Could not start", "Retry"],
 ] as const)("replaces a working chat run with %s and offers %s", async (error, action) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
