@@ -1276,6 +1276,9 @@ restrict the published port with the host/network firewall. The existing web por
 and authentication setup remain separate. A private DNS name can be advertised
 instead, and explicit port forwarding may use a different advertised port.
 
+`install-images.sh` starts the server with its own file only, also in an update. After it, start the
+server with both files again. Until then paired devices cannot reach it.
+
 The listener exposes only the five POST device routes, over TLS 1.2 or newer. It
 forwards no cookies, authorization headers, general RPC or private key material.
 The allowed paths are `/device/pair`, `/device/code`, `/device/claim`,

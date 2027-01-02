@@ -5137,7 +5137,7 @@ msgstr "जांच कैसे करें"
 
 #: src/pages/DevicesSettings.tsx
 msgid "How to switch it on"
-msgstr "इसे चालू कैसे करें"
+msgstr "इसे कैसे चालू करें"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"
