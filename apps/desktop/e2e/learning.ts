@@ -15,7 +15,7 @@ async function openLearning(page: Page) {
 async function expectAnswer(page: Page, answer: string) {
   const answers = page.getByRole("main").getByText(answer, { exact: true });
   const before = await answers.count();
-  await composer(page).fill("repeat: Learned: tea");
+  await composer(page).fill("Which cup? repeat: Learned: tea");
   await composer(page).press("Enter");
   await expect(answers).toHaveCount(before + 1, { timeout: 90_000 });
 }
