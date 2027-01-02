@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { computerFailureText } from "../../lib/computer-failure";
 import { actionMessage } from "../../lib/orpc-action-message";
 import { lazy } from "../../lib/preload-recovery";
 import { rpc } from "../../lib/rpc";
@@ -140,7 +141,7 @@ export function WorkspaceFiles({
       case "This file no longer exists. Save it as a new file or close it.":
         return t`This file no longer exists. Save it as a new file or close it.`;
       default:
-        return t`Could not save this file. Try again.`;
+        return computerFailureText(reason) ?? t`Could not save this file. Try again.`;
     }
   };
   const [boundId, setBoundId] = useState<string | null>(sessionId);
@@ -331,7 +332,7 @@ export function WorkspaceFiles({
       }
     } catch (error) {
       if (alive.current && boundRef.current === target)
-        setError(describeSaveError(actionMessage(error, "")));
+        setError(describeSaveError(error instanceof ORPCError ? error.message : ""));
     } finally {
       savingRef.current = false;
       setWorkspaceFileSaving(false);

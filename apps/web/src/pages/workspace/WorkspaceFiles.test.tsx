@@ -29,9 +29,6 @@ vi.mock("@lingui/react/macro", () => {
     parts.reduce((text, part, index) => text + part + (values[index] ?? ""), "");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@lingui/core/macro", () => ({
-  msg: (parts: TemplateStringsArray) => ({ id: parts.join(""), message: parts.join("") }),
-}));
 vi.mock("@lingui/react", () => ({
   useLingui: () => ({ i18n: { _: (value: MessageDescriptor) => value.message ?? value.id } }),
 }));
@@ -379,6 +376,12 @@ describe("workspace files", () => {
     expect(host.querySelector("[role='alert']")?.textContent).toBe(
       "Computer changed. Refresh files.",
     );
+
+    const unreachable =
+      "Could not reach this bot's computer. Check that it is on and connected, then retry.";
+    api.save.mockRejectedValueOnce(new ORPCError("BAD_REQUEST", { message: unreachable }));
+    await click("Save");
+    expect(host.querySelector("[role='alert']")?.textContent).toBe(unreachable);
 
     api.save.mockRejectedValueOnce(new Error("socket hang up"));
     await click("Save");

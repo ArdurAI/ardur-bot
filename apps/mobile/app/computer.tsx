@@ -212,7 +212,7 @@ export default function Computer() {
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background, padding: 24 }}>
       {error ? (
-        <Text style={{ color: tokens.mutedForeground, marginBottom: 12 }}>{error}</Text>
+        <Text style={{ color: tokens.mutedForeground, marginBottom: 12 }}>{t(error)}</Text>
       ) : null}
       <View
         style={{

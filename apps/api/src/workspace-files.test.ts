@@ -117,6 +117,21 @@ describe("bot workspace files", () => {
       [{ data: { homeRevision: undefined } }],
     ]);
   });
+  it("says that the bot's other computer cannot be reached", async () => {
+    const f = fixture();
+    f.sandbox.listFiles.mockRejectedValue(new Error("not-reachable"));
+    await expect(f.files.list(actor, f.input)).rejects.toThrow("not-reachable");
+
+    f.computer.connectionId = "tea-room";
+    await expect(f.files.list(actor, f.input)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("Could not reach this bot's computer"),
+    });
+    // The database can be slow too. That says nothing about the computer.
+    const slow = "The timeout for this transaction was 5000 ms.";
+    f.sandbox.listFiles.mockRejectedValue(new Error(slow));
+    await expect(f.files.list(actor, f.input)).rejects.toThrow(slow);
+  });
   it("finds the files of a computer that was stopped before its first sleep", async () => {
     const root = await mkdtemp(path.join(tmpdir(), "ardurbot-stopped-"));
     try {

@@ -41,6 +41,7 @@ export * from "./composio-emulator.js";
 export * from "./computer-browser.js";
 export * from "./computer-connections.js";
 export * from "./computer-control.js";
+export * from "./computer-failure.js";
 export * from "./computer-idle.js";
 export * from "./computer-lifecycle.js";
 export * from "./computer-screens.js";

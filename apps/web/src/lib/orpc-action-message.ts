@@ -1,6 +1,7 @@
 import { refusedInput, rpcErrorMessage } from "@ardurbot/core";
 import { t } from "@lingui/core/macro";
 import { ORPCError } from "@orpc/client";
+import { computerFailureText } from "./computer-failure";
 import { hermesContextMessage } from "./hermes-refusal";
 
 /**
@@ -10,9 +11,9 @@ import { hermesContextMessage } from "./hermes-refusal";
 export function actionMessage(error: unknown, fallback: string): string {
   const limit = refusedInput(error)?.textLimit;
   if (limit !== undefined) return t`A text is too long. The limit is ${limit} characters.`;
-  return error instanceof ORPCError
-    ? hermesContextMessage(rpcErrorMessage(error, fallback))
-    : fallback;
+  if (!(error instanceof ORPCError)) return fallback;
+  const message = rpcErrorMessage(error, fallback);
+  return computerFailureText(message) ?? hermesContextMessage(message);
 }
 
 /** The server looked at the request and said no, so sending the same one again cannot help. */

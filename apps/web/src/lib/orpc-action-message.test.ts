@@ -1,3 +1,4 @@
+import { COMPUTER_NOT_CONNECTED_MESSAGE, COMPUTER_UNREACHABLE_MESSAGE } from "@ardurbot/contracts";
 import { BoardCreateSchema } from "@ardurbot/contracts/board";
 import { ORPCError } from "@orpc/client";
 import { expect, it } from "vitest";
@@ -40,6 +41,11 @@ it("shows a sentence the server wrote for people", () => {
       fallback,
     ),
   ).toBe("Another write is in progress. Try again in a few seconds.");
+});
+
+it("keeps what is wrong with a bot's other computer", () => {
+  for (const message of [COMPUTER_UNREACHABLE_MESSAGE, COMPUTER_NOT_CONNECTED_MESSAGE])
+    expect(actionMessage(new ORPCError("BAD_REQUEST", { message }), fallback)).toBe(message);
 });
 
 it("falls back when a user-facing code arrives with no sentence of its own", () => {
