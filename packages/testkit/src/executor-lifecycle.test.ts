@@ -1376,7 +1376,7 @@ describeIntegration("run executor lifecycle", () => {
       });
       await handles.prisma.thread.update({
         where: { id: thread.id },
-        data: { externalConversationId: conversation.id },
+        data: { botId: null, externalConversationId: conversation.id },
       });
       expect(await turnWithFailedSave(run.id, () => turn(run.id, []))).toEqual([]);
     });
