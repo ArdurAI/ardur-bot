@@ -1,8 +1,31 @@
 import type { IdeEntry } from "@ardurbot/contracts";
 import { Trans } from "@lingui/react/macro";
 import { ChevronDown, ChevronRight, File, Folder } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { basename } from "./files-model";
+
+/** A tree that is built anew reads all its open folders, and on a second computer each read is a
+ * connection of its own. SSH servers refuse connections when too many start at once. */
+const READS_AT_ONCE = 4;
+
+type ListFolder = (path: string, wanted: () => boolean) => Promise<IdeEntry[] | null>;
+
+/** Reads a few folders at a time. One that nobody wants any more when its turn comes gives null. */
+function fewAtATime(list: (path: string) => Promise<IdeEntry[]>): ListFolder {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (path, wanted) => {
+    if (running < READS_AT_ONCE) running += 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return wanted() ? await list(path) : null;
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
 
 export function FileTree({
   list,
@@ -24,12 +47,13 @@ export function FileTree({
   const folders = openFolders ?? ownFolders;
   const [entries, setEntries] = useState<IdeEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const listFolder = useMemo(() => fewAtATime(list), [list]);
   useEffect(() => {
     let live = true;
     setLoaded(false);
-    void list("")
+    void listFolder("", () => live)
       .then((rows) => {
-        if (live) {
+        if (live && rows) {
           setEntries(rows);
           setLoaded(true);
         }
@@ -40,7 +64,7 @@ export function FileTree({
     return () => {
       live = false;
     };
-  }, [list, onError]);
+  }, [listFolder, onError]);
   return (
     <div role="tree" aria-label={label} className="min-h-0 flex-1 overflow-auto py-2 text-sm">
       {loaded && entries.length === 0 ? (
@@ -53,7 +77,7 @@ export function FileTree({
           key={`${entry.kind}:${entry.path}`}
           entry={entry}
           depth={0}
-          list={list}
+          list={listFolder}
           onOpen={onOpen}
           onError={onError}
           selected={selected}
@@ -74,7 +98,7 @@ function TreeEntry({
 }: {
   entry: IdeEntry;
   depth: number;
-  list(path: string): Promise<IdeEntry[]>;
+  list: ListFolder;
   onOpen(path: string): void;
   onError(error: unknown): void;
   selected?: string;
@@ -89,9 +113,9 @@ function TreeEntry({
     if (!expanded) return;
     let live = true;
     setBusy(true);
-    void list(entry.path)
+    void list(entry.path, () => live)
       .then((rows) => {
-        if (live) setChildren(rows);
+        if (live && rows) setChildren(rows);
       })
       .catch((error) => {
         if (live) {
