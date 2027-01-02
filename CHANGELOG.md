@@ -34,6 +34,8 @@ request numbers are in brackets.
   continues. Before, it was marked as handled without the bot seeing it (#416).
 - Closing the desktop app also ends the command a bot was running, and the bot continues at the
   next start instead of about five minutes later (#417).
+- Clicking a notification opens the chat, group or Board item it is about. Before, it only brought
+  the window forward (#796).
 - A server keeps working when its database was stopped or restarted at the moment a bot finished
   something. Before, the background service could end, and on a server built from source no bot
   answered until somebody started it again (#779).

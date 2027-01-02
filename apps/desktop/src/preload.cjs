@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld("ardurbotDesktop", {
   notifications: {
     supported: () => ipcRenderer.invoke("desktop.notifications.supported"),
     show: (message) => ipcRenderer.invoke("desktop.notifications.show", message),
+    onOpen: (listener) => {
+      const handler = (_event, target) => listener(target);
+      ipcRenderer.on("desktop.notifications.open", handler);
+      return () => ipcRenderer.off("desktop.notifications.open", handler);
+    },
   },
   dock: {
     setWaitingCount: (count) => ipcRenderer.invoke("desktop.dock.waiting", count),

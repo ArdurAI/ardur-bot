@@ -176,6 +176,18 @@ describe("desktop preload bridge", () => {
     unsubscribe();
     expect(off).toHaveBeenCalledWith("desktop.shortcuts.run", listeners[0]);
   });
+  it("tells the page which notification was clicked, without the IPC event", () => {
+    const { on, off, exposeInMainWorld } = runPreload("preload.cjs");
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, ArdurBotDesktop];
+    const opened = vi.fn();
+    const unsubscribe = bridge.notifications!.onOpen!(opened);
+    expect(on).toHaveBeenCalledWith("desktop.notifications.open", expect.any(Function));
+    const target = { spaceId: "space", path: "/app/bot" };
+    on.mock.calls[0]?.[1]({ sender: "ipc-event" }, target);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(target);
+    unsubscribe();
+    expect(off).toHaveBeenCalledWith("desktop.notifications.open", on.mock.calls[0]?.[1]);
+  });
   it("exposes fixed customization operations and resolves dropped files inside preload", async () => {
     const { invoke, exposeInMainWorld } = runPreload("preload.cjs");
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, ArdurBotDesktop];

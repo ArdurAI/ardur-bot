@@ -58,6 +58,9 @@ export interface DesktopBootSnapshot {
   theme: UserPreferences["theme"];
 }
 
+/** The page of the app that a notification is about. */
+export type NotificationTarget = { spaceId: string; path: string };
+
 export interface ArdurBotDesktop {
   /** Older desktop apps lack this; the page then keeps its own cache only. */
   boot?: { save(snapshot: DesktopBootSnapshot): Promise<void> };
@@ -70,7 +73,14 @@ export interface ArdurBotDesktop {
   customization?: DesktopCustomization;
   notifications?: {
     supported(): Promise<boolean>;
-    show(message: { title: string; body: string; threadId: string }): Promise<boolean>;
+    show(message: {
+      title: string;
+      body: string;
+      threadId: string;
+      target?: NotificationTarget;
+    }): Promise<boolean>;
+    /** The person clicked a notification. Older desktop apps only bring the window forward. */
+    onOpen?(listener: (target: NotificationTarget) => void): () => void;
   };
   /** macOS Dock badge. Missing on older desktops and in the browser. */
   dock?: {
