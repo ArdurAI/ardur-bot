@@ -100,6 +100,13 @@ export type BoundApprovalRoute = {
   hostCommand?: HostCommandApproval;
 };
 
+/** What the limits of a device see: a connected tool never counts as the built-in of that name. */
+export function limitedToolName(route: BoundApprovalRoute): string {
+  return route.connectorId === "builtin"
+    ? route.toolName
+    : `${route.connectorId}__${route.toolName}`;
+}
+
 export function catalogApprovalRequest(
   toolName: string,
   args: Record<string, unknown>,

@@ -2,7 +2,8 @@ import { execFile, execSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { captureScreenshot, openUserSettings, rpc } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 

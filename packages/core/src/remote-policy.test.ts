@@ -131,10 +131,10 @@ describe("remote execution ceiling", () => {
       }),
     ).toMatchObject({ allowed: false, askAtHome: false });
   });
-  it("requires a separate delegation grant", () => {
+  it.each(["message_bot", "assign"])("requires a separate delegation grant for %s", (tool) => {
     expect(
       checkRemoteTool({
-        tool: "message_bot",
+        tool,
         authority: { ...authority, device: ["dispatch", "ordinary"] },
         revoked: false,
         lastPresenceAt: now,
@@ -142,8 +142,7 @@ describe("remote execution ceiling", () => {
       }),
     ).toMatchObject({ allowed: false, askAtHome: false });
     expect(
-      checkRemoteTool({ tool: "message_bot", authority, revoked: false, lastPresenceAt: null, now })
-        .allowed,
+      checkRemoteTool({ tool, authority, revoked: false, lastPresenceAt: now, now }).allowed,
     ).toBe(true);
   });
 });

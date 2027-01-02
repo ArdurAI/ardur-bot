@@ -4,6 +4,7 @@ import { canonicalDispatchJson } from "@ardurbot/contracts";
 import {
   classifyRemoteTool,
   effectiveRemoteAuthority,
+  peerHoldBoundEffect,
   type RemotePolicyDecision,
   remotePermissionExpansion,
 } from "@ardurbot/core";
@@ -23,7 +24,11 @@ import {
   requireDispatchEnabled,
 } from "@ardurbot/db";
 import type { BoundApprovalRoute } from "./approval-effect.js";
-import { boundDirectApprovalDetails, catalogApprovalDetails } from "./approval-effect.js";
+import {
+  boundDirectApprovalDetails,
+  catalogApprovalDetails,
+  limitedToolName,
+} from "./approval-effect.js";
 import { BACKGROUND_WORK_PROBE, cancelComputerRunWorkArgv } from "./computer-idle.js";
 import { integrationApprovalDetailsForCall, mcpGrantForBot } from "./integration-access.js";
 
@@ -214,6 +219,23 @@ export async function validateDeviceApproval(
     !effectiveRemoteAuthority(await loadRemoteAuthority(tx, grant, run.botId)).includes("approve")
   )
     throw new DeviceRequestError("Answer this approval at home.");
+  // This device joins the task with its answer, and another one that sent the task may have fewer
+  // rights. A yes that one of them may not give would be used up for nothing, so the card stays
+  // open for home.
+  const requireRights = async (tool: string) => {
+    const own = await evaluateRemoteExecution(
+      tx as PrismaClient,
+      { ...run, originDeviceGrantId: grant.id },
+      tool,
+    );
+    if (!own.allowed) throw new DeviceRequestError(own.reason);
+    const decision = await currentRemoteDecision(tx as PrismaClient, run.id, tool).catch(
+      (error) => {
+        throw error instanceof DispatchStopRequested ? fail() : error;
+      },
+    );
+    if (!decision.allowed) throw new DeviceRequestError(decision.reason);
+  };
   if (effect.kind === "peer_hold") {
     const owner = await tx.deploymentSettings.findUnique({
       where: { id: "default" },
@@ -221,31 +243,19 @@ export async function validateDeviceApproval(
     });
     if (grant.kind === "channel" || owner?.ownerUserId !== grant.userId)
       throw new DeviceRequestError("Answer this approval at home.");
+    const bound = peerHoldBoundEffect(effect.request);
+    if (input.decision !== "deny" && bound.kind === "bound")
+      await requireRights(bound.effect.toolName);
   } else if (!route) {
     throw fail();
   } else {
+    const tool = limitedToolName(route);
     if (
       grant.kind === "channel" &&
-      (classifyRemoteTool(route.toolName) !== "ordinary" ||
-        remotePermissionExpansion(route.toolName))
+      (classifyRemoteTool(tool) !== "ordinary" || remotePermissionExpansion(tool))
     )
       throw new DeviceRequestError("Approve this at home.");
-    if (input.decision !== "deny") {
-      const decision = await evaluateRemoteExecution(
-        tx as PrismaClient,
-        { ...run, originDeviceGrantId: grant.id },
-        route.toolName,
-      );
-      if (!decision.allowed) throw new DeviceRequestError(decision.reason);
-      // Another device that sent the task may have fewer rights. Then this yes would be used up
-      // for nothing, so the card stays open for home.
-      const whole = await currentRemoteDecision(tx as PrismaClient, run.id, route.toolName).catch(
-        (error) => {
-          throw error instanceof DispatchStopRequested ? fail() : error;
-        },
-      );
-      if (!whole.allowed) throw new DeviceRequestError(whole.reason);
-    }
+    if (input.decision !== "deny") await requireRights(tool);
     if (route.connectorId === "mcp") {
       const assignment = await mcpGrantForBot(tx as PrismaClient, run, route.resourceId);
       if (!assignment || route.resourceRevision !== assignment.server.revision) throw fail();

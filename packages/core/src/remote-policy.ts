@@ -46,6 +46,7 @@ const DELEGATION_TOOLS = new Set([
   "spawn_bot",
   "handoff_to_bot",
   "ask_members",
+  "assign",
 ]);
 const FORBIDDEN_TOOLS = new Set([
   "add_mcp_server",

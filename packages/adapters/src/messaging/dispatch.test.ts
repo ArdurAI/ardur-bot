@@ -232,15 +232,23 @@ describe("chat Dispatch actions", () => {
   });
   it("reuses the P1 bound validator for a scoped once-only answer", async () => {
     const f = fixture();
-    calls.route.mockReturnValue({ toolName: "read_file" });
+    calls.route.mockReturnValue({ connectorId: "builtin", toolName: "read_file" });
     await f.dispatch.consume(installation, { ...event, action: `allow:${f.binding.nonce}` });
     expect(f.events.answerRunInput).toHaveBeenCalledWith(
       expect.objectContaining({ answer: "allow", deviceApprovalValidator: expect.any(Function) }),
     );
   });
+  it("leaves a connected tool for home, also when it is named like a built-in one", async () => {
+    const f = fixture();
+    calls.route.mockReturnValue({ connectorId: "mcp", toolName: "read_file" });
+    await f.dispatch.notifications(installation);
+    expect(calls.enqueue.mock.calls[0]?.[1].card.actions).toBeUndefined();
+    await f.dispatch.consume(installation, { ...event, action: `allow:${f.binding.nonce}` });
+    expect(f.events.answerRunInput).not.toHaveBeenCalled();
+  });
   it("approval cards contain the preview and two actions, never Always", async () => {
     const f = fixture();
-    calls.route.mockReturnValue({ toolName: "read_file" });
+    calls.route.mockReturnValue({ connectorId: "builtin", toolName: "read_file" });
     await f.dispatch.notifications(installation);
     await f.dispatch.notifications(installation);
     const first = calls.enqueue.mock.calls[0]?.[1];

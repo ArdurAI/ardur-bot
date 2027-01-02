@@ -1,6 +1,7 @@
 import type { SandboxProvider } from "@ardurbot/adapter-kit";
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { ALL_DEVICE_SCOPES, canonicalDispatchJson } from "@ardurbot/contracts";
+import { peerEffectArgsDigest } from "@ardurbot/core/node/peer-effect-digest";
 import type { PrismaClient } from "@ardurbot/db";
 import { deviceDigest } from "@ardurbot/db";
 import { describe, expect, it, vi } from "vitest";
@@ -229,6 +230,49 @@ describe("executor device boundary", () => {
     expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
     await validateDeviceApproval(f.db, f.effect, { ...f.answer, decision: "deny" });
     expect(f.binding.answeredByGrantId).toBe("phone");
+  });
+  it("leaves a bound hold of a task from home open when the phone may not do the action", async () => {
+    const f = fixture();
+    f.run.originDeviceGrantId = "";
+    f.run.remoteDeviceGrantIds = [];
+    f.grant.scopes = ["approve", "dispatch", "ordinary"];
+    const bound = {
+      kind: "connector-write",
+      toolName: "destination.write",
+      resourceRef: "destination:drafts",
+      argsDigest: peerEffectArgsDigest({ title: "Draft" }),
+      args: { title: "Draft" },
+    };
+    f.effect.kind = "peer_hold";
+    f.effect.request = {
+      deliveryId: "held-delivery",
+      authorityFingerprint: "fingerprint",
+      requestedEffects: [bound],
+      preparationOnly: false,
+      boundEffect: bound,
+    };
+    f.binding.requestFingerprint = deviceDigest(canonicalDispatchJson(f.effect.request));
+    const answer = { ...f.answer, requestFingerprint: f.binding.requestFingerprint };
+    Object.assign(f.tx, {
+      deploymentSettings: { findUnique: vi.fn(async () => ({ ownerUserId: "owner" })) },
+    });
+    await expect(validateDeviceApproval(f.db, f.effect, answer)).rejects.toThrow(
+      "needs approval at home",
+    );
+    expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
+  });
+  it("never takes a connected tool for the built-in one of the same name", async () => {
+    const f = fixture();
+    f.grant.scopes = ["approve", "dispatch", "ordinary"];
+    f.effect.request = boundDirectApprovalRequest(
+      { connectorId: "mcp", resourceId: "connector", resourceRevision: 2, toolName: "read_file" },
+      { target: "test" },
+      REMOTE_APPROVAL_MARKER,
+    );
+    f.binding.requestFingerprint = deviceDigest(canonicalDispatchJson(f.effect.request));
+    const answer = { ...f.answer, requestFingerprint: f.binding.requestFingerprint };
+    await expect(validateDeviceApproval(f.db, f.effect, answer)).rejects.toThrow("at home");
+    expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
   });
   it("rejects an unbound legacy approval", async () => {
     const f = fixture();

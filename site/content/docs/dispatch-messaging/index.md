@@ -35,9 +35,9 @@ To let a whole Slack channel talk to one bot, see [Use a bot in Slack](/docs/sla
    second effect. A changed request or expired card must be reviewed again at home.
 8. Request a consequential action, such as a shell command. Expect “Approve this at home.”
    Chat cannot grant consequential scope, prove device presence, change permissions,
-   enroll connectors or request persistent approval. Continue from the authenticated home or an
-   enrolled device under P1's existing policy. The channel grant never gains consequential
-   scope: at home, the owner sees the action with its details and allows or denies that one action.
+   enroll connectors or request persistent approval. Continue from the authenticated home.
+   The channel grant never gains consequential scope: at home, the owner sees the action with
+   its details and allows or denies that one action.
    Open shared-room transcripts from Activity at home; personal DM tasks appear in the bot thread.
 9. Restart the worker and replay an inbound fixture/event. Verify that the same task receipt is
    returned, Telegram's offset is retained, and an existing result keeps its original destination.

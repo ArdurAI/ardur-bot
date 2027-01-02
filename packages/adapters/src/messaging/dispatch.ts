@@ -22,6 +22,7 @@ import {
   requireDispatchEnabled,
   wakeStoppedRuns,
 } from "@ardurbot/db";
+import { limitedToolName } from "../approval-effect.js";
 import { approvalRequestRoute, validateDeviceApproval } from "../remote-execution.js";
 import { admitRoutedDispatch as admitDispatch } from "../routing/dispatch.js";
 
@@ -116,8 +117,8 @@ export function createMessagingDispatch(deps: {
           const route = approvalRequestRoute(effect?.request);
           if (
             !route ||
-            classifyRemoteTool(route.toolName) !== "ordinary" ||
-            remotePermissionExpansion(route.toolName)
+            classifyRemoteTool(limitedToolName(route)) !== "ordinary" ||
+            remotePermissionExpansion(limitedToolName(route))
           ) {
             await auditDevice(prisma, "remote.consequential.blocked", {
               instanceId: grant.instanceId,
@@ -299,8 +300,8 @@ export function createMessagingDispatch(deps: {
                 binding &&
                 binding.expiresAt > new Date() &&
                 route &&
-                classifyRemoteTool(route.toolName) === "ordinary" &&
-                !remotePermissionExpansion(route.toolName)
+                classifyRemoteTool(limitedToolName(route)) === "ordinary" &&
+                !remotePermissionExpansion(limitedToolName(route))
               ) {
                 card = {
                   text: [ask.text, ask.detail].filter(Boolean).join("\n"),
