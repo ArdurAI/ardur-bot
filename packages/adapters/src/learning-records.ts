@@ -25,9 +25,14 @@ export async function loadLearningRecords(prisma: PrismaClient, runId: string) {
       orderBy: { seq: "asc" },
       take: 300,
     }),
-    // A review's own metering must not alter the source it is checking for staleness.
+    // Calls made after the turn must not make its review stale: the review itself, and the brief,
+    // which is refreshed right after every turn.
     prisma.usageRecord.findMany({
-      where: { runId: run.id, spaceId: run.spaceId, purpose: { not: "detached-learning" } },
+      where: {
+        runId: run.id,
+        spaceId: run.spaceId,
+        purpose: { notIn: ["detached-learning", "summary"] },
+      },
       take: 100,
     }),
     prisma.externalEffect.findMany({

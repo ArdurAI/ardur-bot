@@ -201,6 +201,8 @@ request numbers are in brackets.
   (#535).
 - The chat stays at its latest message after a click, when a panel opens, when the window gets
   smaller and when you send something. "Load earlier messages" keeps your place (#532).
+- With Learning on, a normal chat can lead to a suggestion again. Before, the review after a turn gave
+  up, because the bot's short notes on the chat were renewed at the same time (#800).
 - When a comparison, a learning suggestion or a new goal is refused, the window says why. Before, it
   only said to try again (#533, #534, #537, #541).
 - On a phone, the "Views" and "+" menus stay on the screen, and Safari no longer zooms into the page
