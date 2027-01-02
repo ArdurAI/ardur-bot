@@ -2384,14 +2384,14 @@ msgstr ""
 msgid "Computers"
 msgstr "Bilgisayarlar"
 
-#: src/components/ComputersUnavailableHint.tsx
-msgid "Computers are off. Set SANDBOX_PROVIDER=docker with SANDBOX_SUPERVISOR_TOKEN, or set SANDBOX_PROVIDER to e2b, daytona, or box with its API key. Recreate the stack after changing .env."
-msgstr "Bilgisayarlar kapalı. SANDBOX_PROVIDER=docker ve SANDBOX_SUPERVISOR_TOKEN ayarlayın; ya da SANDBOX_PROVIDER değerini e2b, daytona veya box yapıp API anahtarını ekleyin. .env değişince stacki yeniden oluşturun."
-
 #: src/pages/ComputerProfilesSettings.tsx
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Computers are unavailable; reconnect and try again."
 msgstr ""
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "Computers are switched off on this server."
+msgstr "Bu sunucuda bilgisayarlar kapalı."
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Computers that can run tasks with access to local files, computer use, browser use, and local MCPs"
@@ -5138,6 +5138,10 @@ msgstr "Nasıl kontrol edilir"
 #: src/pages/DevicesSettings.tsx
 msgid "How to switch it on"
 msgstr "Nasıl açılır"
+
+#: src/components/ComputersUnavailableHint.tsx
+msgid "How to switch them on"
+msgstr "Nasıl açılırlar"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"

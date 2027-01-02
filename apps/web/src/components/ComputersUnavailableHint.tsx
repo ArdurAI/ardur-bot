@@ -1,14 +1,15 @@
-import { Trans } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
+import { ServerGuideLink } from "./ServerGuideLink";
 
-/** Short path when computers are off (none) or Docker is misconfigured. */
-export function ComputersUnavailableHint({ className }: { className?: string }) {
+/** For a server that runs without computers. What switches them on depends on its installation. */
+export function ComputersUnavailableHint() {
+  const { t } = useLingui();
   return (
-    <p data-testid="computers-unavailable-hint" className={className}>
-      <Trans>
-        Computers are off. Set SANDBOX_PROVIDER=docker with SANDBOX_SUPERVISOR_TOKEN, or set
-        SANDBOX_PROVIDER to e2b, daytona, or box with its API key. Recreate the stack after changing
-        .env.
-      </Trans>
+    <p data-testid="computers-unavailable-hint" className="text-center text-muted-foreground">
+      {t`Computers are switched off on this server.`}{" "}
+      <ServerGuideLink section="choosing-a-computer-provider">
+        {t`How to switch them on`}
+      </ServerGuideLink>
     </p>
   );
 }

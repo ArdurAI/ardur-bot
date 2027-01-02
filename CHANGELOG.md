@@ -57,6 +57,8 @@ request numbers are in brackets.
   at home and answers in its chat account. Before, it treated that device as its sender (#795).
 - After a forgotten password, the person who runs a server without email can make a link for a new one.
   The sign-in page says so; before, it did not mention a way back (#831).
+- On a server without computers, the chat's "Screen" says so and links to the guide. Before, it also
+  named a setting that a public server cannot use, and it offered to open a screen (#836).
 - The Devices page shows where the guide says how to switch on pairing. Before, it named one setting,
   and with that one alone the server did not start (#835).
 - The services of a server built from source start again after a crash or a reboot, as they already

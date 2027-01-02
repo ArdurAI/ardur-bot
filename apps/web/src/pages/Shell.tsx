@@ -4664,20 +4664,20 @@ export function ShellPage({
                       computer,
                       open: computerOpen,
                       url: embeddedScreenUrl,
-                      error: computerScreenError,
+                      error: computersAreUnavailable(bootstrapMe?.sandboxProvider) ? (
+                        <ComputersUnavailableHint />
+                      ) : (
+                        computerScreenError
+                      ),
                       status:
-                        !embeddedScreenUrl || computer?.state !== "running" ? (
-                          computersAreUnavailable(bootstrapMe?.sandboxProvider) ? (
-                            <ComputersUnavailableHint />
-                          ) : (
-                            computerPlaceholder(
+                        !embeddedScreenUrl || computer?.state !== "running"
+                          ? computerPlaceholder(
                               computer?.state,
                               booting,
                               computerLabel(computer?.mode, active.name),
                               computer?.imagePulling ? computer.imagePullPercent : undefined,
                             )
-                          )
-                        ) : null,
+                          : null,
                       onOpen: () => void openComputer(undefined, true),
                     }}
                     routines={
