@@ -328,6 +328,11 @@ export async function bundleServices() {
     acceptedLicences: accepted.licences,
   });
   await writeFile(path.join(servicesDir, THIRD_PARTY_NOTICES_FILE), notices.text);
+  // The package of libvips names the libraries inside it but has none of their texts.
+  await cp(
+    path.join(desktopDir, "licenses", "libvips.txt"),
+    path.join(servicesDir, "LIBVIPS_NOTICES.txt"),
+  );
   return { servicesDir, externals: [...externals].sort(), noticePackages: notices.packages };
 }
 

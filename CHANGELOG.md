@@ -229,6 +229,8 @@ request numbers are in brackets.
   sleep although routines were on (#546).
 - The desktop app's menu offers "Local Server Settings…" and "Stop Local Stack" only when Ardur runs
   in Docker. Without it, the first showed an error and the second stopped everything (#547).
+- The desktop app carries the licence texts of the library that it uses for pictures, and of the
+  libraries inside that one (#820).
 - A Mac shows the memory that it can really give to new work. Before, it looked almost full, and a
   bot could be moved away from it for no reason (#542).
 - In the desktop app, Extensions and Plugins say why they cannot be read, for example because the
