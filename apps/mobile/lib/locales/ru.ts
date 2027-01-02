@@ -915,8 +915,8 @@ export const RU_MESSAGES: Record<string, string> = {
   Organic: "Органичный",
   "Other model…": "Другая модель…",
   Password: "Пароль",
-  "Password recovery is not configured for this server":
-    "Восстановление пароля не настроено для этого сервера",
+  "This server sends no email. The person who runs it can make a link for a new password.":
+    "Этот сервер не отправляет письма. Тот, кто им управляет, может создать ссылку для нового пароля.",
   "Password updated": "Пароль обновлён",
   "Passwords do not match": "Пароли не совпадают",
   "Paste a replacement key": "Вставьте запасной ключ",

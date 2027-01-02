@@ -865,7 +865,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   Organic: "有机",
   "Other model…": "其他模型…",
   Password: "密码",
-  "Password recovery is not configured for this server": "此服务器未配置密码找回",
+  "This server sends no email. The person who runs it can make a link for a new password.":
+    "此服务器不发送电子邮件。服务器的管理者可以创建用于设置新密码的链接。",
   "Password updated": "密码已更新",
   "Passwords do not match": "两次输入的密码不一致",
   "Paste a replacement key": "粘贴替换密钥",

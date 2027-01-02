@@ -269,6 +269,19 @@ loopback host, and does not start on a server with a public address. In `NODE_EN
 `http://127.0.0.1:3100/api/dev/emails` with cache disabled; the API logs only delivery
 metadata, never reset tokens. The inbox route is not registered in test, staging, or production.
 
+### A forgotten password without email
+
+A server without an email provider cannot send a reset link. The person who runs the server makes one:
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec api \
+  pnpm password:reset person@example.com
+```
+
+For another installation, use its own Compose file. In a source checkout without Docker, run
+`pnpm password:reset person@example.com`. The link works once, within an hour, and ends the other
+sign-ins of this account. Whoever opens it can take over the account, so give it only to its owner.
+
 ### Logging
 
 Backend services write structured logs to stdout. `LOG_LEVEL` is `debug`, `info`, `warn`, `error`,

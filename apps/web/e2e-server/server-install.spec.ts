@@ -36,6 +36,28 @@ async function runWithoutDatabase(page: Page, command: string, answer: string) {
   await expect(said).toBeVisible({ timeout: 120_000 });
 }
 
+/** The server sends no email, so the person who runs it makes the link for a new password. */
+async function forgetPassword(page: Page, email: string) {
+  const said = execSync(`${SERVER_COMPOSE} exec -T api pnpm password:reset ${email}`).toString();
+  const link = /^https?:\/\/\S+\/reset-password\?token=\w+$/m.exec(said)?.[0] ?? "";
+  await page.goto(link);
+  await page.getByLabel("New password").fill("another-kettle-12");
+  await page.getByLabel("Confirm password").fill("another-kettle-12");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByText("Password updated")).toBeVisible();
+  // The link works once, and the old sign-in has ended.
+  await page.goto(link);
+  await page.getByLabel("New password").fill("third-kettle-123");
+  await page.getByLabel("Confirm password").fill("third-kettle-123");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByRole("alert")).toHaveText("This reset link is invalid or expired");
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("another-kettle-12");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  await expect(page).toHaveURL(/\/app/);
+}
+
 test("a new server answers, runs a command in a container, and keeps it all", async ({
   page,
 }, testInfo) => {
@@ -83,6 +105,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
       await runWithoutDatabase(page, "sleep 12 && printf 'cup-%s' 2", "its outcome is unknown");
       await runCommand(page, "printf 'cup-%s' 3", "cup-3");
       await captureScreenshot(page, testInfo, "server-database-was-away");
+      await forgetPassword(page, "owner@example.test");
     }
     expect(problems).toEqual([]);
   } finally {

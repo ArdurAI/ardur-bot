@@ -166,12 +166,20 @@ it("sends the reset link when the button is pressed before the server has answer
   expect(container.textContent).toContain("Check your email");
 });
 
+it("says who can help when the server sends no email", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ passwordReset: false, resetUrl: null })),
+  );
+  await submitForgotPassword();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    "This server sends no email. The person who runs it can make a link for a new password.",
+  );
+  expect(container.querySelector("input")).toBeNull();
+  expect(auth.reset).not.toHaveBeenCalled();
+});
+
 it.each([
-  [
-    "the server has no recovery",
-    async () => Response.json({ passwordReset: false, resetUrl: null }),
-    "Password recovery is not configured for this server",
-  ],
   [
     "the server does not answer",
     async () => {

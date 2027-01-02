@@ -143,6 +143,23 @@ test("logout protects bot deep links and sign-in restores the session", async ({
   await expect(page.getByTestId("transcript").getByText(message, { exact: true })).toBeVisible();
 });
 
+test("a server without email says who can help with a forgotten password", async ({
+  page,
+}, testInfo) => {
+  await page.route("**/api/auth/capabilities", (route) =>
+    route.fulfill({ json: { passwordReset: false, resetUrl: null } }),
+  );
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "This server sends no email. The person who runs it can make a link for a new password.",
+  );
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "password-reset-without-email");
+  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible();
+});
+
 test("changes and recovers an email password", async ({ page }, testInfo) => {
   const stamp = Date.now();
   const email = `password-recovery-${stamp}@example.test`;

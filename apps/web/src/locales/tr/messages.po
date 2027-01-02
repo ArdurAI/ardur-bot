@@ -7316,10 +7316,6 @@ msgstr "Karşılandı"
 msgid "Password"
 msgstr "Parola"
 
-#: src/pages/Auth.tsx
-msgid "Password recovery is not configured for this server"
-msgstr "Bu sunucu için parola kurtarma yapılandırılmamış"
-
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Password updated"
@@ -10212,6 +10208,10 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by an extension"
 msgstr ""
+
+#: src/pages/Auth.tsx
+msgid "This server sends no email. The person who runs it can make a link for a new password."
+msgstr "Bu sunucu e-posta göndermez. Sunucuyu yöneten kişi yeni parola için bir bağlantı oluşturabilir."
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx
