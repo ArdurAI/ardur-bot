@@ -60,7 +60,10 @@ async function fixture() {
             : null,
       ),
     },
-    computer: { findFirst: vi.fn(async () => computer), updateMany: vi.fn(async () => ({})) },
+    computer: {
+      findFirst: vi.fn(async () => computer),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    },
     actionApprovalRule: { findMany: vi.fn(async () => []) },
   };
   const home = { list: vi.fn(async () => []), readFile: vi.fn(), writeFile: vi.fn() };

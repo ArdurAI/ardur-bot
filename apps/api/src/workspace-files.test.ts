@@ -482,7 +482,12 @@ describe("bot workspace files", () => {
         expect.anything(),
       );
       expect(f.sandbox.writeFile).not.toHaveBeenCalled();
-      expect(f.db.computer.updateMany).not.toHaveBeenCalled();
+      // Only the note that the saved home has a newer file than the computer's own disk.
+      expect(f.db.computer.updateMany).toHaveBeenCalledOnce();
+      expect(f.db.computer.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: "computer", state: "stopped" }),
+        data: { homeEditedPaths: { push: "bots/bot/notes.md" } },
+      });
     },
   );
 
