@@ -3674,6 +3674,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let toolCallStreak: ToolCallStreak = { key: undefined, count: 0 };
         let lastComputerFrameId: string | undefined;
         let terminalCheckpointComplete = false;
+        // The bot has said its last word; what can still fail is the saving of its files.
+        let answered = false;
         let approvalPausePending = false;
         let handedOff = false;
         let publishedChiefResult = false;
@@ -8258,6 +8260,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
           }
 
+          answered = true;
           await runStep("workspace", () => workspaceCheckpoint.flush());
           terminalCheckpointComplete = true;
           await flushProgressSaves();
@@ -8525,6 +8528,25 @@ export function createRunExecutor(deps: ExecutorDeps) {
               return;
             }
           }
+          // The person has read this answer already. Where others read it, or where it may be
+          // no answer at all, the turn fails without it.
+          let answer: MessageBlock[] | undefined;
+          if (
+            answered &&
+            !terminalCheckpointComplete &&
+            assembled.trim() &&
+            !run.delegationId &&
+            !comparisonRun &&
+            !runAllowsSilentEmpty(run.trigger) &&
+            !handedOff &&
+            !publishedChiefResult &&
+            audience === undefined &&
+            !thread.externalConversationId
+          ) {
+            flushPendingTools();
+            const blocks = redactBlocks(turnSegments(), runSecrets);
+            if (!containsSecret(extractText(blocks), runSecrets)) answer = blocks;
+          }
           const failed = await finalizeTurn({
             onCommitted: () =>
               tracePoint(runId, "terminal.committed", { attempt: fence, outcome: "failed" }),
@@ -8538,6 +8560,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             leaseFence: fence,
             outcome: "failed",
             error: message,
+            answer,
             providerErrorKind,
             ...(error instanceof RuntimePinError
               ? { runtimeProblem: redactTaskValue(error.problem, runSecrets) }
