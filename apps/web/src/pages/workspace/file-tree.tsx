@@ -10,13 +10,18 @@ export function FileTree({
   onError,
   selected,
   label = "IDE",
+  openFolders,
 }: {
   list(path: string): Promise<IdeEntry[]>;
   onOpen(path: string): void;
   onError(error: unknown): void;
   selected?: string;
   label?: string;
+  /** The open folders, for a tree that is built anew from time to time. */
+  openFolders?: Set<string>;
 }) {
+  const [ownFolders] = useState(() => new Set<string>());
+  const folders = openFolders ?? ownFolders;
   const [entries, setEntries] = useState<IdeEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -52,6 +57,7 @@ export function FileTree({
           onOpen={onOpen}
           onError={onError}
           selected={selected}
+          openFolders={folders}
         />
       ))}
     </div>
@@ -64,6 +70,7 @@ function TreeEntry({
   onOpen,
   onError,
   selected,
+  openFolders,
 }: {
   entry: IdeEntry;
   depth: number;
@@ -71,8 +78,9 @@ function TreeEntry({
   onOpen(path: string): void;
   onError(error: unknown): void;
   selected?: string;
+  openFolders: Set<string>;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(() => openFolders.has(entry.path));
   const [children, setChildren] = useState<IdeEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -95,7 +103,12 @@ function TreeEntry({
       live = false;
     };
   }, [expanded, entry.path, list, onError]);
-  const open = () => (entry.kind === "dir" ? setExpanded((value) => !value) : onOpen(entry.path));
+  const show = (next: boolean) => {
+    setExpanded(next);
+    if (next) openFolders.add(entry.path);
+    else openFolders.delete(entry.path);
+  };
+  const open = () => (entry.kind === "dir" ? show(!expanded) : onOpen(entry.path));
   return (
     <div
       role="treeitem"
@@ -121,11 +134,10 @@ function TreeEntry({
         )
           event.preventDefault();
         if (event.key === "Enter" || event.key === " ") open();
-        else if (event.key === "ArrowRight")
-          entry.kind === "dir" ? setExpanded(true) : onOpen(entry.path);
+        else if (event.key === "ArrowRight") entry.kind === "dir" ? show(true) : onOpen(entry.path);
         else if (event.key === "ArrowLeft")
           expanded
-            ? setExpanded(false)
+            ? show(false)
             : event.currentTarget.parentElement?.closest<HTMLElement>('[role="treeitem"]')?.focus();
         else if (event.key === "ArrowDown") rows[index + 1]?.focus();
         else if (event.key === "ArrowUp") rows[index - 1]?.focus();
@@ -164,6 +176,7 @@ function TreeEntry({
               onOpen={onOpen}
               onError={onError}
               selected={selected}
+              openFolders={openFolders}
             />
           ))}
         </fieldset>

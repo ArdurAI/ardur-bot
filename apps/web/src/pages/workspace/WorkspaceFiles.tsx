@@ -31,6 +31,7 @@ import {
   type WorkspaceFileSession,
   type WorkspaceOpenFile,
   workspaceFileSessionId,
+  workspaceOpenFolders,
   writeWorkspaceFileSession,
 } from "./file-sessions";
 import { FileTree } from "./file-tree";
@@ -444,6 +445,7 @@ export function WorkspaceFiles({
             onOpen={open}
             onError={onLoadError}
             selected={current?.path}
+            openFolders={sessionId ? workspaceOpenFolders(sessionId) : undefined}
           />
         </div>
         <div

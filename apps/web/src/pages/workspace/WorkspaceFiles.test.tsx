@@ -577,6 +577,28 @@ describe("workspace generation recovery", () => {
     expect(host.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("keeps the folders open when the view is built anew, also inside each other", async () => {
+    const rows: Record<string, { path: string; kind: string; size: number }[]> = {
+      "": [{ path: "tea", kind: "dir", size: 0 }],
+      tea: [{ path: "tea/green", kind: "dir", size: 0 }],
+      "tea/green": [{ path: "tea/green/mint.md", kind: "file", size: 5 }],
+    };
+    api.list.mockImplementation(async ({ path }) => ({ context, entries: rows[path] }));
+    await click("Refresh");
+    await click("tea");
+    await click("green");
+    await act(async () => renderer.render(null));
+    await show();
+    await tick();
+    expect(button("mint.md")).toBeDefined();
+    await click("green");
+    expect(button("mint.md")).toBeUndefined();
+    await click("Refresh");
+    await tick();
+    expect(button("green")).toBeDefined();
+    expect(button("mint.md")).toBeUndefined();
+  });
+
   it("coalesces parallel stale tree and file reads into one describe", async () => {
     const refresh = deferred<WorkspaceContext>();
     api.describe.mockReturnValueOnce(refresh.promise);

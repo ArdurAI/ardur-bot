@@ -14,6 +14,7 @@ export type WorkspaceFileSession = {
 };
 
 const sessions = new Map<string, WorkspaceFileSession>();
+const openFolders = new Map<string, Set<string>>();
 const listeners = new Set<() => void>();
 let savingCount = 0;
 let snapshot = { dirty: false, saving: false };
@@ -28,6 +29,13 @@ export function workspaceFileSessionId(botId: string, computerId: string) {
 
 export function readWorkspaceFileSession(id: string): WorkspaceFileSession {
   return sessions.get(id) ?? { tabs: [], active: "" };
+}
+
+/** The folders that are open in the tree, which the tree itself changes. */
+export function workspaceOpenFolders(id: string) {
+  const folders = openFolders.get(id) ?? new Set<string>();
+  openFolders.set(id, folders);
+  return folders;
 }
 
 function publish(notify: boolean) {
@@ -71,6 +79,7 @@ export function setWorkspaceFileSaving(active: boolean) {
 
 export function resetWorkspaceFileSessions() {
   sessions.clear();
+  openFolders.clear();
   savingCount = 0;
   snapshot = { dirty: false, saving: false };
   for (const listener of listeners) listener();

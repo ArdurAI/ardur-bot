@@ -226,7 +226,7 @@ async function installWorkspace(
     if (result !== undefined) await route.fulfill({ json: { json: result } });
     else await route.fallback();
   });
-  return { botId, unexpected };
+  return { botId, unexpected, context };
 }
 
 async function openFiles(page: Page) {
@@ -515,7 +515,17 @@ test("changing the space asks about an unsaved file first, and only once", async
 test("the end of a turn leaves the open file and the focus as they are", async ({
   page,
 }, testInfo) => {
-  const { botId } = await installWorkspace(page, "live");
+  const { botId, context } = await installWorkspace(page, "live");
+  await page.route("**/rpc/workspace/list", (route) => {
+    const { path } = route.request().postDataJSON().json as { path: string };
+    const entries = path
+      ? [{ path: "recipes/mint.md", kind: "file", size: 17 }]
+      : [
+          { path: "recipes", kind: "dir", size: 0 },
+          { path: "notes.md", kind: "file", size: 17 },
+        ];
+    return route.fulfill({ json: { json: { context, entries } } });
+  });
   // The files view loads anew after each turn, because the turn saved the folder of the bot.
   let turns = 0;
   await page.route("**/rpc/threads/get", (route) => {
@@ -531,6 +541,9 @@ test("the end of a turn leaves the open file and the focus as they are", async (
   await expect(page.getByTestId("shell-root")).toHaveAttribute("data-ready", "true");
   await openView(page, "Files");
   const pane = page.getByTestId("side-panel");
+  await pane.getByRole("button", { name: "recipes", exact: true }).click();
+  const inFolder = pane.getByRole("button", { name: "mint.md", exact: true });
+  await expect(inFolder).toBeVisible();
   await pane.getByRole("button", { name: "notes.md", exact: true }).click();
   const editor = pane.locator("[data-ide-editor]");
   await expect(editor).toBeFocused();
@@ -545,6 +558,7 @@ test("the end of a turn leaves the open file and the focus as they are", async (
     );
     await expect(pane.locator("[data-before-turn]")).toHaveCount(0);
     await expect(editor).toBeVisible();
+    await expect(inFolder).toBeVisible();
   };
 
   // A person who types in the file goes on at the same place, and can still undo.
