@@ -169,6 +169,40 @@ describe("CallView", () => {
     );
   });
 
+  it("lets Space press the button that has the focus", async () => {
+    const stop = vi.fn();
+    fakeTtsLazy.withSpeaker.mockImplementation((action: (speaker: any) => void) =>
+      action({ subscribe: () => () => {}, speak: vi.fn().mockResolvedValue(undefined), stop }),
+    );
+    await act(async () => {
+      root.render(
+        <CallView
+          botId="bot-1"
+          botName="Test Bot"
+          transcribe={false}
+          snapshot={{ messages: [], run: null } as unknown as ThreadSnapshot}
+          onSend={() => new Promise(() => {})}
+          onFollowUp={vi.fn()}
+          onAnswer={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await act(async () => fakeDictation.listen.mock.calls[0]?.[0].onFinal("Make tea"));
+    expect(container.textContent).toContain("Working…");
+    const space = async (target: Element) => {
+      const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+      await act(async () => target.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    const hangUp = [...container.querySelectorAll("button")].at(-1)!;
+    expect(hangUp.textContent).toBe("Hang up");
+    expect(await space(hangUp)).toBe(false);
+    expect(container.textContent).toContain("Working…");
+    expect(await space(container)).toBe(true);
+    expect(container.textContent).toContain("Listening…");
+  });
+
   it("clears an interrupted spoken caption before the next request is working", async () => {
     let onSpeech: ((state: { status: string; caption?: string }) => void) | undefined;
     const speaker = {

@@ -1,4 +1,5 @@
 import type { IdeEntry, IdeFile } from "@ardurbot/contracts";
+import { hasPrimaryKey } from "../../lib/app-shortcuts";
 
 export type EditorTab = IdeFile & { id: string; savedContent: string };
 export const modified = (tab: EditorTab) => tab.content !== tab.savedContent;
@@ -44,6 +45,7 @@ export function ideShortcut(
 ) {
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return null;
   if (event.code === "Backquote" || event.key === "`") return "terminal";
+  if (!hasPrimaryKey(event)) return null;
   const key = event.key.toLowerCase();
   if (key === "a" && event.shiftKey) return "ask";
   if (event.shiftKey) return null;

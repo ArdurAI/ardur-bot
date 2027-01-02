@@ -17,6 +17,11 @@ export function isApplePlatform() {
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 }
 
+/** Command on a Mac, where Control moves the cursor in text, and Control elsewhere. */
+export function hasPrimaryKey(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey">) {
+  return isApplePlatform() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
 export function shortcutLabel(id: AppShortcutId) {
   return appShortcutLabel(id, isApplePlatform());
 }

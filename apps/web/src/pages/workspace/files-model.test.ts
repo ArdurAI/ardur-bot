@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ideShortcut, quickMatches, scanFiles, todayRange } from "./files-model";
 
 describe("IDE quick open and keys", () => {
+  afterEach(() => vi.unstubAllGlobals());
   it("walks once per directory, matches file names and cancels between directories", async () => {
     const seen: string[] = [],
       received: string[] = [];
@@ -29,7 +30,11 @@ describe("IDE quick open and keys", () => {
       quickMatches([{ path: "folder/Test.TS", kind: "file", size: 0 }], "folder"),
     ).toHaveLength(0);
   });
-  it.each(["ctrlKey", "metaKey"] as const)("uses %s for each required shortcut", (modifier) => {
+  it.each([
+    ["ctrlKey", "Win32"],
+    ["metaKey", "MacIntel"],
+  ] as const)("uses %s for each required shortcut on %s", (modifier, platform) => {
+    vi.stubGlobal("navigator", { platform });
     const key = (key: string, shiftKey = false, code = "") =>
       ideShortcut({
         key,
@@ -47,6 +52,14 @@ describe("IDE quick open and keys", () => {
       "ask",
       "terminal",
     ]);
+  });
+  it("leaves Control on a Mac to the text, except for the terminal", () => {
+    vi.stubGlobal("navigator", { platform: "MacIntel" });
+    const control = { ctrlKey: true, metaKey: false, altKey: false, shiftKey: false };
+    for (const key of ["s", "p", "f"])
+      expect(ideShortcut({ ...control, key, code: "" })).toBeNull();
+    expect(ideShortcut({ ...control, key: "A", code: "", shiftKey: true })).toBeNull();
+    expect(ideShortcut({ ...control, key: "`", code: "Backquote" })).toBe("terminal");
   });
   it("uses the person's local calendar day", () => {
     const date = new Date(2026, 0, 2, 23, 59);

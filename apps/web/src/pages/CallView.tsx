@@ -251,7 +251,9 @@ export function CallView({
         event.preventDefault();
         hangUp();
       }
-      if (event.key === " " && phaseRef.current !== "listening") {
+      // On a button, Space presses that button.
+      const onButton = event.target instanceof Element && event.target.closest("button");
+      if (event.key === " " && !onButton && phaseRef.current !== "listening") {
         event.preventDefault();
         interrupt();
       }
