@@ -364,3 +364,31 @@ export async function mcpReviewDiscoveryLine(
     ? `Tool discovery: ${MCP_TOOLS_NEED_REVIEW_SENTENCE.slice(0, -1)}; tell the person this sentence when they ask to use unavailable integration tools.`
     : undefined;
 }
+
+/** Without this a bot only notices that the tools are gone, and cannot say what would help. */
+export async function mcpSignInLine(
+  prisma: PrismaClient,
+  context: Pick<AdapterContext, "spaceId" | "userId" | "botId">,
+): Promise<string | undefined> {
+  const { spaceId, userId, botId } = context;
+  if (!botId) return undefined;
+  const servers = await prisma.mcpServer.findMany({
+    where: { spaceId, userId, enabled: true, connectionState: "needs-sign-in" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { assignments: { where: { botId, spaceId, userId } } },
+  });
+  const waiting = servers
+    .filter(
+      (server) =>
+        server.connectionState === "needs-sign-in" &&
+        server.transport !== "host-cli" &&
+        server.assignments[0]?.access !== "none",
+    )
+    .map((server) => ({
+      name: server.name,
+      page: server.catalogId ? "Settings → Integrations" : "Settings → MCP",
+    }));
+  return waiting.length
+    ? `Tools missing until a new sign-in: ${JSON.stringify(waiting)}. These services did not accept the saved sign-in or key. When a request needs one of them, tell the person to sign in again on the page named here.`
+    : undefined;
+}

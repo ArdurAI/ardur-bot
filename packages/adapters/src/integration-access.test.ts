@@ -11,6 +11,7 @@ import {
   MCP_TOOLS_NEED_REVIEW_SENTENCE,
   mcpGrantForBot,
   mcpReviewDiscoveryLine,
+  mcpSignInLine,
   mcpToolsPendingReview,
 } from "./integration-access.js";
 import { captureIntegrationManifest } from "./integration-manifest.js";
@@ -560,6 +561,30 @@ describe("pending integration discovery", () => {
         server: { ...f.assignment.server, connectionState: "needs-sign-in" },
       }),
     ).toBe(false);
+  });
+  it("names the services that need a new sign-in, and where to do it", async () => {
+    const connectionState = "needs-sign-in";
+    const assignments = [{ access: "inherit" }];
+    const own = { name: "Tea house", catalogId: null, connectionState, assignments };
+    const findMany = vi.fn(async () => [
+      own,
+      { ...own, name: "GitHub", catalogId: "github" },
+      { ...own, name: "Off here", assignments: [{ access: "none" }] },
+      { ...own, name: "Fine", connectionState: "connected" },
+    ]);
+    const db = { mcpServer: { findMany } } as never;
+    const line = await mcpSignInLine(db, context);
+    expect(line).toContain('{"name":"Tea house","page":"Settings → MCP"}');
+    expect(line).toContain('{"name":"GitHub","page":"Settings → Integrations"}');
+    expect(line).not.toMatch(/Off here|Fine/);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { spaceId: "space", userId: "owner", enabled: true, connectionState },
+        include: { assignments: { where: { botId: "bot", spaceId: "space", userId: "owner" } } },
+      }),
+    );
+    findMany.mockResolvedValue([]);
+    expect(await mcpSignInLine(db, context)).toBeUndefined();
   });
   it("scopes the diagnostic to the acting bot and space", async () => {
     const bot = vi.fn(async () => null);

@@ -430,6 +430,10 @@ request numbers are in brackets.
 - After installing an extension or a plugin with a tool server, or after adding a tool server by hand, the
   app shows its tools right away. Before, no bot could use them until somebody opened Review tools on the
   MCP page (#664, #666).
+- A tool server on your own computer that wants a sign-in works: in the desktop app its sign-in page
+  opens, and the bot uses the sign-in. Before, the sign-in could not be completed. After a sign-in to
+  a tool server the desktop app stays on the page where you started. A declined first sign-in is no
+  longer called "sign-in expired" (#793).
 - When a tool server is a local program that is not allowed to run, the app says so and where to allow it.
   Before, it asked to check the configuration, which did not help (#668).
 - Settings ask before they remove an extension, a plugin, a marketplace or a skill. Before, one press was

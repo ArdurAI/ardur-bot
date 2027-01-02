@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import type { startStandInTools } from "../../web/e2e/stand-in-tools";
+import { composer } from "../../web/e2e/first-start";
 import { askForTool, closeSettings, findTool, openSection, reviewTool } from "./tea-extension";
 
 type Opened = { opened?: string };
@@ -81,10 +82,11 @@ export async function useToolServer(
   await expect(said("Sencha needs 5 minutes")).toBeVisible({ timeout: 60_000 });
   expect(tools.seen.renewed).toBeGreaterThan(0);
 
+  // The bot has lost the tool, and knows what would help.
   tools.signOut();
-  await ask(page, id, "Assam");
-  await expect(said("The command said:")).toBeVisible({ timeout: 60_000 });
-  await page.waitForTimeout(5_000);
+  await composer(page).fill("repeat: Tools missing until a new sign-in");
+  await composer(page).press("Enter");
+  await expect(said('"name":"Tea house","page":"Settings → MCP"')).toBeVisible({ timeout: 60_000 });
   await shot("signed-out-there");
   settings = await openSection(page, "mcp");
   await expect(settings.getByText("sign-in expired", { exact: true })).toBeVisible();
