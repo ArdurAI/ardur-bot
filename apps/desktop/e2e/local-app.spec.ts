@@ -13,6 +13,7 @@ import { startStandInTools } from "../../web/e2e/stand-in-tools";
 import { useBoard } from "./board";
 import { useFirstDays } from "./first-days";
 import { useGroup } from "./group-chat";
+import { useLearning } from "./learning";
 import { chatWithOllama } from "./ollama";
 import { stepAway } from "./step-away";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
@@ -257,6 +258,12 @@ test("two bots work in a group chat", async () => {
   test.setTimeout(480_000);
   const page = await setUp(await launch());
   await useGroup(page, (name) => path.join(SCREENS, `30-local-app-group-${name}.png`));
+});
+
+test("a bot learns from a chat, and the person can undo it", async () => {
+  test.setTimeout(480_000);
+  const page = await setUp(await launch());
+  await useLearning(page, (name) => path.join(SCREENS, `31-local-app-learning-${name}.png`));
 });
 
 test("a bot uses a tool server that wants a sign-in", async () => {

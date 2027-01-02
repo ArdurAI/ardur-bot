@@ -25,20 +25,30 @@ export async function loadLearningRecords(prisma: PrismaClient, runId: string) {
       orderBy: { seq: "asc" },
       take: 300,
     }),
-    // A review's own metering must not alter the source it is checking for staleness.
+    // Calls made after the turn must not make its review stale: the review itself, and the brief,
+    // which is refreshed right after every turn.
     prisma.usageRecord.findMany({
-      where: { runId: run.id, spaceId: run.spaceId, purpose: { not: "detached-learning" } },
+      where: {
+        runId: run.id,
+        spaceId: run.spaceId,
+        purpose: { notIn: ["detached-learning", "summary"] },
+      },
+      orderBy: { id: "asc" },
       take: 100,
     }),
     prisma.externalEffect.findMany({
       where: { runId: run.id, spaceId: run.spaceId, status: "denied" },
       select: { id: true },
+      orderBy: { id: "asc" },
       take: 100,
     }),
   ]);
+  // Only what the person typed is evidence. The question to a group is a message too, and it
+  // changes each time a member has answered.
   const messages = await prisma.message.findMany({
     where: {
       threadId: run.threadId,
+      origin: "human-typed",
       id: {
         in: [run.sourceMessageId, ...steering.map((item) => item.messageId)].filter(
           (id): id is string => !!id,

@@ -1575,6 +1575,7 @@ postgres("request ledger on disposable PostgreSQL", () => {
     await f.record();
     const before = await loadLearningRecords(db.prisma, f.id);
     await f.record(f.usage({ requestId: "review", purpose: "detached-learning" }));
+    await f.record(f.usage({ requestId: "brief", purpose: "summary" }));
     expect((await loadLearningRecords(db.prisma, f.id))?.watermark).toBe(before?.watermark);
     await f.record(f.usage({ requestId: "late-primary" }));
     expect((await loadLearningRecords(db.prisma, f.id))?.watermark).not.toBe(before?.watermark);

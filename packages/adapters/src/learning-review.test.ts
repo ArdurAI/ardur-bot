@@ -86,8 +86,8 @@ function fixture() {
     steeringSummary: { findMany: vi.fn(async () => []) },
     event: { findMany: vi.fn(async () => records.events) },
     usageRecord: {
-      findMany: vi.fn(async ({ where }: { where: { purpose?: { not: string } } }) =>
-        records.usage.filter((row) => !where.purpose || row.purpose !== where.purpose.not),
+      findMany: vi.fn(async ({ where }: { where: { purpose: { notIn: unknown[] } } }) =>
+        records.usage.filter((row) => !where.purpose.notIn.includes(row.purpose)),
       ),
     },
     externalEffect: { findMany: vi.fn(async () => []) },
@@ -295,6 +295,13 @@ describe("proposal-only learning review", () => {
       singleRequest: true,
     });
     expect(f.records.reviews[0]).toMatchObject({ status: "proposed", tokens: 50 });
+  });
+  it("still reviews a turn whose brief was refreshed in the meantime", async () => {
+    const f = fixture();
+    const payload = await f.payload();
+    f.records.usage.push({ id: "brief", inputTokens: 20, outputTokens: 30, purpose: "summary" });
+    await reviewLearning(f.deps, payload);
+    expect(f.records.reviews[0]).toMatchObject({ status: "proposed" });
   });
   it("records unavailable usage when the detached reviewer fails before totals", async () => {
     const f = fixture();
