@@ -814,9 +814,11 @@ async function bindBotMessageWakeInTransaction(
     tx,
     incoming.map((row) => row.sourceRunId),
   );
-  // A run that never came from outside would not ask before it acts on an outside request.
+  // A run that never came from outside would not ask before it acts on an outside request, and one
+  // without the limits of a device would not keep to them.
   const compatible =
     joinable &&
+    !incomingSource.remoteDeviceGrantIds &&
     (!incomingSource.outsideSource ||
       Boolean((await inheritedRunSource(tx, [active.id])).outsideSource));
   if (active && !compatible) return { runId: null, updatedThreads };

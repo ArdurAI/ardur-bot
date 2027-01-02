@@ -39,6 +39,8 @@ request numbers are in brackets.
 - A server keeps working when its database was stopped or restarted at the moment a bot finished
   something. Before, the background service could end, and on a server built from source no bot
   answered until somebody started it again (#779).
+- After you answer a question of a task from home on a paired device, the task still notifies you
+  at home and answers in its chat account. Before, it treated that device as its sender (#795).
 - The services of a server built from source start again after a crash or a reboot, as they already
   do with the published images (#781).
 - A bot that was busy while the database was away continues within seconds once it is back, instead
@@ -726,6 +728,8 @@ request numbers are in brackets.
 ### Security
 
 - Dependency updates for published advisories (#319, #361, #583, #587).
+- When bots continue a task from a paired device or chat account for each other, the limits of that
+  device stay (#795).
 - The updater of a public server has a current Docker client: 29 in place of 27 (#763).
 - The desktop app brings Postgres 16.16, which contains the latest security fixes (#762).
 - Servers start Postgres 16.16 and Caddy 2.11.9, which contain the latest security fixes (#761).

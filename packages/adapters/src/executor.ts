@@ -477,6 +477,7 @@ import {
   DispatchStopRequested,
   remoteBuiltinApprovalRoute,
   remoteCeiling,
+  requireAnsweringDevice,
   revalidateDeviceApprovalExecution,
   stopRemoteComputerWork,
 } from "./remote-execution.js";
@@ -4565,6 +4566,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               allowAlways:
                 !requiresMandatoryApproval &&
                 !run.originDeviceGrantId &&
+                !run.remoteDeviceGrantIds?.length &&
                 !run.delegationId &&
                 !helperToolDelegations.has(executionId),
               integration: integrationDetails?.integration,
@@ -4685,6 +4687,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (readsOnly && applied && claimedEffect)
             await completeEffect(deps, applied.effect.id, "executing", { ok: true });
           await enforceCeiling();
+          if (peerBoundCall)
+            await requireAnsweringDevice(deps.prisma, peerBoundCall.effectId, runId, name);
           const recordingError = await recordEvidence(allowKind, allowRuleId, allowDecisionId);
           if (recordingError) return recordingError;
           const chiefAdmission = await admitChiefAction(deps.prisma, {

@@ -196,6 +196,27 @@ describe("group ask fan-in", () => {
     expect(h.runCreate).toHaveBeenCalledOnce();
   });
 
+  it("keeps the limits of the devices whose task asked the members", async () => {
+    const members = [
+      member("ada", "completed", "completed"),
+      member("ben", "completed", "completed"),
+      member("cy", "completed", "completed"),
+    ];
+    Object.assign(members[1]!.run, {
+      taskId: "task-ben",
+      originDeviceGrantId: "phone",
+      remoteDeviceGrantIds: ["phone", "chat"],
+      remoteRootTaskId: "asked-from-the-phone",
+    });
+    Object.assign(members[2]!.run, { originDeviceGrantId: null, remoteDeviceGrantIds: ["tablet"] });
+    const h = harness(members);
+    await wakeCoordinatorForGroupAsk(h.prisma, "delegation-ada", now);
+    expect(h.runCreate.mock.calls[0]?.[0].data).toMatchObject({
+      remoteDeviceGrantIds: ["phone", "chat", "tablet"],
+      remoteRootTaskId: "asked-from-the-phone",
+    });
+  });
+
   it("returns a failed member's failure with the others' answers", async () => {
     const h = harness([
       member("ada", "completed", "completed"),

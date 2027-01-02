@@ -13,6 +13,7 @@ import {
   REMOTE_APPROVAL_MARKER,
   remoteBuiltinApprovalRoute,
   remoteCeiling,
+  requireAnsweringDevice,
   revalidateDeviceApprovalExecution,
   stopRemoteComputerWork,
   validateDeviceApproval,
@@ -261,6 +262,27 @@ describe("executor device boundary", () => {
     );
     expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
   });
+  it.each(["allow", "deny"] as const)(
+    "keeps a task from home free of the limits of the phone that says %s",
+    async (decision) => {
+      const f = fixture();
+      f.run.originDeviceGrantId = "";
+      f.run.remoteDeviceGrantIds = [];
+      await validateDeviceApproval(f.db, f.effect, { ...f.answer, decision });
+      expect(f.binding.answeredByGrantId).toBe("phone");
+      expect(f.tx.run.update).not.toHaveBeenCalled();
+      // The phone never joined the task, and its own rights still decide about its yes.
+      await requireAnsweringDevice(f.db, "effect", "run", "deploy");
+      f.grant.revokedAt = new Date();
+      await expect(requireAnsweringDevice(f.db, "effect", "run", "deploy")).rejects.toThrow(
+        "no longer",
+      );
+      await expect(
+        revalidateDeviceApprovalExecution(f.db, "effect", "run", "deploy"),
+      ).rejects.toThrow("no longer");
+      expect(f.binding.executedAt).toBeNull();
+    },
+  );
   it("never takes a connected tool for the built-in one of the same name", async () => {
     const f = fixture();
     f.grant.scopes = ["approve", "dispatch", "ordinary"];
