@@ -724,6 +724,8 @@ request numbers are in brackets.
 ### Security
 
 - Dependency updates for published advisories (#319, #361, #583, #587).
+- When bots continue a task from a paired device or chat account for each other, the limits of that
+  device stay (#795).
 - The updater of a public server has a current Docker client: 29 in place of 27 (#763).
 - The desktop app brings Postgres 16.16, which contains the latest security fixes (#762).
 - Servers start Postgres 16.16 and Caddy 2.11.9, which contain the latest security fixes (#761).

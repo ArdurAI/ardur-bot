@@ -4565,6 +4565,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               allowAlways:
                 !requiresMandatoryApproval &&
                 !run.originDeviceGrantId &&
+                !run.remoteDeviceGrantIds?.length &&
                 !run.delegationId &&
                 !helperToolDelegations.has(executionId),
               integration: integrationDetails?.integration,
