@@ -45,7 +45,8 @@ function decide(body: Body): { text: string } | { name: string; arguments: strin
   }
   const wanted = /repeat:\s*([^"\n]+)/.exec(said)?.[1]?.trim();
   if (wanted) {
-    const lines = messages.flatMap((message) => textOf(message.content).split("\n"));
+    const given = messages.filter(({ role }) => role === "system" || role === "developer");
+    const lines = given.flatMap((message) => textOf(message.content).split("\n"));
     return { text: lines.find((line) => line.startsWith(wanted)) ?? "No such line." };
   }
   // The bot hears that the person is done, and does not ask for the same again.
