@@ -1412,8 +1412,8 @@ describeIntegration("run executor lifecycle", () => {
         nonce: crypto.randomUUID(),
       });
     /** The learning review looks there for the notes that the bot used. */
-    const notesUsed = (runId: string) =>
-      handles.prisma.runKnowledgeExposure.count({ where: { runId } });
+    const notesUsed = (runId: string, kind: "injected" | "read") =>
+      handles.prisma.runKnowledgeExposure.count({ where: { runId, kind } });
 
     it.each([
       { asked: "Which cup is for tea?", found: 1 },
@@ -1427,7 +1427,7 @@ describeIntegration("run executor lifecycle", () => {
         status: "completed",
         readPrivate: found > 0,
       });
-      expect(await notesUsed(run.id)).toBe(found);
+      expect(await notesUsed(run.id, "injected")).toBe(found);
     });
 
     it.each([
@@ -1456,7 +1456,7 @@ describeIntegration("run executor lifecycle", () => {
       await turn(run.id, [["recall_memory", { query }]]);
       const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
       expect(done, done.error ?? undefined).toMatchObject({ readPrivate: true });
-      expect(await notesUsed(run.id)).toBe(found);
+      expect(await notesUsed(run.id, "read")).toBe(found);
     });
 
     it.each([
