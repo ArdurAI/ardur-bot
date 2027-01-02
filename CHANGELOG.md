@@ -35,6 +35,9 @@ request numbers are in brackets.
 - Import reads Codex settings whose instructions contain quote marks, and JSON settings with
   comments. Before, the whole file was left out. It also finds the skills that Codex and Gemini CLI
   share in `~/.agents/skills` (#824).
+- The desktop app's database no longer depends on the language of the computer. Before, it did not
+  start on a Linux computer without that language, for example after a move. Databases made before
+  this version still need it, and the app now says which one (#828).
 - Closing the desktop app also ends the command a bot was running, and the bot continues at the
   next start instead of about five minutes later (#417).
 - In a voice call, Space on "Hang up" hangs up while the bot works. Before, it interrupted the bot.

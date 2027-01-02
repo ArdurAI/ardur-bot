@@ -47,13 +47,21 @@ export const EMBEDDED_POSTGRES_FLAGS = [
 ] as const;
 
 /**
- * Without these, initdb takes the encoding from the system's locale. On Windows that is a
+ * Without these, initdb takes encoding and language from the system. On Windows that is a
  * code page such as WIN1252, which cannot store most scripts, emoji, or an arrow in a
- * migration. Windows locale names can also hold characters initdb refuses, so the cluster
- * uses the C locale there.
+ * migration. A language ties the cluster to the computer: Postgres refuses to start where
+ * that language is not installed. C is everywhere, but knows upper and lower case of plain
+ * English letters only, so sorting and search use ICU, which comes with the database.
  */
 export function embeddedInitdbFlags(platform: NodeJS.Platform): string[] {
-  return platform === "win32" ? ["--encoding=UTF8", "--locale=C"] : ["--encoding=UTF8"];
+  const flags = ["--encoding=UTF8", "--locale=C"];
+  if (platform === "win32") return flags;
+  return [...flags, "--lc-messages=C", "--locale-provider=icu", "--icu-locale=und"];
+}
+
+/** The language an existing cluster needs and this computer does not have, from its log. */
+export function missingLanguage(log: string): string | undefined {
+  return /invalid value for parameter "lc_\w+": "([\w.@-]+)"/.exec(log)?.[1];
 }
 
 type EmbeddedPostgresConstructor = new (options: EmbeddedPostgresOptions) => EmbeddedPostgresLike;

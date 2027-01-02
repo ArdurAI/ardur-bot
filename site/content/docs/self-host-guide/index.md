@@ -61,8 +61,9 @@ The data folder with everything above is here:
 | Linux | `~/.config/Ardur Bot` |
 | Windows | `%APPDATA%\Ardur Bot` |
 
-**Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Then
-pack the whole folder into one archive: **Compress** in the Finder, or on Linux
+**Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Wait
+until its icon is gone, because the database stops last. Then pack the whole folder into one archive:
+**Compress** in the Finder, or on Linux
 `(umask 077; tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot")`. Do not copy the loose files to a USB stick: many
 sticks lose the file permissions, and the database then refuses to start. The archive contains your keys
 (`secrets.env`), so keep it as safe as a password. Folders of your own that a bot works in are elsewhere
@@ -73,11 +74,16 @@ type, and the same or a newer version of the app.
 
 1. Install the app on the new computer. If you opened it already, quit it and move its data folder aside.
 2. Unpack the archive so that the folder is in the place shown above, under the same name.
-3. Start the app. Your bots, chats and files are there.
+3. Start the app. Your bots, chats and files are there. On Linux, the app can name a system language
+   that its database needs: version 0.1.0-alpha.2 and older tied the database to it. Add that language
+   and press **Retry**. For German that is `sudo locale-gen de_DE.UTF-8` on Ubuntu,
+   `sudo dpkg-reconfigure locales` on Debian and `sudo dnf install glibc-langpack-de` on Fedora.
 4. If you had extensions, open **Settings > Extensions**, press **Start over** and install them again. The
    password store of the old computer protects their settings, so these cannot move along. Under another
    user name, uninstall your plugins too and install them again.
-5. If this computer was connected to a server, connect it again. If an added computer says that its saved
+5. Codex, Claude Code and Ollama are not part of the data folder. Install them and sign in again if a bot
+   uses them. Choose the folders of your own again if they are in another place now.
+6. If this computer was connected to a server, connect it again. If an added computer says that its saved
    key is missing, edit it and enter its key and certificate files again.
 
 Do not run the old and the new copy at the same time: both would run the same routines and answer the same
