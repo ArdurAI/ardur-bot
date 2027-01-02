@@ -39,6 +39,8 @@ request numbers are in brackets.
 - A server keeps working when its database was stopped or restarted at the moment a bot finished
   something. Before, the background service could end, and on a server built from source no bot
   answered until somebody started it again (#779).
+- After you answer a question of a task from home on a paired device, the task still notifies you
+  at home and answers in its chat account. Before, it treated that device as its sender (#795).
 - The services of a server built from source start again after a crash or a reboot, as they already
   do with the published images (#781).
 - A bot that was busy while the database was away continues within seconds once it is back, instead

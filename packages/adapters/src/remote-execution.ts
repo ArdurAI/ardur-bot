@@ -219,16 +219,10 @@ export async function validateDeviceApproval(
     !effectiveRemoteAuthority(await loadRemoteAuthority(tx, grant, run.botId)).includes("approve")
   )
     throw new DeviceRequestError("Answer this approval at home.");
-  // This device joins the task with its answer, and another one that sent the task may have fewer
-  // rights. A yes that one of them may not give would be used up for nothing, so the card stays
-  // open for home.
+  // Another device that sent the task may have fewer rights than this one. A yes that one of them
+  // may not give would be used up for nothing, so the card stays open for home.
   const requireRights = async (tool: string) => {
-    const own = await evaluateRemoteExecution(
-      tx as PrismaClient,
-      { ...run, originDeviceGrantId: grant.id },
-      tool,
-    );
-    if (!own.allowed) throw new DeviceRequestError(own.reason);
+    await requireDeviceRights(tx as PrismaClient, run, grant.id, tool);
     const decision = await currentRemoteDecision(tx as PrismaClient, run.id, tool).catch(
       (error) => {
         throw error instanceof DispatchStopRequested ? fail() : error;
@@ -285,14 +279,8 @@ export async function validateDeviceApproval(
     data: { answeredAt: new Date(), answeredByGrantId: grant.id },
   });
   if (used.count !== 1) throw fail();
-  await tx.run.update({
-    where: { id: run.id },
-    data: {
-      originDeviceGrantId: run.originDeviceGrantId ?? grant.id,
-      remoteRootTaskId: run.remoteRootTaskId ?? run.taskId,
-      remoteDeviceGrantIds: [...new Set([...(run.remoteDeviceGrantIds ?? []), grant.id])],
-    },
-  });
+  // The answer does not add this device to the task. Its limits would stay with everything that
+  // follows, also in a task from home.
   await auditDevice(
     tx,
     grant.kind === "channel" ? "approval.channel.answered" : "approval.device.answered",
@@ -305,6 +293,27 @@ export async function validateDeviceApproval(
       effectId: effect.id,
     },
   );
+}
+async function requireDeviceRights(prisma: PrismaClient, run: Run, grantId: string, tool: string) {
+  const decision = await evaluateRemoteExecution(
+    prisma,
+    { ...run, originDeviceGrantId: grantId },
+    tool,
+  );
+  if (!decision.allowed) throw new DeviceRequestError(decision.reason);
+}
+/** The device that said yes must still have the right to this action when it runs. */
+export async function requireAnsweringDevice(
+  prisma: PrismaClient,
+  effectId: string,
+  runId: string,
+  tool: string,
+) {
+  const binding = await prisma.deviceApprovalBinding.findUnique({ where: { effectId } });
+  if (!binding?.answeredByGrantId) return;
+  const run = await prisma.run.findUnique({ where: { id: runId } });
+  if (!run) throw new Error("This task is no longer available.");
+  await requireDeviceRights(prisma, run, binding.answeredByGrantId, tool);
 }
 export async function revalidateDeviceApprovalExecution(
   prisma: PrismaClient,
@@ -322,6 +331,7 @@ export async function revalidateDeviceApprovalExecution(
     binding.requestFingerprint !== deviceDigest(canonicalDispatchJson(effect.request))
   )
     throw new DeviceRequestError("This approval changed or expired; review it again at home.", 409);
+  await requireAnsweringDevice(prisma, effectId, runId, tool);
   const decision = await currentRemoteDecision(prisma, runId, tool);
   if (!decision.allowed) throw new DeviceRequestError(decision.reason);
   const used = await prisma.deviceApprovalBinding.updateMany({
