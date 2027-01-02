@@ -1385,10 +1385,11 @@ msgstr ""
 msgid "Back to chat"
 msgstr "채팅으로 돌아가기"
 
+#: src/components/CrashBoundary.tsx
 #: src/pages/NotFound.tsx
 #: src/pages/SharedCommand.tsx
 msgid "Back to home"
-msgstr ""
+msgstr "홈으로 돌아가기"
 
 #: src/pages/memory/MemorySettings.tsx
 msgid "Back to memory"
@@ -7873,9 +7874,10 @@ msgid "Release interrupted computer?"
 msgstr "작업이 중단된 컴퓨터의 잠금을 해제할까요?"
 
 #: src/App.tsx
+#: src/components/CrashBoundary.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
-msgstr ""
+msgstr "새로고침"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remote base directory"
@@ -9228,6 +9230,10 @@ msgstr "지원되지 않는 이름을 가진 항목이 숨겨졌습니다({hidde
 msgid "Some items exceeded the scan limits."
 msgstr ""
 
+#: src/components/CrashBoundary.tsx
+msgid "Something went wrong"
+msgstr "문제가 발생했습니다"
+
 #: src/pages/customize/CustomizeControls.tsx
 msgid "Sort by name"
 msgstr ""
@@ -10120,6 +10126,10 @@ msgstr ""
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
 msgstr ""
+
+#: src/components/CrashBoundary.tsx
+msgid "This page stopped working. Your bots keep running."
+msgstr "이 페이지가 작동을 멈췄습니다. 봇은 계속 실행됩니다."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

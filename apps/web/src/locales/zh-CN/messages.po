@@ -1385,10 +1385,11 @@ msgstr ""
 msgid "Back to chat"
 msgstr "返回聊天"
 
+#: src/components/CrashBoundary.tsx
 #: src/pages/NotFound.tsx
 #: src/pages/SharedCommand.tsx
 msgid "Back to home"
-msgstr ""
+msgstr "返回首页"
 
 #: src/pages/memory/MemorySettings.tsx
 msgid "Back to memory"
@@ -7873,9 +7874,10 @@ msgid "Release interrupted computer?"
 msgstr "释放更新中断的电脑？"
 
 #: src/App.tsx
+#: src/components/CrashBoundary.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
-msgstr ""
+msgstr "重新加载"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remote base directory"
@@ -9228,6 +9230,10 @@ msgstr "部分条目的名称不受支持，已隐藏（{hiddenCount}）。"
 msgid "Some items exceeded the scan limits."
 msgstr "部分项目超出了扫描限制。"
 
+#: src/components/CrashBoundary.tsx
+msgid "Something went wrong"
+msgstr "出了点问题"
+
 #: src/pages/customize/CustomizeControls.tsx
 msgid "Sort by name"
 msgstr ""
@@ -10120,6 +10126,10 @@ msgstr ""
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
 msgstr "这将把电脑从 {sourceLabel} 移到 {destinationLabel}，并替换其中的文件。要继续吗？"
+
+#: src/components/CrashBoundary.tsx
+msgid "This page stopped working. Your bots keep running."
+msgstr "此页面已停止工作。您的机器人仍在运行。"
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

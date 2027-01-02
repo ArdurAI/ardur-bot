@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
+import { CrashBoundary } from "./components/CrashBoundary";
 import { DesktopUpdatesProvider } from "./components/DesktopUpdates";
 import { I18nBootstrap } from "./components/I18nBootstrap";
 import { applyUiDirection } from "./lib/apply-ui-direction";
@@ -39,11 +40,13 @@ function renderApp() {
       <PerformanceProbe />
       <AppearanceSync />
       <I18nBootstrap>
-        <BrowserRouter>
-          <DesktopUpdatesProvider>
-            <App />
-          </DesktopUpdatesProvider>
-        </BrowserRouter>
+        <CrashBoundary>
+          <BrowserRouter>
+            <DesktopUpdatesProvider>
+              <App />
+            </DesktopUpdatesProvider>
+          </BrowserRouter>
+        </CrashBoundary>
       </I18nBootstrap>
     </StrictMode>,
   );

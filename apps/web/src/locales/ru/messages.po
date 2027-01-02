@@ -1385,10 +1385,11 @@ msgstr ""
 msgid "Back to chat"
 msgstr "Вернуться в чат"
 
+#: src/components/CrashBoundary.tsx
 #: src/pages/NotFound.tsx
 #: src/pages/SharedCommand.tsx
 msgid "Back to home"
-msgstr ""
+msgstr "На главную"
 
 #: src/pages/memory/MemorySettings.tsx
 msgid "Back to memory"
@@ -7873,9 +7874,10 @@ msgid "Release interrupted computer?"
 msgstr "Освободить прерванный компьютер?"
 
 #: src/App.tsx
+#: src/components/CrashBoundary.tsx
 #: src/pages/account/AccountProfile.tsx
 msgid "Reload"
-msgstr ""
+msgstr "Перезагрузить"
 
 #: src/pages/fleet/FleetSettings.tsx
 msgid "Remote base directory"
@@ -9228,6 +9230,10 @@ msgstr "Некоторые записи имеют неподдерживаем�
 msgid "Some items exceeded the scan limits."
 msgstr "Некоторые элементы превысили ограничения сканирования."
 
+#: src/components/CrashBoundary.tsx
+msgid "Something went wrong"
+msgstr "Что-то пошло не так"
+
 #: src/pages/customize/CustomizeControls.tsx
 msgid "Sort by name"
 msgstr ""
@@ -10120,6 +10126,10 @@ msgstr ""
 #: src/pages/ComputerProfilesSettings.tsx
 msgid "This moves the computer from {sourceLabel} to {destinationLabel} and replaces its files. Continue?"
 msgstr "Это переносит компьютер с {sourceLabel} на {destinationLabel} и заменяет его файлы. Продолжить?"
+
+#: src/components/CrashBoundary.tsx
+msgid "This page stopped working. Your bots keep running."
+msgstr "Эта страница перестала работать. Ваши боты продолжают работать."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

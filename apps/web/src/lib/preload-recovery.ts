@@ -57,9 +57,14 @@ function reloadOnce(target: PreloadRecoveryWindow): boolean {
 
 let serverReturn: Promise<void> | undefined;
 
-/** For a button. Without a server the browser's own error page would replace the app. */
-export async function reload() {
-  if (await serverAnswers()) window.location.reload();
+/**
+ * For a button: loads this page or another one anew. Without a server the browser's own error
+ * page would replace the app.
+ */
+export async function reload(address?: string) {
+  if (!(await serverAnswers())) return;
+  if (address) window.location.assign(address);
+  else window.location.reload();
 }
 
 /**

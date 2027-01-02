@@ -430,6 +430,9 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load integrations.": "Не удалось загрузить интеграции.",
   "Other integrations": "Другие интеграции",
   "Reconnect with an API key": "Подключить заново с API-ключом",
+  "Something went wrong": "Что-то пошло не так",
+  "This page stopped working. Your bots keep running.":
+    "Эта страница перестала работать. Ваши боты продолжают работать.",
   "Try again": "Попробовать ещё раз",
   "Certificate fingerprint": "Отпечаток сертификата",
   "Confirm this phone fingerprint in Devices at home.":
