@@ -71,8 +71,8 @@ async function repairKey(page: Page, { model, picture }: Days) {
   await expect(answers).toHaveCount(before + 1, { timeout: 60_000 });
 }
 
-/** A routine runs by itself when its time comes. */
-async function waitForRoutine(page: Page, { picture }: Days) {
+/** Saves a routine that runs at the times of a cron expression. */
+export async function saveRoutine(page: Page, cron: string) {
   await openWorkspaceView(page, "Routines");
   await page.getByRole("button", { name: "Create Routine" }).click();
   await page.locator("label:has-text('Name') input").fill("Tea time");
@@ -81,8 +81,13 @@ async function waitForRoutine(page: Page, { picture }: Days) {
   await page.getByRole("button", { name: "Add trigger" }).click();
   await page.getByRole("menuitem", { name: "On a schedule" }).hover();
   await page.getByRole("menuitem", { name: "Advanced...", exact: true }).click();
-  await page.getByLabel("Cron expression").fill("* * * * *");
+  await page.getByLabel("Cron expression").fill(cron);
   await page.getByRole("button", { name: "Save", exact: true }).click();
+}
+
+/** A routine runs by itself when its time comes. */
+async function waitForRoutine(page: Page, { picture }: Days) {
+  await saveRoutine(page, "* * * * *");
   const answer = page.getByRole("main").getByText("steeped-8").first();
   await expect(answer).toBeVisible({ timeout: 120_000 });
   // The run history on the open page knows about it too.
