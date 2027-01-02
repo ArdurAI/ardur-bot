@@ -17,3 +17,14 @@ Workspace layout and split policy are adapted from opencode
 2fa3363c924c5c3e367b84a87ae478296a0ed59b.
 Copyright (c) 2025 opencode. Licensed under the MIT License;
 the complete notice accompanies the adapted source.
+
+The text shimmer, the pixel loader and related styles of the web app are
+adapted from Beautiful UI
+(https://github.com/TurboKach/ai-native-react-components).
+Copyright (c) 2026 Turbo. Licensed under the MIT License;
+the complete notice is in apps/web/public/licenses/adapted-code.txt.
+
+The shared web components started from shadcn/ui
+(https://github.com/shadcn-ui/ui).
+Copyright (c) 2023 shadcn. Licensed under the MIT License;
+the complete notice is in the same file.
