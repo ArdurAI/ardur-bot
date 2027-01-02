@@ -1126,20 +1126,27 @@ describeIntegration("run executor lifecycle", () => {
     },
   );
 
-  it("keeps the answer when the files cannot be saved after it", async () => {
-    const { run } = await seedRun("unsaved", "write a file that says oolong");
+  /** Runs a turn whose files cannot be saved after the answer; gives what stays in the chat. */
+  async function turnWithFailedSave(runId: string, run: () => Promise<unknown>) {
     const save = vi.spyOn(handles.sandbox, "exportWorkspace").mockImplementation(() => {
       throw new Error("The disk is full.");
     });
     try {
-      await handles.executor.continueRun(run.id, "unsaved-worker");
+      await run();
     } finally {
       save.mockRestore();
     }
     await expect(
-      handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } }),
+      handles.prisma.run.findUniqueOrThrow({ where: { id: runId } }),
     ).resolves.toMatchObject({ status: "failed", error: "The disk is full." });
-    const said = await handles.prisma.message.findMany({ where: { runId: run.id, role: "bot" } });
+    return handles.prisma.message.findMany({ where: { runId, role: "bot" } });
+  }
+
+  it("keeps the answer when the files cannot be saved after it", async () => {
+    const { run } = await seedRun("unsaved", "write a file that says oolong");
+    const said = await turnWithFailedSave(run.id, () =>
+      handles.executor.continueRun(run.id, "unsaved-worker"),
+    );
     expect(said).toHaveLength(1);
     expect(said[0]!.blocks).toContainEqual({
       kind: "text",
@@ -1347,6 +1354,31 @@ describeIntegration("run executor lifecycle", () => {
       expect(done, done.error ?? undefined).toMatchObject({ status: "completed" });
       expect((await heldCard(run.id)).texts).toEqual(expected.texts);
       expect(await answerForOthers(handles.prisma, run.id)).toEqual({ text: expected.text });
+    });
+
+    it("does not keep an answer for others when the files cannot be saved", async () => {
+      const { run } = await seedGroupRun("unsaved-group");
+      expect(await turnWithFailedSave(run.id, () => turn(run.id, []))).toEqual([]);
+    });
+
+    it("does not keep an answer in a conversation from a chat app either", async () => {
+      const { run, me, bot, thread } = await seedRun("unsaved-app", "What runs on Monday?");
+      const conversation = await handles.prisma.externalConversation.create({
+        data: {
+          provider: "fake",
+          workspaceId: `fake-${stamp}`,
+          externalKey: "unsaved-app",
+          conversationId: "unsaved-app",
+          spaceId: me.spaceId,
+          userId: me.userId,
+          botId: bot.id,
+        },
+      });
+      await handles.prisma.thread.update({
+        where: { id: thread.id },
+        data: { externalConversationId: conversation.id },
+      });
+      expect(await turnWithFailedSave(run.id, () => turn(run.id, []))).toEqual([]);
     });
 
     it("keeps the answer the owner reads when the run is started again", async () => {
