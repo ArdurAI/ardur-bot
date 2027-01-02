@@ -22,6 +22,7 @@
     "feature-docs:complete": "node --import tsx scripts/feature-docs.ts --complete",
     "db:migrate": "pnpm --filter @ardurbot/db migrate",
     "db:backfill-pins": "tsx apps/api/src/backfill-runtime-pins-cli.ts",
+    "password:reset": "tsx apps/api/src/password-reset-cli.ts",
     "sandbox:build": "tsx scripts/build-computers.ts",
     "build:computers": "tsx scripts/build-computers.ts",
     "test": "vitest run",

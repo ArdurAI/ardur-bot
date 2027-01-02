@@ -525,7 +525,7 @@
   "PagerDuty incident": "Incidente de PagerDuty",
   "Park": "Aparcar",
   "Password": "Contraseña",
-  "Password recovery is not configured for this server": "La recuperación de contraseña no está configurada para este servidor",
+  "This server sends no email. The person who runs it can make a link for a new password.": "Este servidor no envía correos. La persona que lo administra puede crear un enlace para una contraseña nueva.",
   "Password updated": "Contraseña actualizada",
   "Passwords do not match": "Las contraseñas no coinciden",
   "Paste a replacement key": "Pega una clave de reemplazo",

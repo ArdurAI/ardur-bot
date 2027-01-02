@@ -7316,10 +7316,6 @@ msgstr "通过"
 msgid "Password"
 msgstr "密码"
 
-#: src/pages/Auth.tsx
-msgid "Password recovery is not configured for this server"
-msgstr "此服务器未配置密码恢复"
-
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Password updated"
@@ -10212,6 +10208,10 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by an extension"
 msgstr ""
+
+#: src/pages/Auth.tsx
+msgid "This server sends no email. The person who runs it can make a link for a new password."
+msgstr "此服务器不发送电子邮件。服务器的管理者可以创建用于设置新密码的链接。"
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx

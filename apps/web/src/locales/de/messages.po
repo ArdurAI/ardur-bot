@@ -7316,10 +7316,6 @@ msgstr "Erfüllt"
 msgid "Password"
 msgstr "Passwort"
 
-#: src/pages/Auth.tsx
-msgid "Password recovery is not configured for this server"
-msgstr "Die Passwortwiederherstellung ist für diesen Server nicht konfiguriert"
-
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Password updated"
@@ -10212,6 +10208,10 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by an extension"
 msgstr ""
+
+#: src/pages/Auth.tsx
+msgid "This server sends no email. The person who runs it can make a link for a new password."
+msgstr "Dieser Server verschickt keine E-Mails. Wer ihn betreibt, kann einen Link für ein neues Passwort erstellen."
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx

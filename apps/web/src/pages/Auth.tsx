@@ -56,6 +56,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // In the address, so that this survives a reload.
   const sent = resetSent || searchParams.get("verify") === "email";
   const [reset, setReset] = useState<PasswordResetCapabilities | null>(null);
+  const noEmail = mode === "forgot" && reset !== null && !reset.passwordReset;
   const passwordFieldId = mode === "in" ? "current-password" : "new-password";
   const title = sent ? (
     <Trans>Check your email</Trans>
@@ -91,10 +92,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         // Submitted before the server said what it supports, or that answer never came.
         const capabilities = reset ?? (await loadAuthCapabilities());
         setReset(capabilities);
-        if (!capabilities.passwordReset || !capabilities.resetUrl) {
-          setError(t`Password recovery is not configured for this server`);
-          return;
-        }
+        if (!capabilities.passwordReset || !capabilities.resetUrl) return;
         const result = await authClient.requestPasswordReset({
           email: email.trim(),
           redirectTo: capabilities.resetUrl,
@@ -139,6 +137,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       {sent ? (
         <div className="w-full text-center">
           <Link to={authLink("/sign-in")} className="font-medium text-foreground">
+            <Trans>Back to sign in</Trans>
+          </Link>
+        </div>
+      ) : noEmail ? (
+        <div className="w-full text-center">
+          <p role="status" className="text-muted-foreground">
+            <Trans>
+              This server sends no email. The person who runs it can make a link for a new password.
+            </Trans>
+          </p>
+          <Link to={authLink("/sign-in")} className="mt-6 inline-block font-medium text-foreground">
             <Trans>Back to sign in</Trans>
           </Link>
         </div>
@@ -206,7 +215,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   {showPassword ? <EyeOff /> : <Eye />}
                 </Button>
               </div>
-              {mode === "in" && reset?.passwordReset ? (
+              {mode === "in" && reset ? (
                 <div className="mt-2 text-right text-sm">
                   <Link to="/forgot-password" className="font-medium text-foreground">
                     <Trans>Forgot password?</Trans>

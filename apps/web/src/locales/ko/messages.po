@@ -7316,10 +7316,6 @@ msgstr "충족"
 msgid "Password"
 msgstr "비밀번호"
 
-#: src/pages/Auth.tsx
-msgid "Password recovery is not configured for this server"
-msgstr "이 서버에는 비밀번호 복구가 설정되어 있지 않습니다"
-
 #: src/pages/account/AccountSignIn.tsx
 #: src/pages/Auth.tsx
 msgid "Password updated"
@@ -10212,6 +10208,10 @@ msgstr ""
 #: src/pages/McpServersOverlay.tsx
 msgid "This server is managed by an extension"
 msgstr ""
+
+#: src/pages/Auth.tsx
+msgid "This server sends no email. The person who runs it can make a link for a new password."
+msgstr "이 서버는 이메일을 보내지 않습니다. 서버를 운영하는 사람이 새 비밀번호를 설정할 링크를 만들 수 있습니다."
 
 #: src/components/integrations/card/IntegrationCards.tsx
 #: src/components/integrations/DirectMcpSearch.tsx

@@ -1466,7 +1466,7 @@
           }
         ],
         "boundaries": [
-          "Password recovery depends on the server configuration."
+          "Without email on the server, the person who runs it makes the link for a new password."
         ],
         "troubleshooting": [
           {

@@ -96,6 +96,8 @@ export default function SignIn() {
   }
   if (hasSession) return <Redirect href="/" />;
 
+  const noEmail = mode === "forgot" && reset !== null && !reset.passwordReset;
+
   async function submit() {
     if (pending) return;
     setPending(true);
@@ -105,9 +107,7 @@ export default function SignIn() {
         // Pressed before the server said what it supports, or that answer never came.
         const capabilities = reset ?? (await passwordResetCapabilities());
         setReset(capabilities);
-        if (!capabilities.passwordReset || !capabilities.resetUrl) {
-          throw new Error(t("Password recovery is not configured for this server"));
-        }
+        if (!capabilities.passwordReset || !capabilities.resetUrl) return;
         await requestPasswordReset(email.trim(), capabilities.resetUrl);
         setResetSent(true);
         return;
@@ -179,8 +179,22 @@ export default function SignIn() {
                       ? t("Sign up for Ardur")
                       : t("Reset your password")}
               </Text>
-              {resetSent ? (
+              {resetSent || noEmail ? (
                 <View style={{ alignItems: "center", marginTop: 28 }}>
+                  {noEmail ? (
+                    <Text
+                      style={{
+                        color: tokens.mutedForeground,
+                        fontSize: 15,
+                        marginBottom: 24,
+                        textAlign: "center",
+                      }}
+                    >
+                      {t(
+                        "This server sends no email. The person who runs it can make a link for a new password.",
+                      )}
+                    </Text>
+                  ) : null}
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
@@ -274,7 +288,7 @@ export default function SignIn() {
                             : t("Send reset link")}
                     </Text>
                   </Pressable>
-                  {mode === "in" && reset?.passwordReset && reset.resetUrl ? (
+                  {mode === "in" && reset ? (
                     <Pressable
                       accessibilityRole="button"
                       hitSlop={8}

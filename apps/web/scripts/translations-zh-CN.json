@@ -630,7 +630,7 @@
   "Jump to latest": "跳到最新",
   "Jump to replied message": "跳到被回复的消息",
   "New password": "新密码",
-  "Password recovery is not configured for this server": "此服务器未配置密码恢复",
+  "This server sends no email. The person who runs it can make a link for a new password.": "此服务器不发送电子邮件。服务器的管理者可以创建用于设置新密码的链接。",
   "Password updated": "密码已更新",
   "Passwords do not match": "两次密码不一致",
   "Recover computer": "恢复电脑",

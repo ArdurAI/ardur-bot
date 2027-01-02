@@ -36,6 +36,37 @@ async function runWithoutDatabase(page: Page, command: string, answer: string) {
   await expect(said).toBeVisible({ timeout: 120_000 });
 }
 
+/** The server sends no email, so the person who runs it makes the link for a new password. */
+function resetLink(email: string) {
+  const said = execSync(`${SERVER_COMPOSE} exec -T api pnpm password:reset ${email}`).toString();
+  return /^https?:\/\/\S+\/reset-password\?token=\w+$/m.exec(said)?.[0] ?? "";
+}
+
+async function resetPassword(page: Page, link: string, password: string) {
+  await page.goto(link);
+  await page.getByLabel("New password").fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: "Reset password" }).click();
+}
+
+async function forgetPassword(page: Page, email: string) {
+  const link = resetLink(email);
+  await resetPassword(page, link, "another-kettle-12");
+  await expect(page.getByText("Password updated")).toBeVisible();
+  // The link works once, and the old sign-in has ended.
+  await resetPassword(page, link, "third-kettle-123");
+  await expect(page.getByRole("alert")).toHaveText("This reset link is invalid or expired");
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/sign-in/);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("another-kettle-12");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  await expect(page).toHaveURL(/\/app/);
+  // The next walks sign in with the password of the first start.
+  await resetPassword(page, resetLink(email), "password12");
+  await expect(page.getByText("Password updated")).toBeVisible();
+}
+
 test("a new server answers, runs a command in a container, and keeps it all", async ({
   page,
 }, testInfo) => {
@@ -83,6 +114,7 @@ test("a new server answers, runs a command in a container, and keeps it all", as
       await runWithoutDatabase(page, "sleep 12 && printf 'cup-%s' 2", "its outcome is unknown");
       await runCommand(page, "printf 'cup-%s' 3", "cup-3");
       await captureScreenshot(page, testInfo, "server-database-was-away");
+      await forgetPassword(page, "owner@example.test");
     }
     expect(problems).toEqual([]);
   } finally {
