@@ -245,7 +245,7 @@ export async function validateDeviceApproval(
       throw new DeviceRequestError("Answer this approval at home.");
     const bound = peerHoldBoundEffect(effect.request);
     if (input.decision !== "deny" && bound.kind === "bound")
-      await requireRights(bound.effect.toolName);
+      await requireRights(bound.effect.toolName ?? bound.effect.kind);
   } else if (!route) {
     throw fail();
   } else {
