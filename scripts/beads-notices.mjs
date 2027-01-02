@@ -15,8 +15,7 @@ import path from "node:path";
  */
 
 const root = path.resolve(import.meta.dirname, "..");
-const TEXT_FILE =
-  /(^|[-._])(licen[cs]es?|copying|unlicense|copyright|patents|notices?)([-._]|$)/i;
+const TEXT_FILE = /(^|[-._])(licen[cs]es?|copying|unlicense|copyright|patents|notices?)([-._]|$)/i;
 const CODE_FILE = /\.(go|[cm]?[jt]s|json|ya?ml|tmpl|html?|sh|py|toml)$/i;
 /** Dolt's own collection. It also has texts of code that this program is built without. */
 const SKIPPED = new Set(["Godeps/LICENSES"]);

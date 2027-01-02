@@ -20,8 +20,8 @@ RUN set -eu; \
   tar -xzf /tmp/beads.tar.gz -C /usr/local/share/beads --no-same-owner bd LICENSE; \
   rm /tmp/beads.tar.gz; \
   ln -s /usr/local/share/beads/bd /usr/local/bin/bd; \
+  ln -s /app/infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt; \
   HOME=$(mktemp -d) bd version
-COPY --chmod=644 infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt
 # One place for the pnpm that the build downloads. In the default place only root finds it, and
 # USER node would download it again at every new start: without internet the app would not start.
 ENV COREPACK_HOME=/usr/local/share/corepack

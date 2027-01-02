@@ -31,7 +31,7 @@ describe("server images", () => {
     expect(present.length).toBeGreaterThan(100);
     expect([...new Set(named)].sort()).toEqual(present.sort());
     expect(dockerfile).toContain(
-      "COPY --chmod=644 infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt\n",
+      "ln -s /app/infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt;",
     );
   });
 
