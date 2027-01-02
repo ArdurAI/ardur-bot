@@ -103,7 +103,14 @@ it("passes listen and socket flags to the embedded server", async () => {
     expect(initdb?.args.some((arg) => arg.startsWith("--pwfile="))).toBe(true);
     // Never the system's own encoding: on Windows that is a code page such as WIN1252.
     expect(initdb?.args).toEqual(expect.arrayContaining(["--encoding=UTF8", "--locale=C"]));
-    expect(embeddedInitdbFlags("linux")).toEqual(["--encoding=UTF8"]);
+    // Never the person's language either: another computer may not have it.
+    expect(embeddedInitdbFlags("linux")).toEqual([
+      "--encoding=UTF8",
+      "--locale=C",
+      "--lc-messages=C",
+      "--locale-provider=icu",
+      "--icu-locale=und",
+    ]);
     expect(postgres?.args.slice(1)).toEqual([
       "-D",
       databaseDir,
