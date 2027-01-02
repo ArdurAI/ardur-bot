@@ -289,7 +289,23 @@ export class LocalImportScanner {
       }
     }
   }
-  private async skills(tool: LocalImportTool, root: string, depth = 0) {
+  /** A folder that several tools read. What one of them links to is already listed there. */
+  private async sharedSkills(root: string) {
+    const listed = new Set<string>();
+    for (const { item } of this.items.values()) {
+      if (item.category !== "skills") continue;
+      const file = path.join(this.home, item.relativePath);
+      if (await this.exists(file)) listed.add(await this.resolve(file));
+    }
+    // Always under one tool: under another one, the same skill would count as a new one.
+    await this.skills("codex", root, 0, listed);
+  }
+  private async skills(
+    tool: LocalImportTool,
+    root: string,
+    depth = 0,
+    listed: ReadonlySet<string> = new Set(),
+  ) {
     if (depth > 4) {
       this.limit();
       return;
@@ -303,9 +319,10 @@ export class LocalImportScanner {
       }
       const file = path.join(folder, "SKILL.md");
       if (!(await this.exists(file))) {
-        await this.skills(tool, folder, depth + 1);
+        await this.skills(tool, folder, depth + 1, listed);
         continue;
       }
+      if (listed.size && listed.has(await this.resolve(file))) continue;
       await this.add({ tool, category: "skills", file });
       // Hidden files, such as the .DS_Store of a Mac, are never part of a skill.
       const assets = (await this.entries(folder)).filter(
@@ -674,6 +691,7 @@ export class LocalImportScanner {
           }
         } else await this.desktop(root);
       }
+      await this.sharedSkills(path.join(this.home, ".agents/skills"));
       for (const folder of (this.options.registeredFolders ?? []).slice(0, 32)) {
         if (!(await this.exists(folder))) continue;
         await this.add({

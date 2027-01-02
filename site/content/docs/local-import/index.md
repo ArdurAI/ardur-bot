@@ -68,10 +68,10 @@ resolve inside the home directory.
 | Tool | Imported | Reported only | Format source |
 | --- | --- | --- | --- |
 | Claude Code | Global `CLAUDE.md`; project `memory/*.md`, including `MEMORY.md`; `SKILL.md`; `mcpServers` in settings and the root configuration; registered project `CLAUDE.md` | Installed plugin registry and marketplace plugin manifests; supporting skill files | [Memory](https://code.claude.com/docs/en/memory), [skills](https://code.claude.com/docs/en/skills), [MCP configuration](https://code.claude.com/docs/en/mcp), [plugin reference](https://code.claude.com/docs/en/plugins-reference) |
-| Codex | Global and registered project `AGENTS.md`; `SKILL.md`; `developer_instructions`; a confined Markdown/text `model_instructions_file`; `mcp_servers`; recognized memory text columns from `memories_*.sqlite` | Unsupported SQLite schemas, unsupported configuration, supporting skill files | [Configuration reference](https://developers.openai.com/codex/config-reference/) |
+| Codex | Global and registered project `AGENTS.md`; `SKILL.md`, also from `~/.agents/skills`; `developer_instructions`; a confined Markdown/text `model_instructions_file`; `mcp_servers`; recognized memory text columns from `memories_*.sqlite` | Unsupported SQLite schemas, unsupported configuration, supporting skill files | [Configuration reference](https://developers.openai.com/codex/config-reference/) |
 | Kimi | `mcpServers` definitions in `mcp.json`, and defensive compatibility discovery in `config.toml` and `kimi.json` | Plans and configurations without supported server definitions | [Data locations](https://moonshotai.github.io/kimi-cli/en/configuration/data-locations.html), [MCP](https://moonshotai.github.io/kimi-cli/en/customization/mcp.html) |
 | Cursor | Global rules and registered project `.cursor/rules/*.mdc` / `.cursorrules` as instruction documents; skills from both skill directories; `mcp.json` | Agents, hooks, supporting skill files | [Rules](https://cursor.com/docs/rules), [MCP](https://cursor.com/docs/context/mcp) |
-| Gemini CLI | `GEMINI.md`, skills and `settings.json` MCP servers | Unsupported server constraints and supporting skill files | [Context files](https://geminicli.com/docs/cli/gemini-md/), [skills](https://geminicli.com/docs/cli/skills/), [MCP](https://geminicli.com/docs/tools/mcp-server/) |
+| Gemini CLI | `GEMINI.md`, skills, also from `~/.agents/skills`, and `settings.json` MCP servers | Unsupported server constraints and supporting skill files | [Context files](https://geminicli.com/docs/cli/gemini-md/), [skills](https://geminicli.com/docs/cli/skills/), [MCP](https://geminicli.com/docs/tools/mcp-server/) |
 | Hermes | `SOUL.md` as instructions and discovered `SKILL.md` files | Only model/provider names from `config.yaml`; supporting skill files | [Configuration](https://hermes-agent.nousresearch.com/docs/user-guide/configuration/) |
 | Claude desktop | `claude_desktop_config.json` MCP servers | MCPB/DXT extension manifest counts and names | [MCPB manifest specification](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md) |
 
@@ -79,6 +79,11 @@ The Kimi CLI documentation above describes `.kimi`. A separate
 [Kimi Code documentation site](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html)
 describes `.kimi-code`. This implementation keeps the requested `.kimi` default;
 the missing-default folder setting supports the alternate installation.
+
+Codex and Gemini CLI both read skills from `~/.agents/skills`. They are always listed under
+Codex. A skill that another tool's folder links to is listed once, under that tool. When
+such a link is made later, the imported skill stays the same one. Automatic import adds no second
+copy of a skill that two tools have. Comments in JSON settings are allowed.
 
 The Codex memory database schema and Claude Code's installed plugin registry are
 internal formats, not stable import APIs. SQLite discovery inspects the schema,

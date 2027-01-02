@@ -111,6 +111,10 @@ export async function assertLocalImportOwner(
     throw new IsolationError();
 }
 
+/** Where a tool keeps an item. An imported item is recognized by it. */
+const placeOf = (item: { tool: string; sourcePathHash: string }) =>
+  `${item.tool}:${item.sourcePathHash}`;
+
 export class LocalImportService {
   constructor(
     private readonly deps: {
@@ -232,6 +236,7 @@ export class LocalImportService {
     const result = counts();
     const failures: LocalImportFailure[] = [];
     let stopped: LocalImportStop | undefined;
+    const places = new Set(manifest.items.map(placeOf));
     for (const item of manifest.items.filter(
       (item) =>
         action.categories.includes(item.category) &&
@@ -257,7 +262,7 @@ export class LocalImportService {
       }
       try {
         const value = await this.read(owner, manifest, item.id);
-        result[await this.importItem(owner, config.id, value, automatic)]++;
+        result[await this.importItem(owner, config.id, value, automatic, places)]++;
       } catch (error) {
         // Never log the item body; the path and error say which source to fix.
         getLogger().error("local-import item failed", error, {
@@ -307,6 +312,7 @@ export class LocalImportService {
     configId: string,
     value: LocalImportRead,
     automatic: boolean,
+    places: ReadonlySet<string>,
   ): Promise<keyof LocalImportResult> {
     const { item } = value;
     const provenance: ImportedProvenance = {
@@ -335,7 +341,25 @@ export class LocalImportService {
               sourcePathHash: item.sourcePathHash,
             },
           };
-          const prior = await tx.localImportRecord.findUnique({ where });
+          let prior = await tx.localImportRecord.findUnique({ where });
+          if (!prior && item.category === "skills") {
+            const same = await tx.localImportRecord.findMany({
+              where: { configId, category: item.category, contentHash: item.contentHash },
+            });
+            // The skill is now found in another place, for example through a link of another tool.
+            const moved = same.find((record) => !places.has(placeOf(record)));
+            if (moved)
+              prior = await tx.localImportRecord.update({
+                where: { id: moved.id },
+                data: {
+                  tool: item.tool,
+                  sourcePathHash: item.sourcePathHash,
+                  relativePath: item.relativePath,
+                },
+              });
+            // Two places with the same skill: only the person adds the second one.
+            else if (automatic && same.length) return "unchanged" as const;
+          }
           const wasActive = Boolean(prior && !prior.removedAt);
           if (prior?.contentHash === item.contentHash && (!prior.removedAt || automatic))
             return "unchanged" as const;

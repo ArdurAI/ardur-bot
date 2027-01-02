@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MemoryDocumentStore } from "@ardurbot/adapter-kit";
@@ -215,6 +215,7 @@ async function fixture(options: { obsidian?: boolean } = {}) {
     });
   };
   return {
+    home,
     file,
     service,
     scanner,
@@ -810,6 +811,27 @@ describe("local import lifecycle", () => {
     await f.service.refresh();
     expect(f.records.rows.filter((row) => row.category === "memories")).toHaveLength(2);
     expect(f.journal().flatMap((doc) => doc.revisions)).toHaveLength(3);
+  });
+  it("keeps one skill when another tool links to it later", async () => {
+    const f = await fixture();
+    const tea = (text: string) =>
+      f.file(".agents/skills/tea/SKILL.md", `---\nname: tea\ndescription: Make tea\n---\n${text}`);
+    await tea("Use fresh water.");
+    await f.importAll();
+    await f.service.configure(owner, { autoImport: true });
+    await symlink(path.join(f.home, ".agents/skills/tea"), path.join(f.home, ".claude/skills/tea"));
+    expect((await f.scan()).items.filter((item) => item.name === "tea")).toMatchObject([
+      { tool: "claude-code" },
+    ]);
+    const names = () => f.skills.rows.map((row) => row.name).sort();
+    await f.service.refresh();
+    expect(names()).toEqual(["review", "tea"]);
+    expect((await f.importAll()).result).toMatchObject({ created: 0, updated: 0, unchanged: 4 });
+
+    // The record moved along, so a new text still reaches the same skill.
+    await tea("Warm the pot first.");
+    expect((await f.importAll()).result).toMatchObject({ created: 0, updated: 1, unchanged: 3 });
+    expect(names()).toEqual(["review", "tea"]);
   });
   it("fails automatic refresh when the host goes away instead of reporting quiet success", async () => {
     const f = await fixture();

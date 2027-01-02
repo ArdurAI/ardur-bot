@@ -32,6 +32,9 @@ request numbers are in brackets.
   stopped it at its first or second start (#410).
 - A message or team update that arrives while a bot's run is interrupted is answered when the run
   continues. Before, it was marked as handled without the bot seeing it (#416).
+- Import reads Codex settings whose instructions contain quote marks, and JSON settings with
+  comments. Before, the whole file was left out. It also finds the skills that Codex and Gemini CLI
+  share in `~/.agents/skills` (#824).
 - Closing the desktop app also ends the command a bot was running, and the bot continues at the
   next start instead of about five minutes later (#417).
 - In a voice call, Space on "Hang up" hangs up while the bot works. Before, it interrupted the bot.
