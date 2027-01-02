@@ -24,6 +24,7 @@ async function answer(thrown: unknown) {
 
 it.each([
   ["a file of the server", withCode("ENOSPC")],
+  ["one of two errors", new AggregateError([withCode("EIO"), withCode("ENOSPC")])],
   ["the database", new Error("Failed.", { cause: { originalCode: "53100", kind: "postgres" } })],
   [
     "the database library",

@@ -24,6 +24,8 @@ export function isDiskFull(error: unknown, depth = 0): boolean {
     DISK_FULL_CODES.has(originalCode) ||
     (typeof message === "string" && DISK_FULL_TEXT.test(message)) ||
     isDiskFull(cause, depth + 1) ||
+    // A start that failed, and whose clean-up failed too, gives both errors.
+    (error instanceof AggregateError && error.errors.some((one) => isDiskFull(one, depth + 1))) ||
     isDiskFull(meta?.driverAdapterError, depth + 1)
   );
 }

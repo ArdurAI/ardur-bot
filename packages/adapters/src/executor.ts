@@ -8692,10 +8692,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             })) >=
               RUN_SETUP_ATTEMPTS - 1
           ) {
-            const message = parseAskWakeNonce(run.clientNonce)
-              ? "Could not sum up the answers. Ask again."
-              : isDiskFull(setupError)
-                ? DISK_FULL_MESSAGE
+            const message = isDiskFull(setupError)
+              ? DISK_FULL_MESSAGE
+              : parseAskWakeNonce(run.clientNonce)
+                ? "Could not sum up the answers. Ask again."
                 : provisioningComputer
                   ? computerFailureMessage(computerElsewhere ? setupError : null)
                   : COMPUTER_STATES.error;

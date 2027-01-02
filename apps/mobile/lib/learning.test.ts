@@ -16,18 +16,7 @@ const i18n = vi.hoisted(() => ({
     );
   },
 }));
-const RpcServerError = vi.hoisted(
-  () =>
-    class RpcServerError extends Error {
-      constructor(
-        message: string,
-        readonly code?: string,
-      ) {
-        super(message);
-      }
-    },
-);
-vi.mock("./api", () => ({ rpc: request, RpcServerError }));
+vi.mock("./api", () => ({ rpc: request }));
 vi.mock("./MemoryControls", () => ({
   MemoryControls: () => null,
   MemoryIntentControls: () => null,
@@ -84,6 +73,7 @@ import {
 } from "./learning";
 import { RU_MESSAGES } from "./locales/ru";
 import { ZH_MESSAGES } from "./locales/zh";
+import { RpcServerError } from "./rpc-error";
 
 const observation = {
   documentId: "doc",
