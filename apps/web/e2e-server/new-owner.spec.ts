@@ -26,7 +26,10 @@ function makeOwner(email: string) {
 
 /** The pages in Settings that only the owner of the server has. */
 async function ownerPages(page: Page) {
+  // These pages are hidden until this answer says who the person is.
+  const known = page.waitForResponse((answer) => answer.url().endsWith("/rpc/bootstrap"));
   await page.goto("/app");
+  await (await known).finished();
   const settings = await openUserSettings(page);
   const sections = await settingsSections(settings);
   return ONLY_FOR_THE_OWNER.filter((section) => sections.includes(section));
