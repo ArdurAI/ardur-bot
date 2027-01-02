@@ -1017,7 +1017,12 @@ describe("MCP connector session cache", () => {
       secret: { findFirst: vi.fn().mockResolvedValue({ id: "secret-1", ciphertext: "encrypted" }) },
     } as never;
     const secrets = { load: () => JSON.stringify({ secret: "typed-key", oauth }) } as never;
-    const connector = fixtureConnector(prisma, secrets, {}, new McpOAuthBroker(prisma, secrets));
+    const connector = fixtureConnector(
+      prisma,
+      secrets,
+      { network: TEST_NETWORK },
+      new McpOAuthBroker(prisma, secrets),
+    );
 
     await connector.discoverTools({
       spaceId: "w1",
