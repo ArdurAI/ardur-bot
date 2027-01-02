@@ -399,6 +399,11 @@ jobs:
           pnpm --filter @ardurbot/cli build
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             --output test-results/second-device second-device
+      - name: Give the server to another person with the command of the guide
+        if: matrix.install == 'compose'
+        run: |
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            --output test-results/new-owner new-owner
       - name: Back up, remove and restore with the commands of the guide
         if: matrix.install == 'images'
         run: |
