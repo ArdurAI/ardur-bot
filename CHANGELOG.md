@@ -718,6 +718,8 @@ request numbers are in brackets.
   notices for the packages inside the desktop service bundles. The desktop build stops on a
   bundled package without a licence text or with a licence that is not on the accepted list
   (#374, #375, #387, #388).
+- The notices of the desktop app now have the licence texts of 17 more packages, which ship none
+  themselves (#817).
 - Screen readers: names for seven form fields, and each Board column's new-item field is
   described by its column (#373, #390).
 

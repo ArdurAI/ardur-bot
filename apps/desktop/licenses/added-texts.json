@@ -1,0 +1,77 @@
+{
+  "note": "Licence texts of bundled packages that ship none. Each file in texts is a copy from the source repository of the package; the source names the exact commit it was copied from. Only the top comment of the one source file (varint.ts) was copied, without its comment marks.",
+  "texts": [
+    {
+      "file": "aws-sdk-js-v3.txt",
+      "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/e373aa8706d305625352a8fdb21cdbaadb1f971b/LICENSE",
+      "packages": [
+        "@aws-sdk/credential-provider-http",
+        "@aws-sdk/credential-provider-login",
+        "@aws-sdk/nested-clients"
+      ]
+    },
+    {
+      "file": "protobuf-es.txt",
+      "source": "https://raw.githubusercontent.com/bufbuild/protobuf-es/09c98f182a86cd6d4bb89a418f261812d8eb2108/LICENSE",
+      "packages": ["@bufbuild/protobuf"]
+    },
+    {
+      "file": "protobuf-es-google.txt",
+      "source": "https://raw.githubusercontent.com/bufbuild/protobuf-es/09c98f182a86cd6d4bb89a418f261812d8eb2108/packages/protobuf/src/wire/varint.ts",
+      "packages": ["@bufbuild/protobuf"]
+    },
+    {
+      "file": "cfworker.txt",
+      "source": "https://raw.githubusercontent.com/cfworker/cfworker/5409fdc2bd144f68e8b28c61c71fcb16600000a6/LICENSE.md",
+      "packages": ["@cfworker/json-schema"]
+    },
+    {
+      "file": "connect-es.txt",
+      "source": "https://raw.githubusercontent.com/connectrpc/connect-es/104238c58152e324ac16a99563f5eeea8ae7136d/LICENSE",
+      "packages": ["@connectrpc/connect", "@connectrpc/connect-web"]
+    },
+    {
+      "file": "daytona-clients.txt",
+      "source": "https://raw.githubusercontent.com/daytona/clients/4e2d4fe18412cb33cbeb369050b1c8a263e17010/LICENSE",
+      "packages": [
+        "@daytona/analytics-api-client",
+        "@daytona/api-client",
+        "@daytona/toolbox-api-client"
+      ]
+    },
+    {
+      "file": "daytona-clients-notice.txt",
+      "source": "https://raw.githubusercontent.com/daytona/clients/4e2d4fe18412cb33cbeb369050b1c8a263e17010/NOTICE",
+      "packages": [
+        "@daytona/analytics-api-client",
+        "@daytona/api-client",
+        "@daytona/toolbox-api-client"
+      ]
+    },
+    {
+      "file": "pi.txt",
+      "source": "https://raw.githubusercontent.com/earendil-works/pi/145f6b3a1f9239e82e587ad60a17290227ae1b55/LICENSE",
+      "packages": [
+        "@earendil-works/pi-agent-core",
+        "@earendil-works/pi-ai",
+        "@earendil-works/pi-schema",
+        "@earendil-works/pi-telemetry"
+      ]
+    },
+    {
+      "file": "proxy-agent-negotiate.txt",
+      "source": "https://raw.githubusercontent.com/TooTallNate/proxy-agents/1428e2994ed1b8344290732a1a22b088dae7169b/packages/negotiate/LICENSE",
+      "packages": ["proxy-agent-negotiate"]
+    },
+    {
+      "file": "standard-webhooks.txt",
+      "source": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/b4d2c14fc5b4ccff3ff271e3b087dff812254c59/libraries/LICENSE",
+      "packages": ["standardwebhooks"]
+    },
+    {
+      "file": "tr46.txt",
+      "source": "https://raw.githubusercontent.com/jsdom/tr46/7f1eb920768c794be40962a4f0cbad670a398d04/LICENSE.md",
+      "packages": ["tr46"]
+    }
+  ]
+}

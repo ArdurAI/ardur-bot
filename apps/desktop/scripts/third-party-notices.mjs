@@ -10,7 +10,7 @@ import path from "node:path";
  * collects those packages' licence and notice files into one text.
  *
  * Nothing here is written by hand: every licence text is copied from the package's own
- * files, and every other fact comes from its package.json.
+ * files or from its source repository, and every other fact comes from its package.json.
  */
 
 const LICENCE_FILE = /^(licen[cs]e|copying|unlicense|copyright(notice)?)([-._].*)?$/i;
@@ -124,10 +124,22 @@ async function readPackage(root, directory) {
   };
 }
 
+/** The texts of `added-texts.json` in the given folder, by package name. */
+export async function addedLicenceTexts(directory) {
+  const added = new Map();
+  const { texts } = JSON.parse(await readFile(path.join(directory, "added-texts.json"), "utf8"));
+  for (const { file, packages } of texts) {
+    const text = await readFile(path.join(directory, "texts", file), "utf8");
+    for (const name of packages) added.set(name, [...(added.get(name) ?? []), text]);
+  }
+  return added;
+}
+
 /**
  * @param {object[]} metafiles esbuild metafiles of the bundles that are shipped
  * @param {string} root the directory the metafile paths are relative to
- * @param {{ knownWithoutText?: readonly string[], acceptedLicences?: readonly string[] }} [options]
+ * @param {{ addedTexts?: ReadonlyMap<string, readonly string[]>, knownWithoutText?: readonly string[], acceptedLicences?: readonly string[] }} [options]
+ *   addedTexts: by package name, the texts from the source repository of a package that ships none.
  *   knownWithoutText: package names already known to ship no licence text; any other package
  *   without one fails, so a new one cannot slip in. acceptedLicences: the declared licence
  *   expressions that may be bundled; a package declaring anything else fails, so a new
@@ -139,6 +151,9 @@ export async function thirdPartyNotices(metafiles, root, options = {}) {
   const declarations = [];
   for (const directory of bundledPackageDirectories(metafiles)) {
     const found = await readPackage(root, directory);
+    if (found.texts.length === 0)
+      for (const text of options.addedTexts?.get(found.name) ?? [])
+        found.texts.push({ file: "source repository", text: text.trim() });
     const id = `${found.name}@${found.version}`;
     declarations.push({ id, licence: found.licence });
     // The same package version can be installed in more than one place; one entry is enough.
@@ -209,7 +224,8 @@ export async function thirdPartyNotices(metafiles, root, options = {}) {
     "Third-party notices",
     "",
     "The service files in this folder contain code from the packages listed below.",
-    "Each licence or notice text is copied from the package's own files.",
+    "Each licence or notice text is copied from the package's own files, or from its source",
+    "repository when the package ships none.",
     "",
     `Packages: ${packages.length}`,
     "",
