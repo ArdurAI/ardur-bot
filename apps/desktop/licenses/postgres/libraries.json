@@ -104,10 +104,10 @@
     {
       "name": "OpenSSL",
       "version": "1.1.1-1ubuntu2.1~18.04.23",
-      "licence": "OpenSSL",
+      "licence": "OpenSSL and Apache-2.0",
       "source": "https://launchpad.net/ubuntu/+source/openssl/1.1.1-1ubuntu2.1~18.04.23",
       "files": ["libcrypto.so.1.1", "libssl.so.1.1"],
-      "texts": ["openssl-linux.txt"]
+      "texts": ["openssl-linux.txt", "openssl-parts-linux.txt"]
     },
     {
       "name": "ICU",
@@ -147,7 +147,7 @@
       "licence": "MIT",
       "source": "https://launchpad.net/ubuntu/+source/ossp-uuid/1.6.2-1.5build4",
       "files": ["libossp-uuid.so.16"],
-      "texts": ["ossp-uuid-linux.txt"]
+      "texts": ["ossp-uuid-linux.txt", "ossp-uuid-parts-linux.txt"]
     },
     {
       "name": "zlib",
