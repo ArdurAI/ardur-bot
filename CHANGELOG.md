@@ -484,6 +484,8 @@ request numbers are in brackets.
   finished. Before, the words of your next message could land in the file. When you type in the file
   itself, the cursor stays where it was, and "Undo" still works (#800).
 - Folders that you opened in Files stay open when the bot has finished and after "Refresh" (#806).
+- With many folders open in Files, they are read a few at a time. A computer reached over SSH could
+  refuse some of them before (#815).
 - With an unsaved file or an open terminal beside the chat, the app asks before it opens another space.
   Before, it changed the space first, and after "Cancel" the file could not be saved (#799).
 - More pages on the web and on the phone no longer call a saved change failed when only loading the page
