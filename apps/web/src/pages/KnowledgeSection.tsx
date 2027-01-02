@@ -776,7 +776,8 @@ export function AgentSkills({
             ) : null}
           </div>
         </div>
-      ) : (
+      ) : loading ? null : (
+        // Shown earlier, it would move when the list arrives, and a click could miss it.
         <Button
           variant="ghost"
           type="button"
