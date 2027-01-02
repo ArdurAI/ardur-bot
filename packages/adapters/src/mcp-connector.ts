@@ -44,7 +44,11 @@ import {
   resolveCatalogCall,
 } from "./lazy-tool-catalog.js";
 import type { McpOAuthBroker, OAuthMaterial } from "./mcp-oauth.js";
-import { McpReauthorizationRequiredError, oauthMaterialSecrets, usesSignIn } from "./mcp-oauth.js";
+import {
+  McpReauthorizationRequiredError,
+  oauthMaterialSecrets,
+  typedKeyComesFirst,
+} from "./mcp-oauth.js";
 import { McpProgramNotAllowedError, McpSession } from "./mcp-transport.js";
 import type { McpHostClient, McpSessionPort } from "./remote-host-mcp.js";
 import { RemoteHostMcpSession } from "./remote-host-mcp.js";
@@ -62,7 +66,7 @@ function connectionError(error: unknown, server: McpServer, material?: OAuthMate
   const headers = Object.keys(material?.headers ?? {});
   const sent = Boolean(material?.secret) || headers.length > 0;
   if (
-    !(material && usesSignIn(material)) &&
+    (!material?.oauth || typedKeyComesFirst(material)) &&
     (!server.catalogId || headers.some((key) => key.toLowerCase() === "authorization")) &&
     error &&
     typeof error === "object" &&
@@ -809,7 +813,9 @@ export class McpConnector implements ConnectorProvider {
         if (!server.endpoint) throw new Error("MCP endpoint is required");
         const endpoint = new URL(server.endpoint);
         const localHttp = endpoint.protocol === "http:" && isLocalMcpHost(endpoint.hostname);
-        const authProvider = await this.oauth?.providerFor(server, context, loaded);
+        const authProvider = typedKeyComesFirst(material)
+          ? undefined
+          : await this.oauth?.providerFor(server, context, loaded);
         // New servers hold one credential. A blob saved earlier may hold both; send both.
         const staticToken = material.secret
           ? material.secret.startsWith("Bearer ")

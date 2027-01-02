@@ -351,9 +351,14 @@ function hasOwnCredential({ secret, env, headers, credentialFlags }: OAuthMateri
   );
 }
 
-/** What a failed sign-in left behind must not keep a typed key from being sent. */
-export function usesSignIn(material: OAuthMaterial): boolean {
-  return Boolean(material.oauth && (material.oauth.tokens || !hasOwnCredential(material)));
+/**
+ * A typed key goes out in place of a sign-in. An old sign-in that cannot be renewed, or what a
+ * failed one left behind, must not keep it from being sent.
+ */
+export function typedKeyComesFirst(material: OAuthMaterial): boolean {
+  const names = Object.keys(material.headers ?? {});
+  if (material.secret || names.some((name) => name.toLowerCase() === "authorization")) return true;
+  return !material.oauth?.tokens && hasOwnCredential(material);
 }
 
 type SignIn = { oauthStatus: "none" | "connected" | "reconnect"; unfinishedSignIn: boolean };
@@ -361,9 +366,11 @@ type SignIn = { oauthStatus: "none" | "connected" | "reconnect"; unfinishedSignI
 /** The time of the last key stays after the key is gone: only then did a sign-in expire.
  * A sign-in that never worked out leaves the registration of this app, and no time. */
 function signInOf(material: OAuthMaterial): SignIn {
-  if (!usesSignIn(material)) return { oauthStatus: "none", unfinishedSignIn: false };
-  if (material.oauth?.tokens) return { oauthStatus: "connected", unfinishedSignIn: false };
-  return material.oauth?.obtainedAt
+  const { oauth } = material;
+  if (oauth?.tokens) return { oauthStatus: "connected", unfinishedSignIn: false };
+  if (!oauth || typedKeyComesFirst(material))
+    return { oauthStatus: "none", unfinishedSignIn: false };
+  return oauth.obtainedAt
     ? { oauthStatus: "reconnect", unfinishedSignIn: false }
     : { oauthStatus: "none", unfinishedSignIn: true };
 }
@@ -525,7 +532,7 @@ export class McpOAuthBroker {
   ): Promise<OAuthClientProvider | undefined> {
     const actor = { spaceId: context.spaceId, userId: context.userId };
     const material = loaded ?? (await this.loadMaterial(server, actor));
-    if (!usesSignIn(material.material)) return undefined;
+    if (!material.material.oauth) return undefined;
     return this.createProvider(server, actor, material, {
       refresh: (force) => this.refreshMaterial(server, actor, material.material, force),
       rejected: async () => {

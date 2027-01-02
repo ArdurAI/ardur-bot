@@ -1001,11 +1001,13 @@ describe("MCP connector session cache", () => {
     await connector.close();
   });
 
+  // Nothing can renew the older sign-in: that must not matter for a typed key.
+  const older = { access_token: "older", token_type: "bearer", expires_in: 1 };
   it.each([
     [SERVER.endpoint, "left over from a failed sign-in", { codeVerifier: "verifier" }],
     [LOCAL_ENDPOINT, "left over from a failed sign-in", { codeVerifier: "verifier" }],
-    [SERVER.endpoint, "signed in", { tokens: { access_token: "older", token_type: "bearer" } }],
-    [LOCAL_ENDPOINT, "signed in", { tokens: { access_token: "older", token_type: "bearer" } }],
+    [SERVER.endpoint, "an older sign-in", { obtainedAt: 1, tokens: older }],
+    [LOCAL_ENDPOINT, "an older sign-in", { obtainedAt: 1, tokens: older }],
   ])("sends the key that the person typed to %s: %s", async (endpoint, _left, oauth) => {
     const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
     const assignment = { ...ASSIGNMENT, server: { ...SERVER, endpoint, secretId: "secret-1" } };
