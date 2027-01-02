@@ -30,8 +30,9 @@ const LIBRARY = "L".repeat(64 * 1024);
 
 /**
  * A platform package as a package cache can hold it: one listed link still a relative
- * symlink, and one materialized as a plain copy of the library it names. pnpm keeps it
- * in its store and links it beside the `embedded-postgres` wrapper that depends on it.
+ * symlink, and one materialized as a plain copy of the library it names. A third library has
+ * two copies that the package does not list, as in the Mac packages. pnpm keeps the package in
+ * its store and links it beside the `embedded-postgres` wrapper that depends on it.
  */
 function fakePackage(root: string, name: string, cpu: string) {
   const dir = path.join(root, "store", name.replace("/", "+"), ...name.split("/"));
@@ -49,6 +50,12 @@ function fakePackage(root: string, name: string, cpu: string) {
   symlinkSync("libicu.68.2.dylib", path.join(dir, "native", "lib", "libicu.dylib"));
   writeFileSync(path.join(dir, "native", "lib", "libz.1.3.dylib"), LIBRARY);
   writeFileSync(path.join(dir, "native", "lib", "libz.dylib"), LIBRARY);
+  for (const name of ["libzstd.1.5.7.dylib", "libzstd.1.dylib", "libzstd.dylib"]) {
+    writeFileSync(path.join(dir, "native", "lib", name), LIBRARY);
+  }
+  // Two different files with related names both stay.
+  writeFileSync(path.join(dir, "native", "lib", "libssl.3.dylib"), "three");
+  writeFileSync(path.join(dir, "native", "lib", "libssl.dylib"), "other");
   writeFileSync(
     path.join(dir, "native", "pg-symlinks.json"),
     JSON.stringify([
@@ -109,7 +116,12 @@ describe("stage embedded postgres", () => {
 
     const files = walk(installed);
     const links = files.filter((file) => lstatSync(file).isSymbolicLink());
-    expect(links.map((file) => path.basename(file)).sort()).toEqual(["libicu.dylib", "libz.dylib"]);
+    expect(links.map((file) => path.basename(file)).sort()).toEqual([
+      "libicu.dylib",
+      "libz.dylib",
+      "libzstd.1.dylib",
+      "libzstd.dylib",
+    ]);
     const realInstalled = realpathSync(installed);
     for (const link of links) {
       expect(path.isAbsolute(readlinkSync(link))).toBe(false);
@@ -120,7 +132,7 @@ describe("stage embedded postgres", () => {
     const libraryBytes = files
       .filter((file) => file.includes(`${path.sep}lib${path.sep}`) && lstatSync(file).isFile())
       .reduce((total, file) => total + lstatSync(file).size, 0);
-    expect(libraryBytes).toBe(2 * LIBRARY.length);
+    expect(libraryBytes).toBe(3 * LIBRARY.length + "three".length + "other".length);
     expect(
       existsSync(path.join(installed, "@embedded-postgres", "darwin-arm64", "native", "bin")),
     ).toBe(true);

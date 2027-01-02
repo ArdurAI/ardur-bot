@@ -240,6 +240,8 @@ request numbers are in brackets.
 - A file you save in the IDE stays saved on a hosted, Kubernetes or remote computer, also while the
   computer sleeps or a turn starts. Before, the older file could come back (#790).
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
+- The Mac app carries each library of its database once. Since the update of that database it had
+  some of them two or three times, about 160 MB too much (#818).
 - The desktop app can make its text bigger and smaller, from the View menu or with the usual keys. On
   a Mac, Command+W closes the window, and a window closed in full screen leaves full screen first
   (#553).

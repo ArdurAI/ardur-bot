@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import {
   cp,
@@ -28,6 +29,9 @@ import { fileURLToPath } from "node:url";
  * cache can hold them as plain copies. Staging keeps relative links relative and
  * recreates every listed link, so the libraries ship once and resolve wherever
  * the app is installed. electron-builder copies extraResources links as they are.
+ *
+ * Since 16.16 the Mac packages list no links and ship every name of a library as a full copy.
+ * Staging turns those copies into links too.
  */
 const PACKAGES = {
   "darwin-arm64": "@embedded-postgres/darwin-arm64",
@@ -123,6 +127,32 @@ async function linkLibraries(root) {
   }
 }
 
+/**
+ * Keeps one file of each library, the one with the longest name (`libz.1.4.dylib`), and makes its
+ * other names (`libz.1.dylib`, `libz.dylib`) links to it. Only equal files of one library count.
+ */
+async function linkCopies(directory) {
+  const kept = new Map();
+  const files = (await readdir(directory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+  for (const name of files) {
+    const file = path.join(directory, name);
+    const digest = createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex");
+    const library = `${name.split(".")[0]} ${digest}`;
+    const original = kept.get(library);
+    if (!original) {
+      kept.set(library, name);
+      continue;
+    }
+    await rm(file);
+    await symlink(original, file);
+  }
+}
+
 /** A link that is absolute or leaves the staged folder would break once the app is installed. */
 async function assertLinksStayInside(root, dir = root, realRoot = undefined) {
   const base = realRoot ?? (await realpath(root));
@@ -158,6 +188,8 @@ export async function stageEmbeddedPostgres(options = {}) {
   await mkdir(path.dirname(destination), { recursive: true });
   await cp(source, destination, { recursive: true, verbatimSymlinks: true });
   await linkLibraries(destination);
+  // On Windows, creating a link needs a right that a person may not have.
+  if (platform !== "win32") await linkCopies(path.join(destination, "native", "lib"));
   await assertLinksStayInside(destination);
   const binary = path.join(
     destination,

@@ -113,8 +113,8 @@ bundles under `services` carry their own Prisma runtime.
 Every electron-builder run (the release job, `pack`, and `pack:dir`) stages the Postgres binaries
 for the platform and architecture it packs through the `beforePack` hook in
 `apps/desktop/scripts/stage-embedded-postgres.mjs`. It clears any earlier `build/postgres-modules`
-first, keeps the package's library links relative, and fails the build when that platform's
-package is not installed. `pack` builds for the computer it runs on.
+first, ships each library once with relative links for its other names, and fails the build when
+that platform's package is not installed. `pack` builds for the computer it runs on.
 
 The root version is the sole editable input. `scripts/desktop-version.mjs` copies it into the
 desktop package before every desktop build; that package field is derived packaging metadata.
