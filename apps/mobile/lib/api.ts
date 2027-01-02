@@ -643,8 +643,6 @@ async function removeAccount(password: string) {
   await clearSpace();
 }
 
-/** The message came from the server's own response body, not a client-side transport failure. */
-
 let onSessionEnded: (() => void) | undefined;
 let endedAuthorization: string | undefined;
 /** While somebody signs out or gets a new sign-in, a refusal of the old one is no news. */
