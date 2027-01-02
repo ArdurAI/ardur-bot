@@ -16,6 +16,7 @@ it("is for a bot without a computer, on a server that gives it none", () => {
   expect(botHasNoComputer("none", { kind: "fake" })).toBe(true);
   expect(botHasNoComputer("none", kept)).toBe(false);
   expect(botHasNoComputer("none", { ...kept, kind: "ssh" })).toBe(false);
+  expect(botHasNoComputer("none", { ...kept, kind: "none", connectionId: "added" })).toBe(false);
   expect(botHasNoComputer("none", null)).toBe(false);
   expect(botHasNoComputer("docker", { kind: "fake" })).toBe(false);
 });

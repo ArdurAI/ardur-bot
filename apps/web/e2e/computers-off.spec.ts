@@ -6,9 +6,14 @@ import { openWorkspaceView } from "./workspace-view";
 /** Changes a part of an answer, as from a server that runs without computers. */
 async function change(page: Page, path: string, part: (json: object) => object) {
   await page.route(`**/rpc/${path}`, async (route) => {
-    const response = await route.fetch();
-    const { json } = await response.json();
-    await route.fulfill({ response, json: { json: part(json) } });
+    try {
+      const response = await route.fetch();
+      const { json } = await response.json();
+      await route.fulfill({ response, json: { json: part(json) } });
+    } catch {
+      // The page moved on before the answer came.
+      await route.abort().catch(() => undefined);
+    }
   });
 }
 
@@ -22,8 +27,21 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a server without computers says so and links to the guide", async ({ page }, testInfo) => {
-  const capabilities = { graphical: false, interactiveTerminal: false };
-  await change(page, "computer/status", (json) => ({ ...json, kind: "none", capabilities }));
+  // The page takes the computer of the open chat from these two answers.
+  const none = { kind: "none", capabilities: { graphical: false, interactiveTerminal: false } };
+  const without = (chat: object) => ({
+    ...chat,
+    computer: { ...(chat as { computer: object }).computer, ...none },
+  });
+  await change(page, "threads/get", without);
+  await change(page, "bootstrap", (json) => {
+    const { me, thread } = json as { me: object; thread: object | null };
+    return {
+      ...json,
+      me: { ...me, sandboxProvider: "none" },
+      thread: thread && without(thread),
+    };
+  });
   await page.reload();
   await openWorkspaceView(page, "Computer screen");
   const preview = page.getByTestId("computer-preview");

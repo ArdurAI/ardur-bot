@@ -18,8 +18,10 @@ export function ComputersUnavailableHint() {
 /** Only for a bot that has none: an older computer or an added one works on such a server too. */
 export function botHasNoComputer(
   sandboxProvider: string | null | undefined,
-  computer: Pick<ComputerStatus, "computerId" | "kind"> | null,
+  computer: Pick<ComputerStatus, "computerId" | "connectionId" | "kind"> | null,
 ) {
   if (sandboxProvider !== "none" && sandboxProvider !== "") return false;
-  return computer !== null && (!computer.computerId || computer.kind === "none");
+  if (!computer) return false;
+  // A chosen connection keeps the kind "none" until its computer has started.
+  return !computer.computerId || (computer.kind === "none" && computer.connectionId == null);
 }
