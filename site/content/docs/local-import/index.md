@@ -81,8 +81,9 @@ describes `.kimi-code`. This implementation keeps the requested `.kimi` default;
 the missing-default folder setting supports the alternate installation.
 
 Codex and Gemini CLI both read skills from `~/.agents/skills`. They are always listed under
-Codex. A skill that another tool's folder links to is listed once, under that tool. Automatic
-import adds no skill whose text was imported before from another place. Comments in JSON settings are allowed.
+Codex. A skill that another tool's folder links to is listed once, under that tool. When
+such a link is made later, the imported skill stays the same one. Automatic import adds no second
+copy of a skill that two tools have. Comments in JSON settings are allowed.
 
 The Codex memory database schema and Claude Code's installed plugin registry are
 internal formats, not stable import APIs. SQLite discovery inspects the schema,
