@@ -2,7 +2,7 @@ import { encodeTerminalFrame } from "@ardurbot/core";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { workspaceIntentHref } from "../src/pages/workspace/open-intent";
-import { captureScreenshot } from "./helpers";
+import { captureScreenshot, openUserSettings } from "./helpers";
 import { bots, installPerformanceFixture, tokenEvent } from "./performance-fixture";
 import { openAgentComputer, openWorkspaceView as openView } from "./workspace-view";
 
@@ -536,7 +536,8 @@ test("the end of a turn leaves the open file and the focus as they are", async (
   await expect(editor).toBeFocused();
   const endTurn = async () => {
     turns += 1;
-    await editor.evaluate((element) => element.setAttribute("data-before-turn", "true"));
+    const shown = pane.getByTestId("ide-editor");
+    await shown.evaluate((element) => element.setAttribute("data-before-turn", "true"));
     const ended = { id: `turn-${turns}`, seq: 200 + turns, type: "run.completed", payload: {} };
     await page.evaluate(
       (detail) => window.dispatchEvent(new CustomEvent("fixture:product-event", { detail })),
@@ -567,6 +568,15 @@ test("the end of a turn leaves the open file and the focus as they are", async (
   await expect(search).toHaveValue("mint tea");
   await expect(editor).not.toContainText("tea");
   await captureScreenshot(page, testInfo, "workspace-file-after-turn");
+
+  // So does one who types in the settings, which lie over the chat.
+  await openUserSettings(page);
+  const find = page.getByTestId("user-settings").getByPlaceholder("Search settings");
+  await find.click();
+  await page.keyboard.type("no");
+  await endTurn();
+  await page.keyboard.type("te");
+  await expect(find).toHaveValue("note");
 });
 
 test("workspace pane opens Tasks and bot files without starting the computer", async ({

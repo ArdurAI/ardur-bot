@@ -138,7 +138,7 @@ let leftFile: LeftFile | null = null;
  * somewhere else, and comes back with the focus only when it had it.
  */
 function takesFocus(active: Element | null, left: LeftFile | null) {
-  if (active?.closest('[data-workspace-files], [role="tree"], [role="dialog"]')) return true;
+  if (active?.closest('[data-workspace-files], [role="tree"]')) return true;
   if (active?.matches('input, textarea, [contenteditable="true"]')) return false;
   return left ? left.focused : true;
 }
