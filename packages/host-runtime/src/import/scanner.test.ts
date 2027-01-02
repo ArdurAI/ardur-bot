@@ -165,17 +165,15 @@ describe("local import discovery", () => {
     expect(scanner.read(second.scanId, second.items[0]!.id).content).toBe(skill);
   });
 
-  it("finds the skills that Codex and Gemini share, and lists a linked one once", async () => {
+  it("lists shared skills under Codex whatever is there, and a linked one once", async () => {
     await file(".agents/skills/review/SKILL.md", skill);
     await file(".agents/skills/tea/SKILL.md", skill.replace("review", "tea"));
     const found = async () =>
       (await new LocalImportScanner({ home }).scan()).items
         .filter((item) => item.category === "skills")
         .map((item) => `${item.tool}: ${item.name}`);
-    expect(await found()).toEqual([]);
+    expect(await found()).toEqual(["codex: review", "codex: tea"]);
     await mkdir(path.join(home, ".gemini"));
-    expect(await found()).toEqual(["gemini: review", "gemini: tea"]);
-    await mkdir(path.join(home, ".codex"));
     expect(await found()).toEqual(["codex: review", "codex: tea"]);
     await mkdir(path.join(home, ".claude/skills"), { recursive: true });
     await symlink(
@@ -314,7 +312,7 @@ it("reads the texts of TOML as they are written", () => {
     'last = """He said "yes""""',
     "plain = '''",
     "C:\\new'''",
-    'escaped = "\\U0001F375 \\u00e9 \\"tea\\" C:\\\\new"',
+    'escaped = "\\U0001F375 \\u00e9 \\x21 \\"tea\\" C:\\\\new"',
     "after = true",
   ];
   const expected = {
@@ -322,12 +320,12 @@ it("reads the texts of TOML as they are written", () => {
     joined: "one two",
     last: 'He said "yes"',
     plain: "C:\\new",
-    escaped: '\u{1F375} \u00e9 "tea" C:\\new',
+    escaped: '\u{1F375} \u00e9 ! "tea" C:\\new',
     after: true,
   };
   expect(parseToml(text.join("\n"))).toEqual(expected);
   expect(parseToml(text.join("\r\n"))).toEqual(expected);
-  for (const broken of ['a = "one\ntwo"', 'a = "\\q"', 'a = """open'])
+  for (const broken of ['a = "one\ntwo"', 'a = "one \\\n two"', 'a = "\\q"', 'a = """open'])
     expect(() => parseToml(broken)).toThrow();
 });
 it("reads JSON settings with comments and keeps addresses whole", () => {

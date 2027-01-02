@@ -36,7 +36,7 @@ export function parseConfig(text: string, format: "json" | "toml") {
 
 /** Some tools allow comments in their JSON settings. Text in quotes stays as it is. */
 function withoutComments(text: string) {
-  return text.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu, (part) =>
+  return text.replace(/"(?:\\[\s\S]|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu, (part) =>
     part.startsWith('"') ? part : " ",
   );
 }
@@ -53,9 +53,9 @@ const TOML_ESCAPES: Record<string, string> = {
 };
 function unescapeToml(raw: string) {
   return raw.replace(
-    /\\(?:[ \t]*\n\s*|u([\da-fA-F]{4})|U([\da-fA-F]{8})|([\s\S]?))/gu,
-    (_part, short?: string, long?: string, letter?: string) => {
-      const code = short ?? long;
+    /\\(?:[ \t]*\n\s*|x([\da-fA-F]{2})|u([\da-fA-F]{4})|U([\da-fA-F]{8})|([\s\S]?))/gu,
+    (_part, byte?: string, short?: string, long?: string, letter?: string) => {
+      const code = byte ?? short ?? long;
       if (code) return String.fromCodePoint(Number.parseInt(code, 16));
       // A backslash at the end of a line joins it with the next one.
       if (letter === undefined) return "";
@@ -92,7 +92,7 @@ export function parseToml(text: string): Record<string, unknown> {
     if (multiline) offset += 2;
     const start = offset;
     while (offset < text.length) {
-      if (quote === '"' && text[offset] === "\\") {
+      if (quote === '"' && text[offset] === "\\" && (multiline || text[offset + 1] !== "\n")) {
         offset += 2;
         continue;
       }

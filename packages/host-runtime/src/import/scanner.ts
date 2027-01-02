@@ -289,15 +289,16 @@ export class LocalImportScanner {
       }
     }
   }
-  /** The folder that several tools share. A skill that one of them links to is listed once. */
-  private async sharedSkills(tool: LocalImportTool, root: string) {
+  /** A folder that several tools read. What one of them links to is already listed there. */
+  private async sharedSkills(root: string) {
     const listed = new Set<string>();
     for (const { item } of this.items.values()) {
       if (item.category !== "skills") continue;
       const file = path.join(this.home, item.relativePath);
       if (await this.exists(file)) listed.add(await this.resolve(file));
     }
-    await this.skills(tool, root, 0, listed);
+    // Always under one tool: under another one, the same skill would count as a new one.
+    await this.skills("codex", root, 0, listed);
   }
   private async skills(
     tool: LocalImportTool,
@@ -690,10 +691,7 @@ export class LocalImportScanner {
           }
         } else await this.desktop(root);
       }
-      const sharing = sources.find(
-        (source) => source.detected && (source.tool === "codex" || source.tool === "gemini"),
-      );
-      if (sharing) await this.sharedSkills(sharing.tool, path.join(this.home, ".agents/skills"));
+      await this.sharedSkills(path.join(this.home, ".agents/skills"));
       for (const folder of (this.options.registeredFolders ?? []).slice(0, 32)) {
         if (!(await this.exists(folder))) continue;
         await this.add({

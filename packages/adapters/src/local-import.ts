@@ -339,6 +339,17 @@ export class LocalImportService {
           const wasActive = Boolean(prior && !prior.removedAt);
           if (prior?.contentHash === item.contentHash && (!prior.removedAt || automatic))
             return "unchanged" as const;
+          // Another tool can link to a skill that is here already. Automatic import does not add it
+          // a second time, nor bring it back after the person deleted it.
+          if (
+            automatic &&
+            !prior &&
+            item.category === "skills" &&
+            (await tx.localImportRecord.findFirst({
+              where: { configId, category: item.category, contentHash: item.contentHash },
+            }))
+          )
+            return "unchanged" as const;
           const context = contextFor(owner, provenance, tx);
           let targetId = prior?.targetId ?? randomUUID();
           let targetRevision = 1;
