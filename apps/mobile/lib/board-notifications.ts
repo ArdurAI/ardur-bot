@@ -32,18 +32,21 @@ export function chatNotificationRoute(data: Record<string, unknown>) {
   return { pathname: "/thread" as const, params: { botId, spaceId } };
 }
 
+/** The phone keeps the last tap, so a layout that starts again must not open it once more. */
+let lastOpened = "";
+
 /** Opens what a tapped notification is about: the board item, or the chat. */
 export function useNotificationTaps(ready: boolean) {
   const router = useRouter();
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    let lastId = "";
+    let tapped = false;
     let revision = 0;
     let selection = Promise.resolve();
     const open = (response: Notifications.NotificationResponse | null) => {
-      if (!response || !active || lastId === response.notification.request.identifier) return;
-      lastId = response.notification.request.identifier;
+      if (!response || !active || lastOpened === response.notification.request.identifier) return;
+      lastOpened = response.notification.request.identifier;
       const data = response.notification.request.content.data ?? {};
       const target = boardNotificationTarget(data);
       const chat = target ? null : chatNotificationRoute(data);
@@ -67,10 +70,13 @@ export function useNotificationTaps(ready: boolean) {
     };
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (!lastId) open(response);
+        if (!tapped) open(response);
       })
       .catch(() => undefined);
-    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      tapped = true;
+      open(response);
+    });
     return () => {
       active = false;
       subscription.remove();

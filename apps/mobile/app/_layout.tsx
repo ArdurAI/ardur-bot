@@ -1,5 +1,4 @@
 import { featureDocsForMobileEntry, featureDocsLink, featureDocsLinks } from "@ardurbot/core";
-import type { ErrorBoundaryProps } from "expo-router";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
@@ -8,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AvatarStyleProvider } from "../components/avatar-style";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
+import { ErrorPage } from "../components/error-page";
 import { currentApiBase, loadApiBase, loadSessionToken, selectedSpaceId } from "../lib/api";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance";
 import { useNotificationTaps } from "../lib/board-notifications";
@@ -21,37 +21,10 @@ import { useSessionEndAlert } from "../lib/session-end-alert";
 
 configureForegroundNotifications();
 
-/** Without it, the phone closes the app when one part of a page fails. */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  const { t } = useI18n();
-  return (
-    <View
-      accessibilityRole="alert"
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 16,
-        padding: 24,
-        backgroundColor: String(native.page),
-      }}
-    >
-      <Text accessibilityRole="header" style={{ color: native.label, fontSize: 22 }}>
-        {t("Something went wrong")}
-      </Text>
-      <Text style={{ color: native.secondaryLabel, fontSize: 16, textAlign: "center" }}>
-        {t(
-          "This page stopped working. Your bots keep running. Text that you did not send or save may be lost.",
-        )}
-      </Text>
-      <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void retry()}>
-        <Text style={{ color: native.label, fontSize: 17, fontWeight: "600" }}>
-          {t("Try again")}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
+/** The page around a failing screen. Navigation and the other screens stay. Expo may rename this. */
+export const unstable_settings = { screenErrorBoundary: ErrorPage };
+/** The last net, for a failure in this layout itself. */
+export { ErrorPage as ErrorBoundary };
 
 export default function Layout() {
   const { t } = useI18n();
