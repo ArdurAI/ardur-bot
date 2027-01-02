@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { ArdurBotDesktop } from "@ardurbot/contracts";
 import { ORPCError } from "@orpc/client";
 import type { ComponentProps } from "react";
@@ -6,6 +8,7 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+const GUIDE = "../../../../docs/self-host.md";
 const qr = vi.hoisted(() => vi.fn(() => new Uint8Array([1, 0, 0, 1])));
 vi.mock("toqr", () => ({ toQR: qr }));
 
@@ -288,9 +291,17 @@ it("explains the operator switch and disables pairing on a headless home without
     listener: { enabled: false, hints: [] },
   });
   await act(async () => root.render(<DevicesSettings owner />));
-  expect(container.textContent).toContain(
-    "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
+  const status = container.querySelector('[role="status"]');
+  expect(status?.textContent).toBe(
+    "Pairing phones is switched off on this server. How to switch it on",
   );
+  // The page names no setting: one alone keeps the server from starting.
+  const [, anchor] = status!.querySelector("a")!.href.split("/docs/self-host.md#");
+  const guide = readFileSync(path.join(import.meta.dirname, GUIDE), "utf8");
+  const headings = [...guide.matchAll(/^## (.+)$/gm)].map(([, heading]) =>
+    heading!.toLowerCase().replaceAll(" ", "-"),
+  );
+  expect(headings).toContain(anchor);
   expect(
     [...container.querySelectorAll("button")].find((button) => button.textContent === "Pair device")
       ?.disabled,

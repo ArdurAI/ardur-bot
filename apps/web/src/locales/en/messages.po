@@ -5135,6 +5135,10 @@ msgstr "How the user wants the assistant to respond"
 msgid "How to check"
 msgstr "How to check"
 
+#: src/pages/DevicesSettings.tsx
+msgid "How to switch it on"
+msgstr "How to switch it on"
+
 #: src/pages/Shell.tsx
 msgid "I’m done"
 msgstr "I’m done"
@@ -7266,8 +7270,8 @@ msgid "Pairing phones is not available yet when Ardur runs inside this app. Conn
 msgstr "Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone."
 
 #: src/pages/DevicesSettings.tsx
-msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
-msgstr "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
+msgid "Pairing phones is switched off on this server."
+msgstr "Pairing phones is switched off on this server."
 
 #: src/components/integrations/manage/OwnApis.tsx
 msgid "Parameter name"

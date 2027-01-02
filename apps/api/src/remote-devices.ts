@@ -127,9 +127,7 @@ export function createRemoteDevices(deps: RemoteDevicesDeps) {
         ]),
       ].slice(0, 8);
       if (!hints.length)
-        throw new DeviceRequestError(
-          "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
-        );
+        throw new DeviceRequestError("Pairing phones is switched off on this server.");
       const issued = await startDevicePairing(prisma, {
         userId: actor.userId,
         spaceId: actor.spaceId,

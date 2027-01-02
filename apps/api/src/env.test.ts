@@ -47,6 +47,10 @@ describe("loadEnv", () => {
       }),
     ).toThrow(/device listener/i);
   });
+  it("names the setting that is missing when only the device listener is switched on", () => {
+    const only = { ...base, ARDURBOT_DEVICE_LISTENER_ENABLED: "true" };
+    expect(() => loadEnv(only)).toThrow("Set ARDURBOT_DEVICE_LISTENER_ORIGIN");
+  });
   it("defaults the product path to Pi, Docker, and Graphile Worker", () => {
     const env = loadEnv(base);
     expect(env.agentRuntime).toBe("pi");

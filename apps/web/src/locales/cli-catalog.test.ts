@@ -7,7 +7,8 @@ it("extracts and translates command-line device labels and the server switch in 
     for (const message of [
       "Copy pairing code",
       "Command line",
-      "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
+      "Pairing phones is switched off on this server.",
+      "How to switch it on",
     ]) {
       const entry = catalog.split(`msgid "${message}"\nmsgstr "`)[1];
       expect(entry?.split('"')[0], `${locale}: ${message}`).toBeTruthy();

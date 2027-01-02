@@ -593,7 +593,7 @@ it("gives the headless owner no listener or usable pairing payload when disabled
   expect((await f.service.list(f.actor)).listener).toEqual({ enabled: false, hints: [] });
   await expect(
     f.service.start(f.actor, { scopes: ["read"], hints: ["https://unapproved.example.test"] }),
-  ).rejects.toThrow("ARDURBOT_DEVICE_LISTENER_ENABLED");
+  ).rejects.toThrow("Pairing phones is switched off on this server.");
   expect(f.tx.pairingChallenge.create).not.toHaveBeenCalled();
 });
 it("puts the approved pinned server origin first and ignores browser hints and the web origin", async () => {

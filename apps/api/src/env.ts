@@ -213,11 +213,14 @@ function deviceListenerEnv(source: NodeJS.ProcessEnv): DeviceListenerConfig | un
   localDeviceTarget({ apiHost: source.API_HOST ?? "127.0.0.1", port: Number(source.PORT ?? 3100) });
   const port = optional(source.ARDURBOT_DEVICE_LISTENER_PORT) ?? "43119";
   if (!/^[0-9]+$/.test(port)) throw new Error("Invalid device listener port.");
+  const origin = optional(source.ARDURBOT_DEVICE_LISTENER_ORIGIN);
+  if (!origin)
+    throw new Error(
+      "The device listener needs an address. Set ARDURBOT_DEVICE_LISTENER_ORIGIN, for example to https://10.0.0.10:43119.",
+    );
   return validateDeviceListenerConfig({
     bind: optional(source.ARDURBOT_DEVICE_LISTENER_BIND) ?? "127.0.0.1",
     port: Number(port),
-    hints: optional(source.ARDURBOT_DEVICE_LISTENER_ORIGIN)
-      ? [source.ARDURBOT_DEVICE_LISTENER_ORIGIN!.trim()]
-      : [],
+    hints: [origin],
   });
 }
