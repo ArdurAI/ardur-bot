@@ -317,7 +317,7 @@ import { useTakeControl } from "./shell/use-take-control";
 import { handleWorkspaceOpenRun } from "./shell/workspace-run";
 import { SystemDictation } from "./system/SystemDictation";
 import { WindowChrome } from "./WindowChrome";
-import { workspaceFilesSnapshot } from "./workspace/file-sessions";
+import { resetWorkspaceFileSessions, workspaceFilesSnapshot } from "./workspace/file-sessions";
 import {
   closeWorkspaceView,
   openWorkspaceView,
@@ -2046,15 +2046,24 @@ export function ShellPage({
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, query]);
 
+  /** Changing the space loads the page anew. Whether the person gives up what is open here. */
+  const mayChangeSpace = useCallback(() => {
+    const files = workspaceFilesSnapshot();
+    if (files.saving || (files.dirty && !window.confirm(t`Unsaved changes`))) return false;
+    if (terminalCloseGuard.current && !terminalCloseGuard.current()) return false;
+    // The browser would ask the same question once more.
+    if (files.dirty) flushSync(resetWorkspaceFileSessions);
+    return true;
+  }, [t]);
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
       setMobileSidebarOpen(false);
-      const previousSpaceId = selectedSpaceId();
+      const boundaryChanged = (selectedSpaceId() ?? bootstrapMe?.spaceId) !== spaceId;
+      // Ask first: after a no, the requests of this page still have to name its own space.
+      if (boundaryChanged && !mayChangeSpace()) return;
       // Persist the active space (including primary) so voice/RPC headers match the chat.
       const selectionStored = selectSpace(spaceId);
       if (!selectionStored) return;
-      const previousEffective = previousSpaceId ?? bootstrapMe?.spaceId;
-      const boundaryChanged = previousEffective !== spaceId;
       // Soft-navigate within the same space; reload only when the auth boundary changes
       // so bootstrapped bots/groups match the request header.
       if (boundaryChanged) {
@@ -2063,7 +2072,7 @@ export function ShellPage({
       }
       navigate(path);
     },
-    [bootstrapMe?.spaceId, navigate],
+    [bootstrapMe?.spaceId, mayChangeSpace, navigate],
   );
   const chatListFailed = useCallback(
     (error: unknown) =>
@@ -5387,7 +5396,7 @@ export function ShellPage({
               onCancel={() => setNewSpaceOpen(false)}
               onConfirm={async (name) => {
                 const space = await rpc.spaces.create({ name });
-                if (!selectSpace(space.id)) {
+                if (!mayChangeSpace() || !selectSpace(space.id)) {
                   setNewSpaceOpen(false);
                   await refreshBots();
                   return;

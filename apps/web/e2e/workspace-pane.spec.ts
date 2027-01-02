@@ -47,6 +47,7 @@ async function installWorkspace(
   saveReason?: string,
   legacyContainer = false,
   hostBot = false,
+  moreSpaces: object[] = [],
 ) {
   const botId = bots[0]!.id;
   const context = {
@@ -79,6 +80,7 @@ async function installWorkspace(
       since: "2026-09-28T00:00:00.000Z",
       until: "2026-09-29T00:00:00.000Z",
     })})`,
+    moreSpaces,
   );
   const run = {
     runId: "fixture-run",
@@ -454,6 +456,43 @@ test("git changes show the bot's real worktree changes beside chat", async ({ pa
   await expect(pane.getByTestId("ide-diff")).toContainText("Workspace notes updated");
   await captureScreenshot(page, testInfo, "workspace-git-changes-diff-beside-chat");
   expect(unexpected).toEqual([]);
+});
+
+test("changing the space asks about an unsaved file first, and only once", async ({
+  page,
+}, testInfo) => {
+  const empty = { bots: [], groups: [], externalConversations: [], botSections: [] };
+  const teaRoom = { id: "tea-room", name: "Tea room", isDefault: false, hasContent: false };
+  const more = [{ ...teaRoom, ...empty }];
+  const { botId } = await installWorkspace(page, "live", undefined, false, false, more);
+  await page.goto(`/app/${botId}`);
+  await expect(page.getByTestId("shell-root")).toHaveAttribute("data-ready", "true");
+  await openView(page, "Files");
+  const pane = page.getByTestId("side-panel");
+  await pane.getByRole("button", { name: "notes.md", exact: true }).click();
+  const editor = pane.locator("[data-ide-editor]");
+  await editor.fill("Workspace notes changed");
+  const space = () => page.evaluate(() => localStorage.getItem("ardurbot:space-id"));
+  const before = await space();
+  const asked: string[] = [];
+  let leave = false;
+  page.on("dialog", (dialog) => {
+    asked.push(`${dialog.type()}: ${dialog.message()}`);
+    return leave ? dialog.accept() : dialog.dismiss();
+  });
+  const other = page.locator("aside").first().getByRole("button", { name: "Open Tea room" });
+  await other.click();
+  await expect.poll(() => asked).toEqual(["confirm: Unsaved changes"]);
+  // After a no, the file can still be saved, because the page stays in its own space.
+  expect(await space()).toBe(before);
+  await expect(page).toHaveURL(`/app/${botId}`);
+  await expect(editor).toContainText("Workspace notes changed");
+  await captureScreenshot(page, testInfo, "workspace-unsaved-other-space");
+  leave = true;
+  await other.click();
+  await expect.poll(space).toBe("tea-room");
+  await expect(editor).toHaveCount(0);
+  expect(asked).toHaveLength(2);
 });
 
 test("workspace pane opens Tasks and bot files without starting the computer", async ({
