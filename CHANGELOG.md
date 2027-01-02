@@ -528,6 +528,8 @@ request numbers are in brackets.
 - When a model provider refuses the key, the chat says so and leads to the settings for models. Then
   "Retry" prepares the next message. Other failed answers offer "Retry" too, and show the
   provider's sentence instead of its raw answer. On web and phone (#784).
+- When a bot has answered and only the saving of its files fails, its answer stays in the chat.
+  Before, the answer disappeared and only the error was left (#810).
 - A failed search says "Could not search" and offers "Retry", on web and phone. Before, it said
   "No results" (#706).
 - The messaging settings no longer say "No chat apps linked yet" while they load. After a failure they

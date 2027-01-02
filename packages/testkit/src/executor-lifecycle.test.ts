@@ -1126,6 +1126,27 @@ describeIntegration("run executor lifecycle", () => {
     },
   );
 
+  it("keeps the answer when the files cannot be saved after it", async () => {
+    const { run } = await seedRun("unsaved", "write a file that says oolong");
+    const save = vi.spyOn(handles.sandbox, "exportWorkspace").mockImplementation(() => {
+      throw new Error("The disk is full.");
+    });
+    try {
+      await handles.executor.continueRun(run.id, "unsaved-worker");
+    } finally {
+      save.mockRestore();
+    }
+    await expect(
+      handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } }),
+    ).resolves.toMatchObject({ status: "failed", error: "The disk is full." });
+    const said = await handles.prisma.message.findMany({ where: { runId: run.id, role: "bot" } });
+    expect(said).toHaveLength(1);
+    expect(said[0]!.blocks).toContainEqual({
+      kind: "text",
+      text: "writing that into my home now.",
+    });
+  });
+
   it("recovers a computer a crashed worker left booting", async () => {
     const seeded = await seedRun("stale-boot", "write a file that says recovered");
     const bot = await handles.prisma.bot.findUniqueOrThrow({ where: { id: seeded.bot.id } });

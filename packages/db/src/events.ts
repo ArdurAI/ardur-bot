@@ -226,7 +226,13 @@ export type FinalizeRunInput = FinalizeRunBase &
         blocks: MessageBlock[];
         markUnread?: boolean;
       }
-    | ({ outcome: "failed"; error: string; releaseUnclaimedSteering?: boolean } & RunFailurePayload)
+    | ({
+        outcome: "failed";
+        error: string;
+        /** The bot had answered, and only what comes after that failed. */
+        answer?: MessageBlock[];
+        releaseUnclaimedSteering?: boolean;
+      } & RunFailurePayload)
   );
 
 export interface PauseRunForInput {
@@ -1930,6 +1936,25 @@ async function finalizeRunOnce(
           payload: { messageId: message.id, role: "bot", blocks: completedBlocks },
         });
       }
+    }
+    if (input.outcome === "failed" && input.answer?.length && !writableRun?.delegationId) {
+      const blocks = completedRunBlocks(input.answer, writableRun?.startedAt ?? null, now);
+      const message = await createThreadMessageInTransaction(tx, {
+        threadId: input.threadId,
+        role: "bot",
+        blocks,
+        botId: input.botId,
+        runId: input.runId,
+        heldReplySeq: writableRun?.replySeq,
+      });
+      await appendEventInTransaction(tx, {
+        spaceId: input.spaceId,
+        threadId: input.threadId,
+        botId: input.botId,
+        type: "thread.message.created",
+        runId: input.runId,
+        payload: { messageId: message.id, role: "bot", blocks },
+      });
     }
     let summary = writableRun?.delegationId
       ? await finishDelegation(
