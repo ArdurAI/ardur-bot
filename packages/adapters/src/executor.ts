@@ -72,6 +72,7 @@ import {
   ToolResumedPayloadSchema,
 } from "@ardurbot/contracts";
 import { BoardError } from "@ardurbot/contracts/board";
+import { FleetReachabilityReasonSchema } from "@ardurbot/contracts/fleet";
 import { HOST_TURN_MAX_IMAGES } from "@ardurbot/contracts/host-bridge";
 import {
   type ActionApprovalRule,
@@ -1221,6 +1222,13 @@ function computerFailureMessage(error: unknown) {
     default:
       return COMPUTER_BOOT_FAILED_MESSAGE;
   }
+}
+
+/** The connection to a computer elsewhere gives only the short name of what went wrong. */
+function lostComputerMessage(error: unknown) {
+  return error instanceof Error && FleetReachabilityReasonSchema.safeParse(error.message).success
+    ? computerFailureMessage(error)
+    : null;
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {
@@ -8442,7 +8450,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           await flushProgressSaves();
           const message = lostTooOften
             ? RUN_STALLED_MESSAGE
-            : redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
+            : (computerElsewhere && lostComputerMessage(error)) ||
+              redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
           const providerErrorKind = classifyProviderError(error);
           if (error instanceof ProviderError) {
             // A rate limit is the provider saying "not now": a run it refused before it

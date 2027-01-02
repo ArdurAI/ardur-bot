@@ -48,6 +48,12 @@ async function addMachine(page: Page, { data, machine, picture }: Walk) {
   return settings;
 }
 
+/** The bot still saves its files after it has answered. */
+async function turnEnds(page: Page) {
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  await expect(stop).toHaveCount(0, { timeout: 60_000 });
+}
+
 /** Sends a command that cannot run, and waits for the message that says why. */
 async function expectProblem(page: Page, command: string, message: string) {
   await composer(page).fill(`run: ${command}`);
@@ -79,6 +85,7 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   await page.screenshot({ path: picture("files") });
 
   // The machine is switched off for a while.
+  await turnEnds(page);
   machine.stop();
   await expectProblem(page, "printf 'lost-%s' 5", "Could not reach this bot's computer");
   await page.screenshot({ path: picture("off") });
@@ -88,6 +95,7 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   await page.screenshot({ path: picture("again") });
 
   // It is on, but it no longer takes the key.
+  await turnEnds(page);
   await machine.refuse();
   await expectProblem(page, "printf 'shut-%s' 6", "Could not connect to this bot's computer");
   await page.screenshot({ path: picture("refused") });

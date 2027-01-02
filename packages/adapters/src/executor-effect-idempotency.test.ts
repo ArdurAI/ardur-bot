@@ -1943,6 +1943,26 @@ it.each([
   );
 });
 
+it.each([
+  ["sign-in-refused", "Could not connect to this bot's"],
+  ["not-reachable", "Could not reach this bot's"],
+  ["Connection refused by the model", "Connection refused by the model"],
+])("says what is wrong when the other computer is lost in a turn: %s", async (cause, told) => {
+  const f = fixture();
+  Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
+  f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
+  f.runtimeRun.mockImplementation(async function* () {
+    yield { type: "text", text: "Started work" };
+    throw new Error(cause);
+  });
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({ outcome: "failed", error: expect.stringContaining(told) }),
+  );
+});
+
 it("does not blame the computer or expose diagnostics for other exhausted setup errors", async () => {
   const f = fixture();
   f.prisma.attempt.count.mockResolvedValue(2);
