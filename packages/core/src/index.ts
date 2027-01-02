@@ -52,6 +52,7 @@ export * from "./cron.js";
 export * from "./dashboard.js";
 export * from "./deadline.js";
 export * from "./delegation-policy.js";
+export * from "./disk-full.js";
 export * from "./events.js";
 export * from "./feature-docs-links.js";
 export * from "./featured-connectors.js";

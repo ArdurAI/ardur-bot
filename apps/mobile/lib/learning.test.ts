@@ -16,23 +16,13 @@ const i18n = vi.hoisted(() => ({
     );
   },
 }));
-const RpcServerError = vi.hoisted(
-  () =>
-    class RpcServerError extends Error {
-      constructor(
-        message: string,
-        readonly code?: string,
-      ) {
-        super(message);
-      }
-    },
-);
-vi.mock("./api", () => ({ rpc: request, RpcServerError }));
+vi.mock("./api", () => ({ rpc: request }));
 vi.mock("./MemoryControls", () => ({
   MemoryControls: () => null,
   MemoryIntentControls: () => null,
 }));
 vi.mock("./i18n", () => ({
+  t: i18n.t.bind(i18n),
   useI18n: () => ({ t: i18n.t.bind(i18n) }),
 }));
 vi.mock("./appearance", () => ({ mobileTokens: () => ({ border: "gray", destructive: "red" }) }));
@@ -84,6 +74,7 @@ import {
 } from "./learning";
 import { RU_MESSAGES } from "./locales/ru";
 import { ZH_MESSAGES } from "./locales/zh";
+import { RpcServerError } from "./rpc-error";
 
 const observation = {
   documentId: "doc",

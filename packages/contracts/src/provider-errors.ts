@@ -19,6 +19,9 @@ export const COMPUTER_UNREACHABLE_MESSAGE =
 /** It answers, but the sign-in or its key is the problem. Computers names the cause. */
 export const COMPUTER_NOT_CONNECTED_MESSAGE =
   "Could not connect to this bot's computer. To see why, the owner of this server can test it in Settings → Computers.";
+/** Only a person can free space, and until then nothing can be saved. */
+export const DISK_FULL_MESSAGE =
+  "The disk of the computer that runs Ardur is full. Free some space there, then try again.";
 export const RUN_STALLED_MESSAGE = "The bot stopped responding. Retry the run.";
 export const MODEL_UNREACHABLE_MESSAGE =
   "Could not reach the model. Check your internet connection, or start the model if it runs on your own computer. Then retry.";

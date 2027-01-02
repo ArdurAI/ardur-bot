@@ -9771,6 +9771,10 @@ msgstr ""
 msgid "The current password is wrong."
 msgstr "当前密码错误。"
 
+#: src/lib/computer-failure.ts
+msgid "The disk of the computer that runs Ardur is full. Free some space there, then try again."
+msgstr "运行 Ardur 的电脑磁盘已满。请在该电脑上释放一些空间，然后重试。"
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr ""

@@ -14,6 +14,7 @@ import {
   COMPUTER_STATES,
   COMPUTER_UNREACHABLE_MESSAGE,
   canReactToThreadMessage,
+  DISK_FULL_MESSAGE,
   MESSAGE_REACTIONS,
   type MessageReaction,
   MODEL_CONNECTION_LOST_MESSAGE,
@@ -1620,6 +1621,7 @@ function Thread() {
   const bootBotId = computerFailed ? (snap?.run?.botId ?? botId) : null;
   const retryableError =
     computerFailed ||
+    failureMessage === DISK_FULL_MESSAGE ||
     failureMessage === COMPUTER_STATES.error ||
     failureMessage === RUN_STALLED_MESSAGE ||
     failureMessage === MODEL_UNREACHABLE_MESSAGE ||

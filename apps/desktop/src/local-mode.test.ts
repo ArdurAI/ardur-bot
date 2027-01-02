@@ -1920,10 +1920,18 @@ describe("failure sentences", () => {
     );
   });
 
-  it("names a database that could not start, and does not wait on it", async () => {
+  it.each([
+    [
+      Number.MAX_SAFE_INTEGER,
+      "The database could not start. Retry, or restart the computer if it happens again.",
+    ],
+    // What a failed first start took can be free again.
+    [100 * 1024 * 1024, "The disk is full. Free some space, then Retry."],
+  ])("with %d bytes free, names why the database could not start", async (free, message) => {
     const root = await userData();
     const controller = new LocalModeController(
       harness(root, {
+        freeBytes: async () => free,
         allocatePort: async () => 23456,
         portAvailable: async () => true,
         postgresFactory: () => ({
@@ -1934,10 +1942,7 @@ describe("failure sentences", () => {
         }),
       }),
     );
-    expect(await controller.start()).toMatchObject({
-      phase: "failed",
-      message: "The database could not start. Retry, or restart the computer if it happens again.",
-    });
+    expect(await controller.start()).toMatchObject({ phase: "failed", message });
     expect(controller.running()).toBe(false);
   });
 

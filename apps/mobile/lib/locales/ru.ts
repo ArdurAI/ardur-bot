@@ -528,6 +528,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Recovery restores the last saved workspace. Unsaved work may be lost.":
     "Восстановление возвращает последнее сохраненное рабочее пространство. Несохраненные изменения могут быть потеряны.",
   "Recreating the computer": "Повторное создание компьютера",
+  "The disk of the computer that runs Ardur is full. Free some space there, then try again.":
+    "Диск компьютера, на котором работает Ardur, заполнен. Освободите на нём место и повторите попытку.",
   "The computer stopped before its workspace could be saved.":
     "Компьютер остановился до сохранения рабочего пространства.",
   "The computer or its workspace could not be found.":

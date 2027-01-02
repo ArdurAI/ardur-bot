@@ -1,4 +1,8 @@
-import { COMPUTER_NOT_CONNECTED_MESSAGE, COMPUTER_UNREACHABLE_MESSAGE } from "@ardurbot/contracts";
+import {
+  COMPUTER_NOT_CONNECTED_MESSAGE,
+  COMPUTER_UNREACHABLE_MESSAGE,
+  DISK_FULL_MESSAGE,
+} from "@ardurbot/contracts";
 import { BoardCreateSchema } from "@ardurbot/contracts/board";
 import { ORPCError } from "@orpc/client";
 import { expect, it } from "vitest";
@@ -41,6 +45,11 @@ it("shows a sentence the server wrote for people", () => {
       fallback,
     ),
   ).toBe("Another write is in progress. Try again in a few seconds.");
+});
+
+it("says that the disk is full", () => {
+  const full = new ORPCError("INSUFFICIENT_STORAGE", { status: 507, message: DISK_FULL_MESSAGE });
+  expect(actionMessage(full, fallback)).toBe(DISK_FULL_MESSAGE);
 });
 
 it("keeps what is wrong with a bot's other computer", () => {

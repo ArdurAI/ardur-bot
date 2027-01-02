@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { deletedOrGone, refusedInput, rpcErrorMessage } from "./rpc-error-message.js";
+import {
+  deletedOrGone,
+  refusedByServer,
+  refusedInput,
+  rpcErrorMessage,
+} from "./rpc-error-message.js";
 
 const fallback = "Could not update learning. Try again.";
 
@@ -28,6 +33,13 @@ it("counts something that is already gone as deleted, and nothing else", async (
   await expect(deletedOrGone(Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow(
     "Failed to fetch",
   );
+});
+
+it("shows that the disk is full, and lets the same request be sent again", () => {
+  const full = { code: "INSUFFICIENT_STORAGE", message: "The disk is full." };
+  expect(rpcErrorMessage(full, "Could not save")).toBe("The disk is full.");
+  expect(refusedByServer(full)).toBe(false);
+  expect(refusedByServer({ code: "CONFLICT" })).toBe(true);
 });
 
 it("never shows the library's text for a refused input, and knows the limit of a text", () => {

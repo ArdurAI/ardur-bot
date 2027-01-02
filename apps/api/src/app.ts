@@ -109,6 +109,7 @@ import { warnAutoReviewConfiguration } from "./auto-review-status.js";
 import { backfillRuntimePins } from "./backfill-runtime-pins.js";
 import { boardCloseRetry, boardOwnerRun } from "./board.js";
 import { deviceReadResponse } from "./device-read-response.js";
+import { sayDiskFull } from "./disk-full.js";
 import type { AppEnv } from "./env.js";
 import { mountEvidenceRoutes } from "./evidence.js";
 import { reconcileFleetSecretCleanup } from "./fleet.js";
@@ -684,7 +685,11 @@ export async function createApp(
     },
   });
   const rpc = new RPCHandler(router, {
-    clientInterceptors: [onError((error, { path }) => logUnexpectedRpcError(error, path))],
+    // The first one is the outermost, so the log still gets the error itself.
+    clientInterceptors: [
+      sayDiskFull,
+      onError((error, { path }) => logUnexpectedRpcError(error, path)),
+    ],
   });
   const app = new Hono();
   app.use("*", requestLogging(logger));

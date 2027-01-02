@@ -11,7 +11,11 @@ const USER_FACING_RPC_CODES = new Set([
   "CONFLICT",
   "PRECONDITION_FAILED",
   "TOO_MANY_REQUESTS",
+  "INSUFFICIENT_STORAGE",
 ]);
+
+/** These say when to ask again, not that the request itself was wrong. */
+const ASK_AGAIN_LATER = new Set(["TOO_MANY_REQUESTS", "INSUFFICIENT_STORAGE"]);
 
 /** What the request library says about every input a contract refuses. No sentence for people. */
 const REFUSED_INPUT = "Input validation failed";
@@ -33,14 +37,12 @@ export function rpcErrorMessage(
 }
 
 /**
- * Whether the server itself refused the request. A lost connection, a server error and a request
- * that came too soon say nothing about the thing that was asked for, so it can be asked again.
+ * Whether the server itself refused the request. A lost connection, a server error, a full disk
+ * and a request that came too soon say nothing about the thing that was asked for, so it can be asked again.
  */
 export function refusedByServer(error: unknown): boolean {
   const code = (error as { code?: unknown } | null | undefined)?.code;
-  return (
-    typeof code === "string" && code !== "TOO_MANY_REQUESTS" && USER_FACING_RPC_CODES.has(code)
-  );
+  return typeof code === "string" && !ASK_AGAIN_LATER.has(code) && USER_FACING_RPC_CODES.has(code);
 }
 
 /** What a schema refused: in the server's answer, or from the same check in the app itself. */

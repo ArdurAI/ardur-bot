@@ -4,6 +4,7 @@ import { Button, NativeSelect, NativeSelectOption } from "@ardurbot/ui-web";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { forgetDeletedSpace } from "../../lib/deleted-space";
+import { actionMessage } from "../../lib/orpc-action-message";
 import { rpc, selectedSpaceId } from "../../lib/rpc";
 import { systemBridge } from "./bridge";
 
@@ -63,8 +64,8 @@ export function QuickComposer({ signedIn }: { signedIn: boolean }) {
       setDraft("");
       nonce.current = newClientNonce();
       await bridge?.closeQuick?.();
-    } catch {
-      setError(t`Could not send your message; try again.`);
+    } catch (error) {
+      setError(actionMessage(error, t`Could not send your message; try again.`));
     } finally {
       setBusy(false);
     }
