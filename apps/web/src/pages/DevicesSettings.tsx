@@ -14,6 +14,9 @@ import { knownActionError } from "../lib/known-action-error";
 import { rpc } from "../lib/rpc";
 import { ChannelPairingSettings } from "./ChannelPairingSettings";
 
+const GUIDE =
+  "https://github.com/ArdurAI/ardur-bot/blob/dev/docs/self-host.md#pair-a-phone-or-command-line-device-with-a-server";
+
 export function PairingQr({ payload }: { payload: PairingPayload }) {
   const { t } = useLingui();
   const data = toQR(JSON.stringify(payload));
@@ -88,7 +91,7 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
           [
             "Open Devices on your Mac.",
             "Phone pairing needs a home run by this app. Set up This computer to use it.",
-            "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.",
+            "Pairing phones is switched off on this server.",
             "Start your home before pairing a phone.",
             "Update your home before pairing a phone.",
             "Pair your phone again with this home.",
@@ -139,7 +142,15 @@ export function DevicesSettings({ owner }: { owner: boolean }) {
             ? t`Restart the desktop app to update it.`
             : desktop && listener?.mode === "new"
               ? t`Pairing phones is not available yet when Ardur runs inside this app. Connect the app to an Ardur server to pair a phone.`
-              : t`Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server.`}
+              : t`Pairing phones is switched off on this server.`}
+          {desktop && (listener?.available === undefined || listener?.mode === "new") ? null : (
+            <>
+              {" "}
+              <a href={GUIDE} target="_blank" rel="noopener noreferrer" className="underline">
+                {t`How to switch it on`}
+              </a>
+            </>
+          )}
         </p>
       ) : null}
       {desktop && listener?.available && !serverListener?.enabled ? (

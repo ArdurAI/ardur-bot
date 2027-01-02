@@ -7,10 +7,13 @@ import { expect, test } from "@playwright/test";
 import { captureScreenshot, openUserSettings, rpc } from "../e2e/helpers";
 import { startStandInModel } from "../e2e/stand-in-model";
 
-const { RESTART = "", CLI = "../cli/dist/ardur.mjs" } = process.env;
-const ORIGIN = "https://127.0.0.1:43119";
+const {
+  RESTART = "",
+  CLI = "../cli/dist/ardur.mjs",
+  DEVICE_ORIGIN: ORIGIN = "https://127.0.0.1:43119",
+} = process.env;
 
-/** What the Devices page tells the owner to do. */
+/** What the guide tells the owner of a server from source. With Docker, RESTART has it. */
 const SWITCHED_ON = {
   ARDURBOT_DEVICE_LISTENER_ENABLED: "true",
   ARDURBOT_DEVICE_LISTENER_ORIGIN: ORIGIN,
@@ -64,9 +67,9 @@ test("the command-line tool is a second device until the owner removes it", asyn
     // A new server lets no device in, and says how to change that.
     let devices = await openDevices(page);
     const pair = page.getByRole("button", { name: "Pair device", exact: true });
-    await expect(devices.getByRole("status")).toContainText(
-      "ARDURBOT_DEVICE_LISTENER_ENABLED=true",
-    );
+    const off = devices.getByRole("status");
+    await expect(off).toContainText("Pairing phones is switched off on this server.");
+    await expect(off.getByRole("link", { name: "How to switch it on" })).toBeVisible();
     await expect(pair).toBeDisabled();
     await captureScreenshot(page, testInfo, "server-devices-off");
 

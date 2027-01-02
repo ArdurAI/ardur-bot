@@ -5135,6 +5135,10 @@ msgstr ""
 msgid "How to check"
 msgstr "如何检查"
 
+#: src/pages/DevicesSettings.tsx
+msgid "How to switch it on"
+msgstr "如何开启"
+
 #: src/pages/Shell.tsx
 msgid "I’m done"
 msgstr "我做完了"
@@ -7266,8 +7270,8 @@ msgid "Pairing phones is not available yet when Ardur runs inside this app. Conn
 msgstr ""
 
 #: src/pages/DevicesSettings.tsx
-msgid "Pairing phones is switched off on this server. To switch it on, set ARDURBOT_DEVICE_LISTENER_ENABLED=true and restart the server."
-msgstr "此服务器已关闭手机配对。要开启，请设置 ARDURBOT_DEVICE_LISTENER_ENABLED=true 并重启服务器。"
+msgid "Pairing phones is switched off on this server."
+msgstr "此服务器已关闭手机配对。"
 
 #: src/components/integrations/manage/OwnApis.tsx
 msgid "Parameter name"
