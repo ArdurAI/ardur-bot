@@ -26,8 +26,45 @@ export function safeName(value: string, fallback = "Unnamed item", limit = 200) 
 
 /** Parse only data: no evaluation, substitutions, includes, commands or environment access. */
 export function parseConfig(text: string, format: "json" | "toml") {
-  if (format === "json") return object(JSON.parse(text));
-  return parseToml(text);
+  if (format === "toml") return parseToml(text);
+  try {
+    return object(JSON.parse(text));
+  } catch {
+    return object(JSON.parse(withoutComments(text)));
+  }
+}
+
+/** Some tools allow comments in their JSON settings. Text in quotes stays as it is. */
+function withoutComments(text: string) {
+  return text.replace(
+    /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu,
+    (part) => (part.startsWith('"') ? part : " "),
+  );
+}
+
+const TOML_ESCAPES: Record<string, string> = {
+  b: "\b",
+  t: "\t",
+  n: "\n",
+  f: "\f",
+  r: "\r",
+  e: "\u001b",
+  '"': '"',
+  "\\": "\\",
+};
+function unescapeToml(raw: string) {
+  return raw.replace(
+    /\\(?:[ \t]*\n\s*|u([\da-fA-F]{4})|U([\da-fA-F]{8})|([\s\S]?))/gu,
+    (part, short?: string, long?: string, letter?: string) => {
+      const code = short ?? long;
+      if (code) return String.fromCodePoint(Number.parseInt(code, 16));
+      // A backslash at the end of a line joins it with the next one.
+      if (letter === undefined) return "";
+      const value = TOML_ESCAPES[letter];
+      if (value === undefined) throw new Error("Unsupported configuration.");
+      return value;
+    },
+  );
 }
 
 // TOML dependencies in this workspace are transitive build dependencies. This bounded
@@ -61,11 +98,16 @@ export function parseToml(text: string): Record<string, unknown> {
         continue;
       }
       if (text.slice(offset, offset + (multiline ? 3 : 1)) === quote.repeat(multiline ? 3 : 1)) {
-        const raw = text.slice(start, offset);
+        // Up to two quotes may stand right before the three that end the text.
+        if (multiline)
+          for (let extra = 0; extra < 2 && text[offset + 3] === quote; extra++) offset++;
+        const raw = text.slice(start, offset).replace(/\r\n/gu, "\n");
         offset += multiline ? 3 : 1;
-        if (quote === "'") return raw.replace(/^\r?\n/u, "");
-        return JSON.parse(`"${raw.replace(/\r?\n/gu, "\\n").replace(/\t/gu, "\\t")}"`) as string;
+        // The line break right after the opening quotes is not part of the text.
+        const body = multiline ? raw.replace(/^\n/u, "") : raw;
+        return quote === "'" ? body : unescapeToml(body);
       }
+      if (!multiline && text[offset] === "\n") break;
       offset++;
     }
     throw new Error("Unsupported configuration.");

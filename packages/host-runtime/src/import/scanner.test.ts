@@ -4,7 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { LOCAL_IMPORT_BYTES, LOCAL_IMPORT_ITEMS } from "@ardurbot/contracts/local-import";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseToml, safeText, serverDefinition } from "./formats.js";
+import { parseConfig, parseToml, safeText, serverDefinition } from "./formats.js";
 import { LocalImportScanner, localImportDefaults } from "./scanner.js";
 
 let home: string;
@@ -165,6 +165,26 @@ describe("local import discovery", () => {
     expect(scanner.read(second.scanId, second.items[0]!.id).content).toBe(skill);
   });
 
+  it("finds the skills that Codex and Gemini share, and lists a linked one once", async () => {
+    await file(".agents/skills/review/SKILL.md", skill);
+    await file(".agents/skills/tea/SKILL.md", skill.replace("review", "tea"));
+    const found = async () =>
+      (await new LocalImportScanner({ home }).scan()).items
+        .filter((item) => item.category === "skills")
+        .map((item) => `${item.tool}: ${item.name}`);
+    expect(await found()).toEqual([]);
+    await mkdir(path.join(home, ".gemini"));
+    expect(await found()).toEqual(["gemini: review", "gemini: tea"]);
+    await mkdir(path.join(home, ".codex"));
+    expect(await found()).toEqual(["codex: review", "codex: tea"]);
+    await mkdir(path.join(home, ".claude/skills"), { recursive: true });
+    await symlink(
+      path.join(home, ".agents/skills/review"),
+      path.join(home, ".claude/skills/review"),
+    );
+    expect(await found()).toEqual(["claude-code: review", "codex: tea"]);
+  });
+
   it("says how to bring the other files of a skill, and only when it has some", async () => {
     await file(".claude/skills/review/SKILL.md", skill);
     await file(".claude/skills/review/.DS_Store", "view");
@@ -283,6 +303,40 @@ it("parses quoted TOML tables, multiline arrays and inline environment maps", ()
       "local-search": { command: "node", args: ["server.js"], env: { API_KEY: "discard-me" } },
     },
   });
+});
+it("reads the texts of TOML as they are written", () => {
+  const text = [
+    'quotes = """',
+    'Say "hello" first.',
+    '\tThen ask."""',
+    'joined = """one \\',
+    '   two"""',
+    'last = """He said "yes""""',
+    "plain = '''",
+    "C:\\new'''",
+    'escaped = "\\U0001F375 \\u00e9 \\"tea\\" C:\\\\new"',
+    "after = true",
+  ];
+  const expected = {
+    quotes: 'Say "hello" first.\n\tThen ask.',
+    joined: "one two",
+    last: 'He said "yes"',
+    plain: "C:\\new",
+    escaped: '\u{1F375} \u00e9 "tea" C:\\new',
+    after: true,
+  };
+  expect(parseToml(text.join("\n"))).toEqual(expected);
+  expect(parseToml(text.join("\r\n"))).toEqual(expected);
+  for (const broken of ['a = "one\ntwo"', 'a = "\\q"', 'a = """open'])
+    expect(() => parseToml(broken)).toThrow();
+});
+it("reads JSON settings with comments and keeps addresses whole", () => {
+  const text =
+    '{\n  // my "servers"\n  "mcpServers": { /* one */ "docs": { "url": "https://example.invalid/mcp" } }\n}';
+  expect(parseConfig(text, "json")).toEqual({
+    mcpServers: { docs: { url: "https://example.invalid/mcp" } },
+  });
+  expect(() => parseConfig('{ "a": // open', "json")).toThrow();
 });
 it("refuses credential-bearing URLs and arguments and retains names only", () => {
   expect(serverDefinition("remote", { url: "https://example.invalid/mcp?key=fixture" })).toBeNull();
