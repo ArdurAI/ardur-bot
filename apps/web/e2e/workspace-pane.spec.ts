@@ -573,6 +573,19 @@ test("the end of a turn leaves the open file and the focus as they are", async (
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor).toContainText("Workspace notes");
 
+  // The editor uses this key to undo a selection. In the chat it opens the window for files.
+  let windows = 0;
+  page.on("filechooser", () => {
+    windows += 1;
+  });
+  await page.keyboard.press("ControlOrMeta+u");
+  await expect(editor).toBeFocused();
+  await page.getByPlaceholder(/^Message /).focus();
+  const opened = page.waitForEvent("filechooser");
+  await page.keyboard.press("ControlOrMeta+u");
+  await opened;
+  expect(windows).toBe(1);
+
   // A person who types somewhere else stays there.
   const search = page.getByTestId("sidebar-search").getByPlaceholder("Search");
   await search.click();
