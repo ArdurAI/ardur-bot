@@ -26,8 +26,11 @@ function CrashScreen() {
       <h1 className="text-2xl font-medium">
         <Trans>Something went wrong</Trans>
       </h1>
-      <p className="text-muted-foreground">
-        <Trans>This page stopped working. Your bots keep running.</Trans>
+      <p className="max-w-md text-muted-foreground">
+        <Trans>
+          This page stopped working. Your bots keep running. Text that you did not send or save may
+          be lost.
+        </Trans>
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button onClick={() => void reload()}>

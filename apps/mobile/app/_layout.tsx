@@ -40,7 +40,9 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
         {t("Something went wrong")}
       </Text>
       <Text style={{ color: native.secondaryLabel, fontSize: 16, textAlign: "center" }}>
-        {t("This page stopped working. Your bots keep running.")}
+        {t(
+          "This page stopped working. Your bots keep running. Text that you did not send or save may be lost.",
+        )}
       </Text>
       <Pressable accessibilityRole="button" hitSlop={10} onPress={() => void retry()}>
         <Text style={{ color: native.label, fontSize: 17, fontWeight: "600" }}>

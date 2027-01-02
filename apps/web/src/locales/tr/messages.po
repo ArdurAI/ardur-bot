@@ -10128,8 +10128,8 @@ msgid "This moves the computer from {sourceLabel} to {destinationLabel} and repl
 msgstr ""
 
 #: src/components/CrashBoundary.tsx
-msgid "This page stopped working. Your bots keep running."
-msgstr "Bu sayfa çalışmayı durdurdu. Botların çalışmaya devam ediyor."
+msgid "This page stopped working. Your bots keep running. Text that you did not send or save may be lost."
+msgstr "Bu sayfa çalışmayı durdurdu. Botların çalışmaya devam ediyor. Göndermediğin veya kaydetmediğin metin kaybolabilir."
 
 #: src/pages/MemorySettingsOverlay.tsx
 msgid "This path is on your server, which may be a different machine."

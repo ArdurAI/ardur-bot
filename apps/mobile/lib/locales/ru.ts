@@ -431,8 +431,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Other integrations": "Другие интеграции",
   "Reconnect with an API key": "Подключить заново с API-ключом",
   "Something went wrong": "Что-то пошло не так",
-  "This page stopped working. Your bots keep running.":
-    "Эта страница перестала работать. Ваши боты продолжают работать.",
+  "This page stopped working. Your bots keep running. Text that you did not send or save may be lost.":
+    "Эта страница перестала работать. Ваши боты продолжают работать. Неотправленный или несохранённый текст может быть потерян.",
   "Try again": "Попробовать ещё раз",
   "Certificate fingerprint": "Отпечаток сертификата",
   "Confirm this phone fingerprint in Devices at home.":
