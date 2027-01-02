@@ -1,0 +1,63 @@
+name: Try a group
+on:
+  push:
+    branches: [try-group]
+permissions:
+  contents: read
+env:
+  BUSYBOX_IMAGE: mirror.gcr.io/library/busybox:1
+  MODEL_PORT: '18090'
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ardurbot/web exec playwright install --with-deps chromium
+      - name: Install the last release from its source
+        run: |
+          set -euo pipefail
+          server="$RUNNER_TEMP/server"
+          git init -q "$server"
+          cd "$server"
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" refs/tags/v0.1.0-alpha.2
+          old="$(git rev-parse FETCH_HEAD)"
+          git checkout -q "$old"
+          git fetch -q --depth 1 "file://$GITHUB_WORKSPACE" HEAD
+          cp .env.example .env
+          for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY SCREEN_PROXY_SECRET \
+            SANDBOX_SUPERVISOR_TOKEN; do
+            sed -i "s|^$name=.*|$name=$(openssl rand -hex 32)|" .env
+          done
+          docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build
+          guide="bash $GITHUB_WORKSPACE/infra/compose/restore-from-guide.sh"
+          {
+            echo "UPGRADE=$guide upgrade $server $(git rev-parse FETCH_HEAD)"
+            echo "GO_BACK=$guide go-back $server $old"
+            echo "MODEL_HOST=$(hostname -I | awk '{ print $1 }')"
+          } >> "$GITHUB_ENV"
+      - run: |
+          for _ in $(seq 60); do
+            if curl -fsS http://127.0.0.1:3100/health &&
+              curl -fsS -o /dev/null http://127.0.0.1:5173/; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - run: pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts go-back
+      - if: always()
+        run: |
+          docker compose -p compose logs --tail 60 api worker supervisor || true
+          ls -lan "$RUNNER_TEMP/server/data" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: group
+          path: apps/web/test-results
