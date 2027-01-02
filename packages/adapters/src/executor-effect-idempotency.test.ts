@@ -368,7 +368,10 @@ function fixture(
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     deviceApprovalBinding: { findUnique: vi.fn(async () => null) },
-    connection: { findMany: vi.fn(async () => []) },
+    connection: {
+      findFirst: vi.fn(async (): Promise<{ metadata: unknown } | null> => null),
+      findMany: vi.fn(async () => []),
+    },
     spaceModelPreference: {
       findFirst: vi.fn(async () => ({
         credential: modelCredential,
@@ -1916,6 +1919,24 @@ it("ends repeated setup failures with a safe error and releases the chat", async
   expect(f.prisma.attempt.update).not.toHaveBeenCalled();
   expect(continueJobsFor(f, f.runRecord.id)).toEqual([]);
   expect(continueJobsFor(f, "next-run")).toHaveLength(1);
+});
+
+it.each([
+  ["ssh: connect to host tea-room port 22: Connection refused", "Could not reach this bot's"],
+  ["Cannot connect to the Docker daemon. Is it running?", "Computer failed to boot"],
+  ["private boot diagnostic", "Computer failed to boot"],
+])("says when the bot's other computer gives no answer: %s", async (cause, told) => {
+  const f = fixture();
+  Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
+  f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
+  f.prisma.attempt.count.mockResolvedValue(2);
+  vi.mocked(provisionComputer).mockRejectedValueOnce(new Error(cause));
+
+  await f.executor.continueRun(f.runRecord.id, "worker-1");
+
+  expect(f.finalizeRun).toHaveBeenCalledWith(
+    expect.objectContaining({ outcome: "failed", error: expect.stringContaining(told) }),
+  );
 });
 
 it("does not blame the computer or expose diagnostics for other exhausted setup errors", async () => {

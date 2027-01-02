@@ -15,6 +15,8 @@ import { useFirstDays } from "./first-days";
 import { useGroup } from "./group-chat";
 import { useLearning } from "./learning";
 import { chatWithOllama } from "./ollama";
+import { useSecondComputer } from "./second-computer";
+import { startStandInMachine } from "./stand-in-machine";
 import { stepAway } from "./step-away";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 import { useToolServer } from "./tool-server";
@@ -264,6 +266,19 @@ test("a bot learns from a chat, and the person can undo it", async () => {
   test.setTimeout(480_000);
   const page = await setUp(await launch());
   await useLearning(page, (name) => path.join(SCREENS, `31-local-app-learning-${name}.png`));
+});
+
+test("a bot moves to a second computer and works there", async () => {
+  test.skip(!process.env.CI, "It starts an SSH server, which a person's own machine should not.");
+  test.setTimeout(480_000);
+  const machine = await startStandInMachine(path.join(userData, "second-computer"));
+  try {
+    const page = await setUp(await launch());
+    const picture = (name: string) => path.join(SCREENS, `32-local-app-second-${name}.png`);
+    await useSecondComputer(page, { data: path.join(userData, "data"), machine, picture });
+  } finally {
+    machine.stop();
+  }
 });
 
 test("a bot uses a tool server that wants a sign-in", async () => {

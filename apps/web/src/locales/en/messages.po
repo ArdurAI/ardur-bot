@@ -3263,6 +3263,10 @@ msgstr "Could not reach the model. Check your internet connection, or start the 
 msgid "Could not reach the server"
 msgstr "Could not reach the server"
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
+msgstr "Could not reach this bot's computer. Check that it is on and connected, then retry."
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Could not reach this model server"

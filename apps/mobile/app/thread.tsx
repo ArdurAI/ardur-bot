@@ -11,6 +11,7 @@ import type {
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  COMPUTER_UNREACHABLE_MESSAGE,
   canReactToThreadMessage,
   MESSAGE_REACTIONS,
   type MessageReaction,
@@ -1610,10 +1611,12 @@ function Thread() {
   const failureMessage = snap?.run?.error;
   const failureKind = snap?.run?.runtimeProblem ? undefined : snap?.run?.providerErrorKind;
   const keyRefused = failureKind === "auth";
-  const bootBotId =
-    failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ? (snap?.run?.botId ?? botId) : null;
-  const retryableError =
+  const computerFailed =
     failureMessage === COMPUTER_BOOT_FAILED_MESSAGE ||
+    failureMessage === COMPUTER_UNREACHABLE_MESSAGE;
+  const bootBotId = computerFailed ? (snap?.run?.botId ?? botId) : null;
+  const retryableError =
+    computerFailed ||
     failureMessage === COMPUTER_STATES.error ||
     failureMessage === RUN_STALLED_MESSAGE ||
     failureMessage === MODEL_UNREACHABLE_MESSAGE ||

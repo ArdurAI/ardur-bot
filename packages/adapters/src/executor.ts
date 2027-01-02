@@ -44,6 +44,7 @@ import {
   ChiefPlanUpdateInputSchema,
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  COMPUTER_UNREACHABLE_MESSAGE,
   ContextBudgetsSchema,
   computerCapabilities,
   computerProfileNote,
@@ -199,6 +200,7 @@ import {
   startDelegation,
   type ThreadEvents,
 } from "@ardurbot/db";
+import { engineFailureReason } from "@ardurbot/host-runtime/fleet/probe";
 import { hermesContextDocument } from "@ardurbot/host-runtime/runtimes/hermes-runtime";
 import { getLogger } from "@ardurbot/logging";
 import type { BriefMaintenanceDeps, MemoryOperationContext, MemoryService } from "@ardurbot/memory";
@@ -2275,6 +2277,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       let lastLeaseCheckAt = 0;
       let retainComputerLease = false;
       let provisioningComputer = false;
+      let computerElsewhere = false;
       let screenRelease: { computer: ComputerRef; context: AdapterContext } | undefined;
       let runAbortController: AbortController | null = new AbortController();
       let detachShutdown: (() => void) | undefined;
@@ -2973,6 +2976,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               },
             },
           });
+        computerElsewhere = Boolean(storedComputer.connectionId);
         provisioningComputer = true;
         const computer = await provisionComputer(
           deps,
@@ -8653,6 +8657,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             provisioningComputer &&
             setupError instanceof Error &&
             /^connect ENOENT \/(?:.*\/)?(?:docker|podman)\.sock$/.test(setupError.message);
+          // An engine that is not running can be on this computer, so it keeps the general message.
+          const unreachable =
+            computerElsewhere &&
+            ["not-reachable", "timed-out"].includes(engineFailureReason(setupError) ?? "");
           // Count errors on the run, since reconciliation can replace a failed queue job.
           // Busy computers, database capacity waits and restarts leave a null attempt error.
           if (
@@ -8665,7 +8673,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const message = parseAskWakeNonce(run.clientNonce)
               ? "Could not sum up the answers. Ask again."
               : provisioningComputer
-                ? COMPUTER_BOOT_FAILED_MESSAGE
+                ? unreachable
+                  ? COMPUTER_UNREACHABLE_MESSAGE
+                  : COMPUTER_BOOT_FAILED_MESSAGE
                 : COMPUTER_STATES.error;
             const finalized = await finalizeTurn({
               onCommitted: () =>

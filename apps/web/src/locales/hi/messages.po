@@ -3263,6 +3263,10 @@ msgstr ""
 msgid "Could not reach the server"
 msgstr "सर्वर से संपर्क नहीं हो सका"
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
+msgstr "इस बॉट के कंप्यूटर से संपर्क नहीं हो सका। जाँचें कि वह चालू और कनेक्टेड है, फिर दोबारा कोशिश करें।"
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Could not reach this model server"

@@ -2,6 +2,7 @@
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  COMPUTER_UNREACHABLE_MESSAGE,
   MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   RUN_STALLED_MESSAGE,
@@ -84,6 +85,7 @@ vi.mock("../components/bot-avatar", () => ({}));
 
 it.each([
   [COMPUTER_BOOT_FAILED_MESSAGE, "zh-CN", "电脑启动失败", true],
+  [COMPUTER_UNREACHABLE_MESSAGE, "ru", "Не удалось связаться с компьютером этого бота.", true],
   [COMPUTER_STATES.error, "ru", "Не удалось запустить", false],
   [RUN_STALLED_MESSAGE, "zh-CN", "机器人停止响应。请重试此次运行。", false],
   [MODEL_UNREACHABLE_MESSAGE, "ru", "Не удалось связаться с моделью.", false],

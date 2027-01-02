@@ -694,6 +694,8 @@ request numbers are in brackets.
   bot list could not be loaded (#395, #400).
 - Command line: `ardur --version`, `--help` after any command, and both ids in `runs show` and
   `tasks show` (#376, #380).
+- When a bot works on another computer that is off or not connected, the chat says so. Before, it
+  only said "Computer failed to boot" (#803).
 
 ### Added
 
