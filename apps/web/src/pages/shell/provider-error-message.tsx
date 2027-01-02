@@ -7,6 +7,7 @@ import type {
 import {
   COMPUTER_BOOT_FAILED_MESSAGE,
   COMPUTER_STATES,
+  COMPUTER_UNREACHABLE_MESSAGE,
   FailureCategoryIdSchema,
   failureCategory,
   failureCategoryFromText,
@@ -60,10 +61,14 @@ export function ProviderErrorMessage({
   onOpenSpaceModels?: () => void;
 }) {
   const { t, i18n } = useLingui();
-  if (text === COMPUTER_BOOT_FAILED_MESSAGE) {
+  if (text === COMPUTER_BOOT_FAILED_MESSAGE || text === COMPUTER_UNREACHABLE_MESSAGE) {
     return (
       <>
-        <span className="min-w-0 flex-1">{t`Computer failed to boot`}</span>
+        <span className="min-w-0 flex-1">
+          {text === COMPUTER_UNREACHABLE_MESSAGE
+            ? t`Could not reach this bot's computer. Check that it is on and connected, then retry.`
+            : t`Computer failed to boot`}
+        </span>
         {onOpenBotComputer ? (
           <Button variant="link" size="xs" onClick={onOpenBotComputer}>
             <Trans>Open bot settings</Trans>

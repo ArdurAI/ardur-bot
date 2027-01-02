@@ -3262,6 +3262,10 @@ msgstr ""
 msgid "Could not reach the server"
 msgstr "无法连接服务器"
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
+msgstr "无法连接到此机器人的电脑。请确认它已开机并已联网，然后重试。"
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Could not reach this model server"

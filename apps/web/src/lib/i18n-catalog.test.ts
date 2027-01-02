@@ -923,6 +923,7 @@ describe("lingui catalogs", () => {
       "Booting live desktop…",
       "Computer is asleep. Open it to wake.",
       "Computer failed to boot",
+      "Could not reach this bot's computer. Check that it is on and connected, then retry.",
       "Computer",
     ];
     for (const locale of ["en", "de", "ko", "tr", "hi", "pt-BR", "zh-CN", "es", "ru"]) {

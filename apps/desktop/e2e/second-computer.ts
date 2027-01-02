@@ -75,7 +75,8 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   machine.stop();
   await composer(page).fill("run: printf 'lost-%s' 5");
   await composer(page).press("Enter");
-  await page.waitForTimeout(60_000);
+  const problem = page.getByTestId("composer-error");
+  await expect(problem).toContainText("Could not reach this bot's computer", { timeout: 120_000 });
   await page.screenshot({ path: picture("off") });
   machine.start();
   await runCommand(page, "printf 'again-%s' 4", "again-4");

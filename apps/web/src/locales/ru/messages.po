@@ -3262,6 +3262,10 @@ msgstr ""
 msgid "Could not reach the server"
 msgstr "Не удалось связаться с сервером"
 
+#: src/pages/shell/provider-error-message.tsx
+msgid "Could not reach this bot's computer. Check that it is on and connected, then retry."
+msgstr "Не удалось связаться с компьютером этого бота. Проверьте, что он включён и подключён, и повторите попытку."
+
 #: src/pages/ModelSettingsOverlay.tsx
 #: src/pages/Onboarding.tsx
 msgid "Could not reach this model server"
