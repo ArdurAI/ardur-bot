@@ -59,6 +59,9 @@ const NAMES = {
   webp: "libwebp",
   xml2: "libxml2",
 };
+/** The package has no text, its repository has. */
+const MALLOC_BUF =
+  "https://raw.githubusercontent.com/SSheldon/malloc_buf/d9a3e539642bd90e07df458d226b19cdfa606863/LICENSE";
 const SPDX = "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text";
 
 const run = (command, args, options = {}) =>
@@ -207,6 +210,7 @@ try {
       const manifest = readFileSync(path.join(folder, "Cargo.toml"), "utf8");
       const stated = /^license = "(.+)"$/m.exec(manifest)?.[1];
       if (!parts.length && stated === "MPL-2.0") parts.push(download(`${SPDX}/MPL-2.0.txt`));
+      if (!parts.length && short === "malloc_buf") parts.push(download(MALLOC_BUF));
       const source = `https://crates.io/crates/${short}/${number}`;
       add(`${short} ${number} (Rust)`, source, parts, stated);
     }
