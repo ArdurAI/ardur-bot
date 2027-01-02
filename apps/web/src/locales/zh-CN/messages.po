@@ -2391,7 +2391,7 @@ msgstr ""
 
 #: src/components/ComputersUnavailableHint.tsx
 msgid "Computers are switched off on this server."
-msgstr "此服务器已关闭电脑。"
+msgstr "此服务器未启用电脑功能。"
 
 #: src/pages/account/AccountSettings.tsx
 msgid "Computers that can run tasks with access to local files, computer use, browser use, and local MCPs"
@@ -5141,7 +5141,7 @@ msgstr "如何开启"
 
 #: src/components/ComputersUnavailableHint.tsx
 msgid "How to switch them on"
-msgstr "如何开启电脑"
+msgstr "如何启用"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"

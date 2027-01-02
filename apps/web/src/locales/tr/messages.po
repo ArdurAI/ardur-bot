@@ -5141,7 +5141,7 @@ msgstr "Nasıl açılır"
 
 #: src/components/ComputersUnavailableHint.tsx
 msgid "How to switch them on"
-msgstr "Nasıl açılırlar"
+msgstr "Nasıl açılır"
 
 #: src/pages/Shell.tsx
 msgid "I’m done"

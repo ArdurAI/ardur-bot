@@ -614,7 +614,7 @@
   "Check your email": "请查看邮箱",
   "Choose a new password": "设置新密码",
   "Computers": "电脑",
-  "Computers are switched off on this server.": "此服务器已关闭电脑。",
+  "Computers are switched off on this server.": "此服务器未启用电脑功能。",
   "Confirm password": "确认密码",
   "Copy": "复制",
   "Could not change password": "无法修改密码",

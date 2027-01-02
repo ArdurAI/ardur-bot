@@ -155,10 +155,7 @@ import {
 import { NarrationBlocks } from "../components/ai/NarrationBlocks";
 import { CloudAgentCard } from "../components/CloudAgentCard";
 import { ComputerMaintenanceActions } from "../components/ComputerMaintenanceActions";
-import {
-  ComputersUnavailableHint,
-  computersAreUnavailable,
-} from "../components/ComputersUnavailableHint";
+import { botHasNoComputer, ComputersUnavailableHint } from "../components/ComputersUnavailableHint";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { RunContext } from "../components/ContextEntry";
 import type { PendingAttachment } from "../components/composer/attachments";
@@ -4664,7 +4661,7 @@ export function ShellPage({
                       computer,
                       open: computerOpen,
                       url: embeddedScreenUrl,
-                      error: computersAreUnavailable(bootstrapMe?.sandboxProvider) ? (
+                      error: botHasNoComputer(bootstrapMe?.sandboxProvider, computer) ? (
                         <ComputersUnavailableHint />
                       ) : (
                         computerScreenError

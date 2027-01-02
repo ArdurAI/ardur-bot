@@ -4,11 +4,21 @@ import path from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { ComputersUnavailableHint } from "./ComputersUnavailableHint";
+import { botHasNoComputer, ComputersUnavailableHint } from "./ComputersUnavailableHint";
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (parts: TemplateStringsArray) => parts.join("") }),
 }));
+
+it("is for a bot without a computer, on a server that gives it none", () => {
+  const kept = { computerId: "computer", kind: "docker" } as const;
+  expect(botHasNoComputer("none", { ...kept, kind: "none" })).toBe(true);
+  expect(botHasNoComputer("none", { kind: "fake" })).toBe(true);
+  expect(botHasNoComputer("none", kept)).toBe(false);
+  expect(botHasNoComputer("none", { ...kept, kind: "ssh" })).toBe(false);
+  expect(botHasNoComputer("none", null)).toBe(false);
+  expect(botHasNoComputer("docker", { kind: "fake" })).toBe(false);
+});
 
 it("links to a part of the guide that is there", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

@@ -1,21 +1,51 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "./helpers";
+import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
 import { openWorkspaceView } from "./workspace-view";
 
-test("a server without computers says so and links to the guide", async ({ page }, testInfo) => {
-  await page.route("**/rpc/bootstrap", async (route) => {
+/** Changes a part of an answer, as from a server that runs without computers. */
+async function change(page: Page, path: string, part: (json: object) => object) {
+  await page.route(`**/rpc/${path}`, async (route) => {
     const response = await route.fetch();
-    const body = await response.json();
-    const me = { ...body.json.me, sandboxProvider: "none" };
-    await route.fulfill({ response, json: { json: { ...body.json, me } } });
+    const { json } = await response.json();
+    await route.fulfill({ response, json: { json: part(json) } });
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await change(page, "bootstrap", (json) => {
+    const { me } = json as { me: object };
+    return { ...json, me: { ...me, sandboxProvider: "none" } };
   });
   await signup(page, `computers-off-${Date.now()}@example.test`, "password12", "No Computers");
   await completeOnboarding(page);
-  await openWorkspaceView(page, "Screen");
+});
+
+test("a server without computers says so and links to the guide", async ({ page }, testInfo) => {
+  const capabilities = { graphical: false, interactiveTerminal: false };
+  await change(page, "computer/status", (json) => ({ ...json, kind: "none", capabilities }));
+  await page.reload();
+  await openWorkspaceView(page, "Computer screen");
   const preview = page.getByTestId("computer-preview");
   await expect(preview).toContainText("Computers are switched off on this server.");
   // Nothing lies over the link, and there is no screen to open.
   await preview.getByRole("link", { name: "How to switch them on" }).click({ trial: true });
   await expect(page.getByTestId("computer-preview-open")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "computers-off");
+});
+
+test("a bot that kept its computer still shows its screen there", async ({ page }) => {
+  const url = "https://screen.example/vnc.html";
+  await page.route("https://screen.example/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><p>Desktop connected</p>" }),
+  );
+  await page.route("**/rpc/computer/screenUrl", (route) =>
+    route.fulfill({ json: { json: { url } } }),
+  );
+  await rpc(page, "computer/boot", { botId: activeBotId(page) });
+  await openWorkspaceView(page, "Screen");
+  const preview = page.getByTestId("computer-preview");
+  await expect(preview.locator("iframe")).toHaveAttribute("src", url);
+  await expect(page.getByTestId("computer-preview-open")).toHaveCount(1);
+  await expect(page.getByTestId("computers-unavailable-hint")).toHaveCount(0);
 });

@@ -1,3 +1,4 @@
+import type { ComputerStatus } from "@ardurbot/contracts";
 import { useLingui } from "@lingui/react/macro";
 import { ServerGuideLink } from "./ServerGuideLink";
 
@@ -14,6 +15,11 @@ export function ComputersUnavailableHint() {
   );
 }
 
-export function computersAreUnavailable(sandboxProvider: string | null | undefined) {
-  return sandboxProvider === "none" || sandboxProvider === "";
+/** Only for a bot that has none: an older computer or an added one works on such a server too. */
+export function botHasNoComputer(
+  sandboxProvider: string | null | undefined,
+  computer: Pick<ComputerStatus, "computerId" | "kind"> | null,
+) {
+  if (sandboxProvider !== "none" && sandboxProvider !== "") return false;
+  return computer !== null && (!computer.computerId || computer.kind === "none");
 }
