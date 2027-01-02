@@ -35,6 +35,9 @@ const READY_BUDGET_MS = 60_000;
 /** An unpackaged run compiles the API and worker sources with tsx first, which can take minutes. */
 const SOURCE_READY_BUDGET_MS = 5 * 60_000;
 const RESTART_WINDOW_MS = 5 * 60_000;
+/** How long a start waits for the API of an app that just crashed to give its port back. */
+const API_PORT_WAIT_MS = 10_000;
+const API_PORT_CHECK_MS = 250;
 /** How often a server an earlier run left is asked whether it still serves this folder. */
 const ADOPTED_CHECK_MS = 10_000;
 /** The timeout of the third check, after two failed ones, before an adopted server is reported down. */
@@ -138,6 +141,8 @@ export interface LocalModeDependencies {
   freeBytes?: (folder: string) => Promise<number>;
   allocatePort: () => Promise<number>;
   portAvailable: (port: number) => Promise<boolean>;
+  /** How long a start waits for the API's saved port; ten seconds by default. */
+  apiPortWaitMs?: number;
   randomHex: (bytes: number) => string;
   now: () => number;
   /** Delay before the next restart of a crashed service; doubles from one second by default. */
@@ -584,7 +589,9 @@ export class LocalModeController {
     }
     // A Retry after the worker stopped keeps the running API, and with it the open window's origin.
     if (!this.children.has("api")) {
-      this.apiPort = await this.choosePort(path.join(this.deps.userDataDir, "api.port"));
+      const file = path.join(this.deps.userDataDir, "api.port");
+      await this.waitForApiPort(file);
+      this.apiPort = await this.choosePort(file);
     }
     this.originUrl = `http://127.0.0.1:${this.apiPort}`;
     this.useDatabasePort(this.postgresPort);
@@ -798,7 +805,9 @@ export class LocalModeController {
       shell: false,
       windowsHide: true,
       detached: this.deps.platform !== "win32",
-      stdio: ["ignore", "pipe", "pipe"],
+      // Nothing is sent over the channel. It closes when this app is gone, also after a crash,
+      // and the service then stops instead of working on beside the next app.
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
       env,
     });
     this.children.set(service, child);
@@ -908,6 +917,20 @@ export class LocalModeController {
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
+    }
+  }
+
+  /**
+   * The sign-in belongs to the API's address, so another port signs the person out. The API of
+   * an app that was killed stops by itself a moment later: wait for it before taking another port.
+   */
+  private async waitForApiPort(file: string): Promise<void> {
+    const saved = await readPersistedPort(file);
+    if (saved === null) return;
+    const wait = this.deps.apiPortWaitMs ?? API_PORT_WAIT_MS;
+    for (let waited = 0; waited < wait && !this.stopped; waited += API_PORT_CHECK_MS) {
+      if (await this.deps.portAvailable(saved)) return;
+      await delay(API_PORT_CHECK_MS);
     }
   }
 

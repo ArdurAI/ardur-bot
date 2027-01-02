@@ -231,6 +231,7 @@ describe("local mode persistence and supervision", () => {
         randomHex,
         allocatePort: async () => 29999,
         portAvailable: async (port) => port !== 23456,
+        apiPortWaitMs: 0,
         postgresFactory: (options) => {
           seen.push(options);
           return runningPostgres();
@@ -243,6 +244,36 @@ describe("local mode persistence and supervision", () => {
     expect(seen[1]?.password).toBe(seen[0]?.password);
     expect(await readFile(path.join(root, "postgres.port"), "utf8")).toBe("29999\n");
     expect(seen[1]?.port).not.toBe(5432);
+  });
+
+  it("waits for the API of a killed app to give its port back", async () => {
+    const root = await userData();
+    await writeFile(path.join(root, "api.port"), "23456\n");
+    let asked = 0;
+    const stdio: unknown[] = [];
+    const controller = new LocalModeController(
+      harness(root, {
+        allocatePort: async () => 29999,
+        // The old API still has the port when the start asks for the first two times.
+        portAvailable: async (port) => {
+          if (port !== 23456) return true;
+          asked += 1;
+          return asked > 2;
+        },
+        postgresFactory: () => runningPostgres(),
+        spawn: (_command, _args, options) => {
+          stdio.push(options.stdio);
+          return fakeChild();
+        },
+      }),
+    );
+    await controller.start();
+    expect(asked).toBeGreaterThan(2);
+    expect(await readFile(path.join(root, "api.port"), "utf8")).toBe("23456\n");
+    // The open channel is how a service learns that the app is gone.
+    const pipes = ["ignore", "pipe", "pipe", "ipc"];
+    expect(stdio).toEqual([pipes, pipes]);
+    await controller.stop();
   });
 
   it("stops the worker, then the API, then Postgres, and restarts a crashed child with backoff", async () => {
