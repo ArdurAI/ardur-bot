@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  addedLicenceTexts,
   bundledPackageDirectories,
   packageDirectoryOf,
   thirdPartyNotices,
@@ -151,6 +152,54 @@ describe("third-party notices", () => {
     );
     const listed = await thirdPartyNotices(metafiles, root, { knownWithoutText: ["c"] });
     expect(listed.withoutLicenceFile).toEqual(["c@3.0.0"]);
+  });
+
+  it("takes the texts of its source repository for a package that ships none", async () => {
+    const root = await fixture({
+      "node_modules/a": {
+        "package.json": manifest({ name: "a", version: "1.0.0", license: "MIT" }),
+        LICENSE: "Text of a.",
+      },
+      "node_modules/c": {
+        "package.json": manifest({ name: "c", version: "3.0.0", license: "Apache-2.0" }),
+      },
+    });
+    const result = await thirdPartyNotices(
+      [metafile({ "node_modules/a/index.js": 1, "node_modules/c/index.js": 1 })],
+      root,
+      {
+        addedTexts: new Map([
+          ["a", ["Another text of a."]],
+          ["c", ["Licence of c.\n", "Notice of c.\n"]],
+        ]),
+        knownWithoutText: [],
+      },
+    );
+    expect(result.withoutLicenceFile).toEqual([]);
+    expect(result.text).toContain("Licence of c.");
+    expect(result.text).toContain("Notice of c.");
+    expect(result.text).not.toContain("Another text of a.");
+  });
+
+  it("has every added text, names its exact source and lists no such package as without one", async () => {
+    const directory = path.resolve(import.meta.dirname, "../licenses");
+    const read = async (file: string) =>
+      JSON.parse(await readFile(path.join(directory, file), "utf8"));
+    const texts: { file: string; source: string; packages: string[] }[] = (
+      await read("added-texts.json")
+    ).texts;
+    expect(texts.map(({ file }) => file).sort()).toEqual(
+      (await readdir(path.join(directory, "texts"))).sort(),
+    );
+    for (const { source } of texts)
+      expect(source).toMatch(
+        /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//,
+      );
+    const added = await addedLicenceTexts(directory);
+    for (const list of added.values())
+      for (const text of list) expect(text.length).toBeGreaterThan(100);
+    const known: string[] = (await read("no-licence-text.json")).packages;
+    expect(known.filter((name) => added.has(name))).toEqual([]);
   });
 
   it("refuses a declared licence that is not on the accepted list", async () => {

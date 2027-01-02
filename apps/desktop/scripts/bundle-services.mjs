@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { thirdPartyNotices } from "./third-party-notices.mjs";
+import { addedLicenceTexts, thirdPartyNotices } from "./third-party-notices.mjs";
 
 /**
  * Packages the API and worker as ESM bundles. Top-level await in the API entry
@@ -324,6 +324,7 @@ export async function bundleServices() {
     await readFile(path.join(desktopDir, "licenses", "accepted-licences.json"), "utf8"),
   );
   const notices = await thirdPartyNotices(metafiles, repoRoot, {
+    addedTexts: await addedLicenceTexts(path.join(desktopDir, "licenses")),
     knownWithoutText: known.packages,
     acceptedLicences: accepted.licences,
   });
