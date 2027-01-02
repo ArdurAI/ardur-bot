@@ -58,6 +58,8 @@ const DATABASE_NOT_STARTED =
 const DISK_FULL = "The disk is full. Free some space, then Retry.";
 /** Postgres writes its log in files of 16 MB, and needs a new one to start after a full disk. */
 const DATABASE_START_BYTES = 32 * 1024 * 1024;
+/** A new database takes more, and what a failed one took can be free again when this is asked. */
+const NEW_DATABASE_BYTES = 128 * 1024 * 1024;
 const NO_FREE_PORT = "No free local port was found. Close other apps, then Retry.";
 const DATA_FOLDER_UNWRITABLE =
   "The app data folder could not be written. Check its permissions and free disk space, then Retry.";
@@ -627,8 +629,9 @@ export class LocalModeController {
     if (this.stopped) return;
     // A stop during a start ends the server the library is starting, so the start settles.
     const onAbort = () => void stopOwnedPostgres(postgres);
+    const existing = await exists(path.join(databaseDir, "PG_VERSION"));
     try {
-      if (!(await exists(path.join(databaseDir, "PG_VERSION")))) {
+      if (!existing) {
         await initialisePrivately(postgres, this.deps.userDataDir);
       } else {
         await keepPrivate(databaseDir);
@@ -640,17 +643,18 @@ export class LocalModeController {
     } catch {
       if (this.stopped) return;
       await this.releaseDatabase();
-      throw new LocalModeFailure((await this.diskFull()) ? DISK_FULL : DATABASE_NOT_STARTED);
+      const full = await this.freeBelow(existing ? DATABASE_START_BYTES : NEW_DATABASE_BYTES);
+      throw new LocalModeFailure(full ? DISK_FULL : DATABASE_NOT_STARTED);
     } finally {
       signal.removeEventListener("abort", onAbort);
     }
     this.watchDatabase(postgres);
   }
 
-  private async diskFull(): Promise<boolean> {
+  private async freeBelow(limit: number): Promise<boolean> {
     const free = this.deps.freeBytes ?? freeBytes;
     return free(this.deps.userDataDir).then(
-      (bytes) => bytes < DATABASE_START_BYTES,
+      (bytes) => bytes < limit,
       () => false,
     );
   }

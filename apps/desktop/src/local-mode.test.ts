@@ -1925,7 +1925,8 @@ describe("failure sentences", () => {
       Number.MAX_SAFE_INTEGER,
       "The database could not start. Retry, or restart the computer if it happens again.",
     ],
-    [20 * 1024 * 1024, "The disk is full. Free some space, then Retry."],
+    // What a failed first start took can be free again.
+    [100 * 1024 * 1024, "The disk is full. Free some space, then Retry."],
   ])("with %d bytes free, names why the database could not start", async (free, message) => {
     const root = await userData();
     const controller = new LocalModeController(
@@ -1941,10 +1942,7 @@ describe("failure sentences", () => {
         }),
       }),
     );
-    expect(await controller.start()).toMatchObject({
-      phase: "failed",
-      message,
-    });
+    expect(await controller.start()).toMatchObject({ phase: "failed", message });
     expect(controller.running()).toBe(false);
   });
 

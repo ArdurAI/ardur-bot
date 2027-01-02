@@ -1,5 +1,5 @@
-/** What Postgres and the system say when nothing more fits. */
-const DISK_FULL_CODES: ReadonlySet<unknown> = new Set(["53100", "ENOSPC"]);
+/** What Postgres and the system say when nothing more fits. `EDQUOT` is one person's share. */
+const DISK_FULL_CODES: ReadonlySet<unknown> = new Set(["53100", "ENOSPC", "EDQUOT"]);
 
 type Layers = {
   code?: unknown;
