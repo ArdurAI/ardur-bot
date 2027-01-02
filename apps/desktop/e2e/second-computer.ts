@@ -66,9 +66,8 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   await runCommand(page, "rev tea.txt", "gnoloo");
   await openWorkspaceView(page, "Files");
   const files = page.getByTestId("side-panel");
-  await expect(files.getByRole("button", { name: "tea.txt", exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  const file = files.getByRole("button", { name: "tea.txt", exact: true });
+  await expect(file).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: picture("files") });
 
   // The machine is switched off for a while.
@@ -80,5 +79,6 @@ export async function useSecondComputer(page: Page, walk: Walk) {
   await page.screenshot({ path: picture("off") });
   machine.start();
   await runCommand(page, "printf 'again-%s' 4", "again-4");
+  await expect(file).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: picture("again") });
 }
