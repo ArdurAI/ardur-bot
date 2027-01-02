@@ -15,6 +15,20 @@ describe("server images", () => {
     expect(read(".github/workflows/ci.yml")).toContain(`install -g @beads/bd@${version}`);
   });
 
+  // After a new Beads run "node scripts/beads-notices.mjs".
+  it("ships the licences of the libraries inside that Beads", () => {
+    const dockerfile = read("infra/compose/Dockerfile");
+    const notices = read("infra/compose/beads-notices.txt");
+    const version = /ARG BEADS_VERSION=(\S+)/.exec(dockerfile)?.[1];
+    expect(notices.split("\n")[0]).toBe(`Libraries inside Beads ${version}`);
+    const sums = [...dockerfile.matchAll(/ sum=([0-9a-f]{64})/g)].map((match) => match[1]);
+    expect(sums).toHaveLength(2);
+    for (const sum of sums) expect(notices).toContain(`sha256 ${sum}`);
+    expect(dockerfile).toContain(
+      "COPY --chmod=644 infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt\n",
+    );
+  });
+
   // Built as root and run as node: in Corepack's default place the pnpm of the build stays
   // invisible to node, which then downloads it at every new start and fails without internet.
   it.each(["infra/compose/Dockerfile", "infra/compose/Dockerfile.topology"])(
