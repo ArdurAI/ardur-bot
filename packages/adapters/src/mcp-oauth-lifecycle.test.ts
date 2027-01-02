@@ -224,6 +224,27 @@ describe("managed OAuth lifecycle", () => {
     expect(JSON.stringify(f.server())).not.toContain("fake-secret-response");
     expect(await f.broker.statusFor(f.server(), actor)).toBe("reconnect");
   });
+  it.each([
+    ["a sign-in that never worked out", { codeVerifier: "verifier" }, undefined, "none", true],
+    ["the same, with a typed key", { codeVerifier: "verifier" }, "typed-key", "none", false],
+    ["a sign-in that is no longer good", { obtainedAt: 1 }, undefined, "reconnect", false],
+  ])("tells %s from an expired one", (_name, oauth, secret, oauthStatus, unfinishedSignIn) => {
+    const load = () => JSON.stringify({ secret, oauth });
+    const broker = new McpOAuthBroker({} as never, { load } as never);
+    expect(broker.statusForCiphertext("encrypted", "secret")).toEqual({
+      oauthStatus,
+      unfinishedSignIn,
+      credentialConflict: false,
+    });
+  });
+  it("keeps the time of a sign-in when its key is thrown away", async () => {
+    const f = await fixture(async () => Response.json({}));
+    const provider = await f.provider();
+    await provider.invalidateCredentials("tokens");
+    expect(await f.broker.statusFor(f.server(), actor)).toBe("reconnect");
+    await provider.invalidateCredentials("all");
+    expect(await f.broker.statusFor(f.server(), actor)).toBe("reconnect");
+  });
   it("resolves callback ownership from the persisted state instead of the browser's cookies", async () => {
     const f = await fixture(async () => Response.json({}));
     f.db.mcpOAuthSession.findFirst.mockResolvedValue({

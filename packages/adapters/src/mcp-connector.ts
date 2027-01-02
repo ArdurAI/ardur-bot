@@ -44,7 +44,7 @@ import {
   resolveCatalogCall,
 } from "./lazy-tool-catalog.js";
 import type { McpOAuthBroker, OAuthMaterial } from "./mcp-oauth.js";
-import { McpReauthorizationRequiredError, oauthMaterialSecrets } from "./mcp-oauth.js";
+import { McpReauthorizationRequiredError, oauthMaterialSecrets, usesSignIn } from "./mcp-oauth.js";
 import { McpProgramNotAllowedError, McpSession } from "./mcp-transport.js";
 import type { McpHostClient, McpSessionPort } from "./remote-host-mcp.js";
 import { RemoteHostMcpSession } from "./remote-host-mcp.js";
@@ -62,7 +62,7 @@ function connectionError(error: unknown, server: McpServer, material?: OAuthMate
   const headers = Object.keys(material?.headers ?? {});
   const sent = Boolean(material?.secret) || headers.length > 0;
   if (
-    !material?.oauth &&
+    !(material && usesSignIn(material)) &&
     (!server.catalogId || headers.some((key) => key.toLowerCase() === "authorization")) &&
     error &&
     typeof error === "object" &&

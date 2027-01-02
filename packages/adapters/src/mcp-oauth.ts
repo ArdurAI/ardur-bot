@@ -299,12 +299,15 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
   ): Promise<void> {
     if (scope === "all") {
       const redirectUri = this.redirectUrl;
-      this.material.oauth = redirectUri ? { redirectUri } : undefined;
+      const obtainedAt = this.material.oauth?.obtainedAt;
+      this.material.oauth =
+        redirectUri || obtainedAt
+          ? { ...(redirectUri ? { redirectUri } : {}), ...(obtainedAt ? { obtainedAt } : {}) }
+          : undefined;
     } else if (this.material.oauth) {
       if (scope === "client") delete this.material.oauth.clientInformation;
       if (scope === "tokens") {
         delete this.material.oauth.tokens;
-        delete this.material.oauth.obtainedAt;
       }
       if (scope === "verifier") delete this.material.oauth.codeVerifier;
       if (scope === "discovery") delete this.material.oauth.discoveryState;
@@ -338,6 +341,23 @@ type Pending = {
 
 const PENDING_TTL_MS = 10 * 60_000;
 const MAX_PENDING_SESSIONS = 100;
+
+/** The time of the last key stays after the key is gone: only then did a sign-in expire.
+ * A sign-in that never worked out leaves the registration of this app, and no time. */
+function signInStatus(oauth: OAuthState | undefined): "none" | "connected" | "reconnect" {
+  if (oauth?.tokens) return "connected";
+  return oauth?.obtainedAt ? "reconnect" : "none";
+}
+
+/** A key or header that the person gave, not a sign-in. */
+function hasOwnCredential({ secret, env, headers }: OAuthMaterial): boolean {
+  return Boolean(secret) || Object.keys({ ...env, ...headers }).length > 0;
+}
+
+/** What a failed sign-in left behind must not keep a typed key from being sent. */
+export function usesSignIn(material: OAuthMaterial): boolean {
+  return Boolean(material.oauth && (material.oauth.tokens || !hasOwnCredential(material)));
+}
 
 /** OAuth traffic runs through the same URL policy as runtime MCP requests
  * (HTTPS enforced, redirects rejected), with the endpoint-origin fallback
@@ -472,18 +492,24 @@ export class McpOAuthBroker {
     context: ActorRef,
   ): Promise<"none" | "connected" | "reconnect"> {
     const { material } = await this.loadMaterial(server, context);
-    if (material.oauth?.tokens) return "connected";
-    return material.oauth ? "reconnect" : "none";
+    return signInStatus(material.oauth);
   }
 
   /** What a server listing may say about stored material, without returning any of it. */
   statusForCiphertext(
     ciphertext: string | undefined,
     recordId: string | undefined,
-  ): { oauthStatus: "none" | "connected" | "reconnect"; credentialConflict: boolean } {
+  ): {
+    oauthStatus: "none" | "connected" | "reconnect";
+    credentialConflict: boolean;
+    unfinishedSignIn: boolean;
+  } {
     const material = ciphertext && recordId ? this.read(ciphertext, recordId) : {};
+    const oauthStatus = signInStatus(material.oauth);
     return {
-      oauthStatus: material.oauth?.tokens ? "connected" : material.oauth ? "reconnect" : "none",
+      oauthStatus,
+      unfinishedSignIn:
+        material.oauth !== undefined && oauthStatus === "none" && !hasOwnCredential(material),
       // Saved before one credential was enforced; both are still sent until one is removed.
       credentialConflict: mcpCredentialConflict(material) !== null,
     };
@@ -496,7 +522,7 @@ export class McpOAuthBroker {
   ): Promise<OAuthClientProvider | undefined> {
     const actor = { spaceId: context.spaceId, userId: context.userId };
     const material = loaded ?? (await this.loadMaterial(server, actor));
-    if (!material.material.oauth) return undefined;
+    if (!usesSignIn(material.material)) return undefined;
     return this.createProvider(server, actor, material, {
       refresh: (force) => this.refreshMaterial(server, actor, material.material, force),
       rejected: async () => {

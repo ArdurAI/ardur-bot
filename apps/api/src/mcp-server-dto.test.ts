@@ -43,25 +43,13 @@ it("retains import provenance and managed host metadata without exposing credent
   ).toBe("Could not reach this integration. Try again.");
 });
 
-it.each([
-  ["not-connected", "none"],
-  ["cancelled", "none"],
-  ["discovery-failed", "none"],
-  ["needs-sign-in", "reconnect"],
-  ["connected", "reconnect"],
-])("calls a sign-in expired only if there was one: %s", (connectionState, shown) => {
+it("does not call what a failed sign-in left behind a saved credential", () => {
   const row = {
     ...localImportServerFixture,
-    connectionState,
-    env: {},
-    headers: {},
     secretId: "secret",
     createdAt: new Date(localImportServerFixture.createdAt),
     updatedAt: new Date(localImportServerFixture.updatedAt),
   };
-  const failed = mcpServerDto(row, "reconnect");
-  expect(failed.oauthStatus).toBe(shown);
-  expect(failed.hasSecret).toBe(shown === "reconnect");
-  expect(mcpServerDto(row, "reconnect", true).hasSecret).toBe(true);
-  expect(mcpServerDto(row, "connected").oauthStatus).toBe("connected");
+  expect(mcpServerDto(row, "none", false, undefined, true).hasSecret).toBe(false);
+  expect(mcpServerDto(row, "none").hasSecret).toBe(true);
 });

@@ -365,6 +365,9 @@ export async function mcpReviewDiscoveryLine(
     : undefined;
 }
 
+/** "cancelled": the person declined to sign in, so the tools are still missing. */
+const SIGN_IN_MISSING = ["needs-sign-in", "cancelled"];
+
 /** Without this a bot only notices that the tools are gone, and cannot say what would help. */
 export async function mcpSignInLine(
   prisma: PrismaClient,
@@ -373,14 +376,14 @@ export async function mcpSignInLine(
   const { spaceId, userId, botId } = context;
   if (!botId) return undefined;
   const servers = await prisma.mcpServer.findMany({
-    where: { spaceId, userId, enabled: true, connectionState: "needs-sign-in" },
+    where: { spaceId, userId, enabled: true, connectionState: { in: SIGN_IN_MISSING } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: { assignments: { where: { botId, spaceId, userId } } },
   });
   const waiting = servers
     .filter(
       (server) =>
-        server.connectionState === "needs-sign-in" &&
+        SIGN_IN_MISSING.includes(server.connectionState) &&
         server.transport !== "host-cli" &&
         server.assignments[0]?.access !== "none",
     )
@@ -389,6 +392,6 @@ export async function mcpSignInLine(
       page: server.catalogId ? "Settings → Integrations" : "Settings → MCP",
     }));
   return waiting.length
-    ? `Tools missing until a new sign-in: ${JSON.stringify(waiting)}. These services did not accept the saved sign-in or key. When a request needs one of them, tell the person to sign in again on the page named here.`
+    ? `Tools missing until a sign-in: ${JSON.stringify(waiting)}. These services need a sign-in, or did not accept the saved one. When a request needs one of them, tell the person to sign in on the page named here.`
     : undefined;
 }

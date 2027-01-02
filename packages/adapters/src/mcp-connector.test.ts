@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { integrationFailure } from "./integration-lifecycle.js";
 import { captureIntegrationManifest } from "./integration-manifest.js";
 import { allowlistDrift, McpConnector } from "./mcp-connector.js";
-import type { McpOAuthBroker } from "./mcp-oauth.js";
-import { StoredMcpOAuthProvider } from "./mcp-oauth.js";
+import { McpOAuthBroker, StoredMcpOAuthProvider } from "./mcp-oauth.js";
 import { serverFirstMcpFixture } from "./mcp-test-db.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
@@ -30,6 +29,8 @@ const SERVER = {
   revision: 1,
   enabled: true,
 };
+
+const LOCAL_ENDPOINT = "http://localhost:8123/api/mcp";
 
 const ASSIGNMENT = {
   botId: "bot-1",
@@ -997,6 +998,33 @@ describe("MCP connector session cache", () => {
 
     expect(state.headers[0]?.authorization).toBe("Bearer local-token");
     expect(state.headers[0]?.["x-api-key"]).toBeUndefined();
+    await connector.close();
+  });
+
+  it.each([
+    [SERVER.endpoint, "left over from a failed sign-in", { codeVerifier: "verifier" }],
+    [LOCAL_ENDPOINT, "left over from a failed sign-in", { codeVerifier: "verifier" }],
+    [SERVER.endpoint, "signed in", { tokens: { access_token: "older", token_type: "bearer" } }],
+    [LOCAL_ENDPOINT, "signed in", { tokens: { access_token: "older", token_type: "bearer" } }],
+  ])("sends the key that the person typed to %s: %s", async (endpoint, _left, oauth) => {
+    const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
+    const assignment = { ...ASSIGNMENT, server: { ...SERVER, endpoint, secretId: "secret-1" } };
+    vi.stubGlobal("fetch", mcpFetch(state, endpoint));
+    const prisma = {
+      botMcpServer: { findMany: vi.fn().mockResolvedValue([assignment]) },
+      secret: { findFirst: vi.fn().mockResolvedValue({ id: "secret-1", ciphertext: "encrypted" }) },
+    } as never;
+    const secrets = { load: () => JSON.stringify({ secret: "typed-key", oauth }) } as never;
+    const connector = fixtureConnector(prisma, secrets, {}, new McpOAuthBroker(prisma, secrets));
+
+    await connector.discoverTools({
+      spaceId: "w1",
+      userId: "u1",
+      botId: "bot-1",
+      signal: new AbortController().signal,
+    } as never);
+
+    expect(state.headers[0]?.authorization).toBe("Bearer typed-key");
     await connector.close();
   });
 

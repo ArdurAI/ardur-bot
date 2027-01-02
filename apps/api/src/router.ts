@@ -4692,6 +4692,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                   ).map((key) => [key, ""]),
                 ),
               }),
+              status.unfinishedSignIn,
             );
           });
         }),

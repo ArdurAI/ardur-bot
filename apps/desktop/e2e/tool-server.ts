@@ -84,7 +84,7 @@ export async function useToolServer(
 
   // The bot has lost the tool, and knows what would help.
   tools.signOut();
-  await composer(page).fill("repeat: Tools missing until a new sign-in");
+  await composer(page).fill("repeat: Tools missing until a sign-in");
   await composer(page).press("Enter");
   await expect(said('"name":"Tea house","page":"Settings → MCP"')).toBeVisible({ timeout: 60_000 });
   await shot("signed-out-there");

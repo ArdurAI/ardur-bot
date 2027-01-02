@@ -147,7 +147,8 @@ export function secureFetch(
         if (localCredentialHeaders.has(name.toLowerCase())) headers.delete(name);
       }
     }
-    if (!localHttp && url.origin === resourceUrl.origin) {
+    const mayCarryKeys = !localHttp || urlPolicy.allowLocalHttpCredentials === true;
+    if (mayCarryKeys && url.origin === resourceUrl.origin) {
       for (const [name, value] of configured) headers.set(name, value);
     }
     // Buffer the body: a re-wrapped Request body is a stream without a replayable

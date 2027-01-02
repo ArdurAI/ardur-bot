@@ -562,13 +562,13 @@ describe("pending integration discovery", () => {
       }),
     ).toBe(false);
   });
-  it("names the services that need a new sign-in, and where to do it", async () => {
+  it("names the services that need a sign-in, and where to do it", async () => {
     const connectionState = "needs-sign-in";
     const assignments = [{ access: "inherit" }];
     const own = { name: "Tea house", catalogId: null, connectionState, assignments };
     const findMany = vi.fn(async () => [
       own,
-      { ...own, name: "GitHub", catalogId: "github" },
+      { ...own, name: "GitHub", catalogId: "github", connectionState: "cancelled" },
       { ...own, name: "Off here", assignments: [{ access: "none" }] },
       { ...own, name: "Fine", connectionState: "connected" },
     ]);
@@ -579,7 +579,12 @@ describe("pending integration discovery", () => {
     expect(line).not.toMatch(/Off here|Fine/);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { spaceId: "space", userId: "owner", enabled: true, connectionState },
+        where: {
+          spaceId: "space",
+          userId: "owner",
+          enabled: true,
+          connectionState: { in: ["needs-sign-in", "cancelled"] },
+        },
         include: { assignments: { where: { botId: "bot", spaceId: "space", userId: "owner" } } },
       }),
     );

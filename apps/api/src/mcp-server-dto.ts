@@ -3,9 +3,6 @@ import { SpaceToolPoliciesSchema } from "@ardurbot/contracts";
 import { ImportedProvenanceSchema } from "@ardurbot/contracts/local-import";
 import { redactMcpArguments } from "@ardurbot/host-runtime/mcp-diagnostics";
 
-/** A sign-in that never worked out leaves only the registration of this app, and no access. */
-const NEVER_SIGNED_IN = ["not-connected", "cancelled", "discovery-failed"];
-
 export function mcpServerDto(
   row: {
     imported?: unknown;
@@ -39,6 +36,8 @@ export function mcpServerDto(
   oauthStatus: McpServer["oauthStatus"] = "none",
   credentialConflict = false,
   credentialFlags?: McpCredentialFlags,
+  /** All that is saved comes from a sign-in that never worked out. */
+  unfinishedSignIn = false,
 ): McpServer {
   const args = Array.isArray(row.args)
     ? row.args.filter((item): item is string => typeof item === "string")
@@ -51,9 +50,6 @@ export function mcpServerDto(
           .filter(([, value]) => !row.imported || !value || typeof value !== "object")
           .map(([key]) => key)
       : [];
-  const connectionState = row.connectionState ?? "not-connected";
-  const leftover = oauthStatus === "reconnect" && NEVER_SIGNED_IN.includes(connectionState);
-  const ownCredential = credentialConflict || envKeys.length > 0 || headerKeys.length > 0;
   return {
     needsReview: row.needsReview ?? false,
     spaceAllowedTools: Array.isArray(row.spaceAllowedTools)
@@ -73,16 +69,16 @@ export function mcpServerDto(
     managedBy: row.managedBy === "extension" || row.managedBy === "plugin" ? row.managedBy : null,
     managedId: row.managedId ?? null,
     placement: row.placement === "host" ? "host" : "worker",
-    connectionState,
+    connectionState: row.connectionState ?? "not-connected",
     pendingOauthSessionId: row.pendingOauthSessionId ?? null,
     lastError: row.lastError ?? null,
     envKeys,
     headerKeys,
     ...(credentialFlags ? { credentialFlags } : {}),
-    hasSecret: row.secretId !== null && (!leftover || ownCredential),
+    hasSecret: row.secretId !== null && !unfinishedSignIn,
     ...(credentialConflict ? { credentialConflict } : {}),
     ...(row.imported ? { imported: ImportedProvenanceSchema.parse(row.imported) } : {}),
-    oauthStatus: leftover ? "none" : oauthStatus,
+    oauthStatus,
     enabled: row.enabled,
     revision: row.revision,
     createdAt: row.createdAt.toISOString(),
