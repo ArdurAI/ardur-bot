@@ -793,6 +793,8 @@ export interface NotificationMessage {
   body: string;
   botId: string;
   threadId: string;
+  /** Set when the message is about a group chat. */
+  groupId?: string;
   board?: { spaceId: string; workspaceId: string; itemId: string };
 }
 

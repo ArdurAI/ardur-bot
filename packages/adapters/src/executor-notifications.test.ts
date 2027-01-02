@@ -93,5 +93,8 @@ it("notifies a coordinator run that only carries a goal root", async () => {
     { id: "run", spaceId: "space", userId: "user", botId: "bot", threadId: "thread" },
     { kind: "completion", title: "Finished", body: "", botId: "bot", threadId: "thread" },
   );
-  expect(send).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ title: "Finished", groupId: "group" }),
+    expect.objectContaining({ spaceId: "space" }),
+  );
 });

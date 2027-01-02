@@ -118,6 +118,8 @@ export class ExpoPushProvider implements NotificationProvider {
             kind: message.kind,
             botId: message.botId,
             threadId: message.threadId,
+            spaceId: context.spaceId,
+            ...(message.groupId ? { groupId: message.groupId } : {}),
             ...(message.board ? { board: message.board } : {}),
           },
         }),
