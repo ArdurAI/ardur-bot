@@ -1,12 +1,12 @@
 {
-  "note": "Libraries in the packages of embedded-postgres, for Mac and Linux. Each text is a copy from the named source: its licence file, or for Ubuntu the package's copyright file. A file with parts in its name holds notices that stand only in source files. postgresql-parts.txt is the copyright file of Debian's package postgresql-16. After a new embedded-postgres check versions, files and texts, then change package.",
+  "note": "Libraries in the packages of embedded-postgres, for Mac and Linux. Each text is a copy from the named source: its licence file, or for Ubuntu the package's copyright file. A file with parts in its name holds notices from the source that the first text leaves out. artistic-perl.txt is from the SPDX list. postgresql-parts.txt is the copyright file of Debian's package postgresql-16. After a new embedded-postgres check versions, files and texts, then change package.",
   "package": "16.16.0-beta.19",
   "postgres": {
     "name": "PostgreSQL",
     "version": "16.16",
     "licence": "PostgreSQL",
     "source": "https://github.com/postgres/postgres/tree/REL_16_16",
-    "texts": ["postgresql.txt", "postgresql-parts.txt"]
+    "texts": ["postgresql.txt", "postgresql-parts.txt", "artistic-perl.txt"]
   },
   "own": {
     "darwin": ["libpq.5.dylib"],
@@ -49,7 +49,7 @@
       "licence": "LGPL-2.1-or-later",
       "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
       "files": ["libiconv.2.dylib"],
-      "texts": ["libiconv-mac.txt"]
+      "texts": ["libiconv-parts-mac.txt", "libiconv-mac.txt"]
     },
     {
       "name": "libedit",
@@ -115,7 +115,7 @@
       "licence": "Unicode and others",
       "source": "https://launchpad.net/ubuntu/+source/icu/60.2-3ubuntu3.2",
       "files": ["libicudata.so.60.2", "libicui18n.so.60.2", "libicuuc.so.60.2"],
-      "texts": ["icu-linux.txt"]
+      "texts": ["icu-linux.txt", "icu-parts-linux.txt"]
     },
     {
       "name": "libxml2",
@@ -123,7 +123,7 @@
       "licence": "MIT and others",
       "source": "https://launchpad.net/ubuntu/+source/libxml2/2.9.4+dfsg1-6.1ubuntu1.9",
       "files": ["libxml2.so.2"],
-      "texts": ["libxml2-linux.txt"]
+      "texts": ["libxml2-linux.txt", "libxml2-parts-linux.txt"]
     },
     {
       "name": "libxslt",
