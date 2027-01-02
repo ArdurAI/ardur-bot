@@ -95,7 +95,7 @@ export async function useToolServer(
   await inBrowser(running, "allow");
   await expect(settings.getByText("signed in", { exact: true })).toBeVisible();
   await closeSettings(page, settings);
-  await ask(page, await findTool(page), "Rooibos");
+  await ask(page, id, "Rooibos");
   await expect(said("Rooibos needs 5 minutes")).toBeVisible({ timeout: 60_000 });
 
   settings = await openSection(page, "mcp");
