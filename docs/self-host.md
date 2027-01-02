@@ -56,7 +56,8 @@ The data folder with everything above is here:
 | Windows | `%APPDATA%\Ardur Bot` |
 
 **Back up.** Quit the app from its menu or its tray icon; closing the window can leave it running. Wait
-until its icon is gone, because the database stops last. Then pack the whole folder into one archive: **Compress** in the Finder, or on Linux
+until its icon is gone, because the database stops last. Then pack the whole folder into one archive:
+**Compress** in the Finder, or on Linux
 `(umask 077; tar -czf ardur-backup.tgz -C ~/.config "Ardur Bot")`. Do not copy the loose files to a USB stick: many
 sticks lose the file permissions, and the database then refuses to start. The archive contains your keys
 (`secrets.env`), so keep it as safe as a password. Folders of your own that a bot works in are elsewhere
