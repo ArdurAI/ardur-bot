@@ -1705,6 +1705,7 @@
         ],
         "boundaries": [
           "A test run starts work; scheduled runs depend on the saved trigger and active state.",
+          "Routines run while the app or the server is running. If a scheduled time passes while it is stopped, the routine runs once at the next start.",
           "The mobile routine screen can read and test routines, but the editor is on web and desktop."
         ],
         "troubleshooting": [

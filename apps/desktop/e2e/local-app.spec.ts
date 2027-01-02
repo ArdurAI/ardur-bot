@@ -11,8 +11,9 @@ import { openUserSettings } from "../../web/e2e/helpers";
 import { settingsSections, watch } from "../../web/e2e/page-watch";
 import { startStandInModel } from "../../web/e2e/stand-in-model";
 import { startStandInTools } from "../../web/e2e/stand-in-tools";
+import { openWorkspaceView } from "../../web/e2e/workspace-view";
 import { useBoard } from "./board";
-import { useFirstDays } from "./first-days";
+import { saveRoutine, useFirstDays } from "./first-days";
 import { useGroup } from "./group-chat";
 import { useLearning } from "./learning";
 import { chatWithOllama } from "./ollama";
@@ -323,6 +324,32 @@ test("the backup of the guide brings everything to another data folder", async (
   await moved.screenshot({ path: path.join(SCREENS, "33-local-app-moved.png") });
   // Nothing went back to the place of the old folder.
   expect(existsSync(old)).toBe(false);
+});
+
+test("a routine whose time passes while the app is closed runs once at the next start", async () => {
+  test.setTimeout(480_000);
+  const first = await launch();
+  const page = await setUp(first);
+  const chat = new URL(page.url()).pathname;
+  // The next full minute that leaves enough time to save and to close the app.
+  const due = new Date(Date.now() + 90_000);
+  due.setSeconds(0, 0);
+  await saveRoutine(page, `${due.getMinutes()} ${due.getHours()} * * *`);
+  await expect(page.getByRole("button", { name: "Test run", exact: true })).toBeVisible();
+  await first.close();
+  expect(Date.now()).toBeLessThan(due.getTime());
+  await new Promise((done) => setTimeout(done, due.getTime() + 5_000 - Date.now()));
+
+  const again = await readyWindow(await launch());
+  await again.goto(new URL(chat, again.url()).href);
+  const answers = again.getByRole("main").getByText("steeped-8");
+  await expect(answers.first()).toBeVisible({ timeout: 120_000 });
+  await again.screenshot({ path: path.join(SCREENS, "34-local-app-routine-late.png") });
+  // It is late once, not again: the next time is tomorrow.
+  await openWorkspaceView(again, "Routines");
+  await again.getByText("Tea time").first().click();
+  await expect(again.getByTestId("side-panel").getByText("Done", { exact: true })).toHaveCount(1);
+  await expect(answers).toHaveCount(1);
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
