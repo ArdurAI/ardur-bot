@@ -3,7 +3,8 @@ ARG DOCKERHUB_LIBRARY_PREFIX=
 FROM ${DOCKERHUB_LIBRARY_PREFIX}node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
 RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates && rm -rf /var/lib/apt/lists/*
 # The Board of a server runs this program. It belongs to root, so nothing in the running container
-# can replace it. Its license is next to it.
+# can replace it. Its license is next to it, and so are those of the libraries inside it: after a
+# new version run "node scripts/beads-notices.mjs".
 ARG BEADS_VERSION=1.2.2
 RUN set -eu; \
   arch=$(dpkg --print-architecture); \
@@ -19,6 +20,7 @@ RUN set -eu; \
   tar -xzf /tmp/beads.tar.gz -C /usr/local/share/beads --no-same-owner bd LICENSE; \
   rm /tmp/beads.tar.gz; \
   ln -s /usr/local/share/beads/bd /usr/local/bin/bd; \
+  ln -s /app/infra/compose/beads-notices.txt /usr/local/share/beads/NOTICES.txt; \
   HOME=$(mktemp -d) bd version
 # One place for the pnpm that the build downloads. In the default place only root finds it, and
 # USER node would download it again at every new start: without internet the app would not start.
