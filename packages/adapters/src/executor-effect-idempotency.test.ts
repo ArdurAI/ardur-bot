@@ -2093,6 +2093,10 @@ describe("a command in a task from a paired device", () => {
   });
   it.each(["list_bots", "search_connectors"])("gets no answer from %s either", async (name) => {
     const { f, refused } = fromDevice("device-early");
+    // Searching for connectors is off in a new space.
+    Object.assign(f.prisma.space, {
+      findUnique: vi.fn(async () => ({ allowedModelDestinations: null, connectorSearch: true })),
+    });
     f.runtimeRun.mockImplementation(async function* (request) {
       await request.executeTool!(name, { query: "mail" }, "early").catch((error: Error) => {
         refused.push(error.message);
