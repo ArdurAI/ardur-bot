@@ -9771,6 +9771,10 @@ msgstr "The connection was cancelled."
 msgid "The current password is wrong."
 msgstr "The current password is wrong."
 
+#: src/lib/computer-failure.ts
+msgid "The disk of the computer that runs Ardur is full. Free some space there, then try again."
+msgstr "The disk of the computer that runs Ardur is full. Free some space there, then try again."
+
 #: src/pages/fleet/FleetSettings.tsx
 msgid "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."
 msgstr "The Docker or Podman program is missing on the computer that runs Ardur. Use an ssh:// address for this engine, or connect the desktop app."

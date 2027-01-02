@@ -50,6 +50,7 @@ import {
   DEFAULT_MODEL_MAX_TOKENS,
   DELEGATION_LIMITS,
   DelegationSnapshotSchema,
+  DISK_FULL_MESSAGE,
   isAttachmentImageMimeType,
   ListBotsInputSchema,
   mcpCredentialConflict,
@@ -98,6 +99,7 @@ import {
   humanizeToolName,
   inferAttachmentMimeType,
   isApprovalAskBlock,
+  isDiskFull,
   isMessagingChannelRun,
   isOneShotRoutineCrons,
   isReasoningSummaryBlock,
@@ -8425,8 +8427,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           await flushProgressSaves();
           const message = lostTooOften
             ? RUN_STALLED_MESSAGE
-            : (computerElsewhere && lostComputerMessage(error)) ||
-              redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
+            : isDiskFull(error)
+              ? DISK_FULL_MESSAGE
+              : (computerElsewhere && lostComputerMessage(error)) ||
+                redactSecrets(error instanceof Error ? error.message : String(error), runSecrets);
           const providerErrorKind = classifyProviderError(error);
           if (error instanceof ProviderError) {
             // A rate limit is the provider saying "not now": a run it refused before it
@@ -8690,9 +8694,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             const message = parseAskWakeNonce(run.clientNonce)
               ? "Could not sum up the answers. Ask again."
-              : provisioningComputer
-                ? computerFailureMessage(computerElsewhere ? setupError : null)
-                : COMPUTER_STATES.error;
+              : isDiskFull(setupError)
+                ? DISK_FULL_MESSAGE
+                : provisioningComputer
+                  ? computerFailureMessage(computerElsewhere ? setupError : null)
+                  : COMPUTER_STATES.error;
             const finalized = await finalizeTurn({
               onCommitted: () =>
                 tracePoint(runId, "terminal.committed", { attempt: fence, outcome: "failed" }),

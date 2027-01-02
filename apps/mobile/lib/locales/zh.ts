@@ -488,6 +488,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not complete action": "无法完成操作",
   Dismiss: "关闭",
   "Getting ready": "正在准备",
+  "The disk of the computer that runs Ardur is full. Free some space there, then try again.":
+    "运行 Ardur 的电脑磁盘已满。请在该电脑上释放一些空间，然后重试。",
   "The computer stopped before its workspace could be saved.": "电脑在工作区保存完成之前停止了。",
   "The computer or its workspace could not be found.": "找不到电脑或其工作区。",
   "The computer's engine could not be reached to save its workspace.":

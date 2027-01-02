@@ -9,6 +9,7 @@ import {
   COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_STATES,
   COMPUTER_UNREACHABLE_MESSAGE,
+  DISK_FULL_MESSAGE,
   FailureCategoryIdSchema,
   failureCategory,
   failureCategoryFromText,
@@ -78,6 +79,18 @@ export function ProviderErrorMessage({
             <Trans>Open bot settings</Trans>
           </Button>
         ) : null}
+        {onRetry ? (
+          <Button variant="link" size="xs" onClick={onRetry}>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+  if (text === DISK_FULL_MESSAGE) {
+    return (
+      <>
+        <span className="min-w-0 flex-1">{computerFailureText(text)}</span>
         {onRetry ? (
           <Button variant="link" size="xs" onClick={onRetry}>
             <Trans>Retry</Trans>

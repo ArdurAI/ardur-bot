@@ -49,6 +49,9 @@ request numbers are in brackets.
   of after up to five minutes. A command that still runs then keeps running (#780).
 - After a server restart, a bot that was busy with something long continues at the next check
   instead of about five minutes later (#418).
+- When the disk of the computer that runs Ardur is full, the chat and the start window say so.
+  Before, they said to try again or to restart the computer, and a bot's failed task showed the
+  database's own text (#825).
 - After a restart with several bots on one computer, a bot continues its saved task. Before, it
   could start over and run a finished command again (#422).
 - A bot that worked with pictures, documents or sound continues after a restart without that data

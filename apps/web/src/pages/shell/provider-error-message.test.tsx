@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   COMPUTER_NOT_CONNECTED_MESSAGE,
   COMPUTER_UNREACHABLE_MESSAGE,
+  DISK_FULL_MESSAGE,
   MODEL_CONNECTION_LOST_MESSAGE,
   MODEL_UNREACHABLE_MESSAGE,
   runtimePinProblem,
@@ -536,6 +537,28 @@ it.each([true, false])(
     }
   },
 );
+
+it("says that the disk is full and offers only Retry", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const other = vi.fn();
+  await act(async () =>
+    root.render(
+      <ProviderErrorMessage
+        text={DISK_FULL_MESSAGE}
+        providerErrorKind="other"
+        onRetry={vi.fn()}
+        onChangeModel={other}
+        onOpenBotComputer={other}
+      />,
+    ),
+  );
+  expect(container.querySelector("span")?.textContent).toBe(DISK_FULL_MESSAGE);
+  const buttons = Array.from(container.querySelectorAll("button"));
+  expect(buttons.map((button) => button.textContent)).toEqual(["Retry"]);
+  await act(async () => root.unmount());
+});
 
 it.each([MODEL_UNREACHABLE_MESSAGE, MODEL_CONNECTION_LOST_MESSAGE])(
   "shows %s and offers the ways on",

@@ -23,7 +23,7 @@ export function actionMessage(error: unknown, fallback: string): string {
   const limit = refusedInput(error)?.textLimit;
   if (limit !== undefined)
     return t("A text is too long. The limit is {limit} characters.", { limit });
-  return error instanceof RpcServerError ? rpcErrorMessage(error, fallback) : fallback;
+  return error instanceof RpcServerError ? t(rpcErrorMessage(error, fallback)) : fallback;
 }
 
 /**

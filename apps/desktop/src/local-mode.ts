@@ -1,7 +1,7 @@
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, chmod, lstat, mkdir, rename, rmdir, stat } from "node:fs/promises";
+import { access, chmod, lstat, mkdir, rename, rmdir, stat, statfs } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
@@ -55,6 +55,9 @@ const CLUSTER_SECRETS = ["POSTGRES_PASSWORD", "ENCRYPTION_KEY"] as const;
 const DATABASE_STOPPED = "The database stopped.";
 const DATABASE_NOT_STARTED =
   "The database could not start. Retry, or restart the computer if it happens again.";
+const DISK_FULL = "The disk is full. Free some space, then Retry.";
+/** Postgres writes its log in files of 16 MB, and needs a new one to start after a full disk. */
+const DATABASE_START_BYTES = 32 * 1024 * 1024;
 const NO_FREE_PORT = "No free local port was found. Close other apps, then Retry.";
 const DATA_FOLDER_UNWRITABLE =
   "The app data folder could not be written. Check its permissions and free disk space, then Retry.";
@@ -126,6 +129,8 @@ export interface LocalModeDependencies {
     databaseDir: string;
     timeoutMs?: number;
   }) => Promise<boolean>;
+  /** Free space on the disk of a folder, for this person. */
+  freeBytes?: (folder: string) => Promise<number>;
   allocatePort: () => Promise<number>;
   portAvailable: (port: number) => Promise<boolean>;
   randomHex: (bytes: number) => string;
@@ -197,6 +202,11 @@ export function localServiceLaunch(input: {
     ],
     nodePath: path.join(services, "modules"),
   };
+}
+
+async function freeBytes(folder: string): Promise<number> {
+  const disk = await statfs(folder);
+  return disk.bavail * disk.bsize;
 }
 
 export class LocalModeController {
@@ -630,11 +640,19 @@ export class LocalModeController {
     } catch {
       if (this.stopped) return;
       await this.releaseDatabase();
-      throw new LocalModeFailure(DATABASE_NOT_STARTED);
+      throw new LocalModeFailure((await this.diskFull()) ? DISK_FULL : DATABASE_NOT_STARTED);
     } finally {
       signal.removeEventListener("abort", onAbort);
     }
     this.watchDatabase(postgres);
+  }
+
+  private async diskFull(): Promise<boolean> {
+    const free = this.deps.freeBytes ?? freeBytes;
+    return free(this.deps.userDataDir).then(
+      (bytes) => bytes < DATABASE_START_BYTES,
+      () => false,
+    );
   }
 
   private useDatabasePort(port: number): void {

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AgentRunRequest } from "@ardurbot/adapter-kit";
 import { MissingComputerProviderError, ScriptedAgentRuntime } from "@ardurbot/adapters";
 import type { MessageBlock } from "@ardurbot/contracts";
+import { DISK_FULL_MESSAGE } from "@ardurbot/contracts";
 import { approvalEffectKey } from "@ardurbot/core/node/approval-effect-key";
 import {
   answerForOthers,
@@ -1129,7 +1130,7 @@ describeIntegration("run executor lifecycle", () => {
   /** Runs a turn whose files cannot be saved after the answer; gives what stays in the chat. */
   async function turnWithFailedSave(runId: string, run: () => Promise<unknown>) {
     const save = vi.spyOn(handles.sandbox, "exportWorkspace").mockImplementation(() => {
-      throw new Error("The disk is full.");
+      throw Object.assign(new Error("write /data/home"), { code: "ENOSPC" });
     });
     try {
       await run();
@@ -1138,7 +1139,7 @@ describeIntegration("run executor lifecycle", () => {
     }
     await expect(
       handles.prisma.run.findUniqueOrThrow({ where: { id: runId } }),
-    ).resolves.toMatchObject({ status: "failed", error: "The disk is full." });
+    ).resolves.toMatchObject({ status: "failed", error: DISK_FULL_MESSAGE });
     return handles.prisma.message.findMany({ where: { runId, role: "bot" } });
   }
 
