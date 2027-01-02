@@ -20,7 +20,7 @@ describe("release metadata", () => {
     );
     expect(notes).not.toContain("Signed builds come later.");
     expect(notes.split("\n")).toContain(
-      "Windows installer checked for silent install and uninstall; first-launch check pending.",
+      "Windows installer checked for silent install, first launch and uninstall.",
     );
   });
 
