@@ -2,7 +2,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { ORPCError } from "@orpc/server";
 
 const LOOK_AGAIN_MS = 250;
-const LOOKS = 20;
+const SHORT_MS = 5_000;
 
 type Target = { computer: { kind: string; state: string; providerRef: string | null } | null };
 
@@ -11,15 +11,16 @@ export function isChanging(computer: Target["computer"]): boolean {
   return computer?.state === "booting" || computer?.state === "suspending";
 }
 
-/** Looks again for a few seconds, and gives what the last look found. */
+/** Looks again until the time is over, and gives what the last look found. */
 async function lookUntil<T>(
   resolve: () => Promise<T>,
   done: (target: T) => boolean,
   signal?: AbortSignal,
+  forMs = SHORT_MS,
 ): Promise<T> {
-  for (let look = 1; ; look++) {
+  for (let waited = 0; ; waited += LOOK_AGAIN_MS) {
     const target = await resolve();
-    if (look === LOOKS || done(target)) return target;
+    if (waited >= forMs || done(target)) return target;
     await wait(LOOK_AGAIN_MS, undefined, { signal });
   }
 }
@@ -28,11 +29,13 @@ async function lookUntil<T>(
 export function afterMoment<T extends Target>(
   resolve: () => Promise<T>,
   signal?: AbortSignal,
+  forMs?: number,
 ): Promise<T> {
   return lookUntil(
     resolve,
     ({ computer }) => !computer?.providerRef || !isChanging(computer),
     signal,
+    forMs,
   );
 }
 

@@ -153,11 +153,15 @@ it("returns the paired desktop's host label with the computer list", async () =>
   expect(body.json?.map((entry) => entry.status.hostLabel)).toEqual(["This Mac"]);
 });
 
-it("returns the paired desktop's host label from computer.boot", async () => {
+it.each([
+  "running",
+  // A turn of a bot is starting it, or has marked the running computer for a moment.
+  "booting",
+])("returns the paired desktop's host label from computer.boot while %s", async (state) => {
   const computer = {
     id: "computer",
     kind: "desktop",
-    state: "running",
+    state,
     scope: "dedicated",
     controlHolder: "none",
     homeRevision: "saved",
@@ -177,6 +181,7 @@ it("returns the paired desktop's host label from computer.boot", async () => {
     hostRegistration: { findUnique: async () => ({ platform: "darwin" }) },
     computerExecutionLease: { findUnique: async () => null },
   } as unknown as PrismaClient;
+  setTimeout(() => Object.assign(computer, { state: "running" }), 50);
   const handler = new RPCHandler(
     createRouter({
       prisma,

@@ -50,6 +50,7 @@ import {
 } from "@ardurbot/db";
 import type { MemoryService } from "@ardurbot/memory";
 import { ORPCError } from "@orpc/server";
+import { afterMoment } from "./settled-computer.js";
 
 type TaughtSkillRow = {
   enabled: boolean;
@@ -380,7 +381,11 @@ export function createTaughtSkillsService(deps: TaughtSkillsDeps) {
         throw alreadyTeaching();
       }
       await cancelActiveRuns(deps, actor, botId);
-      bot = await ensureGraphicalComputer(deps, actor, bot);
+      bot = await ensureGraphicalComputer(
+        deps,
+        actor,
+        await afterMoment(() => createRepos(deps.prisma).getBot(actor, botId)),
+      );
       const startedAt = new Date();
       const expiresAt = new Date(startedAt.getTime() + teachRecordingTtlMs());
       const { leaseId } = await grantTakeover(deps, actor, bot, expiresAt);

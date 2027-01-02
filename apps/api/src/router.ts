@@ -398,7 +398,7 @@ import {
   readServerUpdateStatus,
   UpdaterProxyError,
 } from "./server-update.js";
-import { isChanging } from "./settled-computer.js";
+import { afterMoment, isChanging } from "./settled-computer.js";
 import { createSystemSettings } from "./system/settings.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
 import { acceptTeamTask, teamBoard } from "./team.js";
@@ -2936,7 +2936,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         computerStatus(deps, context.actor, input.botId, input.includeLimits),
       ),
       boot: authed.computer.boot.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId);
+        // A turn may be starting it right now. Starting takes this long here too.
+        const bot = await afterMoment(
+          () => repos.getBot(context.actor, input.botId),
+          context.signal,
+          30_000,
+        );
         if (!bot.computer) throw new IsolationError();
         if (bot.computer.state === "running" && bot.computer.providerRef) {
           await scheduleComputerSleep(deps, bot.computer.id);

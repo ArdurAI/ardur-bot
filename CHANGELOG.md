@@ -235,8 +235,8 @@ request numbers are in brackets.
   keychain is locked. The list of plugins stays there (#543).
 - "Open screen" says why a bot that works directly on your computer has no screen of its own, and
   "Take control" is offered only when there is something to control (#550).
-- "Take control" works while another bot starts to work on the same computer. Before, it could say
-  "Start the computer first." although the computer was running (#808).
+- "Open screen", "Take control" and teaching a skill work while a bot starts to work on the same
+  computer. Before, they could say "Computer is busy" or "Start the computer first." (#808).
 - A file you save in the IDE stays saved on a hosted, Kubernetes or remote computer, also while the
   computer sleeps or a turn starts. Before, the older file could come back (#790).
 - The IDE's "Changes" tab says when there is nothing to show, instead of staying blank (#552).
