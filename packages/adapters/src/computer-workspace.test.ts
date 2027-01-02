@@ -1,12 +1,15 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { PrismaClient } from "@ardurbot/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  checkpointAndRecordComputerWorkspace,
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   isHostAbsolutePath,
   restoreComputerWorkspace,
+  savedHomeIsNewer,
 } from "./computer-workspace.js";
 import { FakeSandboxProvider } from "./fake-sandbox.js";
 import { LocalAgentHomeStore } from "./home.js";
@@ -58,6 +61,36 @@ describe("provider-neutral computer workspace", () => {
       isHostAbsolutePath({ ...computer, providerRef: "/fixture/home" }, "/fixture/project"),
     ).toBe(true);
   });
+  it("saves what the bot made of a file that a person edited before the turn", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "ardurbot-edited-"));
+    roots.push(root);
+    const home = new LocalAgentHomeStore(root);
+    await home.writeFile("home", "plan.md", "by the person", context);
+    const sandbox = new FakeSandboxProvider();
+    const computer = await sandbox.provision({ botId: "bot", homePath: "/ignored" }, context);
+    const content = new TextEncoder().encode("by the bot");
+    await sandbox.writeFile(computer, { path: "plan.md", content }, context);
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const prisma = { computer: { updateMany } } as unknown as PrismaClient;
+    // The turn read this row before the computer woke and took the file over.
+    const row = { id: "computer", homeKey: "home", homeEditedPaths: ["plan.md"] };
+    await checkpointAndRecordComputerWorkspace({ home, sandbox, prisma }, row, computer, context);
+    await expect(home.readFile("home", "plan.md", context)).resolves.toBe("by the bot");
+  });
+  it.each([
+    ["docker", "stopped", [], true],
+    ["docker", "suspended", [], true],
+    ["docker", "running", [], false],
+    ["docker", "error", [], false],
+    ["docker", "error", ["notes/tea.txt"], true],
+    ["desktop", "suspended", [], false],
+    ["desktop", "stopped", [], false],
+  ])(
+    "knows whether the saved files are newer: %s, %s, %j",
+    (kind, state, homeEditedPaths, newer) => {
+      expect(savedHomeIsNewer({ kind, connectionId: null, state, homeEditedPaths })).toBe(newer);
+    },
+  );
   it("prepares shared and bot folders for a Team Computer", async () => {
     const provider = new FakeSandboxProvider();
     const computer = await provider.provision(

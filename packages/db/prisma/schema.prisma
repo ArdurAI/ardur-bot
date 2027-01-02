@@ -1189,6 +1189,7 @@ model Computer {
   scopeKey                String                   @unique
   homeKey                 String                   @unique
   homeRevision            String                   @default("empty")
+  homeEditedPaths         String[]                 @default([])
   kind                    String
   providerRef             String?
   state                   String                   @default("stopped")

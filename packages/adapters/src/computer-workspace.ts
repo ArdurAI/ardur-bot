@@ -8,12 +8,16 @@ import type {
   PortableFile,
   SandboxProvider,
 } from "@ardurbot/adapter-kit";
-import type { ComputerMode } from "@ardurbot/contracts";
+import type { ComputerMode, RuntimeComputerLocation } from "@ardurbot/contracts";
 import { ComputerWorkspaceSaveError, computerRunsOnHost } from "@ardurbot/contracts";
 import { parseScreenLeaseId } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { shouldSkipPortableWorkspaceFile } from "@ardurbot/host-runtime/fleet/portable-files";
-import { normalizeWorkspacePath, teamBotWorkspaceDirectory } from "./computer-support.js";
+import {
+  normalizeWorkspacePath,
+  teamBotWorkspaceDirectory,
+  toComputerRef,
+} from "./computer-support.js";
 import { LocalAgentHomeStore } from "./home.js";
 import { HUMAN_TERMINAL_CONTROL } from "./terminal-ownership.js";
 
@@ -37,8 +41,13 @@ export async function restoreComputerWorkspace(
 }
 
 /** An older saved copy can still hold browser files that are no longer saved. */
-async function* portableHome(home: AgentHomeStore, homeKey: string, context: AdapterContext) {
-  for await (const file of home.exportHome(homeKey, context))
+async function* portableHome(
+  home: AgentHomeStore,
+  homeKey: string,
+  context: AdapterContext,
+  only?: ReadonlySet<string>,
+) {
+  for await (const file of home.exportHome(homeKey, context, only))
     if (!shouldSkipPortableWorkspaceFile(file.path)) yield file;
 }
 
@@ -101,6 +110,49 @@ export function worksInSavedHome(
     (computer.kind === "docker" ||
       (computerRunsOnHost(computer) && computer.providerRef.startsWith("host:")))
   );
+}
+
+/**
+ * Notes a saved file that a person changed while the computer slept. A computer that keeps its own
+ * disk takes the file over when it wakes; without the note its older file would win at the next
+ * save. False when the computer started to wake in the meantime.
+ */
+export async function noteSavedHomeEdit(
+  deps: { home: AgentHomeStore; prisma: PrismaClient },
+  computer: Parameters<typeof toComputerRef>[0] & { id: string; state: string },
+  filePath: string,
+): Promise<boolean> {
+  if (computer.providerRef && worksInSavedHome(deps.home, toComputerRef(computer))) return true;
+  const noted = await deps.prisma.computer.updateMany({
+    where: { id: computer.id, state: computer.state, providerRef: computer.providerRef },
+    data: { homeEditedPaths: { push: normalizeWorkspacePath(filePath) } },
+  });
+  return noted.count === 1;
+}
+
+/** Copies only the noted files. The others can be newer on the computer's own disk. */
+export async function restoreEditedFiles(
+  home: AgentHomeStore,
+  sandbox: SandboxProvider,
+  computerRecord: { homeKey: string; homeEditedPaths?: string[] },
+  computer: ComputerRef,
+  context: AdapterContext,
+): Promise<void> {
+  if (!computerRecord.homeEditedPaths?.length) return;
+  const edited = new Set(computerRecord.homeEditedPaths);
+  const files = portableHome(home, computerRecord.homeKey, context, edited);
+  await sandbox.importWorkspace(computer, files, context);
+}
+
+/**
+ * The files of a sleeping computer are saved, and a person can have changed them since. A
+ * computer that is the person's own machine keeps its files there and stays readable.
+ */
+export function savedHomeIsNewer(
+  computer: RuntimeComputerLocation & { state: string; homeEditedPaths: string[] },
+): boolean {
+  if (computer.homeEditedPaths.length > 0) return true;
+  return !computerRunsOnHost(computer) && ["stopped", "suspended"].includes(computer.state);
 }
 
 export async function checkpointComputerWorkspace(

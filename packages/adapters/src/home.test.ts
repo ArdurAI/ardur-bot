@@ -181,6 +181,20 @@ describe("LocalAgentHomeStore path containment", () => {
     expect(streamed).toEqual([{ path: "safe.txt", content: "safe" }]);
   });
 
+  it("reads no other file when only some are wanted", async () => {
+    const { store, home } = await fixture();
+    await mkdir(path.join(home, "notes"));
+    await writeFile(path.join(home, "notes/tea.txt"), "five minutes");
+    await writeFile(path.join(home, "large.bin"), "large");
+    // Reading this one would fail the export.
+    await chmod(path.join(home, "large.bin"), 0o000);
+
+    const files = [];
+    for await (const file of store.exportHome("bot-1", context, new Set(["notes/tea.txt"])))
+      files.push({ path: file.path, content: Buffer.from(file.content).toString() });
+    expect(files).toEqual([{ path: "notes/tea.txt", content: "five minutes" }]);
+  });
+
   it("does not export excluded cache contents through an in-home symlink", async () => {
     const { store, home } = await fixture();
     await mkdir(path.join(home, ".cache"));

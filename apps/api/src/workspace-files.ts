@@ -5,6 +5,7 @@ import type { AdapterContext } from "@ardurbot/adapter-kit";
 import {
   HomeContainmentError,
   LocalAgentHomeStore,
+  noteSavedHomeEdit,
   teamBotWorkspaceDirectory,
   toComputerRef,
   workspacePath,
@@ -21,6 +22,7 @@ import { IsolationError, parseComputerMode } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
 import { onRunningComputer, rereadWhenGone } from "./gone-computer.js";
 import type { RouterDeps } from "./router.js";
+import { whenSettled } from "./settled-computer.js";
 
 type Deps = Pick<RouterDeps, "prisma" | "sandbox" | "home">;
 type Request = {
@@ -236,7 +238,7 @@ export function createWorkspaceFiles(deps: Deps) {
         approvalRequired: false,
         reason: fileTooLargeReason,
       };
-    const target = await resolve(actor, input, signal);
+    const target = await whenSettled(() => resolve(actor, input, signal), signal);
     if (target.computer.maintenanceId)
       throw new ORPCError("CONFLICT", { message: computerBusyMessage });
     const rules = await deps.prisma.actionApprovalRule.findMany({
@@ -294,7 +296,7 @@ export function createWorkspaceFiles(deps: Deps) {
         ),
       );
       await deps.prisma.computer.updateMany({
-        where: { id: target.computer.id },
+        where: { id: target.computer.id, state: "running" },
         data: { updatedAt: new Date() },
       });
     } else if (deps.home instanceof LocalAgentHomeStore) {
@@ -321,6 +323,11 @@ export function createWorkspaceFiles(deps: Deps) {
         target.adapterContext,
       );
     }
+    if (
+      target.state.files !== "live" &&
+      !(await noteSavedHomeEdit(deps, target.computer, target.filePath))
+    )
+      throw new ORPCError("CONFLICT", { message: computerBusyMessage });
     return { saved: true, approvalRequired: false, version: digest(bytes) };
   }
   return {

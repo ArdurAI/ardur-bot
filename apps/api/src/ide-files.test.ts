@@ -60,7 +60,10 @@ async function fixture() {
             : null,
       ),
     },
-    computer: { findFirst: vi.fn(async () => computer), updateMany: vi.fn(async () => ({})) },
+    computer: {
+      findFirst: vi.fn(async () => computer),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+    },
     actionApprovalRule: { findMany: vi.fn(async () => []) },
   };
   const home = { list: vi.fn(async () => []), readFile: vi.fn(), writeFile: vi.fn() };
@@ -370,6 +373,40 @@ describe("IDE file operations", () => {
     ).toMatchObject({ saved: true });
     expect((await f.files.read(actor, f.input)).content).toBe("after\n");
   });
+  it("waits with a save while a turn starts on the computer", async () => {
+    const f = await fixture();
+    const { version } = await f.files.read(actor, f.input);
+    f.computer.state = "booting";
+    setTimeout(() => Object.assign(f.computer, { state: "running" }), 50);
+    const change = { ...f.input, version, content: "after\n", approved: false };
+    expect(await f.files.save(actor, change)).toMatchObject({ saved: true });
+    expect(f.home.writeFile).not.toHaveBeenCalled();
+    expect((await f.files.read(actor, f.input)).content).toBe("after\n");
+  });
+  it("does not save over a computer that failed", async () => {
+    const f = await fixture();
+    f.computer.state = "error";
+    const change = { ...f.input, version: "a".repeat(64), content: "new\n", approved: false };
+    await expect(f.files.save(actor, change)).rejects.toThrow("Start the computer first.");
+    expect(f.home.writeFile).not.toHaveBeenCalled();
+  });
+  it("notes a change that was saved while the computer slept", async () => {
+    const f = await fixture();
+    f.computer.state = "suspended";
+    f.home.list.mockResolvedValue([{ path: "src/main.ts", kind: "file", size: 6 }] as never);
+    f.home.readFile.mockResolvedValue("saved\n");
+    const { version } = await f.files.read(actor, f.input);
+    const change = { ...f.input, version, content: "new\n", approved: false };
+    f.db.computer.updateMany.mockResolvedValueOnce({ count: 1 });
+    expect(await f.files.save(actor, change)).toMatchObject({ saved: true });
+    expect(f.db.computer.updateMany).toHaveBeenCalledWith({
+      where: { id: "computer", state: "suspended", providerRef: f.ref.providerRef },
+      data: { homeEditedPaths: { push: "src/main.ts" } },
+    });
+    // The computer started to wake before the note was there.
+    f.db.computer.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(f.files.save(actor, change)).rejects.toThrow("Computer is busy");
+  });
   it("reads and saves the saved files when the computer was stopped from outside", async () => {
     const f = await fixture();
     const gone = Object.assign(new Error("sandbox x is not running"), {
@@ -379,7 +416,7 @@ describe("IDE file operations", () => {
       vi.spyOn(f.sandbox, call).mockRejectedValue(gone);
     f.db.computer.updateMany.mockImplementation(async () => {
       Object.assign(f.computer, { state: "stopped", providerRef: null });
-      return {};
+      return { count: 1 };
     });
     f.home.list.mockResolvedValue([{ path: "src/main.ts", kind: "file", size: 6 }] as never);
     f.home.readFile.mockResolvedValue("saved\n");

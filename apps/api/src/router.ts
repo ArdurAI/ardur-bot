@@ -109,6 +109,7 @@ import {
   runsForPersonInControl,
   runtimeComputerLocation,
   sanitizeComposioError,
+  savedHomeIsNewer,
   savePushToken,
   scheduleComputerControlExpiry,
   scheduleComputerSleep,
@@ -2213,7 +2214,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             await deps.prisma.computer.update({
               where: { id: bot.computer.id },
               data: {
-                state: "stopped",
+                // After a failure its own files can be newer than the saved ones.
+                state: bot.computer.state === "error" ? "error" : "stopped",
                 controlHolder: "none",
                 controlLeaseId: null,
                 controlLeaseExpiresAt: null,
@@ -3015,7 +3017,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (bot.computer.providerRef) {
             const ctx = computerContext(context.actor, bot.id, "stop");
             const ref = toComputerRef(bot.computer);
-            await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
+            if (!savedHomeIsNewer(bot.computer))
+              await checkpointAndRecordComputerWorkspace(deps, bot.computer, ref, ctx);
             await endHostComputerWork(deps.sandbox, ref, bot.computer.id, ctx);
             await deps.sandbox.stop(ref, ctx);
           }

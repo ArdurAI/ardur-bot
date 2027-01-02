@@ -1201,11 +1201,19 @@ describe("computer provisioning", () => {
 
     async function start(
       providerRef: string | null,
-      importWorkspace: () => Promise<void>,
+      importWorkspace: (
+        computer?: unknown,
+        files?: AsyncIterable<{ path: string }>,
+      ) => Promise<void>,
       fresh = true,
+      change = {},
+      saved: Record<string, string> = {},
     ) {
       const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-new-home-"));
-      const found = { ...row, providerRef };
+      const home = new LocalAgentHomeStore(dataDir);
+      for (const [file, text] of Object.entries(saved))
+        await home.writeFile("bot-1", file, text, context);
+      const found = { ...row, providerRef, ...change };
       const prisma = {
         computer: { findUniqueOrThrow: vi.fn().mockResolvedValue(found), updateMany },
       } as unknown as PrismaClient;
@@ -1221,7 +1229,7 @@ describe("computer provisioning", () => {
           {
             prisma,
             sandbox,
-            home: new LocalAgentHomeStore(dataDir),
+            home,
             jobs: {} as JobPublisher,
             events: {} as ThreadEvents,
             dataDir,
@@ -1259,6 +1267,24 @@ describe("computer provisioning", () => {
       await expect(start(null, async () => undefined, false)).rejects.toThrow();
       expect(stop).toHaveBeenCalledOnce();
       expect(destroy).not.toHaveBeenCalled();
+    });
+
+    it("takes over only the files that a person changed while it slept", async () => {
+      const asleep = { state: "suspended", homeEditedPaths: ["src/a.ts"] };
+      const seen: string[] = [];
+      const copied = async (_computer?: unknown, files?: AsyncIterable<{ path: string }>) => {
+        for await (const file of files ?? []) seen.push(file.path);
+      };
+      const saved = { "src/a.ts": "changed", "src/b.ts": "older" };
+      await start("named-1", copied, false, { ...asleep, homeEditedPaths: [] }, saved);
+      expect(seen).toEqual([]);
+      await start("named-1", copied, false, asleep, saved);
+      expect(seen).toEqual(["src/a.ts"]);
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ state: "running", homeEditedPaths: [] }),
+        }),
+      );
     });
 
     it("gets the reference back once its files are there", async () => {
