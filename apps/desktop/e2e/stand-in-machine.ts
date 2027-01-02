@@ -1,14 +1,11 @@
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { userInfo } from "node:os";
 import path from "node:path";
 
 const SSHD = "/usr/sbin/sshd";
-
-export const hasSshServer = () => existsSync(SSHD);
 
 async function freePort() {
   const server = createServer();

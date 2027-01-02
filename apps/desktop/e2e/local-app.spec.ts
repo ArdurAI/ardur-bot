@@ -16,7 +16,7 @@ import { useGroup } from "./group-chat";
 import { useLearning } from "./learning";
 import { chatWithOllama } from "./ollama";
 import { useSecondComputer } from "./second-computer";
-import { hasSshServer, startStandInMachine } from "./stand-in-machine";
+import { startStandInMachine } from "./stand-in-machine";
 import { stepAway } from "./step-away";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 import { useToolServer } from "./tool-server";
@@ -269,7 +269,7 @@ test("a bot learns from a chat, and the person can undo it", async () => {
 });
 
 test("a bot moves to a second computer and works there", async () => {
-  test.skip(!hasSshServer(), "This machine has no SSH server.");
+  test.skip(!process.env.CI, "It starts an SSH server, which a person's own machine should not.");
   test.setTimeout(480_000);
   const machine = await startStandInMachine(path.join(userData, "second-computer"));
   try {

@@ -8657,11 +8657,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             provisioningComputer &&
             setupError instanceof Error &&
             /^connect ENOENT \/(?:.*\/)?(?:docker|podman)\.sock$/.test(setupError.message);
+          // An engine that is not running can be on this computer, so it keeps the general message.
           const unreachable =
             computerElsewhere &&
-            ["not-reachable", "timed-out", "engine-not-running"].includes(
-              engineFailureReason(setupError) ?? "",
-            );
+            ["not-reachable", "timed-out"].includes(engineFailureReason(setupError) ?? "");
           // Count errors on the run, since reconciliation can replace a failed queue job.
           // Busy computers, database capacity waits and restarts leave a null attempt error.
           if (

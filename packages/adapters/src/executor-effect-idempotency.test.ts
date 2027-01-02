@@ -1920,6 +1920,7 @@ it("ends repeated setup failures with a safe error and releases the chat", async
 
 it.each([
   ["ssh: connect to host tea-room port 22: Connection refused", "Could not reach this bot's"],
+  ["Cannot connect to the Docker daemon. Is it running?", "Computer failed to boot"],
   ["private boot diagnostic", "Computer failed to boot"],
 ])("says when the bot's other computer gives no answer: %s", async (cause, told) => {
   const f = fixture();
