@@ -433,7 +433,8 @@ request numbers are in brackets.
 - A tool server on your own computer that wants a sign-in works: in the desktop app its sign-in page
   opens, and the bot uses the sign-in. Before, the sign-in could not be completed. After a sign-in to
   a tool server the desktop app stays on the page where you started. A declined first sign-in is no
-  longer called "sign-in expired" (#793).
+  longer called "sign-in expired". When a service does not accept the saved sign-in any more, the bot
+  knows it and can tell you where to sign in again (#793).
 - When a tool server is a local program that is not allowed to run, the app says so and where to allow it.
   Before, it asked to check the configuration, which did not help (#668).
 - Settings ask before they remove an extension, a plugin, a marketplace or a skill. Before, one press was

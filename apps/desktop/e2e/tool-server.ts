@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { startStandInTools } from "../../web/e2e/stand-in-tools";
 import { composer } from "../../web/e2e/first-start";
+import type { startStandInTools } from "../../web/e2e/stand-in-tools";
 import { askForTool, closeSettings, findTool, openSection, reviewTool } from "./tea-extension";
 
 type Opened = { opened?: string };
