@@ -114,7 +114,10 @@ Every electron-builder run (the release job, `pack`, and `pack:dir`) stages the 
 for the platform and architecture it packs through the `beforePack` hook in
 `apps/desktop/scripts/stage-embedded-postgres.mjs`. It clears any earlier `build/postgres-modules`
 first, ships each library once with relative links for its other names, and fails the build when
-that platform's package is not installed. `pack` builds for the computer it runs on.
+that platform's package is not installed. For Mac and Linux it also writes the licence texts of
+PostgreSQL and its libraries to `postgres-modules/THIRD_PARTY_NOTICES.txt`, and fails when a library
+or the version is not in `apps/desktop/licenses/postgres/libraries.json`. `pack` builds for the
+computer it runs on.
 
 The root version is the sole editable input. `scripts/desktop-version.mjs` copies it into the
 desktop package before every desktop build; that package field is derived packaging metadata.

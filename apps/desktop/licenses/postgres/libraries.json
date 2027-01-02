@@ -1,0 +1,161 @@
+{
+  "note": "Libraries in the packages of embedded-postgres, for Mac and Linux. Each text is a copy from the named source: its licence file, or for Ubuntu the package's copyright file. A file with parts in its name holds notices from the source that the first text leaves out. artistic-perl.txt is from the SPDX list. postgresql-parts.txt is the copyright file of Debian's package postgresql-16. After a new embedded-postgres check versions, files and texts, then change package.",
+  "package": "16.16.0-beta.19",
+  "postgres": {
+    "name": "PostgreSQL",
+    "version": "16.16",
+    "licence": "PostgreSQL",
+    "source": "https://github.com/postgres/postgres/tree/REL_16_16",
+    "texts": ["postgresql.txt", "postgresql-parts.txt", "artistic-perl.txt"]
+  },
+  "own": {
+    "darwin": ["libpq.5.dylib"],
+    "linux": ["libecpg.so.6.16", "libecpg_compat.so.3.16", "libpgtypes.so.3.16", "libpq.so.5.16"]
+  },
+  "darwin": [
+    {
+      "name": "OpenSSL",
+      "version": "3.5.9",
+      "licence": "Apache-2.0",
+      "source": "https://github.com/openssl/openssl/tree/openssl-3.5.9",
+      "files": ["libcrypto.3.dylib", "libssl.3.dylib"],
+      "texts": ["openssl-mac.txt"]
+    },
+    {
+      "name": "ICU",
+      "version": "68.2",
+      "licence": "Unicode and others",
+      "source": "https://github.com/unicode-org/icu/tree/release-68-2",
+      "files": ["libicudata.68.2.dylib", "libicui18n.68.2.dylib", "libicuuc.68.2.dylib"],
+      "texts": ["icu-mac.txt"]
+    },
+    {
+      "name": "MIT Kerberos",
+      "version": "1.22.3",
+      "licence": "MIT and others",
+      "source": "https://github.com/krb5/krb5/tree/krb5-1.22.3-final",
+      "files": [
+        "libcom_err.3.0.dylib",
+        "libgssapi_krb5.2.2.dylib",
+        "libk5crypto.3.1.dylib",
+        "libkrb5.3.3.dylib",
+        "libkrb5support.1.1.dylib"
+      ],
+      "texts": ["kerberos-mac.txt"]
+    },
+    {
+      "name": "GNU libiconv",
+      "version": "1.19",
+      "licence": "LGPL-2.1-or-later",
+      "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
+      "files": ["libiconv.2.dylib"],
+      "texts": ["libiconv-parts-mac.txt", "libiconv-mac.txt"]
+    },
+    {
+      "name": "libedit",
+      "version": "20260512-3.1",
+      "licence": "BSD-3-Clause and others",
+      "source": "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz",
+      "files": ["libedit.0.dylib"],
+      "texts": ["libedit-mac.txt", "libedit-parts-mac.txt"]
+    },
+    {
+      "name": "libxml2",
+      "version": "2.15.4",
+      "licence": "MIT",
+      "source": "https://github.com/GNOME/libxml2/tree/v2.15.4",
+      "files": ["libxml2.16.dylib"],
+      "texts": ["libxml2-mac.txt", "libxml2-parts-mac.txt"]
+    },
+    {
+      "name": "LZ4",
+      "version": "1.11.1",
+      "licence": "BSD-2-Clause",
+      "source": "https://github.com/lz4/lz4/tree/v1.11.1/lib",
+      "files": ["liblz4.1.11.1.dylib"],
+      "texts": ["lz4-mac.txt"]
+    },
+    {
+      "name": "Zstandard",
+      "version": "1.5.7",
+      "licence": "BSD-3-Clause and others",
+      "source": "https://github.com/facebook/zstd/tree/v1.5.7",
+      "files": ["libzstd.1.5.7.dylib"],
+      "texts": ["zstd-mac.txt", "zstd-parts-mac.txt"]
+    },
+    {
+      "name": "zlib",
+      "version": "1.4",
+      "licence": "Zlib",
+      "source": "https://github.com/madler/zlib/tree/v1.4",
+      "files": ["libz.1.4.dylib"],
+      "texts": ["zlib-mac.txt"]
+    },
+    {
+      "name": "libuuid of util-linux",
+      "version": "not stated in the file, texts from 2.42.1",
+      "licence": "BSD-3-Clause",
+      "source": "https://github.com/util-linux/util-linux/tree/v2.42.1/libuuid",
+      "files": ["libuuid.1.1.dylib"],
+      "texts": ["libuuid-mac.txt"]
+    }
+  ],
+  "linux": [
+    {
+      "name": "OpenSSL",
+      "version": "1.1.1-1ubuntu2.1~18.04.23",
+      "licence": "OpenSSL and Apache-2.0",
+      "source": "https://launchpad.net/ubuntu/+source/openssl/1.1.1-1ubuntu2.1~18.04.23",
+      "files": ["libcrypto.so.1.1", "libssl.so.1.1"],
+      "texts": ["openssl-linux.txt", "openssl-parts-linux.txt"]
+    },
+    {
+      "name": "ICU",
+      "version": "60.2-3ubuntu3.2",
+      "licence": "Unicode and others",
+      "source": "https://launchpad.net/ubuntu/+source/icu/60.2-3ubuntu3.2",
+      "files": ["libicudata.so.60.2", "libicui18n.so.60.2", "libicuuc.so.60.2"],
+      "texts": ["icu-linux.txt", "icu-parts-linux.txt"]
+    },
+    {
+      "name": "libxml2",
+      "version": "2.9.4+dfsg1-6.1ubuntu1.9",
+      "licence": "MIT and others",
+      "source": "https://launchpad.net/ubuntu/+source/libxml2/2.9.4+dfsg1-6.1ubuntu1.9",
+      "files": ["libxml2.so.2"],
+      "texts": ["libxml2-linux.txt", "libxml2-parts-linux.txt"]
+    },
+    {
+      "name": "libxslt",
+      "version": "1.1.29-5ubuntu0.3",
+      "licence": "MIT",
+      "source": "https://launchpad.net/ubuntu/+source/libxslt/1.1.29-5ubuntu0.3",
+      "files": ["libxslt.so.1"],
+      "texts": ["libxslt-linux.txt"]
+    },
+    {
+      "name": "liblzma of XZ Utils",
+      "version": "5.2.2-1.3ubuntu0.1",
+      "licence": "public domain",
+      "source": "https://launchpad.net/ubuntu/+source/xz-utils/5.2.2-1.3ubuntu0.1",
+      "files": ["liblzma.so.5"],
+      "texts": ["liblzma-linux.txt"]
+    },
+    {
+      "name": "OSSP uuid",
+      "version": "1.6.2-1.5build4",
+      "licence": "MIT",
+      "source": "https://launchpad.net/ubuntu/+source/ossp-uuid/1.6.2-1.5build4",
+      "files": ["libossp-uuid.so.16"],
+      "texts": ["ossp-uuid-linux.txt", "ossp-uuid-parts-linux.txt"]
+    },
+    {
+      "name": "zlib",
+      "version": "1:1.2.11.dfsg-0ubuntu2.2",
+      "licence": "Zlib",
+      "source": "https://launchpad.net/ubuntu/+source/zlib/1:1.2.11.dfsg-0ubuntu2.2",
+      "files": ["libz.so.1"],
+      "texts": ["zlib-linux.txt"]
+    }
+  ]
+}
