@@ -352,6 +352,7 @@ for service in $(pgrep -P ${app} -f '/(api|worker)/src/index.ts'); do
     case $mine in *"[$number]"*) seen=$((seen + 1)) ;; esac
   done
 done
+[ -n "$mine" ] || seen=unknown
 echo "ends-$ends seen-$seen"
 `;
 }

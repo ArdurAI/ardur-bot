@@ -53,6 +53,7 @@ test("launches with a narrow preload bridge and an isolated renderer", async () 
       "memoryFolders",
       "notifications",
       "oauth",
+      "passwordReset",
       "platform",
       "shortcuts",
       "storage",
