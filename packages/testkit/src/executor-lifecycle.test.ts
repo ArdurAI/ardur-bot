@@ -1425,6 +1425,30 @@ describeIntegration("run executor lifecycle", () => {
       });
     });
 
+    it("counts every search in the notes for another person's bot", async () => {
+      const { run, thread } = await seedRun("note-for-mia", "Is there a note about a ladder?");
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [
+          {
+            kind: "bot_message_received",
+            fromBotId: "mia",
+            fromBotName: "Mia",
+            fromAnotherPerson: true,
+            text: "Is there a note about a ladder?",
+          },
+        ],
+      });
+      await handles.prisma.run.update({
+        where: { id: run.id },
+        data: { trigger: "bot_message", sourceMessageId: source.id },
+      });
+      await turn(run.id, lookUp("ladder"));
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({ readPrivate: true });
+    });
+
     it.each([
       {
         name: "an answer",

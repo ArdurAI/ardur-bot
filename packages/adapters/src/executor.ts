@@ -4726,11 +4726,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           if (beforeDispatch?.cancelRequestedAt) throw new DispatchStopRequested();
           // Saved before the bot sees the result, so no pause or crash can lose it.
-          // A search in the notes counts only when it finds something, see below.
+          // The owner's own search in the notes counts only when it finds something, see below.
           const readsPrivate = toolReadsPrivate(name, viaConnector, forOthers, args);
           if (
             readsPrivate &&
-            (viaConnector || name !== "recall_memory") &&
+            (viaConnector || forOthers || name !== "recall_memory") &&
             (forOthers || !isCatalogLookupRoute(connectorCall.route))
           )
             await markReadPrivate();

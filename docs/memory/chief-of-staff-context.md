@@ -15,7 +15,7 @@ One bot can work in several groups without loading every group's transcript on e
 | Recalled documents | 6,000 | Authorized semantic provider or local lexical lookup, with citations | Only when the lexical recall gate opens |
 | New message | 48,000 | Request plus current execution guidance | Per turn |
 
-When the gate stays closed, the bot can still search its notes with `recall_memory` in the owner's own chats, groups and routines. Without a semantic provider this search compares words too. Notes that either way brings count as read for the question before a message to other people.
+When the gate stays closed, the bot can still search its notes with `recall_memory` in the owner's own chats, groups and routines. Without a semantic provider this search compares words too. In the owner's own work, notes that either way brings count as read for the question before a message to other people.
 
 The first and last defaults resolve budgets that were not specified for those layers. An oversized instruction block or request fails explicitly instead of silently dropping instructions. Other layers fit within their bounds, including brief, summary and recall framing. Counts cover text supplied by the assembler and the names, descriptions and input schemas of exposed tools. Capabilities chooses eager or deferred discovery before assembly; hidden schemas are not charged to the stable budget. Images and provider protocol envelopes remain outside these character counts. The 64,000-character stable default accommodates the eager builtin schemas plus instructions; explicit smaller space budgets remain enforced. Token usage is measured separately when reported by the provider.
 
