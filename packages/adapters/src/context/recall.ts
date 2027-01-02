@@ -1,5 +1,5 @@
 import type { AdapterContext, MemoryStore, SemanticMemoryResult } from "@ardurbot/adapter-kit";
-import { redactSecrets } from "@ardurbot/core";
+import { isStartingMemory, redactSecrets } from "@ardurbot/core";
 import type { MemoryRecallIndex, RecallIndexDocument } from "@ardurbot/memory/node/recall-index";
 import {
   rankRecallScan,
@@ -115,7 +115,11 @@ async function scanLocalDocuments(
       })),
     )
     .filter(
-      (doc) => doc.id && !doc.path.startsWith("skills/") && !doc.path.startsWith("preferences/"),
+      (doc) =>
+        doc.id &&
+        !doc.path.startsWith("skills/") &&
+        !doc.path.startsWith("preferences/") &&
+        !isStartingMemory(doc),
     )
     .map((doc) => ({ ...doc, id: doc.id! }));
   const byId = new Map(documents.map((doc) => [doc.id, doc]));
@@ -199,6 +203,8 @@ async function recallFromIndex(
         });
         return null;
       }
+      // It can name the bot or the space, but nobody noted anything in it.
+      if (isStartingMemory({ ...doc, scope: hit.scope })) return null;
       return { doc: { ...doc, id: hit.id }, score: hit.score };
     }),
   );

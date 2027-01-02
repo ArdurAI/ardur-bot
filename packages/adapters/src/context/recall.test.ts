@@ -4,6 +4,7 @@ import type {
   MemorySnapshot,
   MemoryStore,
 } from "@ardurbot/adapter-kit";
+import { FIRST_SPACE_MEMORY_START } from "@ardurbot/core";
 import type { JournalDocument } from "@ardurbot/memory";
 import { JournalDocumentStore, LifecycleMemoryStore, MemoryService } from "@ardurbot/memory";
 import { MemoryRecallIndex } from "@ardurbot/memory/node/recall-index";
@@ -229,6 +230,42 @@ describe.each(["index", "scan"] as const)("recall ranking and packing (%s)", (mo
       expect(fitted.results[0]?.truncated).toBe(true);
       expect(fitted.text).toContain("[ardur-memory:deep-note:2]");
       expect(fitted.text).toMatch(/partial/i);
+    },
+  );
+
+  it.skipIf(mode === "index" && !ftsAvailable)(
+    "finds the documents that the app made only after somebody wrote in them",
+    async () => {
+      const bot = { scope: "bot" as const, owner: "chief" };
+      const user = { scope: "user" as const, owner: "owner" };
+      const rows: Parameters<typeof fakeStore>[0] = [
+        { id: "bot", path: "MEMORY.md", content: "# Chief\n\n", revision: 1, ...bot },
+        {
+          id: "space",
+          path: "MEMORY.md",
+          content: FIRST_SPACE_MEMORY_START,
+          revision: 1,
+          ...user,
+        },
+        { id: "door", path: "door.md", content: "# Door code of Chief", revision: 1, ...bot },
+      ];
+      const find = async () => {
+        const query = "Does Chief live here?";
+        const found = await recallLocalDocuments(
+          fakeStore(rows),
+          "chief",
+          query,
+          context,
+          makeIndex(),
+        );
+        return found.map(({ id }) => id).sort();
+      };
+      expect(await find()).toEqual(["door"]);
+      rows[0]!.content = "# Chief\n\nLikes mint tea.\n";
+      rows[0]!.revision = 2;
+      rows[1]!.content += "\nWe live in a blue house.\n";
+      rows[1]!.revision = 2;
+      expect(await find()).toEqual(["bot", "door", "space"]);
     },
   );
 

@@ -721,6 +721,9 @@ request numbers are in brackets.
   would post, and an answer that arrives while you are away waits for you. Web searches, websites, commands and cloud
   agents are not covered. Notes that every bot gets with its instructions do not count as read, and what a bot read
   before the update is not known (#625, #630).
+- A chat in which the bot got one of your notes asks you before it sends a message to other people,
+  whether the note came with your question or the bot searched for it. The documents that the app
+  creates itself do not count as notes (#805).
 - The web app starts in English instead of following the browser's language, because the other
   eight languages are only partly translated. Pick one in Settings, General; a language you
   already picked is kept (#402).

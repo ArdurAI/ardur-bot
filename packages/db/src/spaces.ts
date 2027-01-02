@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { SPACE_MEMORY_START } from "@ardurbot/core";
 import { Prisma, type PrismaClient } from "./client.js";
 import { IsolationError } from "./scope.js";
 import { withTransactionRetry } from "./transaction-retry.js";
@@ -216,7 +217,7 @@ export async function createSpaceForMember(
         await createSpaceDefaults(tx, {
           spaceId,
           userId: input.userId,
-          memoryContent: "# Space memory\n\n",
+          memoryContent: SPACE_MEMORY_START,
         });
         await copyProviderPreferences(tx, {
           sourceSpaceId: input.currentSpaceId,

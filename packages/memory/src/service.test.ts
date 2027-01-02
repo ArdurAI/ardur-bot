@@ -113,6 +113,30 @@ describe("document-first service and delivery", () => {
       generation: 1,
     });
   });
+  it("does not ask for the document that the app made with the bot", async () => {
+    const f = fixture();
+    await f.service.save({ scope: "bot", path: "MEMORY.md", content: "# Chief\n\n" }, f.context);
+    const request = {
+      query: "Chief",
+      scope: "shared" as const,
+      botId: f.context.botId!,
+      limit: 10,
+    };
+    expect(await recallDocuments(f.service, f.semantic, request, f.context)).toEqual({
+      ok: true,
+      value: [],
+    });
+    expect(f.semantic.recall).not.toHaveBeenCalled();
+    const note = await f.service.save(
+      { scope: "bot", path: "tea.md", content: "# Tea of Chief" },
+      f.context,
+    );
+    await recallDocuments(f.service, f.semantic, request, f.context);
+    expect(f.semantic.recall).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ documentIds: [note.id] }),
+      expect.anything(),
+    );
+  });
   it("keeps scoped external conclusions labelled and revalidates structured source hashes", async () => {
     const f = fixture();
     const doc = await f.service.save(
