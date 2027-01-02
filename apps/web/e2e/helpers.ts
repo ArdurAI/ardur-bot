@@ -474,6 +474,7 @@ export async function openUserSettings(
     | "integrations"
     | "computer"
     | "boards"
+    | "devices"
     | "updates",
 ) {
   await page

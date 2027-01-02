@@ -10,7 +10,8 @@ name: Server install
 #   update:  the last published release, updated to this version after it was used
 # Then it backs the server up, removes it and restores it: "images" with the guide's own commands,
 # "compose" with scripts/backup.sh and scripts/restore.sh, "production" from its nightly backup.
-# "source" is only stopped and started again.
+# "source" is only stopped and started again. Then the command-line tool is paired with it as a second
+# device, sends a task, and is removed.
 # "production" then updates itself with the button in its settings, to a version of somebody's own,
 # and then to one that cannot start, after which the old version has to be back. At the end it goes
 # back to its first version with the command of the guide.
@@ -29,6 +30,7 @@ on:
       - 'README.md'
       - 'docs/self-host.md'
       - 'apps/api/src/**'
+      - 'apps/cli/**'
       - 'apps/web/e2e-server/**'
       - 'apps/web/e2e/catalog-model-picker.ts'
       - 'apps/web/e2e/first-start.ts'
@@ -465,6 +467,13 @@ jobs:
         run: |
           pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
             server-install
+      - name: Use the command line as a second device
+        env:
+          RESTART: bash ../../infra/compose/source-from-readme.sh start
+        run: |
+          pnpm --filter @ardurbot/cli build
+          pnpm --filter @ardurbot/web exec playwright test --config e2e-server/playwright.config.ts \
+            second-device
       - name: Show the server's logs
         if: failure()
         run: |
