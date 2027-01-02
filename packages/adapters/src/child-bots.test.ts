@@ -834,6 +834,7 @@ describe("archiveBot", () => {
   it("stops a provider that finishes booting while the bot is archived", async () => {
     const stop = vi.fn().mockResolvedValue(undefined);
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    const markStopped = vi.fn().mockResolvedValue({ count: 0 });
     const booting = {
       id: "computer-1",
       homeKey: "bot-1",
@@ -852,7 +853,7 @@ describe("archiveBot", () => {
         task: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
         routine: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
         computerExecutionLease: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-        computer: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        computer: { updateMany: markStopped },
         bot: { update: vi.fn().mockResolvedValue({}) },
       }),
     );
@@ -884,6 +885,11 @@ describe("archiveBot", () => {
       context,
     );
 
+    // A failed computer stays failed: its own files can be newer than the saved ones.
+    expect(markStopped).toHaveBeenLastCalledWith({
+      where: { id: "computer-1", state: { notIn: ["running", "error"] } },
+      data: { state: "stopped" },
+    });
     expect(stop).toHaveBeenCalledOnce();
     expect(updateMany).toHaveBeenLastCalledWith({
       where: { id: "computer-1", state: "running", providerRef: "provider-1" },

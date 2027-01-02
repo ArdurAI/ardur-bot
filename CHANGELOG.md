@@ -209,6 +209,8 @@ request numbers are in brackets.
   kept saying "No runs yet" until the page was opened again (#787).
 - An open chat shows a routine that was added, changed or deleted on another device: in the list of
   routines and after "/". Before, the page had to be reloaded (#774).
+- Files on a computer that had failed are no longer lost when its bot is archived, restored and then
+  updated (#792).
 - A request to use the screen says "Needs you" only while the bot waits for it. The phone app has an
   "Open computer" button for it, and the chat says when a message waits behind such a request (#529,
   #551).

@@ -382,8 +382,9 @@ export async function archiveBot(
         data: releasedComputerLease(),
       });
       if (dedicated) {
+        // After a failure its own files can be newer than the saved ones, so that stays visible.
         await tx.computer.updateMany({
-          where: { id: dedicated.id, state: { not: "running" } },
+          where: { id: dedicated.id, state: { notIn: ["running", "error"] } },
           data: { state: "stopped" },
         });
       }
