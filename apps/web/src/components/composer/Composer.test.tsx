@@ -236,6 +236,24 @@ describe("composer controls", () => {
       expect(picked).toHaveBeenCalledOnce();
     },
   );
+  it("leaves the upload key to an editor or a terminal that uses it", async () => {
+    await mount();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const picked = vi.spyOn(input, "click").mockImplementation(() => undefined);
+    const editor = document.createElement("div");
+    editor.addEventListener("keydown", (event) => event.preventDefault());
+    const terminal = document.createElement("div");
+    terminal.dataset.terminalRoot = "";
+    document.body.append(editor, terminal);
+    const apple = /Mac/.test(navigator.platform);
+    await key(editor, "u", apple ? { metaKey: true } : { ctrlKey: true });
+    await key(terminal, "u", apple ? { metaKey: true } : { ctrlKey: true });
+    expect(picked).not.toHaveBeenCalled();
+    await key(document.body, "u", apple ? { metaKey: true } : { ctrlKey: true });
+    expect(picked).toHaveBeenCalledOnce();
+    editor.remove();
+    terminal.remove();
+  });
   it("pastes images through the shared attachment gate and shows the limit only on the fifth", async () => {
     await mount();
     for (let index = 0; index < 5; index++) {

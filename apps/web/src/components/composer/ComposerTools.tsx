@@ -33,6 +33,9 @@ export function ComposerTools({
         event.altKey ||
         event.shiftKey ||
         event.isComposing ||
+        // The editor beside the chat and the terminal have their own meaning for this key.
+        event.defaultPrevented ||
+        (event.target instanceof Element && event.target.closest("[data-terminal-root]")) ||
         disabled
       )
         return;
