@@ -1,14 +1,29 @@
+import type { NotificationActivity, NotificationTarget } from "@ardurbot/contracts";
 import { NotificationActivityTracker, notify } from "@ardurbot/core";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePreferences } from "../components/PreferencesProvider";
 import { boardCloseFailedTitle, boardCloseTriedBody } from "./board-close-copy";
 import { desktopBridge } from "./desktop";
 import { i18n } from "./i18n";
 import { rpc } from "./rpc";
 
+/** The page that a click on the notification opens. */
+function targetOf({ chat, board }: NotificationActivity): NotificationTarget | undefined {
+  if (board) {
+    const item = new URLSearchParams({ workspace: board.workspaceId, item: board.itemId });
+    return { spaceId: board.spaceId, path: `/app/board?${item}` };
+  }
+  if (!chat) return undefined;
+  const path = chat.groupId ? `/app/g/${chat.groupId}` : `/app/${chat.botId}`;
+  return { spaceId: chat.spaceId, path };
+}
+
 /** Covers all account threads, even when another bot or space is open. */
-export function useNotifications() {
+export function useNotifications(onOpen: (target: NotificationTarget) => void) {
   const { ready } = usePreferences();
+  const open = useRef(onOpen);
+  open.current = onOpen;
+  useEffect(() => desktopBridge()?.notifications?.onOpen?.((target) => open.current(target)), []);
   useEffect(() => {
     const desktop = desktopBridge()?.notifications;
     if (!ready || (!desktop && typeof Notification === "undefined")) return;
@@ -53,17 +68,25 @@ export function useNotifications() {
                       message: "{name} needs your input",
                       values: { name: row.name },
                     });
+          const target = targetOf(row);
           const body = closeFailed ? i18n._(boardCloseTriedBody) : "";
           await notify(
             { id: row.id, category: row.category, title, body, threadId: row.threadId },
             snapshot.preferences.notifications,
             async (event) => {
-              if (desktop) await desktop.show(event);
-              else
-                new Notification(event.title, {
-                  tag: event.threadId,
-                  ...(event.body ? { body: event.body } : {}),
-                });
+              if (desktop) {
+                await desktop.show({ ...event, ...(target ? { target } : {}) });
+                return;
+              }
+              const shown = new Notification(event.title, {
+                tag: event.threadId,
+                ...(event.body ? { body: event.body } : {}),
+              });
+              shown.onclick = () => {
+                window.focus();
+                shown.close();
+                if (target) open.current(target);
+              };
             },
           );
         }

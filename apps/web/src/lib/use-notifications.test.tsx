@@ -8,7 +8,12 @@ import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderSettings } from "../test/settings-ui";
 
-const fake = vi.hoisted(() => ({ activity: vi.fn(), show: vi.fn(), ready: true }));
+const fake = vi.hoisted(() => ({
+  activity: vi.fn(),
+  show: vi.fn(),
+  ready: true,
+  shown: [] as { onclick?: () => void }[],
+}));
 vi.mock("./rpc", () => ({ rpc: { notifications: { activity: fake.activity } } }));
 vi.mock("../components/PreferencesProvider", () => ({
   usePreferences: () => ({ ready: fake.ready }),
@@ -22,8 +27,9 @@ vi.mock("./i18n", () => ({
 
 import { useNotifications } from "./use-notifications";
 
+const opened = vi.fn();
 function Harness() {
-  useNotifications();
+  useNotifications(opened);
   return null;
 }
 const row: NotificationActivity = {
@@ -44,14 +50,18 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   fake.ready = true;
+  fake.shown = [];
   vi.spyOn(document, "hasFocus").mockReturnValue(false);
   vi.stubGlobal(
     "Notification",
     class {
       static permission = "granted";
+      onclick?: () => void;
       constructor(title: string, options: NotificationOptions) {
         fake.show(title, options);
+        fake.shown.push(this);
       }
+      close() {}
     },
   );
 });
@@ -108,6 +118,53 @@ it("routes approvals to Electron and suppresses foreground and denied web delive
     expect.objectContaining({ title: "Helper needs your input", threadId: "thread" }),
   );
   expect(fake.show).not.toHaveBeenCalled();
+  delete window.ardurbotDesktop;
+});
+it("opens the chat, the group or the Board item of a clicked notification", async () => {
+  const chat = { spaceId: "space", botId: "bot" };
+  const board = { spaceId: "home", workspaceId: "work", itemId: "item-1" };
+  fake.activity.mockResolvedValueOnce(snapshot([])).mockResolvedValue(
+    snapshot([
+      { ...row, chat },
+      { ...row, id: "group", chat: { ...chat, groupId: "team" } },
+      { ...row, id: "board", status: "board_changed", board },
+      { ...row, id: "older-server" },
+    ]),
+  );
+  const focus = vi.spyOn(window, "focus").mockImplementation(() => undefined);
+  await renderSettings(<Harness />);
+  await poll();
+  for (const shown of fake.shown) shown.onclick?.();
+  expect(focus).toHaveBeenCalledTimes(4);
+  expect(opened.mock.calls).toEqual([
+    [{ spaceId: "space", path: "/app/bot" }],
+    [{ spaceId: "space", path: "/app/g/team" }],
+    [{ spaceId: "home", path: "/app/board?workspace=work&item=item-1" }],
+  ]);
+});
+it("hands the chat to the desktop app and opens it when the app says so", async () => {
+  const show = vi.fn(async () => true);
+  const stop = vi.fn();
+  let click: ((target: object) => void) | undefined;
+  const onOpen = (listener: (target: object) => void) => {
+    click = listener;
+    return stop;
+  };
+  window.ardurbotDesktop = {
+    platform: "darwin",
+    notifications: { show, supported: async () => true, onOpen },
+  } as unknown as NonNullable<Window["ardurbotDesktop"]>;
+  fake.activity
+    .mockResolvedValueOnce(snapshot([]))
+    .mockResolvedValue(snapshot([{ ...row, chat: { spaceId: "space", botId: "bot" } }]));
+  const { root } = await renderSettings(<Harness />);
+  await poll();
+  const target = { spaceId: "space", path: "/app/bot" };
+  expect(show).toHaveBeenCalledWith(expect.objectContaining({ target }));
+  click?.(target);
+  expect(opened).toHaveBeenCalledExactlyOnceWith(target);
+  await act(async () => root.unmount());
+  expect(stop).toHaveBeenCalledOnce();
   delete window.ardurbotDesktop;
 });
 it("does not poll before preferences load or replay events seen with denied permission", async () => {

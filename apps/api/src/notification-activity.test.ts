@@ -7,6 +7,8 @@ it("scopes the feed to memberships and applies all four account preferences", as
   const row = {
     id: "run",
     threadId: "thread",
+    spaceId: "space",
+    botId: "bot",
     status: "completed",
     updatedAt: new Date("2026-09-24T00:00:00Z"),
     completedAt: null,
@@ -17,7 +19,7 @@ it("scopes the feed to memberships and applies all four account preferences", as
   const findMany = vi.fn(async () => [
     { ...row, trigger: "user" },
     { ...row, id: "routine", trigger: "routine", status: "failed" },
-    { ...row, id: "approval", status: "waiting_input" },
+    { ...row, id: "approval", status: "waiting_input", thread: { groupId: "group" } },
     { ...row, id: "dispatch", originDeviceGrantId: "phone" },
   ]);
   const prisma = {
@@ -37,6 +39,8 @@ it("scopes the feed to memberships and applies all four account preferences", as
   expect(result.activities[0]).toMatchObject({
     occurredAt: row.attempts[0]!.finishedAt.toISOString(),
   });
+  expect(result.activities[0]?.chat).toEqual({ spaceId: "space", botId: "bot" });
+  expect(result.activities[2]?.chat).toEqual({ spaceId: "space", botId: "bot", groupId: "group" });
   expect(result.activities.map((item) => [item.category, item.enabled])).toEqual([
     ["responseCompletions", false],
     ["routines", false],

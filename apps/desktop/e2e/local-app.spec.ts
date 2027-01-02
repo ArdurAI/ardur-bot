@@ -13,6 +13,7 @@ import { startStandInTools } from "../../web/e2e/stand-in-tools";
 import { useBoard } from "./board";
 import { useFirstDays } from "./first-days";
 import { chatWithOllama } from "./ollama";
+import { stepAway } from "./step-away";
 import { installExtension, removeExtension, useImport, usePlugin, useSkill } from "./tea-extension";
 import { useToolServer } from "./tool-server";
 
@@ -233,6 +234,14 @@ test("files, search, a refused key and a routine work with a real bot", async ()
   const page = await setUp(await launch());
   const picture = (name: string) => path.join(SCREENS, `27-local-app-${name}.png`);
   await useFirstDays(page, { folder: userData, model, picture });
+});
+
+test("the bot reads a folder of this computer, and its notification opens the chat", async () => {
+  test.setTimeout(300_000);
+  const running = await launch();
+  const page = await setUp(running);
+  const picture = (name: string) => path.join(SCREENS, `29-local-app-${name}.png`);
+  await stepAway(running, page, { folder: userData, picture });
 });
 
 test("a person starts with Ollama, pulls a model and chats", async () => {

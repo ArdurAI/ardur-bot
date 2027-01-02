@@ -17,6 +17,8 @@ export async function notificationActivity(prisma: PrismaClient, actor: Actor) {
       select: {
         id: true,
         threadId: true,
+        spaceId: true,
+        botId: true,
         trigger: true,
         originDeviceGrantId: true,
         status: true,
@@ -43,6 +45,11 @@ export async function notificationActivity(prisma: PrismaClient, actor: Actor) {
     return {
       id: row.id,
       threadId: row.threadId,
+      chat: {
+        spaceId: row.spaceId,
+        botId: row.botId,
+        ...(row.thread.groupId ? { groupId: row.thread.groupId } : {}),
+      },
       name: row.bot.name,
       category,
       status: row.status as NotificationActivity["status"],

@@ -1015,7 +1015,6 @@ export function ShellPage({
   } | null>(null);
   const manuallyUnread = useRef(new Set<string>());
   const readVisibleGroups = useRef(new Set<string>());
-  useNotifications();
   const computerVisible = useRef(false);
 
   const newReplies = useRef(new NewReplies());
@@ -2065,6 +2064,10 @@ export function ShellPage({
     },
     [bootstrapMe?.spaceId, navigate],
   );
+  useNotifications(({ spaceId, path }) => {
+    setSettingsOpen(false);
+    openSpaceChat(spaceId, path);
+  });
   const chatListFailed = useCallback(
     (error: unknown) =>
       setChatListError(runSettingsMessage(actionMessage(error, t`Could not save. Try again.`))),

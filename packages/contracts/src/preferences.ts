@@ -14,6 +14,10 @@ export const NotificationActivitySchema = z.object({
   threadId: z.string(),
   category: NotificationPreferencesSchema.keyof(),
   status: z.enum(["completed", "failed", "waiting_input", "waiting_takeover", "board_changed"]),
+  /** The chat of a bot's run. Older servers do not say it. */
+  chat: z
+    .object({ spaceId: z.string(), botId: z.string(), groupId: z.string().optional() })
+    .optional(),
   board: z
     .object({
       spaceId: z.string(),
