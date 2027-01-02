@@ -152,25 +152,29 @@ describe.skipIf(skipReason !== null)("embedded Postgres", () => {
     await controller.stop();
   });
 
-  it.skipIf(process.platform === "win32")("needs no system language, and finds and sorts words of any", {
-    timeout: 120_000,
-  }, async () => {
-    const databaseDir = path.join(await temporary("pg-"), "data");
-    const { url } = await cluster({ databaseDir });
-    await ensureApplicationDatabase({ adminUrl: url, databaseUrl: url });
-    const settings = await readFile(path.join(databaseDir, "postgresql.conf"), "utf8");
-    const languages = [...settings.matchAll(/^lc_\w+ = '?([^'\s]+)/gm)].map((line) => line[1]);
-    expect(languages).toEqual(["C", "C", "C", "C"]);
-    expect(
-      await query(url, "SELECT 'Über' ILIKE '%über%' AS german, 'Чай' ILIKE 'чай' AS russian"),
-    ).toEqual([{ german: true, russian: true }]);
-    expect(
-      await query(
-        url,
-        "SELECT string_agg(w, ' ' ORDER BY w) AS words FROM unnest(ARRAY['b','Z','ä','C','A']) w",
-      ),
-    ).toEqual([{ words: "A ä b C Z" }]);
-  });
+  it.skipIf(process.platform === "win32")(
+    "needs no system language, and finds and sorts words of any",
+    {
+      timeout: 120_000,
+    },
+    async () => {
+      const databaseDir = path.join(await temporary("pg-"), "data");
+      const { url } = await cluster({ databaseDir });
+      await ensureApplicationDatabase({ adminUrl: url, databaseUrl: url });
+      const settings = await readFile(path.join(databaseDir, "postgresql.conf"), "utf8");
+      const languages = [...settings.matchAll(/^lc_\w+ = '?([^'\s]+)/gm)].map((line) => line[1]);
+      expect(languages).toEqual(["C", "C", "C", "C"]);
+      expect(
+        await query(url, "SELECT 'Über' ILIKE '%über%' AS german, 'Чай' ILIKE 'чай' AS russian"),
+      ).toEqual([{ german: true, russian: true }]);
+      expect(
+        await query(
+          url,
+          "SELECT string_agg(w, ' ' ORDER BY w) AS words FROM unnest(ARRAY['b','Z','ä','C','A']) w",
+        ),
+      ).toEqual([{ words: "A ä b C Z" }]);
+    },
+  );
 
   it("names the system language an older database needs and this computer does not have", {
     timeout: 120_000,
