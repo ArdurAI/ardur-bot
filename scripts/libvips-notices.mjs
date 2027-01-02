@@ -29,9 +29,9 @@ const TEXT_FILE =
 const CODE_FILE =
   /\.([ch]|cc|cpp|hpp|go|rs|[cm]?[jt]s|json|ya?ml|html?|sh|py|toml|in|build|am|rtf)$/i;
 const SOURCE_FILE = /\.([chS]|cc|cpp|hh|hpp|asm|rs)$/;
-/** Folders with nothing that gets into the library. */
 /** Examples in documentation are not in the library, but some licences stand there. */
 const DOCS = /^docs?\//i;
+/** Folders with nothing that gets into the library. */
 const SKIPPED =
   /(^|\/)(tests?|testing|testsuite|fuzz(ing)?|fuzzers?|examples?|samples?|perf|util|benches|benchmarks?|tools|utils|contrib|win32|java|android|wrappers|subprojects|ci|\.[^/]+)\/|^plugins\//i;
 const FULL_TEXT = /permission is hereby granted|redistributions? in binary form/i;
@@ -59,6 +59,12 @@ const NAMES = {
   webp: "libwebp",
   xml2: "libxml2",
 };
+/**
+ * librsvg also contains Rust's own library. The makers build with the newest Rust of the day, so
+ * this is the source of Rust on the day of their release. Update it together with sharp.
+ */
+const RUST = "b20a7ebab6f2556bd5461931d146b99f18dba693";
+const RUST_CRATES = ["addr2line", "gimli", "hashbrown", "object", "rustc-demangle"];
 /** The package has no text, its repository has. */
 const MALLOC_BUF =
   "https://raw.githubusercontent.com/SSheldon/malloc_buf/d9a3e539642bd90e07df458d226b19cdfa606863/LICENSE";
@@ -212,7 +218,34 @@ try {
       if (!parts.length && stated === "MPL-2.0") parts.push(download(`${SPDX}/MPL-2.0.txt`));
       if (!parts.length && short === "malloc_buf") parts.push(download(MALLOC_BUF));
       const source = `https://crates.io/crates/${short}/${number}`;
-      add(`${short} ${number} (Rust)`, source, parts, stated);
+      const author = /^authors = \["(.+?)(?: <.*)?"/m.exec(manifest)?.[1];
+      add(
+        `${short} ${number} (Rust)`,
+        source,
+        parts,
+        stated && author ? `${stated}, by ${author}` : stated,
+      );
+    }
+
+    const rust = `https://raw.githubusercontent.com/rust-lang/rust/${RUST}`;
+    add(
+      "Rust standard library (the makers do not state the version)",
+      `https://github.com/rust-lang/rust/tree/${RUST}/library`,
+      ["LICENSE-MIT", "LICENSE-APACHE", "library/compiler-builtins/LICENSE.txt"].map((file) =>
+        download(`${rust}/${file}`),
+      ),
+    );
+    const rustLock = download(`${rust}/library/Cargo.lock`).toString("utf8");
+    for (const crate of RUST_CRATES) {
+      const number = new RegExp(`name = "${crate}"\nversion = "(.+?)"`).exec(rustLock)[1];
+      if (crates.has(`${crate}-${number}`)) continue;
+      const folder = path.join(work, `rust-${crate}`);
+      mkdirSync(folder);
+      const address = `https://static.crates.io/crates/${crate}/${crate}-${number}.crate`;
+      writeFileSync(path.join(work, "download.tar"), download(address));
+      run("tar", ["-xzf", "download.tar", "-C", folder, "--strip-components=1"], { cwd: work });
+      const source = `https://crates.io/crates/${crate}/${number}`;
+      add(`${crate} ${number} (Rust standard library)`, source, textsOf(folder));
     }
   }
 
@@ -230,7 +263,11 @@ try {
     "That file is under the GNU Lesser General Public License, version 3 or later. Text 1 is that",
     "licence, and text 2 the GNU General Public License that it refers to. Text 3 is the list of",
     "its makers, which names the licence of each part. The library is a separate file in the",
-    "folder @img, and you can replace it with your own build.",
+    "folder services/modules/@img of the desktop app, and you can replace it with your own build.",
+    "On a Mac, sign the library and the app again afterwards.",
+    "",
+    "The makers change some of these sources a little before they build them, for example glib and",
+    "librsvg. The file build/posix.sh at the first address below names every change.",
     "",
     "Made by scripts/libvips-notices.mjs.",
     "",
