@@ -398,6 +398,7 @@ import {
   readServerUpdateStatus,
   UpdaterProxyError,
 } from "./server-update.js";
+import { isChanging } from "./settled-computer.js";
 import { createSystemSettings } from "./system/settings.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
 import { acceptTeamTask, teamBoard } from "./team.js";
@@ -3152,6 +3153,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       takeover: authed.computer.takeover.handler(
         guardComputerTakeover(deps.prisma, async ({ context, input }) => {
           let bot = await repos.getBot(context.actor, input.botId);
+          if (bot.computer?.providerRef && isChanging(bot.computer)) {
+            throw new ORPCError("CONFLICT", { message: "Computer is busy" });
+          }
           if (!bot.computer?.providerRef || bot.computer.state !== "running") {
             throw new ORPCError("BAD_REQUEST", { message: "Start the computer first." });
           }

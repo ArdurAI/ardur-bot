@@ -4,6 +4,7 @@ import { ACTIVE_RUN_STATUSES } from "@ardurbot/core";
 import type { PrismaClient } from "@ardurbot/db";
 import { createRepos, IsolationError } from "@ardurbot/db";
 import { ORPCError } from "@orpc/server";
+import { afterMoment } from "./settled-computer.js";
 
 type Request = { context: { actor: Actor; signal?: AbortSignal }; input: { botId: string } };
 /** Screen and Terminal enter through the same takeover grant, including dedicated computers. */
@@ -12,7 +13,12 @@ export function guardComputerTakeover<T>(
   handler: (request: Request) => Promise<T>,
 ) {
   return async (request: Request): Promise<T> => {
-    const bot = await createRepos(prisma).getBot(request.context.actor, request.input.botId);
+    const { actor, signal } = request.context;
+    // Before the admission, because the turn that marked the computer may need it too.
+    const bot = await afterMoment(
+      () => createRepos(prisma).getBot(actor, request.input.botId),
+      signal,
+    );
     if (!bot.computer) throw new IsolationError();
     return withComputerAdmission(
       prisma,

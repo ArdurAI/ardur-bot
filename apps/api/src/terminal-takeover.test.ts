@@ -50,6 +50,35 @@ describe("screen and terminal takeover", () => {
       expect(handler).not.toHaveBeenCalled();
     },
   );
+  it.each(["booting", "suspending"])(
+    "waits before the admission while another turn marks the computer as %s",
+    async (state) => {
+      const computer = { id: "computer", providerRef: "box", state };
+      const db = {
+        bot: { findFirst: async () => ({ id: "bot", computer: { ...computer } }) },
+        run: { findFirst: async () => null },
+      } as unknown as PrismaClient;
+      vi.mocked(withComputerAdmission).mockClear();
+      const handler = vi.fn(async () => computer.state);
+      setTimeout(() => {
+        expect(withComputerAdmission).not.toHaveBeenCalled();
+        computer.state = "running";
+      }, 50);
+      await expect(guardComputerTakeover(db, handler)(request)).resolves.toBe("running");
+    },
+  );
+  it("does not wait for a computer that was not started yet", async () => {
+    const findFirst = vi.fn(async () => ({
+      id: "bot",
+      computer: { id: "computer", providerRef: null, state: "booting" },
+    }));
+    const db = {
+      bot: { findFirst },
+      run: { findFirst: async () => null },
+    } as unknown as PrismaClient;
+    await guardComputerTakeover(db, vi.fn())(request);
+    expect(findFirst).toHaveBeenCalledOnce();
+  });
   it("allows the selected bot explicit takeover request", async () => {
     const db = {
       bot: { findFirst: async () => ({ id: "bot", computer: { id: "computer" } }) },
