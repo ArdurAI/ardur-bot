@@ -58,6 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  delete window.ardurbotDesktop;
   vi.unstubAllGlobals();
 });
 
@@ -177,6 +178,34 @@ it("says who can help when the server sends no email", async () => {
   );
   expect(container.querySelector("input")).toBeNull();
   expect(auth.reset).not.toHaveBeenCalled();
+});
+
+it("sets a new password in the desktop app that runs the server", async () => {
+  const start = vi.fn(async () => undefined);
+  const passwordReset = { available: async () => true, start };
+  window.ardurbotDesktop = { passwordReset } as unknown as NonNullable<
+    typeof window.ardurbotDesktop
+  >;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ passwordReset: false, resetUrl: null })),
+  );
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={["/forgot-password"]}>
+        <AuthPage mode="forgot" />
+      </MemoryRouter>,
+    );
+  });
+  const button = container.querySelector<HTMLButtonElement>("button")!;
+  expect(button.textContent).toBe("Choose a new password");
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  await act(async () => button.click());
+  expect(start).toHaveBeenCalledWith();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  start.mockRejectedValueOnce(new Error("refused"));
+  await act(async () => button.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not reset password");
 });
 
 it.each([

@@ -8,12 +8,16 @@ import { createRootLogger } from "@ardurbot/logging/axiom";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { loadAppEnv } from "./app-env.js";
+import { answerPasswordReset } from "./owner-password-reset.js";
 
 const logger = createRootLogger(SERVICE_NAMES.api);
 
 try {
   const env = loadAppEnv();
-  const { app, stop, installTerminal, startDeviceListener } = await createApp({ ...env, logger });
+  const { app, stop, installTerminal, passwordReset, startDeviceListener } = await createApp({
+    ...env,
+    logger,
+  });
   const server = serve({ fetch: app.fetch, port: env.port, hostname: env.apiHost });
   // Long-lived connections (threads.subscribe SSE streams) never end on their
   // own, so server.close() alone waits forever for them. Track sockets and
@@ -44,6 +48,7 @@ try {
   }
 
   installTerminal(server);
+  answerPasswordReset(process, passwordReset);
 
   const shutdown = async () => {
     await stop();

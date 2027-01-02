@@ -133,6 +133,8 @@ import {
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
 import { mountMessagingWebhookRoutes } from "./messaging-webhook.js";
+import type { OwnerPasswordReset } from "./owner-password-reset.js";
+import { ownerPasswordReset } from "./owner-password-reset.js";
 import { mountRemoteDevices } from "./remote-devices.js";
 import { mountApiRequestBodyLimits } from "./request-body-limit.js";
 import { createRestartDrainRoutes } from "./restart-drain.js";
@@ -168,6 +170,7 @@ export interface AppHandles {
   email?: TransactionalEmailProvider;
   executor: ReturnType<typeof createRunExecutor>;
   runtime: AgentRuntime;
+  passwordReset: OwnerPasswordReset;
   stop: () => Promise<void>;
 }
 
@@ -1199,6 +1202,7 @@ export async function createApp(
     email,
     executor,
     runtime,
+    passwordReset: ownerPasswordReset(prisma, auth),
     stop: async () => {
       // Keep host callbacks and tool transports available until saved progress is durable.
       await drainForShutdown(restartDrain, shutdown);

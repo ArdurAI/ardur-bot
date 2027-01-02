@@ -109,6 +109,10 @@ contextBridge.exposeInMainWorld("ardurbotDesktop", {
     available: () => ipcRenderer.invoke("desktop.memoryFolders.available"),
     select: (spaceId) => ipcRenderer.invoke("desktop.memoryFolders.select", spaceId),
   },
+  passwordReset: {
+    available: () => ipcRenderer.invoke("desktop.passwordReset.available"),
+    start: () => ipcRenderer.invoke("desktop.passwordReset.start"),
+  },
   localSettings: {
     request: (pathname, body) =>
       ipcRenderer.invoke("desktop.localSettings.request", pathname, body),

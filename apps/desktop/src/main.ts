@@ -86,6 +86,7 @@ import {
 } from "./memory-folders.js";
 import { installDesktopNotifications } from "./notifications.js";
 import { oauthCallbackFrom } from "./oauth-callback.js";
+import { installPasswordReset } from "./password-reset.js";
 import { RemoteListener } from "./remote-listener.js";
 import {
   bundledRendererCandidates,
@@ -1848,6 +1849,15 @@ const startup = app.whenReady().then(async () => {
     mode: () => currentSetup?.mode,
     stack: localStack,
     listener: remoteListener,
+  });
+  installPasswordReset({
+    window: () => mainWindow,
+    server: () => {
+      const origin = localMode.origin();
+      if (legacyCompose || currentSetup?.mode !== "new") return null;
+      if (!origin || normalizeServerUrl(currentTargetUrl ?? "") !== origin) return null;
+      return { origin, ask: (question) => localMode.askPasswordReset(question) };
+    },
   });
   ipcMain.handle("desktop.platform", () => process.platform);
   const storageUsage = () =>

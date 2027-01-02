@@ -282,6 +282,10 @@ docker compose --env-file .env -f infra/compose/docker-compose.prod.yml exec api
 For another installation, use its own Compose file. In a source checkout without Docker, run
 `pnpm password:reset person@example.com`. The link works once, within an hour, and ends the other
 sign-ins of this account. Whoever opens it can take over the account, so give it only to its owner.
+
+In the desktop app that runs the server itself, choose **Forgot password?** on the sign-in page. It
+sets a new password for the owner of the server.
+
 Paired devices keep their access; the owner of the server can remove them in Settings, under Devices.
 
 ### Logging

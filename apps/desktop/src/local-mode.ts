@@ -5,6 +5,7 @@ import { access, chmod, lstat, mkdir, rename, rmdir, stat, statfs } from "node:f
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { DesktopLocalStackState } from "@ardurbot/contracts";
+import type { PasswordResetQuestion } from "@ardurbot/contracts/password-reset-channel";
 import { hostGuardPaths } from "./host-service.js";
 import { localFoldersFile } from "./local-folders.js";
 import { writeServiceLog } from "./local-logs.js";
@@ -26,6 +27,7 @@ import {
   stopOwnedPostgres,
   writePersistedPort,
 } from "./local-postgres.js";
+import { askPasswordReset } from "./password-reset-question.js";
 import { isArdurBotHealth } from "./setup-config.js";
 import { readPrivateFile, writePrivateFile } from "./setup-store.js";
 
@@ -254,6 +256,12 @@ export class LocalModeController {
 
   origin(): string {
     return this.originUrl;
+  }
+
+  /** Asks the API of this run. Null while it does not run. */
+  async askPasswordReset(question: PasswordResetQuestion): Promise<string | null> {
+    const api = this.children.get("api");
+    return api ? askPasswordReset(api, question, this.deps.randomHex(16)) : null;
   }
 
   running(): boolean {
@@ -805,8 +813,8 @@ export class LocalModeController {
       shell: false,
       windowsHide: true,
       detached: this.deps.platform !== "win32",
-      // Nothing is sent over the channel. It closes when this app is gone, also after a crash,
-      // and the service then stops instead of working on beside the next app.
+      // The channel closes when this app is gone, also after a crash, and the service then stops
+      // instead of working on beside the next app. The API also answers `askPasswordReset` on it.
       stdio: ["ignore", "pipe", "pipe", "ipc"],
       env,
     });

@@ -57,6 +57,8 @@ request numbers are in brackets.
   at home and answers in its chat account. Before, it treated that device as its sender (#795).
 - After a forgotten password, the person who runs a server without email can make a link for a new one.
   The sign-in page says so; before, it did not mention a way back (#831).
+- The desktop app that runs the server itself can set a new password for its owner after **Forgot
+  password?** (#832).
 - The services of a server built from source start again after a crash or a reboot, as they already
   do with the published images (#781).
 - A bot that was busy while the database was away continues within seconds once it is back, instead
