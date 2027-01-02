@@ -706,6 +706,7 @@ request numbers are in brackets.
   Before, it said "Host operation could not finish" (#809).
 - The Files panel and "Open screen" name that cause too, on web and phone. Before, they said only
   that the files could not be loaded or the screen could not be opened (#811).
+- The same when that computer goes away in the middle of its start (#816).
 
 ### Added
 
