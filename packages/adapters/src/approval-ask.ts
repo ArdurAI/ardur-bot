@@ -12,6 +12,8 @@ const MAX_ARGUMENTS_LENGTH = 20_000;
 const MAX_PRIVATE_ARGUMENTS_LENGTH = 100_000;
 const KNOWS_PRIVATE =
   "This bot has read your notes, files or other private details, so it asks before other people get this.";
+const FROM_DEVICE =
+  "A paired device or chat account sent this task. It may not do this without your OK.";
 /** Listed first, because they say most about an action. */
 const DETAIL_KEYS = ["collection", "title", "to", "subject", "amount", "body"];
 const DESTINATION_KEY =
@@ -51,6 +53,8 @@ export function buildApprovalAskBlock(
     requester?: ApprovalRequester;
     /** The bot has read the owner's notes or files, and this would go to other people. */
     knowsPrivate?: boolean;
+    /** A paired device or chat account sent the task and may not do this itself. */
+    fromDevice?: boolean;
   },
 ): Extract<MessageBlock, { kind: "ask" }> {
   const found: string[] = [];
@@ -92,6 +96,7 @@ export function buildApprovalAskBlock(
       detail: visible(
         [
           requester,
+          options?.fromDevice ? FROM_DEVICE : undefined,
           `Identity: ${redactApprovalText(hostCommand.identity, { secrets: hidden })}`,
           hostCommand.workspace === null
             ? undefined
@@ -129,6 +134,7 @@ export function buildApprovalAskBlock(
           ? " It can run by itself later without asking you again."
           : ""));
   const head = [
+    options?.fromDevice ? FROM_DEVICE : undefined,
     options?.knowsPrivate ? KNOWS_PRIVATE : undefined,
     options?.integration
       ? [...new Set([options.integration.toolId, toolName])].join(" · ")

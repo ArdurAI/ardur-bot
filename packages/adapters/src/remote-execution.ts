@@ -91,7 +91,7 @@ export async function currentRemoteDecision(prisma: PrismaClient, runId: string,
         })
       : [];
   if (parents.some((parent) => parent.cancelRequestedAt)) throw new DispatchStopRequested();
-  let presence: Extract<RemotePolicyDecision, { kind: "presence" }> | null = null;
+  let waiting: Extract<RemotePolicyDecision, { allowed: false }> | null = null;
   for (const id of new Set(
     [
       run.originDeviceGrantId,
@@ -105,13 +105,30 @@ export async function currentRemoteDecision(prisma: PrismaClient, runId: string,
       tool,
     );
     if (decision.allowed) continue;
-    if (decision.kind === "presence") {
-      presence ??= decision;
-      continue;
-    }
-    return decision;
+    // One device that is refused outright decides for all; missing rights weigh more than presence.
+    if (!decision.askAtHome) return decision;
+    if (!waiting || (waiting.kind === "presence" && decision.kind === "authority"))
+      waiting = decision;
   }
-  return presence ?? { allowed: true as const };
+  return waiting ?? { allowed: true as const };
+}
+
+/** True only for an answer the task's owner gave in the app, never for one from a paired device. */
+export async function allowedAtHome(
+  prisma: PrismaClient,
+  run: Pick<Run, "id" | "userId">,
+  effectId: string,
+): Promise<boolean> {
+  const [effect, binding] = await Promise.all([
+    prisma.externalEffect.findUnique({ where: { id: effectId } }),
+    prisma.deviceApprovalBinding.findUnique({ where: { effectId } }),
+  ]);
+  return (
+    effect?.runId === run.id &&
+    effect.decision === "allow" &&
+    effect.decisionByUserId === run.userId &&
+    !binding?.answeredByGrantId
+  );
 }
 /** Built-ins have a deployment-local resource boundary, just as connectors have a revisioned resource. */
 export function remoteBuiltinApprovalRoute(
@@ -212,7 +229,7 @@ export async function validateDeviceApproval(
       (classifyRemoteTool(route.toolName) !== "ordinary" ||
         remotePermissionExpansion(route.toolName))
     )
-      throw new DeviceRequestError("Approve this on your Mac or phone.");
+      throw new DeviceRequestError("Approve this at home.");
     if (input.decision !== "deny") {
       const decision = await evaluateRemoteExecution(
         tx as PrismaClient,
@@ -220,6 +237,14 @@ export async function validateDeviceApproval(
         route.toolName,
       );
       if (!decision.allowed) throw new DeviceRequestError(decision.reason);
+      // Another device that sent the task may have fewer rights. Then this yes would be used up
+      // for nothing, so the card stays open for home.
+      const whole = await currentRemoteDecision(tx as PrismaClient, run.id, route.toolName).catch(
+        (error) => {
+          throw error instanceof DispatchStopRequested ? fail() : error;
+        },
+      );
+      if (!whole.allowed) throw new DeviceRequestError(whole.reason);
     }
     if (route.connectorId === "mcp") {
       const assignment = await mcpGrantForBot(tx as PrismaClient, run, route.resourceId);
@@ -304,17 +329,30 @@ export class ApprovalExpiredError extends DeviceRequestError {
   }
 }
 
-/** Keep transport decisions out of the executor's tool implementations. */
-export async function enforceRemoteExecution(input: {
-  prisma: PrismaClient;
-  runId: string;
-  tool: string;
-  pause: (reason: string, action: string) => Promise<void>;
-}): Promise<boolean> {
-  const decision = await currentRemoteDecision(input.prisma, input.runId, input.tool);
-  if (decision.allowed) return true;
-  await input.pause(decision.reason, decision.action);
-  return false;
+/** Tools that run without the executor's approval card, so nobody could be asked about them. */
+const TOOLS_WITHOUT_CARD = new Set([
+  "ask_user",
+  "list_bots",
+  "request_takeover",
+  "run_subagent",
+  "search_connectors",
+]);
+
+/**
+ * The remote ceiling for one tool: "allowed", or "ask" when only the owner at home can allow it.
+ * Anything else is refused with a reason the bot can pass on.
+ */
+export async function remoteCeiling(
+  prisma: PrismaClient,
+  runId: string,
+  tool: string,
+): Promise<"allowed" | "ask"> {
+  const decision = await currentRemoteDecision(prisma, runId, tool);
+  if (decision.allowed) return "allowed";
+  if (!decision.askAtHome) throw new DeviceRequestError(decision.reason);
+  if (TOOLS_WITHOUT_CARD.has(tool))
+    throw new DeviceRequestError(`A task from this device may not use ${tool}. Go on without it.`);
+  return "ask";
 }
 
 export function deviceThreadProjection(value: unknown, spaceId?: string): unknown {

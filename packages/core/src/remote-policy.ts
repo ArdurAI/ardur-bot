@@ -82,14 +82,9 @@ export type RemotePolicyDecision =
   | {
       allowed: false;
       reason: string;
-      action: "Approve on your Mac";
-      kind: "authority";
-    }
-  | {
-      allowed: false;
-      reason: string;
-      action: "Confirm on your phone";
-      kind: "presence";
+      kind: RemoteDenialKind;
+      /** The owner may still allow this one action at home. The device itself gains nothing. */
+      askAtHome: boolean;
     };
 export function checkRemoteTool(input: {
   tool: string;
@@ -98,22 +93,27 @@ export function checkRemoteTool(input: {
   lastPresenceAt: number | null;
   now: number;
 }): RemotePolicyDecision {
-  const desktop = (reason: string): RemotePolicyDecision => ({
+  const refuse = (reason: string): RemotePolicyDecision => ({
     allowed: false,
     reason,
-    action: "Approve on your Mac",
     kind: "authority",
+    askAtHome: false,
   });
-  if (input.revoked) return desktop("This device is no longer allowed to run work.");
+  if (input.revoked) return refuse("This device is no longer allowed to run work.");
   if (remotePermissionExpansion(input.tool))
-    return desktop("Change permissions or connections at home.");
+    return refuse("Change permissions or connections at home.");
   const scopes = effectiveRemoteAuthority(input.authority);
-  if (
-    !scopes.includes("dispatch") ||
-    !scopes.includes(classifyRemoteTool(input.tool)) ||
-    (DELEGATION_TOOLS.has(input.tool) && !scopes.includes("delegate"))
-  ) {
-    return desktop("This action needs approval at home.");
+  if (!scopes.includes("dispatch")) return refuse("This device may not start work.");
+  // The other bot would work under the same device's limits, so a yes at home could not help.
+  if (DELEGATION_TOOLS.has(input.tool) && !scopes.includes("delegate"))
+    return refuse("A task from this device may not give work to others. Do it yourself.");
+  if (!scopes.includes(classifyRemoteTool(input.tool))) {
+    return {
+      allowed: false,
+      reason: "This action needs approval at home.",
+      kind: "authority",
+      askAtHome: true,
+    };
   }
   if (
     classifyRemoteTool(input.tool) === "consequential" &&
@@ -124,8 +124,8 @@ export function checkRemoteTool(input: {
     return {
       allowed: false,
       reason: "Confirm your presence before this action runs.",
-      action: "Confirm on your phone",
       kind: "presence",
+      askAtHome: true,
     };
   }
   return { allowed: true };

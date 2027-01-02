@@ -3,7 +3,7 @@ import { BoardError, type WorkItem } from "@ardurbot/contracts/board";
 import { expect, it, vi } from "vitest";
 import { selectBuiltinToolsForRun } from "../executor.js";
 import { agentToolsForRequest } from "../pi-runtime.js";
-import { currentRemoteDecision, enforceRemoteExecution } from "../remote-execution.js";
+import { currentRemoteDecision, remoteCeiling } from "../remote-execution.js";
 import { advertisedHostTools } from "../remote-host-runtime.js";
 import { createArdurToolBridge } from "../runtimes/claude-mcp-bridge.js";
 import { parseBeadsItem } from "./beads.js";
@@ -736,7 +736,7 @@ function phoneBoard(options: {
 
 const phoneScope = { userId: "owner", spaceId: "space", botId: "builder", runId: "run" };
 
-it("keeps board writes when phone presence is stale and pauses board_create", async () => {
+it("keeps board writes when phone presence is stale and asks before board_create", async () => {
   const { prisma, board } = phoneBoard({
     scopes: ALL_DEVICE_SCOPES,
     lastPresenceAt: new Date(Date.now() - 11 * 60_000),
@@ -746,7 +746,7 @@ it("keeps board writes when phone presence is stale and pauses board_create", as
   expect(decision).toMatchObject({
     allowed: false,
     kind: "presence",
-    action: "Confirm on your phone",
+    askAtHome: true,
   });
   const access = await resolveBoardAccess(board, prisma as never, phoneScope);
   expect(access).toMatchObject({ board: "write", reason: null });
@@ -760,22 +760,8 @@ it("keeps board writes when phone presence is stale and pauses board_create", as
     }),
   ).not.toContain("This board is read-only for this run.");
   expect(names(access.board)).toContain("board_create");
-  const pause = vi.fn(async (_reason: string, _action: string) => undefined);
-  expect(
-    await enforceRemoteExecution({
-      prisma: prisma as never,
-      runId: "run",
-      tool: "board_create",
-      pause,
-    }),
-  ).toBe(false);
-  expect(
-    await enforceRemoteExecution({ prisma: prisma as never, runId: "run", tool: "shell", pause }),
-  ).toBe(false);
-  expect(pause.mock.calls.map((call) => call[1])).toEqual([
-    "Confirm on your phone",
-    "Confirm on your phone",
-  ]);
+  expect(await remoteCeiling(prisma as never, "run", "board_create")).toBe("ask");
+  expect(await remoteCeiling(prisma as never, "run", "shell")).toBe("ask");
 });
 
 it("keeps an ordinary grant read-only", async () => {
@@ -788,7 +774,7 @@ it("keeps an ordinary grant read-only", async () => {
   expect(decision).toMatchObject({
     allowed: false,
     kind: "authority",
-    action: "Approve on your Mac",
+    askAtHome: true,
   });
   const access = await resolveBoardAccess(board, prisma as never, phoneScope);
   expect(access).toMatchObject({ board: "read", reason: "read-only" });

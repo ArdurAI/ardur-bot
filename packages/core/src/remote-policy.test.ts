@@ -86,7 +86,7 @@ describe("remote execution ceiling", () => {
         lastPresenceAt: now - 11 * 60_000,
         now,
       }),
-    ).toMatchObject({ allowed: false, kind: "presence", action: "Confirm on your phone" });
+    ).toMatchObject({ allowed: false, kind: "presence", askAtHome: true });
     expect(
       checkRemoteTool({
         tool: "board_create",
@@ -95,7 +95,7 @@ describe("remote execution ceiling", () => {
         lastPresenceAt: now,
         now,
       }),
-    ).toMatchObject({ allowed: false, kind: "authority", action: "Approve on your Mac" });
+    ).toMatchObject({ allowed: false, kind: "authority", askAtHome: true });
   });
   it("allows a deploy only with scope and a fresh, non-future presence proof", () => {
     const input = { tool: "deploy", authority, revoked: false, now };
@@ -114,8 +114,22 @@ describe("remote execution ceiling", () => {
   ])("never permits %s from a device even with presence", (tool) => {
     expect(remotePermissionExpansion(tool)).toBe(true);
     expect(
-      checkRemoteTool({ tool, authority, revoked: false, lastPresenceAt: now, now }).allowed,
-    ).toBe(false);
+      checkRemoteTool({ tool, authority, revoked: false, lastPresenceAt: now, now }),
+    ).toMatchObject({ allowed: false, askAtHome: false });
+  });
+  it("leaves nothing to ask at home for a removed device or one that may not start work", () => {
+    const input = { tool: "shell", lastPresenceAt: now, now };
+    expect(checkRemoteTool({ ...input, authority, revoked: true })).toMatchObject({
+      allowed: false,
+      askAtHome: false,
+    });
+    expect(
+      checkRemoteTool({
+        ...input,
+        authority: { ...authority, space: ["read", "ordinary", "consequential"] },
+        revoked: false,
+      }),
+    ).toMatchObject({ allowed: false, askAtHome: false });
   });
   it("requires a separate delegation grant", () => {
     expect(
@@ -125,8 +139,8 @@ describe("remote execution ceiling", () => {
         revoked: false,
         lastPresenceAt: now,
         now,
-      }).allowed,
-    ).toBe(false);
+      }),
+    ).toMatchObject({ allowed: false, askAtHome: false });
     expect(
       checkRemoteTool({ tool: "message_bot", authority, revoked: false, lastPresenceAt: null, now })
         .allowed,

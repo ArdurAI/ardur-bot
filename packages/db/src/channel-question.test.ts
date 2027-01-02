@@ -29,9 +29,7 @@ it("resumes ordinary questions but refuses approval, secret, and presence asks",
     { actions: [{ id: "remote-retry", label: "Confirm" }] },
   ]) {
     findMany.mockResolvedValue([{ blocks: [{ kind: "ask", status: "pending", ...fields }] }]);
-    await expect(answerChannelQuestion(tx, input)).rejects.toThrow(
-      "Approve this on your Mac or phone.",
-    );
+    await expect(answerChannelQuestion(tx, input)).rejects.toThrow("Approve this at home.");
   }
   expect(answer).toHaveBeenCalledOnce();
 });

@@ -467,11 +467,12 @@ import { classifyProviderError, ProviderError } from "./provider-error.js";
 import { shouldRetryProviderFailure } from "./provider-retry-decision.js";
 import {
   ApprovalExpiredError,
+  allowedAtHome,
   approvalRequestRoute,
   bindDeviceApproval,
   DispatchStopRequested,
-  enforceRemoteExecution,
   remoteBuiltinApprovalRoute,
+  remoteCeiling,
   revalidateDeviceApprovalExecution,
   stopRemoteComputerWork,
 } from "./remote-execution.js";
@@ -3744,37 +3745,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return occurrence;
         };
 
-        const checkCeiling = async (name: string, calledName = name, executionId?: string) => {
+        const checkCeiling = async (name: string) => {
           const denied = await checkDelegationExecution(deps.prisma, runId, name);
           if (denied) throw new Error(denied);
-          return enforceRemoteExecution({
-            prisma: deps.prisma,
-            runId,
-            tool: name,
-            pause: async (reason, action) => {
-              await runStep("workspace", () => workspaceCheckpoint.flush());
-              await flushProgressSaves();
-              const paused = await deps.events.pauseRunForInput({
-                spaceId: run.spaceId,
-                threadId: run.threadId,
-                botId: run.botId,
-                runId,
-                attemptId: attempt.id,
-                leaseOwner: workerId,
-                leaseFence: fence,
-                blocks: [
-                  ...redactBlocks(segmentsBeforeAsk(calledName, executionId), runSecrets),
-                  {
-                    kind: "ask",
-                    text: reason,
-                    status: "pending",
-                    actions: [{ id: "remote-retry", label: action }],
-                  },
-                ],
-              });
-              if (!paused) throw new Error("This task could not pause; try again at home.");
-            },
-          });
+          return remoteCeiling(deps.prisma, runId, name);
         };
 
         const applyTool = async (
@@ -3846,6 +3820,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await recordEvidence("denied_by_rule", "capability");
             return { error: "This capability is disabled in this space." };
           }
+          // These two answer at once, before the check that every other tool gets below.
+          if (name === "list_bots" || name === "search_connectors") await checkCeiling(name);
           if (name === "list_bots") {
             const recordingError = await recordEvidence("allowed_by_default");
             if (recordingError) return recordingError;
@@ -4143,8 +4119,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "shell" && !commandRecording.matchesRequest(executionId, args)) {
             return { error: "This command changed during approval; request it again." };
           }
-          const enforceCeiling = () => checkCeiling(name, calledName, executionId);
-          if (!(await enforceCeiling())) return pauseForApproval();
+          // The sending device may not do this itself, so its owner is asked at home.
+          const asksAtHome = (await checkCeiling(name)) === "ask";
           if (!helperToolDelegations.has(executionId)) await chiefFeed?.startTool(connectorCall);
           const integrationDetails = await integrationApprovalDetailsForCall(
             deps.prisma,
@@ -4218,8 +4194,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const tooLong = knowsPrivate ? privateMessageTooLong(args) : undefined;
           if (tooLong) return { error: tooLong };
           const requiresApprovalByDefault =
-            requiresUnattendedApproval || knowsPrivate || toolRequiresApproval(name, viaConnector);
+            asksAtHome ||
+            requiresUnattendedApproval ||
+            knowsPrivate ||
+            toolRequiresApproval(name, viaConnector);
           const requiresMandatoryApproval =
+            asksAtHome ||
             integrationApproval === "ask-first" ||
             requiresUnattendedApproval ||
             knowsPrivate ||
@@ -4303,6 +4283,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // A built-in read keeps no effect row, unless the owner wants to review it first.
           const untrackedRead =
             readsOnly &&
+            !asksAtHome &&
             !knowsPrivate &&
             !nextApprovedTool &&
             approvalResolved.source !== "require_approval";
@@ -4319,6 +4300,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   consumedEffectIds,
                 );
           if (applied?.frozen) return { error: GOAL_FROZEN_EFFECT_ERROR };
+          // Rights can change while a person decides, so this is checked again before the action.
+          const enforceCeiling = async () => {
+            if ((await checkCeiling(name)) === "allowed") return;
+            const effectId = applied?.effect.id ?? peerBoundCall?.effectId;
+            if (!effectId || !(await allowedAtHome(deps.prisma, run, effectId)))
+              throw new Error("This action needs approval at home.");
+          };
 
           const runAutoReview = async () => {
             if (!injectedReview && !checker) return;
@@ -4486,7 +4474,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const claimOrReturn = async (
             from: "approved" | "intended",
           ): Promise<unknown | undefined> => {
-            if (!(await enforceCeiling())) return pauseForApproval();
+            await enforceCeiling();
             if (
               hostCommand &&
               !hostCommandApprovalMatches(
@@ -4575,6 +4563,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               integration: integrationDetails?.integration,
               requester: approvalRequester,
               knowsPrivate,
+              fromDevice: asksAtHome,
             });
             const paused = await deps.events.pauseRunForInput({
               helperDelegationId: helperToolDelegations.get(executionId),
@@ -4688,7 +4677,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // The approval is used up here. What the bot reads is not copied into the effect row.
           if (readsOnly && applied && claimedEffect)
             await completeEffect(deps, applied.effect.id, "executing", { ok: true });
-          if (!(await enforceCeiling())) return pauseForApproval();
+          await enforceCeiling();
           const recordingError = await recordEvidence(allowKind, allowRuleId, allowDecisionId);
           if (recordingError) return recordingError;
           const chiefAdmission = await admitChiefAction(deps.prisma, {
@@ -7621,7 +7610,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ? undefined
                 : async (name) => {
                     if (await suspendAtBoundary()) throw new Error("Turn suspended for restart.");
-                    return (await checkCeiling(name)) ? undefined : pauseForApproval();
+                    // "ask" goes on: the call itself brings the card, with its details.
+                    await checkCeiling(name);
+                    return undefined;
                   },
               admitHelper: async (executionId, name, task, card) => {
                 if (peerReadOnly) {

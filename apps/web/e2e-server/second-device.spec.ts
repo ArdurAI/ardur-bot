@@ -99,11 +99,19 @@ test("the command-line tool is a second device until the owner removes it", asyn
     await page.goto(`/app/${bot.id}`);
     const allow = page.getByRole("button", { name: "Allow once", exact: true });
     await expect(allow).toBeVisible();
+    await expect(page.getByText("A paired device or chat account sent this task.")).toBeVisible();
     await captureScreenshot(page, testInfo, "server-devices-asked");
     await allow.click();
     const answer = await ardur(...wait);
     expect(answer.said).toContain("cup-42");
     expect(answer.code).toBe(0);
+    // The yes was for that one command. The next one asks again, and a no keeps it from running.
+    const next = await ardur("send", bot.name, "run: printf 'cup-%s' 44", "--wait");
+    const nextWait = /ardur (wait --run \S+)$/.exec(next.said)?.[1]?.split(" ") ?? [];
+    await page.getByRole("button", { name: "Deny", exact: true }).click();
+    const denied = await ardur(...nextWait);
+    console.log("denied", denied.code, denied.said);
+    expect(denied.said).not.toContain("cup-44");
 
     devices = await openDevices(page);
     const device = devices.getByRole("listitem").filter({ hasText: "Command line" });

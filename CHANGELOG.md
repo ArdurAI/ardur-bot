@@ -491,6 +491,9 @@ request numbers are in brackets.
 - `ardur send` with a wrong bot name says so and lists your bots (#697).
 - When `ardur send --wait` stops because a task needs your answer at home, it prints the command that
   goes on waiting (#794).
+- When a task from a paired device or chat account needs your OK at home, the card now shows what the
+  bot wants to do, with "Allow once" and "Deny". Before, it had one button, and pressing that only
+  brought the same card back (#794).
 - The phone app says that a group needs two to six bots (#698).
 - The phone app reads one message aloud at a time, and you can stop it (#699).
 - Voice calls read the new answers of the bot, in order. Before, a call could read an older reply
