@@ -1,16 +1,18 @@
 import type { SandboxProvider } from "@ardurbot/adapter-kit";
 import type { HostCommandApproval } from "@ardurbot/contracts";
 import { ALL_DEVICE_SCOPES, canonicalDispatchJson } from "@ardurbot/contracts";
+import { peerEffectArgsDigest } from "@ardurbot/core/node/peer-effect-digest";
 import type { PrismaClient } from "@ardurbot/db";
 import { deviceDigest } from "@ardurbot/db";
 import { describe, expect, it, vi } from "vitest";
 import { boundDirectApprovalRequest } from "./approval-effect.js";
 import {
+  allowedAtHome,
   currentRemoteDecision,
   deviceThreadProjection,
-  enforceRemoteExecution,
   REMOTE_APPROVAL_MARKER,
   remoteBuiltinApprovalRoute,
+  remoteCeiling,
   revalidateDeviceApprovalExecution,
   stopRemoteComputerWork,
   validateDeviceApproval,
@@ -164,18 +166,47 @@ describe("executor device boundary", () => {
       expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
     },
   );
-  it("pauses a deploy the bot may run, then permits it with presence, and blocks after revocation", async () => {
+  it("asks about a deploy the bot may run, then permits it with presence, and blocks after revocation", async () => {
     const f = fixture();
     f.grant.lastPresenceAt = new Date(0);
-    const pause = vi.fn(async () => undefined);
-    expect(
-      await enforceRemoteExecution({ prisma: f.db, runId: "run", tool: "deploy", pause }),
-    ).toBe(false);
-    expect(pause).toHaveBeenCalledWith(expect.any(String), "Confirm on your phone");
+    expect(await remoteCeiling(f.db, "run", "deploy")).toBe("ask");
     f.grant.lastPresenceAt = new Date();
-    expect((await currentRemoteDecision(f.db, "run", "deploy")).allowed).toBe(true);
+    expect(await remoteCeiling(f.db, "run", "deploy")).toBe("allowed");
     f.grant.revokedAt = new Date();
-    expect((await currentRemoteDecision(f.db, "run", "deploy")).allowed).toBe(false);
+    await expect(remoteCeiling(f.db, "run", "deploy")).rejects.toThrow("no longer allowed");
+  });
+  it("refuses what nobody can be asked about", async () => {
+    const f = fixture();
+    f.grant.scopes = ["dispatch", "ordinary"];
+    expect(await remoteCeiling(f.db, "run", "shell")).toBe("ask");
+    for (const tool of ["run_subagent", "message_bot", "spawn_bot", "ask_members"])
+      await expect(remoteCeiling(f.db, "run", tool)).rejects.toThrow("may not give work to others");
+    for (const tool of ["list_bots", "search_connectors"])
+      await expect(remoteCeiling(f.db, "run", tool)).rejects.toThrow("Go on without it");
+    await expect(remoteCeiling(f.db, "run", "set_tool_policy")).rejects.toThrow("at home");
+  });
+  it("counts only the owner's own answer in the app as an answer at home", async () => {
+    const f = fixture();
+    const effect = { ...f.effect, decision: "allow", decisionByUserId: "owner" };
+    const db = {
+      ...f.tx,
+      externalEffect: { findUnique: async () => effect },
+    } as unknown as PrismaClient;
+    const run = { id: "run", userId: "owner" };
+    expect(await allowedAtHome(db, run, "effect")).toBe(true);
+    f.binding.answeredByGrantId = "phone";
+    expect(await allowedAtHome(db, run, "effect")).toBe(false);
+    f.binding.answeredByGrantId = null;
+    for (const change of [
+      { decision: "deny" },
+      { decisionByUserId: "someone-else" },
+      { runId: "other-run" },
+    ]) {
+      const before = { ...effect };
+      Object.assign(effect, change);
+      expect(await allowedAtHome(db, run, "effect")).toBe(false);
+      Object.assign(effect, before);
+    }
   });
   it("rechecks every contributing device after steering and delegation", async () => {
     const f = fixture();
@@ -184,6 +215,64 @@ describe("executor device boundary", () => {
       where.id === "phone-b" ? { ...f.grant, scopes: ["read" as const] } : f.grant,
     );
     expect((await currentRemoteDecision(f.db, "run", "shell")).allowed).toBe(false);
+  });
+  it("keeps the card open for home when a phone answers for a device with fewer rights", async () => {
+    const f = fixture();
+    f.run.originDeviceGrantId = "chat";
+    f.tx.deviceGrant.findUnique.mockImplementation(async ({ where }) =>
+      where.id === "chat"
+        ? { ...f.grant, id: "chat", scopes: ["dispatch" as const, "ordinary" as const] }
+        : f.grant,
+    );
+    await expect(validateDeviceApproval(f.db, f.effect, f.answer)).rejects.toThrow(
+      "needs approval at home",
+    );
+    expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
+    await validateDeviceApproval(f.db, f.effect, { ...f.answer, decision: "deny" });
+    expect(f.binding.answeredByGrantId).toBe("phone");
+  });
+  it("leaves a bound hold of a task from home open when the phone may not do the action", async () => {
+    const f = fixture();
+    f.run.originDeviceGrantId = "";
+    f.run.remoteDeviceGrantIds = [];
+    f.grant.scopes = ["approve", "dispatch", "ordinary"];
+    const bound = {
+      kind: "connector-write",
+      toolName: "destination.write",
+      resourceRef: "destination:drafts",
+      argsDigest: peerEffectArgsDigest({ title: "Draft" }),
+      args: { title: "Draft" },
+    };
+    f.effect.kind = "peer_hold";
+    f.effect.request = {
+      deliveryId: "held-delivery",
+      authorityFingerprint: "fingerprint",
+      requestedEffects: [bound],
+      preparationOnly: false,
+      boundEffect: bound,
+    };
+    f.binding.requestFingerprint = deviceDigest(canonicalDispatchJson(f.effect.request));
+    const answer = { ...f.answer, requestFingerprint: f.binding.requestFingerprint };
+    Object.assign(f.tx, {
+      deploymentSettings: { findUnique: vi.fn(async () => ({ ownerUserId: "owner" })) },
+    });
+    await expect(validateDeviceApproval(f.db, f.effect, answer)).rejects.toThrow(
+      "needs approval at home",
+    );
+    expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
+  });
+  it("never takes a connected tool for the built-in one of the same name", async () => {
+    const f = fixture();
+    f.grant.scopes = ["approve", "dispatch", "ordinary"];
+    f.effect.request = boundDirectApprovalRequest(
+      { connectorId: "mcp", resourceId: "connector", resourceRevision: 2, toolName: "read_file" },
+      { target: "test" },
+      REMOTE_APPROVAL_MARKER,
+    );
+    f.binding.requestFingerprint = deviceDigest(canonicalDispatchJson(f.effect.request));
+    const answer = { ...f.answer, requestFingerprint: f.binding.requestFingerprint };
+    await expect(validateDeviceApproval(f.db, f.effect, answer)).rejects.toThrow("at home");
+    expect(f.tx.deviceApprovalBinding.updateMany).not.toHaveBeenCalled();
   });
   it("rejects an unbound legacy approval", async () => {
     const f = fixture();
@@ -363,7 +452,7 @@ describe("channel approval ceiling", () => {
     f.binding.requestFingerprint = deviceDigest(canonicalDispatchJson(f.effect.request));
     f.answer.requestFingerprint = f.binding.requestFingerprint;
     await expect(validateDeviceApproval(f.db, f.effect, f.answer)).rejects.toThrow(
-      "Approve this on your Mac or phone.",
+      "Approve this at home.",
     );
   });
 });

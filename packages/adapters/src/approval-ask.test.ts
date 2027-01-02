@@ -972,6 +972,16 @@ describe("text for other people", () => {
   });
 });
 
+it("says that a paired device sent the task", () => {
+  const card = buildApprovalAskBlock("effect", "shell", { command: "ls" }, [], {
+    allowAlways: false,
+    fromDevice: true,
+  });
+  expect(card.detail).toMatch(/^A paired device or chat account sent this task\./);
+  expect(card.detail).toContain("ls");
+  expect(card.actions?.map((action) => action.label)).toEqual(["Allow once", "Deny"]);
+});
+
 it("shows every letter of a long message with private details, or refuses it", () => {
   const body = `start ${"tea ".repeat(9_000)}end`;
   const name = `field_${"x".repeat(300)}`;

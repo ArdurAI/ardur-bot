@@ -44,6 +44,7 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
     data: null as unknown,
   };
   let exitCode = 0;
+  let stillGoing = false;
   const controller = new AbortController();
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -164,6 +165,7 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
         if (run.status === "waiting_input" || run.status === "waiting_takeover") {
           result.verdict = "error";
           result.failureReason = "This run needs input at home; waiting stopped.";
+          stillGoing = true;
           exitCode = 4;
           break;
         }
@@ -185,6 +187,7 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
       result.verdict = "deadline";
       result.failureReason =
         "The deadline was reached. Waiting stopped; the task was not cancelled.";
+      stillGoing = true;
       exitCode = 3;
     } else {
       result.verdict = "error";
@@ -198,8 +201,10 @@ export async function runDeviceCommand(command: Command, deps: CommandDependenci
     if (timer) clearTimeout(timer);
     result.elapsedMs = Math.max(0, Math.round(deps.now() - started));
   }
+  const again =
+    stillGoing && result.runId ? `\nTo go on waiting: ardur wait --run ${result.runId}` : "";
   const text =
-    result.failureReason ??
+    (result.failureReason && `${result.failureReason}${again}`) ??
     (result.replyText ||
       (command.kind === "send"
         ? `Task ${result.taskId}\nRun ${result.runId}`

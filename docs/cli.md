@@ -127,7 +127,9 @@ round trip. Polls read saved state; they do not start model turns. Work keeps th
 model and computer, normal costs and approvals. Each network request times out after 15 seconds.
 Both `send --wait` and `wait --run` have a 180-second default overall deadline; `--timeout`
 accepts seconds or an `ms`, `s` or `m` suffix. A deadline or interruption stops waiting,
-**not the task**. Approval waits ask you to continue at home. Use `stop` to request cancellation;
+**not the task**. Approval waits ask you to continue at home: for example, a shell command in a
+task from a device waits there, with its details, until you allow or deny it. Without `--json`
+the tool then prints the `ardur wait` command that goes on waiting. Use `stop` to request cancellation;
 only the run's later confirmation establishes that work stopped.
 
 ### Command results

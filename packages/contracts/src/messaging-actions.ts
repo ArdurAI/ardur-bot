@@ -8,7 +8,7 @@ export const CHAT_COPY = {
   accepted: "Accepted — working on it.",
   waiting: "Waiting for home.",
   stopped: "Stopped.",
-  stronger: "Approve this on your Mac or phone.",
+  stronger: "Approve this at home.",
   pair: "Pair your account with Ardur first.",
   secrets: "Add secrets in Settings, not in chat.",
 } as const;

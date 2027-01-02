@@ -21,7 +21,13 @@ import type {
 } from "@ardurbot/adapter-kit";
 import { RequestUsageCollector, usageEvent } from "@ardurbot/adapter-kit";
 import type { CommandBlock as FixtureCommandBlock, MessageBlock } from "@ardurbot/contracts";
-import { RUN_STALLED_MESSAGE, RuntimePinError, runtimePinProblem } from "@ardurbot/contracts";
+import {
+  ALL_DEVICE_SCOPES,
+  DEFAULT_DEVICE_SCOPES,
+  RUN_STALLED_MESSAGE,
+  RuntimePinError,
+  runtimePinProblem,
+} from "@ardurbot/contracts";
 import type { ActionApprovalRule } from "@ardurbot/core";
 import {
   legacyScopedToolEffectIdempotencyKey,
@@ -96,6 +102,8 @@ type Effect = {
   request: unknown;
   result?: unknown;
   reviewDecision?: string;
+  decision?: string;
+  decisionByUserId?: string;
 };
 
 type ToolCall = {
@@ -2006,6 +2014,109 @@ it("fails a run whose computer engine is not configured with the fix instead of 
   expect(f.runtimeRun).not.toHaveBeenCalled();
   expect(f.prisma.attempt.update).not.toHaveBeenCalledWith(
     expect.objectContaining({ data: expect.objectContaining({ status: "setup_failed" }) }),
+  );
+});
+
+describe("a command in a task from a paired device", () => {
+  function fromDevice(runId: string) {
+    const f = fixture(runId);
+    f.runRecord.originDeviceGrantId = "phone";
+    const grant = {
+      id: "phone",
+      kind: "device",
+      instanceId: "home",
+      spaceId: "space-1",
+      userId: "user-1",
+      scopes: [...DEFAULT_DEVICE_SCOPES],
+      trustedAt: new Date(0),
+      revokedAt: null as Date | null,
+      lastPresenceAt: null,
+    };
+    const binding = { answeredByGrantId: null as string | null };
+    Object.assign(f.prisma, {
+      deviceGrant: { findUnique: vi.fn(async () => grant) },
+      instanceIdentity: {
+        findUnique: vi.fn(async () => ({ instanceId: "home", scopes: [...ALL_DEVICE_SCOPES] })),
+      },
+      spaceMember: { findUnique: vi.fn(async () => ({ id: "member" })) },
+      remoteAuthorityPolicy: { findMany: vi.fn(async () => []) },
+      deviceAuditEvent: { create: vi.fn(async () => ({})) },
+      deviceApprovalBinding: {
+        findUnique: vi.fn(async () => binding),
+        upsert: vi.fn(async () => binding),
+      },
+    });
+    const refused: string[] = [];
+    f.runtimeRun.mockImplementation(async function* (request) {
+      const args = { command: "echo tea" };
+      yield { type: "tool", name: "shell", args, executionId: "one" };
+      try {
+        // Every bot program asks about the name first, and then makes the call.
+        const answer = await request.authorizeTool!("shell");
+        if (!answer) await request.executeTool!("shell", args, "one");
+      } catch (error) {
+        refused.push(error instanceof Error ? error.message : "Unexpected failure");
+      }
+      yield { type: "done", text: "Done" };
+    });
+    const answer = (decisionByUserId: string) => {
+      Object.assign(f.effects[0]!, { status: "approved", decision: "allow", decisionByUserId });
+      f.runRecord.status = "queued";
+      return f.executor.continueRun(runId, "worker-1");
+    };
+    return { f, grant, binding, refused, answer };
+  }
+
+  it("is shown to the owner at home and runs once after their yes", async () => {
+    const { f, refused, answer } = fromDevice("device-allowed");
+    await f.executor.continueRun("device-allowed", "worker-1");
+    expect(f.sandboxExecute).not.toHaveBeenCalled();
+    expect(f.events.pauseRunForInput).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blocks: [
+          expect.objectContaining({
+            kind: "ask",
+            text: "Run this command?",
+            detail: expect.stringContaining("echo tea"),
+            actions: [
+              { id: "allow", label: "Allow once" },
+              { id: "deny", label: "Deny" },
+            ],
+          }),
+        ],
+      }),
+    );
+    await answer("user-1");
+    expect(refused).toEqual([]);
+    expect(f.events.pauseRunForInput).toHaveBeenCalledOnce();
+    expect(f.sandboxExecute).toHaveBeenCalledOnce();
+  });
+  it.each(["list_bots", "search_connectors"])("gets no answer from %s either", async (name) => {
+    const { f, refused } = fromDevice("device-early");
+    // Searching for connectors is off in a new space.
+    Object.assign(f.prisma.space, {
+      findUnique: vi.fn(async () => ({ allowedModelDestinations: null, connectorSearch: true })),
+    });
+    f.runtimeRun.mockImplementation(async function* (request) {
+      await request.executeTool!(name, { query: "mail" }, "early").catch((error: Error) => {
+        refused.push(error.message);
+      });
+      yield { type: "done", text: "Done" };
+    });
+    await f.executor.continueRun("device-early", "worker-1");
+    expect(refused).toEqual([`A task from this device may not use ${name}. Go on without it.`]);
+  });
+  it.each(["another person", "the device", "a removed device"])(
+    "does not run with a yes from %s",
+    async (who) => {
+      const { f, grant, binding, refused, answer } = fromDevice("device-refused");
+      await f.executor.continueRun("device-refused", "worker-1");
+      if (who === "the device") binding.answeredByGrantId = "phone";
+      if (who === "a removed device") grant.revokedAt = new Date();
+      await answer(who === "another person" ? "user-2" : "user-1");
+      expect(refused).toHaveLength(1);
+      expect(f.sandboxExecute).not.toHaveBeenCalled();
+    },
   );
 });
 
