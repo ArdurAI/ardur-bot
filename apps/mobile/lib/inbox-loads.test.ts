@@ -5,13 +5,13 @@ import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Home from "../app/index";
-import { useBoardNotifications } from "./board-notifications";
+import { useNotificationTaps } from "./board-notifications";
 
 const api = vi.hoisted(() => ({
   rpc: vi.fn(),
   initial: vi.fn(),
   select: vi.fn(),
-  router: { push: vi.fn() },
+  router: { push: vi.fn(), navigate: vi.fn() },
   last: vi.fn(),
   listen: vi.fn(),
   focused: true,
@@ -216,14 +216,42 @@ it("discards a search that resolves while the inbox is blurred", async () => {
 });
 
 function Listener() {
-  useBoardNotifications(true);
+  useNotificationTaps(true);
   return null;
 }
 
-function response(id: string) {
-  const board = { spaceId: id, workspaceId: "workspace", itemId: id };
-  return { notification: { request: { identifier: id, content: { data: { board } } } } };
+function tap(identifier: string, data: Record<string, unknown>) {
+  return { notification: { request: { identifier, content: { data } } } };
 }
+
+function response(id: string) {
+  return tap(id, { board: { spaceId: id, workspaceId: "workspace", itemId: id } });
+}
+
+it("opens the chat that a tapped message is about, also over a slow board", async () => {
+  const old = pending();
+  api.last.mockResolvedValueOnce(null);
+  api.select.mockReturnValueOnce(old.promise);
+  await act(async () => root.render(h(Listener)));
+  const notify = api.listen.mock.calls[0]![0];
+  const chat = { kind: "completion", botId: "tea", threadId: "thread", spaceId: "kitchen" };
+  await act(async () => notify(response("first")));
+  await act(async () => notify(tap("bot", chat)));
+  await act(async () => old.resolve(true));
+  expect(api.router.push).not.toHaveBeenCalled();
+  expect(api.router.navigate).toHaveBeenCalledExactlyOnceWith({
+    pathname: "/thread",
+    params: { botId: "tea", spaceId: "kitchen" },
+  });
+  await act(async () => notify(tap("group", { ...chat, groupId: "cooks" })));
+  expect(api.router.navigate).toHaveBeenLastCalledWith({
+    pathname: "/group-thread",
+    params: { groupId: "cooks", spaceId: "kitchen" },
+  });
+  // A server from before this change does not name the space.
+  await act(async () => notify(tap("old", { kind: "completion", botId: "tea" })));
+  expect(api.router.navigate).toHaveBeenCalledTimes(2);
+});
 
 it.each(["startup lookup", "space selection"])(
   "prefers the latest notification over a slow %s",

@@ -21,7 +21,19 @@ export function boardNotificationTarget(data: Record<string, unknown>) {
     return null;
   return { spaceId: target.spaceId, workspace: target.workspaceId, item: target.itemId };
 }
-export function useBoardNotifications(ready: boolean) {
+
+/** The page of the chat that a message about a bot's task belongs to. It selects the space itself. */
+export function chatNotificationRoute(data: Record<string, unknown>) {
+  const { spaceId, botId, groupId } = data;
+  if (typeof spaceId !== "string" || !spaceId) return null;
+  if (typeof groupId === "string" && groupId)
+    return { pathname: "/group-thread" as const, params: { groupId, spaceId } };
+  if (typeof botId !== "string" || !botId) return null;
+  return { pathname: "/thread" as const, params: { botId, spaceId } };
+}
+
+/** Opens what a tapped notification is about: the board item, or the chat. */
+export function useNotificationTaps(ready: boolean) {
   const router = useRouter();
   useEffect(() => {
     if (!ready) return;
@@ -32,13 +44,18 @@ export function useBoardNotifications(ready: boolean) {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response || !active || lastId === response.notification.request.identifier) return;
       lastId = response.notification.request.identifier;
-      const target = boardNotificationTarget(response.notification.request.content.data ?? {});
+      const data = response.notification.request.content.data ?? {};
+      const target = boardNotificationTarget(data);
+      const chat = target ? null : chatNotificationRoute(data);
       const current = ++revision;
-      if (!target) return;
-      // Space selection persists asynchronously. Only the latest tap may open a board.
+      if (!target && !chat) return;
+      // Space selection persists asynchronously. Only the latest tap may open a page.
       selection = selection
         .then(async () => {
           if (!active || current !== revision) return;
+          // Unlike push, this does not put a chat that is already open on top of itself.
+          if (chat) router.navigate(chat);
+          if (!target) return;
           if ((await selectSpace(target.spaceId)) && active && current === revision) {
             router.push({
               pathname: "/overview",

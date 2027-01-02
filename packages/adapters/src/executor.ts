@@ -9004,6 +9004,7 @@ export async function notifyRun(
       delegationRootTaskId: true,
       trigger: true,
       originDeviceGrantId: true,
+      thread: { select: { groupId: true } },
     },
   });
   if (!delegated || delegated.delegationId) return;
@@ -9018,11 +9019,12 @@ export async function notifyRun(
       delegated ?? {},
       message.kind === "help" || message.kind === "takeover",
     );
+    const { groupId } = delegated.thread;
     await notify(
       { id: run.id, category, title: message.title, body: message.body, threadId: run.threadId },
       preferences.notifications,
       () =>
-        deps.notifications!.send(message, {
+        deps.notifications!.send(groupId ? { ...message, groupId } : message, {
           operationId: "notify",
           traceId: run.botId,
           spaceId: run.spaceId,

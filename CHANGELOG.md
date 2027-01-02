@@ -519,6 +519,8 @@ request numbers are in brackets.
   approval rules. Models no longer says "Deployment default" before the setting is read (#708).
 - A file you attach keeps its name in the bot's folder, followed by an id. The bot finds it again in a
   later message, and you recognize it in Files (#785).
+- On the phone, a tap on a message about a bot's answer or question opens that chat, also when it
+  is in another space. Before, the app opened on the page it was on (#797).
 - In the phone app, models, voice, group settings, a routine and AI data sharing offer "Retry" when
   they cannot be loaded (#709).
 - In a voice call the bot gets everything that was said. Before, "Yes, but not the second one" arrived

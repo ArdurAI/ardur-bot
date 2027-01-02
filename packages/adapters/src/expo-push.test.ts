@@ -135,6 +135,29 @@ describe("expo push", () => {
     expect(body.data.kind).toBe("takeover");
   });
 
+  it("says which chat the message is about", async () => {
+    const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-push-"));
+    dirs.push(dataDir);
+    await savePushToken(dataDir, "user-1", "ExponentPushToken[test]");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      jsonResponse({ data: { status: "ok", id: "ticket" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const push = new ExpoPushProvider(dataDir);
+    const message = {
+      kind: "completion" as const,
+      title: "Finished",
+      body: "",
+      botId: "bot-1",
+      threadId: "th-1",
+    };
+    await push.send(message, notifyContext);
+    await push.send({ ...message, groupId: "group-1" }, notifyContext);
+    const chats = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)).data);
+    const chat = { kind: "completion", botId: "bot-1", threadId: "th-1", spaceId: "w" };
+    expect(chats).toEqual([chat, { ...chat, groupId: "group-1" }]);
+  });
+
   it("throws when Expo rejects the request", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "ardurbot-push-"));
     dirs.push(dataDir);
