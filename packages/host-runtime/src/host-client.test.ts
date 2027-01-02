@@ -8,6 +8,7 @@ import { HostClient } from "./host-client.js";
 
 const response = vi.hoisted(() => ({
   refusalId: undefined as string | undefined,
+  engineReason: undefined as string | undefined,
   reason: "original error",
 }));
 // Protocol-only socket: never connects to a host or opens a listening port.
@@ -34,6 +35,7 @@ vi.mock("ws", () => ({
                 problem: {
                   ...hostLostProblem(request, response.reason),
                   refusalId: response.refusalId,
+                  engineReason: response.engineReason,
                 },
               }),
             ),
@@ -83,3 +85,10 @@ it.each([undefined, "future-refusal"])(
     await expect(refused()).rejects.toMatchObject({ message: response.reason });
   },
 );
+it.each([
+  ["host-key-changed", "host-key-changed"],
+  ["future-reason", "original error"],
+])("names why another computer could not be used: %s", async (engineReason, message) => {
+  Object.assign(response, { refusalId: undefined, engineReason, reason: "original error" });
+  await expect(refused()).rejects.toThrow(message);
+});

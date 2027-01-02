@@ -501,16 +501,13 @@ export class HostAgent {
       state.abort.signal.throwIfAborted();
       await this.wire.send({ v: 1, type: "end", id: request.id });
     } catch (error) {
-      if (
-        request.operation.op === "computer.remote.call" &&
-        request.operation.action.type === "test"
-      ) {
-        const reason = engineFailureReason(error);
-        if (reason) {
-          await send("result", { error: "engine-probe-failed", reason });
-          await this.wire.send({ v: 1, type: "end", id: request.id });
-          return;
-        }
+      const remote =
+        request.operation.op === "computer.remote.call" ? request.operation.action : null;
+      const engineReason = remote ? engineFailureReason(error) : null;
+      if (engineReason && remote?.type === "test") {
+        await send("result", { error: "engine-probe-failed", reason: engineReason });
+        await this.wire.send({ v: 1, type: "end", id: request.id });
+        return;
       }
       try {
         await this.wire.send({
@@ -522,10 +519,13 @@ export class HostAgent {
               ? error.problem
               : error instanceof CommandRefusalError
                 ? { ...hostLostProblem(request, error.message), refusalId: error.refusalId }
-                : hostLostProblem(
-                    request,
-                    "Host operation could not finish — check registered folders and the runtime.",
-                  ),
+                : {
+                    ...hostLostProblem(
+                      request,
+                      "Host operation could not finish — check registered folders and the runtime.",
+                    ),
+                    ...(engineReason ? { engineReason } : {}),
+                  },
         });
       } catch {
         // A malformed or oversized operation error must not disconnect other host operations.
