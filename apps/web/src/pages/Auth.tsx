@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FeatureDocsLink } from "../components/FeatureDocsLink";
 import { authClient } from "../lib/auth";
 import { authReturnPath } from "../lib/auth-return-path";
+import { desktopBridge } from "../lib/desktop";
 import { clearSpaceSelection } from "../lib/rpc";
 import { signInMessage } from "../lib/sign-in-message";
 
@@ -56,6 +57,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // In the address, so that this survives a reload.
   const sent = resetSent || searchParams.get("verify") === "email";
   const [reset, setReset] = useState<PasswordResetCapabilities | null>(null);
+  // The desktop app that runs the server itself can set a new password. Null until it answered.
+  const desktopReset = mode === "forgot" ? desktopBridge()?.passwordReset : undefined;
+  const [ownServer, setOwnServer] = useState<boolean | null>(desktopReset ? null : false);
   const noEmail = mode === "forgot" && reset !== null && !reset.passwordReset;
   const passwordFieldId = mode === "in" ? "current-password" : "new-password";
   const title = sent ? (
@@ -82,6 +86,33 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       controller.abort();
     };
   }, [mode]);
+
+  useEffect(() => {
+    if (!desktopReset) return;
+    let active = true;
+    void desktopReset
+      .available()
+      .catch(() => false)
+      .then((available) => {
+        if (active) setOwnServer(available);
+      });
+    return () => {
+      active = false;
+    };
+  }, [desktopReset]);
+
+  async function resetInApp() {
+    setPending(true);
+    setError(null);
+    try {
+      // The app asks the person and then opens the page for the new password.
+      await desktopReset?.start();
+    } catch {
+      setError(t`Could not reset password`);
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -142,11 +173,29 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         </div>
       ) : noEmail ? (
         <div className="w-full text-center">
-          <p role="status" className="text-muted-foreground">
-            <Trans>
-              This server sends no email. The person who runs it can make a link for a new password.
-            </Trans>
-          </p>
+          {ownServer ? (
+            <Button
+              type="button"
+              size="lg"
+              disabled={pending}
+              className={submitClass}
+              onClick={() => void resetInApp()}
+            >
+              <Trans>Choose a new password</Trans>
+            </Button>
+          ) : ownServer === false ? (
+            <p role="status" className="text-muted-foreground">
+              <Trans>
+                This server sends no email. The person who runs it can make a link for a new
+                password.
+              </Trans>
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="mt-3 w-full text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <Link to={authLink("/sign-in")} className="mt-6 inline-block font-medium text-foreground">
             <Trans>Back to sign in</Trans>
           </Link>

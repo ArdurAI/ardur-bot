@@ -15,6 +15,7 @@
     "./desktop-setup": "./src/desktop-setup.js",
     "./host-folders": "./src/host-folders.js",
     "./device-paths": "./src/device-paths.js",
+    "./password-reset-channel": "./src/password-reset-channel.js",
     "./local-settings": "./src/local-settings.js",
     "./runtime-pins": "./src/runtime-pins.ts",
     "./failure-categories": "./src/failure-categories.ts",

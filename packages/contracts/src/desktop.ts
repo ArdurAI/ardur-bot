@@ -113,6 +113,11 @@ export interface ArdurBotDesktop {
     available: () => Promise<boolean>;
     select: (spaceId: string) => Promise<{ path: string } | null>;
   };
+  /** A new password for the owner of the server that this app runs itself. */
+  passwordReset?: {
+    available: () => Promise<boolean>;
+    start: () => Promise<void>;
+  };
   /** Only the isolated local settings window is authorized to call this bridge. */
   localSettings?: {
     request: (pathname: string, body: string) => Promise<{ status: number; body: string }>;

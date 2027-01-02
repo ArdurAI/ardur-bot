@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -336,6 +336,75 @@ test("the person stays signed in when the app is killed and started again", asyn
   await expect.poll(() => left.filter(runs), { timeout: 30_000 }).toEqual([]);
   await runCommand(again, "echo warm-$((50+5))", "warm-55");
   await again.screenshot({ path: path.join(SCREENS, "36-local-app-after-a-kill.png") });
+});
+
+/** Counts the ends of the channels of both services, and those among its own open files. */
+function lookForChannels(app: number) {
+  return `
+mine=$(ls -l /proc/self/fd)
+ends=0
+seen=0
+for service in $(pgrep -P ${app} -f '/(api|worker)/src/index.ts'); do
+  end=$(readlink /proc/$service/fd/3 | tr -dc 0-9)
+  other=$(ss -xH | awk -v end="$end" '$6 == end { print $8 }')
+  for number in $end $other; do
+    ends=$((ends + 1))
+    case $mine in *"[$number]"*) seen=$((seen + 1)) ;; esac
+  done
+done
+echo "ends-$ends seen-$seen"
+`;
+}
+
+test("a person who forgot the password sets a new one in the app", async () => {
+  test.setTimeout(300_000);
+  const running = await launch();
+  const page = await setUp(running);
+  if (process.platform === "linux") {
+    // The app talks with each service over a channel. The commands of a bot must not get an end.
+    const app = await running.evaluate(() => process.pid);
+    const script = path.join(await mkdtemp(path.join(tmpdir(), "ardurbot-channel-")), "look.sh");
+    await writeFile(script, lookForChannels(app));
+    await runCommand(page, `bash ${script}`, "ends-4 seen-0");
+    await rm(path.dirname(script), { recursive: true });
+  }
+  const start = () => page.evaluate(() => window.ardurbotDesktop!.passwordReset!.start());
+  await expect(start()).rejects.toThrow("Could not reset password");
+
+  await page.goto(new URL("/app?view=dashboard", page.url()).href);
+  await page.getByTestId("user-menu-trigger").click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  const choose = page.getByRole("button", { name: "Choose a new password" });
+  await expect(choose).toBeVisible();
+  await page.screenshot({ path: path.join(SCREENS, "37-local-app-forgot-password.png") });
+
+  await answerQuestions(running, 0);
+  await choose.click();
+  const question = () => running.evaluate(() => Reflect.get(globalThis, "lastQuestion"));
+  await expect.poll(question).toMatchObject({
+    message: "Choose a new password?",
+    detail: `This is for ${PERSON}. All sign-ins of this account end.`,
+    defaultId: 0,
+    cancelId: 0,
+  });
+  await expect(choose).toBeEnabled();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+
+  await answerQuestions(running, 1);
+  await choose.click();
+  await expect(page).toHaveURL(/\/reset-password/);
+  await page.getByLabel("New password").fill("another-kettle-12");
+  await page.getByLabel("Confirm password").fill("another-kettle-12");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByText("Password updated")).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Email").fill(PERSON);
+  await page.getByLabel("Password", { exact: true }).fill("another-kettle-12");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  await expect(page).toHaveURL(/\/app/);
+  await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
+  await page.screenshot({ path: path.join(SCREENS, "38-local-app-new-password.png") });
 });
 
 test("the backup of the guide brings everything to another data folder", async () => {

@@ -306,4 +306,4 @@ export const blockedAuthPaths = [
   "/organization/update-member-role",
 ];
 export { accountSessions, SignInAgainError } from "./account-sessions.js";
-export { passwordResetLink } from "./password-reset-link.js";
+export { passwordResetLink, passwordResetToken } from "./password-reset-link.js";

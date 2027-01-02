@@ -1466,7 +1466,7 @@
           }
         ],
         "boundaries": [
-          "Without email on the server, the person who runs it makes the link for a new password."
+          "Without email on the server, the person who runs it makes the link for a new password. In the desktop app that runs the server, its owner sets a new one in the app."
         ],
         "troubleshooting": [
           {
