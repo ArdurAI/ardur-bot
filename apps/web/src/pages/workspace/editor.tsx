@@ -1,4 +1,10 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyField,
+  historyKeymap,
+  indentWithTab,
+} from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { go } from "@codemirror/lang-go";
 import { html } from "@codemirror/lang-html";
@@ -116,6 +122,27 @@ const highlighting = HighlightStyle.define(
   })),
 );
 
+const savedFields = { history: historyField };
+
+/** The file shown last, so that it comes back as it was when its view loads anew. */
+type LeftFile = {
+  id: string;
+  state: { doc: string };
+  scroll: ReturnType<EditorView["scrollSnapshot"]>;
+  focused: boolean;
+};
+let leftFile: LeftFile | null = null;
+
+/**
+ * A view loads anew after each turn of the bot. It never takes the focus from a person who types
+ * somewhere else, and comes back with the focus only when it had it.
+ */
+function takesFocus(active: Element | null, left: LeftFile | null) {
+  if (active?.closest('[data-workspace-files], [role="tree"], [role="dialog"]')) return true;
+  if (active?.matches('input, textarea, [contenteditable="true"]')) return false;
+  return left ? left.focused : true;
+}
+
 /** This module and every CodeMirror import stay behind the IDE page and workspace pane lazy boundaries. */
 export default function Editor({
   document,
@@ -161,60 +188,73 @@ export default function Editor({
   );
   useLayoutEffect(() => {
     if (!container.current) return;
+    const known = states.current.get(document.id);
+    const left = leftFile?.id === document.id ? leftFile : null;
+    leftFile = null;
+    // The file may have been closed and opened with other text in the meantime.
+    const same = left?.state.doc === document.content.replace(/\r\n?/g, "\n") ? left : null;
+    const setup = {
+      extensions: [
+        theme,
+        lineNumbers(),
+        history(),
+        drawSelection(),
+        highlightActiveLine(),
+        bracketMatching(),
+        indentOnInput(),
+        syntaxHighlighting(highlighting),
+        languageFor(document.path),
+        search({ top: true }),
+        EditorState.readOnly.of(document.readOnly),
+        EditorView.editable.of(!document.readOnly),
+        EditorView.contentAttributes.of({
+          "aria-label": document.path,
+          "data-ide-editor": "true",
+          "aria-readonly": String(document.readOnly),
+        }),
+        keymap.of([
+          {
+            key: "Mod-s",
+            run: () => {
+              callbacks.current.onSave();
+              return true;
+            },
+          },
+          {
+            key: "Mod-Shift-a",
+            run: () => {
+              callbacks.current.onAsk();
+              return true;
+            },
+          },
+          ...searchKeymap,
+          ...defaultKeymap,
+          ...historyKeymap,
+          indentWithTab,
+        ]),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged)
+            callbacks.current.onChange(activeId.current, update.state.doc.toString());
+        }),
+      ],
+    };
     const state =
-      states.current.get(document.id) ??
-      EditorState.create({
-        doc: document.content,
-        extensions: [
-          theme,
-          lineNumbers(),
-          history(),
-          drawSelection(),
-          highlightActiveLine(),
-          bracketMatching(),
-          indentOnInput(),
-          syntaxHighlighting(highlighting),
-          languageFor(document.path),
-          search({ top: true }),
-          EditorState.readOnly.of(document.readOnly),
-          EditorView.editable.of(!document.readOnly),
-          EditorView.contentAttributes.of({
-            "aria-label": document.path,
-            "data-ide-editor": "true",
-            "aria-readonly": String(document.readOnly),
-          }),
-          keymap.of([
-            {
-              key: "Mod-s",
-              run: () => {
-                callbacks.current.onSave();
-                return true;
-              },
-            },
-            {
-              key: "Mod-Shift-a",
-              run: () => {
-                callbacks.current.onAsk();
-                return true;
-              },
-            },
-            ...searchKeymap,
-            ...defaultKeymap,
-            ...historyKeymap,
-            indentWithTab,
-          ]),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged)
-              callbacks.current.onChange(activeId.current, update.state.doc.toString());
-          }),
-        ],
-      });
+      known ??
+      (same
+        ? EditorState.fromJSON(same.state, setup, savedFields)
+        : EditorState.create({ doc: document.content, ...setup }));
     activeId.current = document.id;
-    const editor = new EditorView({ state, parent: container.current });
+    const editor = new EditorView({ state, parent: container.current, scrollTo: same?.scroll });
     view.current = editor;
-    editor.focus();
+    if (takesFocus(editor.root.activeElement, left)) editor.focus();
     return () => {
       states.current.set(document.id, editor.state);
+      leftFile = {
+        id: document.id,
+        state: editor.state.toJSON(savedFields),
+        scroll: editor.scrollSnapshot(),
+        focused: editor.root.activeElement === editor.contentDOM,
+      };
       editor.destroy();
       view.current = null;
     };

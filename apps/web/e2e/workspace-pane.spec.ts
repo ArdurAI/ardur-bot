@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { workspaceIntentHref } from "../src/pages/workspace/open-intent";
 import { captureScreenshot } from "./helpers";
-import { bots, installPerformanceFixture } from "./performance-fixture";
+import { bots, installPerformanceFixture, tokenEvent } from "./performance-fixture";
 import { openAgentComputer, openWorkspaceView as openView } from "./workspace-view";
 
 const version = "a".repeat(64);
@@ -100,7 +100,8 @@ async function installWorkspace(
   await installPerformanceFixture(
     page,
     false,
-    false,
+    // Tests can play an event of the chat.
+    true,
     {},
     {
       ...computerFor(botId),
@@ -509,6 +510,63 @@ test("changing the space asks about an unsaved file first, and only once", async
     await expect(editor).toContainText("Workspace notes changed");
     await captureScreenshot(page, testInfo, "workspace-unsaved-other-space");
   });
+});
+
+test("the end of a turn leaves the open file and the focus as they are", async ({
+  page,
+}, testInfo) => {
+  const { botId } = await installWorkspace(page, "live");
+  // The files view loads anew after each turn, because the turn saved the folder of the bot.
+  let turns = 0;
+  await page.route("**/rpc/threads/get", (route) => {
+    const computer = {
+      ...computerFor(botId),
+      homeRevision: turns ? `after-turn-${turns}` : "saved",
+    };
+    const { threadId } = bots[0]!;
+    const thread = { botId, threadId, olderCursor: null, run: null, messages: [], computer };
+    return route.fulfill({ json: { json: { ...thread, cursor: 200 + turns } } });
+  });
+  await page.goto(`/app/${botId}`);
+  await expect(page.getByTestId("shell-root")).toHaveAttribute("data-ready", "true");
+  await openView(page, "Files");
+  const pane = page.getByTestId("side-panel");
+  await pane.getByRole("button", { name: "notes.md", exact: true }).click();
+  const editor = pane.locator("[data-ide-editor]");
+  await expect(editor).toBeFocused();
+  const endTurn = async () => {
+    turns += 1;
+    await editor.evaluate((element) => element.setAttribute("data-before-turn", "true"));
+    const ended = { id: `turn-${turns}`, seq: 200 + turns, type: "run.completed", payload: {} };
+    await page.evaluate(
+      (detail) => window.dispatchEvent(new CustomEvent("fixture:product-event", { detail })),
+      { ...tokenEvent, ...ended },
+    );
+    await expect(pane.locator("[data-before-turn]")).toHaveCount(0);
+    await expect(editor).toBeVisible();
+  };
+
+  // A person who types in the file goes on at the same place, and can still undo.
+  await editor.fill("Tea for two");
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowLeft");
+  await endTurn();
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("all ");
+  await expect(editor).toHaveText("Tea for all two");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor).toHaveText("Tea for two");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor).toContainText("Workspace notes");
+
+  // A person who types somewhere else stays there.
+  const search = page.getByTestId("sidebar-search").getByPlaceholder("Search");
+  await search.click();
+  await page.keyboard.type("mint ");
+  await endTurn();
+  await page.keyboard.type("tea");
+  await expect(search).toHaveValue("mint tea");
+  await expect(editor).not.toContainText("tea");
+  await captureScreenshot(page, testInfo, "workspace-file-after-turn");
 });
 
 test("workspace pane opens Tasks and bot files without starting the computer", async ({
