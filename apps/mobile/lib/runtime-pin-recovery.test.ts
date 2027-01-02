@@ -26,7 +26,10 @@ it("shows the pin and directs recovery to its provider and failed bot", () => {
   expect(runtimePinRecovery(problem, "failed-group-member")).toEqual({
     message: null,
     connect: { pathname: "/models", params: { provider: "xai", botId: "failed-group-member" } },
-    changePin: { pathname: "/bot-settings", params: { botId: "failed-group-member" } },
+    changePin: {
+      pathname: "/bot-settings",
+      params: { botId: "failed-group-member", focus: "model" },
+    },
   });
 });
 
