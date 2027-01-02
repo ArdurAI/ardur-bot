@@ -2,11 +2,14 @@
 # For the "Server install" workflow: runs the commands of docs/self-host.md as they stand there.
 #   images <folder with .env> <empty folder>   backs up, removes, and restores into the empty folder
 #   production                                 removes, and restores the last nightly backup; as root
+#   upgrade <checkout> <new version>           backs up and upgrades Docker Compose on a single machine
+#   go-back <checkout> <old version>           puts the old version and that backup in its place
 # The guide's commands delete the installation named "ardurbot" or "ardurbot-prod" on this machine,
 # whatever folder is given here, so the script only runs in CI.
 set -euo pipefail
 [[ "${CI:-}" == "true" ]] || { echo "This deletes a server. It only runs in CI." >&2; exit 1; }
-kind="${1:?usage: restore-from-guide.sh images <folder> <empty folder> | production}"
+kind="${1:?usage: restore-from-guide.sh images <folder> <empty folder> | production |
+  upgrade <checkout> <new version> | go-back <checkout> <old version>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 guide="$root/docs/self-host.md"
 
@@ -40,6 +43,19 @@ private() {
   others="$(find "$1" -perm /077)"
   [[ -z "$others" ]] || { echo "Other people can read the backup: $others" >&2; exit 1; }
 }
+
+if [[ "$kind" == upgrade || "$kind" == go-back ]]; then
+  cd "${2:?the checkout is missing}"
+  version="${3:?the version is missing}"
+  if [[ "$kind" == upgrade ]]; then
+    run "Upgrade" "$(change "$(block Upgrade 2)" 'git pull' "git checkout -q $version")"
+  else
+    stamp="$(basename "$(ls -d backups/*)")"
+    back="$(change "$(block Upgrade 3)" '<old version>' "$version")"
+    run "Go back" "$(change "$back" '<stamp>' "$stamp")"
+  fi
+  exit
+fi
 
 remove="$(block 'Remove an installation' 1)"
 restore="$(block Restore 1)"
