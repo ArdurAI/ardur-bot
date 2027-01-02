@@ -41,12 +41,13 @@ export function useNotificationTaps(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    let tapped = false;
+    let lastId = "";
     let revision = 0;
     let selection = Promise.resolve();
     const open = (response: Notifications.NotificationResponse | null) => {
-      if (!response || !active || lastOpened === response.notification.request.identifier) return;
-      lastOpened = response.notification.request.identifier;
+      if (!response || !active || lastId === response.notification.request.identifier) return;
+      const id = response.notification.request.identifier;
+      lastId = id;
       const data = response.notification.request.content.data ?? {};
       const target = boardNotificationTarget(data);
       const chat = target ? null : chatNotificationRoute(data);
@@ -57,26 +58,27 @@ export function useNotificationTaps(ready: boolean) {
         .then(async () => {
           if (!active || current !== revision) return;
           // Unlike push, this does not put a chat that is already open on top of itself.
-          if (chat) router.navigate(chat);
+          if (chat) {
+            router.navigate(chat);
+            lastOpened = id;
+          }
           if (!target) return;
           if ((await selectSpace(target.spaceId)) && active && current === revision) {
             router.push({
               pathname: "/overview",
               params: { view: "board", workspace: target.workspace, item: target.item },
             });
+            lastOpened = id;
           }
         })
         .catch(() => undefined);
     };
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (!tapped) open(response);
+        if (!lastId && response?.notification.request.identifier !== lastOpened) open(response);
       })
       .catch(() => undefined);
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      tapped = true;
-      open(response);
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => {
       active = false;
       subscription.remove();

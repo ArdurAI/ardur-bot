@@ -264,6 +264,16 @@ it("does not open a tapped message again when the layout starts again", async ()
   expect(api.router.navigate).toHaveBeenCalledOnce();
 });
 
+it("opens a tapped message after all when the layout stopped before its page was open", async () => {
+  api.last.mockResolvedValue(response("late"));
+  api.select.mockReturnValueOnce(new Promise(() => undefined));
+  await act(async () => root.render(h(Listener)));
+  await act(async () => root.render(null));
+  expect(api.router.push).not.toHaveBeenCalled();
+  await act(async () => root.render(h(Listener)));
+  expect(api.router.push).toHaveBeenCalledOnce();
+});
+
 it("offers to draw a failed screen again", async () => {
   const retry = vi.fn(async () => undefined);
   await act(async () => root.render(h(ErrorPage, { error: new Error("private detail"), retry })));
