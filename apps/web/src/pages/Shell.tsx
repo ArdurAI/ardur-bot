@@ -185,7 +185,7 @@ import { TeachComputerOverlayControl } from "../components/teach/TeachComputerOv
 import { TeachRecordingChrome, TeachStopButton } from "../components/teach/TeachRecordingChrome";
 import { readActivityMode, writeActivityMode } from "../lib/activity-mode";
 import type { AppShortcutHandlers } from "../lib/app-shortcuts";
-import { shortcutAria, useAppShortcuts } from "../lib/app-shortcuts";
+import { hasPrimaryKey, shortcutAria, useAppShortcuts } from "../lib/app-shortcuts";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { authClient } from "../lib/auth";
 import { takeInitialBootstrap } from "../lib/bootstrap";
@@ -647,7 +647,7 @@ export function ShellPage({
         return;
       }
       if (
-        !(event.metaKey || event.ctrlKey) ||
+        !hasPrimaryKey(event) ||
         !event.shiftKey ||
         event.altKey ||
         event.repeat ||
@@ -3269,7 +3269,10 @@ export function ShellPage({
     inputRef: sidebarSearchRef,
   });
   const shortcutHandlers = {
-    commandPalette: () => setCommandPaletteState(!commandPaletteOpenRef.current),
+    // Over a call, Escape would close them and also hang up.
+    commandPalette: callOpen
+      ? undefined
+      : () => setCommandPaletteState(!commandPaletteOpenRef.current),
     newBot: () => {
       setCreateMenuOpen(false);
       setMobileSidebarOpen(false);
@@ -3302,7 +3305,7 @@ export function ShellPage({
       if (typeof index === "number" && index > 0) navigate(-1);
     },
     forward: () => navigate(1),
-    settings: () => openSettings("general"),
+    settings: callOpen ? undefined : () => openSettings("general"),
   } satisfies AppShortcutHandlers;
   useAppShortcuts(shortcutHandlers);
 

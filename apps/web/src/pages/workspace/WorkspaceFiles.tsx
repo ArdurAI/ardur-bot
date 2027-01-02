@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { hasPrimaryKey } from "../../lib/app-shortcuts";
 import { computerFailureText } from "../../lib/computer-failure";
 import { actionMessage } from "../../lib/orpc-action-message";
 import { lazy } from "../../lib/preload-recovery";
@@ -364,8 +365,7 @@ export function WorkspaceFiles({
         !event.target.closest("[data-workspace-files]")
       )
         return;
-      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.isComposing)
-        return;
+      if (!hasPrimaryKey(event) || event.shiftKey || event.altKey || event.isComposing) return;
       if (event.key.toLowerCase() === "p") {
         event.preventDefault();
         setQuick(true);

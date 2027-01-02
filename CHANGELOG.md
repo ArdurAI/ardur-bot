@@ -34,6 +34,10 @@ request numbers are in brackets.
   continues. Before, it was marked as handled without the bot seeing it (#416).
 - Closing the desktop app also ends the command a bot was running, and the bot continues at the
   next start instead of about five minutes later (#417).
+- In a voice call, Space on "Hang up" hangs up while the bot works. Before, it interrupted the bot.
+  The keys for switching bots and for Settings rest until the call ends (#823).
+- On a Mac, Ctrl+F and Ctrl+P in an open file move the cursor and Ctrl+Shift+E selects, as in other
+  Mac apps. Before, they opened the search, opened the list of files, or closed the panel (#823).
 - Ctrl+U in a file that is open beside the chat only undoes the selection there. Before, it also
   opened the window for adding files to the chat (#822).
 - Clicking a notification opens the chat, group or Board item it is about. Before, it only brought

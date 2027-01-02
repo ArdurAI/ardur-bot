@@ -119,4 +119,28 @@ test("a call sends the whole answer and leaves an approval to the screen", async
   expect(answers).toEqual([answer]);
   await call.getByRole("button", { name: "Hang up", exact: true }).click();
   await expect(call).toHaveCount(0);
+
+  // The keys of the app rest during a call. Space on "Hang up" hangs up while the bot works.
+  const sent = Promise.withResolvers<void>();
+  await page.route("**/rpc/threads/send", async (route) => {
+    await sent.promise;
+    await route.continue();
+  });
+  await page
+    .getByTestId("composer-bar")
+    .getByRole("button", { name: "Voice", exact: true })
+    .click();
+  await speak(page, "Say hello");
+  await expect(call).toContainText("Working…");
+  await page.keyboard.press("ControlOrMeta+K");
+  await page.keyboard.press("ControlOrMeta+,");
+  await captureScreenshot(page, testInfo, "voice-call-keys");
+  await expect(page.getByTestId("command-palette")).toHaveCount(0);
+  await expect(page.getByTestId("user-settings")).toHaveCount(0);
+  await call.getByRole("button", { name: "Hang up", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(call).toHaveCount(0);
+  sent.resolve();
+  await page.keyboard.press("ControlOrMeta+K");
+  await expect(page.getByTestId("command-palette")).toBeVisible();
 });
