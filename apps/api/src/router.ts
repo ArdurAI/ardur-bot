@@ -6602,7 +6602,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               spaceAllowedTools: Array.isArray(server.spaceAllowedTools)
                 ? server.spaceAllowedTools.filter((id): id is string => typeof id === "string")
                 : [],
-              oauthStatus: await mcpOAuth.statusFor(server, actor),
+              ...(await mcpOAuth.signInFor(server, actor)),
             })),
           ),
           devices: devices.map((device) => ({
