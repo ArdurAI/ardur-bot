@@ -489,6 +489,8 @@ request numbers are in brackets.
 - A voice call says why the microphone does not work: no https, blocked, or none found. Before, it said
   "Dictation failed: not-allowed" (#696).
 - `ardur send` with a wrong bot name says so and lists your bots (#697).
+- When `ardur send --wait` stops because a task needs your answer at home, it prints the command that
+  goes on waiting (#794).
 - The phone app says that a group needs two to six bots (#698).
 - The phone app reads one message aloud at a time, and you can stop it (#699).
 - Voice calls read the new answers of the bot, in order. Before, a call could read an older reply

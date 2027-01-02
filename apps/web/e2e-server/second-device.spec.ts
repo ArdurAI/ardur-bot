@@ -88,10 +88,24 @@ test("the command-line tool is a second device until the owner removes it", asyn
 
     expect((await ardur("status")).said).toContain("Device is valid.");
     expect((await ardur("bots")).said).toBe(`${bot.id}\t${bot.name}`);
-    const answer = await ardur("send", bot.name, "run: printf 'cup-%s' 42", "--wait");
+    const hello = await ardur("send", bot.name, "Good morning", "--wait");
+    expect(hello).toEqual({ code: 0, said: "Hello from the stand-in model." });
+
+    // A command of a task from a device waits for the owner at home.
+    const asked = await ardur("send", bot.name, "run: printf 'cup-%s' 42", "--wait");
+    expect(asked.said).toContain("This run needs input at home");
+    expect(asked.code).toBe(4);
+    const wait = /ardur (wait --run \S+)$/.exec(asked.said)?.[1]?.split(" ") ?? [];
+    await page.goto(`/app/${bot.id}`);
+    const allow = page.getByRole("button", { name: "Allow once", exact: true });
+    await expect(allow).toBeVisible();
+    await captureScreenshot(page, testInfo, "server-devices-asked");
+    await allow.click();
+    const answer = await ardur(...wait);
     expect(answer.said).toContain("cup-42");
     expect(answer.code).toBe(0);
 
+    devices = await openDevices(page);
     const device = devices.getByRole("listitem").filter({ hasText: "Command line" });
     await expect(device).toContainText("Last used");
     await expect(device).not.toContainText("Last used: Never");

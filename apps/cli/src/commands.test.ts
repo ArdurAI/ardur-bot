@@ -333,6 +333,10 @@ it.each(["waiting_input", "waiting_takeover"])(
     expect(await runCli(["wait", "--run", "run", "--json"], f.deps)).toBe(4);
     expect(f.request).toHaveBeenCalledOnce();
     expect(vi.mocked(f.deps.out).mock.calls[0]![0]).toContain("needs input at home");
+    expect(await runCli(["wait", "--run", "run"], f.deps)).toBe(4);
+    expect(vi.mocked(f.deps.out).mock.calls[1]![0]).toBe(
+      "This run needs input at home; waiting stopped.\nTo go on waiting: ardur wait --run run\n",
+    );
   },
 );
 it("stop reports cancellation requested before confirmation, never stopped", async () => {
