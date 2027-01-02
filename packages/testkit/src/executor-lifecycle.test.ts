@@ -1423,6 +1423,9 @@ describeIntegration("run executor lifecycle", () => {
         status: "completed",
         readPrivate: knows,
       });
+      // The learning review looks there for the notes that the bot used.
+      const used = await handles.prisma.runKnowledgeExposure.count({ where: { runId: run.id } });
+      expect(used).toBe(knows ? 1 : 0);
     });
 
     it("counts every search in the notes for another person's bot", async () => {
