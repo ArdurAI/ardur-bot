@@ -1405,6 +1405,26 @@ describeIntegration("run executor lifecycle", () => {
       expect(await answerForOthers(handles.prisma, run.id)).toBeUndefined();
     });
 
+    const lookUp = (query: string): Array<[string, Record<string, unknown>]> => [
+      ["recall_memory", { query }],
+    ];
+    it.each([
+      { name: "a question that brings one", asked: "Which cup is for tea?", knows: true },
+      { name: "a question without one", asked: "Where is the ladder?", knows: false },
+      { name: "a search that finds one", asked: "Lay it", tools: lookUp("tea cup"), knows: true },
+      { name: "a search without one", asked: "Fix it", tools: lookUp("ladder"), knows: false },
+    ])("counts a note as read after $name", async ({ asked, tools = [], knows }) => {
+      const { run, bot, cookie } = await seedRun(`note-${asked.split(" ")[0]}`, asked);
+      const text = "Tea goes into the blue cup.";
+      await rpc(cookie, "memory/remember", { botId: bot.id, text, nonce: crypto.randomUUID() });
+      await turn(run.id, tools);
+      const done = await handles.prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+      expect(done, done.error ?? undefined).toMatchObject({
+        status: "completed",
+        readPrivate: knows,
+      });
+    });
+
     it.each([
       {
         name: "an answer",

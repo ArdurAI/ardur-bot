@@ -706,6 +706,8 @@ request numbers are in brackets.
 - The model lists, also the one for Claude Code, contain the models that came out since September.
   A test now fails when the list for Claude Code misses one (#760).
 - The preview on Settings > Import no longer shows checksums and sizes in bytes (#757).
+- A bot can look up your saved notes when you do not ask a question, for example for "Plan dinner for
+  tomorrow". Before, it looked there only for a question or a word such as "remember" (#802).
 - After a bot has read your notes, your files or something from a connected app, it shows you each message to other
   people and waits for your yes: to a group chat, another person's bot or a connected app, also in routines and for tools
   that you always allow. Once a chat holds something private, messages from it to other people keep asking. The short

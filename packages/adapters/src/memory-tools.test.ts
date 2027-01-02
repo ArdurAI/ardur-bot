@@ -20,6 +20,12 @@ describe("selectMemoryTools", () => {
     expect(names).toEqual(["remember", "shell"]);
   });
 
+  it("offers the search in the notes by words when asked to, without a memory service", () => {
+    const tools = selectMemoryTools(allThree, false, true);
+    expect(tools.map((t) => t.name)).toEqual(["remember", "recall_memory", "shell"]);
+    expect(tools[1]?.description).toContain("one of the words");
+  });
+
   it("keeps remember available alongside configured semantic tools", () => {
     const names = selectMemoryTools(allThree, true).map((t) => t.name);
     expect(names).toEqual(["remember", "recall_memory", "save_memory", "forget_memory", "shell"]);
