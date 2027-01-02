@@ -368,7 +368,10 @@ function fixture(
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     deviceApprovalBinding: { findUnique: vi.fn(async () => null) },
-    connection: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    connection: {
+      findFirst: vi.fn(async (): Promise<{ metadata: unknown } | null> => null),
+      findMany: vi.fn(async () => []),
+    },
     spaceModelPreference: {
       findFirst: vi.fn(async () => ({
         credential: modelCredential,
@@ -1925,6 +1928,7 @@ it.each([
 ])("says when the bot's other computer gives no answer: %s", async (cause, told) => {
   const f = fixture();
   Object.assign(f.computer, { kind: "ssh", connectionId: "tea-room" });
+  f.prisma.connection.findFirst.mockResolvedValue({ metadata: { engine: "ssh" } });
   f.prisma.attempt.count.mockResolvedValue(2);
   vi.mocked(provisionComputer).mockRejectedValueOnce(new Error(cause));
 
