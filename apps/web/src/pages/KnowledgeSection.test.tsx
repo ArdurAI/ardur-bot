@@ -69,6 +69,7 @@ it("offers a new skill once the list is there, so the button does not move", asy
     await act(async () => arrive([]));
     expect(container.textContent).toContain("New skill");
   } finally {
+    api.list.mockReset();
     await act(async () => root.unmount());
   }
 });
