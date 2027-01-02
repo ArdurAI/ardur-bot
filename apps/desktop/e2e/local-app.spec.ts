@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -292,6 +293,36 @@ test("a bot uses a tool server that wants a sign-in", async () => {
   } finally {
     tools.close();
   }
+});
+
+test("the backup of the guide brings everything to another data folder", async () => {
+  test.setTimeout(480_000);
+  const first = await launch();
+  const page = await setUp(first);
+  await runCommand(page, "echo leaf-$((30+3)) > leaves.txt; echo packed-$((40+2))", "packed-42");
+  const chat = new URL(page.url()).pathname;
+  await first.close();
+
+  // As the guide says: one archive of the whole folder, unpacked in another home.
+  const old = userData;
+  const archive = `${old}.tgz`;
+  execFileSync("tar", ["-czf", archive, "-C", path.dirname(old), path.basename(old)]);
+  userData = `${old} new home`;
+  await mkdir(userData);
+  execFileSync("tar", ["-xzf", archive, "-C", userData, "--strip-components=1"]);
+  await rm(archive);
+  await rm(old, { recursive: true });
+
+  const moved = await readyWindow(await launch());
+  await moved.goto(new URL(chat, moved.url()).href);
+  await expect(moved.getByRole("main").getByText("packed-42").last()).toBeVisible({
+    timeout: 60_000,
+  });
+  await runCommand(moved, "cat leaves.txt; echo unpacked-$((50+5))", "unpacked-55");
+  await expect(moved.getByRole("main").getByText("leaf-33").last()).toBeVisible();
+  await moved.screenshot({ path: path.join(SCREENS, "33-local-app-moved.png") });
+  // Nothing went back to the place of the old folder.
+  expect(existsSync(old)).toBe(false);
 });
 
 test("a fresh install answers, runs a command, opens every page and keeps it all", async () => {
